@@ -110,6 +110,11 @@ import TableRowsIcon from '@mui/icons-material/TableRows'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
 import TaskAltIcon from '@mui/icons-material/TaskAlt'
+// CRM (forge 40e, 40f)
+import BusinessIcon from '@mui/icons-material/Business'
+import HandshakeIcon from '@mui/icons-material/Handshake'
+import StickyNote2Icon from '@mui/icons-material/StickyNote2'
+import ViewKanbanIcon from '@mui/icons-material/ViewKanban'
 import type { SvgIconProps } from '@mui/material'
 import { createElement, type ComponentType } from 'react'
 
@@ -219,6 +224,10 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   horizontal_rule: HorizontalRuleIcon,
   code: CodeIcon,
   table_chart: TableChartIcon,
+  business: BusinessIcon,
+  handshake: HandshakeIcon,
+  sticky_note_2: StickyNote2Icon,
+  view_kanban: ViewKanbanIcon,
 }
 
 // An icon by name, as a component for places that take one (the Editors view)
