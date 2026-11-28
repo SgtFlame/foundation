@@ -9,6 +9,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/logging"
 	"github.com/SgtFlame/foundation/backend/features/tasks"
 	"github.com/SgtFlame/foundation/backend/features/tasks/tracker"
+	"github.com/SgtFlame/foundation/backend/features/tasks/tracker/asana"
 	"github.com/SgtFlame/foundation/backend/features/tasks/tracker/trackerfake"
 	"github.com/SgtFlame/foundation/backend/features/tasks/tracker/trello"
 )
@@ -30,9 +31,9 @@ func init() {
 			return nil
 		},
 		Adapter: func(o *adapter.Options) {
-			o.Types = append(o.Types, trackerfake.Type(), trello.Type())
+			o.Types = append(o.Types, trackerfake.Type(), asana.Type(), trello.Type())
 			o.Contracts = append(o.Contracts, tracker.Contract(), trackerfake.ControlContract())
-			o.Impls = append(o.Impls, trackerfake.Default.Impl(), trello.Impl(trello.Options{}))
+			o.Impls = append(o.Impls, trackerfake.Default.Impl(), asana.Impl(asana.Options{}), trello.Impl(trello.Options{}))
 		},
 		Seed: func(ctx context.Context, s Started) error {
 			ids, err := s.Tenants()
