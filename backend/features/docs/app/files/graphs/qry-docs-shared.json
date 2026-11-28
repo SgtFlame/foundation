@@ -1,0 +1,143 @@
+{
+  "id": "qry-docs-shared",
+  "name": "shared",
+  "description": "The pages shared with the caller through a page role on the page itself (Member, Commenter or Guest), outside the trash, newest share first by title: the tops of what others shared with them, each with its access. Their subpages are read with tree, which lets the caller through by the same role (forge 35a-3).",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "query": "shared",
+    "title": "Pages shared with me",
+    "description": "The pages shared with the caller by a page role on the page itself, outside the trash: [{_id, title, icon, volume, parent, childCount, access}]; their subpages come from tree",
+    "params": {
+      "type": "object",
+      "properties": {}
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "query",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {trashedAt: nil}, sort: [{field: \"title\"}], fields: [\"title\", \"icon\", \"iconFile\", \"volume\", \"file\", \"parent\", \"ancestors\", \"childCount\", \"rank\", \"template\", \"database\", \"lastSavedAt\"]}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "find",
+      "type": "records.query",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "own",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "expr": "true",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "visible",
+      "type": "docs.visiblePages",
+      "title": "Shared with the caller on the page itself",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "query",
+        "pin": "value"
+      },
+      "to": {
+        "node": "find",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "find",
+        "pin": "records"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "own",
+        "pin": "value"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "own"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "visible",
+        "pin": "records"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

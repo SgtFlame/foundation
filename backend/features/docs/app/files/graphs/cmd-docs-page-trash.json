@@ -278,6 +278,16 @@
         "pin": "state"
       },
       "to": {
+        "node": "may",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
         "node": "parentId",
         "pin": "state"
       }

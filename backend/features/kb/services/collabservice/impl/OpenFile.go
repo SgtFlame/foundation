@@ -54,8 +54,19 @@ func (s *service) OpenFile(args collabservice.OpenFileArgs) collabservice.OpenFi
 			}
 			return !volumeservice.May(args, s.root, dir, "write"), nil
 		})
+		r.fileAccess = true
 		s.rooms[r.id] = r
 		s.byPath[file] = r
+	} else if !r.fileAccess {
+		// The room was opened as a page (forge 35a-3): the Volume's grants let in too
+		dir := filepath.Dir(file)
+		r.fileAccess = true
+		r.allow(func(args features.ServiceArgs) (bool, *features.ServiceResponse) {
+			if f := volumeservice.Check(args, s.root, dir, "read"); f != nil {
+				return false, f
+			}
+			return !volumeservice.May(args, s.root, dir, "write"), nil
+		})
 	}
 	return collabservice.OpenFileResponse{Common: features.OK(), FileID: r.id, ReadOnly: readOnly}
 }
@@ -80,6 +91,9 @@ func (s *service) OpenDoc(args collabservice.OpenDocArgs) collabservice.OpenFile
 	if failed != nil {
 		return collabservice.OpenFileResponse{Common: *failed}
 	}
+	if fd, isFile := d.(collabservice.FileDocument); isFile {
+		return s.openFileDoc(fd, readOnly)
+	}
 	doc := otherDoc{d: d}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -88,6 +102,28 @@ func (s *service) OpenDoc(args collabservice.OpenDocArgs) collabservice.OpenFile
 		r = newRoom(s, features.NewTSID(), doc, d.Access)
 		s.rooms[r.id] = r
 		s.byPath[doc.key()] = r
+	}
+	return collabservice.OpenFileResponse{Common: features.OK(), FileID: r.id, ReadOnly: readOnly}
+}
+
+// openFileDoc gives a FileDocument the room of its file, adding its access
+// to the room's (forge 35a-3).
+func (s *service) openFileDoc(d collabservice.FileDocument, readOnly bool) collabservice.OpenFileResponse {
+	file := d.File()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.byPath[file]
+	if !ok {
+		r = newRoom(s, features.NewTSID(), fileDoc{svc: s, file: file, typ: d.FileType()}, d.Access)
+		r.docKeys = map[string]bool{d.Key(): true}
+		s.rooms[r.id] = r
+		s.byPath[file] = r
+	} else if !r.docKeys[d.Key()] {
+		if r.docKeys == nil {
+			r.docKeys = map[string]bool{}
+		}
+		r.docKeys[d.Key()] = true
+		r.allow(d.Access)
 	}
 	return collabservice.OpenFileResponse{Common: features.OK(), FileID: r.id, ReadOnly: readOnly}
 }

@@ -2,7 +2,7 @@
   "id": "docs",
   "name": "Docs",
   "icon": "description",
-  "description": "The docs library app (forge 35a-2): pages, each a document file in a Volume, in a tree per Volume held in the page records, with icons, covers, templates, favourites and a trash purged after trashDays. A Volume's grants are the floor of who may read and change its pages. Forge's Docs app requires it for its pages.",
+  "description": "The docs library app (forge 35a-2): pages, each a document file in a Volume, in a tree per Volume held in the page records, with icons, covers, templates, favourites and a trash purged after trashDays. A Volume's grants are the floor of who may read and change its pages. A page may also be shared with someone by a page role (Member, Commenter, Guest) that reaches its subpages (forge 35a-3), and links between pages are kept as backlinks. Forge's Docs app requires it for its pages.",
   "entities": [
     "docsPage",
     "docsFavourite"
@@ -52,6 +52,21 @@
       "name": "trash",
       "graph": "qry-docs-trash",
       "description": "A Volume's trash, newest first: params {volume}"
+    },
+    {
+      "name": "shared",
+      "graph": "qry-docs-shared",
+      "description": "The pages shared with the caller by a page role on the page itself, with their access; their subpages come from tree"
+    },
+    {
+      "name": "backlinks",
+      "graph": "qry-docs-backlinks",
+      "description": "The pages whose documents link to a page, that the caller may read: params {page}"
+    },
+    {
+      "name": "templates",
+      "graph": "qry-docs-templates",
+      "description": "The built-in templates, then a Volume's template pages the caller may read: params {volume}"
     }
   ],
   "tools": [
@@ -60,7 +75,7 @@
       "graph": "fn-docs-createPage",
       "title": "Create a page",
       "effect": "write",
-      "description": "Makes a page in a Volume, under parent or at the top, empty or from a template page: its document file and its record, in one request; gives the page's id"
+      "description": "Makes a page in a Volume, under parent or at the top: empty, from a template (a template page's id, or builtin:sop, builtin:meeting-notes, builtin:project-brief, builtin:policy) or from Markdown; its document file and its record, in one request; gives the page's id"
     },
     {
       "name": "purgePage",
@@ -89,6 +104,42 @@
         "entity:docsPage.*",
         "entity:docsFavourite.*"
       ]
+    },
+    {
+      "id": "pageMember",
+      "title": "Member",
+      "description": "Granted on one page: reads and changes it and every page under it, adds subpages and moves them within what is shared",
+      "actions": [
+        "entity:docsPage.read",
+        "entity:docsPage.create",
+        "entity:docsPage.update"
+      ],
+      "rowRules": {
+        "docsPage": "principal.hasRole('pageMember', concat([record._id ?? \"\"], record.ancestors ?? []))"
+      },
+      "agentWarning": "An agent that is a member may change the page and every page under it"
+    },
+    {
+      "id": "pageCommenter",
+      "title": "Commenter",
+      "description": "Granted on one page: reads it and every page under it, and comments on them",
+      "actions": [
+        "entity:docsPage.read"
+      ],
+      "rowRules": {
+        "docsPage": "principal.hasRole('pageCommenter', concat([record._id ?? \"\"], record.ancestors ?? []))"
+      }
+    },
+    {
+      "id": "pageGuest",
+      "title": "Guest",
+      "description": "Granted on one page: reads it and every page under it, and nothing else",
+      "actions": [
+        "entity:docsPage.read"
+      ],
+      "rowRules": {
+        "docsPage": "principal.hasRole('pageGuest', concat([record._id ?? \"\"], record.ancestors ?? []))"
+      }
     }
   ],
   "settings": {

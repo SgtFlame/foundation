@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/docs"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
@@ -23,6 +24,8 @@ const (
 	CreatePageFileID = "docs.createPageFile"
 	RemovePageFileID = "docs.removePageFile"
 	MayUseVolumeID   = "docs.mayUseVolume"
+	VisiblePagesID   = "docs.visiblePages"
+	TemplatesID      = "docs.templates"
 )
 
 var effectKinds = []string{cognition.KindFunction, cognition.KindAgent, livenodes.KindAction, livenodes.KindTrigger}
@@ -44,13 +47,18 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
 				cognition.DataPin("volume", "Volume", "string", "The Volume's id"),
 				cognition.DataPin("page", "Page", "string", "The new page's id"),
-				filePin("from", "From", "A template page's file {volumeId, path} to copy; an empty document when unconnected", true)},
+				filePin("from", "From", "A template page's file {volumeId, path} to copy, read as the run's principal", true),
+				{ID: "template", Name: "Built-in template", Type: "string", Optional: true, Description: "A built-in template's id (builtin:sop, builtin:meeting-notes, builtin:project-brief, builtin:policy) when from is unconnected"},
+				{ID: "markdown", Name: "Markdown", Type: "string", Optional: true, Description: "Markdown read into the document when neither from nor template gives one; an empty document when nothing does"},
+				filePin("parent", "Parent", "The parent page's record: who holds Member on it or an ancestor may make its subpages' files without volume.write (forge 35a-3)", true)},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
 				filePin("file", "File", "The new file {volumeId, path}, for the page's file field", false)},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
 			volume, _ := cognition.Get[string](in, "volume")
 			page, _ := cognition.Get[string](in, "page")
+			template, _ := cognition.Get[string](in, "template")
+			markdown, _ := cognition.Get[string](in, "markdown")
 			d := deps()
 			var content []byte
 			if from, ok := fileOf(in["from"]); ok {
@@ -59,8 +67,23 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 					return nil, "", err
 				}
 				content = raw
+			} else if template != "" {
+				_, raw, ok := docs.BuiltinTemplate(template)
+				if !ok {
+					return nil, "", fmt.Errorf("there is no built-in template %q", template)
+				}
+				content = raw
+			} else if markdown != "" {
+				content = docs.MarkdownDocument(markdown)
 			}
-			f, err := d.CreatePageFile(x.ServiceArgs, volume, page, content)
+			args := x.ServiceArgs
+			// A Member of the parent page makes its subpage's file as the docs
+			// service: the page command still decides whether the page is added
+			if parent := recordOf(in["parent"]); parent != nil && !docs.MayUse(x.Context(), x.Principal, volume, "write") &&
+				docs.MayPage(x.Context(), x.Principal, volume, parent, "write") {
+				args = features.ServiceArgs{Ctx: x.Context(), Principal: features.ServicePrincipalFor(x.Principal.TenantID, "docs"), Meta: x.Meta}
+			}
+			f, err := d.CreatePageFile(args, volume, page, content)
 			if err != nil {
 				return nil, "", err
 			}
@@ -90,13 +113,14 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 	})
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: MayUseVolumeID, Source: source, Order: 1220}, Title: "May use Volume", Category: "Docs",
-		Description: "Whether the run's principal holds volume.read or volume.write on a Volume, the floor of its pages' access (forge 35a-2): a page command refuses without write, the tree query gives nothing without read.",
-		Example:     "May use Volume write on the page's volume, then Reject when it is false",
+		Description: "Whether the run's principal may read, comment on or change a Volume's pages: through volume.read or volume.write on the Volume, the floor of its pages' access (forge 35a-2), or, given a page, through a page role (Member changes, Commenter comments, Guest reads) held on the page or one of its ancestors (forge 35a-3). A page command refuses without write.",
+		Example:     "May use Volume write on the page's volume with the page's record, then Reject when it is false",
 		Tags:        []string{"docs", "volume", "access", "rbac", "permission"},
 		Volatile:    true,
 		Pins: cognition.Pins{
 			In: []cognition.Pin{cognition.DataPin("volume", "Volume", "string", "The Volume's id"),
-				{ID: "access", Name: "Access", Type: "string", Optional: true, Description: "read or write; read when empty"}},
+				{ID: "access", Name: "Access", Type: "string", Optional: true, Description: "read, comment or write; read when empty"},
+				{ID: "page", Name: "Page", Type: "json", Optional: true, Description: "A page's record ({_id, volume, ancestors}): a page role on it or an ancestor counts too; the Volume's grants alone when unconnected or empty"}},
 			Out: []cognition.Pin{cognition.DataPin("allowed", "Allowed", "bool", "Whether the principal holds it")},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
@@ -105,9 +129,93 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 			if access == "" {
 				access = "read"
 			}
-			return cognition.Values{"allowed": docs.MayUse(x.Context(), x.Principal, volume, access)}, "", nil
+			return cognition.Values{"allowed": docs.MayPage(x.Context(), x.Principal, volume, recordOf(in["page"]), access)}, "", nil
 		},
 	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: VisiblePagesID, Source: source, Order: 1230}, Title: "Visible pages", Category: "Docs",
+		Description: "Keeps the pages the run's principal may read (forge 35a-3): all of them with volume.read on the Volume, else those with a page role (Member, Commenter or Guest) held on the page or one of its ancestors. With own, only the pages whose role is held on the page itself, the tops of what is shared with them (the Shared list).",
+		Example:     "Visible pages of a level's records before Return, so a guest sees only the subpages shared with them",
+		Tags:        []string{"docs", "page", "access", "sharing", "filter"},
+		Volatile:    true,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{{ID: "records", Name: "Pages", Type: "json", Description: "Page records, each with _id, volume and ancestors"},
+				{ID: "volume", Name: "Volume", Type: "string", Optional: true, Description: "Their Volume, whose grants let every page through; each page's own when empty"},
+				{ID: "own", Name: "Own", Type: "bool", Optional: true, Description: "Only pages shared with the principal themselves, not through an ancestor, and not through the Volume"}},
+			Out: []cognition.Pin{{ID: "records", Name: "Pages", Type: "json", Description: "The pages kept, in their order, each with access (write, comment or read)"}},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			volume, _ := cognition.Get[string](in, "volume")
+			own, _ := cognition.Get[bool](in, "own")
+			list, _ := in["records"].([]any)
+			if list == nil {
+				raw, _ := json.Marshal(in["records"])
+				_ = json.Unmarshal(raw, &list)
+			}
+			out := []any{}
+			for _, v := range list {
+				page := recordOf(v)
+				if page == nil {
+					continue
+				}
+				vol := volume
+				if vol == "" {
+					vol = fmt.Sprint(page["volume"])
+				}
+				var access string
+				if own {
+					access = docs.SharedAccess(x.Context(), x.Principal, page)
+				} else {
+					access = docs.PageAccess(x.Context(), x.Principal, vol, page)
+				}
+				if access == "" {
+					continue
+				}
+				kept := make(map[string]any, len(page)+1)
+				for k, v := range page {
+					kept[k] = v
+				}
+				kept["access"] = access
+				out = append(out, kept)
+			}
+			return cognition.Values{"records": out}, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: TemplatesID, Source: source, Order: 1240}, Title: "Built-in templates", Category: "Docs",
+		Description: "The built-in page templates (forge 35a-3): SOP, Meeting notes, Project brief and Policy, each {id: builtin:<name>, title, icon, description}; createPage takes the id as its template.",
+		Example:     "Built-in templates joined with a Volume's template pages for the template gallery",
+		Tags:        []string{"docs", "template", "page"},
+		Pins: cognition.Pins{
+			Out: []cognition.Pin{{ID: "templates", Name: "Templates", Type: "json", Description: "[{id, title, icon, description}]"}},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			out := make([]any, 0, len(docs.Templates))
+			for _, t := range docs.Templates {
+				out = append(out, map[string]any{"id": t.ID, "title": t.Title, "icon": t.Icon, "description": t.Description, "builtin": true})
+			}
+			return cognition.Values{"templates": out}, "", nil
+		},
+	})
+}
+
+// recordOf reads a record value as a map, nil when it is none.
+func recordOf(v any) map[string]any {
+	if m, ok := v.(map[string]any); ok {
+		return m
+	}
+	if v == nil {
+		return nil
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	var m map[string]any
+	if json.Unmarshal(raw, &m) != nil {
+		return nil
+	}
+	return m
 }
 
 // fileOf reads a volumeFile value.

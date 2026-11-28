@@ -163,6 +163,46 @@ func (o otherDoc) save(args features.ServiceArgs, text string) error {
 	return o.d.Save(args, text)
 }
 
+// accessFunc tells whether a principal may join a room and whether only
+// to read.
+type accessFunc func(args features.ServiceArgs) (readOnly bool, failed *features.ServiceResponse)
+
+// allow adds another way into the room: a Volume file's room opened as a
+// docs page (forge 35a-3) lets in who the page lets in as well.
+func (r *room) allow(a accessFunc) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.access = append(r.access, a)
+}
+
+// check is the room's access for one principal: writable when any way in
+// lets them write, read-only when any lets them read, else the first
+// refusal.
+func (r *room) check(args features.ServiceArgs) (bool, *features.ServiceResponse) {
+	r.mu.Lock()
+	access := slices.Clone(r.access)
+	r.mu.Unlock()
+	var first *features.ServiceResponse
+	readable := false
+	for _, a := range access {
+		readOnly, failed := a(args)
+		switch {
+		case failed != nil:
+			if first == nil {
+				first = failed
+			}
+		case !readOnly:
+			return false, nil
+		default:
+			readable = true
+		}
+	}
+	if readable {
+		return true, nil
+	}
+	return false, first
+}
+
 // saveRequest is one save the writer asked for.
 type saveRequest struct {
 	args features.ServiceArgs
@@ -179,7 +219,9 @@ type room struct {
 	mu         sync.Mutex
 	id         uint64
 	doc        document
-	access     func(args features.ServiceArgs) (readOnly bool, failed *features.ServiceResponse)
+	fileAccess bool            // a Volume file's room: the Volume's grants let in (set by OpenFile)
+	docKeys    map[string]bool // the FileDocuments whose access the room holds
+	access     []accessFunc // who may join: any one of them (a page's file opened by its page too, forge 35a-3)
 	saves      chan saveRequest
 	dropped    bool   // its save loop has ended
 	saveSeq    uint64 // the last save asked for
@@ -197,7 +239,7 @@ type room struct {
 }
 
 func newRoom(svc *service, id uint64, doc document, access func(features.ServiceArgs) (bool, *features.ServiceResponse)) *room {
-	r := &room{id: id, doc: doc, access: access, svc: svc, awareness: map[uint64]awarenessEntry{}, edits: map[string]chan control{}, saves: make(chan saveRequest, 16)}
+	r := &room{id: id, doc: doc, access: []accessFunc{access}, svc: svc, awareness: map[uint64]awarenessEntry{}, edits: map[string]chan control{}, saves: make(chan saveRequest, 16)}
 	go r.saveLoop()
 	return r
 }

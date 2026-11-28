@@ -25,6 +25,19 @@ type Document interface {
 	Access(args features.ServiceArgs) (readOnly bool, failed *features.ServiceResponse)
 }
 
+// FileDocument is a Document that is a Volume file opened another way,
+// such as a docs page (forge 35a-3): it shares the file's room, so people
+// opening the file and people opening the page edit one document, and the
+// room lets in whoever either way lets in. Load and Save are not used:
+// the room reads and writes the file.
+type FileDocument interface {
+	Document
+	// File is the file's absolute path, and FileType its Volume file type
+	// (markdown or document).
+	File() string
+	FileType() string
+}
+
 // DocumentKind opens documents of one kind from a reference, e.g.
 // {"entity": "note", "id": "…", "field": "body"} for kind "record".
 type DocumentKind struct {

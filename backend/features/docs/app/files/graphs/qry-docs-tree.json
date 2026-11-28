@@ -1,14 +1,14 @@
 {
   "id": "qry-docs-tree",
   "name": "tree",
-  "description": "The subpages of one page, or the top level of a Volume, in their order, outside the trash: what the page tree shows for one open node (it is read lazily, a query per open node). Nothing without volume.read on the Volume.",
+  "description": "The subpages of one page, or the top level of a Volume, in their order, outside the trash: what the page tree shows for one open node (it is read lazily, a query per open node). With volume.read on the Volume every page; otherwise the pages shared with the caller through a page role on them or an ancestor (forge 35a-3).",
   "kind": "data.query",
   "version": 1,
   "owner": "app:docs",
   "spec": {
     "query": "tree",
     "title": "A level of the page tree",
-    "description": "The pages directly under parent (left out: the Volume's top level) in rank order, outside the trash: a list of page records {_id, title, icon, childCount, rank, template, …}; empty without volume.read on the Volume. params {volume, parent?}",
+    "description": "The pages directly under parent (left out: the Volume's top level) in rank order, outside the trash: a list of page records {_id, title, icon, childCount, rank, template, …}; each with access (write, comment or read); without volume.read on the Volume only the pages shared with the caller. params {volume, parent?}",
     "params": {
       "type": "object",
       "properties": {
@@ -51,34 +51,14 @@
       }
     },
     {
-      "id": "read",
-      "type": "data.expression",
-      "position": {
-        "x": 0,
-        "y": 200
-      },
-      "config": {
-        "expr": "\"read\"",
-        "type": "string"
-      }
-    },
-    {
-      "id": "may",
-      "type": "docs.mayUseVolume",
-      "position": {
-        "x": 340,
-        "y": 0
-      }
-    },
-    {
       "id": "query",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 340,
         "y": 0
       },
       "config": {
-        "expr": "{where: {volume: may ? string(volume ?? \"\") : \"-\", parent: (parent ?? \"\") == \"\" ? nil : parent, trashedAt: nil}, sort: [{field: \"rank\"}], fields: [\"title\", \"icon\", \"iconFile\", \"volume\", \"file\", \"parent\", \"childCount\", \"rank\", \"template\", \"database\", \"lastSavedAt\"]}",
+        "expr": "{where: {volume: string(volume ?? \"\"), parent: (parent ?? \"\") == \"\" ? nil : parent, trashedAt: nil}, sort: [{field: \"rank\"}], fields: [\"title\", \"icon\", \"iconFile\", \"volume\", \"file\", \"parent\", \"childCount\", \"rank\", \"template\", \"database\", \"lastSavedAt\", \"ancestors\"]}",
         "type": "json"
       }
     },
@@ -86,11 +66,20 @@
       "id": "find",
       "type": "records.query",
       "position": {
-        "x": 1020,
+        "x": 680,
         "y": 0
       },
       "config": {
         "entity": "docsPage"
+      }
+    },
+    {
+      "id": "visible",
+      "type": "docs.visiblePages",
+      "title": "The pages the caller may read",
+      "position": {
+        "x": 1020,
+        "y": 0
       }
     },
     {
@@ -117,26 +106,6 @@
         "pin": "volume"
       },
       "to": {
-        "node": "may",
-        "pin": "volume"
-      }
-    },
-    {
-      "from": {
-        "node": "read",
-        "pin": "value"
-      },
-      "to": {
-        "node": "may",
-        "pin": "access"
-      }
-    },
-    {
-      "from": {
-        "node": "event",
-        "pin": "volume"
-      },
-      "to": {
         "node": "query",
         "pin": "volume"
       }
@@ -149,16 +118,6 @@
       "to": {
         "node": "query",
         "pin": "parent"
-      }
-    },
-    {
-      "from": {
-        "node": "may",
-        "pin": "allowed"
-      },
-      "to": {
-        "node": "query",
-        "pin": "may"
       }
     },
     {
@@ -184,6 +143,26 @@
     {
       "from": {
         "node": "find",
+        "pin": "records"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "visible",
         "pin": "records"
       },
       "to": {

@@ -26,6 +26,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 )
 
 // AppID is the docs library app's id.
@@ -202,22 +203,38 @@ func PageIDOf(path string) (string, bool) {
 	return id, true
 }
 
+// Saved is a page's document file as written: its page, the file's hash
+// and the pages it links to.
+type Saved struct {
+	Page  string
+	Hash  string
+	Links []string
+}
+
 // SavedPage is the page whose document file an absolute path is, with the
-// file's hash: "", false for any other file.
-func SavedPage(root, file string) (string, string, bool) {
+// file's hash and links: false for any other file.
+func SavedPage(root, file string) (Saved, bool) {
 	if filepath.Base(filepath.Dir(file)) != PagesFolder || !volumeservice.InsideVolume(root, filepath.Dir(file)) {
-		return "", "", false
+		return Saved{}, false
 	}
 	id, ok := PageIDOf(PagesFolder + "/" + filepath.Base(file))
 	if !ok {
-		return "", "", false
+		return Saved{}, false
 	}
 	raw, err := os.ReadFile(file)
 	if err != nil {
-		return "", "", false
+		return Saved{}, false
 	}
 	sum := sha256.Sum256(raw)
-	return id, hex.EncodeToString(sum[:]), true
+	s := Saved{Page: id, Hash: hex.EncodeToString(sum[:]), Links: []string{}}
+	if doc, err := prosemirror.Parse(raw); err == nil {
+		for _, l := range Links(doc) {
+			if l != id {
+				s.Links = append(s.Links, l)
+			}
+		}
+	}
+	return s, true
 }
 
 // validID is a record id: digits only.
@@ -231,4 +248,109 @@ func validID(id string) bool {
 		}
 	}
 	return true
+}
+
+// The page roles (forge 35a-3), granted on one page (authz.RecordResource)
+// and reaching its subpages through their ancestors.
+const (
+	RoleMember    = "pageMember"    // reads and changes the page and its subpages, and adds subpages
+	RoleCommenter = "pageCommenter" // reads them and comments (35b-3)
+	RoleGuest     = "pageGuest"     // reads them
+)
+
+// RolesFor are the page roles that give access: read, comment or write.
+func RolesFor(access string) []string {
+	switch access {
+	case "write":
+		return []string{RoleMember}
+	case "comment":
+		return []string{RoleMember, RoleCommenter}
+	case "read":
+		return []string{RoleMember, RoleCommenter, RoleGuest}
+	}
+	return nil
+}
+
+// PageIDs are a page's id and its ancestors', for authz.HasRole: a role on
+// any of them is a role on the page. page is a page record (its _id and
+// ancestors); nil gives none.
+func PageIDs(page map[string]any) []string {
+	if page == nil {
+		return nil
+	}
+	var out []string
+	if id := fmt.Sprint(page["_id"]); page["_id"] != nil && validID(id) {
+		out = append(out, id)
+	}
+	switch list := page["ancestors"].(type) {
+	case []any:
+		for _, a := range list {
+			if id := fmt.Sprint(a); validID(id) {
+				out = append(out, id)
+			}
+		}
+	case []string:
+		for _, id := range list {
+			if validID(id) {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
+// MayPage tells whether p has access ("read", "comment" or "write") to a
+// page of a Volume: through the Volume's grants (the floor, MayUse, where
+// comment is read), or through a page role held on the page or one of its
+// ancestors. A nil page (a Volume's top level) is the Volume's grants alone.
+func MayPage(ctx context.Context, p features.Principal, volumeID string, page map[string]any, access string) bool {
+	floor := access
+	if floor == "comment" {
+		floor = "read"
+	}
+	if MayUse(ctx, p, volumeID, floor) {
+		return true
+	}
+	if page != nil && fmt.Sprint(page["volume"]) != volumeID && page["volume"] != nil {
+		return false // a page of another Volume never lends its roles
+	}
+	ids := PageIDs(page)
+	if len(ids) == 0 {
+		return false
+	}
+	for _, role := range RolesFor(access) {
+		if authz.HasRole(ctx, p, role, ids) {
+			return true
+		}
+	}
+	return false
+}
+
+// PageAccess is the most p may do with a page: "write", "comment", "read"
+// or "" (nothing).
+func PageAccess(ctx context.Context, p features.Principal, volumeID string, page map[string]any) string {
+	for _, a := range []string{"write", "comment", "read"} {
+		if MayPage(ctx, p, volumeID, page, a) {
+			return a
+		}
+	}
+	return ""
+}
+
+// SharedAccess is the access a page role held on the page itself gives p
+// ("write", "comment", "read" or ""): what is shared with p, not inherited
+// from an ancestor or the Volume (the Shared list).
+func SharedAccess(ctx context.Context, p features.Principal, page map[string]any) string {
+	id := fmt.Sprint(page["_id"])
+	if page == nil || !validID(id) {
+		return ""
+	}
+	for _, a := range []string{"write", "comment", "read"} {
+		for _, role := range RolesFor(a) {
+			if authz.HasRole(ctx, p, role, id) {
+				return a
+			}
+		}
+	}
+	return ""
 }
