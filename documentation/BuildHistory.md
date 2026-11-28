@@ -1089,3 +1089,10 @@ Built mirrored Volumes (`volumeservice.Marker.Mirror`, read-only through `Check`
 ## Forge 24f: `git.ssh` and keys that are never stored
 
 Built `features/connectors/git/ssh` (the `git.ssh` type sharing `git.https`' session through `https.NewWith` and `https.Transport`), `git.key@1` (`unlock`, `lock`, `keyStatus`), Secret operations (`connectors.Operation.Secret`, sent only by the `connection.secretCall` live call through `connectors.WithSecretCall`), and the `locked` detail on `auth` errors, which `Connections.Failed` skips. Wired, with all the git types, nodes and tools, from `features/wiring/git.go` (`wiring.Env.Mirrors` gives the nodes the mirrored Volumes). Later parts must: give any operation that takes a secret `Secret: true` and send it only through `connection.secretCall`; never put a passphrase or other secret in a graph, tool or job's args; reuse `https.NewWith` for another git transport. `GitConnector.md` › *Built in forge 24f*.
+
+### Part 30i: the Trello adapter (forge 30i)
+- **Built** (Foundation `features/tasks/tracker/trello`, documented in `Tasks.md` › *Built in forge 30i*): the connector type `tasks.trello` implements `tasks.tracker@1` on Trello's REST API with an API key and token, and passes `trackertest.Run` against a cassette. It is listed with the other adapter types in `wiring/tasks.go`.
+- **What later parts must do because of it:**
+  - A tracker type with no versions or idempotency keys makes its own: a card's version is its `dateLastActivity`, a write given a version reads the card first, and our key lives in the text as a hidden Markdown reference (`[axiom-task]: #<key>`). Asana (30j) does the same.
+  - `trellosim` is a small Trello API in memory, written from the API reference; cassettes are written from it (`TRELLO_CASSETTE=write`) and are byte for byte repeatable. Recording from a real board (`TRACKER_RECORD=1`) waits for Dec 15.
+  - The sync keeps `outside.synced` (what both sides held when it last wrote), so a task changed here after the sync's own write is still pushed (fix to 30h).
