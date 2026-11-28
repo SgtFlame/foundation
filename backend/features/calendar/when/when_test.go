@@ -257,3 +257,25 @@ func TestBusy(t *testing.T) {
 		t.Fatalf("%+v %v", iv, err)
 	}
 }
+
+func TestWindows(t *testing.T) {
+	for iana, want := range map[string]string{"America/New_York": "Eastern Standard Time", "Europe/London": "GMT Standard Time", "UTC": "UTC", "": "UTC", "Pacific Standard Time": "Pacific Standard Time"} {
+		if got, ok := Windows(iana); !ok || got != want {
+			t.Fatalf("Windows(%q) = %q %v, want %q", iana, got, ok, want)
+		}
+	}
+	if _, ok := Windows("Mars/Olympus"); ok {
+		t.Fatal("an unknown zone has a Windows name")
+	}
+	// Every Windows name goes there and back.
+	for w := range windowsZones {
+		iana, _ := IANA(w)
+		back, ok := Windows(iana)
+		if !ok {
+			t.Fatalf("%s → %s has no Windows name", w, iana)
+		}
+		if again, _ := IANA(back); again != iana {
+			t.Fatalf("%s → %s → %s → %s", w, iana, back, again)
+		}
+	}
+}

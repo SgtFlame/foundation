@@ -110,7 +110,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		b.Warn(ctx, "a hook's rate could not be checked: %v", err) // not a reason to refuse
 	}
-	cb := adapter.Callback{Method: r.Method, Path: r.URL.Path, Header: r.Header.Clone(), Body: body, ReceivedAt: s.now().UTC()}
+	cb := adapter.Callback{Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery, Header: r.Header.Clone(), Body: body, ReceivedAt: s.now().UTC()}
 	raw, _ := json.Marshal(cb)
 	rctx, cancel := context.WithTimeout(ctx, adapter.ReceiveTimeout+2*time.Second)
 	defer cancel()
@@ -139,6 +139,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		default:
 			answer(w, http.StatusServiceUnavailable, "try again later")
 		}
+		return
+	}
+	var got adapter.Received
+	if len(rep.Result) > 0 && json.Unmarshal(rep.Result, &got) == nil && got.Answer != nil &&
+		got.Answer.ContentType == "text/plain" && len(got.Answer.Body) <= adapter.MaxAnswer {
+		// A service's check of the URL (Graph's validationToken): its
+		// answer, exactly, and nothing a browser could take for a page.
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, got.Answer.Body)
 		return
 	}
 	answer(w, http.StatusOK, "ok")

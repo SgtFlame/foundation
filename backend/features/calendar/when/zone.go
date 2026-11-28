@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	_ "time/tzdata" // every process agrees on the zones (question 28.8)
 )
@@ -69,6 +70,38 @@ func IANA(zone string) (string, bool) {
 	}
 	return zone, true
 }
+
+// Windows maps an IANA zone (or a Windows name, kept as it is) to the
+// Windows name Outlook and Microsoft Graph write, from the same CLDR
+// table, and whether there is one; where several Windows names map to
+// one IANA zone the first in sort order is given.
+func Windows(zone string) (string, bool) {
+	if _, ok := windowsZones[zone]; ok {
+		return zone, true
+	}
+	reverseOnce.Do(func() {
+		reverse = map[string]string{}
+		for w, iana := range windowsZones {
+			if cur, ok := reverse[iana]; !ok || w < cur {
+				reverse[iana] = w
+			}
+		}
+	})
+	switch zone {
+	case "", "Z", "Etc/UTC":
+		zone = "UTC"
+	}
+	w, ok := reverse[zone]
+	if !ok && zone == "UTC" {
+		return "UTC", true
+	}
+	return w, ok
+}
+
+var (
+	reverseOnce sync.Once
+	reverse     map[string]string
+)
 
 // ParseLocal reads a local time, with or without seconds.
 func ParseLocal(s string) (time.Time, error) {

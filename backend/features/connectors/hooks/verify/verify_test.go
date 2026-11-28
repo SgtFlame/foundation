@@ -110,3 +110,25 @@ func TestGoogleChannel(t *testing.T) {
 		t.Fatalf("no secret: %v", err)
 	}
 }
+
+func TestGraphClientState(t *testing.T) {
+	now := time.Unix(1_790_000_000, 0)
+	two := []byte(`{"value":[{"clientState":"s3cret","changeType":"updated"},{"clientState":"s3cret","changeType":"deleted"}]}`)
+	if err := Verify(GraphClientState, "s3cret", http.Header{}, two, now); err != nil {
+		t.Fatalf("its own state: %v", err)
+	}
+	for name, body := range map[string]string{
+		"one wrong":   `{"value":[{"clientState":"s3cret"},{"clientState":"other"}]}`,
+		"missing":     `{"value":[{"changeType":"updated"}]}`,
+		"empty list":  `{"value":[]}`,
+		"not json":    `validationToken`,
+		"not a value": `{"clientState":"s3cret"}`,
+	} {
+		if err := Verify(GraphClientState, "s3cret", http.Header{}, []byte(body), now); !errors.Is(err, ErrSignature) {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if err := Verify(GraphClientState, "", http.Header{}, GraphBody("", nil), now); !errors.Is(err, ErrSignature) {
+		t.Fatalf("no secret: %v", err)
+	}
+}

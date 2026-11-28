@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -46,6 +47,17 @@ func (receiver) Receive(ctx adapter.Context, conn adapter.Connection, cb adapter
 	return []adapter.Event{{Contract: connectorstest.ContractRef, Name: "finished", ID: p.ID, Payload: cb.Body}}, nil
 }
 
+// challenger echoes ?validationToken= as Microsoft Graph asks.
+type challenger struct{}
+
+func (challenger) Challenge(cb adapter.Callback) (adapter.Answer, bool) {
+	q, _ := url.ParseQuery(cb.Query)
+	if tok := q.Get("validationToken"); tok != "" {
+		return adapter.Answer{ContentType: "text/plain", Body: tok}, true
+	}
+	return adapter.Answer{}, false
+}
+
 // flaky books fail the next publishes while failing > 0.
 type flaky struct {
 	connectors.Books
@@ -75,7 +87,7 @@ func setup(t *testing.T, scheme string) *fixture {
 		t.Fatal(err)
 	}
 	o := adapter.Options{Name: "hooks", Types: []connectors.Type{hookType()}, Contracts: []connectors.Contract{connectorstest.Contract()},
-		Impls: []adapter.Impl{{Type: "test.hook", Receive: receiver{}, Open: func(adapter.Context, adapter.Connection) (adapter.Session, error) {
+		Impls: []adapter.Impl{{Type: "test.hook", Receive: receiver{}, Challenge: challenger{}, Open: func(adapter.Context, adapter.Connection) (adapter.Session, error) {
 			return nil, connectors.Errorf(connectors.CodeNotSupported, "no calls")
 		}}},
 		Books: f.books,
@@ -150,6 +162,13 @@ func TestSchemes(t *testing.T) {
 			f := setup(t, scheme)
 			h := f.hook()
 			body := []byte(`{"id":"evt_1","jobId":"j1"}`)
+			badBody := []byte(`{"id":"evt_2","jobId":"j2"}`)
+			if scheme == verify.GraphClientState { // the secret is in the body
+				body = verify.GraphBody(secret, nil)
+				body = append(body[:len(body)-1], []byte(`,"id":"evt_1"}`)...)
+				badBody = verify.GraphBody("whsec_b3RoZXI=", nil)
+				badBody = append(badBody[:len(badBody)-1], []byte(`,"id":"evt_2"}`)...)
+			}
 			if w := f.post(h.ID, verify.Sign(scheme, secret, body, time.Now()), body); w.Code != 200 {
 				t.Fatalf("signed: %d %s", w.Code, w.Body)
 			}
@@ -157,10 +176,10 @@ func TestSchemes(t *testing.T) {
 				t.Fatalf("events: %d", n)
 			}
 			bad := verify.Sign(scheme, "whsec_b3RoZXI=", body, time.Now())
-			if w := f.post(h.ID, bad, []byte(`{"id":"evt_2","jobId":"j2"}`)); w.Code != 400 {
+			if w := f.post(h.ID, bad, badBody); w.Code != 400 {
 				t.Fatalf("bad signature: %d", w.Code)
 			}
-			if scheme != "github" && scheme != "google-channel" { // GitHub and Google channels sign no time
+			if scheme != "github" && scheme != "google-channel" && scheme != verify.GraphClientState { // these sign no time
 				old := []byte(`{"id":"evt_3","jobId":"j3"}`)
 				if w := f.post(h.ID, verify.Sign(scheme, secret, old, time.Now().Add(-time.Hour)), old); w.Code != 400 {
 					t.Fatalf("expired: %d", w.Code)
@@ -260,5 +279,26 @@ func TestRateLimit(t *testing.T) {
 	}
 	if codes[0] != 200 || codes[1] != 200 || codes[2] != 429 {
 		t.Fatalf("codes: %v", codes)
+	}
+}
+
+// A service's check of the URL is answered with exactly what it asked to
+// see echoed, before any secret is needed, and makes no event.
+func TestChallenge(t *testing.T) {
+	f := setup(t, "hmac-sha256")
+	h := f.hook()
+	r := httptest.NewRequest(http.MethodPost, hooks.Path+h.ID+"?calendar=c1&validationToken="+url.QueryEscape("Validation: <tok>&1"), nil)
+	r.Header.Set("Content-Type", "text/plain")
+	w := httptest.NewRecorder()
+	f.hs.ServeHTTP(w, r)
+	if w.Code != 200 || w.Body.String() != "Validation: <tok>&1" || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") || w.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("challenge: %d %q %v", w.Code, w.Body, w.Header())
+	}
+	if n := f.events(); n != 0 {
+		t.Fatalf("a check made events: %d", n)
+	}
+	// Without a token it is a callback like any other, and refused unsigned.
+	if w := f.post(h.ID, http.Header{}, []byte(`{"id":"evt_9"}`)); w.Code != 400 {
+		t.Fatalf("unsigned: %d", w.Code)
 	}
 }

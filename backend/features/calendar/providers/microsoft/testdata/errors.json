@@ -1,0 +1,280 @@
+{
+ "provider": "microsoft",
+ "source": "written from the Microsoft Graph v1.0 reference (event update's 412 ErrorIrresolvableConflict, a calendar view delta's 410 SyncStateNotFound, throttling's 429 with Retry-After, 503, 401 InvalidAuthenticationToken); re-record against a real Microsoft 365 tenant after 2026-12-15",
+ "interactions": [
+  {
+   "request": {
+    "method": "GET",
+    "url": "https://graph.microsoft.test/v1.0/me/calendars",
+    "query": "%24top=100"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "@odata.context": "https://graph.microsoft.test/v1.0/$metadata#users('ana')/calendars",
+     "value": [
+      {
+       "id": "AAMkCal-ana",
+       "name": "Calendar",
+       "color": "auto",
+       "hexColor": "",
+       "isDefaultCalendar": true,
+       "changeKey": "fJKVL07sbkmIfHqjbDnRgQAAAAACJw==",
+       "canShare": true,
+       "canViewPrivateItems": true,
+       "canEdit": true,
+       "allowedOnlineMeetingProviders": [
+        "teamsForBusiness"
+       ],
+       "defaultOnlineMeetingProvider": "teamsForBusiness",
+       "isTallyingResponses": true,
+       "isRemovable": false,
+       "owner": {
+        "name": "Ana",
+        "address": "ana@example.test"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "url": "https://graph.microsoft.test/v1.0/me/calendars/AAMkCal-ana/events/AAMkEv1",
+    "query": "%24select=id%2Csubject%2Cbody%2Cstart%2Cend%2CisAllDay%2CisCancelled%2CisOrganizer%2CshowAs%2Clocation%2Corganizer%2Cattendees%2CresponseStatus%2Crecurrence%2Ctype%2CseriesMasterId%2CoriginalStart%2CoriginalStartTimeZone%2CoriginalEndTimeZone%2CiCalUId%2CwebLink%2ConlineMeeting%2ClastModifiedDateTime%2CtransactionId%2CcancelledOccurrences"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "@odata.etag": "W/\"DwAAABYAAAB2\"",
+     "id": "AAMkEv1",
+     "subject": "Planning",
+     "bodyPreview": "",
+     "body": {
+      "contentType": "text",
+      "content": ""
+     },
+     "start": {
+      "dateTime": "2026-12-01T10:00:00.0000000",
+      "timeZone": "UTC"
+     },
+     "end": {
+      "dateTime": "2026-12-01T11:00:00.0000000",
+      "timeZone": "UTC"
+     },
+     "originalStartTimeZone": "GMT Standard Time",
+     "originalEndTimeZone": "GMT Standard Time",
+     "isAllDay": false,
+     "isCancelled": false,
+     "isOrganizer": true,
+     "showAs": "busy",
+     "type": "singleInstance",
+     "iCalUId": "040000008200E00074C5B7101A82E0080000000001",
+     "webLink": "https://outlook.office365.com/owa/?itemid=AAMkEv1",
+     "lastModifiedDateTime": "2026-11-20T09:00:00Z",
+     "location": {
+      "displayName": ""
+     },
+     "organizer": {
+      "emailAddress": {
+       "name": "Ana",
+       "address": "ana@example.test"
+      }
+     },
+     "responseStatus": {
+      "response": "organizer",
+      "time": "0001-01-01T00:00:00Z"
+     },
+     "attendees": [],
+     "recurrence": null,
+     "onlineMeeting": null,
+     "cancelledOccurrences": []
+    }
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "url": "https://graph.microsoft.test/v1.0/me/calendars/AAMkCal-ana/events/AAMkEv1",
+    "query": "%24select=id%2Csubject%2Cbody%2Cstart%2Cend%2CisAllDay%2CisCancelled%2CisOrganizer%2CshowAs%2Clocation%2Corganizer%2Cattendees%2CresponseStatus%2Crecurrence%2Ctype%2CseriesMasterId%2CoriginalStart%2CoriginalStartTimeZone%2CoriginalEndTimeZone%2CiCalUId%2CwebLink%2ConlineMeeting%2ClastModifiedDateTime%2CtransactionId%2CcancelledOccurrences"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "@odata.etag": "W/\"DwAAABYAAAB2\"",
+     "id": "AAMkEv1",
+     "subject": "Planning",
+     "bodyPreview": "",
+     "body": {
+      "contentType": "text",
+      "content": ""
+     },
+     "start": {
+      "dateTime": "2026-12-01T10:00:00.0000000",
+      "timeZone": "UTC"
+     },
+     "end": {
+      "dateTime": "2026-12-01T11:00:00.0000000",
+      "timeZone": "UTC"
+     },
+     "originalStartTimeZone": "GMT Standard Time",
+     "originalEndTimeZone": "GMT Standard Time",
+     "isAllDay": false,
+     "isCancelled": false,
+     "isOrganizer": true,
+     "showAs": "busy",
+     "type": "singleInstance",
+     "iCalUId": "040000008200E00074C5B7101A82E0080000000001",
+     "webLink": "https://outlook.office365.com/owa/?itemid=AAMkEv1",
+     "lastModifiedDateTime": "2026-11-20T09:00:00Z",
+     "location": {
+      "displayName": ""
+     },
+     "organizer": {
+      "emailAddress": {
+       "name": "Ana",
+       "address": "ana@example.test"
+      }
+     },
+     "responseStatus": {
+      "response": "organizer",
+      "time": "0001-01-01T00:00:00Z"
+     },
+     "attendees": [],
+     "recurrence": null,
+     "onlineMeeting": null,
+     "cancelledOccurrences": []
+    }
+   }
+  },
+  {
+   "request": {
+    "method": "PATCH",
+    "url": "https://graph.microsoft.test/v1.0/me/calendars/AAMkCal-ana/events/AAMkEv1",
+    "body": {
+     "subject": "x"
+    }
+   },
+   "response": {
+    "status": 412,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "error": {
+      "code": "ErrorIrresolvableConflict",
+      "message": "The send or update operation could not be performed because the change key passed in the request does not match the current change key for the item.",
+      "innerError": {
+       "date": "2026-11-28T12:00:00",
+       "request-id": "00000000-0000-0000-0000-000000000000"
+      }
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "url": "https://graph.microsoft.test/v1.0/me/calendars/AAMkCal-ana/calendarView/delta",
+    "query": "$deltatoken=old"
+   },
+   "response": {
+    "status": 410,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "error": {
+      "code": "SyncStateNotFound",
+      "message": "The sync state generation is not found. Please re-synchronize.",
+      "innerError": {
+       "date": "2026-11-28T12:00:00",
+       "request-id": "00000000-0000-0000-0000-000000000000"
+      }
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "url": "https://graph.microsoft.test/v1.0/me/calendars/AAMkCal-ana/events/AAMkEv1",
+    "query": "%24select=id%2Csubject%2Cbody%2Cstart%2Cend%2CisAllDay%2CisCancelled%2CisOrganizer%2CshowAs%2Clocation%2Corganizer%2Cattendees%2CresponseStatus%2Crecurrence%2Ctype%2CseriesMasterId%2CoriginalStart%2CoriginalStartTimeZone%2CoriginalEndTimeZone%2CiCalUId%2CwebLink%2ConlineMeeting%2ClastModifiedDateTime%2CtransactionId%2CcancelledOccurrences"
+   },
+   "response": {
+    "status": 429,
+    "headers": {
+     "Content-Type": "application/json",
+     "Retry-After": "7"
+    },
+    "body": {
+     "error": {
+      "code": "TooManyRequests",
+      "message": "Application is over its MailboxConcurrency limit.",
+      "innerError": {
+       "date": "2026-11-28T12:00:00",
+       "request-id": "00000000-0000-0000-0000-000000000000"
+      }
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "url": "https://graph.microsoft.test/v1.0/me/calendars/AAMkCal-ana/events/AAMkEv1",
+    "query": "%24select=id%2Csubject%2Cbody%2Cstart%2Cend%2CisAllDay%2CisCancelled%2CisOrganizer%2CshowAs%2Clocation%2Corganizer%2Cattendees%2CresponseStatus%2Crecurrence%2Ctype%2CseriesMasterId%2CoriginalStart%2CoriginalStartTimeZone%2CoriginalEndTimeZone%2CiCalUId%2CwebLink%2ConlineMeeting%2ClastModifiedDateTime%2CtransactionId%2CcancelledOccurrences"
+   },
+   "response": {
+    "status": 503,
+    "headers": {
+     "Content-Type": "application/json",
+     "Retry-After": "30"
+    },
+    "body": {
+     "error": {
+      "code": "ServiceNotAvailable",
+      "message": "The service is temporarily unavailable.",
+      "innerError": {
+       "date": "2026-11-28T12:00:00",
+       "request-id": "00000000-0000-0000-0000-000000000000"
+      }
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "url": "https://graph.microsoft.test/v1.0/me/calendars/AAMkCal-ana/events/AAMkEv1",
+    "query": "%24select=id%2Csubject%2Cbody%2Cstart%2Cend%2CisAllDay%2CisCancelled%2CisOrganizer%2CshowAs%2Clocation%2Corganizer%2Cattendees%2CresponseStatus%2Crecurrence%2Ctype%2CseriesMasterId%2CoriginalStart%2CoriginalStartTimeZone%2CoriginalEndTimeZone%2CiCalUId%2CwebLink%2ConlineMeeting%2ClastModifiedDateTime%2CtransactionId%2CcancelledOccurrences"
+   },
+   "response": {
+    "status": 401,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "error": {
+      "code": "InvalidAuthenticationToken",
+      "message": "Lifetime validation failed, the token is expired.",
+      "innerError": {
+       "date": "2026-11-28T12:00:00",
+       "request-id": "00000000-0000-0000-0000-000000000000"
+      }
+     }
+    }
+   }
+  }
+ ]
+}
