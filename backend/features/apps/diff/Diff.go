@@ -205,6 +205,8 @@ func manifestKeys(path string) func(any) string {
 		return by("name")
 	case "ephemeral":
 		return by("topic")
+	case "panels":
+		return by("id")
 	case "roles", "triggers", "items", "rules":
 		return by("id", "name")
 	case "entities":

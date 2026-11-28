@@ -80,6 +80,7 @@ type evaluator struct {
 	samples bool           // the root takes its preview data as props
 	design  bool           // the draft's nodes are tagged with their key paths (Node.Src)
 	params  map[string]any // the page's params, which the root takes as props it declares
+	hosted  bool           // the root drops the props it does not declare (HostedPage)
 }
 
 // PrefabPage is a page drawn from a published prefab (forge 04b question
@@ -693,7 +694,7 @@ func (e *evaluator) mount(r *Render, outer *scope, kp, id string, version int, d
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(props)) {
-		if _, ok := def.Props[k]; !ok {
+		if _, ok := def.Props[k]; !ok && !(e.hosted && len(path) == 0) {
 			problems = append(problems, Problem{Message: fmt.Sprintf("%s has no prop %s", def.Name, k)})
 		}
 	}

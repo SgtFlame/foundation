@@ -119,6 +119,12 @@ export class UiSession {
 
   getState = () => this.state
 
+  // Performs client actions as this session's host would: a hosted page
+  // (an app's panel, forge 40f) hands its actions to the page hosting it
+  perform(actions: UiAction[]) {
+    if (actions.length) this.onActions?.(actions)
+  }
+
   // Sets who performs the client actions handlers return (the hosting tab)
   setActionHandler(handler: ((actions: UiAction[]) => void) | undefined) {
     this.onActions = handler

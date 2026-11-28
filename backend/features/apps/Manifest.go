@@ -53,8 +53,10 @@ type Manifest struct {
 	// Ephemeral are topics of signals never stored, such as typing (forge
 	// 26d-1).
 	Ephemeral []Ephemeral `json:"ephemeral"`
-	Requires  Requires    `json:"requires"`
-	Version   int         `json:"version"` // the published version; 0 in a draft never published
+	// Panels are views the app places in other apps' pages (forge 40f).
+	Panels   []Panel  `json:"panels"`
+	Requires Requires `json:"requires"`
+	Version  int      `json:"version"` // the published version; 0 in a draft never published
 }
 
 // DefaultFrame is the prefab an app that names no frame is framed by:
@@ -263,6 +265,9 @@ func Normalize(m *Manifest) {
 	}
 	if m.Ephemeral == nil {
 		m.Ephemeral = []Ephemeral{}
+	}
+	if m.Panels == nil {
+		m.Panels = []Panel{}
 	}
 	if m.Connectors == nil {
 		m.Connectors = []Connector{}

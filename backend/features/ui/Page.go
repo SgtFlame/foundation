@@ -177,6 +177,20 @@ func AppPage(build func(r *Render) *Node) Page {
 	}}
 }
 
+// HostedPage is AppPage for a page another app's page hosts (an app's
+// panel, forge 40f): the host gives the same params to every panel, so the
+// root prefab takes those of them it declares and the rest are dropped.
+func HostedPage(build func(r *Render) *Node) Page {
+	return Page{prefab: "-", Render: func(r *Render) *Node {
+		n := build(r)
+		if n == nil {
+			return nil
+		}
+		e := &evaluator{s: r.s, hosted: true}
+		return e.instance(r, &scope{}, n, nil, "")
+	}}
+}
+
 // appID is the app the page belongs to: its App, else the first part of
 // its id ("<appId>/<page>"); "" for a draft run (the app id draft is
 // reserved).

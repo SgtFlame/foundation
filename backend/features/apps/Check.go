@@ -79,6 +79,7 @@ func CheckManifest(m Manifest, env Env) []live.Problem {
 	c.tools()
 	c.projectors()
 	c.ephemeral()
+	c.panels()
 	c.requires()
 	return c.problems
 }

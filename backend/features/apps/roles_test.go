@@ -39,7 +39,7 @@ func TestAgentUseAction(t *testing.T) {
 func TestRoleNamesRequiredType(t *testing.T) {
 	v := Version{Owned: []string{"note"}, Required: map[string]string{"mailMessage": "mail"}, Manifest: Manifest{ID: "sales", Name: "Sales",
 		Entities: []string{"note", "mailMessage"}, Requires: Requires{Apps: []string{"mail"}},
-		Roles:    []Role{{ID: "matcher", Actions: []string{"entity:mailMessage.read", "entity:note.create", "entity:other.read"}}}}}
+		Roles: []Role{{ID: "matcher", Actions: []string{"entity:mailMessage.read", "entity:note.create", "entity:other.read"}}}}}
 	got := AppRoles(v)[0].Permissions
 	if !slices.Equal(got, []string{"app:mail/entity:mailMessage/record.read", "app:sales/entity:note/record.create"}) {
 		t.Errorf("permissions: %v", got)
