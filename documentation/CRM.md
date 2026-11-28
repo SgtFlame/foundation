@@ -35,7 +35,7 @@ The CRM library app (forge iteration 40, `forge/documentation/plans/040-CRM.md`)
 - **Tools** (manifest `tools`, as the caller):
   - `crm.findContact {email | name}`: contacts with their company and open deals.
   - `crm.logActivity`
-  - `crm.createDeal`: the default pipeline's first open stage when none is given, at the end of its column. It makes a proposal when `propose` is set or the calling agent's `autonomy` is `suggest`.
+  - `crm.createDeal`: the default pipeline's first open stage when none is given, at the end of its column. It makes a proposal when `propose` is set or the calling agent's `autonomy` is `suggest`. A run confined to some records (its reach) may make a deal only for a company or contact among them, or with `source` naming one of them (`workbench:<entity>/<id>`, such as a Mail thread; forge 40f).
   - `crm.updateDeal`: refuses `stage` and `owner`.
   - `crm.moveDeal`: through `deal.moveStage`.
   - `crm.importContacts`: up to 500 rows through `record.upsert`, matched on the trimmed, lower-cased email.

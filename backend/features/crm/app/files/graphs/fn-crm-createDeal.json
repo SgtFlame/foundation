@@ -1,7 +1,7 @@
 {
   "id": "fn-crm-createDeal",
   "name": "Create a deal",
-  "description": "Makes a deal as the caller, who owns it, in a pipeline (the default one when left out) at a stage (its first open one when left out), at the end of that stage's column, its probability the stage's. It is a proposal (state proposed, waiting for a person's deal.accept) when propose is set or the calling agent's autonomy is suggest. An agent confined to some records (its run's reach) may make one only for a company or contact among them. Gives the deal's id and whether it is a proposal.",
+  "description": "Makes a deal as the caller, who owns it, in a pipeline (the default one when left out) at a stage (its first open one when left out), at the end of that stage's column, its probability the stage's. It is a proposal (state proposed, waiting for a person's deal.accept) when propose is set or the calling agent's autonomy is suggest. An agent confined to some records (its run's reach) may make one only for a company or contact among them, or from one of them named as its source (forge 40f, a Mail agent on its thread). Gives the deal's id and whether it is a proposal.",
   "kind": "function",
   "version": 1,
   "owner": "app:crm",
@@ -61,6 +61,12 @@
             "type": "bool",
             "optional": true,
             "description": "Make it a proposal a person accepts"
+          },
+          {
+            "id": "source",
+            "type": "string",
+            "optional": true,
+            "description": "The link to what it came from, workbench:\u003centity\u003e/\u003cid\u003e, such as workbench:mailThread/\u003cthread id\u003e; an agent confined to that record (its run's reach) may then make it"
           }
         ]
       }
@@ -224,7 +230,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let st = find(stages ?? [], #._id == sid);\nlet cs = contacts ?? [];\nlet refs = concat((company ?? \"\") != \"\" ? [{entity: \"crmCompany\", id: company}] : [], map(cs, ({entity: \"crmContact\", id: string(#)})));\nlet reached = len(reach ?? []) == 0 || any(refs, { let r = #; any(reach, #.entity == r.entity \u0026\u0026 string(#.id) == r.id) });\nlet proposed = (propose ?? false) || string(agentRecord?.autonomy ?? \"\") == \"suggest\";\n{problem: trim(name ?? \"\") == \"\" ? \"give the deal a name\"\n  : pid == \"none\" ? \"there is no pipeline yet: make one with pipeline.create\"\n  : st == nil ? \"there is no stage \" + sid + \" in the pipeline\"\n  : !reached ? \"this run may only make deals for the company or contacts it was started for\" : \"\",\n proposed: proposed,\n args: {entity: \"crmDeal\", values: {name: trim(name ?? \"\"), amount: (amount ?? \"\") == \"\" ? nil : amount, pipeline: pid, stage: sid, position: rank,\n   probability: st?.probability, company: (company ?? \"\") == \"\" ? nil : company, contacts: cs, closeDate: (closeDate ?? \"\") == \"\" ? nil : closeDate,\n   owner: user == \"\" ? nil : user, state: proposed ? \"proposed\" : \"active\"}}}",
+        "expr": "let st = find(stages ?? [], #._id == sid);\nlet cs = contacts ?? [];\nlet refs = concat((company ?? \"\") != \"\" ? [{entity: \"crmCompany\", id: company}] : [], map(cs, ({entity: \"crmContact\", id: string(#)})));\nlet fromReached = (source ?? \"\") != \"\" \u0026\u0026 any(reach ?? [], \"workbench:\" + #.entity + \"/\" + string(#.id) == source);\nlet reached = len(reach ?? []) == 0 || fromReached || any(refs, { let r = #; any(reach, #.entity == r.entity \u0026\u0026 string(#.id) == r.id) });\nlet proposed = (propose ?? false) || string(agentRecord?.autonomy ?? \"\") == \"suggest\";\n{problem: trim(name ?? \"\") == \"\" ? \"give the deal a name\"\n  : pid == \"none\" ? \"there is no pipeline yet: make one with pipeline.create\"\n  : st == nil ? \"there is no stage \" + sid + \" in the pipeline\"\n  : !reached ? \"this run may only make deals for the company or contacts it was started for, or from the record it was started for (source)\" : \"\",\n proposed: proposed,\n args: {entity: \"crmDeal\", values: {name: trim(name ?? \"\"), amount: (amount ?? \"\") == \"\" ? nil : amount, pipeline: pid, stage: sid, position: rank,\n   probability: st?.probability, company: (company ?? \"\") == \"\" ? nil : company, contacts: cs, closeDate: (closeDate ?? \"\") == \"\" ? nil : closeDate,\n   owner: user == \"\" ? nil : user, state: proposed ? \"proposed\" : \"active\"}}}",
         "type": "json"
       }
     },
@@ -365,6 +371,16 @@
     }
   ],
   "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "source"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "source"
+      }
+    },
     {
       "from": {
         "node": "call",
