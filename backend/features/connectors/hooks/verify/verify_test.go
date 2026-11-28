@@ -88,3 +88,25 @@ func TestDocumentedRecipes(t *testing.T) {
 		t.Errorf("hmac-sha256: %v", err)
 	}
 }
+
+// A Google channel's ping is taken with the channel's token and refused
+// with another or none; it signs neither body nor time (forge 28j).
+func TestGoogleChannel(t *testing.T) {
+	now := time.Unix(1_790_000_000, 0)
+	h := Sign(GoogleChannel, "chan-token", nil, now)
+	if h.Get("X-Goog-Channel-Token") != "chan-token" {
+		t.Fatalf("headers: %v", h)
+	}
+	if err := Verify(GoogleChannel, "chan-token", h, nil, now.Add(time.Hour)); err != nil {
+		t.Fatalf("its own token: %v", err)
+	}
+	if err := Verify(GoogleChannel, "other", h, nil, now); !errors.Is(err, ErrSignature) {
+		t.Fatalf("another token: %v", err)
+	}
+	if err := Verify(GoogleChannel, "chan-token", http.Header{}, nil, now); !errors.Is(err, ErrSignature) {
+		t.Fatalf("no token: %v", err)
+	}
+	if err := Verify(GoogleChannel, "", h, nil, now); !errors.Is(err, ErrSignature) {
+		t.Fatalf("no secret: %v", err)
+	}
+}

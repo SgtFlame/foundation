@@ -6,6 +6,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/calendar/ical"
 	calendarnodes "github.com/SgtFlame/foundation/backend/features/calendar/nodes"
 	"github.com/SgtFlame/foundation/backend/features/calendar/providers/caldav"
+	"github.com/SgtFlame/foundation/backend/features/calendar/providers/google"
 	"github.com/SgtFlame/foundation/backend/features/calendar/providers/ics"
 	calendarsettings "github.com/SgtFlame/foundation/backend/features/calendar/settings"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
@@ -18,7 +19,8 @@ import (
 // (.ics parsed in a limited child process), calendar.events@1, the
 // Calendar test server with its control call, and the outside calendar
 // types CalDAV and ICS feeds (28l), which read every .ics in the child of
-// this program.
+// this program, and Google Calendar (28j), signed in with Google and
+// pushing changes to the connection's hook.
 func init() {
 	Register(Feature{
 		Name: "calendar",
@@ -36,15 +38,15 @@ func init() {
 				return d
 			})
 			calendar.Contribute(reg)
-			connectors.ContributeBuiltins(reg, "calendar", nil, []connectors.Type{caldav.Type(), ics.Type()})
+			connectors.ContributeBuiltins(reg, "calendar", nil, []connectors.Type{caldav.Type(), google.Type(), ics.Type()})
 			caltest.Contribute(reg)
 			caltest.ContributeLive(reg, func() connections.Deps { return env.Connections() }) // caltest.call, for forge caltest
 			return nil
 		},
 		Adapter: func(o *adapter.Options) {
-			o.Types = append(o.Types, caltest.Type(), caldav.Type(), ics.Type())
+			o.Types = append(o.Types, caltest.Type(), caldav.Type(), google.Type(), ics.Type())
 			o.Contracts = append(o.Contracts, calendar.EventsContract(), caltest.ControlContract())
-			o.Impls = append(o.Impls, caltest.Default.Impl(), caldav.Impl(caldav.Options{}), ics.Impl(ics.Options{}))
+			o.Impls = append(o.Impls, caltest.Default.Impl(), caldav.Impl(caldav.Options{}), google.Impl(google.Options{}), ics.Impl(ics.Options{}))
 		},
 	})
 }

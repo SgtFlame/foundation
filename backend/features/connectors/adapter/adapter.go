@@ -271,6 +271,45 @@ type entry struct {
 	sess Session
 	used atomic.Int64 // unix nanoseconds of the last call
 	busy atomic.Int32 // calls running
+	// expires is when the access token the session was opened with
+	// expires (unix nanoseconds, 0 for none; forge 28j).
+	expires atomic.Int64
+}
+
+// TokenMargin is how long before its access token expires a session is
+// opened again, so resolving refreshes the token (forge 28j): within the
+// five minutes before expiry in which Foundation refreshes it.
+var TokenMargin = 4 * time.Minute
+
+// expiring tells whether the session's access token is about to expire.
+func (e *entry) expiring() bool {
+	at := e.expires.Load()
+	return at != 0 && time.Until(time.Unix(0, at)) < TokenMargin
+}
+
+// retire closes a replaced entry's session once its calls are done.
+func retire(e *entry) {
+	go func() {
+		time.Sleep(time.Second) // a call that took the entry just before
+		for e.busy.Load() > 0 {
+			time.Sleep(100 * time.Millisecond)
+		}
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if e.sess != nil {
+			_ = e.sess.Close()
+		}
+	}()
+}
+
+// tokenExpiry is the expiresAt an OAuth connection's settings carry.
+func tokenExpiry(settings json.RawMessage) time.Time {
+	var st struct {
+		ExpiresAt string `json:"expiresAt"`
+	}
+	_ = json.Unmarshal(settings, &st)
+	t, _ := time.Parse(time.RFC3339, st.ExpiresAt)
+	return t
 }
 
 func newServer(nc *nats.Conn, o Options) (*server, error) {
@@ -662,6 +701,12 @@ func (s *server) session(x Context, im Impl, call connectors.ParsedCall) (*entry
 	k := key(call.Tenant, call.Type, call.Connection)
 	s.mu.Lock()
 	e, ok := s.sessions[k]
+	if ok && e.expiring() {
+		// Opened with an access token about to expire: open it again,
+		// which refreshes the token (forge 28j).
+		retire(e)
+		ok = false
+	}
 	if !ok {
 		e = &entry{}
 		s.sessions[k] = e
@@ -682,6 +727,9 @@ func (s *server) session(x Context, im Impl, call connectors.ParsedCall) (*entry
 	}
 	e.sess = sess
 	e.used.Store(time.Now().UnixNano())
+	if at := tokenExpiry(conn.Settings); !at.IsZero() {
+		e.expires.Store(at.UnixNano())
+	}
 	return e, nil
 }
 

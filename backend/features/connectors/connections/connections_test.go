@@ -651,6 +651,60 @@ func TestHookRegistration(t *testing.T) {
 	}
 }
 
+// A registration the service drops unless it is renewed is renewed by an
+// update once it is within RenewBefore of expiring, and left alone before
+// (forge 28j).
+func TestHookRenewal(t *testing.T) {
+	f := setup(t)
+	f.live.PublicBase = "https://axiom.test/"
+	f.deps = *f.live
+	connectorstest.Hooks.Reset()
+	connectorstest.Hooks.ExpireIn(2 * time.Hour) // inside RenewBefore
+	f.installWatcher("")
+	f.serve(connectorstest.Options("a", nil))
+	f.online("test.secure")
+	c := f.create(map[string]any{"type": "test.secure", "name": "Expiring", "owner": "tenant", "settings": map[string]any{"user": "u"},
+		"secrets": map[string]any{"password": "p"}})
+	var h *connections.HookState
+	eventually(t, "the hook registered", 5*time.Second, func() bool {
+		_ = connections.Reconcile(context.Background(), f.deps, 1)
+		now, _, _ := connections.Get(context.Background(), f.p, 1, c.ID)
+		h = now.Hook
+		return h != nil && h.Registered
+	})
+	if h.Expires.IsZero() || time.Until(h.Expires) > 3*time.Hour {
+		t.Fatalf("expires: %v", h.Expires)
+	}
+	connectorstest.Hooks.ExpireIn(7 * 24 * time.Hour) // a renewal lasts a week
+	var wg sync.WaitGroup
+	for range 3 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := connections.Reconcile(context.Background(), f.deps, 1); err != nil {
+				t.Errorf("reconcile: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	eventually(t, "the hook renewed", 5*time.Second, func() bool {
+		now, _, _ := connections.Get(context.Background(), f.p, 1, c.ID)
+		h = now.Hook
+		return h != nil && h.Registered && time.Until(h.Expires) > 6*24*time.Hour
+	})
+	if err := connections.Reconcile(context.Background(), f.deps, 1); err != nil {
+		t.Fatal(err)
+	}
+	calls := connectorstest.Hooks.Calls()
+	if len(calls) != 2 || !strings.HasPrefix(calls[0], "register "+c.ID) || calls[1] != "update "+c.ID+" "+h.URL+" job.finished" {
+		t.Fatalf("calls: %v, want one register and one update", calls)
+	}
+	conn, err := adapter.ResolveOverBus(context.Background(), f.srv.Conn(), 1, "test.secure", c.ID)
+	if err != nil || !strings.Contains(string(conn.Settings), `"hookSecret":"signing-`+c.ID+`"`) {
+		t.Fatalf("the signing secret was not kept across the renewal: %s %v", conn.Settings, err)
+	}
+}
+
 // Events a source's Watch backfilled while callbacks did not arrive
 // reach the trigger once; their late callbacks are dropped as duplicates
 // (forge 26b-2).

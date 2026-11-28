@@ -1,0 +1,1 @@
+| [Connectors.md](Connectors.md) › *Changed in forge 28j* | hook registrations renewed before they expire, sessions opened again before their access token expires, the `google-channel` callback scheme |

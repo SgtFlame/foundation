@@ -111,3 +111,35 @@ Two outside calendar types, Go connector types beside the Calendar test server, 
   - The same package covers discovery through `/.well-known/caldav`, a create retried after a lost answer making one resource, outside changes across a truncated sync, an expired token, series exceptions, `Watch` on both kinds of server, and answers in RFC 6578's own form.
   - For the feed: the read-only suite, a delta skipped on 304, and malformed and oversized feeds refused by the real child.
   - Forge's `features/starter/calendar` (`outside_test.go`): the Calendar app connects, mirrors, pushes and watches through a CalDAV server and a feed.
+
+## Built in forge 28j: Google Calendar
+
+**`calendar.google`** (`calendar/providers/google`) is a Go connector type implementing `calendar.events@1` on the Google Calendar API v3. It shares `calendar/providers` with 28l's types and passes the same contract suite.
+
+- **Sign-in**: the type has `OAuth {provider: google, scopes: [calendar], extra: {access_type: offline, prompt: consent}}` and no settings of its own. The adapter reads `accessToken` when it opens a session. A session is opened again before the token expires (`Connectors.md` › *Changed in forge 28j*). A refused token is `auth`, so the connection shows *Sign in again* once the refresh fails too.
+- **Calendars**: `calendarList.list`. A calendar's id is Google's, and the primary calendar's id is the account's email, which is also the connection's own attendee entry. `accessRole` maps to the contract's access (`freeBusyReader` is `freeBusy`), with the calendar's colour and zone. `primary` names the primary calendar in every operation.
+- **Listing**:
+  - A window is `events.list` with `timeMin`/`timeMax` and `singleEvents=false`. A series comes once, as its master with its `RRULE`, `RDATE` and `EXDATE` lines read into the contract's recurrence (`TZID` and `VALUE=DATE` honoured). Its exceptions come beside it, with `seriesId` and `recurrenceId` (the original start in UTC, or a date). A cancelled occurrence is an exception with status `cancelled`, which the occurrences sync drops.
+  - The cursor is a sync token taken before the window is read, by paging `events.list` for its page tokens only (`fields=nextPageToken,nextSyncToken`). A change made while the window is read then comes again rather than never.
+  - A cursor is `events.list?syncToken`. A deleted event comes cancelled and is reported as removed. Google's 410 is `invalid` with `cursor_expired`.
+- **Writes**:
+  - `event.create` inserts under an id made from our key (`google.EventID`: base32hex of its hash, as Google's ids must be), so a retry is a 409 that reads back what the first try made. It sends no `iCalUID`, since Google takes one or the other.
+  - An exception (`seriesId` and `recurrenceId`) is written in place by patching its occurrence's instance, `<series>_<original start>`.
+  - `event.update` reads the event, merges `set`, and writes it whole with `If-Match`. `event.delete` deletes with `If-Match` (an occurrence by its instance id cancels it), and one already gone is `deleted: false`. A moved etag, before the request or as Google's 412, is `conflict`.
+  - `event.respond` patches only the account's attendee entry (Google's `self`), with `If-Match`.
+- **Free/busy**: `freeBusy.query` for the connection's calendars and for people. Google answers for colleagues it can see, and gives an error for others.
+- **Errors**: 403 or 429 with `rateLimitExceeded`, `userRateLimitExceeded` or `quotaExceeded` is `rateLimited`. Other statuses follow `providers.Status` (401 and other 403s `auth`, 412 `conflict`, 5xx `unavailable`).
+- **Push** (`push.go`): the type has `receives: google-channel` and an `adapter.Registrar`.
+  - `Register` opens a channel (`events.watch`) on every calendar whose events the account may read, when a trigger listens to `eventChanged` or `eventRemoved`, and one on the calendar list (`calendarList.watch`) for `calendarsChanged`. Every channel points at the connection's hook URL and carries one random token, which becomes the hook's signing secret.
+  - The registration keeps the channels' ids and resource ids, and expires with its first channel (a week). Foundation's reconcile pass asks for `Update` a day before. `Update` opens new channels under the same token, then stops the old ones. A renewal tried again leaves at most two sets, both pinging the same hook. `Unregister` stops every channel; one Google no longer knows was stopped already.
+  - `Receive` checks `X-Goog-Channel-Token` against `hookSecret`. It ignores the first `sync` ping, and raises `eventChanged {id, calendar}` for the calendar named in `X-Goog-Resource-URI`, or `calendarsChanged` for the calendar list. The event id is the channel's id and `X-Goog-Message-Number`, so a ping Google sends again is one event. A ping carries no payload: the Calendar app's `onOutsideChanged` trigger pulls the calendar's changes with its cursor.
+  - There is no polling. Without a public URL the connection's hook state says why, and the app's daily catch-up keeps the calendar within a day.
+- **Wired** from `wiring/calendar.go`: the builtin type is registered, and the in-process adapter serves it.
+- **Tested**: `go test ./features/calendar/providers/google` runs the contract suite against `google/googletest`, an in-memory Google Calendar API written from Google's reference (sync tokens, pages, `fields`, ids with 409, `If-Match` with 412, 410 once gone or too old, instances written or deleted in place, watch and stop, freeBusy). The same package covers:
+  - the calendar list's mapping;
+  - series with a moved and a deleted occurrence, outside changes in another zone with a Meet link, and a deleted series by sync token;
+  - an expired token followed by a full sync;
+  - answering as the account, and free/busy for calendars and people;
+  - errors, and a cassette of Google's error answers written from its reference (the infra `cassette` harness);
+  - push: channels opened, pings as events, a forged token, renewal and unregistering.
+  A real account's recording waits for Dec 15.

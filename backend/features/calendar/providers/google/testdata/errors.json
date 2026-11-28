@@ -1,0 +1,28 @@
+{
+  "provider": "google",
+  "source": "written from the Google Calendar API reference (v3: events.update's 412, events.list's 410 for a sync token, the usage limits' 403); re-record against a real account after 2026-12-15",
+  "interactions": [
+    {
+      "request": {"method": "GET", "url": "https://www.googleapis.test/calendar/v3/users/me/calendarList", "query": "maxResults=250"},
+      "response": {"status": 200, "body": {"kind": "calendar#calendarList", "etag": "\"p32g9nb5f4vufg0o\"", "nextSyncToken": "CKCbrLW3x70CEhBhbmFAZXhhbXBsZS50ZXN0", "items": [
+        {"kind": "calendar#calendarListEntry", "etag": "\"1700000000000000\"", "id": "ana@example.test", "summary": "ana@example.test", "timeZone": "Europe/London", "colorId": "14", "backgroundColor": "#9fe1e7", "foregroundColor": "#000000", "selected": true, "accessRole": "owner", "defaultReminders": [{"method": "popup", "minutes": 10}], "primary": true}
+      ]}}
+    },
+    {
+      "request": {"method": "GET", "url": "https://www.googleapis.test/calendar/v3/calendars/ana@example.test/events/evt1"},
+      "response": {"status": 200, "body": {"kind": "calendar#event", "etag": "\"3180000000000001\"", "id": "evt1", "status": "confirmed", "htmlLink": "https://www.google.com/calendar/event?eid=ZXZ0MQ", "created": "2026-11-20T09:00:00.000Z", "updated": "2026-11-20T09:00:00.000Z", "summary": "Planning", "creator": {"email": "ana@example.test", "self": true}, "organizer": {"email": "ana@example.test", "self": true}, "start": {"dateTime": "2026-12-01T10:00:00Z", "timeZone": "Europe/London"}, "end": {"dateTime": "2026-12-01T11:00:00Z", "timeZone": "Europe/London"}, "iCalUID": "evt1@google.com", "sequence": 0, "reminders": {"useDefault": true}, "eventType": "default"}}
+    },
+    {
+      "request": {"method": "PUT", "url": "https://www.googleapis.test/calendar/v3/calendars/ana@example.test/events/evt1", "body": {"summary": "Moved", "start": {"dateTime": "2026-12-01T10:00:00Z", "timeZone": "Europe/London"}}},
+      "response": {"status": 412, "body": {"error": {"errors": [{"domain": "global", "reason": "conditionNotMet", "message": "Precondition Failed", "locationType": "header", "location": "If-Match"}], "code": 412, "message": "Precondition Failed"}}}
+    },
+    {
+      "request": {"method": "GET", "url": "https://www.googleapis.test/calendar/v3/calendars/ana@example.test/events", "query": "maxResults=2500&syncToken=CPDAlvWDx70CEPDAlvWDx70CGAU%3D"},
+      "response": {"status": 410, "body": {"error": {"errors": [{"domain": "calendar", "reason": "fullSyncRequired", "message": "Sync token is no longer valid, a full sync is required.", "locationType": "parameter", "location": "syncToken"}], "code": 410, "message": "Sync token is no longer valid, a full sync is required."}}}
+    },
+    {
+      "request": {"method": "GET", "url": "https://www.googleapis.test/calendar/v3/calendars/ana@example.test/events/evt1"},
+      "response": {"status": 403, "body": {"error": {"errors": [{"domain": "usageLimits", "reason": "rateLimitExceeded", "message": "Rate Limit Exceeded"}], "code": 403, "message": "Rate Limit Exceeded"}}}
+    }
+  ]
+}

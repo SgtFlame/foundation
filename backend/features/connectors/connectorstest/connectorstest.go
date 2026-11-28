@@ -212,6 +212,24 @@ func (Receiver) Receive(ctx adapter.Context, conn adapter.Connection, cb adapter
 type HookService struct {
 	mu    sync.Mutex
 	calls []string
+	ttl   time.Duration
+}
+
+// ExpireIn makes the registrations it gives from now on expire after d
+// (zero for never; forge 28j).
+func (h *HookService) ExpireIn(d time.Duration) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.ttl = d
+}
+
+func (h *HookService) expires() time.Time {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.ttl == 0 {
+		return time.Time{}
+	}
+	return time.Now().Add(h.ttl).UTC()
 }
 
 // Hooks is this process's fake service.
@@ -236,17 +254,19 @@ func (h *HookService) Reset() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.calls = nil
+	h.ttl = 0
 }
 
 // Register registers a hook, signed with signing-<connection>.
 func (h *HookService) Register(ctx adapter.Context, conn adapter.Connection, url string, events []string) (adapter.Registration, string, error) {
 	h.record("register %s %s %s", conn.ID, url, strings.Join(events, ","))
-	return adapter.Registration{ID: "reg-" + conn.ID}, "signing-" + conn.ID, nil
+	return adapter.Registration{ID: "reg-" + conn.ID, ExpiresAt: h.expires()}, "signing-" + conn.ID, nil
 }
 
 // Update changes a registration's URL or events.
 func (h *HookService) Update(ctx adapter.Context, conn adapter.Connection, reg adapter.Registration, url string, events []string) (adapter.Registration, string, error) {
 	h.record("update %s %s %s", conn.ID, url, strings.Join(events, ","))
+	reg.ExpiresAt = h.expires()
 	return reg, "", nil
 }
 

@@ -23,6 +23,10 @@ import (
 // hook.<connection> in cx_locks_<tenant> and a second look after taking it
 // make it once, and a failure is tried again on the next pass.
 
+// RenewBefore is how long before a registration expires Reconcile
+// renews it (forge 28j): Google's push channels last at most a week.
+var RenewBefore = 24 * time.Hour
+
 // hookKept is the hook secret's value.
 type hookKept struct {
 	Registration *connectors.HookRegistration `json:"registration,omitempty"`
@@ -48,7 +52,7 @@ func sameHook(a, b *HookState) bool {
 	}
 	x, y := *a, *b
 	x.At, y.At = time.Time{}, time.Time{}
-	return x.URL == y.URL && slices.Equal(x.Events, y.Events) && x.Registered == y.Registered && x.Manual == y.Manual && x.Error == y.Error
+	return x.URL == y.URL && slices.Equal(x.Events, y.Events) && x.Registered == y.Registered && x.Manual == y.Manual && x.Error == y.Error && x.Expires.Equal(y.Expires)
 }
 
 // syncHook makes c's registration what events (the listened callback
@@ -111,6 +115,9 @@ func syncHook(ctx context.Context, d Deps, tenant uint64, c Connection, events [
 		return setHook(ctx, d, tenant, c, want, false, nil)
 	}
 	want.Registered = true
+	if rep.Registration != nil {
+		want.Expires = rep.Registration.ExpiresAt
+	}
 	secret := rep.Secret
 	if secret == "" {
 		secret = kept.Secret // an update that keeps the signing secret
@@ -119,13 +126,17 @@ func syncHook(ctx context.Context, d Deps, tenant uint64, c Connection, events [
 }
 
 // done reports whether nothing is left to do: the state is what is
-// wanted, or a registration or manual hook for the same URL and events.
+// wanted, or a registration or manual hook for the same URL and events
+// that is not about to expire.
 func done(have, want *HookState) bool {
 	if want == nil {
 		return have == nil
 	}
 	if have == nil || have.URL != want.URL || !slices.Equal(have.Events, want.Events) {
 		return false
+	}
+	if have.Registered && !have.Expires.IsZero() && time.Until(have.Expires) < RenewBefore {
+		return false // renewed by an update, under the same lock
 	}
 	return have.Registered || have.Manual || (want.URL == "" && have.Error == want.Error)
 }

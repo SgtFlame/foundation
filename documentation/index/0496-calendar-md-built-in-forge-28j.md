@@ -1,0 +1,1 @@
+| [Calendar.md](Calendar.md) › *Built in forge 28j* | `calendar.google`: Google sign-in, the calendar list, windows and sync tokens, keyed creates, exceptions written in place, etag-checked writes, free/busy, push channels renewed before they expire; the in-memory Google Calendar API |

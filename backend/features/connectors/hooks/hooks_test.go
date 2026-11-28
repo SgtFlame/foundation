@@ -160,7 +160,7 @@ func TestSchemes(t *testing.T) {
 			if w := f.post(h.ID, bad, []byte(`{"id":"evt_2","jobId":"j2"}`)); w.Code != 400 {
 				t.Fatalf("bad signature: %d", w.Code)
 			}
-			if scheme != "github" { // GitHub signs no time
+			if scheme != "github" && scheme != "google-channel" { // GitHub and Google channels sign no time
 				old := []byte(`{"id":"evt_3","jobId":"j3"}`)
 				if w := f.post(h.ID, verify.Sign(scheme, secret, old, time.Now().Add(-time.Hour)), old); w.Code != 400 {
 					t.Fatalf("expired: %d", w.Code)
