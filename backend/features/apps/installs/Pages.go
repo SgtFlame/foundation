@@ -184,6 +184,7 @@ func pageOf(args features.ServiceArgs, d Deps, id string) (ui.Page, bool, error)
 		if !ok {
 			return ui.Page{}, true, fmt.Errorf("the app %s has no panel %s since version %d", app, id, v.Version)
 		}
+		page.Reach = panelReach(v, pn)
 		return panelPage(page, pn), true, nil
 	}
 	i := slices.IndexFunc(m.EditorKinds, func(k apps.EditorKind) bool { return k.Kind == name })

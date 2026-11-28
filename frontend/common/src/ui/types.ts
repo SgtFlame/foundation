@@ -46,6 +46,8 @@ export interface UiAction {
   name?: string
   helpText?: string
   params?: unknown
+  // navigate: the app whose main tab the route opens in (an app's panel, forge 40f)
+  app?: string
   page?: string
   path?: string[]
   url?: string

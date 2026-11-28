@@ -108,8 +108,9 @@ function AppHost({ object, registry, tabId, page }: AppHostProps) {
             if (a.name) registry.rename(tabId, a.name)
             break
           case 'navigate':
-            // From a page outside the app's main tab: open the app there
-            if (a.page) openAppAt(registry, parseKind(object.kind).app || page.split('/')[0], a.page)
+            // From a page outside the app's main tab (or another app's panel in
+            // it, which names its app): open the app there
+            if (a.page) openAppAt(registry, a.app || parseKind(object.kind).app || page.split('/')[0], a.page)
             break
           case 'copy':
             void navigator.clipboard.writeText(a.text ?? '')

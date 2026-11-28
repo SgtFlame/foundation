@@ -270,6 +270,10 @@ type Action struct {
 	Label    string         `json:"label,omitempty"`
 	Payload  map[string]any `json:"payload,omitempty"`
 	Duration int            `json:"duration,omitempty"`
+	// navigate: the app whose main tab the route opens in, when the page
+	// cannot go there itself (an app's panel in another app's page, forge
+	// 40f)
+	App string `json:"app,omitempty"`
 }
 
 // Handle is what a handler gets: the event's payload, the session's view
@@ -475,6 +479,9 @@ func (h *Handle) Do(a Action) {
 			h.Toast("error", err.Error())
 		}
 		return
+	}
+	if a.Type == "navigate" && a.App == "" {
+		a.App = h.s.page.appID()
 	}
 	h.actions = append(h.actions, a)
 }

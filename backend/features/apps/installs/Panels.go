@@ -5,9 +5,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/apps"
+	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/live"
+	"github.com/SgtFlame/foundation/backend/features/ui"
 )
 
 // PanelsQuery lists the installed apps' panels for a host (forge 40f).
@@ -23,14 +26,14 @@ type PanelRef struct {
 
 // panelsFor are the panels of the installed apps in installed for host that
 // the principal of args may reach, by app then id.
-func panelsFor(installed map[string]apps.Install, host string, may func(app string) bool) []PanelRef {
+func panelsFor(installed map[string]apps.Install, host string, may func(in apps.Install, p apps.Panel) bool) []PanelRef {
 	out := []PanelRef{}
 	for app, in := range installed {
 		if !in.Installed() {
 			continue
 		}
 		for _, p := range in.Version.Manifest.Panels {
-			if p.Host == host && may(app) {
+			if p.Host == host && may(in, p) {
 				out = append(out, PanelRef{App: app, ID: p.ID, Page: app + "/" + apps.PanelPage + p.ID, Title: p.Title})
 			}
 		}
@@ -63,7 +66,7 @@ func contributePanels(reg *extensions.Registry, deps func() Deps) {
 			installed := map[string]apps.Install{}
 			sent, started := false, false
 			send := func() {
-				value := panelsFor(installed, a.Host, func(app string) bool { return reaches(args, d, app) == nil })
+				value := panelsFor(installed, a.Host, func(in apps.Install, p apps.Panel) bool { return mayPanel(args, d, in, p) })
 				if !sent {
 					sent = true
 					f.Snapshot(value, live.Position{})
@@ -98,4 +101,32 @@ func contributePanels(reg *extensions.Registry, deps func() Deps) {
 			}
 		},
 	})
+}
+
+// mayPanel is whether args' principal may see one of an install's panels:
+// any one of its reach, else the app's own (reaches).
+func mayPanel(args features.ServiceArgs, d Deps, in apps.Install, p apps.Panel) bool {
+	reach := apps.PanelReach(in.Version, p)
+	if len(reach) == 0 {
+		return reaches(args, d, in.App) == nil
+	}
+	for _, r := range reach {
+		res := authz.Tenant(args.Principal) + "/" + r.Resource
+		if authz.Check(args.Context(), args.Principal, r.Action, res).Err(r.Action, res) == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// panelReach is a panel's reach as the page's.
+func panelReach(v apps.Version, p apps.Panel) []ui.Reach {
+	var out []ui.Reach
+	for _, r := range apps.PanelReach(v, p) {
+		out = append(out, ui.Reach{Action: r.Action, Resource: r.Resource})
+	}
+	if len(out) == 0 {
+		return reachOf(v)
+	}
+	return out
 }

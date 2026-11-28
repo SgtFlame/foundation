@@ -21,6 +21,30 @@ type Panel struct {
 	Title  string `json:"title,omitempty"`
 	// Description is what it shows, for a model.
 	Description string `json:"description,omitempty"`
+	// Reach are entity actions (entity:crmContact.read), any one of which a
+	// viewer needs for the host to show the panel; the app's own reach (any
+	// of its own types' records, else app.read) when left out. A panel over
+	// a required app's types names them here.
+	Reach []string `json:"reach,omitempty"`
+}
+
+// PanelReach is what a viewer needs to see a panel of v, any one of them,
+// as resources below the tenant.
+func PanelReach(v Version, p Panel) (out []struct{ Action, Resource string }) {
+	for _, a := range p.Reach {
+		entity, acts, ok := EntityAction(a)
+		if !ok {
+			continue
+		}
+		owner := v.App
+		if req, ok := v.Required[entity]; ok {
+			owner = req
+		}
+		for _, act := range acts {
+			out = append(out, struct{ Action, Resource string }{"record." + act, Path(owner, entity)})
+		}
+	}
+	return out
 }
 
 // PanelPage is the page name of an app's panel, after "<appId>/".
@@ -57,5 +81,17 @@ func (c *check) panels() {
 			continue
 		}
 		c.owned(path+".prefab", "the prefab "+p.Prefab, pf.Owner)
+	}
+	for _, p := range c.m.Panels {
+		for i, a := range p.Reach {
+			entity, _, ok := EntityAction(a)
+			at := fmt.Sprintf("panels[%s].reach[%d]", p.ID, i)
+			switch {
+			case !ok:
+				c.add(at, fmt.Sprintf("%q is not an entity action", a), "use entity:<type>.<action>, such as entity:crmContact.read")
+			case !slices.Contains(c.m.Entities, entity):
+				c.add(at, fmt.Sprintf("the app does not use the entity type %q", entity), "add it with app.addEntity")
+			}
+		}
 	}
 }

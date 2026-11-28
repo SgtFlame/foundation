@@ -18,7 +18,7 @@ func TestPanelsFor(t *testing.T) {
 		"gone":  inst("gone", apps.InstallUninstalled, apps.Panel{ID: "x", Host: "mail:thread", Prefab: "x"}),
 		"hid":   inst("hid", apps.InstallInstalled, apps.Panel{ID: "y", Host: "mail:thread", Prefab: "y"}),
 	}
-	got := panelsFor(installed, "mail:thread", func(app string) bool { return app != "hid" })
+	got := panelsFor(installed, "mail:thread", func(in apps.Install, _ apps.Panel) bool { return in.App != "hid" })
 	want := []PanelRef{
 		{App: "help", ID: "ticket", Page: "help/panel:ticket"},
 		{App: "sales", ID: "contact", Page: "sales/panel:contact", Title: "CRM"},
@@ -32,7 +32,7 @@ func TestPanelsFor(t *testing.T) {
 			t.Fatalf("panel %d: %+v, want %+v", i, got[i], want[i])
 		}
 	}
-	if got := panelsFor(installed, "none:here", func(string) bool { return true }); len(got) != 0 {
+	if got := panelsFor(installed, "none:here", func(apps.Install, apps.Panel) bool { return true }); len(got) != 0 {
 		t.Fatalf("panels for an unknown host: %+v", got)
 	}
 }

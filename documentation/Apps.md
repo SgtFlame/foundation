@@ -758,6 +758,22 @@ Tests:
 - `go test ./features/apps -run TestRoleNamesRequiredType`
 - Forge `go test ./features/starter/crm -run 'TestMailMatching|TestPagesExportImport'`
 
+**App panels** (Tony's decision, 2026-11-28). An app can show a view inside another app's page without either app requiring the other. Each panel runs as its own page, in its own app's context.
+- **In the manifest.** A manifest's `panels` (`apps.Panel {id, host, prefab, title, description, reach}`) is a keyed list, changed by `app.addPanel`, `app.updatePanel` and `app.removePanel`.
+  - `host` names a slot as `<app>:<place>`, such as `mail:thread`.
+  - `reach` lists entity actions, any one of which a viewer needs to see the panel. It may name a required app's types, such as `entity:crmContact.read`. When left out, the app's own reach applies.
+  - `app.publish` pins the panels' prefabs.
+- **As a page.** Once installed, a panel is the page `<appId>/panel:<id>` (`installs.panelPage`, `ui.HostedPage`). It has its own app's pins, graphs, commands and queries, and the panel's reach.
+  - The host gives every panel the same params. Each panel's root prefab takes the ones it declares and drops the rest.
+- **The `app.panels` query** (`installs.PanelsQuery`) lists a host's panels as `[{app, id, page, title}]`, keeping only those the viewer may reach.
+- **The `app.panels` primitive** (`{host, params, direction}`) draws them. Its browser renderer, `renderers/apps/AppPanels.tsx`, opens each panel as its own UI session with the host's params. It hands the panel's client actions to the hosting page (`UiSession.perform`), and a panel that fails to open shows nothing.
+- **Navigation.** A navigate action now carries `app` (`ui.Action.App`), so a panel's *Navigate* opens its own app's main tab rather than the host's.
+
+Tests:
+- `go test ./features/apps/installs -run TestPanelsFor`
+- `go test ./features/apps/ops -run TestEveryOpUndoes`
+- Forge `go test ./features/starter/crm -run TestMailPanel`
+
 ## Changed in forge 40e
 A page may read a query of an app it requires by `<app>.<query>` (Forge's CRM sample reads `crm.timeline` and `crm.pipelineTotals` of the `crm` library app). The checks find such queries by their data.query graph, `qry-<app>-<query>`:
 - `manifests.DraftDocument` adds the graph of every query a prefab reads that is not a registered query, so `forge.check` and `CheckDraft` see it.
