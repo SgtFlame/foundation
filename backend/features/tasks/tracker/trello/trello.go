@@ -416,7 +416,7 @@ func (s *Session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 	case "card.move":
 		in, err := decode[struct {
 			ID, List, Version string
-			Position         *float64
+			Position          *float64
 		}](args)
 		if err != nil {
 			return nil, err
@@ -550,12 +550,12 @@ func (s *Session) listCards(ctx context.Context, args json.RawMessage) (json.Raw
 }
 
 type fields struct {
-	Title       *string             `json:"title"`
-	Description *string             `json:"description"`
-	Assignees   *[]string           `json:"assignees"`
-	Due         *string             `json:"due"`
-	Start       *string             `json:"start"`
-	Labels      *[]string           `json:"labels"`
+	Title       *string              `json:"title"`
+	Description *string              `json:"description"`
+	Assignees   *[]string            `json:"assignees"`
+	Due         *string              `json:"due"`
+	Start       *string              `json:"start"`
+	Labels      *[]string            `json:"labels"`
 	Checklist   *[]tracker.CheckItem `json:"checklist"`
 }
 
