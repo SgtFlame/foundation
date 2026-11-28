@@ -91,3 +91,25 @@ Two-way sync between a project and one board of a `tasks.tracker@1` tracker. It 
   - both sides changed, theirs later: theirs is kept, ours logged, and the retried push sends nothing;
   - a task made here gets a card in its status's list.
 
+## Built in forge 30i
+
+The Trello adapter, `tasks.trello` (`features/tasks/tracker/trello`): `tasks.tracker@1` on Trello's REST API v1 with an API key and token (secrets, no OAuth yet), polling for changes.
+- **Mapping:**
+  - Board → board, list → status, card → task.
+  - A card's members, labels, due and start map directly; its first checklist (named *Checklist*) holds the checklist items.
+  - Comments are `commentCard` actions.
+  - `pos` is the card's position.
+- **What Trello lacks, the type makes:**
+  - A card's *version* and `updatedAt` are its `dateLastActivity`. A write given a version reads the card first and refuses with `conflict` when it moved on (a read then a write, not atomic).
+  - `card.create` and `comment.create` keys are kept in the text as a hidden Markdown reference line (`[axiom-task]: #<key>`, `[axiom-comment]: #<key>`) which a create looks for first; reads strip it and give it back as `key`.
+  - Paging uses Trello's `limit` and `before` (card ids sort by creation), so the pages hold every card once.
+- **Changes:** `Watch` polls each open board's actions since its last seen action id (`filter` on card, comment and checklist actions), at the settings' `pollSeconds` (20). The event id is the action id, the version the action's date. A board seen first starts at its newest action. Webhooks replace polling with 26b.
+- **Errors:** 401 and 403 are `auth`, a malformed id (`invalid id`) and 404 `notFound`, 429 `rateLimited` with `retryAfter` (10 s, Trello's window, or Retry-After).
+- **Tests:**
+  - `go test ./features/tasks/tracker/trello` passes the suite against `testdata/contract.json`, a cassette written from Trello's API reference through `trellosim` (a small in-memory Trello, in `trello/trellosim`; `TRELLO_CASSETTE=write` writes it again, byte for byte the same).
+  - It also checks `Watch` with the suite's events and a move made in Trello, the errors, and the checklist and key lookup from a second session.
+  - `go test ./features/tasks -run TestTrelloSync` is the two-way sync of 30h with a 20-card board: the import, a card moved and renamed in Trello, a task moved and renamed here.
+- **Sync fix** (found by this test): a push skipped a task whose last writer was the sync, so a rename then a move before the first push wrote back lost the move. The sync now keeps `outside.synced {title, description, due, list}`, what both sides held when it last wrote, and a push or pull tells a change here by what differs from it. `TestTwoWaySync` has the case.
+- **Deferred until Dec 15:** recording the cassette from a real board (`TRACKER_RECORD=1` with `TRELLO_KEY`, `TRELLO_TOKEN`, `TRELLO_BOARD`).
+- **Not built yet:** OAuth sign-in (26a), webhooks (26b), mapping Trello members to users by email (as the sync's open gap), labels and comments in the sync.
+
