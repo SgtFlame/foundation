@@ -123,6 +123,18 @@
       }
     },
     {
+      "id": "recurrence",
+      "name": "Repeats",
+      "type": "text",
+      "description": "How it repeats, an RFC 5545 RRULE such as FREQ=WEEKLY;BYDAY=MO (empty for a task that does not repeat); completing the task makes the next one"
+    },
+    {
+      "id": "series",
+      "name": "Series",
+      "type": "text",
+      "description": "The id of the first task of a repeating series, set when the next occurrence is made"
+    },
+    {
       "id": "attachments",
       "name": "Attachments",
       "type": "list",

@@ -532,6 +532,7 @@ var Services = []services.Spec{
 			{Name: "Delete"},
 			{Name: "Members"},
 			{Name: "AddMember"},
+			{Name: "AddGuest"},
 			{Name: "RemoveMember"},
 		},
 		Proxy: func(c *services.Client) any { return tenantproxy.New(c) },

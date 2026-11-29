@@ -20,5 +20,6 @@ func (th *TenantHandler) Register(router gin.IRouter, service tenantservice.Serv
 	group.POST("/delete", th.Delete)
 	group.POST("/members", th.Members)
 	group.POST("/add-member", th.AddMember)
+	group.POST("/add-guest", th.AddGuest)
 	group.POST("/remove-member", th.RemoveMember)
 }

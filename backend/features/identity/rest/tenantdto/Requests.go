@@ -37,3 +37,14 @@ func (r Member) ToAddArgs(args features.ServiceArgs) tenantservice.AddMemberArgs
 func (r Member) ToRemoveArgs(args features.ServiceArgs) tenantservice.RemoveMemberArgs {
 	return tenantservice.RemoveMemberArgs{ServiceArgs: args, TenantID: r.TenantID, UserID: r.UserID}
 }
+
+// AddGuestRequest adds a guest by email (forge 26j-4a).
+type AddGuestRequest struct {
+	TenantID uint64 `json:"tenantId,string"`
+	Email    string `json:"email"`
+	Name     string `json:"name"`
+}
+
+func (r AddGuestRequest) ToArgs(args features.ServiceArgs) tenantservice.AddGuestArgs {
+	return tenantservice.AddGuestArgs{ServiceArgs: args, TenantID: r.TenantID, Email: r.Email, Name: r.Name}
+}

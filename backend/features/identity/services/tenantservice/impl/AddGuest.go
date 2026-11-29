@@ -1,0 +1,85 @@
+package impl
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/mail"
+	"strings"
+
+	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/identity"
+	"github.com/SgtFlame/foundation/backend/features/identity/services/tenantservice"
+	"gorm.io/gorm"
+)
+
+// AddGuest adds a guest by email (forge 26j-4a). The user with that email
+// is reused, else made with no password, so they never sign in; a guest
+// membership gets no role. Adding a guest again does nothing; adding a
+// member as a guest is refused.
+func (s *service) AddGuest(args tenantservice.AddGuestArgs) tenantservice.AddGuestResponse {
+	if f := check(args.ServiceArgs, "tenant.addGuest", args.TenantID); f != nil {
+		return tenantservice.AddGuestResponse{Common: *f}
+	}
+	if _, f := s.find(args.ServiceArgs, args.TenantID); f != nil {
+		return tenantservice.AddGuestResponse{Common: *f}
+	}
+	email := strings.ToLower(strings.TrimSpace(args.Email))
+	if a, err := mail.ParseAddress(email); err != nil || a.Address != email {
+		return tenantservice.AddGuestResponse{Common: *invalid(args.ServiceArgs, errors.New("give the guest's email address"))}
+	}
+	name := strings.TrimSpace(args.Name)
+	if name == "" {
+		name = email
+	}
+	var user uint64
+	var refused *features.ServiceResponse
+	err := s.db.WithContext(args.Context()).Transaction(func(tx *gorm.DB) error {
+		var found []identity.User
+		if err := tx.Where("LOWER(email) = ? OR username = ?", email, email).Order("id").Limit(1).Find(&found).Error; err != nil {
+			return err
+		}
+		if len(found) == 1 {
+			user = found[0].ID
+			var m []identity.Membership
+			if err := tx.Where("tenant_id = ? AND user_id = ?", args.TenantID, user).Limit(1).Find(&m).Error; err != nil {
+				return err
+			}
+			if len(m) == 1 {
+				if m[0].Kind != identity.KindGuest {
+					refused = args.Fail(http.StatusConflict, log.Code("already_member").With("userId", user).Public(email+" is already a member of this tenant").New("a member cannot be added as a guest"))
+				}
+				return nil
+			}
+		}
+		var guests int64
+		if err := tx.Model(&identity.Membership{}).Where("tenant_id = ? AND kind = ?", args.TenantID, identity.KindGuest).Count(&guests).Error; err != nil {
+			return err
+		}
+		if int(guests) >= s.maxGuests {
+			refused = args.Fail(http.StatusConflict, log.Code("too_many_guests").With("tenantId", args.TenantID).
+				Public(fmt.Sprintf("This tenant has its %d guests: remove one first", s.maxGuests)).New("the guest cap is reached"))
+			return nil
+		}
+		if user == 0 {
+			u := identity.User{Username: email, DisplayName: name, Email: email, PasswordHash: "!guest"}
+			if err := tx.Create(&u).Error; err != nil {
+				return err
+			}
+			user = u.ID
+		}
+		if err := tx.Create(&identity.Membership{TenantID: args.TenantID, UserID: user, Kind: identity.KindGuest}).Error; err != nil {
+			return err
+		}
+		return tx.Model(&identity.User{}).Where("id = ?", user).UpdateColumn("policy_version", gorm.Expr("policy_version + 1")).Error
+	})
+	if err != nil {
+		return tenantservice.AddGuestResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}
+	}
+	if refused != nil {
+		return tenantservice.AddGuestResponse{Common: *refused}
+	}
+	identity.Changed()
+	log.With("tenantId", args.TenantID, "userId", user).Info(args.Context(), "added a guest")
+	return tenantservice.AddGuestResponse{Common: features.OK(), UserID: user}
+}

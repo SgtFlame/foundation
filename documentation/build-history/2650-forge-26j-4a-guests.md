@@ -1,0 +1,3 @@
+## Forge 26j-4a: guests in identity and access (2026-11-29)
+
+A tenant can add a **guest** by email (`tenantservice.AddGuest`, action `tenant.addGuest`): a person who never signs in there, with no role until one is granted, never *Owner*, *Administrator* or an app role not marked `guests: true` (`authz.GuestMay`, enforced by `Policy.Grant`). Guest memberships are skipped wherever a session starts (`MultiTenant.md`, `RBAC.md` › *Changed in forge 26j-4a*). `Principal.Guest` (`principal.guest` in row rules) is set by `authz.MarkGuest`, which the jobs runner applies to each job's `as`. Later parts: make a person's principal without a session through `authz.MarkGuest`; give an app role `guests: true` only when it suits outsiders.

@@ -40,7 +40,7 @@ func (s *service) signedIn(args features.ServiceArgs) *features.ServiceResponse 
 func (s *service) account(tx *gorm.DB, u identity.User, tenant uint64) (identityservice.Account, error) {
 	var tenants []identity.Tenant
 	err := tx.Joins("JOIN memberships ON memberships.tenant_id = tenants.id").
-		Where("memberships.user_id = ?", u.ID).Order("tenants.name").Find(&tenants).Error
+		Where("memberships.user_id = ? AND memberships.kind <> ?", u.ID, identity.KindGuest).Order("tenants.name").Find(&tenants).Error
 	if err == nil {
 		users := []identity.User{u}
 		err = identity.MarkSuperAdmins(tx, users)

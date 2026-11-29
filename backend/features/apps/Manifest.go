@@ -147,6 +147,10 @@ type Role struct {
 	// Share dialog (forge 7p-4: Mail sender lets an agent act on mail from
 	// anyone who can write to the account).
 	AgentWarning string `json:"agentWarning,omitempty"`
+	// Guests lets a guest of the tenant hold the role (forge 26j-4a): a
+	// guest may hold an app's role only when its app says it suits
+	// outsiders.
+	Guests bool `json:"guests,omitempty"`
 }
 
 // Settings become the configuration section app.<id> when the app is

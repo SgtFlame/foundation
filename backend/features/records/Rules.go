@@ -80,7 +80,7 @@ func RuleEnv(record map[string]json.RawMessage, p features.Principal) map[string
 	}
 	return map[string]any{"record": r, "principal": map[string]any{
 		"user": strconv.FormatUint(p.UserID, 10), "tenant": strconv.FormatUint(p.TenantID, 10), "kind": kind, "app": p.App,
-		"agent": strconv.FormatUint(p.AgentID, 10), "onBehalfOf": strconv.FormatUint(p.OnBehalfOf, 10),
+		"agent": strconv.FormatUint(p.AgentID, 10), "onBehalfOf": strconv.FormatUint(p.OnBehalfOf, 10), "guest": p.Guest,
 		"hasRole": func(role string, record any) bool { return authz.HasRole(context.Background(), p, role, record) },
 		"owner":   authz.IsOwner(context.Background(), p),
 	}}

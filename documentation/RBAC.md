@@ -268,3 +268,9 @@ Agents search Volumes and memory ([ContextRetrieval.md › Changed in forge 15a]
 
 ## Changed in forge 18a
 - ***Grants*** (`authz.grants`, `authz/nodes`) lists the role grants on one record, or on every record of an entity type, as `[{grant, user, agent, role, app, record}]`, where `role` is an app role's manifest id. An app's principal reads only its own roles' grants on its own records; anyone else needs `grant.read` there. A graph that keeps grants in step with records (Forge's Requirements app, which turns access rules into per-board grants) uses it to revoke what no rule gives any more, beside *Grant role* and *Revoke role*. It is tested through Forge's `starter/requirements` (`TestAccessRules`).
+
+## Changed in forge 26j-4a: guests
+
+- `Policy.Grant` refuses a guest of the resource's tenant a role `authz.GuestMay` rejects (`ErrGuestRole`): any role on `app`, *Owner*, *Administrator*, and an app's role whose manifest role lacks `guests: true` (`apps.Role.Guests`, kept as `CustomRole.Guests`/`Role.Guests`; the roles DTO gives `guests` for every role a guest may hold). A guest may hold the tenant's other roles like anyone, and gets none by default.
+- `features.Principal.Guest` marks a user principal who is a guest in its tenant. A session's principal never is one. `authz.MarkGuest` sets it on a principal made without a session, and the jobs runner does so for every job's `as`. Row rules read it as `principal.guest`. It grants nothing.
+- Who is a guest is identity's to say: `authz.SetGuests(identity.GuestFinder(appDB))`; with none set, nobody is a guest.
