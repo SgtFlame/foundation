@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-message-post",
   "name": "nexus.message.post",
-  "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them.",
+  "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "message.post",
     "title": "Post a message",
-    "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them.",
+    "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on.",
     "args": {
       "type": "object",
       "properties": {
@@ -37,6 +37,10 @@
         "parent": {
           "type": "string",
           "description": "The message it replies to, in a thread"
+        },
+        "card": {
+          "type": "object",
+          "description": "What an agent or app attaches for people to act on (forge 28m), such as {kind: slots, hold, zone, slots, people, asker, agent, choose}; ignored from a person"
         }
       },
       "required": [
@@ -127,7 +131,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let a = args;\nlet text = trim(a.text ?? \"\");\nlet files = a.files ?? [];\nlet isAgent = kind == \"agent\";\nlet cid = string(a.channel ?? \"\");\nlet outside = isAgent \u0026\u0026 len(reach ?? []) \u003e 0 \u0026\u0026 none(reach ?? [], string(#.entity ?? \"\") == \"nexusChannel\" \u0026\u0026 string(#.id ?? \"\") == cid);\n{problem: state != nil ? \"\" : outside ? \"an agent posts only in the channel it was asked in\" : chan == nil ? \"there is no channel \" + cid : chan.archived ?? false ? \"the channel is archived\" : mine == nil ? \"join the channel before posting in it\" : text == \"\" \u0026\u0026 len(files) == 0 ? \"write something or attach a file\" : \"\",\n messages: state != nil ? [] : [{id: target, values: {channel: chan?._id ?? \"\", author: isAgent ? nil : me, agent: isAgent ? agent : \"\", authorName: isAgent ? string(agentRecord?.name ?? \"\") : \"\", text: text, parent: a.parent ?? \"\", mentions: a.mentions ?? [], files: files, private: chan?.private ?? false}}]}\n",
+        "expr": "let a = args;\nlet text = trim(a.text ?? \"\");\nlet files = a.files ?? [];\nlet isAgent = kind == \"agent\";\nlet cid = string(a.channel ?? \"\");\nlet outside = isAgent \u0026\u0026 len(reach ?? []) \u003e 0 \u0026\u0026 none(reach ?? [], string(#.entity ?? \"\") == \"nexusChannel\" \u0026\u0026 string(#.id ?? \"\") == cid);\n{problem: state != nil ? \"\" : outside ? \"an agent posts only in the channel it was asked in\" : chan == nil ? \"there is no channel \" + cid : chan.archived ?? false ? \"the channel is archived\" : mine == nil ? \"join the channel before posting in it\" : text == \"\" \u0026\u0026 len(files) == 0 ? \"write something or attach a file\" : \"\",\n messages: state != nil ? [] : [{id: target, values: {channel: chan?._id ?? \"\", author: isAgent ? nil : me, agent: isAgent ? agent : \"\", authorName: isAgent ? string(agentRecord?.name ?? \"\") : \"\", text: text, parent: a.parent ?? \"\", mentions: a.mentions ?? [], files: files, private: chan?.private ?? false, card: kind == \"user\" ? nil : a.card}}]}\n",
         "type": "json"
       }
     },

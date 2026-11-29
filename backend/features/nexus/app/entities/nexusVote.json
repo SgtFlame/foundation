@@ -1,0 +1,20 @@
+{
+  "name": "Votes",
+  "description": "One person's vote on the slots a message's card proposes (forge 28m), set by message.vote. Its id is <message>-<user>",
+  "owner": "app:nexus",
+  "titleField": "message",
+  "fields": [
+    {"id": "message", "name": "Message", "type": "text", "required": true},
+    {"id": "channel", "name": "Channel", "type": "text", "required": true},
+    {"id": "user", "name": "User", "type": "relation", "relation": {"entity": "user"}, "required": true},
+    {"id": "slot", "name": "Slot", "type": "text", "description": "The chosen slot's start (RFC 3339), as the card's slots give it"},
+    {"id": "private", "name": "Private", "type": "bool", "default": false}
+  ],
+  "indexes": [
+    {"id": "by_message", "fields": ["message"]}
+  ],
+  "access": {
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)"
+  }
+}

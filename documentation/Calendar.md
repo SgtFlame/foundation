@@ -181,3 +181,13 @@ Part 28m-1 (forge plan `028m-SchedulerNexus.md`) gives a meeting's tab what it g
 - *Calendar writer*, *Calendar reader* and *Free/busy* also read working hours (`calAvailability`, whose own read rule is `true`). Since record nodes check `record.read` on the type, an agent holding only *Calendar writer* on one calendar was refused them in `calendar.proposeMeeting`.
 - An editor kind's subject detail that names a list or an object (`{record.attendees}`) now reaches the chat as JSON, not Go's `%v` (`apps/installs` `fill`).
 - **Tested** in Forge: `starter/calendar` `TestHolds` (the chosen event's `ledBy`), `starter/mail` `TestInvitationsReceived` (the thread an accepted invitation came in), and `TestMeetingTab`; Foundation's `apps/installs` `TestFillJSON`.
+
+## Built in forge 28m-2: the scheduler agent
+
+Part 28m-2 (forge plan `028m-SchedulerNexus.md`) is a Nexus agent that schedules meetings in a channel. The library app ships its graph; a person makes the agent:
+
+- **`calendar-scheduler`** (kind `agent`, owner `app:calendar`) has `nexus-agentReply`'s inputs and outputs, so a *Nexus agent* whose `graph` names it runs it in place of the standard reply. It asks the model (*Ask model* with a JSON schema, the request in its prompt as untrusted data) only for `durationMinutes`, `from`, `to`, `purpose` and `zone`. **Who** it is for never comes from the model: the asker plus the people the message mentions who are channel members. Someone mentioned who is not a member gets a refusal (*I schedule only people in this channel*), and nothing is held.
+- It calls `calendar.proposeMeeting` (three slots, the Hold's `subject` the thread's first message with its channel, so the booked event's `ledBy` opens the thread) and posts its answer with `nexus.post`, with a `slots` card (Nexus.md › *Changed in forge 28m-2*) whose `choose` is `calendar.choose {hold}`. When the asker votes, or everyone agrees, Nexus calls `calendar.choose` as the agent and the other held times go.
+- **Grants.** The agent books on a calendar it may write and reads the others' free/busy, by grants to the agent (*Calendar writer* on its maker's calendar, *Free/busy* on the others'; the Share dialog). It holds on the first calendar among the people's that it may write.
+- **Tested** in Forge's `starter/calendar` `TestScheduler`; `calendar/app` `TestDocument` counts agent graphs as used.
+

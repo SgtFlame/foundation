@@ -12,6 +12,7 @@
     {"id": "parent", "name": "Reply to", "type": "text", "description": "The message whose thread it is in; empty in the channel itself"},
     {"id": "mentions", "name": "Mentions", "type": "tags", "description": "The ids it mentions: users', and agents' (their nexusAgent records'), which runs those that are members of the channel"},
     {"id": "files", "name": "Files", "type": "json", "description": "Its attachments: [{id, name, size, contentType}]"},
+    {"id": "card", "name": "Card", "type": "json", "description": "What an app or agent attached for people to act on (forge 28m): {kind: \"slots\", hold, zone, slots: [{start, end, event}], people (user ids asked), asker, agent, choose: {tool, args} (the tool that settles a slot, given args with slot), votes: {<user>: <slot start>}, chosen}. Only apps, services and agents write one; a bridge never sends it out"},
     {"id": "private", "name": "Private", "type": "bool", "default": false, "description": "Its channel's, copied so the row rule needs no lookup"},
     {"id": "edited", "name": "Edited", "type": "bool", "default": false},
     {"id": "deleted", "name": "Deleted", "type": "bool", "default": false},
@@ -27,7 +28,7 @@
     {"id": "by_outside", "fields": ["channel", "outsideId"]}
   ],
   "access": {
-    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '') || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.card == nil) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
     "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent)",
     "delete": "principal.kind == 'app' || principal.kind == 'service'"
   }

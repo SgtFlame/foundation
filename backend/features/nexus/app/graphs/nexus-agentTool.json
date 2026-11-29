@@ -1,0 +1,153 @@
+{
+  "id": "nexus-agentTool",
+  "name": "A channel agent calls a tool",
+  "description": "Calls one server tool as a channel agent (forge 28m): run by the app's jobs with Call graph As agent and the channel as reach, so the tool decides by the agent's own roles, as when it settles the time a slot card's votes chose. Gives the tool's result, or why it failed.",
+  "kind": "agent",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "tool",
+            "type": "string",
+            "description": "The tool's name"
+          },
+          {
+            "id": "args",
+            "type": "json",
+            "description": "Its arguments"
+          }
+        ]
+      }
+    },
+    {
+      "id": "run",
+      "type": "tools.call",
+      "title": "Call it as the agent",
+      "position": {
+        "x": 340,
+        "y": 0
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          },
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          },
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "run",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "tool"
+      },
+      "to": {
+        "node": "run",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "args"
+      },
+      "to": {
+        "node": "run",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "result"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "error"
+      }
+    }
+  ]
+}

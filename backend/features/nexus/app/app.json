@@ -8,7 +8,8 @@
     "nexusMember",
     "nexusMessage",
     "nexusReaction",
-    "nexusAgent"
+    "nexusAgent",
+    "nexusVote"
   ],
   "commands": [
     {
@@ -94,6 +95,13 @@
       "action": "entity:nexusMessage.read",
       "title": "React to a message",
       "description": "Adds the emoji (args.emoji, the character) to the caller's reactions to the target message, or takes it away when they already reacted with it."
+    },
+    {
+      "type": "message.vote",
+      "graph": "cmd-nexus-message-vote",
+      "action": "entity:nexusMessage.read",
+      "title": "Vote for a proposed time",
+      "description": "Votes for one of the slots the target message's card proposes (args.slot, the slot's start), replacing the caller's earlier vote (forge 28m). Only someone the card asks votes, and not once a slot is chosen. The app then settles the slot when everyone asked agrees, or when the person who asked picks one."
     }
   ],
   "queries": [
@@ -136,7 +144,8 @@
         "entity:nexusMember.*",
         "entity:nexusMessage.*",
         "entity:nexusReaction.*",
-        "entity:nexusAgent.*"
+        "entity:nexusAgent.*",
+        "entity:nexusVote.*"
       ]
     },
     {
@@ -161,13 +170,18 @@
         "entity:nexusAgent.read",
         "entity:nexusAgent.create",
         "entity:nexusAgent.update",
-        "entity:nexusAgent.delete"
+        "entity:nexusAgent.delete",
+        "entity:nexusVote.read",
+        "entity:nexusVote.create",
+        "entity:nexusVote.update",
+        "entity:nexusVote.delete"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
         "nexusMember": "!(record.private ?? false) || principal.hasRole('member', record.channel) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user",
         "nexusMessage": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
-        "nexusReaction": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
+        "nexusReaction": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusVote": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -178,13 +192,15 @@
         "entity:nexusChannel.read",
         "entity:nexusMember.read",
         "entity:nexusMessage.read",
-        "entity:nexusReaction.read"
+        "entity:nexusReaction.read",
+        "entity:nexusVote.read"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
         "nexusMember": "principal.hasRole('member', record.channel)",
         "nexusMessage": "principal.hasRole('member', record.channel)",
-        "nexusReaction": "principal.hasRole('member', record.channel)"
+        "nexusReaction": "principal.hasRole('member', record.channel)",
+        "nexusVote": "principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -196,12 +212,14 @@
         "entity:nexusChannel.read",
         "entity:nexusMember.read",
         "entity:nexusMessage.read",
-        "entity:nexusMessage.create"
+        "entity:nexusMessage.create",
+        "entity:nexusVote.read"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('channelAgent', record._id)",
         "nexusMember": "principal.hasRole('channelAgent', record.channel)",
-        "nexusMessage": "principal.hasRole('channelAgent', record.channel)"
+        "nexusMessage": "principal.hasRole('channelAgent', record.channel)",
+        "nexusVote": "principal.hasRole('channelAgent', record.channel)"
       }
     }
   ],
@@ -247,6 +265,12 @@
       "title": "An agent was mentioned",
       "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent, which runs the agent as itself, confined to the channel, and posts its answer in the thread. Messages agents write run no agent.",
       "graph": "nexus-onMention"
+    },
+    {
+      "id": "onVote",
+      "title": "Someone voted for a time",
+      "description": "Counts the votes on a message's slot card, as the app (forge 28m): keeps the card's votes, and once everyone the card asks has voted for one slot, or the person who asked has, enqueues nexus-slotsSettle, once per message, which settles it through the card's tool as its agent and says so in the thread.",
+      "graph": "nexus-onVote"
     }
   ],
   "tools": [
