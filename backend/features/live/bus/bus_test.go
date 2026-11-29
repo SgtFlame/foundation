@@ -116,3 +116,46 @@ func TestUnknownCommand(t *testing.T) {
 		t.Fatalf("got %+v", res)
 	}
 }
+
+// A projector no one has read yet folds its stream from its first read:
+// SettleOnce makes that read wait for what the stream held (forge 26d-4).
+func TestFirstReadSettlesAColdProjector(t *testing.T) {
+	b, p := setup(t)
+	for i := 0; i < 300; i++ {
+		if res := b.Execute(request(fmt.Sprintf("r%d", i))); res.Common.Code != 200 {
+			t.Fatalf("command failed: %+v", res)
+		}
+	}
+	// Another process with a projector over the same stream it never started
+	reg := extensions.NewRegistry()
+	live.Projectors.Register(reg, live.Projector{
+		Descriptor: extensions.Descriptor{ID: "test.cold"}, Title: "Cold counters", Area: live.AppArea("test"), Types: []string{"counter"},
+		Fold: func(f live.Fold) (json.RawMessage, error) {
+			var c count
+			if f.State != nil {
+				_ = json.Unmarshal(f.State, &c)
+			}
+			c.Value++
+			return json.Marshal(c)
+		},
+	})
+	p2 := project.New(p.JetStream(), reg)
+	t.Cleanup(p2.Close)
+	ctx := context.Background()
+	p2.SettleOnce(ctx, features.LocalTenantID, "test.cold", 10*time.Second)
+	v, ok, err := p2.Get(ctx, features.LocalTenantID, "test.cold", "counter.main")
+	if err != nil || !ok {
+		t.Fatalf("no value: %v", err)
+	}
+	var c count
+	_ = json.Unmarshal(v.Value, &c)
+	if c.Value != 300 {
+		t.Fatalf("the first read saw %d of 300", c.Value)
+	}
+	// Later reads do not wait again
+	start := time.Now()
+	p2.SettleOnce(ctx, features.LocalTenantID, "test.cold", 10*time.Second)
+	if d := time.Since(start); d > 50*time.Millisecond {
+		t.Fatalf("the second settle took %v", d)
+	}
+}

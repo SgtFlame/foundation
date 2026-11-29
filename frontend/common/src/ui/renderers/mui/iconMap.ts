@@ -1,5 +1,6 @@
 // The Material icons server-described trees may name, by name
 import AddIcon from '@mui/icons-material/Add'
+import CircleIcon from '@mui/icons-material/Circle'
 // Block mode's slash menu (forge 35c-2)
 import NotesIcon from '@mui/icons-material/Notes'
 import TitleIcon from '@mui/icons-material/Title'
@@ -124,6 +125,7 @@ import { createElement, type ComponentType } from 'react'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
+  circle: CircleIcon,
   check: CheckIcon,
   close: CloseIcon,
   delete: DeleteIcon,
