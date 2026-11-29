@@ -1216,6 +1216,10 @@ A tenant can add a **guest** by email (`tenantservice.AddGuest`, action `tenant.
 
 Built 2026-11-29 ([Docs.md](Docs.md) and [ServerUI.md](ServerUI.md) › *Changed in forge 35a-4*). `mui.tree` (component and renderer, its logic in `treeRows.ts`), `docs.tree`'s `open` param and `docs.search`'s `snippet`; the Docs app itself is forge's (`starter/apps/docsapp`). Later parts: a tree of records draws with `mui.tree` over a query that answers the open nodes' children at once (as `docs.tree` with `open` does), keeping the open nodes in the prefab's state; a change to what a drop means changes `treeRows.ts` and its test.
 
+## Forge 26j-4b: guests on outside chat (2026-11-29)
+
+A Nexus administrator links a guest's outside chat account with `nexus.identity.vouch`, which also makes the guest's personal agent; the bot finds a person's personal agent by `person`, and caps a vouched account's requests at the `guestRunsPerHour` app setting (`Nexus.md` › *Changed in forge 26j-4b*). Later parts: an agent made for a guest holds only the roles an administrator grants it; the Messaging admin page (26j-4c) sends `identity.vouch`.
+
 ## Forge 30e: the @ member menu (2026-11-29)
 
 `mui.textField` takes `mentions` (`[{value, label}]`) and shows a menu while an `@` is being typed (`renderers/mui/mentions.ts`: `mentionQuery`, `mentionOptions`, `pickMention`, covered by `yarn test`), writing `@<value> ` on a pick (`ServerUI.md` › *Changed in forge 30e*). Later parts: give a message or comment box its people through `mentions` rather than asking for typed ids.
