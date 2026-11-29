@@ -173,6 +173,7 @@ A channel agent can listen: it reads every message people write in its channels,
   - messages that mention the agent, since *onMention* runs it then.
 - **A heard run** (`nexus-agentRun`) does nothing when a newer person's message has arrived in the channel since. So a burst of messages is one run, answered on its last message. Its thread is the channel's last 30 messages, oldest first. Its reply id is `heard-<message>-<agent>`. 26j-3c's rule still holds: an outsider's message holds its writes for a member.
 - `nexus-agentReply` tells a heard run that nobody asked it (`facts.heard`). It posts nothing when the reply is `PASS` or empty. An agent's own blueprint receives `facts.heard` too.
+- A channel agent's facts carry the channel's bot subject (`facts.channel.subject`, `{type, id, label, link}`), and its prompt names it (`About: <label> (<link>)`). The bot run's message to a chat mode ends with the subject's link too. So an agent or mode bound to a board knows which board.
 
 `TestListeningAgents` covers:
 - a quiet message read and nothing posted;
