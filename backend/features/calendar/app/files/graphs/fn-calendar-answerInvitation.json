@@ -1,7 +1,7 @@
 {
   "id": "fn-calendar-answerInvitation",
   "name": "Answer an invitation received",
-  "description": "Answers an invitation that came from outside, such as an .ics a mail carried (Parse iCalendar's event), as the caller: accepted or tentative puts the event on the caller's own calendar (the first they own unless calendar is given) with their answer, declined takes it off again, and the iTIP REPLY to send the organizer comes back as {to, text}. Answering again replaces the answer; the event's id is made from the calendar and the invitation's UID, so it is never made twice. Args {invitation, attendee (the caller's address the invitation was sent to), answer, comment?, calendar?}.",
+  "description": "Answers an invitation that came from outside, such as an .ics a mail carried (Parse iCalendar's event), as the caller: accepted or tentative puts the event on the caller's own calendar (the first they own unless calendar is given) with their answer, declined takes it off again, and the iTIP REPLY to send the organizer comes back as {to, text}. Answering again replaces the answer; the event's id is made from the calendar and the invitation's UID, so it is never made twice. Args {invitation, attendee (the caller's address the invitation was sent to), answer, comment?, calendar?, from?}; from, the conversation it came in, is kept in the event's ledBy (the answer stands if that fails).",
   "kind": "function",
   "version": 1,
   "owner": "app:calendar",
@@ -41,6 +41,12 @@
             "type": "string",
             "optional": true,
             "description": "The calendar to put it on, in place of the caller's first own calendar"
+          },
+          {
+            "id": "from",
+            "type": "json",
+            "optional": true,
+            "description": "The conversation the invitation came in, {entity, id, title?} (a mail thread), kept in the event's ledBy (forge 28m)"
           }
         ]
       }
@@ -183,11 +189,69 @@
       }
     },
     {
+      "id": "wantsLink",
+      "type": "data.expression",
+      "title": "Keep where it came from?",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "expr": "answer != \"declined\" \u0026\u0026 type(from) == \"map\" \u0026\u0026 string(from?.id ?? \"\") != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifLink",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "current",
+      "type": "records.get",
+      "title": "The event as answered",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "entity": "calEvent"
+      }
+    },
+    {
+      "id": "linkArgs",
+      "type": "data.expression",
+      "title": "ledBy with the conversation added once",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "let have = record?.ledBy ?? []; let known = any(have, string(#.entity ?? \"\") == string(from.entity ?? \"\") \u0026\u0026 string(#.id ?? \"\") == string(from.id)); {entity: \"calEvent\", set: {ledBy: known ? have : concat(have, [from])}}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "link",
+      "type": "live.sendCommand",
+      "title": "Keep where it came from",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
       "id": "produced",
       "type": "data.expression",
       "position": {
         "x": 1700,
-        "y": 400
+        "y": 600
       },
       "config": {
         "expr": "answer == \"declined\" ? nil : ({entity: \"calEvent\", id: target})",
@@ -198,7 +262,7 @@
       "id": "ok",
       "type": "flow.return",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 0
       },
       "config": {
@@ -569,8 +633,128 @@
     },
     {
       "from": {
+        "node": "call",
+        "pin": "answer"
+      },
+      "to": {
+        "node": "wantsLink",
+        "pin": "answer"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "wantsLink",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
         "node": "mirror",
         "pin": "ok"
+      },
+      "to": {
+        "node": "ifLink",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wantsLink",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifLink",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "current",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "current",
+        "pin": "record"
+      },
+      "to": {
+        "node": "linkArgs",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "linkArgs",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "ifLink",
+        "pin": "true"
+      },
+      "to": {
+        "node": "link",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "linkArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ifLink",
+        "pin": "false"
       },
       "to": {
         "node": "ok",

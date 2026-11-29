@@ -173,6 +173,18 @@
       "description": "The scheduling hold it belongs to (28h)"
     },
     {
+      "id": "ledBy",
+      "name": "Led here by",
+      "type": "json",
+      "description": "The conversations that led to the meeting (forge 28m): [{entity, id, title}], such as the mail thread or channel message a proposal was made for (its Hold's subject, kept when a slot is chosen) and the mail thread an invitation answered here came in"
+    },
+    {
+      "id": "notes",
+      "name": "Meeting notes",
+      "type": "markdown",
+      "description": "The meeting's notes, edited together by everyone who can open the event (forge 28m); kept here, never sent to an outside calendar"
+    },
+    {
       "id": "refusedChange",
       "name": "Refused change",
       "type": "json",
