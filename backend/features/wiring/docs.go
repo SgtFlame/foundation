@@ -6,12 +6,14 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
 	"github.com/SgtFlame/foundation/backend/features/docs"
 	docsnodes "github.com/SgtFlame/foundation/backend/features/docs/nodes"
+	docstools "github.com/SgtFlame/foundation/backend/features/docs/tools"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 )
 
 // Docs (forge 35a-2): the nodes the docs library app's graphs reach a
-// Volume with, and page.saved whenever a page's document file is written.
+// Volume with, and page.saved whenever a page's document file is written;
+// since 35a-3 also the tools docs.search and docs.read.
 func init() {
 	Register(Feature{
 		Name: "docs",
@@ -19,6 +21,13 @@ func init() {
 			docsnodes.Contribute(reg, func() docs.Deps {
 				kb := env.Knowledge()
 				return docs.Deps{Root: kb.Root, Volumes: kb.Volumes}
+			})
+			docs.ContributeCollab(reg, func() docs.CollabDeps {
+				return docs.CollabDeps{Root: env.Knowledge().Root, Records: env.RecordDeps()}
+			})
+			docstools.Contribute(reg, func() docstools.Deps {
+				kb := env.Knowledge()
+				return docstools.Deps{Root: kb.Root, Retrieval: kb.Retrieval, Records: env.RecordDeps()}
 			})
 			return nil
 		},

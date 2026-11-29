@@ -1,7 +1,7 @@
 {
   "id": "fn-docs-createPage",
   "name": "Create a page",
-  "description": "Makes a page as the caller in one request: its document file in the Volume (pages/\u003cid\u003e.doc.json, empty or a copy of a template's), then its record at the end of its parent's subpages (docs.page.add). The caller needs volume.write on the Volume. If the record is refused, the new file is removed again. Gives the new page's id.",
+  "description": "Makes a page as the caller in one request: its document file in the Volume (pages/\u003cid\u003e.doc.json, empty or a copy of a template's), then its record at the end of its parent's subpages (docs.page.add). The caller needs volume.write on the Volume, or Member on the parent page or one of its ancestors (forge 35a-3). If the record is refused, the new file is removed again. Gives the new page's id.",
   "kind": "function",
   "version": 1,
   "owner": "app:docs",
@@ -30,13 +30,19 @@
             "id": "template",
             "type": "string",
             "optional": true,
-            "description": "A template page whose document and title it starts from"
+            "description": "A template it starts from, its document and title: a template page's id, or a built-in one (builtin:sop, builtin:meeting-notes, builtin:project-brief, builtin:policy; the templates query lists them)"
           },
           {
             "id": "title",
             "type": "string",
             "optional": true,
             "description": "The title; the template's, or Untitled, when left out"
+          },
+          {
+            "id": "markdown",
+            "type": "string",
+            "optional": true,
+            "description": "The page's first content as Markdown (headings, lists, checklists, quotes, code, links), read into its document; used when there is no template"
           }
         ]
       }
@@ -70,7 +76,7 @@
         "y": 200
       },
       "config": {
-        "expr": "(template ?? \"\") == \"\" ? \"none\" : template",
+        "expr": "(template ?? \"\") == \"\" || hasPrefix(template, \"builtin:\") ? \"none\" : template",
         "type": "string"
       }
     },
@@ -99,6 +105,51 @@
       }
     },
     {
+      "id": "builtin",
+      "type": "data.expression",
+      "title": "A built-in template's id",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "expr": "hasPrefix(template ?? \"\", \"builtin:\") ? template : \"\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "builtins",
+      "type": "docs.templates",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "parentId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "expr": "(parent ?? \"\") == \"\" ? \"none\" : parent",
+        "type": "string"
+      }
+    },
+    {
+      "id": "parentPage",
+      "type": "records.get",
+      "title": "The parent",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
       "id": "file",
       "type": "docs.createPageFile",
       "position": {
@@ -114,7 +165,7 @@
         "y": 0
       },
       "config": {
-        "expr": "{volume: volume, parent: parent ?? \"\", title: (title ?? \"\") != \"\" ? title : string(tpl?.title ?? \"\"), file: file}",
+        "expr": "{volume: volume, parent: parent ?? \"\", title: (title ?? \"\") != \"\" ? title : tpl != nil ? string(tpl.title ?? \"\") : string(find(builtins ?? [], #.id == (template ?? \"\"))?.title ?? \"\"), file: file}",
         "type": "json"
       }
     },
@@ -154,7 +205,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 200
+        "y": 400
       },
       "config": {
         "expr": "{entity: \"docsPage\", id: id}",
@@ -266,6 +317,86 @@
       "to": {
         "node": "file",
         "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "template"
+      },
+      "to": {
+        "node": "builtin",
+        "pin": "template"
+      }
+    },
+    {
+      "from": {
+        "node": "builtin",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "template"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "markdown"
+      },
+      "to": {
+        "node": "file",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "parent"
+      },
+      "to": {
+        "node": "parentId",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "parentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "parentPage",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "parentPage",
+        "pin": "record"
+      },
+      "to": {
+        "node": "file",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "builtins",
+        "pin": "templates"
+      },
+      "to": {
+        "node": "args",
+        "pin": "builtins"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "template"
+      },
+      "to": {
+        "node": "args",
+        "pin": "template"
       }
     },
     {

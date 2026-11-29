@@ -25,21 +25,29 @@ func FollowSaves(ctx context.Context, root string, events volumeservice.FileEven
 		if e.Op != volumeservice.FileChanged {
 			return
 		}
-		page, hash, ok := SavedPage(root, e.File)
+		s, ok := SavedPage(root, e.File)
 		if !ok {
 			return
 		}
-		go MarkSaved(ctx, b(), page, hash, time.Now().UTC())
+		go MarkSaved(ctx, b(), s, time.Now().UTC())
 	})
 }
 
-// MarkSaved sends page.saved for one page: record.update of lastSavedAt and
-// hash, refused quietly when the page has no record (a file made by hand).
-func MarkSaved(ctx context.Context, b *bus.Bus, page, hash string, at time.Time) {
+// MarkSaved sends page.saved for one page: record.update of lastSavedAt,
+// hash and links (the pages it links to, which backlinks read, forge
+// 35a-3), refused quietly when the page has no record (a file made by
+// hand). Each save sets the whole list, so a retry or a second process
+// changes nothing.
+func MarkSaved(ctx context.Context, b *bus.Bus, s Saved, at time.Time) {
 	if b == nil {
 		return
 	}
-	raw, _ := json.Marshal(map[string]any{"entity": EntityPage, "set": map[string]any{"lastSavedAt": at.Format(time.RFC3339), "hash": hash}})
+	page, hash := s.Page, s.Hash
+	links := s.Links
+	if links == nil {
+		links = []string{}
+	}
+	raw, _ := json.Marshal(map[string]any{"entity": EntityPage, "set": map[string]any{"lastSavedAt": at.Format(time.RFC3339), "hash": hash, "links": links}})
 	args := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipalFor(features.LocalTenantID, "docs")}
 	res := b.Execute(bus.Request{ServiceArgs: args, ID: fmt.Sprintf("docs-saved-%s-%s-%d", page, hash[:16], at.UnixMilli()), Type: "record.update", Target: page, Args: raw})
 	if res.Common.Code >= 300 {

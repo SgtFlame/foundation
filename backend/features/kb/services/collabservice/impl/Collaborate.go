@@ -16,7 +16,7 @@ func (s *service) Collaborate(args collabservice.CollaborateArgs) collabservice.
 	if r == nil {
 		return collabservice.CollaborateResponse{Common: *args.Fail(http.StatusNotFound, errNotOpen())}
 	}
-	readOnly, failed := r.access(args.ServiceArgs)
+	readOnly, failed := r.check(args.ServiceArgs)
 	if failed != nil {
 		return collabservice.CollaborateResponse{Common: *failed}
 	}

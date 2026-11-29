@@ -73,8 +73,18 @@
     {
       "id": "may",
       "type": "docs.mayUseVolume",
+      "title": "May change the page",
       "position": {
         "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "mayTo",
+      "type": "docs.mayUseVolume",
+      "title": "May add pages where it goes",
+      "position": {
+        "x": 1020,
         "y": 0
       }
     },
@@ -154,11 +164,11 @@
       "id": "plan",
       "type": "data.expression",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 0
       },
       "config": {
-        "expr": "let p = string(args.parent ?? \"\");\nlet old = string(state?.parent ?? \"\");\nlet anc = p == \"\" ? [] : concat(map(parent.ancestors ?? [], string(#)), [p]);\nlet moved = old != p;\n{problem: state == nil ? \"there is no page \" + target\n  : state.trashedAt != nil ? \"the page is in the trash: restore it first\"\n  : !may ? \"you may not change the pages of Volume \" + string(state.volume ?? \"\")\n  : p == target ? \"a page cannot go under itself\"\n  : p != \"\" \u0026\u0026 parent == nil ? \"there is no page \" + p\n  : p != \"\" \u0026\u0026 string(parent.volume ?? \"\") != string(state.volume ?? \"\") ? \"the new parent is in another Volume\"\n  : p != \"\" \u0026\u0026 parent.trashedAt != nil ? \"the new parent is in the trash\"\n  : p != \"\" \u0026\u0026 target in map(parent.ancestors ?? [], string(#)) ? \"a page cannot go under one of its own subpages\" : \"\",\n set: {parent: p == \"\" ? nil : p, ancestors: anc},\n after: string(args.after ?? \"\"), before: string(args.before ?? \"\"),\n updates: !moved ? [] : concat(\n   map(desc ?? [], { let d = #; let a = map(d.ancestors ?? [], string(#)); ({id: string(d._id), set: {ancestors: concat(anc, [target], a[findIndex(a, # == target) + 1:])}}) }),\n   old != \"\" \u0026\u0026 oldParent != nil ? [{id: old, set: {childCount: max(int(oldParent.childCount ?? 0) - 1, 0)}, expect: oldParent._seq}] : [],\n   p != \"\" ? [{id: p, set: {childCount: int(parent.childCount ?? 0) + 1}, expect: parent._seq}] : [])}",
+        "expr": "let p = string(args.parent ?? \"\");\nlet old = string(state?.parent ?? \"\");\nlet anc = p == \"\" ? [] : concat(map(parent.ancestors ?? [], string(#)), [p]);\nlet moved = old != p;\n{problem: state == nil ? \"there is no page \" + target\n  : state.trashedAt != nil ? \"the page is in the trash: restore it first\"\n  : !may ? \"you may not change the pages of Volume \" + string(state.volume ?? \"\")\n  : moved \u0026\u0026 !mayTo \u0026\u0026 (p == \"\" || parent != nil) ? (p == \"\" ? \"you may not move pages to the top of Volume \" + string(state.volume ?? \"\") : \"you may not add pages under page \" + p)\n  : p == target ? \"a page cannot go under itself\"\n  : p != \"\" \u0026\u0026 parent == nil ? \"there is no page \" + p\n  : p != \"\" \u0026\u0026 string(parent.volume ?? \"\") != string(state.volume ?? \"\") ? \"the new parent is in another Volume\"\n  : p != \"\" \u0026\u0026 parent.trashedAt != nil ? \"the new parent is in the trash\"\n  : p != \"\" \u0026\u0026 target in map(parent.ancestors ?? [], string(#)) ? \"a page cannot go under one of its own subpages\" : \"\",\n set: {parent: p == \"\" ? nil : p, ancestors: anc},\n after: string(args.after ?? \"\"), before: string(args.before ?? \"\"),\n updates: !moved ? [] : concat(\n   map(desc ?? [], { let d = #; let a = map(d.ancestors ?? [], string(#)); ({id: string(d._id), set: {ancestors: concat(anc, [target], a[findIndex(a, # == target) + 1:])}}) }),\n   old != \"\" \u0026\u0026 oldParent != nil ? [{id: old, set: {childCount: max(int(oldParent.childCount ?? 0) - 1, 0)}, expect: oldParent._seq}] : [],\n   p != \"\" ? [{id: p, set: {childCount: int(parent.childCount ?? 0) + 1}, expect: parent._seq}] : [])}",
         "type": "json"
       }
     },
@@ -166,7 +176,7 @@
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 0
       },
       "config": {
@@ -178,7 +188,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 0
       }
     },
@@ -186,7 +196,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 200
       },
       "config": {
@@ -198,7 +208,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       }
     },
@@ -206,7 +216,7 @@
       "id": "mvAfter",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 400
       },
       "config": {
@@ -218,7 +228,7 @@
       "id": "mvBefore",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 600
       },
       "config": {
@@ -230,7 +240,7 @@
       "id": "mvSet",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 800
       },
       "config": {
@@ -242,7 +252,7 @@
       "id": "mv",
       "type": "records.move",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 200
       },
       "config": {
@@ -254,7 +264,7 @@
       "id": "w0list",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 1000
       },
       "config": {
@@ -267,7 +277,7 @@
       "type": "flow.forEach",
       "title": "subpages' ancestors and the parents' counts",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 0
       }
     },
@@ -275,7 +285,7 @@
       "id": "w0id",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 0
       },
       "config": {
@@ -287,7 +297,7 @@
       "id": "w0w",
       "type": "records.update",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 0
       },
       "config": {
@@ -298,7 +308,7 @@
       "id": "w0s",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 200
       },
       "config": {
@@ -310,7 +320,7 @@
       "id": "w0x",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 400
       },
       "config": {
@@ -348,6 +358,56 @@
       "to": {
         "node": "may",
         "pin": "access"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "may",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "volumeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayTo",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayTo",
+        "pin": "access"
+      }
+    },
+    {
+      "from": {
+        "node": "parent",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mayTo",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "mayTo",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mayTo"
       }
     },
     {

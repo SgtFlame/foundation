@@ -1,0 +1,145 @@
+{
+  "id": "qry-docs-backlinks",
+  "name": "backlinks",
+  "description": "The pages that link to a page (a page link block or a workbench:docsPage link in their document), outside the trash, by title, kept to those the caller may read: each save keeps its page's links (forge 35a-3), so this is one query that follows every save.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "query": "backlinks",
+    "title": "Pages linking here",
+    "description": "The pages whose documents link to page, outside the trash, that the caller may read: [{_id, title, icon, volume, parent, access}]. params {page}",
+    "params": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "string",
+          "description": "The page whose backlinks to list"
+        }
+      },
+      "required": [
+        "page"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "name": "page",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "query",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{filter: {\"and\": [{field: \"links\", op: \"contains\", value: string(page ?? \"\")}, {field: \"trashedAt\", value: nil}]}, sort: [{field: \"title\"}], fields: [\"title\", \"icon\", \"volume\", \"parent\", \"ancestors\"]}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "find",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "visible",
+      "type": "docs.visiblePages",
+      "title": "The ones the caller may read",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "query",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "query",
+        "pin": "value"
+      },
+      "to": {
+        "node": "find",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "find",
+        "pin": "records"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "visible",
+        "pin": "records"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

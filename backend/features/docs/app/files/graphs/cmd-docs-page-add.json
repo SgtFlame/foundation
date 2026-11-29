@@ -88,7 +88,7 @@
       "type": "docs.mayUseVolume",
       "title": "May change the Volume's pages",
       "position": {
-        "x": 680,
+        "x": 1020,
         "y": 0
       }
     },
@@ -109,7 +109,7 @@
       "type": "records.get",
       "position": {
         "x": 680,
-        "y": 200
+        "y": 0
       },
       "config": {
         "entity": "docsPage"
@@ -133,7 +133,7 @@
       "title": "The last subpage",
       "position": {
         "x": 680,
-        "y": 400
+        "y": 200
       },
       "config": {
         "entity": "docsPage"
@@ -144,7 +144,7 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 0
+        "y": 200
       },
       "config": {
         "expr": "len(tail ?? []) == 0 ? \"\" : string(tail[0].rank ?? \"\")",
@@ -180,7 +180,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let v = string(args.volume ?? \"\");\nlet p = (args.parent ?? \"\") == \"\" ? nil : string(args.parent);\nlet f = args.file ?? {};\n{problem: state != nil ? \"there is already a page \" + target\n  : !may ? \"you may not change the pages of Volume \" + v\n  : string(f.volumeId ?? \"\") != v || string(f.path ?? \"\") != \"pages/\" + target + \".doc.json\" ? \"the page's file is pages/\" + target + \".doc.json in its Volume: make pages with createPage\"\n  : p != nil \u0026\u0026 parent == nil ? \"there is no page \" + p\n  : p != nil \u0026\u0026 string(parent.volume ?? \"\") != v ? \"the parent page is in another Volume\"\n  : p != nil \u0026\u0026 parent.trashedAt != nil ? \"the parent page is in the trash\" : \"\",\n values: {title: string(args.title ?? \"\"), volume: v, file: {volumeId: v, path: \"pages/\" + target + \".doc.json\"}, parent: p,\n   ancestors: p == nil ? [] : concat(map(parent.ancestors ?? [], string(#)), [p]), childCount: 0, rank: rank, template: args.template ?? false},\n parentUpdate: p == nil ? [] : [{id: p, set: {childCount: int(parent.childCount ?? 0) + 1}, expect: parent._seq}]}",
+        "expr": "let v = string(args.volume ?? \"\");\nlet p = (args.parent ?? \"\") == \"\" ? nil : string(args.parent);\nlet f = args.file ?? {};\n{problem: state != nil ? \"there is already a page \" + target\n  : !may ? (p == nil ? \"you may not add pages to Volume \" + v : \"you may not add pages under page \" + p)\n  : string(f.volumeId ?? \"\") != v || string(f.path ?? \"\") != \"pages/\" + target + \".doc.json\" ? \"the page's file is pages/\" + target + \".doc.json in its Volume: make pages with createPage\"\n  : p != nil \u0026\u0026 parent == nil ? \"there is no page \" + p\n  : p != nil \u0026\u0026 string(parent.volume ?? \"\") != v ? \"the parent page is in another Volume\"\n  : p != nil \u0026\u0026 parent.trashedAt != nil ? \"the parent page is in the trash\" : \"\",\n values: {title: string(args.title ?? \"\"), volume: v, file: {volumeId: v, path: \"pages/\" + target + \".doc.json\"}, parent: p,\n   ancestors: p == nil ? [] : concat(map(parent.ancestors ?? [], string(#)), [p]), childCount: 0, rank: rank, template: args.template ?? false},\n parentUpdate: p == nil ? [] : [{id: p, set: {childCount: int(parent.childCount ?? 0) + 1}, expect: parent._seq}]}",
         "type": "json"
       }
     },
@@ -345,6 +345,16 @@
       "to": {
         "node": "may",
         "pin": "access"
+      }
+    },
+    {
+      "from": {
+        "node": "parent",
+        "pin": "record"
+      },
+      "to": {
+        "node": "may",
+        "pin": "page"
       }
     },
     {

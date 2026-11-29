@@ -23,11 +23,13 @@
     {"id": "trashedAt", "name": "Trashed at", "type": "dateTime", "description": "When it went to the trash; empty when it is not in the trash"},
     {"id": "trashedWith", "name": "Trashed with", "type": "text", "description": "The page whose trashing took it (itself for the page trashed), so restoring that page brings back what went with it and no more"},
     {"id": "lastSavedAt", "name": "Last saved", "type": "dateTime", "description": "When its document file was last written (page.saved)"},
-    {"id": "hash", "name": "Hash", "type": "text", "description": "The SHA-256 of its document file as last saved"}
+    {"id": "hash", "name": "Hash", "type": "text", "description": "The SHA-256 of its document file as last saved"},
+    {"id": "links", "name": "Links", "type": "list", "items": {"id": "item", "name": "Page", "type": "text"}, "description": "The ids of the pages its document links to (page link blocks and workbench:docsPage links), kept from each save (forge 35a-3), so a page's backlinks are one query"}
   ],
   "indexes": [
     {"id": "by_volume_parent_rank", "fields": ["volume", "parent", "rank"]},
     {"id": "by_ancestor", "fields": ["ancestors"]},
+    {"id": "by_link", "fields": ["links"]},
     {"id": "by_trashed", "fields": ["volume", "trashedAt"]},
     {"id": "by_trashed_with", "fields": ["trashedWith"]}
   ]

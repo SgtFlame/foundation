@@ -1,0 +1,194 @@
+{
+  "id": "qry-docs-templates",
+  "name": "templates",
+  "description": "The templates a page can start from (forge 35a-3): the built-in ones (SOP, Meeting notes, Project brief, Policy) first, then the Volume's pages marked template that the caller may read, by title.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "query": "templates",
+    "title": "Page templates",
+    "description": "The built-in templates [{id: builtin:\u003cname\u003e, title, icon, description, builtin: true}] then a Volume's template pages [{_id, title, icon}] the caller may read; createPage takes either id as template. params {volume}",
+    "params": {
+      "type": "object",
+      "properties": {
+        "volume": {
+          "type": "string",
+          "description": "The Volume whose template pages to add"
+        }
+      },
+      "required": [
+        "volume"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "volume",
+            "name": "volume",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "builtins",
+      "type": "docs.templates",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "query",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {volume: string(volume ?? \"\"), template: true, trashedAt: nil}, sort: [{field: \"title\"}], fields: [\"title\", \"icon\", \"volume\", \"ancestors\"]}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "find",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "visible",
+      "type": "docs.visiblePages",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "all",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "concat(builtins ?? [], pages ?? [])",
+        "type": "json"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "query",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "query",
+        "pin": "value"
+      },
+      "to": {
+        "node": "find",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "find",
+        "pin": "records"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "builtins",
+        "pin": "templates"
+      },
+      "to": {
+        "node": "all",
+        "pin": "builtins"
+      }
+    },
+    {
+      "from": {
+        "node": "visible",
+        "pin": "records"
+      },
+      "to": {
+        "node": "all",
+        "pin": "pages"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

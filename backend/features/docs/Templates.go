@@ -1,0 +1,99 @@
+package docs
+
+import (
+	"embed"
+	"encoding/json"
+	"strings"
+
+	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
+)
+
+// The built-in templates (forge 35a-3): SOP, Meeting notes, Project brief
+// and Policy, kept as Markdown and read into documents when a page is made
+// from one. createPage takes them as builtin:<id>; a tenant's own
+// templates are its pages marked template.
+//
+//go:embed templates/*.md
+var templateFiles embed.FS
+
+// BuiltinPrefix marks a built-in template's id where a page id may go.
+const BuiltinPrefix = "builtin:"
+
+// Template is one built-in template.
+type Template struct {
+	ID          string `json:"id"` // builtin:<name>
+	Title       string `json:"title"`
+	Icon        string `json:"icon"`
+	Description string `json:"description"`
+	file        string
+}
+
+// Templates are the built-in templates, in the order the gallery shows.
+var Templates = []Template{
+	{ID: BuiltinPrefix + "sop", Title: "Standard operating procedure", Icon: "📋", Description: "Purpose, scope, roles, numbered steps and checks", file: "sop.md"},
+	{ID: BuiltinPrefix + "meeting-notes", Title: "Meeting notes", Icon: "🗓️", Description: "Agenda, notes, decisions and action items", file: "meeting-notes.md"},
+	{ID: BuiltinPrefix + "project-brief", Title: "Project brief", Icon: "🚀", Description: "Summary, goals, scope, stakeholders, milestones and risks", file: "project-brief.md"},
+	{ID: BuiltinPrefix + "policy", Title: "Policy", Icon: "📜", Description: "Purpose, who it applies to, the rules, responsibilities, exceptions and review", file: "policy.md"},
+}
+
+// BuiltinTemplate is a built-in template by its id (builtin:<name>) with
+// its document file's content.
+func BuiltinTemplate(id string) (Template, []byte, bool) {
+	for _, t := range Templates {
+		if t.ID == id {
+			md, err := templateFiles.ReadFile("templates/" + t.file)
+			if err != nil {
+				return Template{}, nil, false
+			}
+			return t, MarkdownDocument(string(md)), true
+		}
+	}
+	return Template{}, nil, false
+}
+
+// MarkdownDocument is a document file read from Markdown
+// (prosemirror.FromMarkdown).
+func MarkdownDocument(md string) []byte {
+	raw, _ := json.Marshal(prosemirror.File{Format: prosemirror.Format, Doc: prosemirror.FromMarkdown(md)})
+	return raw
+}
+
+// LinkPrefix starts a link to a page (a pageLink block's href, a link
+// mark's): workbench:docsPage/<id>.
+const LinkPrefix = "workbench:docsPage/"
+
+// Links are the pages a document links to, each once, in order: pageLink
+// blocks and links (marks) to workbench:docsPage/<id> (forge 35a-3: what
+// backlinks are kept from).
+func Links(doc prosemirror.Node) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(id string) {
+		if validID(id) && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	var walk func(n prosemirror.Node)
+	walk = func(n prosemirror.Node) {
+		if n.Type == "pageLink" {
+			if id, ok := n.Attrs["page"].(string); ok {
+				add(id)
+			}
+		}
+		for _, m := range n.Marks {
+			if m.Type == "link" {
+				if href, ok := m.Attrs["href"].(string); ok {
+					if id, ok := strings.CutPrefix(href, LinkPrefix); ok {
+						add(strings.SplitN(id, "?", 2)[0])
+					}
+				}
+			}
+		}
+		for _, c := range n.Content {
+			walk(c)
+		}
+	}
+	walk(doc)
+	return out
+}

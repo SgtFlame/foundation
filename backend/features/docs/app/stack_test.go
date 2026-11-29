@@ -19,6 +19,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/apps/manifests"
 	"github.com/SgtFlame/foundation/backend/features/apps/services/appservice"
 	appimpl "github.com/SgtFlame/foundation/backend/features/apps/services/appservice/impl"
+	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/cognition/drafts"
 	"github.com/SgtFlame/foundation/backend/features/cognition/engine"
@@ -29,6 +30,7 @@ import (
 	docsapp "github.com/SgtFlame/foundation/backend/features/docs/app"
 	docsnodes "github.com/SgtFlame/foundation/backend/features/docs/nodes"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 	volumeimpl "github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice/impl"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
@@ -63,8 +65,12 @@ type stack struct {
 	volume string // the Volume's folder
 	events volumeservice.FileEvents
 	graphs map[string]cognition.Graph
+	pol    *authz.Policy
 	n      atomic.Int64
 }
+
+// owner is the local user, the tenant's Owner.
+const owner = 1
 
 func newStack(t *testing.T) *stack {
 	reg := extensions.NewRegistry()
@@ -133,6 +139,33 @@ func newStack(t *testing.T) *stack {
 	appDeps = manifests.Deps{Projections: p, DB: gdb}
 	installDep = installs.Deps{Projections: p, DB: gdb, Nodes: nodeDeps}
 	branchDeps = branches.Deps{Projections: p}
+
+	// Access (forge 35a-3), before the app installs, so its roles are made:
+	// the local user is the tenant's Owner
+	appDB, err := db.Open(db.WithPath(filepath.Join(t.TempDir(), "app.db")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Migrate(appDB, authz.Models()...); err != nil {
+		t.Fatal(err)
+	}
+	authz.Contribute(reg)
+	records.ContributeAccess(reg)
+	apps.ContributeAccess(reg)
+	cognition.ContributeAccess(reg)
+	ui.ContributeAccess(reg)
+	ui.ContributePrefabAccess(reg)
+	kbservice.ContributeAccess(reg)
+	pol := authz.NewPolicy(appDB, reg)
+	authz.Install(pol)
+	t.Cleanup(func() { authz.Install(nil) })
+	if _, err := pol.Grant(context.Background(), nil, authz.GrantArgs{UserID: owner, RoleID: authz.RoleOwner, Resource: "tenant:1", By: owner}); err != nil {
+		t.Fatal(err)
+	}
+	s.pol = pol
+	installDep.Roles = pol
+	records.SetPlacement(installs.Placement(func() installs.Deps { return installDep }))
+	t.Cleanup(func() { records.SetPlacement(nil) })
 	b.Resolve = installs.CommandFor(func() installs.Deps { return installDep }, livenodes.CommandFor(func() livenodes.Deps { return nodeDeps }))
 	subs.Resolve = installs.QueryFor(func() installs.Deps { return installDep }, livenodes.QueryFor(func() livenodes.Deps { return nodeDeps }))
 	s.bus, s.p, s.subs, s.eng, s.data = b, p, subs, eng, dataDeps
