@@ -568,6 +568,9 @@ Forge's starter library builds on them: *Stat tile* (`statTile`, a live aggregat
 
 **50 000 records** (forge 26d-4's acceptance): opening a page no longer waits for a windowed list's count (`heldQuery.lazy`), which reads every matching record (about 2.6 s for 50 000); the window opens with the rows and a provisional count, and the count follows. `TestAReverseListOpensFiftyThousandAtTheLatest` (run with `FOUNDATION_LARGE=1`) seeds 50 000 records behind an index as Messaging's are and opens at the latest in about 15 ms. A count kept by the index alone is not built.
 
+
+A reversed list measures its rows, so the first scroll to `scrollIndex` may land on estimated heights; the browser scrolls again as the list's height changes for 1.5 seconds after (forge 26d-4's walk opened at the oldest message about one time in three).
+
 ## Changed after forge 40h: times, people and funnels in the browser
 - **`mui.text` takes a `time`** (RFC 3339) shown before its `text` in the viewer's own zone and language, `timeFormat` `relative` (*3 hours ago*, *in 2 days*), `dateTime` (the default), `date` or `time`, with the exact time on hover. The formatting is `renderers/mui/timeText.ts`, tested by `yarn test`. The server cannot know the viewer's zone, so show a time this way rather than formatting it in an `=` expression.
 - **A `user` field** is picked among the tenant's members by name in `record.fieldEditor` and `record.form` (it was a text box of ids), and `record.fieldValue` names the person when the value is not expanded.

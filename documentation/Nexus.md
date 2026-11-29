@@ -121,6 +121,7 @@ The Messaging app's channel agents (forge plan `026j-2-AgentsInChannels.md`) ans
 - **Proposed replies.** *Agent* gained `autonomy` (`post`, the default, or `propose`). A proposing agent's reply is posted with `proposed: true`; the bridge does not send it outward. `message.approve {approve}` (target the message) lets a member of its channel (a person) approve or dismiss it once: it records a *Approval* (`nexusApproval`, id the message's: `message`, `channel`, `user`, `approve`, `private`), and the `onApproval` trigger, as the app, clears `proposed` and sets `approvedBy`, or deletes the message's text. A person cannot change an agent's message, hence the separate record and trigger. Members and channel agents read approvals.
 - **Tested** by `TestAgentCitesAndProposes` (a scripted `kb.search` over a Volume: sources on the reply, a proposal, a refused approval from outside the channel, approve and dismiss), with the fixture's scripted model now able to call tools.
 - **Not built.** An approved reply is not bridged outward afterwards (the bridge skips the app's own changes).
+- **Fixed later (2026-11-29)**: an agent whose `volumes` held ids as text (as the Channel agents page keeps them) failed every run at `nexus-agentRun`'s plan; ids and `{id}` objects are both taken now, and `TestAgentCitesAndProposes` gives its agent Volumes as ids.
 
 ## Changed in forge 26j-3a: chat identities
 

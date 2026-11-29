@@ -170,10 +170,26 @@ function useWindowed(p: RendererProps, rowHeight: number, reverse = false): Wind
     scrolled.current = scrollKey
     atBottom.current = false
     virtual.scrollToIndex(disp(scrollIndex), { align: 'center' })
+    // Measured (reversed) rows change the list's height as they arrive: the
+    // first scroll may land before then, on estimates, so it is made again
+    // as the height changes for a moment (forge 26d-4)
+    rescroll.current = { index: scrollIndex, until: Date.now() + 1500 }
     setFocus(scrollIndex)
     // disp and the virtualizer are stable for a count
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollKey, scrollIndex, count])
+  const rescroll = useRef<{ index: number; until: number } | null>(null)
+  const totalSize = virtual.getTotalSize()
+  useLayoutEffect(() => {
+    const r = rescroll.current
+    if (!r) return
+    if (Date.now() > r.until || r.index >= count) {
+      rescroll.current = null
+      return
+    }
+    virtual.scrollToIndex(disp(r.index), { align: 'center' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [totalSize, count])
   const loaded = (i: number) => i >= offset && i < offset + ids.length
   const idAt = (i: number) => (loaded(i) ? ids[i - offset] : undefined)
 
