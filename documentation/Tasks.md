@@ -140,7 +140,7 @@ The Asana adapter, `tasks.asana` (`features/tasks/tracker/asana`): `tasks.tracke
 
 ## Built in forge 30o (Linear)
 
-The Linear adapter, `tasks.linear` (`features/tasks/tracker/linear`): `tasks.tracker@1` on Linear's GraphQL API with a personal API key (a secret), polling for changes. Jira (the other half of 30o) is not built yet.
+The Linear adapter, `tasks.linear` (`features/tasks/tracker/linear`): `tasks.tracker@1` on Linear's GraphQL API with a personal API key (a secret), polling for changes. Jira is the other half of 30o (next section).
 - **Mapping:** team → board, workflow state → list, issue → card, team label → label, comment → comment. A position is the issue's `sortOrder`. Archived is `archivedAt`: `card.list` leaves archived issues out unless asked for them.
 - **What Linear lacks:** it has no start date and no checklist on an issue, so both are dropped (a checklist is returned empty and ignored on write); only the first assignee syncs; the due date is a date (a time of day is dropped).
 - **What Linear lets us make:**
@@ -154,3 +154,16 @@ The Linear adapter, `tasks.linear` (`features/tasks/tracker/linear`): `tasks.tra
   - `go test ./features/tasks -run TestLinearSync` is the two-way sync of 30h with a 20-issue team.
 - **Deferred until Dec 15:** recording the cassette from a real workspace (`TRACKER_RECORD=1` with `LINEAR_API_KEY`, `LINEAR_TEAM`).
 - **Not built yet:** OAuth sign-in (26a), webhooks (26b), mapping Linear users to users by email, checklists as sub-issues, labels and comments in the sync.
+
+## Built in forge 30o (Jira)
+
+The Jira adapter, `tasks.jira` (`features/tasks/tracker/jira`): `tasks.tracker@1` on Jira Cloud's REST API v2 with an account email and an API token (a secret, Basic auth), polling with JQL. Settings: `site`, `email`, `apiToken`, optional `issueType` (Task) and `pollSeconds` (20).
+- **Mapping:** project (by key) → board, workflow status → list (the union of the project's statuses, position by their order), issue → card (id is Jira's numeric id), label → label (without our `axiom-` labels), assignable user → member, comment → comment. A card's version and `updatedAt` are the issue's `updated`, as RFC 3339 UTC.
+- **Moves go through transitions:** Jira has no "set status". `card.update` and `card.archive` look up the issue's transitions and use the one that reaches the list (archived is the first reaching a Done-category status); none available is `invalid`. A create makes the issue and then transitions it. Positions are ignored (Jira ranks are not part of v2), and the card list leaves Done-category issues out unless archived is asked for.
+- **Keys:** the key is kept as the label `axiom-<key>` on the issue, so a create looks `labels = "axiom-<key>"` up first and a retry or another session finds it. Comments carry a visible `[axiom-comment]: #<key>` last line.
+- **What Jira lacks:** no start date or checklist (dropped); only the first assignee syncs; due is a date.
+- **Changes:** `Watch` runs `updated >= <cursor − 24 h>` per project (JQL has minute resolution) and filters client-side against the cursor; event ids are `is-<id>-<updated>` and `cm-<comment>`.
+- **Errors:** 401/403 `auth`, 404 `notFound`, 400 `invalid`, 409 `conflict`, 429 `rateLimited` with Retry-After (30 s when missing). Jira's `errorMessages` and `errors` bodies are folded into the message.
+- **Tests:** `go test ./features/tasks/tracker/jira` passes the suite against `testdata/contract.json`, a cassette written through `jirasim` (written from Jira's REST reference; `JIRA_CASSETTE=write` regenerates it identically), plus `Watch`, errors and fields, and key lookup from a second session. `go test ./features/tasks -run TestJiraSync` is the 30h sync.
+- **Deferred until Dec 15:** recording from a real site (`TRACKER_RECORD=1` with `JIRA_SITE`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT`).
+- **Not built yet:** OAuth (26a), webhooks (26b), sprints and boards of Jira Software, issue types per list, mapping users by email.
