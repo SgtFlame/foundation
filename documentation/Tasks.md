@@ -113,3 +113,27 @@ The Trello adapter, `tasks.trello` (`features/tasks/tracker/trello`): `tasks.tra
 - **Deferred until Dec 15:** recording the cassette from a real board (`TRACKER_RECORD=1` with `TRELLO_KEY`, `TRELLO_TOKEN`, `TRELLO_BOARD`).
 - **Not built yet:** OAuth sign-in (26a), webhooks (26b), mapping Trello members to users by email (as the sync's open gap), labels and comments in the sync.
 
+
+## Built in forge 30j
+
+The Asana adapter, `tasks.asana` (`features/tasks/tracker/asana`): `tasks.tracker@1` on Asana's REST API 1.0 with a personal access token (a secret; the optional `workspace` setting names the workspace, else the token's first), polling for changes.
+- **Mapping:**
+  - Project → board, section → list, task → card, tag → label (the workspace's tags).
+  - The checklist is the task's **subtasks** (the plan said "subtasks → parent task"; the contract has no parent, so subtasks are the checklist and are not cards of their own).
+  - Only the **first assignee** syncs (Asana has one); extra assignees here are dropped on push.
+  - Descriptions are plain `notes`; due and start are dates (`due_on`, `start_on`), so a time of day is dropped.
+  - Archived is *completed*: `card.list` leaves completed tasks out unless `archived` is asked for, and `card.archive` completes the task.
+  - A position is the task's place in the project's order times 1024; `card.move` with a position puts the task before the section's first task past it (`sections/<gid>/addTask` with `insert_before` or `insert_after`).
+- **What Asana lacks, the type makes:**
+  - A card's *version* and `updatedAt` are the task's `modified_at`; a write given a version reads the task first and refuses with `conflict` when it moved on.
+  - A card's key is the task's `external.gid`, set at creation; a create looks through the project's tasks (completed too) for it before making another.
+  - A comment's key is a last line of its text, `[axiom-comment]: #<key>`, which Asana **shows** (it has no hidden text); reads strip it. System stories are not comments.
+  - Paging is Asana's `limit` and `offset`; `card.list`'s cursor is `<index>:<offset>` so positions run on across pages.
+- **Changes:** `Watch` reads each open project's `/events` stream; the cursor holds each project's sync token. A project seen first starts from now. A token Asana no longer knows (412, which carries a new one) is a **resync**: every task is reported as `card.changed` with the id `rs-<gid>-<version>`, so nothing missed stays missed. Event ids (`ev-<token>-<n>`) hold only letters, digits, `-` and `_`, since they become job ids and subjects. Only the last event of a batch carries the new token as its cursor.
+- **Errors:** 401 and 403 are `auth`, `Not a recognized ID` (a 400) and 404 `notFound`, 429 `rateLimited` with Asana's `Retry-After` (30 s when missing).
+- **Tests:**
+  - `go test ./features/tasks/tracker/asana` passes the suite against `testdata/contract.json`, a cassette written from Asana's API reference through `asanasim` (`asana/asanasim`; `ASANA_CASSETTE=write` writes it again, byte for byte the same).
+  - It also checks `Watch` with the suite's events, a change made in Asana and the resync after `Expire()`, the errors, and subtasks, tags, assignee, dates, positions and key lookup from a second session.
+  - `go test ./features/tasks -run TestAsanaSync` is the two-way sync of 30h with a 20-task project.
+- **Deferred until Dec 15:** recording the cassette from a real project (`TRACKER_RECORD=1` with `ASANA_TOKEN`, `ASANA_PROJECT`).
+- **Not built yet:** OAuth sign-in (26a), webhooks (26b), mapping Asana users to users by email, labels and comments in the sync, rich-text notes, custom fields.
