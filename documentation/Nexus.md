@@ -131,7 +131,7 @@ A bot obeys only people of the tenant, so an outside chat account is linked to o
 - **Heard only where held.** The app hears a connection's events only once a record of its own holds the connection (a bridged channel today, a bot binding in 26j-3b).
 - **Settings.** The manifest's first settings: `publicUrl` and `linkPage`.
 - **Tested** by `TestChatIdentities`: one direct message per *link me* (none for a message that does not mention the bot), a claimed link linking the account, a second claim refused, a made-up token refused with its reason, identities private to their person and removable by them alone.
-- **Not built.** Prefilling the email the service verified, removing identities when a membership is revoked, and a tenant administrator's view of every identity (the admin role reads them).
+- **Not built.** Prefilling the email the service verified and a tenant administrator's view of every identity (the admin role reads them).
 
 ## Changed in forge 26j-3b: bot mentions, plans and personal agents
 
@@ -189,6 +189,7 @@ A guest (`MultiTenant.md` › *Changed in forge 26j-4a*) never signs in, so they
 - **`nexus-botMention`** now finds a person's personal agent by `person` rather than its creator, so an agent an administrator made works for its guest.
 - **A guest's requests an hour**: an account whose `verifiedBy` starts with `admin:` counts the requests the bot runs for it on its identity (`runsHour`, `runs`, written as the app) and, at the app setting `guestRunsPerHour` (20; 0 for no limit), is told to ask again next hour, once per hour, without a run.
 - **Leaving the tenant unlinks**: `nexus-botMention`, `nexus-botConfirm` and `nexus-bridgePull` read an identity with its `user` expanded and take it only while that person is still a member or guest (the expansion names the tenant's people alone), so a removed guest's mention gets the link hint, their plan cannot be confirmed, and their outside messages are an outsider's.
+- **The links go too** (forge 26j-4, later): the hourly `onPruneIdentities` trigger (`nexus-onPruneIdentities`, as the app) deletes every `nexusIdentity` whose `user` no longer expands, at most 500 a run, so a person who comes back links again. Their personal agent and its grants stay. `TestVouchedGuests` runs the tick (`stack.tick`).
 
 ## Changed in forge 26d-4: what the message list draws
 

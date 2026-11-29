@@ -81,6 +81,8 @@ type stack struct {
 	pol   *authz.Policy
 	// gone are the people who left the tenant
 	gone *sync.Map
+	// jobs enqueues jobs, such as a schedule trigger's tick (forge 26j-4)
+	jobs *jobs.Runner
 }
 
 const (
@@ -263,7 +265,7 @@ func newStack(t *testing.T) *stack {
 	if err := runner.Serve(features.LocalTenantID); err != nil {
 		t.Fatal(err)
 	}
-	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps,
+	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps, jobs: nodesRunner,
 		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol, gone: gone}
 }
 
@@ -532,4 +534,24 @@ func (k *sink) count() float64 {
 	var v struct{ Count float64 }
 	_ = json.Unmarshal(raw, &v)
 	return v.Count
+}
+
+// tick runs an installed Nexus schedule trigger now, as its tick would.
+func (s *stack) tick(trigger string) {
+	s.t.Helper()
+	ctx := context.Background()
+	in, ok := installs.Running(ctx, s.p, features.LocalTenantID, nexus.AppID)
+	if !ok {
+		s.t.Fatal("nexus is not installed")
+	}
+	_, g, ok := in.Version.Trigger(trigger)
+	if !ok {
+		s.t.Fatalf("no trigger %s", trigger)
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	inputs, _ := json.Marshal(map[string]any{"event": map[string]any{"time": now}, "time": now})
+	if _, err := s.jobs.Enqueue(features.BackgroundArgs(ctx), jobs.Request{Graph: g.ID, Event: livenodes.OnSchedule, Trigger: trigger, App: nexus.AppID,
+		Inputs: inputs, As: features.AppPrincipal(features.LocalTenantID, nexus.AppID).Ref()}); err != nil {
+		s.t.Fatal(err)
+	}
 }

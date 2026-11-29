@@ -368,6 +368,12 @@
       "graph": "nexus-onLinkClaim"
     },
     {
+      "id": "onPruneIdentities",
+      "title": "Links of people who left are removed",
+      "description": "Every hour, as the app, deletes the outside chat accounts linked to a person who is no longer a member or guest of the tenant (forge 26j-4), so one who comes back links again.",
+      "graph": "nexus-onPruneIdentities"
+    },
+    {
       "id": "onBotMentioned",
       "title": "Someone asked the bot for something",
       "description": "Takes a message on an outside chat service that mentions the bot, from a person, other than link me (forge 26j-3b): enqueues nexus-botMention once per message, which answers in the bound channel's thread as the person's personal agent, or plans and waits for them to confirm.",
