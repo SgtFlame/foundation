@@ -1,7 +1,7 @@
 {
   "id": "nexus-onMention",
   "name": "An agent was mentioned",
-  "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent (job id mention-\u003cmessage\u003e-\u003cagent\u003e), which runs the agent as itself and posts its answer in the message's thread. Messages agents write mention no agent into running, so agents never answer each other in a loop.",
+  "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent (job id mention-\u003cmessage\u003e-\u003cagent\u003e), which runs the agent as itself and posts its answer in the message's thread. Messages agents write mention no agent into running, so agents never answer each other in a loop. It hears the app's own messages too (forge 26j-3c), so an outside author naming @\u003cagent\u003e through a bridge runs it.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -17,7 +17,8 @@
         "entity": "nexusMessage",
         "events": [
           "created"
-        ]
+        ],
+        "ownChanges": true
       }
     },
     {

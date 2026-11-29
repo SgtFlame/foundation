@@ -1,7 +1,7 @@
 {
   "id": "nexus-bridgePull",
   "name": "Take a message from a bridge",
-  "description": "The job taking a message posted, edited or deleted on an outside chat service into its bridged channel (forge 26f-2), as the app, one at a time per outside message. A message the channel already holds by its outside id is edited or deleted; the echo of our own post (its key one of our messages) only keeps its outside id; any other message is posted as its outside author (a name, an avatar when the service gives one, and their member id; no person of the tenant), its id made from the channel and the outside id, so a redelivered event posts nothing, and in the thread of the message it replies to. Skipped for a connection or channel no channel is bridged to.",
+  "description": "The job taking a message posted, edited or deleted on an outside chat service into its bridged channel (forge 26f-2), as the app, one at a time per outside message. A message the channel already holds by its outside id is edited or deleted; the echo of our own post (its key one of our messages) only keeps its outside id; any other message is posted as its outside author (a name, an avatar when the service gives one, and their member id; no person of the tenant), its id made from the channel and the outside id, so a redelivered event posts nothing, and in the thread of the message it replies to. Skipped for a connection or channel no channel is bridged to. A new message keeps its author's standing (forge 26j-3c): member, with linkedUser, when their outside account is linked to a person, else outside; and, unless it mentions the bot, the channel's agents it names as @\u003cname\u003e become its mentions, which runs them.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:nexus",
@@ -155,6 +155,54 @@
       }
     },
     {
+      "id": "idId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "let id = kind == \"deleted\" ? \"\" : connection + \"-\" + string(message?.author?.id ?? \"\"); id matches \"^[A-Za-z0-9_-]+-[A-Za-z0-9_-]+$\" ? id : \"none\""
+      }
+    },
+    {
+      "id": "identity",
+      "type": "records.get",
+      "title": "The author's chat identity",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusIdentity"
+      }
+    },
+    {
+      "id": "memq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: string(chan?._id ?? \"none\")}, limit: 200}"
+      }
+    },
+    {
+      "id": "members",
+      "type": "records.query",
+      "title": "The channel's members, for agents mentioned by name",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusMember"
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -163,7 +211,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let ex = first(found ?? []);\nlet mine = own != nil \u0026\u0026 string(own.channel ?? \"\") == string(chan?._id ?? \"\") ? own : nil;\nlet msg = kind == \"deleted\" ? {} : (message ?? {});\nlet text = string(msg.text ?? \"\");\nlet thread = string(msg.thread ?? \"\");\nlet root = first(roots ?? []);\nlet clean = replace(replace(replace(replace(replace(oid, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\");\nlet author = msg.author ?? {};\n{mode: chan == nil || oid == \"\" ? \"skip\" :\n   kind == \"deleted\" ? (ex != nil \u0026\u0026 !(ex.deleted ?? false) ? \"update\" : \"skip\") :\n   ex == nil \u0026\u0026 mine != nil ? (string(mine.outsideId ?? \"\") == \"\" ? \"update\" : \"skip\") :\n   ex == nil ? \"create\" :\n   kind == \"edited\" \u0026\u0026 !(ex.deleted ?? false) \u0026\u0026 string(ex.text ?? \"\") != text ? \"update\" : \"skip\",\n target: ex != nil ? ex._id : mine != nil ? mine._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + clean,\n create: {entity: \"nexusMessage\", values: {channel: string(chan?._id ?? \"\"), authorName: string(author.name ?? author.id ?? \"\"), authorAvatar: string(author.avatar ?? \"\"), outsideAuthor: string(author.id ?? \"\"),\n   text: text, parent: thread == \"\" || thread == oid ? \"\" : (root != nil ? root._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + replace(replace(replace(replace(replace(thread, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\")),\n   private: chan?.private ?? false, outsideId: oid, outsideSynced: {text: text}}},\n update: {entity: \"nexusMessage\", set: kind == \"deleted\" ? {deleted: true, text: \"\", mentions: [], files: [], outsideSynced: {text: \"\", deleted: true}} :\n   ex == nil ? {outsideId: oid, outsideSynced: {text: text}} : {text: text, edited: true, outsideSynced: {text: text}}}}"
+        "expr": "let ex = first(found ?? []);\nlet mine = own != nil \u0026\u0026 string(own.channel ?? \"\") == string(chan?._id ?? \"\") ? own : nil;\nlet msg = kind == \"deleted\" ? {} : (message ?? {});\nlet text = string(msg.text ?? \"\");\nlet thread = string(msg.thread ?? \"\");\nlet root = first(roots ?? []);\nlet clean = replace(replace(replace(replace(replace(oid, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\");\nlet author = msg.author ?? {};\nlet linked = identity == nil ? \"\" : string(identity.user ?? \"\");\nlet low = lower(text);\nlet named = (msg.botMentioned ?? false) ? [] : map(filter(members ?? [], string(#.agent ?? \"\") != \"\" \u0026\u0026 string(#.name ?? \"\") != \"\" \u0026\u0026 low contains \"@\" + lower(string(#.name))), string(#.agent));\n{mode: chan == nil || oid == \"\" ? \"skip\" :\n   kind == \"deleted\" ? (ex != nil \u0026\u0026 !(ex.deleted ?? false) ? \"update\" : \"skip\") :\n   ex == nil \u0026\u0026 mine != nil ? (string(mine.outsideId ?? \"\") == \"\" ? \"update\" : \"skip\") :\n   ex == nil ? \"create\" :\n   kind == \"edited\" \u0026\u0026 !(ex.deleted ?? false) \u0026\u0026 string(ex.text ?? \"\") != text ? \"update\" : \"skip\",\n target: ex != nil ? ex._id : mine != nil ? mine._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + clean,\n create: {entity: \"nexusMessage\", values: {channel: string(chan?._id ?? \"\"), authorName: string(author.name ?? author.id ?? \"\"), authorAvatar: string(author.avatar ?? \"\"), outsideAuthor: string(author.id ?? \"\"),\n   text: text, parent: thread == \"\" || thread == oid ? \"\" : (root != nil ? root._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + replace(replace(replace(replace(replace(thread, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\")),\n   private: chan?.private ?? false, outsideId: oid, outsideSynced: {text: text},\n   standing: linked != \"\" ? \"member\" : \"outside\", linkedUser: linked, mentions: named}},\n update: {entity: \"nexusMessage\", set: kind == \"deleted\" ? {deleted: true, text: \"\", mentions: [], files: [], outsideSynced: {text: \"\", deleted: true}} :\n   ex == nil ? {outsideId: oid, outsideSynced: {text: text}} : {text: text, edited: true, outsideSynced: {text: text}}}}"
       }
     },
     {
@@ -302,6 +350,86 @@
     }
   ],
   "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "idId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "idId",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "idId",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "idId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "identity",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "memq",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "memq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "members",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "identity",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "identity"
+      }
+    },
+    {
+      "from": {
+        "node": "members",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "members"
+      }
+    },
     {
       "from": {
         "node": "call",

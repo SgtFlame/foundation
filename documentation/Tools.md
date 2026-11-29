@@ -182,3 +182,7 @@ Model calls carry their own settings, a run numbers its passages once across all
 - **Planning runs.** `tools.RunArgs.Plan` makes a run a plan: a call that would ask (`Tool.AsksFor`) is not made but held, with status `planned` and approval `planned`, and the model is told it is a step of its plan, made once the person confirms. `Plan` wins over `Allowed`, an agent's own roles and the gate. `conversation.CallHost.Plan` passes it to the reply's loop. The browser's `ToolCallStatus` and `ToolApproval` name it.
 - **Run mode** (`chat.runMode`) takes a `mode` input, in place of its config's (a bot binding's modes), and `plan` (holds every write), and gives `planned`: the held calls, in order, as `{name, args}`. A second run without `plan` makes them, given the plan (Nexus's bot runs, `Nexus.md` › *Changed in forge 26j-3b*).
 - **Tests**: `TestLoopPlansWrites` (an agent's allowed write held, the reply kept), and Nexus's `TestBotMentions` through Run mode.
+
+## Changed in forge 26j-3c
+
+- The **Agent node** (`llm.agent`) takes `plan`, as Run mode does: no write is made, and each is held with status `planned` in its `calls`. Nexus agents hold an outsider's request this way until a member approves it (`Nexus.md` › *Changed in forge 26j-3c*).

@@ -145,6 +145,23 @@ A linked person's mention of the bot in a bound outside channel runs a chat mode
 - **Tested** by `TestBotMentions` on the Messaging test server: the link hint once, the personal agent hint, a person unable to make someone else's personal agent, a plan that changes nothing, a press by someone else refused, the confirmed run posting in `#notes` as the agent, a second press running nothing, and a question answered at once with no plan.
 - **Not built.** Picking the mode with the pre-mode, `yes`/`go` replies where a service has no buttons, `@bot undo` and showing bot runs as chat rounds in the person's activity, and *Change…* as a button (a mention in the thread plans again). Records changed by tools are not ops, so a run's record writes cannot be undone by request yet.
 
+## Changed in forge 26j-3c: agents hear outsiders with a grain of salt
+
+Agents in a bridged channel weigh each message by who wrote it, and never act only because someone outside the team asked (forge plan `026j-3-BotsInOutsideChannels.md`, slice 26j-3c):
+- **Standing.** `nexus-bridgePull` keeps a new bridged message's `standing`: `member`, with `linkedUser`, when its author's outside account is linked (`nexusIdentity`), else `outside` (`guest` with 26j-4). The message's `@<name>` of the channel's agents become its `mentions`, unless it mentions the bot (then it is the bot's, never an agent's). `onMention` now hears the app's own changes (`ownChanges`), so such a message runs the agent.
+- **Facts and prompt.** `nexus-agentRun` gives every thread message its standing (`member`, `agent`, `guest` or `outside`), and the asking message's `standing`, `asker` (the linked person when there is one) and `askerName`. `nexus-agentReply` marks outsiders' and guests' words as unverified claims.
+- **Waiting for a member.** When an outsider or guest asks, the run holds every write (`facts.plan`, the Agent node's new `plan` input). The reply is proposed (26j-2's proposal), and `agentRun` keeps the held writes on it (`planned`, `planFor`, written only by the app). Approving it (`message.approve` by a member) makes `onApproval` enqueue `nexus-agentRun` with `agreed`, once per reply. That run makes the writes as the agent and posts `done-<reply>`. Dismissing it deletes it, and nothing is made.
+- **Rules.** A person may no longer set `agent`, `planned` or `proposed` on their own message, and an agent may not set `planned`, so only the app arranges what an approval runs.
+- **Tested** by `TestAgentsHearOutsiders`:
+  - an outsider's `@Support` runs the agent with the outsider marked, holds its write, and proposes;
+  - nothing changes until Ana approves, and then the write is made once;
+  - a linked member's request runs at once;
+  - a message mentioning the bot runs no agent.
+- **Not built.**
+  - Where a proposal came from is shown only as `planFor`, not in Messaging.
+  - Agents still answer only when named, not every message of the channel.
+  - The approval runs the agent again with its plan; it does not replay the held calls.
+
 ## Tests
 
 `go test ./features/nexus`:
@@ -152,7 +169,7 @@ A linked person's mention of the bot in a bound outside channel runs a chat mode
 - `TestChannels` covers posting, a live `unread` subscription, joining, retries, unread counts, mark read, editing, deleting, reactions, mentions and archiving.
 - `TestPrivateChannels` covers hiding, adding, a forged membership, leaving and direct conversations.
 - `TestDocument` checks the blueprints-only document.
-- `TestAgents` covers agent members (forge 28m), and `TestAgentCitesAndProposes` citations and proposed replies (forge 26j-2). `TestChatIdentities` covers linking chat accounts (forge 26j-3a), and `TestBotMentions` bot mentions with plans and confirmation (forge 26j-3b). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).
+- `TestAgents` covers agent members (forge 28m), and `TestAgentCitesAndProposes` citations and proposed replies (forge 26j-2). `TestChatIdentities` covers linking chat accounts (forge 26j-3a), `TestBotMentions` bot mentions with plans and confirmation (forge 26j-3b), and `TestAgentsHearOutsiders` outsiders' requests waiting for a member (forge 26j-3c). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).
 
 The fixture is the stack serve wires, with access control and a job runner for the triggers.
 
