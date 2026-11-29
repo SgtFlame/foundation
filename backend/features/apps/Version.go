@@ -35,7 +35,8 @@ type Version struct {
 	Owned []string `json:"owned,omitempty"`
 	// Required are the entity types of apps it requires that it uses, each
 	// with its owning app, whose records its roles may reach where they
-	// name them (forge 40f).
+	// name them (forge 40f); since forge 40g also those of the apps it uses
+	// when installed (Requires.OptionalApps).
 	Required map[string]string `json:"required,omitempty"`
 	// Graphs are copies of its graphs as they were published: its
 	// commands' and queries', and those its prefabs name. A graph keeps
@@ -187,6 +188,47 @@ func GraphsNamed(g cognition.Graph) []string {
 			out = append(out, c.Graph)
 		}
 	}
+	return out
+}
+
+// TriggerNeeds are the optional apps (Requires.OptionalApps) a trigger
+// runs only while they are installed (forge 40g): those it names in needs,
+// and the owners of the entity types its graph, and the graphs it names,
+// give in a node's entity config. Sorted.
+func (v Version) TriggerNeeds(id string) []string {
+	t, g, ok := v.Trigger(id)
+	if !ok {
+		return nil
+	}
+	var out []string
+	add := func(app string) {
+		if v.Manifest.Requires.Optional(app) && !slices.Contains(out, app) {
+			out = append(out, app)
+		}
+	}
+	for _, a := range t.Needs {
+		add(a)
+	}
+	seen := map[string]bool{t.Graph: true}
+	for queue := []cognition.Graph{g}; len(queue) > 0; queue = queue[1:] {
+		for _, n := range queue[0].Nodes {
+			var c struct {
+				Entity string `json:"entity"`
+			}
+			if len(n.Config) > 0 && json.Unmarshal(n.Config, &c) == nil && c.Entity != "" {
+				if app, ok := v.Required[c.Entity]; ok {
+					add(app)
+				}
+			}
+		}
+		for _, ref := range GraphsNamed(queue[0]) {
+			if sub, ok := v.Graphs[ref]; ok && !seen[ref] {
+				seen[ref] = true
+				queue = append(queue, sub)
+			}
+		}
+	}
+	slices.Sort(out)
 	return out
 }
 
