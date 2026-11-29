@@ -92,6 +92,15 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 		target = fmt.Sprint(v)
 	}
 	locate := e.locate(r, s, sc, here, statePath, st, params, target, size)
+	if target == "" {
+		// scrollToIndex: an index in place of a record, once per value
+		if at := intProp(normalize(e.boundValue(r, out, "scrollToIndex")), -1); at >= 0 && intProp(st["scrolledIndex"], -1) != at {
+			view := intProp(st["last"], size-1) - intProp(st["first"], 0) + 1
+			first := max(0, at-max(view, 1)/2)
+			st["first"], st["last"] = first, first+max(view, 1)-1
+			st["scrolled"], st["scrolledAt"], st["scrolledIndex"] = "#"+strconv.Itoa(at), at, at
+		}
+	}
 	r.State(statePath + ".first")
 	r.State(statePath + ".last")
 	first, last := intProp(st["first"], 0), intProp(st["last"], size-1)
@@ -245,8 +254,10 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 		ids[i] = getPath(rec, "_id")
 	}
 	out.P("count", count, "offset", offset, "ids", ids, "loading", loading, "pageSize", size)
-	delete(out.Props, "scrollTo")
-	delete(out.Bind, "scrollTo")
+	for _, p := range []string{"scrollTo", "scrollToIndex", "indexAs"} {
+		delete(out.Props, p)
+		delete(out.Bind, p)
+	}
 	if at := intProp(st["scrolledAt"], -1); at >= 0 {
 		out.P("scrollIndex", at, "scrollKey", st["scrolled"])
 	}
@@ -273,6 +284,9 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 			rs.rows = map[string]any{}
 		}
 		rs.rows[as] = rec
+		if indexAs, _ := n.Props["indexAs"].(string); indexAs != "" {
+			rs.rows[indexAs] = offset + i // its index in the query's order (forge 26d-4)
+		}
 		k := key + "_" + unsafeKey.ReplaceAllString(fmt.Sprint(ids[i]), "_")
 		out.Children = append(out.Children, e.nodes(r, rs, n.Children[0], here2, k)...)
 	}

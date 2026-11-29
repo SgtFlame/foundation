@@ -192,3 +192,32 @@ func TestAVirtualListScrollsToARecord(t *testing.T) {
 		t.Errorf("scroll props: %s", summary(tree))
 	}
 }
+
+// scrollToIndex and indexAs (forge 26d-4): a list opened at an index, its
+// rows knowing their own
+func TestAVirtualListScrollsToAnIndex(t *testing.T) {
+	st := newRender(t)
+	st.items(300)
+	st.do("prefab.create", "itemsIdx", map[string]any{"name": "Items idx"})
+	st.do("prefab.setInterface", "itemsIdx", map[string]any{"props": map[string]any{"at": map[string]any{"type": "integer"}}})
+	st.insert("itemsIdx", "", map[string]any{"type": "mui.virtualList", "key": "list", "props": map[string]any{"entity": "item", "pageSize": 20, "as": "item", "indexAs": "i"}, "bind": map[string]any{"scrollToIndex": "props.at"}})
+	st.insert("itemsIdx", "list", map[string]any{"type": "mui.text", "key": "title", "bind": map[string]any{"text": "=string(i) + ' ' + item.title"}})
+	st.publish("itemsIdx")
+	p := ui.PrefabPage("itemsIdx", "", map[string]any{"at": 120.0})
+	p.ID, p.App, p.Title = "test/itemsIdx", "test", "Items"
+	ss := st.open(p)
+	ss.follow(ss.tree(), "the window at row 120", func(n *ui.Node) bool {
+		if n.Type == "ui.error" {
+			t.Fatalf("%v", n.Props)
+		}
+		if num(n.Props["scrollIndex"]) != 120 || n.Props["scrollKey"] != "#120" {
+			return false
+		}
+		for _, c := range n.Children {
+			if c.Props["text"] == "120 Item 120" {
+				return true
+			}
+		}
+		return false
+	})
+}
