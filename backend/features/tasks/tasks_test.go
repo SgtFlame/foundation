@@ -544,6 +544,15 @@ func TestTaskModel(t *testing.T) {
 	if p := f.get(tasks.EntityTask, proposal); p["state"] != "active" {
 		t.Errorf("accepted: %v", p)
 	}
+	// Forge 30f: accepting may choose another project: first to-do status, last
+	other := f.newProject(owner, "Other board", []string{strconv.FormatUint(alice, 10)}, nil)
+	out = f.tool(f.asAgent(triage, ""), "tasks.create", map[string]any{"project": web, "title": "Elsewhere", "source": map[string]any{"link": "workbench:mailThread/8"}})
+	moved, _ := out["task"].(string)
+	eventually(t, "the second proposal", 5*time.Second, func() bool { return f.get(tasks.EntityTask, moved)["_id"] != nil })
+	f.okOn(alice, "tasks.task.accept", tasks.EntityTask, moved, map[string]any{"project": other})
+	if p := f.get(tasks.EntityTask, moved); p["state"] != "active" || fmt.Sprint(p["project"]) != other || !strings.HasPrefix(fmt.Sprint(p["status"]), other) {
+		t.Errorf("accepted into another project: %v", p)
+	}
 	// A run confined to one task changes only that one
 	confined := f.asAgent(planner, "taskItem:"+drafted)
 	if out := f.tool(confined, "tasks.update", map[string]any{"task": proposal, "priority": "low"}); out["changed"] == true {
