@@ -72,8 +72,8 @@ type stack struct {
 	graphs map[string]cognition.Graph
 	pol    *authz.Policy
 	jobs   jobs.Deps
-	files  *recordsfiles.Store         // versions' documents (35b-4)
-	collab collabservice.Service       // the page rooms, once rooms() made them
+	files  *recordsfiles.Store   // versions' documents (35b-4)
+	collab collabservice.Service // the page rooms, once rooms() made them
 	n      atomic.Int64
 }
 

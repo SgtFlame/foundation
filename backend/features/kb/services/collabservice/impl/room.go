@@ -268,7 +268,7 @@ type saveRequest struct {
 	// suggested is who suggested since the last save when nobody else
 	// changed anything: the save must hold only suggestions (35b-3)
 	suggested []*client
-	updatesAt uint64 // the room's updates when it was asked for
+	updatesAt uint64   // the room's updates when it was asked for
 	by        []uint64 // the users whose edits arrived since the last save (35b-4)
 }
 
