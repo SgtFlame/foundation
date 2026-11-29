@@ -1,0 +1,736 @@
+{
+  "id": "nexus-bridgePull",
+  "name": "Take a message from a bridge",
+  "description": "The job taking a message posted, edited or deleted on an outside chat service into its bridged channel (forge 26f-2), as the app, one at a time per outside message. A message the channel already holds by its outside id is edited or deleted; the echo of our own post (its key one of our messages) only keeps its outside id; any other message is posted as its outside author (a name, an avatar when the service gives one, and their member id; no person of the tenant), its id made from the channel and the outside id, so a redelivered event posts nothing, and in the thread of the message it replies to. Skipped for a connection or channel no channel is bridged to.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string"
+          },
+          {
+            "id": "kind",
+            "name": "kind",
+            "type": "string"
+          },
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "message",
+            "name": "message",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{filter: {field: \"bridgeConnection\", op: \"eq\", value: connection}, limit: 200}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "chans",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "find(chans ?? [], string(#.bridgeChannel ?? \"\") == (channel ?? \"\"))",
+        "type": "json"
+      }
+    },
+    {
+      "id": "oidOf",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "kind == \"deleted\" ? string(message ?? \"\") : string(message?.id ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "mq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {channel: string(chan?._id ?? \"none\"), outsideId: oid == \"\" ? \"none\" : oid}, limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "found",
+      "type": "records.query",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "keyOf",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "expr": "kind == \"deleted\" || string(message?.key ?? \"\") == \"\" ? \"none\" : string(message.key)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "own",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "tq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "let t = kind == \"deleted\" ? \"\" : string(message?.thread ?? \"\"); {where: {channel: string(chan?._id ?? \"none\"), outsideId: t == \"\" || t == oid ? \"none\" : t}, limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "roots",
+      "type": "records.query",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ex = first(found ?? []);\nlet mine = own != nil \u0026\u0026 string(own.channel ?? \"\") == string(chan?._id ?? \"\") ? own : nil;\nlet msg = kind == \"deleted\" ? {} : (message ?? {});\nlet text = string(msg.text ?? \"\");\nlet thread = string(msg.thread ?? \"\");\nlet root = first(roots ?? []);\nlet clean = replace(replace(replace(replace(replace(oid, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\");\nlet author = msg.author ?? {};\n{mode: chan == nil || oid == \"\" ? \"skip\" :\n   kind == \"deleted\" ? (ex != nil \u0026\u0026 !(ex.deleted ?? false) ? \"update\" : \"skip\") :\n   ex == nil \u0026\u0026 mine != nil ? (string(mine.outsideId ?? \"\") == \"\" ? \"update\" : \"skip\") :\n   ex == nil ? \"create\" :\n   kind == \"edited\" \u0026\u0026 !(ex.deleted ?? false) \u0026\u0026 string(ex.text ?? \"\") != text ? \"update\" : \"skip\",\n target: ex != nil ? ex._id : mine != nil ? mine._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + clean,\n create: {entity: \"nexusMessage\", values: {channel: string(chan?._id ?? \"\"), authorName: string(author.name ?? author.id ?? \"\"), authorAvatar: string(author.avatar ?? \"\"), outsideAuthor: string(author.id ?? \"\"),\n   text: text, parent: thread == \"\" || thread == oid ? \"\" : (root != nil ? root._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + replace(replace(replace(replace(replace(thread, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\")),\n   private: chan?.private ?? false, outsideId: oid, outsideSynced: {text: text}}},\n update: {entity: \"nexusMessage\", set: kind == \"deleted\" ? {deleted: true, text: \"\", mentions: [], files: [], outsideSynced: {text: \"\", deleted: true}} :\n   ex == nil ? {outsideId: oid, outsideSynced: {text: text}} : {text: text, edited: true, outsideSynced: {text: text}}}}"
+      }
+    },
+    {
+      "id": "isSkip",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.mode == \"skip\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifSkip",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.target",
+        "type": "string"
+      }
+    },
+    {
+      "id": "isCreate",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.mode == \"create\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifCreate",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "createArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.create",
+        "type": "json"
+      }
+    },
+    {
+      "id": "create",
+      "type": "live.sendCommand",
+      "title": "Post it here",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "updateArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 800
+      },
+      "config": {
+        "expr": "plan.update",
+        "type": "json"
+      }
+    },
+    {
+      "id": "update",
+      "type": "live.sendCommand",
+      "title": "Change it here",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "expr": "\"the bridged message could not be changed here: \" + message",
+        "type": "string"
+      }
+    },
+    {
+      "id": "failed",
+      "type": "jobs.fail",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "cq",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chans",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "chans",
+        "pin": "records"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "chans"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "oidOf",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "oidOf",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mq",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "oidOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mq",
+        "pin": "oid"
+      }
+    },
+    {
+      "from": {
+        "node": "mq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "keyOf",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "keyOf",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "keyOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "own",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "tq",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "tq",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tq",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "oidOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tq",
+        "pin": "oid"
+      }
+    },
+    {
+      "from": {
+        "node": "tq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "roots",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "own",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "own"
+      }
+    },
+    {
+      "from": {
+        "node": "roots",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "roots"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "oidOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "oid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isSkip",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifSkip",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isSkip",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifSkip",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSkip",
+        "pin": "true"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isCreate",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSkip",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifCreate",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isCreate",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifCreate",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCreate",
+        "pin": "true"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "createArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updateArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCreate",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "updateArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "message"
+      },
+      "to": {
+        "node": "why",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "message"
+      }
+    }
+  ]
+}
