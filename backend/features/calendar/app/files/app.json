@@ -85,12 +85,14 @@
         "entity:calCalendar.update",
         "entity:calEvent.*",
         "entity:calHold.*",
-        "entity:calOccurrence.read"
+        "entity:calOccurrence.read",
+        "entity:calAvailability.read"
       ],
       "rowRules": {
         "calHold": "principal.hasRole('calWriter', record.calendar)",
         "calEvent": "principal.hasRole('calWriter', record.calendar)",
-        "calOccurrence": "principal.hasRole('calWriter', record.calendar)"
+        "calOccurrence": "principal.hasRole('calWriter', record.calendar)",
+        "calAvailability": "true"
       }
     },
     {
@@ -100,11 +102,13 @@
       "actions": [
         "entity:calCalendar.read",
         "entity:calEvent.read",
-        "entity:calOccurrence.read"
+        "entity:calOccurrence.read",
+        "entity:calAvailability.read"
       ],
       "rowRules": {
         "calEvent": "principal.hasRole('calReader', record.calendar)",
-        "calOccurrence": "principal.hasRole('calReader', record.calendar)"
+        "calOccurrence": "principal.hasRole('calReader', record.calendar)",
+        "calAvailability": "true"
       }
     },
     {
@@ -113,10 +117,12 @@
       "description": "Granted on one calendar shared for freeBusy: sees when its events are, never what they are",
       "actions": [
         "entity:calCalendar.read",
-        "entity:calOccurrence.read"
+        "entity:calOccurrence.read",
+        "entity:calAvailability.read"
       ],
       "rowRules": {
-        "calOccurrence": "principal.hasRole('calFreeBusy', record.calendar)"
+        "calOccurrence": "principal.hasRole('calFreeBusy', record.calendar)",
+        "calAvailability": "true"
       }
     }
   ],
