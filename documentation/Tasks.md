@@ -69,10 +69,20 @@ Two-way sync between a project and one board of a `tasks.tracker@1` tracker. It 
   - When both sides changed, the later change wins (`_updatedAt` against the card's `updatedAt`), field by field.
   - The losing values go to a `taskSyncLog` record: `kind: conflict`, `fields`, `kept` (`ours` or `theirs`), `lost` as JSON, and both times.
   - When ours wins, the task is pushed again with `force`.
+- **Labels** (built after 30h, `label_sync_test.go`):
+  - The import reads the board's `labels` (`board.get`) once: a project label whose `outsideId` is the board label's id is renamed to match, and each board label with none gets a new `taskLabel` holding that `outsideId`. The cards of every imported page then get the project's labels for their label ids.
+  - A pulled card's labels become the task's, and a pushed task's labels become the card's, by `outsideId`. A task's label that has no `outsideId` yet is not sent. Labels count in the same conflict check and in `synced` as the title and the other fields.
+  - A card label the project has none for is ignored until the next import reads the board again.
+- **Members** (matched by hand; `TestMemberSync`):
+  - The import lists the board's members as `tasksOutsider` records (`project`, `outsideId`, `name`, `user`), once each. A project admin chooses the person each one is on Project settings; nothing is matched by name or email.
+  - A card's assignees that are mapped become the task's `assignees`, and a task's mapped assignees become the card's, in the same conflict check and `synced` snapshot as labels. A push sends assignees only when they changed here since the sync.
+  - A card's assignees nobody is mapped to are kept in `outside.extra` and sent back with every push, so assigning someone here never takes them off the card. Mapping a member later takes effect on the card's next change; it does not re-read cards already imported.
 - **New fields:**
   - *Project*: `board`, and `sync {state, lastSync, imported, error}`.
   - *Status*: `outsideList`.
   - *Task*: `outsideId` (index `byOutside`), and `list` inside `outside`.
+  - *Label*: `outsideId`.
+  - *Tracker member* `tasksOutsider` (new entity, on the roles like labels), and `extra` inside a task's `outside`.
 - **New type** *Sync log entry* `taskSyncLog`. Project admins and members read it on their projects. Managers may change it.
 - `task.create` takes `outside` from the app's own principal only.
 - **Not built yet:**

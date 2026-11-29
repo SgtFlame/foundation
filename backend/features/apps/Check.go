@@ -99,10 +99,10 @@ func (c *check) add(path, message, fix string) {
 // or an app it requires.
 func (c *check) owned(path, what, owner string) {
 	app, ok := strings.CutPrefix(owner, "app:")
-	if !ok || app == c.m.ID || slices.Contains(c.m.Requires.Apps, app) {
+	if !ok || app == c.m.ID || c.m.Requires.Uses(app) {
 		return
 	}
-	c.add(path, fmt.Sprintf("%s belongs to the app %s", what, app), fmt.Sprintf("add %s to requires.apps with app.setInfo, or use a part of this app's own", app))
+	c.add(path, fmt.Sprintf("%s belongs to the app %s", what, app), fmt.Sprintf("add %s to requires.apps (or requires.optionalApps, to use it only when installed) with app.setInfo, or use a part of this app's own", app))
 }
 
 func (c *check) info() {
@@ -312,7 +312,7 @@ func (c *check) action(path, a string) {
 		if e, ok := c.env.Entity(entity); ok && e.Owner != Owner(c.m.ID) {
 			// A required app's type may be named (forge 40f); the tenant's
 			// may not
-			if app, ok := strings.CutPrefix(e.Owner, "app:"); !ok || !slices.Contains(c.m.Requires.Apps, app) {
+			if app, ok := strings.CutPrefix(e.Owner, "app:"); !ok || !c.m.Requires.Uses(app) {
 				c.add(path, fmt.Sprintf("the entity type %s is neither the app's own nor a required app's, so the app's roles cannot reach it", entity), "use one of the app's own entity types or a type of an app in requires.apps; the tenant's roles give access to the others")
 			}
 		}
@@ -438,6 +438,11 @@ func (c *check) triggers() {
 		if t.Queue != "" && !live.ValidToken(t.Queue) {
 			c.add(path+".queue", fmt.Sprintf("%q is not a queue name", t.Queue), "use letters, digits, _ and -")
 		}
+		for i, a := range t.Needs {
+			if !c.m.Requires.Optional(a) {
+				c.add(fmt.Sprintf("%s.needs[%d]", path, i), fmt.Sprintf("%s is not an app this one uses when installed", a), "add it to requires.optionalApps with app.setInfo, or drop it from needs")
+			}
+		}
 		if t.Graph == "" {
 			continue // declared only
 		}
@@ -474,6 +479,18 @@ func (c *check) requires() {
 			c.add(path, "an app cannot require itself", "")
 		case seen[a]:
 			c.add(path, fmt.Sprintf("the app %s is required twice", a), "")
+		}
+		seen[a] = true
+	}
+	for i, a := range c.m.Requires.OptionalApps {
+		path := fmt.Sprintf("requires.optionalApps[%d]", i)
+		switch {
+		case !live.ValidToken(a):
+			c.add(path, fmt.Sprintf("%q is not an app id", a), "")
+		case a == c.m.ID:
+			c.add(path, "an app cannot use itself", "")
+		case seen[a]:
+			c.add(path, fmt.Sprintf("the app %s is named twice in requires", a), "keep it in apps if the app cannot work without it, else in optionalApps")
 		}
 		seen[a] = true
 	}

@@ -80,7 +80,9 @@ export default function MuiChart(p: RendererProps) {
 
   let chart
   if (kind === 'pie' || kind === 'funnel') {
-    const slices = slicesOf(series, xs, kind).map((s, i) => ({ id: s.x, y: s.y, name: xLabel(s.x), fill: colorAt(i, s.other) }))
+    // The value is v, never y or x: a funnel spreads each entry over its
+    // trapezoid's geometry, so a y field would move the stage off the chart
+    const slices = slicesOf(series, xs, kind).map((s, i) => ({ id: s.x, v: s.y, name: xLabel(s.x), fill: colorAt(i, s.other) }))
     const onSlice = (d: unknown) => select(seriesKey, String((d as { payload?: { id?: string } })?.payload?.id ?? ''))
     const seriesKey = series.length === 1 ? series[0].key : ''
     chart =
@@ -88,7 +90,7 @@ export default function MuiChart(p: RendererProps) {
         <PieChart>
           {tooltip}
           {legend !== false && <Legend formatter={(v) => <span style={{ color: theme.palette.text.primary }}>{v}</span>} />}
-          <Pie data={slices} dataKey="y" nameKey="name" innerRadius="45%" outerRadius="80%" paddingAngle={1} stroke={theme.palette.background.paper}
+          <Pie data={slices} dataKey="v" nameKey="name" innerRadius="45%" outerRadius="80%" paddingAngle={1} stroke={theme.palette.background.paper}
             onClick={onSlice} style={{ cursor: clickable }}>
             {slices.map((s) => <Cell key={s.id} fill={s.fill} />)}
           </Pie>
@@ -96,11 +98,11 @@ export default function MuiChart(p: RendererProps) {
       ) : (
         <FunnelChart>
           {tooltip}
-          <Funnel data={slices} dataKey="y" nameKey="name" isAnimationActive
+          <Funnel data={slices} dataKey="v" nameKey="name" isAnimationActive
             onClick={onSlice} style={{ cursor: clickable }}>
             {slices.map((s) => <Cell key={s.id} fill={s.fill} stroke={theme.palette.background.paper} />)}
             <LabelList position="right" dataKey="name" fill={theme.palette.text.primary} stroke="none" fontSize={12} />
-            <LabelList position="center" dataKey="y" fill="#fff" stroke="none" fontSize={12} formatter={(v: unknown) => fmt(v)} />
+            <LabelList position="center" dataKey="v" fill="#fff" stroke="none" fontSize={12} formatter={(v: unknown) => fmt(v)} />
           </Funnel>
         </FunnelChart>
       )

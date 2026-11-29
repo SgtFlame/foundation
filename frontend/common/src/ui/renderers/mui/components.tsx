@@ -37,6 +37,9 @@ import {
   ListSubheader,
   Menu,
   MenuItem,
+  MenuList,
+  Paper,
+  Popper,
   Select,
   Stack,
   Switch,
@@ -58,6 +61,7 @@ import MarkdownText from '../../../components/markdown/MarkdownText.tsx'
 import type { RendererProps } from '../../points.ts'
 import { ErrorBox } from '../../UiRenderer.tsx'
 import { NamedIcon } from './icons.tsx'
+import { mentionOptions, mentionQuery, pickMention, type Mentionable } from './mentions.ts'
 import type { Field } from '../record/fields.ts'
 import { FieldDisplay } from '../record/FieldValue.tsx'
 import { FieldInput } from '../record/FieldEditor.tsx'
@@ -202,21 +206,79 @@ function useDebounced(p: P, event: string): (v: unknown) => void {
 export function MuiTextField(p: P) {
   const [value, setValue] = useValue<string>(p, '', useDebounced(p, 'change'))
   const multiline = !!p.props.multiline
+  const mentions = (p.props.mentions as Mentionable[] | undefined) ?? []
+  const anchor = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
+  const [caret, setCaret] = useState(0)
+  const [active, setActive] = useState(0)
+  const [dismissed, setDismissed] = useState(false)
+  // The @ member menu (forge 30e): shown while a mention is being typed
+  const query = mentions.length > 0 && !dismissed ? mentionQuery(value ?? '', caret) : undefined
+  const choices = query ? mentionOptions(mentions, query.query) : []
+  const open = choices.length > 0
+  const pick = (m: Mentionable) => {
+    if (!query) return
+    const next = pickMention(value ?? '', caret, query, m.value)
+    setValue(next.text)
+    setCaret(next.caret)
+    setActive(0)
+    requestAnimationFrame(() => input.current?.setSelectionRange(next.caret, next.caret))
+  }
+  const track = (el: HTMLInputElement | HTMLTextAreaElement) => {
+    input.current = el
+    setCaret(el.selectionStart ?? el.value.length)
+  }
   return (
-    <TextField size="small" label={p.props.label as string} placeholder={p.props.placeholder as string} value={value ?? ''}
-      multiline={multiline} minRows={multiline ? ((p.props.rows as number) ?? 3) : undefined}
-      helperText={p.props.helperText as string} error={!!p.props.error} disabled={!!p.props.disabled}
-      onChange={(e) => setValue(e.target.value)}
-      onBlur={() => p.emit('blur', { value })}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && (!multiline || e.ctrlKey || e.metaKey)) {
-          e.preventDefault()
-          p.emit('submit', { value })
-          // The payload was read as it was sent (forge 18c: a message box)
-          if (p.props.clearOnSubmit) setValue('')
-        }
-      }}
-    />
+    <>
+      <TextField ref={anchor} size="small" label={p.props.label as string} placeholder={p.props.placeholder as string} value={value ?? ''}
+        multiline={multiline} minRows={multiline ? ((p.props.rows as number) ?? 3) : undefined}
+        helperText={p.props.helperText as string} error={!!p.props.error} disabled={!!p.props.disabled}
+        onChange={(e) => {
+          setDismissed(false)
+          setActive(0)
+          track(e.target)
+          setValue(e.target.value)
+        }}
+        onSelect={(e) => track(e.target as HTMLInputElement)}
+        onBlur={() => p.emit('blur', { value })}
+        onKeyDown={(e) => {
+          if (open) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault()
+              setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length)
+              return
+            }
+            if (e.key === 'Enter' || e.key === 'Tab') {
+              e.preventDefault()
+              pick(choices[Math.min(active, choices.length - 1)])
+              return
+            }
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              setDismissed(true)
+              return
+            }
+          }
+          if (e.key === 'Enter' && (!multiline || e.ctrlKey || e.metaKey)) {
+            e.preventDefault()
+            p.emit('submit', { value })
+            // The payload was read as it was sent (forge 18c: a message box)
+            if (p.props.clearOnSubmit) setValue('')
+          }
+        }}
+      />
+      <Popper open={open} anchorEl={anchor.current} placement="bottom-start" sx={{ zIndex: 1400 }}>
+        <Paper elevation={6} role="listbox" aria-label="Mention" sx={{ minWidth: 180 }}>
+          <MenuList dense>
+            {choices.map((m, i) => (
+              <MenuItem key={m.value} selected={i === active} onMouseDown={(e) => { e.preventDefault(); pick(m) }}>
+                {m.label ?? m.value}
+              </MenuItem>
+            ))}
+          </MenuList>
+        </Paper>
+      </Popper>
+    </>
   )
 }
 
