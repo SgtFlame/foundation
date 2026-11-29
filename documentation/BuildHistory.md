@@ -1036,6 +1036,15 @@ What later parts must do:
 
 Built 2026-11-27 ([Chronicle.md](Chronicle.md) › *Built in forge 35f-6*). Typed Chronicle entries: tenant and project entry types with record-catalog fields and starter sets, typed links, facts in the entries' text, project scope in the tenant database and the entries table, `SaveType`/`DeleteType`/`CopyStarter`, and the memory update reading and setting fields. Later parts: 35a-3 calls `chronicle.SetProjectAccess` with the page subtree's readers; the writer modes (35f-1) copy a starter into `project:<page>` and set `EntryInput.Scope`; 35c-3 projects a project's typed entries into records for its views.
 
+## Forge 28j: Google Calendar
+
+Built 2026-11-28 (`Calendar.md` › *Built in forge 28j*, `Connectors.md` › *Changed in forge 28j*). The connector type `calendar.google` implements `calendar.events@1` on the Google Calendar API, signed in with Google. Google pushes changes through channels that the type's Registrar opens on every readable calendar and on the calendar list. `google/googletest` is an in-memory Google Calendar API written from Google's reference. In connectors, hook registrations that expire are renewed by the reconcile pass, sessions are opened again before their access token expires, and `google-channel` is a callback scheme.
+
+What later parts must do:
+- A Registrar whose service drops hooks sets `Registration.ExpiresAt`, and `Update` renews them. Nothing else is needed: the reconcile pass asks for the update a day before.
+- An OAuth type reads `accessToken` from its settings at `Open` and keeps it for the session. The runtime opens a new session before the token expires.
+- Microsoft (28k) reuses `calendar/providers`, passes the same suite, and adds its own callback scheme for Graph's `clientState` if `hmac-sha256` does not fit.
+
 Built 2026-11-27 ([Connectors.md](Connectors.md) › *Built in forge 35f-7*). AI image generation: the `refused` connector error code, `image.generate@1`, `image.google` over Gemini's native image model with chat's key selection and usage priced from `ai.models` (kind `image`), *Generate image* and the `image.generate` tool, tested with cassettes. Later parts: 35b-3's *Insert generated image* dialog calls the tool's contract and inserts the file as a suggestion; a real recording replaces the cassettes once a key has image access (Dec 15 at the earliest).
 
 Built 2026-11-27 ([MarkdownEditor.md](MarkdownEditor.md) › *Built in forge 35b-1*). The rich-text editor's core: TipTap 2 with y-prosemirror over document rooms (`CollabSession` content factories), the toolbar, find and replace, the outline and word count, Volume document files opening in it, `doc.richText` and the compact field editor over record `richText` rooms saved with `record.setRichText`. Later parts: 35b-2 adds pagination to `page` mode, 35b-3 comments and suggestions as marks in this schema, 35b-4 versions and chips; named styles from `docs.styles`, fonts, line spacing, image upload, KaTeX and the browser walk are still to build.
