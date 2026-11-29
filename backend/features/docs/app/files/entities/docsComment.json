@@ -1,0 +1,106 @@
+{
+  "id": "docsComment",
+  "name": "Comment",
+  "owner": "app:docs",
+  "description": "A comment on a page (forge 35b-3): a thread's first comment, anchored to a range of the page's document or to the page as a whole, or a reply in a thread. Its anchor (two encoded Yjs relative positions) is kept here, not in the document, so commenting never writes the page; scope (the page and its ancestors) is what page roles reach it by, kept current when the page moves. Change comments only through docs.comment.*.",
+  "titleField": "body",
+  "fields": [
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "text",
+      "description": "The id of the page it is on",
+      "required": true
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "type": "text",
+      "description": "The page's Volume's id"
+    },
+    {
+      "id": "scope",
+      "name": "Scope",
+      "type": "list",
+      "description": "The page's id and its ancestors' ids, which page roles reach the comment by",
+      "items": {
+        "id": "item",
+        "name": "Id",
+        "type": "text"
+      }
+    },
+    {
+      "id": "thread",
+      "name": "Thread",
+      "type": "text",
+      "description": "The id of the thread's first comment; empty for a thread's first comment"
+    },
+    {
+      "id": "author",
+      "name": "Author",
+      "type": "text",
+      "description": "The id of the user who wrote it, as text"
+    },
+    {
+      "id": "body",
+      "name": "Body",
+      "type": "markdown",
+      "description": "What it says, in Markdown; @mentions are listed in mentions"
+    },
+    {
+      "id": "mentions",
+      "name": "Mentions",
+      "type": "list",
+      "description": "The ids of the users it mentions, as text",
+      "items": {
+        "id": "item",
+        "name": "Id",
+        "type": "text"
+      }
+    },
+    {
+      "id": "assignee",
+      "name": "Assigned to",
+      "type": "text",
+      "description": "The id of the user the thread is assigned to, as text (a thread's first comment)"
+    },
+    {
+      "id": "assignedBy",
+      "name": "Assigned by",
+      "type": "text",
+      "description": "The id of the user who last assigned the thread, as text"
+    },
+    {
+      "id": "resolved",
+      "name": "Resolved",
+      "type": "bool",
+      "description": "Whether the thread is resolved (a thread's first comment)"
+    },
+    {
+      "id": "anchor",
+      "name": "Anchor",
+      "type": "text",
+      "description": "The range it comments on: two Yjs relative positions, encoded by the editor; empty for the whole page"
+    },
+    {
+      "id": "quote",
+      "name": "Quote",
+      "type": "text",
+      "description": "The anchored text when the comment was made, shown when the text is gone"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_page",
+      "fields": [
+        "page"
+      ]
+    },
+    {
+      "id": "by_assignee",
+      "fields": [
+        "assignee"
+      ]
+    }
+  ]
+}

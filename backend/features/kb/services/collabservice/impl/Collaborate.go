@@ -16,7 +16,7 @@ func (s *service) Collaborate(args collabservice.CollaborateArgs) collabservice.
 	if r == nil {
 		return collabservice.CollaborateResponse{Common: *args.Fail(http.StatusNotFound, errNotOpen())}
 	}
-	readOnly, failed := r.check(args.ServiceArgs)
+	readOnly, suggestOnly, failed := r.mayChange(args.ServiceArgs)
 	if failed != nil {
 		return collabservice.CollaborateResponse{Common: *failed}
 	}
@@ -24,7 +24,7 @@ func (s *service) Collaborate(args collabservice.CollaborateArgs) collabservice.
 	ctx, cancel := context.WithCancel(args.Context())
 	defer cancel()
 	c := newClient(args.Conn, cancel)
-	c.readOnly, c.args = readOnly, args.ServiceArgs
+	c.readOnly, c.suggestOnly, c.args = readOnly, suggestOnly, args.ServiceArgs
 	go c.writeLoop(ctx)
 
 	if err := r.join(c); err != nil {
@@ -40,6 +40,9 @@ func (s *service) Collaborate(args collabservice.CollaborateArgs) collabservice.
 	for {
 		msg, err := args.Conn.Read(ctx)
 		if err != nil {
+			if failed := c.closeWith.Load(); failed != nil {
+				return collabservice.CollaborateResponse{Common: *failed}
+			}
 			return collabservice.CollaborateResponse{Common: features.OK()}
 		}
 		r.handle(c, msg)

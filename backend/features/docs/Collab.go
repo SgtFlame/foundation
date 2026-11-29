@@ -18,8 +18,7 @@ import (
 // 35a-3): {page}. Its room is the page's file's room, so who opens the
 // file and who opens the page edit one document, and the room lets in
 // whom the page lets in: the Volume's grants, or a page role on the page
-// or an ancestor (Member writes; Commenter and Guest read, a commenter's
-// comment marks coming with 35b-3).
+// or an ancestor (Member writes; Commenter suggests (35b-3); Guest reads).
 const DocumentKind = "docsPage"
 
 // CollabDeps are what the page document kind reads.
@@ -109,6 +108,16 @@ func (p *pageDoc) Access(args features.ServiceArgs) (bool, *features.ServiceResp
 		return true, nil
 	}
 	return false, args.Fail(authz.Status, log.Code("forbidden").Errorf("you may not open page %s", p.page))
+}
+
+// SuggestOnly lets a Commenter suggest (35b-3): the room relays their
+// edits and refuses a save of theirs that is more than suggestions.
+func (p *pageDoc) SuggestOnly(args features.ServiceArgs) bool {
+	if args.Principal.TenantID != p.tenant {
+		return false
+	}
+	page, failed := readPage(args, p.deps, p.page)
+	return failed == nil && PageAccess(args.Context(), args.Principal, p.volume, page) == "comment"
 }
 
 // Load and Save are the file's: the room reads and writes it itself.

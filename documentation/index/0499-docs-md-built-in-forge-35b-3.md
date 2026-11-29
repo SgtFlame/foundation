@@ -1,0 +1,1 @@
+| [Docs.md](Docs.md) › *Built in forge 35b-3* | Comments as records with threads, mentions, assignment and anchors in Yjs relative positions; suggesting mode as insertion and deletion marks, accepted or rejected per change or author; Commenters kept to suggestions by the room |

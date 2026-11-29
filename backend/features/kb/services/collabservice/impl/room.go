@@ -10,11 +10,13 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
+	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 )
 
 // Compaction thresholds for a room's update log.
@@ -35,7 +37,13 @@ type client struct {
 	// and their saves ignored, and a writable connection takes the writer
 	// role from them.
 	readOnly bool
-	args     features.ServiceArgs // who it is, for loading and saving as them
+	// suggestOnly connections (forge 35b-3) may only suggest: their
+	// updates are relayed, and a save holding only theirs is checked
+	// (collabservice.Suggester)
+	suggestOnly bool
+	// closeWith is why the room dropped it, answered by Collaborate
+	closeWith atomic.Pointer[features.ServiceResponse]
+	args      features.ServiceArgs // who it is, for loading and saving as them
 	// backlog is the room's log sent to a joining client (forge 18a): it
 	// may hold more updates than send does, so it is written apart from
 	// it, never dropping the client; Yjs applies updates in any order
@@ -46,6 +54,24 @@ type client struct {
 
 func newClient(conn collabservice.Conn, cancel context.CancelFunc) *client {
 	return &client{conn: conn, send: make(chan []byte, 256), cancel: cancel, clientIDs: map[uint64]bool{}, wake: make(chan struct{}, 1)}
+}
+
+// rank orders who takes the writer role: a writable connection, then one
+// that may suggest, then a read-only one.
+func (c *client) rank() int {
+	switch {
+	case c.suggestOnly:
+		return 1
+	case c.readOnly:
+		return 2
+	}
+	return 0
+}
+
+// drop ends c's connection with failed as its answer.
+func (c *client) drop(failed *features.ServiceResponse) {
+	c.closeWith.Store(failed)
+	c.cancel()
 }
 
 func (c *client) writeLoop(ctx context.Context) {
@@ -175,6 +201,31 @@ func (r *room) allow(a accessFunc) {
 	r.access = append(r.access, a)
 }
 
+// suggest adds a way to suggest (forge 35b-3): a page's Commenter.
+func (r *room) suggest(s func(features.ServiceArgs) bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.suggesters = append(r.suggesters, s)
+}
+
+// mayChange is the room's access for one principal, with whether a
+// read-only principal may suggest.
+func (r *room) mayChange(args features.ServiceArgs) (readOnly, suggestOnly bool, failed *features.ServiceResponse) {
+	readOnly, failed = r.check(args)
+	if failed != nil || !readOnly {
+		return readOnly, false, failed
+	}
+	r.mu.Lock()
+	suggesters := slices.Clone(r.suggesters)
+	r.mu.Unlock()
+	for _, s := range suggesters {
+		if s(args) {
+			return true, true, nil
+		}
+	}
+	return true, false, nil
+}
+
 // check is the room's access for one principal: writable when any way in
 // lets them write, read-only when any lets them read, else the first
 // refusal.
@@ -208,6 +259,10 @@ type saveRequest struct {
 	args features.ServiceArgs
 	text string
 	seq  uint64
+	// suggested is who suggested since the last save when nobody else
+	// changed anything: the save must hold only suggestions (35b-3)
+	suggested []*client
+	updatesAt uint64 // the room's updates when it was asked for
 }
 
 // room is one open document. The server relays the Yjs updates it receives and
@@ -219,23 +274,29 @@ type room struct {
 	mu         sync.Mutex
 	id         uint64
 	doc        document
-	fileAccess bool            // a Volume file's room: the Volume's grants let in (set by OpenFile)
-	docKeys    map[string]bool // the FileDocuments whose access the room holds
-	access     []accessFunc // who may join: any one of them (a page's file opened by its page too, forge 35a-3)
-	saves      chan saveRequest
-	dropped    bool   // its save loop has ended
-	saveSeq    uint64 // the last save asked for
-	svc        *service
-	clients    []*client // in join order
-	writer     *client
-	log        [][]byte
-	logBytes   int
-	seeded     bool // the writer has loaded the file into the document
-	dirty      bool // updates arrived since the last save
-	compacting bool
-	awareness  map[uint64]awarenessEntry
-	teardown   *time.Timer
-	edits      map[string]chan control // edits sent to the writer, by ID, until it answers
+	fileAccess bool                              // a Volume file's room: the Volume's grants let in (set by OpenFile)
+	docKeys    map[string]bool                   // the FileDocuments whose access the room holds
+	access     []accessFunc                      // who may join: any one of them (a page's file opened by its page too, forge 35a-3)
+	suggesters []func(features.ServiceArgs) bool // who of the read-only may suggest (35b-3)
+	// Since the last save (35b-3): whether a writable connection changed
+	// the document, who suggested, and the updates counted
+	changedSince bool
+	suggestedBy  map[*client]bool
+	updates      uint64
+	saves        chan saveRequest
+	dropped      bool   // its save loop has ended
+	saveSeq      uint64 // the last save asked for
+	svc          *service
+	clients      []*client // in join order
+	writer       *client
+	log          [][]byte
+	logBytes     int
+	seeded       bool // the writer has loaded the file into the document
+	dirty        bool // updates arrived since the last save
+	compacting   bool
+	awareness    map[uint64]awarenessEntry
+	teardown     *time.Timer
+	edits        map[string]chan control // edits sent to the writer, by ID, until it answers
 }
 
 func newRoom(svc *service, id uint64, doc document, access func(features.ServiceArgs) (bool, *features.ServiceResponse)) *room {
@@ -255,6 +316,10 @@ func (r *room) saveLoop() {
 			continue
 		}
 		saved := control{Op: "saved", Code: http.StatusOK, At: time.Now().UnixMilli()}
+		if len(req.suggested) > 0 && !r.onlySuggestions(req) {
+			r.refuseSuggestions(req.suggested)
+			continue
+		}
 		var refused refusal
 		if err := r.doc.save(req.args, req.text); errors.As(err, &refused) {
 			saved.Code, saved.Message, saved.ErrorCode = int(refused.Code), refused.Message, refused.ErrorCode
@@ -266,9 +331,47 @@ func (r *room) saveLoop() {
 		r.mu.Lock()
 		if saved.Code == http.StatusOK && req.seq == r.saveSeq {
 			r.dirty = false
+			if r.updates == req.updatesAt {
+				r.changedSince, r.suggestedBy = false, nil
+			}
 		}
 		r.broadcast(nil, controlMessage(saved))
 		r.mu.Unlock()
+	}
+}
+
+// onlySuggestions checks a save of suggest-only connections' edits against
+// the file: it may differ only by suggestions.
+func (r *room) onlySuggestions(req saveRequest) bool {
+	prev, err := r.doc.load(req.args)
+	if err != nil {
+		return false
+	}
+	return prosemirror.SuggestionsOnly([]byte(prev), []byte(req.text)) == nil
+}
+
+// refuseSuggestions answers a save that changed more than suggestions
+// while only suggest-only connections had edited: everyone holds those
+// edits and the server cannot take them out of the CRDT, so the room is
+// reset. Those who suggested are dropped with 403 suggestions_only, the
+// rest with 404 file_not_open, so their editors open the file again as it
+// was last saved (nobody else had changed it since).
+func (r *room) refuseSuggestions(by []*client) {
+	r.mu.Lock()
+	clients := slices.Clone(r.clients)
+	r.dirty, r.changedSince, r.suggestedBy = false, false, nil
+	r.mu.Unlock()
+	r.svc.forgetRoom(r)
+	bad := map[*client]bool{}
+	for _, c := range by {
+		bad[c] = true
+	}
+	for _, c := range clients {
+		if bad[c] {
+			c.drop(c.args.Fail(http.StatusForbidden, log.Code("suggestions_only").Errorf("you may only suggest changes to %s", r.doc.name())))
+		} else {
+			c.drop(c.args.Fail(http.StatusNotFound, errNotOpen()))
+		}
 	}
 }
 
@@ -288,7 +391,7 @@ func (r *room) join(c *client) error {
 	if r.writer == nil {
 		return r.elect(c)
 	}
-	if r.writer.readOnly && !c.readOnly && r.seeded {
+	if c.rank() < r.writer.rank() && r.seeded {
 		r.writer.queue(controlMessage(control{Op: "role", Ready: true}))
 		return r.elect(c)
 	}
@@ -323,15 +426,7 @@ func (r *room) leave(c *client) {
 			r.markSeeded()
 		}
 		// The oldest writable connection takes over, else the oldest
-		slices.SortStableFunc(r.clients, func(a, b *client) int {
-			switch {
-			case a.readOnly == b.readOnly:
-				return 0
-			case a.readOnly:
-				return 1
-			}
-			return -1
-		})
+		slices.SortStableFunc(r.clients, func(a, b *client) int { return a.rank() - b.rank() })
 		for len(r.clients) > 0 {
 			if err := r.elect(r.clients[0]); err == nil {
 				break
@@ -383,8 +478,19 @@ func (r *room) handle(c *client, msg []byte) {
 			r.sendLog(c)
 			return
 		}
-		if c.readOnly && (c != r.writer || r.seeded) {
+		if c.readOnly && !c.suggestOnly && (c != r.writer || r.seeded) {
 			return // only a read-only writer's seed gets through
+		}
+		if r.seeded {
+			r.updates++
+			if c.suggestOnly {
+				if r.suggestedBy == nil {
+					r.suggestedBy = map[*client]bool{}
+				}
+				r.suggestedBy[c] = true
+			} else {
+				r.changedSince = true
+			}
 		}
 		r.addUpdate(c, payload)
 	case msgAwareness:
@@ -415,7 +521,7 @@ func (r *room) handle(c *client, msg []byte) {
 		case "seeded":
 			r.markSeeded()
 		case "save":
-			if c.readOnly {
+			if c.readOnly && !c.suggestOnly {
 				return
 			}
 			r.save(c, ctl.Markdown)
@@ -481,8 +587,14 @@ func (r *room) save(c *client, markdown string) {
 		return
 	}
 	r.saveSeq++
+	req := saveRequest{args: c.args, text: markdown, seq: r.saveSeq, updatesAt: r.updates}
+	if !r.changedSince {
+		for s := range r.suggestedBy {
+			req.suggested = append(req.suggested, s)
+		}
+	}
 	select {
-	case r.saves <- saveRequest{args: c.args, text: markdown, seq: r.saveSeq}:
+	case r.saves <- req:
 	default:
 		// Saves are queued faster than they are stored: this one is
 		// dropped, and the next (of all the text) stands in for it
@@ -511,7 +623,7 @@ func (r *room) awarenessEntries() []awarenessEntry {
 func (r *room) sendEdit(id string, edits []collabservice.Edit) (<-chan control, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.writer == nil || !r.seeded || r.writer.readOnly {
+	if r.writer == nil || !r.seeded || r.writer.readOnly || r.writer.suggestOnly {
 		return nil, false
 	}
 	done := make(chan control, 1)

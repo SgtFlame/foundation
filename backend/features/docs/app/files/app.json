@@ -2,10 +2,11 @@
   "id": "docs",
   "name": "Docs",
   "icon": "description",
-  "description": "The docs library app (forge 35a-2): pages, each a document file in a Volume, in a tree per Volume held in the page records, with icons, covers, templates, favourites and a trash purged after trashDays. A Volume's grants are the floor of who may read and change its pages. A page may also be shared with someone by a page role (Member, Commenter, Guest) that reaches its subpages (forge 35a-3), and links between pages are kept as backlinks. Forge's Docs app requires it for its pages.",
+  "description": "The docs library app (forge 35a-2): pages, each a document file in a Volume, in a tree per Volume held in the page records, with icons, covers, templates, favourites and a trash purged after trashDays. A Volume's grants are the floor of who may read and change its pages. A page may also be shared with someone by a page role (Member, Commenter, Guest) that reaches its subpages (forge 35a-3), links between pages are kept as backlinks, and pages take comments with threads, mentions and assignment (forge 35b-3). Forge's Docs app requires it for its pages.",
   "entities": [
     "docsPage",
-    "docsFavourite"
+    "docsFavourite",
+    "docsComment"
   ],
   "commands": [
     {
@@ -35,6 +36,27 @@
       "action": "entity:docsPage.update",
       "title": "Restore a page",
       "description": "Brings the target page back from the trash with the subpages trashed with it; to the top of its Volume when its parent is gone"
+    },
+    {
+      "type": "comment.add",
+      "graph": "cmd-docs-comment-add",
+      "action": "entity:docsComment.create",
+      "title": "Comment on a page",
+      "description": "Adds a comment on a page (forge 35b-3): a thread's first comment, anchored to a range or on the whole page, or a reply; args {page, body, thread?, anchor?, quote?, mentions?, assignee?}"
+    },
+    {
+      "type": "comment.update",
+      "graph": "cmd-docs-comment-update",
+      "action": "entity:docsComment.update",
+      "title": "Change a comment",
+      "description": "Changes the target comment's body and mentions (its author), or resolves, reopens or assigns its thread"
+    },
+    {
+      "type": "comment.delete",
+      "graph": "cmd-docs-comment-delete",
+      "action": "entity:docsComment.delete",
+      "title": "Delete a comment",
+      "description": "Deletes the target comment (its author, or who may change the page); a thread's first comment goes with its replies"
     }
   ],
   "queries": [
@@ -67,6 +89,16 @@
       "name": "templates",
       "graph": "qry-docs-templates",
       "description": "The built-in templates, then a Volume's template pages the caller may read: params {volume}"
+    },
+    {
+      "name": "comments",
+      "graph": "qry-docs-comments",
+      "description": "A page's comments, oldest first, with the caller's access to the page: params {page}"
+    },
+    {
+      "name": "assigned",
+      "graph": "qry-docs-assigned",
+      "description": "The open comment threads assigned to the caller, on pages they may read, newest first"
     }
   ],
   "tools": [
@@ -93,7 +125,8 @@
       "description": "Uses Docs and manages every page of the Volumes they may change",
       "actions": [
         "entity:docsPage.*",
-        "entity:docsFavourite.*"
+        "entity:docsFavourite.*",
+        "entity:docsComment.*"
       ]
     },
     {
@@ -102,7 +135,8 @@
       "description": "Uses Docs: reads the pages of the Volumes they may read and changes those of the Volumes they may change, and keeps their own favourites",
       "actions": [
         "entity:docsPage.*",
-        "entity:docsFavourite.*"
+        "entity:docsFavourite.*",
+        "entity:docsComment.*"
       ]
     },
     {
@@ -112,33 +146,39 @@
       "actions": [
         "entity:docsPage.read",
         "entity:docsPage.create",
-        "entity:docsPage.update"
+        "entity:docsPage.update",
+        "entity:docsComment.*"
       ],
       "rowRules": {
-        "docsPage": "principal.hasRole('pageMember', concat([record._id ?? \"\"], record.ancestors ?? []))"
+        "docsPage": "principal.hasRole('pageMember', concat([record._id ?? \"\"], record.ancestors ?? []))",
+        "docsComment": "principal.hasRole('pageMember', record.scope ?? [])"
       },
       "agentWarning": "An agent that is a member may change the page and every page under it"
     },
     {
       "id": "pageCommenter",
       "title": "Commenter",
-      "description": "Granted on one page: reads it and every page under it, and comments on them",
+      "description": "Granted on one page: reads it and every page under it, comments on them and suggests changes to their text (forge 35b-3)",
       "actions": [
-        "entity:docsPage.read"
+        "entity:docsPage.read",
+        "entity:docsComment.*"
       ],
       "rowRules": {
-        "docsPage": "principal.hasRole('pageCommenter', concat([record._id ?? \"\"], record.ancestors ?? []))"
+        "docsPage": "principal.hasRole('pageCommenter', concat([record._id ?? \"\"], record.ancestors ?? []))",
+        "docsComment": "principal.hasRole('pageCommenter', record.scope ?? [])"
       }
     },
     {
       "id": "pageGuest",
       "title": "Guest",
-      "description": "Granted on one page: reads it and every page under it, and nothing else",
+      "description": "Granted on one page: reads it and every page under it with their comments, and nothing else",
       "actions": [
-        "entity:docsPage.read"
+        "entity:docsPage.read",
+        "entity:docsComment.read"
       ],
       "rowRules": {
-        "docsPage": "principal.hasRole('pageGuest', concat([record._id ?? \"\"], record.ancestors ?? []))"
+        "docsPage": "principal.hasRole('pageGuest', concat([record._id ?? \"\"], record.ancestors ?? []))",
+        "docsComment": "principal.hasRole('pageGuest', record.scope ?? [])"
       }
     }
   ],
@@ -164,6 +204,18 @@
       "title": "Old trash is purged",
       "description": "Every day, deletes for good the pages in the trash longer than trashDays",
       "graph": "docs-onPurge"
+    },
+    {
+      "id": "onComment",
+      "title": "A comment was made or changed",
+      "description": "Notifies the people a comment mentions and the person its thread is assigned to, once each (forge 35b-3)",
+      "graph": "docs-onComment"
+    },
+    {
+      "id": "onPageMoved",
+      "title": "A page moved",
+      "description": "Keeps a moved page's comments reachable by the page roles on its new ancestors",
+      "graph": "docs-onPageMoved"
     }
   ],
   "requires": {}

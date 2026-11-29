@@ -1,0 +1,220 @@
+{
+  "id": "qry-docs-comments",
+  "name": "comments",
+  "description": "A page's comments, threads in the order they were started with their replies, for whoever may read the page: nothing when the caller may not (row rules alone do not hold the Volume's floor), and with the caller's access to the page, so the editor knows whether they may comment.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "query": "comments",
+    "title": "A page's comments",
+    "description": "The comments on page, oldest first, with the caller's access to the page: {access (write, comment, read or empty), comments: [{_id, thread, author, body, mentions, assignee, resolved, anchor, quote, _createdAt, _updatedAt}]}; empty when the caller may not read the page. params {page}",
+    "params": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "string",
+          "description": "The page whose comments to list"
+        }
+      },
+      "required": [
+        "page"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "name": "page",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pageQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{filter: {field: \"_id\", value: string(page ?? \"\")}, fields: [\"title\", \"volume\", \"parent\", \"ancestors\"], limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "pages",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "visible",
+      "type": "docs.visiblePages",
+      "title": "The page, when the caller may read it",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "commentsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {page: string(page ?? \"\")}, sort: [{field: \"_createdAt\"}], limit: 2000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "comments",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsComment"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "len(visible ?? []) == 0 ? {access: \"\", comments: []} : {access: string(visible[0].access ?? \"\"), comments: comments ?? []}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "pageQ",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "pageQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pages",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "pages",
+        "pin": "records"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "commentsQ",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "commentsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "comments",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "visible",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "visible"
+      }
+    },
+    {
+      "from": {
+        "node": "comments",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "comments"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

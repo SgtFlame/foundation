@@ -1,0 +1,489 @@
+{
+  "id": "docs-onComment",
+  "name": "A comment was made or changed",
+  "description": "Notifies, as the app, the people a comment mentions (once per comment and person, key docs:\u003ccomment\u003e:mention, never its author) and the person a thread is assigned to (once per thread and person, key docs:\u003ccomment\u003e:assigned, unless they assigned it themselves). The notification links to the comment on its page.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsComment",
+        "events": [
+          "created",
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = record ?? {};\nlet author = string(r.author ?? \"\");\nlet assignee = string(r.assignee ?? \"\");\nlet newAssignee = assignee != \"\" \u0026\u0026 assignee != string((old ?? {}).assignee ?? \"\") \u0026\u0026 assignee != string(r.assignedBy ?? \"\");\nlet body = string(r.body ?? \"\");\n{mentions: filter(uniq(map(r.mentions ?? [], string(#))), # != author \u0026\u0026 # != \"\"),\n assignee: kind == \"created\" ? (assignee != \"\" \u0026\u0026 assignee != author ? [assignee] : []) : (newAssignee ? [assignee] : []),\n body: len(body) \u003e 140 ? body[:140] + \"…\" : body,\n link: \"workbench:docsPage/\" + string(r.page ?? \"\") + \"?comment=\" + id,\n mentionKey: \"docs:\" + id + \":mention\", assignKey: \"docs:\" + id + \":assigned\"}"
+      }
+    },
+    {
+      "id": "anyMention",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(plan.mentions) \u003e 0"
+      }
+    },
+    {
+      "id": "ifMention",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "mentioned",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.mentions"
+      }
+    },
+    {
+      "id": "mentionTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"You were mentioned in a comment\""
+      }
+    },
+    {
+      "id": "body",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.body"
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.link"
+      }
+    },
+    {
+      "id": "mentionKey",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.mentionKey"
+      }
+    },
+    {
+      "id": "notifyMention",
+      "type": "notify.send",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "kind": "mention",
+        "app": "docs"
+      }
+    },
+    {
+      "id": "anyAssigned",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(plan.assignee) \u003e 0"
+      }
+    },
+    {
+      "id": "ifAssigned",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "assigned",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.assignee"
+      }
+    },
+    {
+      "id": "assignTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"A comment was assigned to you\""
+      }
+    },
+    {
+      "id": "assignKey",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.assignKey"
+      }
+    },
+    {
+      "id": "notifyAssigned",
+      "type": "notify.send",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "kind": "assigned",
+        "app": "docs"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "event"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "anyMention",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mentioned",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "body",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mentionKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "anyAssigned",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "assigned",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "assignKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifMention",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "anyMention",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifMention",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMention",
+        "pin": "true"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mentioned",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "mentionTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "mentionKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "notifyMention",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifAssigned",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMention",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifAssigned",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "anyAssigned",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifAssigned",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifAssigned",
+        "pin": "true"
+      },
+      "to": {
+        "node": "notifyAssigned",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "assigned",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyAssigned",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "assignTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyAssigned",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyAssigned",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyAssigned",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "assignKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyAssigned",
+        "pin": "key"
+      }
+    }
+  ]
+}

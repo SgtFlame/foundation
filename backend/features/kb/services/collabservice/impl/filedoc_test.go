@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,5 +71,68 @@ func TestFileDocumentSharesTheFileRoom(t *testing.T) {
 	_ = s.OpenDoc(collabservice.OpenDocArgs{ServiceArgs: guest, Kind: "page", Ref: json.RawMessage(`{}`)})
 	if n := len(r.access); n != 2 {
 		t.Errorf("the room has %d ways in, want 2", n)
+	}
+}
+
+// suggester is pageLike whose user 7 may suggest (a Commenter, 35b-3).
+type suggester struct{ pageLike }
+
+func (suggester) SuggestOnly(args features.ServiceArgs) bool { return args.Principal.UserID == 7 }
+
+// A suggest-only connection's edits are relayed and its saves kept while
+// they hold only suggestions; one holding more resets the room and drops
+// it with 403 suggestions_only (forge 35b-3).
+func TestSuggestOnlySaves(t *testing.T) {
+	root := t.TempDir()
+	volume := filepath.Join(root, "vol")
+	file := filepath.Join(volume, "page.doc.json")
+	_ = os.MkdirAll(volume, 0o755)
+	_ = os.WriteFile(filepath.Join(volume, volumeservice.MarkerFile), []byte("{}"), 0o644)
+	plain := `{"format":1,"doc":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"The fox"}]}]}}`
+	_ = os.WriteFile(file, []byte(plain), 0o644)
+	kinds := func(kind string) (collabservice.DocumentKind, bool) {
+		return collabservice.DocumentKind{Open: func(args features.ServiceArgs, _ json.RawMessage) (collabservice.Document, *features.ServiceResponse) {
+			return suggester{pageLike{file: file}}, nil
+		}}, kind == "page"
+	}
+	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()), WithDocumentKinds(kinds))
+	commenter := features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: 7, TenantID: features.LocalTenantID}}
+	open := s.OpenDoc(collabservice.OpenDocArgs{ServiceArgs: commenter, Kind: "page", Ref: json.RawMessage(`{}`)})
+	if open.Common.Code != 200 || !open.ReadOnly || !open.SuggestOnly {
+		t.Fatalf("OpenDoc: %+v read-only %v suggest-only %v", open.Common, open.ReadOnly, open.SuggestOnly)
+	}
+	conn := newFakeConn()
+	done := make(chan collabservice.CollaborateResponse, 1)
+	go func() {
+		done <- s.Collaborate(collabservice.CollaborateArgs{ServiceArgs: commenter, FileID: open.FileID, Conn: conn})
+	}()
+	conn.expectControl(t, "writer role with seed", func(c control) bool { return c.Op == "role" && c.Writer && c.Seed != nil })
+	conn.in <- syncMessage(syncUpdate, []byte{1, 2, 3})
+	conn.in <- controlMessage(control{Op: "seeded"})
+	conn.expectControl(t, "ready", func(c control) bool { return c.Op == "ready" })
+
+	suggested := `{"format":1,"doc":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"The "},{"type":"text","text":"quick ","marks":[{"type":"insertion","attrs":{"author":"7","id":"s1"}}]},{"type":"text","text":"fox"}]}]}}`
+	conn.in <- syncMessage(syncUpdate, []byte{4})
+	conn.in <- controlMessage(control{Op: "save", Markdown: suggested})
+	conn.expectControl(t, "saved", func(c control) bool { return c.Op == "saved" && c.Code == 200 })
+	if got, _ := os.ReadFile(file); !json.Valid(got) || !strings.Contains(string(got), "insertion") {
+		t.Fatalf("the suggestion was not saved: %s", got)
+	}
+
+	conn.in <- syncMessage(syncUpdate, []byte{5})
+	conn.in <- controlMessage(control{Op: "save", Markdown: strings.Replace(plain, "The fox", "A cat", 1)})
+	select {
+	case resp := <-done:
+		if resp.Common.Code != http.StatusForbidden || resp.Common.ErrorCode != "suggestions_only" {
+			t.Fatalf("dropped with %+v", resp.Common)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("a save of more than suggestions was not refused")
+	}
+	if got, _ := os.ReadFile(file); strings.Contains(string(got), "cat") {
+		t.Fatalf("the edit was saved: %s", got)
+	}
+	if s.room(open.FileID) != nil {
+		t.Error("the room was not reset")
 	}
 }

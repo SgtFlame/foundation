@@ -36,6 +36,18 @@ func (s *service) dropRoom(r *room) {
 	}
 }
 
+// forgetRoom drops r at once, clients or not (a refused suggestion,
+// 35b-3): whoever opens its document next gets a new room.
+func (s *service) forgetRoom(r *room) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.rooms[r.id] == r {
+		delete(s.rooms, r.id)
+		delete(s.byPath, r.doc.key())
+	}
+	r.drop()
+}
+
 func (s *service) rel(p string) string {
 	return volumeservice.Rel(s.root, p)
 }

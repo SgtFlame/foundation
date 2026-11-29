@@ -17,6 +17,7 @@ export interface OpenFileRequest {
 export interface OpenFileResponse extends ResponseStatus {
   fileId?: string // the collaboration room, shared by everyone editing the file
   readOnly?: boolean // you may read the Volume but not write it: the room drops your edits
+  suggestOnly?: boolean // with readOnly: you may suggest (a page's Commenter, forge 35b-3), so the editor stays in suggesting mode
 }
 
 // A document of a kind other than a volume file (forge 07l): for kind

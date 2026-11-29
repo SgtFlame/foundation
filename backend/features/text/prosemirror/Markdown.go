@@ -46,6 +46,7 @@ func Markdown(doc Node) string {
 
 // Derive is Markdown with the lines of each top-level block.
 func Derive(doc Node) Derived {
+	doc = RejectSuggestions(doc) // never text nobody has accepted (forge 35b-3)
 	r := &renderer{}
 	var out []string
 	var blocks []Block

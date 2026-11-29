@@ -38,6 +38,19 @@ type FileDocument interface {
 	FileType() string
 }
 
+// Suggester is a Document some may only suggest in (forge 35b-3: a docs
+// page's Commenter). Such a connection's edits are relayed, and a save
+// holding only their edits since the last one must differ from the file by
+// suggestions alone (prosemirror.SuggestionsOnly), else it is refused, the
+// room is reset and they are dropped. The server stays CRDT-blind: a save
+// that also holds a writer's edits is not checked. Only document files
+// (ProseMirror) take suggestions; for others it is read-only.
+type Suggester interface {
+	// SuggestOnly reports whether args' principal, whom Access lets only
+	// read, may suggest.
+	SuggestOnly(args features.ServiceArgs) bool
+}
+
 // DocumentKind opens documents of one kind from a reference, e.g.
 // {"entity": "note", "id": "…", "field": "body"} for kind "record".
 type DocumentKind struct {

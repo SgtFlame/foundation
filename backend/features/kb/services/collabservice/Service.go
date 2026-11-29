@@ -44,6 +44,10 @@ type OpenFileResponse struct {
 	// ReadOnly is set when the principal may read the Volume but not write
 	// it: the room drops their edits, so the editor opens read-only.
 	ReadOnly bool
+	// SuggestOnly is set, with ReadOnly, when the principal may suggest
+	// (forge 35b-3, Documents.go › Suggester): the editor opens in
+	// suggesting mode and cannot leave it.
+	SuggestOnly bool
 }
 
 type CollaborateArgs struct {
