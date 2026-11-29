@@ -475,3 +475,50 @@ func TestBridgeMentions(t *testing.T) {
 		t.Fatalf("Dana's message was edited: %v", r)
 	}
 }
+
+// Forge 26f-2: an agent's proposed reply in a bridged channel stays inside
+// until a member approves it, and then goes out.
+func TestBridgeApprovedProposal(t *testing.T) {
+	s := newStack(t)
+	conn := s.serveChat()
+	chanID := "c-help"
+	s.ok(ana, "channel.create", chanID, map[string]any{"name": "help"})
+	if res := s.raw(ana, "record.update", chanID, map[string]any{"entity": nexus.EntityChannel,
+		"set": map[string]any{"bridgeConnection": conn, "bridgeChannel": "general"}}); res.Common.Code >= 300 {
+		t.Fatalf("bridging: %s %+v", res.Common.Message, res.Problems)
+	}
+	res := s.record(ana, "record.create", "", map[string]any{"entity": nexus.EntityAgent, "values": map[string]any{
+		"name": "Helper", "instructions": "Answer briefly.", "level": "fast", "autonomy": "propose", "tools": []string{}}})
+	if res.Common.Code >= 300 {
+		t.Fatalf("making the agent: %s %+v", res.Common.Message, res.Problems)
+	}
+	agentID := res.Target
+	s.ok(ana, "channel.addAgent", chanID, map[string]any{"agent": agentID})
+	var agent uint64
+	fmt.Sscan(agentID, &agent)
+	until(t, "the agent's role", func() bool { return s.agentReads(agent, chanID) })
+
+	s.model.say("The standup is at 10:30.")
+	s.ok(ana, "message.post", "q1", map[string]any{"channel": chanID, "text": "@Helper when is standup?", "mentions": []string{agentID}})
+	var id string
+	until(t, "the proposed reply", func() bool {
+		if rs := s.replies(ana, "q1"); len(rs) > 0 && str(rs[0], "proposed") == "true" {
+			id = strings.Trim(str(rs[0], "_id"), `"`)
+		}
+		return id != ""
+	})
+	outsideHas := func(text string) bool {
+		for _, m := range s.outside(conn) {
+			if m.Text == text {
+				return true
+			}
+		}
+		return false
+	}
+	time.Sleep(time.Second)
+	if outsideHas("The standup is at 10:30.") {
+		t.Fatal("the proposal went out before it was approved")
+	}
+	s.ok(ana, "message.approve", id, map[string]any{"approve": true})
+	until(t, "the approved reply outside", func() bool { return outsideHas("The standup is at 10:30.") })
+}
