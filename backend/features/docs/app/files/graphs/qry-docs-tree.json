@@ -8,7 +8,7 @@
   "spec": {
     "query": "tree",
     "title": "A level of the page tree",
-    "description": "The pages directly under parent (left out: the Volume's top level) in rank order, outside the trash: a list of page records {_id, title, icon, childCount, rank, template, …}; each with access (write, comment or read); without volume.read on the Volume only the pages shared with the caller. params {volume, parent?}",
+    "description": "The pages directly under parent (left out: the Volume's top level) in rank order, outside the trash, or, given open, the top level with the subpages of every open page, each naming its parent (forge 35a-4, for a tree whose open pages show their children): a list of page records {_id, title, icon, parent, childCount, rank, template, \u2026}; each with access (write, comment or read); without volume.read on the Volume only the pages shared with the caller. params {volume, parent?, open?}",
     "params": {
       "type": "object",
       "properties": {
@@ -19,6 +19,13 @@
         "parent": {
           "type": "string",
           "description": "The page whose subpages to list; the top level when left out"
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The open pages of a tree: the top level is listed with the subpages of each of these (parent is then ignored)"
         }
       },
       "required": [
@@ -46,6 +53,11 @@
             "id": "parent",
             "name": "parent",
             "type": "string"
+          },
+          {
+            "id": "open",
+            "name": "open",
+            "type": "json"
           }
         ]
       }
@@ -58,7 +70,7 @@
         "y": 0
       },
       "config": {
-        "expr": "{where: {volume: string(volume ?? \"\"), parent: (parent ?? \"\") == \"\" ? nil : parent, trashedAt: nil}, sort: [{field: \"rank\"}], fields: [\"title\", \"icon\", \"iconFile\", \"volume\", \"file\", \"parent\", \"childCount\", \"rank\", \"template\", \"database\", \"lastSavedAt\", \"ancestors\"]}",
+        "expr": "let opened = filter(open ?? [], # != nil && string(#) != \"\"); let fields = [\"title\", \"icon\", \"iconFile\", \"volume\", \"file\", \"parent\", \"childCount\", \"rank\", \"template\", \"database\", \"lastSavedAt\", \"ancestors\"]; len(opened) > 0 ? {where: {volume: string(volume ?? \"\"), trashedAt: nil}, filter: {\"or\": [{field: \"parent\", op: \"eq\", value: nil}, {field: \"parent\", op: \"eq\", value: \"\"}, {field: \"parent\", op: \"in\", value: map(opened, string(#))}]}, sort: [{field: \"rank\"}], fields: fields} : {where: {volume: string(volume ?? \"\"), parent: (parent ?? \"\") == \"\" ? nil : parent, trashedAt: nil}, sort: [{field: \"rank\"}], fields: fields}",
         "type": "json"
       }
     },
@@ -168,6 +180,16 @@
       "to": {
         "node": "ret",
         "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "open"
+      },
+      "to": {
+        "node": "query",
+        "pin": "open"
       }
     }
   ]

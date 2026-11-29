@@ -430,11 +430,283 @@
       }
     },
     {
+      "id": "lsq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "{where: {project: pid}, limit: 200}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "labelsHave",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "entity": "taskLabel"
+      }
+    },
+    {
+      "id": "labelPlan",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let have = labelsHave ?? [];\nlet mapped = map(filter(have, string(#.outsideId ?? \"\") != \"\"), string(#.outsideId));\nlet pend = filter(labels ?? [], !(string(#.id) in mapped));\nlet upd = filter(map(pend, let l = #; let x = find(have, string(#.outsideId ?? \"\") == \"\" \u0026\u0026 lower(#.name) == lower(string(l.name ?? \"\"))); x == nil ? nil : {id: x._id, set: {outsideId: string(l.id)}}), # != nil);\nlet made = filter(pend, let l = #; none(have, string(#.outsideId ?? \"\") == \"\" \u0026\u0026 lower(#.name) == lower(string(l.name ?? \"\"))));\n{updates: upd,\n creates: map(made, (fromPairs(filter(toPairs({project: pid, name: string(#.name ?? \"\") == \"\" ? string(#.id) : string(#.name), color: string(#.color ?? \"\"), outsideId: string(#.id)}), #[1] != \"\")))) }"
+      }
+    },
+    {
+      "id": "labelUpdList",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "expr": "labelPlan.updates",
+        "type": "json"
+      }
+    },
+    {
+      "id": "labelUpdates",
+      "type": "flow.forEach",
+      "title": "Each label to map",
+      "position": {
+        "x": 4420,
+        "y": 400
+      }
+    },
+    {
+      "id": "labelUpdId",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "labelUpdArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 400
+      },
+      "config": {
+        "expr": "{entity: \"taskLabel\", set: item.set}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "mapLabel",
+      "type": "live.sendCommand",
+      "title": "Map the label to its tracker label",
+      "position": {
+        "x": 5100,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "mapLabelFail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "labelCreList",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 800
+      },
+      "config": {
+        "expr": "labelPlan.creates",
+        "type": "json"
+      }
+    },
+    {
+      "id": "labelCreates",
+      "type": "flow.forEach",
+      "title": "Each tracker label without a label",
+      "position": {
+        "x": 4760,
+        "y": 600
+      }
+    },
+    {
+      "id": "labelCreArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 5100,
+        "y": 600
+      },
+      "config": {
+        "expr": "{entity: \"taskLabel\", values: item}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "makeLabel",
+      "type": "live.sendCommand",
+      "title": "Make a label for the tracker label",
+      "position": {
+        "x": 5440,
+        "y": 200
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "makeLabelFail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 5780,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "peopleHave",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "entity": "tasksOutsider"
+      }
+    },
+    {
+      "id": "peoplePlan",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let have = map(peopleHave ?? [], string(#.outsideId ?? \"\"));\n{creates: map(filter(members ?? [], !(string(#.id) in have)), ({project: pid, outsideId: string(#.id), name: string(#.name ?? \"\") == \"\" ? string(#.username ?? #.id) : string(#.name)}))}"
+      }
+    },
+    {
+      "id": "peopleCreList",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1000
+      },
+      "config": {
+        "expr": "peoplePlan.creates",
+        "type": "json"
+      }
+    },
+    {
+      "id": "peopleCreates",
+      "type": "flow.forEach",
+      "title": "Each tracker member not yet listed",
+      "position": {
+        "x": 5100,
+        "y": 800
+      }
+    },
+    {
+      "id": "peopleCreArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 5440,
+        "y": 400
+      },
+      "config": {
+        "expr": "{entity: \"tasksOutsider\", values: item}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "makePerson",
+      "type": "live.sendCommand",
+      "title": "List the tracker member",
+      "position": {
+        "x": 5780,
+        "y": 200
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "makePersonFail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 6120,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "pagePeople",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "entity": "tasksOutsider"
+      }
+    },
+    {
+      "id": "lsq2",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "expr": "{where: {project: pid}, limit: 200}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "pageLabels",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 1400
+      },
+      "config": {
+        "entity": "taskLabel"
+      }
+    },
+    {
       "id": "startArgs",
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 800
+        "y": 1600
       },
       "config": {
         "expr": "{entity: \"tasksProject\", set: {sync: {state: \"importing\", imported: 0, error: \"\", lastSync: (pr.sync ?? {}).lastSync}}}",
@@ -446,8 +718,8 @@
       "type": "live.sendCommand",
       "title": "Mark the sync importing",
       "position": {
-        "x": 4420,
-        "y": 400
+        "x": 5440,
+        "y": 600
       },
       "config": {
         "command": "record.update"
@@ -458,7 +730,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 400
+        "y": 800
       },
       "config": {
         "expr": "{project: pid, cursor: \"-\", page: 1}",
@@ -470,7 +742,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 600
+        "y": 1000
       },
       "config": {
         "expr": "\"sync-\" + pid",
@@ -482,7 +754,7 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 1000
+        "y": 1800
       },
       "config": {
         "expr": "\"import-\" + pid + \"-\" + string(pr._seq) + \"-p1\"",
@@ -494,8 +766,8 @@
       "type": "jobs.enqueue",
       "title": "Import the first page",
       "position": {
-        "x": 4760,
-        "y": 200
+        "x": 5780,
+        "y": 400
       },
       "config": {
         "graph": "tasks-syncImport"
@@ -505,8 +777,8 @@
       "id": "mapDone",
       "type": "flow.return",
       "position": {
-        "x": 5100,
-        "y": 400
+        "x": 6120,
+        "y": 200
       },
       "config": {
         "outputs": []
@@ -586,7 +858,7 @@
       "type": "data.expression",
       "position": {
         "x": 2720,
-        "y": 200
+        "y": 600
       },
       "config": {
         "expr": "{filter: {field: \"outsideId\", op: \"in\", value: map(cards ?? [], #.id)}, limit: 500}",
@@ -598,7 +870,7 @@
       "type": "records.query",
       "position": {
         "x": 3060,
-        "y": 600
+        "y": 1200
       },
       "config": {
         "entity": "taskItem"
@@ -609,7 +881,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 800
+        "y": 1200
       },
       "config": {
         "expr": "{where: {project: pid}, sort: [{field: \"rank\"}], limit: 200}",
@@ -621,7 +893,7 @@
       "type": "records.query",
       "position": {
         "x": 1020,
-        "y": 1200
+        "y": 2000
       },
       "config": {
         "entity": "tasksStatus"
@@ -636,7 +908,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let have = map(known ?? [], string(#.outsideId ?? \"\"));\nlet st = pageStatuses ?? [];\nlet fresh = filter(cards ?? [], !(#.id in have) \u0026\u0026 !(#.archived ?? false));\n{tasks: map(fresh, let c = #; let s = find(st, string(#.outsideList ?? \"\") == c.list);\n  fromPairs(filter(toPairs({project: pid, title: c.title == \"\" ? \"(untitled)\" : c.title, description: c.description ?? \"\",\n    due: len(string(c.due ?? \"\")) \u003e= 10 ? string(c.due)[:10] : \"\", status: s == nil ? \"\" : s._id,\n    outside: {id: c.id, version: c.version, updatedAt: c.updatedAt, list: c.list}}), #[1] != nil \u0026\u0026 #[1] != \"\"))),\n next: string(next ?? \"\"), count: len(fresh)}"
+        "expr": "let have = map(known ?? [], string(#.outsideId ?? \"\"));\nlet st = pageStatuses ?? [];\nlet fresh = filter(cards ?? [], !(#.id in have) \u0026\u0026 !(#.archived ?? false));\n{tasks: map(fresh, let c = #; let s = find(st, string(#.outsideList ?? \"\") == c.list);\n  fromPairs(filter(toPairs({project: pid, title: c.title == \"\" ? \"(untitled)\" : c.title, description: c.description ?? \"\",\n    due: len(string(c.due ?? \"\")) \u003e= 10 ? string(c.due)[:10] : \"\", status: s == nil ? \"\" : s._id,\n    outside: {id: c.id, version: c.version, updatedAt: c.updatedAt, list: c.list, extra: sort(filter(map(c.assignees ?? [], string(#)), !(# in map(filter(pagePeople ?? [], string(#.user ?? \"\") != \"\"), string(#.outsideId))))) },\n    labels: map(filter(pageLabels ?? [], string(#.outsideId ?? \"\") in map(c.labels ?? [], string(#))), #._id),\n    assignees: map(filter(pagePeople ?? [], string(#.user ?? \"\") != \"\" \u0026\u0026 string(#.outsideId ?? \"\") in map(c.assignees ?? [], string(#))), string(#.user))}), #[1] != nil \u0026\u0026 #[1] != \"\"))),\n next: string(next ?? \"\"), count: len(fresh)}"
       }
     },
     {
@@ -685,7 +957,7 @@
       "type": "jobs.fail",
       "position": {
         "x": 4760,
-        "y": 400
+        "y": 800
       },
       "config": {
         "retryable": true
@@ -728,7 +1000,7 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 1400
+        "y": 2200
       },
       "config": {
         "expr": "\"import-\" + pid + \"-\" + string(pr._seq) + \"-p\" + string((page ?? 1) + 1)",
@@ -741,7 +1013,7 @@
       "title": "Import the next page",
       "position": {
         "x": 5100,
-        "y": 600
+        "y": 1000
       },
       "config": {
         "graph": "tasks-syncImport"
@@ -765,7 +1037,7 @@
       "title": "Count the page",
       "position": {
         "x": 4760,
-        "y": 600
+        "y": 1000
       },
       "config": {
         "command": "record.update"
@@ -797,7 +1069,7 @@
       "title": "Mark the sync ok",
       "position": {
         "x": 4760,
-        "y": 800
+        "y": 1200
       },
       "config": {
         "command": "record.update"
@@ -808,7 +1080,7 @@
       "type": "flow.return",
       "position": {
         "x": 5100,
-        "y": 800
+        "y": 1200
       },
       "config": {
         "outputs": []
@@ -819,7 +1091,7 @@
       "type": "data.expression",
       "position": {
         "x": 2720,
-        "y": 400
+        "y": 800
       },
       "config": {
         "expr": "{entity: \"tasksProject\", set: {sync: {state: \"failed\", imported: int((pr.sync ?? {}).imported ?? 0), error: string(error?.message ?? \"the tracker refused\"), lastSync: (pr.sync ?? {}).lastSync}}}",
@@ -832,7 +1104,7 @@
       "title": "Mark the sync failed",
       "position": {
         "x": 3060,
-        "y": 800
+        "y": 1400
       },
       "config": {
         "command": "record.update"
@@ -843,7 +1115,7 @@
       "type": "data.expression",
       "position": {
         "x": 2720,
-        "y": 600
+        "y": 1000
       },
       "config": {
         "expr": "{entity: \"tasksProject\", set: {sync: {state: \"failed\", imported: int((pr.sync ?? {}).imported ?? 0), error: string(error?.message ?? \"the tracker refused\"), lastSync: (pr.sync ?? {}).lastSync}}}",
@@ -856,7 +1128,7 @@
       "title": "Mark the sync failed",
       "position": {
         "x": 3060,
-        "y": 1000
+        "y": 1600
       },
       "config": {
         "command": "record.update"
@@ -1347,6 +1619,36 @@
     {
       "from": {
         "node": "creates",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "labelUpdates",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "labelUpdates",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "labelCreates",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "labelCreates",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "peopleCreates",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "peopleCreates",
         "pin": "completed"
       },
       "to": {
@@ -2062,6 +2364,376 @@
       "to": {
         "node": "markFailed2",
         "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lsq",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "lsq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "labelsHave",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "getBoard",
+        "pin": "labels"
+      },
+      "to": {
+        "node": "labelPlan",
+        "pin": "labels"
+      }
+    },
+    {
+      "from": {
+        "node": "labelsHave",
+        "pin": "records"
+      },
+      "to": {
+        "node": "labelPlan",
+        "pin": "labelsHave"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "labelPlan",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "labelPlan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "labelUpdList",
+        "pin": "labelPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "labelUpdList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "labelUpdates",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "labelUpdates",
+        "pin": "item"
+      },
+      "to": {
+        "node": "labelUpdId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "labelUpdates",
+        "pin": "item"
+      },
+      "to": {
+        "node": "labelUpdArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "labelUpdates",
+        "pin": "body"
+      },
+      "to": {
+        "node": "mapLabel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "labelUpdId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mapLabel",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "labelUpdArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mapLabel",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "mapLabel",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "mapLabelFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mapLabel",
+        "pin": "message"
+      },
+      "to": {
+        "node": "mapLabelFail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "labelPlan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "labelCreList",
+        "pin": "labelPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "labelCreList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "labelCreates",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "labelCreates",
+        "pin": "item"
+      },
+      "to": {
+        "node": "labelCreArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "labelCreates",
+        "pin": "body"
+      },
+      "to": {
+        "node": "makeLabel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "labelCreArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeLabel",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "makeLabel",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "makeLabelFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "makeLabel",
+        "pin": "message"
+      },
+      "to": {
+        "node": "makeLabelFail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lsq2",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "lsq2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pageLabels",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "lsq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "peopleHave",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "getBoard",
+        "pin": "members"
+      },
+      "to": {
+        "node": "peoplePlan",
+        "pin": "members"
+      }
+    },
+    {
+      "from": {
+        "node": "peopleHave",
+        "pin": "records"
+      },
+      "to": {
+        "node": "peoplePlan",
+        "pin": "peopleHave"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "peoplePlan",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "peoplePlan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "peopleCreList",
+        "pin": "peoplePlan"
+      }
+    },
+    {
+      "from": {
+        "node": "peopleCreList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "peopleCreates",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "peopleCreates",
+        "pin": "item"
+      },
+      "to": {
+        "node": "peopleCreArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "peopleCreates",
+        "pin": "body"
+      },
+      "to": {
+        "node": "makePerson",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "peopleCreArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makePerson",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "makePerson",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "makePersonFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "makePerson",
+        "pin": "message"
+      },
+      "to": {
+        "node": "makePersonFail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "lsq2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pagePeople",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "pagePeople",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pagePlan",
+        "pin": "pagePeople"
+      }
+    },
+    {
+      "from": {
+        "node": "pageLabels",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pagePlan",
+        "pin": "pageLabels"
       }
     }
   ]

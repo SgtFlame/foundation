@@ -10,6 +10,7 @@
     "taskCheck",
     "taskComment",
     "taskLabel",
+    "tasksOutsider",
     "taskSyncLog"
   ],
   "commands": [
@@ -95,6 +96,7 @@
         "entity:taskCheck.*",
         "entity:taskComment.*",
         "entity:taskLabel.*",
+        "entity:tasksOutsider.*",
         "entity:taskSyncLog.*"
       ]
     },
@@ -123,6 +125,7 @@
         "entity:taskCheck.*",
         "entity:taskComment.*",
         "entity:taskLabel.*",
+        "entity:tasksOutsider.*",
         "entity:taskSyncLog.read"
       ],
       "rowRules": {
@@ -131,6 +134,7 @@
         "taskCheck": "principal.hasRole('projectAdmin', record.project)",
         "taskComment": "principal.hasRole('projectAdmin', record.project)",
         "taskLabel": "principal.hasRole('projectAdmin', record.project)",
+        "tasksOutsider": "principal.hasRole('projectAdmin', record.project)",
         "tasksProject": "principal.hasRole('projectAdmin', record._id)",
         "taskSyncLog": "principal.hasRole('projectAdmin', record.project)"
       }
@@ -150,6 +154,7 @@
         "entity:taskComment.create",
         "entity:taskLabel.read",
         "entity:taskLabel.create",
+        "entity:tasksOutsider.read",
         "entity:taskSyncLog.read"
       ],
       "rowRules": {
@@ -158,6 +163,7 @@
         "taskCheck": "principal.hasRole('member', record.project)",
         "taskComment": "principal.hasRole('member', record.project)",
         "taskLabel": "principal.hasRole('member', record.project)",
+        "tasksOutsider": "principal.hasRole('member', record.project)",
         "tasksProject": "principal.hasRole('member', record._id)",
         "taskSyncLog": "principal.hasRole('member', record.project)"
       },

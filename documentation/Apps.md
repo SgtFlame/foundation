@@ -741,6 +741,23 @@ The app's queries read it with *Read projection* as **`app.<appId>.<name>`** (`a
 
 Tests: `apps/installs` `TestAppProjector` (counts per key, an update folding, a second process sharing the consumer, a restart resuming, an upgrade rebuilding a new generation) and `TestEphemeral` (a reader sees a signal and loses it after its time, a non-reader can neither follow nor publish, an undeclared topic is refused); `apps/ops` `TestEveryOpUndoes` covers the six new list commands.
 
+## Changed in forge 40g
+**Optional requirements.** A manifest's `requires.optionalApps` names apps it works with when they are installed, without needing them. Forge's CRM sample (`sales`) uses it to log Nexus messages and Calendar meetings as activities, and Tasks' action items can use it too.
+- **Naming parts.** Parts and roles may name an optional app's entity types and queries as they name a required app's (`Requires.Uses`). `Requires.Optional(app)` is true for an app that is only optional.
+- **Installing.** `apps.Missing` checks only `requires.apps`, so the app installs while its optional apps are missing.
+- **Triggers.** A trigger that reads an optional app's types runs only while that app is installed. `Version.TriggerNeeds(id)` gives the optional apps a trigger needs:
+  - every app whose entity type a node config's `entity` names, in the trigger graph or in a graph it names;
+  - plus the trigger's own `needs` (`apps.Trigger.Needs`, checked to be optional apps).
+
+  The jobs runner skips such a trigger while a need is missing. It also notes the app as a dependent of each need, so installing, upgrading or uninstalling the optional app reconciles the dependent apps' triggers again (`jobs/Triggers.go` `missingNeed`, `watchInstalls`). A trigger consumer made again when the optional app comes back starts at that app's install, so events from while it was missing are not replayed.
+- **Checks.** `apps.CheckManifest` and `apps.CheckDocument` treat an optional app like a required one. Publishing still needs the optional app's entity types published in the tenant, since references are checked against them, and an export carries them in `appParts`.
+
+Not built yet:
+- connector-event trigger sources (`connections/Sources.go`) do not consider needs;
+- an import where the optional app is missing is refused like one missing a required app.
+
+Test: `go test ./features/jobs -run TestOptionalAppTrigger` (installing without the optional app starts no consumer; installing it starts the trigger; uninstalling it stops it).
+
 ## Changed in forge 40f
 **An app's roles may name a required app's entity types** (Tony's decision, 2026-11-28). Forge's CRM sample (`sales`) requires `mail`, and its `matcher` role names `entity:mailMessage.read`, so its matching job, which runs as the app, can read Mail's messages.
 - `apps.CheckManifest` accepts an action on a type of an app in `requires.apps`.

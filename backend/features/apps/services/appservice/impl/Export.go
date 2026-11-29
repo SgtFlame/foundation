@@ -145,7 +145,7 @@ func (x *exporter) requiredQueries() {
 		for _, k := range slices.Sorted(maps.Keys(p.Prefab.Queries)) {
 			name := p.Prefab.Queries[k].Query
 			app, _, ok := strings.Cut(name, ".")
-			if !ok || !slices.Contains(x.v.Manifest.Requires.Apps, app) || slices.ContainsFunc(registered, func(q live.Query) bool { return q.ID == name }) {
+			if !ok || !x.v.Manifest.Requires.Uses(app) || slices.ContainsFunc(registered, func(q live.Query) bool { return q.ID == name }) {
 				continue
 			}
 			id := "qry-" + strings.ReplaceAll(name, ".", "-")

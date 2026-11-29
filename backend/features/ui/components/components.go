@@ -57,7 +57,8 @@ var specs = []spec{
 		props: `"orientation":{"type":"string","enum":["horizontal","vertical"]}`, example: `{"type":"mui.divider","key":"d"}`},
 	// Display
 	{id: "mui.text", title: "Text", category: "Display", tags: []string{"paragraph", "typography", "label"}, description: "A line or paragraph of plain text.",
-		props:   `"text":{"type":"string"},"variant":{"type":"string","enum":["body1","body2","caption","overline","subtitle1","subtitle2"]},"color":{"type":"string"},` + sx,
+		props: `"text":{"type":"string"},"variant":{"type":"string","enum":["body1","body2","caption","overline","subtitle1","subtitle2"]},"color":{"type":"string"},` +
+			`"time":{"type":"string","description":"An RFC 3339 time shown before text in the viewer's own zone and language (forge 40h follow-up)"},"timeFormat":{"type":"string","enum":["relative","dateTime","date","time"],"description":"How time is shown: relative (3 hours ago), dateTime (the default), date or time"},` + sx,
 		example: `{"type":"mui.text","key":"t","props":{"text":"Hello"}}`},
 	{id: "mui.heading", title: "Heading", category: "Display", tags: []string{"title", "text", "typography"}, description: "A section heading, level 1 to 6.",
 		props: `"text":{"type":"string"},"level":{"type":"integer","minimum":1,"maximum":6},` + sx, required: `"text"`,
@@ -77,7 +78,7 @@ var specs = []spec{
 		example: `{"type":"mui.badge","key":"b","props":{"content":3},"children":[{"type":"mui.icon","key":"i","props":{"name":"mail"}}]}`},
 	// Input
 	{id: "mui.textField", title: "Text field", category: "Input", description: "A single- or multi-line text input.",
-		props:   label + `,` + value + `,"placeholder":{"type":"string"},"multiline":{"type":"boolean"},"rows":{"type":"integer"},"helperText":{"type":"string"},"error":{"type":"boolean"},"debounce":{"type":"integer","description":"Milliseconds change waits for typing to pause before it is sent; 0 sends every change"},"clearOnSubmit":{"type":"boolean","description":"Empty the field once submit is sent, as a message box does (forge 18c)"},` + disabled,
+		props:   label + `,` + value + `,"placeholder":{"type":"string"},"multiline":{"type":"boolean"},"rows":{"type":"integer"},"helperText":{"type":"string"},"error":{"type":"boolean"},"debounce":{"type":"integer","description":"Milliseconds change waits for typing to pause before it is sent; 0 sends every change"},"clearOnSubmit":{"type":"boolean","description":"Empty the field once submit is sent, as a message box does (forge 18c)"},"mentions":{"type":"array","description":"People (or anything) a typed @ offers in a menu, narrowed as more is typed; picking one puts @<value> and a space in the text (forge 30e)","items":{"type":"object","properties":{"value":{"type":"string","description":"What is written after the @, such as a user id"},"label":{"type":"string","description":"What the menu shows, such as the person's name"}},"required":["value"]}},` + disabled,
 		events:  ev("change", change, "submit", "Enter was pressed (Ctrl+Enter when multiline): payload {value}", "blur", "The field lost focus: payload {value}"),
 		example: `{"type":"mui.textField","key":"name","props":{"label":"Name"},"bind":{"value":"local.name"}}`, tags: []string{"form"}},
 	{id: "mui.number", title: "Number field", category: "Input", description: "A numeric input with optional bounds and step.",

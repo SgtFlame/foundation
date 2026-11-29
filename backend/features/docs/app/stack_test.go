@@ -561,3 +561,34 @@ func TestManyPages(t *testing.T) {
 	}
 	t.Logf("listed 1000 pages in %v", took)
 }
+
+// Given open, tree lists the top level with the subpages of each open page
+// (forge 35a-4, for the Docs app's side bar), each naming its parent.
+func TestTreeOpen(t *testing.T) {
+	s := newStack(t)
+	a := s.create("", "A")
+	b := s.create("", "B")
+	a1 := s.create(a, "A1")
+	s.create(a1, "A11")
+	s.create(b, "B1")
+	names := func(open []string) []string {
+		var out []string
+		for _, r := range s.query("tree", map[string]any{"volume": volumeID, "open": open}) {
+			p, _ := r["parent"].(string)
+			out = append(out, fmt.Sprintf("%s<%s", r["title"], map[string]string{"": "", a: "A", b: "B", a1: "A1"}[p]))
+		}
+		slices.Sort(out)
+		return out
+	}
+	if got := names([]string{a}); !slices.Equal(got, []string{"A1<A", "A<", "B<"}) {
+		t.Errorf("A open: %v", got)
+	}
+	if got := names([]string{a, a1, b}); !slices.Equal(got, []string{"A11<A1", "A1<A", "A<", "B1<B", "B<"}) {
+		t.Errorf("all open: %v", got)
+	}
+	// a trashed page leaves the open tree too
+	s.do("docs.page.trash", a1, map[string]any{})
+	if got := names([]string{a, a1}); !slices.Equal(got, []string{"A<", "B<"}) {
+		t.Errorf("after trashing A1: %v", got)
+	}
+}
