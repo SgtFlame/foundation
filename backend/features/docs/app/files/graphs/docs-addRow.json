@@ -1,0 +1,708 @@
+{
+  "id": "docs-addRow",
+  "name": "Add a database row",
+  "description": "Adds a row to a database as the caller (forge 35c-3): its row page first (createPage under the database's page, with database set, so it stays out of the tree), then the row, a record of the database's entity type naming the page. Gives the row's and its page's ids.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "database",
+            "type": "string",
+            "description": "The database's id"
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "optional": true,
+            "description": "The row's name; Untitled when left out"
+          },
+          {
+            "id": "values",
+            "type": "json",
+            "optional": true,
+            "description": "Its other properties' values, by property id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "db",
+      "type": "records.get",
+      "title": "The database",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsDatabase"
+      }
+    },
+    {
+      "id": "pageId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(db?.page ?? \"\") == \"\" ? \"none\" : string(db.page)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "page",
+      "type": "records.get",
+      "title": "The database's page",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "found",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "db != nil && page != nil",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifFound",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "missing",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "\"there is no database \" + string(database ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "none",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "volumeId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "string(page?.volume ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "name",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "expr": "trim(title ?? \"\") == \"\" ? \"Untitled\" : trim(title)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "create",
+      "type": "flow.callGraph",
+      "title": "Make the row's page",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "graph": "fn-docs-createPage",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "volume",
+            "name": "volume",
+            "type": "string",
+            "description": "The Volume's id (kb.volumes)"
+          },
+          {
+            "id": "parent",
+            "name": "parent",
+            "type": "string",
+            "optional": true,
+            "description": "The page it goes under; the Volume's top level when left out"
+          },
+          {
+            "id": "template",
+            "name": "template",
+            "type": "string",
+            "optional": true,
+            "description": "A template it starts from, its document and title: a template page's id, or a built-in one (builtin:sop, builtin:meeting-notes, builtin:project-brief, builtin:policy; the templates query lists them)"
+          },
+          {
+            "id": "title",
+            "name": "title",
+            "type": "string",
+            "optional": true,
+            "description": "The title; the template's, or Untitled, when left out"
+          },
+          {
+            "id": "markdown",
+            "name": "markdown",
+            "type": "string",
+            "optional": true,
+            "description": "The page's first content as Markdown (headings, lists, checklists, quotes, code, links), read into its document; used when there is no template or document"
+          },
+          {
+            "id": "database",
+            "name": "database",
+            "type": "string",
+            "optional": true,
+            "description": "A database's id (35c-3): the page is a row page of that database, under its page (parent)"
+          },
+          {
+            "id": "document",
+            "name": "document",
+            "type": "json",
+            "optional": true,
+            "description": "The page's first content as a document file {format: 1, doc} (a Word document read by importFile); used when there is no template"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "produced",
+            "name": "produced",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "made",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "(error ?? \"\") == \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifMade",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "rowId",
+      "type": "data.expression",
+      "title": "The row's id, read once",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "expr": "string(fresh)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "rowArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "{entity: string(db.entity), values: fromPairs(concat(toPairs(given ?? {}), [[\"name\", name], [\"page\", rowPage]]))}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "row",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "type": "string"
+          },
+          {
+            "id": "page",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "noPage",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "noRow",
+      "type": "flow.return",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "database"
+      },
+      "to": {
+        "node": "db",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "db",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pageId",
+        "pin": "db"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "page",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "db",
+        "pin": "record"
+      },
+      "to": {
+        "node": "found",
+        "pin": "db"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "found",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifFound",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifFound",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifFound",
+        "pin": "false"
+      },
+      "to": {
+        "node": "none",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "database"
+      },
+      "to": {
+        "node": "missing",
+        "pin": "database"
+      }
+    },
+    {
+      "from": {
+        "node": "missing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "none",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "volumeId",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "name",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "ifFound",
+        "pin": "true"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "volumeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "name",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "database"
+      },
+      "to": {
+        "node": "create",
+        "pin": "database"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifMade",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "error"
+      },
+      "to": {
+        "node": "made",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "made",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifMade",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMade",
+        "pin": "false"
+      },
+      "to": {
+        "node": "noPage",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "error"
+      },
+      "to": {
+        "node": "noPage",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "noPage",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "rowId",
+        "pin": "fresh"
+      }
+    },
+    {
+      "from": {
+        "node": "db",
+        "pin": "record"
+      },
+      "to": {
+        "node": "rowArgs",
+        "pin": "db"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "values"
+      },
+      "to": {
+        "node": "rowArgs",
+        "pin": "given"
+      }
+    },
+    {
+      "from": {
+        "node": "name",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rowArgs",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "id"
+      },
+      "to": {
+        "node": "rowArgs",
+        "pin": "rowPage"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMade",
+        "pin": "true"
+      },
+      "to": {
+        "node": "row",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rowId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "row",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "rowArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "row",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "row",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rowId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "id"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "row",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "noRow",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "row",
+        "pin": "message"
+      },
+      "to": {
+        "node": "noRow",
+        "pin": "error"
+      }
+    }
+  ]
+}

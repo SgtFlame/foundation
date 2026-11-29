@@ -45,6 +45,12 @@
             "description": "The page's first content as Markdown (headings, lists, checklists, quotes, code, links), read into its document; used when there is no template or document"
           },
           {
+            "id": "database",
+            "type": "string",
+            "optional": true,
+            "description": "A database's id (35c-3): the page is a row page of that database, under its page (parent)"
+          },
+          {
             "id": "document",
             "type": "json",
             "optional": true,
@@ -171,7 +177,7 @@
         "y": 0
       },
       "config": {
-        "expr": "{volume: volume, parent: parent ?? \"\", title: (title ?? \"\") != \"\" ? title : tpl != nil ? string(tpl.title ?? \"\") : string(find(builtins ?? [], #.id == (template ?? \"\"))?.title ?? \"\"), file: file}",
+        "expr": "{volume: volume, parent: parent ?? \"\", title: (title ?? \"\") != \"\" ? title : tpl != nil ? string(tpl.title ?? \"\") : string(find(builtins ?? [], #.id == (template ?? \"\"))?.title ?? \"\"), file: file, database: database ?? \"\"}",
         "type": "json"
       }
     },
@@ -363,6 +369,16 @@
       "to": {
         "node": "file",
         "pin": "document"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "database"
+      },
+      "to": {
+        "node": "args",
+        "pin": "database"
       }
     },
     {

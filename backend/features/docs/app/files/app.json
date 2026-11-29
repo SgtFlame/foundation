@@ -2,12 +2,14 @@
   "id": "docs",
   "name": "Docs",
   "icon": "description",
-  "description": "The docs library app (forge 35a-2): pages, each a document file in a Volume, in a tree per Volume held in the page records, with icons, covers, templates, favourites and a trash purged after trashDays. A Volume's grants are the floor of who may read and change its pages. A page may also be shared with someone by a page role (Member, Commenter, Guest) that reaches its subpages (forge 35a-3), links between pages are kept as backlinks, and pages take comments with threads, mentions and assignment (forge 35b-3), and a page's versions are kept as it is saved, named and restored (forge 35b-4). Forge's Docs app requires it for its pages.",
+  "description": "The docs library app (forge 35a-2): pages, each a document file in a Volume, in a tree per Volume held in the page records, with icons, covers, templates, favourites and a trash purged after trashDays. A Volume's grants are the floor of who may read and change its pages. A page may also be shared with someone by a page role (Member, Commenter, Guest) that reaches its subpages (forge 35a-3), links between pages are kept as backlinks, and pages take comments with threads, mentions and assignment (forge 35b-3), and a page's versions are kept as it is saved, named and restored (forge 35b-4). A page may hold databases whose rows are pages, with their views (forge 35c-3). Forge's Docs app requires it for its pages.",
   "entities": [
     "docsPage",
     "docsFavourite",
     "docsComment",
-    "docsVersion"
+    "docsVersion",
+    "docsDatabase",
+    "docsView"
   ],
   "commands": [
     {
@@ -72,6 +74,41 @@
       "action": "entity:docsVersion.update",
       "title": "Name a version",
       "description": "Names the target version (args {name}), which keeps it from being thinned away; an empty name clears it"
+    },
+    {
+      "type": "database.add",
+      "graph": "cmd-docs-database-add",
+      "action": "entity:docsDatabase.create",
+      "title": "Add a database to a page",
+      "description": "Adds the record of a database (target: its id) whose rows' entity type createDatabase has just made: args {page, name, entity, titleField?}; use the createDatabase action, which makes the type first"
+    },
+    {
+      "type": "database.rename",
+      "graph": "cmd-docs-database-rename",
+      "action": "entity:docsDatabase.update",
+      "title": "Rename a database",
+      "description": "Renames the target database: args {name}"
+    },
+    {
+      "type": "view.add",
+      "graph": "cmd-docs-view-add",
+      "action": "entity:docsView.create",
+      "title": "Add a database view",
+      "description": "Adds the target view to a database, after its other views: args {database, name?, type (table, board, list, gallery, calendar), group?, filter?, sort?, visible?}"
+    },
+    {
+      "type": "view.update",
+      "graph": "cmd-docs-view-update",
+      "action": "entity:docsView.update",
+      "title": "Change a database view",
+      "description": "Changes the target view's name, type, filter, sort, grouping or visible properties: only the args given"
+    },
+    {
+      "type": "view.remove",
+      "graph": "cmd-docs-view-remove",
+      "action": "entity:docsView.delete",
+      "title": "Remove a database view",
+      "description": "Removes the target view; a database keeps at least one"
     }
   ],
   "queries": [
@@ -124,6 +161,11 @@
       "name": "pages",
       "graph": "qry-docs-pages",
       "description": "The pages of a page's Volume that the caller may read, by title, which a page's @ menu offers as chips: params {page}"
+    },
+    {
+      "name": "databases",
+      "graph": "qry-docs-databases",
+      "description": "A page's databases with their views in order, for whoever may read the page: {access, databases: [{_id, name, entity, titleField, views}]}; params {page}"
     }
   ],
   "tools": [
@@ -159,7 +201,10 @@
         "entity:docsPage.*",
         "entity:docsFavourite.*",
         "entity:docsComment.*",
-        "entity:docsVersion.*"
+        "entity:docsVersion.*",
+        "entity:docsDatabase.*",
+        "entity:docsView.*",
+        "entity:docsDatabase.define"
       ]
     },
     {
@@ -170,7 +215,10 @@
         "entity:docsPage.*",
         "entity:docsFavourite.*",
         "entity:docsComment.*",
-        "entity:docsVersion.*"
+        "entity:docsVersion.*",
+        "entity:docsDatabase.*",
+        "entity:docsView.*",
+        "entity:docsDatabase.define"
       ]
     },
     {
@@ -184,12 +232,19 @@
         "entity:docsComment.*",
         "entity:docsVersion.read",
         "entity:docsVersion.create",
-        "entity:docsVersion.update"
+        "entity:docsVersion.update",
+        "entity:docsDatabase.read",
+        "entity:docsDatabase.create",
+        "entity:docsDatabase.update",
+        "entity:docsDatabase.define",
+        "entity:docsView.*"
       ],
       "rowRules": {
         "docsPage": "principal.hasRole('pageMember', concat([record._id ?? \"\"], record.ancestors ?? []))",
         "docsComment": "principal.hasRole('pageMember', record.scope ?? [])",
-        "docsVersion": "principal.hasRole('pageMember', record.scope ?? [])"
+        "docsVersion": "principal.hasRole('pageMember', record.scope ?? [])",
+        "docsDatabase": "principal.hasRole('pageMember', record.scope ?? [])",
+        "docsView": "principal.hasRole('pageMember', record.scope ?? [])"
       },
       "agentWarning": "An agent that is a member may change the page and every page under it"
     },
@@ -199,11 +254,15 @@
       "description": "Granted on one page: reads it and every page under it, comments on them and suggests changes to their text (forge 35b-3)",
       "actions": [
         "entity:docsPage.read",
-        "entity:docsComment.*"
+        "entity:docsComment.*",
+        "entity:docsDatabase.read",
+        "entity:docsView.read"
       ],
       "rowRules": {
         "docsPage": "principal.hasRole('pageCommenter', concat([record._id ?? \"\"], record.ancestors ?? []))",
-        "docsComment": "principal.hasRole('pageCommenter', record.scope ?? [])"
+        "docsComment": "principal.hasRole('pageCommenter', record.scope ?? [])",
+        "docsDatabase": "principal.hasRole('pageCommenter', record.scope ?? [])",
+        "docsView": "principal.hasRole('pageCommenter', record.scope ?? [])"
       }
     },
     {
@@ -212,11 +271,15 @@
       "description": "Granted on one page: reads it and every page under it with their comments, and nothing else",
       "actions": [
         "entity:docsPage.read",
-        "entity:docsComment.read"
+        "entity:docsComment.read",
+        "entity:docsDatabase.read",
+        "entity:docsView.read"
       ],
       "rowRules": {
         "docsPage": "principal.hasRole('pageGuest', concat([record._id ?? \"\"], record.ancestors ?? []))",
-        "docsComment": "principal.hasRole('pageGuest', record.scope ?? [])"
+        "docsComment": "principal.hasRole('pageGuest', record.scope ?? [])",
+        "docsDatabase": "principal.hasRole('pageGuest', record.scope ?? [])",
+        "docsView": "principal.hasRole('pageGuest', record.scope ?? [])"
       }
     }
   ],

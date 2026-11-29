@@ -1,0 +1,443 @@
+{
+  "id": "docs-addProperty",
+  "name": "Add a database property",
+  "description": "Adds a property to a database (forge 35c-3): a field of its rows' entity type (Add field), published at once so every open view shows it. The caller needs to change the database's page and to define the docs app's databases (entity:docsDatabase.define).",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "database",
+            "type": "string",
+            "description": "The database's id"
+          },
+          {
+            "id": "property",
+            "type": "json",
+            "description": "The property, as entity.addField takes a field: {name, type, options?, …}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "db",
+      "type": "records.get",
+      "title": "The database",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsDatabase"
+      }
+    },
+    {
+      "id": "pageId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(db?.page ?? \"\") == \"\" ? \"none\" : string(db.page)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "page",
+      "type": "records.get",
+      "title": "The database's page",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "volumeId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(page?.volume ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "write",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "\"write\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "may",
+      "type": "docs.mayUseVolume",
+      "title": "May change the page",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "problem",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "db == nil ? \"there is no database \" + string(database ?? \"\") : !may ? \"you may not change page \" + string(db.page ?? \"\") : string(property?.name ?? \"\") == \"\" || string(property?.type ?? \"\") == \"\" ? \"a property needs a name and a type\" : \"\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "fine",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "problem == \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifFine",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "entity",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "string(db?.entity ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.addEntityField",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "entity",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rejected",
+      "type": "flow.return",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "database"
+      },
+      "to": {
+        "node": "db",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "db",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pageId",
+        "pin": "db"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "page",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "volumeId",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "volumeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "may",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "value"
+      },
+      "to": {
+        "node": "may",
+        "pin": "access"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "may",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "db",
+        "pin": "record"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "db"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "database"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "database"
+      }
+    },
+    {
+      "from": {
+        "node": "may",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "may"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "property"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "property"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fine",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifFine",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fine",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifFine",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifFine",
+        "pin": "false"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "db",
+        "pin": "record"
+      },
+      "to": {
+        "node": "entity",
+        "pin": "db"
+      }
+    },
+    {
+      "from": {
+        "node": "ifFine",
+        "pin": "true"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "property"
+      },
+      "to": {
+        "node": "change",
+        "pin": "field"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "rejected",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "message"
+      },
+      "to": {
+        "node": "rejected",
+        "pin": "error"
+      }
+    }
+  ]
+}
