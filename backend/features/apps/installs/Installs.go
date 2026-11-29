@@ -261,6 +261,9 @@ func Follow(args features.ServiceArgs, deps Deps) error {
 	if err := followSeed(args, deps); err != nil {
 		return err
 	}
+	if err := followGenerations(args, deps); err != nil {
+		return err
+	}
 	if deps.DB == nil {
 		return nil
 	}

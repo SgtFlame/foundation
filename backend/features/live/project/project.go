@@ -36,6 +36,7 @@ type Projections struct {
 	making   sync.Map // stream name → *sync.Mutex, one maker per name (forge 20a-1)
 	buckets  map[string]jetstream.KeyValue
 	running  map[string]jetstream.ConsumeContext
+	noted    sync.Map // resolved projectors written down (NoteResolved)
 	ctx      context.Context
 	cancel   context.CancelFunc
 	stopping bool
