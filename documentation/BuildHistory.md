@@ -1116,6 +1116,14 @@ Built `features/mailstore` (forge 26c-2): mailboxes Axiom keeps itself, in a ten
 
 Built 2026-11-28 ([Docs.md](Docs.md) › *Built in forge 35a-3*). The page roles `pageMember`, `pageCommenter` and `pageGuest`, granted on one page and reaching its subpages through `ancestors` (row rules plus `docs.MayPage`), *Visible pages* and the `docs.shared` query, *May use Volume* taking a page, the `docsPage` collaboration kind sharing its file's room (`collabservice.FileDocument`, rooms with several ways in), each save keeping the page's `links` and the `docs.backlinks` query, built-in templates as embedded Markdown with `docs.templates`, `prosemirror.FromMarkdown`, `createPage` taking `markdown` and `builtin:<name>`, and the Go tools `docs.search` and `docs.read`. Later parts: decide a page's access only through `docs.MayPage`/`PageAccess` (or *May use Volume* with the page, *Visible pages*), open a page's document as kind `docsPage` with `{page}` (35a-4, 35b-3), and keep a page role's ids distinct from other apps' role names.
 
+## Forge 40f: app roles reach required apps' types, and app panels
+
+Built 2026-11-28 (`Apps.md` › *Changed in forge 40f*). An app's manifest roles may name actions on the entity types of apps it requires (`Version.Required`, `authz.Role.NamesOn` crossing the `app` fence). `ui.openEditor` passes `app:<appId>:<kind>` through unchanged.
+
+Later work must follow this rule: an app that reads another app's records requires it and names the types in a role. Never give it a service principal.
+
+App panels: a manifest's `panels` place a prefab in another app's host slot (`mail:thread`). Each panel runs as the page `<appId>/panel:<id>` in its own app's context. A host draws its panels with the `app.panels` primitive, and the `app.panels` query lists them. Later work must follow this rule: a view of one app inside another app's page is a panel. Don't make the host app require the other app for it.
+
 ## Part 30j: the Asana adapter
 
 `tasks.asana` (`features/tasks/tracker/asana`, `asanasim`): `tasks.tracker@1` on Asana's REST API with a personal access token, polling `/events` with sync tokens (a 412 is a full resync). The checklist is the task's subtasks, our key `external.gid`, a comment's key a visible last line. Documented in `Tasks.md` › *Built in forge 30j*. Later tracker adapters: ids of events become job ids and subjects, so keep them to letters, digits, `-` and `_`; `providers.Client` drops a failure body, so a type needing it (Asana's 412 sync token) reads it in `Message`.
