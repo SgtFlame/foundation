@@ -186,3 +186,7 @@ Model calls carry their own settings, a run numbers its passages once across all
 ## Changed in forge 26j-3c
 
 - The **Agent node** (`llm.agent`) takes `plan`, as Run mode does: no write is made, and each is held with status `planned` in its `calls`. Nexus agents hold an outsider's request this way until a member approves it (`Nexus.md` › *Changed in forge 26j-3c*).
+
+## Built in forge 26j-2: `tools.list`
+
+The live query `tools.list {search?}` (`toolsnodes`, action `ui.read`) gives the server tools the subscriber's agents may be given, `{tools: [{id, title, description, effect}]}` sorted by id: the built-in ones and the tenant's installed apps' (`tools.Available`), client tools left out, `search` keeping those whose id, title or description hold every word. It looks again every half minute and sends the list when it changed. Messaging's Channel agents page picks an agent's tools from it. `TestToolsListQuery` covers it.
