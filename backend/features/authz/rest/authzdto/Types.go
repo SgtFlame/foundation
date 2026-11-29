@@ -48,11 +48,13 @@ type Role struct {
 	// AgentWarning is what the Share dialog says when the role is granted
 	// to an agent (forge 7p-4).
 	AgentWarning string `json:"agentWarning,omitempty"`
+	// Guests tells whether a guest may hold the role (forge 26j-4a).
+	Guests bool `json:"guests,omitempty"`
 }
 
 func RoleFrom(r authz.Role) Role {
 	return Role{ID: r.ID, Name: r.Name, Description: r.Description, Scope: r.Scope, BuiltIn: r.BuiltIn, Permissions: r.Permissions, Revision: r.Revision,
-		App: r.App, AppRole: r.AppRole, Rules: r.Rules, AgentWarning: r.AgentWarning}
+		App: r.App, AppRole: r.AppRole, Rules: r.Rules, AgentWarning: r.AgentWarning, Guests: authz.GuestMay(r)}
 }
 
 type Grant struct {

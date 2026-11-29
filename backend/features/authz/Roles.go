@@ -43,6 +43,9 @@ type Role struct {
 	// AgentWarning is shown when the role is granted to an agent (an app
 	// role's, from its manifest; forge 7p-4).
 	AgentWarning string
+	// Guests tells whether a guest may hold an app role (forge 26j-4a);
+	// built-in and custom roles decide by GuestMay.
+	Guests bool
 }
 
 // Holds tells whether the role contains permission.

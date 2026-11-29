@@ -17,6 +17,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/apps/installs"
+	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/cognition/engine"
 	"github.com/SgtFlame/foundation/backend/features/config"
@@ -523,7 +524,7 @@ func (r *Runner) run(t *tenant, j Job) finishArgs {
 		return fin
 	}
 	info := Info{ID: j.ID, Attempt: j.Attempts, Queue: j.Queue, App: j.App, Trigger: j.Trigger}
-	args := features.ServiceArgs{Ctx: r.ctx, Principal: j.As.In(t.id)}
+	args := features.ServiceArgs{Ctx: r.ctx, Principal: authz.MarkGuest(r.ctx, j.As.In(t.id))}
 	args.Meta = args.Meta.WithFeature("jobs")
 	g, pinned, err := r.graphFor(args, j)
 	if err != nil {

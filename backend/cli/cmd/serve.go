@@ -801,6 +801,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// Access is checked against the grants from here on; slice 10's
 		// administrator flag becomes grants once
 		policy := authz.NewPolicy(appDB, registry)
+		authz.SetGuests(identity.GuestFinder(appDB)) // who is a guest where (forge 26j-4a)
 		if err := identity.MigrateRoles(ctx, appDB, policy); err != nil {
 			return err
 		}

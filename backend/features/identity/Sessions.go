@@ -142,7 +142,7 @@ func usable(tx *gorm.DB, userID, tenant uint64) (User, error) {
 		return User{}, ErrBadRefresh
 	}
 	var n int64
-	if err := tx.Model(&Membership{}).Where("tenant_id = ? AND user_id = ?", tenant, userID).Count(&n).Error; err != nil {
+	if err := tx.Model(&Membership{}).Where("tenant_id = ? AND user_id = ? AND kind <> ?", tenant, userID, KindGuest).Count(&n).Error; err != nil {
 		return User{}, err
 	}
 	if n == 0 {
@@ -181,10 +181,10 @@ func (s Sessions) RevokeUser(tx *gorm.DB, userID, tenant uint64) error {
 
 // TenantFor is where u's session starts: want if u is a member there, else
 // the tenant they last used, else their first. ok is false when u belongs
-// to no tenant.
+// to no tenant. A guest membership never counts (forge 26j-4a).
 func TenantFor(tx *gorm.DB, u User, want uint64) (uint64, bool, error) {
 	var tenants []uint64
-	if err := tx.Model(&Membership{}).Where("user_id = ?", u.ID).Order("tenant_id").Pluck("tenant_id", &tenants).Error; err != nil {
+	if err := tx.Model(&Membership{}).Where("user_id = ? AND kind <> ?", u.ID, KindGuest).Order("tenant_id").Pluck("tenant_id", &tenants).Error; err != nil {
 		return 0, false, err
 	}
 	if len(tenants) == 0 {

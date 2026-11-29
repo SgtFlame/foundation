@@ -18,6 +18,8 @@ func ContributeAccess(reg *extensions.Registry) {
 			{Name: "delete", Title: "Delete the tenant", Class: authz.ClassDelete},
 			{Name: "addMember", Title: "Add members", Class: authz.ClassAdmin},
 			{Name: "removeMember", Title: "Remove members", Class: authz.ClassAdmin},
+			// forge 26j-4a: guests are shared with, so Share holders add them
+			{Name: "addGuest", Title: "Add guests, who talk to the tenant's bots but never sign in", Class: authz.ClassShare},
 		},
 	})
 	authz.ResourceTypes.Register(reg, authz.ResourceType{

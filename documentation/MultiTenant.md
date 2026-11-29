@@ -138,3 +138,10 @@ Roles replaced the administrator flag (see [RBAC.md › Built in slice 11](RBAC.
 - Sharing with the tenant needs no approval.
 - Stopping the tenant share also stops the global one; the dialog shares with the tenant again when only the global share is stopped.
 - Shared entries are listed apart, not in your tree, and their parents are not shared with them.
+
+## Changed in forge 26j-4a: guests
+
+A **guest** is a person a tenant adds by email who never signs in there, yet holds roles and grants and is the principal of the bot runs they start (forge's plan `026j-4-Guests.md`).
+- `Membership.Kind` is empty for a member and `guest` for a guest (`identity.KindGuest`). `TenantFor`, refreshing a session and the account's tenant list skip guest memberships, so a person who is a member elsewhere never lands in, or switches to, a tenant where they are a guest. A person who is only a guest has no tenant to sign in to.
+- `tenantservice.AddGuest {tenantId, email, name}` (`POST /identity/tenants/add-guest`, action `tenant.addGuest`, class `share`) reuses the user with that email or username, else makes one with no usable password, and adds a guest membership with **no role**. Adding a guest again does nothing. Adding a member of the tenant is refused (409 `already_member`), and so is one guest past the cap (409 `too_many_guests`; `tenantimpl.WithMaxGuests`, 20 until iteration 55's plans set it). `members` marks guests (`guest`). `AddMember` on a guest makes them a member with the default role, keeping their grants. Removing a guest is `remove-member`, which revokes their grants there.
+- `identity.GuestFinder(appDB)` answers `authz.IsGuest` (wired with `authz.SetGuests` in `serve.go`).

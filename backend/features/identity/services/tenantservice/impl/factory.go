@@ -17,6 +17,14 @@ func WithDB(gdb *gorm.DB) Option {
 	}
 }
 
+// WithMaxGuests sets how many guests a tenant may have (forge 26j-4a; 20
+// by default, until a subscription plan sets it, iteration 55).
+func WithMaxGuests(n int) Option {
+	return func(s *service) {
+		s.maxGuests = n
+	}
+}
+
 var (
 	instance *service
 	once     sync.Once
@@ -32,7 +40,7 @@ func CreateService(opts ...Option) tenantservice.Service {
 }
 
 func newService(opts ...Option) *service {
-	s := &service{}
+	s := &service{maxGuests: 20}
 	for _, opt := range opts {
 		opt(s)
 	}

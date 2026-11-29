@@ -47,6 +47,13 @@ func (pol *Policy) Grant(ctx context.Context, tx *gorm.DB, args GrantArgs) (Role
 		return RoleGrant{}, ErrWrongScope
 	}
 	resource := Normalize(args.Resource)
+	if args.AgentID == 0 && args.UserID != 0 && !GuestMay(role) {
+		if g, err := IsGuest(ctx, tx, tenantOf(resource), args.UserID); err != nil {
+			return RoleGrant{}, err
+		} else if g {
+			return RoleGrant{}, ErrGuestRole
+		}
+	}
 	var existing []RoleGrant
 	user := args.UserID
 	if args.AgentID != 0 {

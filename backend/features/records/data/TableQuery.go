@@ -335,7 +335,7 @@ func constant(p *planned, n ast.Node) (json.RawMessage, bool) {
 		}
 		env := records.RuleEnv(nil, p.who)["principal"].(map[string]any)
 		switch prop.Value {
-		case "user", "tenant", "kind", "app", "agent", "onBehalfOf":
+		case "user", "tenant", "kind", "app", "agent", "onBehalfOf", "guest":
 			return raw(env[prop.Value]), true
 		}
 	}
