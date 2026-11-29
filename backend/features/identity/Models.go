@@ -46,7 +46,17 @@ type Membership struct {
 	db.Model
 	TenantID uint64 `gorm:"uniqueIndex:membership;not null"`
 	UserID   uint64 `gorm:"uniqueIndex:membership;index;not null"`
+	// Kind is member (empty, as before forge 26j-4a) or guest: a person
+	// the tenant added who never signs in there, yet holds roles and is
+	// the principal of the bot runs they start (Guests.go).
+	Kind string `gorm:"not null;default:''"`
 }
+
+// The kinds of membership (forge 26j-4a).
+const (
+	KindMember = ""
+	KindGuest  = "guest"
+)
 
 // RefreshToken is a session's refresh token, stored only as its SHA-256.
 // Each use replaces it with a new one of the same Family; using a replaced

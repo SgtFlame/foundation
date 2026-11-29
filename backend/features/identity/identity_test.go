@@ -148,3 +148,47 @@ func TestTenantFor(t *testing.T) {
 		t.Error("a user in no tenant has one")
 	}
 }
+
+// A guest membership (forge 26j-4a) is never where a session starts or
+// refreshes, even for a member elsewhere, and GuestFinder names it.
+func TestGuestMemberships(t *testing.T) {
+	ctx := context.Background()
+	s, _, u := testSessions(t)
+	if err := s.DB.Create(&Membership{TenantID: 3, UserID: 1, Kind: KindGuest}).Error; err != nil {
+		t.Fatal(err)
+	}
+	u.LastTenantID = 3
+	if got, ok, err := TenantFor(s.DB, u, 3); err != nil || !ok || got != 1 {
+		t.Errorf("TenantFor(want the guest tenant) = %d, %v, %v", got, ok, err)
+	}
+	only := User{Model: db.Model{ID: 2}, Username: "gil@example.com", PasswordHash: "!guest"}
+	if err := s.DB.Create(&only).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.Create(&Membership{TenantID: 1, UserID: 2, Kind: KindGuest}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := TenantFor(s.DB.Session(&gorm.Session{}), only, 1); ok {
+		t.Error("a guest alone has a tenant to sign in to")
+	}
+	if VerifyPassword(only.PasswordHash, "") || VerifyPassword(only.PasswordHash, "!guest") {
+		t.Error("a guest's password verifies")
+	}
+	// A session made by hand in the guest tenant does not refresh
+	sess, err := s.Start(ctx, u, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Rotate(ctx, sess.Refresh); err == nil {
+		t.Error("a session in a guest tenant refreshed")
+	}
+	find := GuestFinder(s.DB)
+	for _, c := range []struct {
+		tenant, user uint64
+		want         bool
+	}{{3, 1, true}, {1, 1, false}, {1, 2, true}, {2, 2, false}} {
+		if got, err := find(ctx, nil, c.tenant, c.user); err != nil || got != c.want {
+			t.Errorf("guest of %d: user %d = %v, %v", c.tenant, c.user, got, err)
+		}
+	}
+}

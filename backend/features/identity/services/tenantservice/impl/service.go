@@ -12,7 +12,8 @@ import (
 )
 
 type service struct {
-	db *gorm.DB
+	db        *gorm.DB
+	maxGuests int // per tenant (forge 26j-4a)
 }
 
 var log = logging.In("identity").Tags("tenant")

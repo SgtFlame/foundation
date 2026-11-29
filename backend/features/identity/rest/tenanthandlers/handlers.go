@@ -89,3 +89,14 @@ func (th *TenantHandler) RemoveMember(c *gin.Context) {
 	resp := th.service.RemoveMember(req.ToRemoveArgs(args))
 	c.JSON(int(resp.Common.Code), rest.StatusFrom(resp.Common))
 }
+
+// AddGuest handles POST /api/v1/identity/tenants/add-guest (forge 26j-4a).
+func (th *TenantHandler) AddGuest(c *gin.Context) {
+	var req tenantdto.AddGuestRequest
+	args, ok := rest.Bind(c, &req)
+	if !ok {
+		return
+	}
+	resp := th.service.AddGuest(req.ToArgs(args))
+	c.JSON(int(resp.Common.Code), tenantdto.AddGuestResponseFrom(resp))
+}

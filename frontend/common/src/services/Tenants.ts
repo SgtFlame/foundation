@@ -23,6 +23,12 @@ export interface TenantResponse extends ResponseStatus {
 // A member with the names of the roles they hold on the tenant
 export interface Member extends User {
   roles: string[]
+  // A guest of the tenant: never signs in there, talks to its bots (forge 26j-4a)
+  guest?: boolean
+}
+
+export interface AddGuestResponse extends ResponseStatus {
+  userId?: string
 }
 
 export interface MembersResponse extends ResponseStatus {
@@ -53,6 +59,11 @@ export const Tenants = {
 
   async addMember(tenantId: string, userId: string): Promise<ResponseStatus> {
     return (await http.post<ResponseStatus>('/identity/tenants/add-member', { tenantId, userId })).data
+  },
+
+  // Adds a guest by email: they never sign in here and hold no role until one is granted (forge 26j-4a)
+  async addGuest(tenantId: string, email: string, name: string): Promise<AddGuestResponse> {
+    return (await http.post<AddGuestResponse>('/identity/tenants/add-guest', { tenantId, email, name })).data
   },
 
   async removeMember(tenantId: string, userId: string): Promise<ResponseStatus> {

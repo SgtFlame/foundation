@@ -47,6 +47,8 @@ type TenantResponse struct {
 type MemberUser struct {
 	identitydto.User
 	Roles []string `json:"roles"`
+	// Guest tells that they are a guest of the tenant (forge 26j-4a).
+	Guest bool `json:"guest,omitempty"`
 }
 
 type MembersResponse struct {
@@ -57,10 +59,20 @@ type MembersResponse struct {
 func MembersResponseFrom(resp tenantservice.MembersResponse) MembersResponse {
 	out := MembersResponse{Status: rest.StatusFrom(resp.Common), Users: make([]MemberUser, len(resp.Users))}
 	for i, u := range resp.Users {
-		out.Users[i] = MemberUser{User: identitydto.UserFrom(u), Roles: resp.Roles[u.ID]}
+		out.Users[i] = MemberUser{User: identitydto.UserFrom(u), Roles: resp.Roles[u.ID], Guest: resp.Guests[u.ID]}
 		if out.Users[i].Roles == nil {
 			out.Users[i].Roles = []string{}
 		}
 	}
 	return out
+}
+
+// AddGuestResponse names the guest's user (forge 26j-4a).
+type AddGuestResponse struct {
+	rest.Status
+	UserID uint64 `json:"userId,string,omitempty"`
+}
+
+func AddGuestResponseFrom(resp tenantservice.AddGuestResponse) AddGuestResponse {
+	return AddGuestResponse{Status: rest.StatusFrom(resp.Common), UserID: resp.UserID}
 }

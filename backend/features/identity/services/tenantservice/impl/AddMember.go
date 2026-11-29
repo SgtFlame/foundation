@@ -12,7 +12,8 @@ import (
 )
 
 // AddMember puts a user in a tenant with identity.DefaultMemberRole; adding
-// a member again does nothing.
+// a member again does nothing, and adding a guest makes them a member,
+// keeping their grants (forge 26j-4a).
 func (s *service) AddMember(args tenantservice.AddMemberArgs) tenantservice.AddMemberResponse {
 	if f := check(args.ServiceArgs, "tenant.addMember", args.TenantID); f != nil {
 		return tenantservice.AddMemberResponse{Common: *f}
@@ -29,7 +30,11 @@ func (s *service) AddMember(args tenantservice.AddMemberArgs) tenantservice.AddM
 		if res.Error != nil {
 			return res.Error
 		}
-		if res.RowsAffected > 0 {
+		promoted := tx.Model(&identity.Membership{}).Where("tenant_id = ? AND user_id = ? AND kind = ?", args.TenantID, args.UserID, identity.KindGuest).Update("kind", identity.KindMember)
+		if promoted.Error != nil {
+			return promoted.Error
+		}
+		if res.RowsAffected > 0 || promoted.RowsAffected > 0 {
 			grant := authz.GrantArgs{UserID: args.UserID, RoleID: identity.DefaultMemberRole, Resource: authz.Resource("tenant", args.TenantID), By: args.Principal.UserID}
 			if err := identity.Grant(args.Context(), tx, grant); err != nil {
 				return err

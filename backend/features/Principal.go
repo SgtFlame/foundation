@@ -33,6 +33,11 @@ type Principal struct {
 	Kind     PrincipalKind
 	UserID   uint64 // 0 for a service, app or anonymous principal
 	TenantID uint64
+	// Guest tells that a user principal is a guest in its tenant (forge
+	// 26j-4a): a person the tenant added who cannot sign in there, whose
+	// bot runs are theirs. It grants nothing; row rules read it as
+	// principal.guest. Set by authz.MarkGuest.
+	Guest bool
 	App      string // the app of an app principal
 	// AgentID is an agent principal's id: the id of the record defining it.
 	AgentID uint64

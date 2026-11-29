@@ -23,7 +23,10 @@ type CustomRole struct {
 	// AgentWarning is an app role's caution, shown when it is granted to
 	// an agent (forge 7p-4).
 	AgentWarning string
-	Revision     int
+	// Guests tells whether a guest may hold the app role (forge 26j-4a:
+	// its manifest role's guests).
+	Guests   bool
+	Revision int
 }
 
 // RoleGrant gives a principal a role on a resource and everything under it:

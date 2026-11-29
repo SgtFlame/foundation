@@ -35,5 +35,13 @@ func (s *service) Members(args tenantservice.MembersArgs) tenantservice.MembersR
 	if err != nil {
 		return tenantservice.MembersResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}
 	}
-	return tenantservice.MembersResponse{Common: features.OK(), Users: users, Roles: roles}
+	var guestIDs []uint64
+	if err := tx.Model(&identity.Membership{}).Where("tenant_id = ? AND kind = ?", args.TenantID, identity.KindGuest).Pluck("user_id", &guestIDs).Error; err != nil {
+		return tenantservice.MembersResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}
+	}
+	guests := map[uint64]bool{}
+	for _, id := range guestIDs {
+		guests[id] = true
+	}
+	return tenantservice.MembersResponse{Common: features.OK(), Users: users, Roles: roles, Guests: guests}
 }
