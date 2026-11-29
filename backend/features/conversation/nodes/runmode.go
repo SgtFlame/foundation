@@ -39,14 +39,14 @@ func ContributeRunMode(reg *extensions.Registry, deps func() toolsnodes.Deps) {
 		Title:       "Run mode",
 		Category:    "LLM",
 		Kinds:       []string{cognition.KindAgent, cognition.KindFunction, "server.action", cognition.KindMode},
-		Description: "Runs a chat mode's graph (such as Personal) as one step of this graph, for a message and optional earlier turns: the mode gathers context, builds its prompt and replies as it does in chat, with this node's level, model settings and Retrieval group (a preset or the dials). Nothing is kept: no round is stored, it names nothing, and Chronicle memory is read only as the run may (an agent's Memory of) and never changed. Tools that change data are denied unless the run is an agent's, whose own roles decide; there are no client tools. Its passages are numbered on the run's, so [n] stay unique across the run's model calls. Leaves by Failed with the error when the mode fails.",
+		Description: "Runs a chat mode's graph (such as Personal) as one step of this graph, for a message and optional earlier turns: the mode gathers context, builds its prompt and replies as it does in chat, with this node's level, model settings and Retrieval group (a preset or the dials). Nothing is kept: no round is stored, it names nothing, and Chronicle memory is read only as the run may (an agent's Memory of) and never changed. Tools that change data are denied unless the run is an agent's, whose own roles decide; there are no client tools. Its passages are numbered on the run's, so [n] stay unique across the run's model calls. With Plan on, it makes no change: each write it would make is held as a planned call, given in Planned, for a person to confirm before a second run without Plan (forge 26j-3b). Leaves by Failed with the error when the mode fails.",
 		Example:     "Run mode Personal with the preset Explore ideas on the customer's question, then put its Reply in a draft",
 		Examples:    []json.RawMessage{json.RawMessage(`{"type":"chat.runMode","config":{"mode":"personal","rag":{"preset":"brainstorm"},"chronicle":true,"tools":true}}`)},
 		Tags:        []string{"chat", "mode", "llm", "retrieval", "agents"},
 		Effects:     true,
 		External:    true,
 		Model:       true,
-		Sample:      cognition.Values{"reply": "(the mode's reply: not asked in a sandboxed run)", "calls": []any{}, "segments": []any{}, "usage": map[string]any{}, "error": ""},
+		Sample:      cognition.Values{"reply": "(the mode's reply: not asked in a sandboxed run)", "calls": []any{}, "planned": []any{}, "segments": []any{}, "usage": map[string]any{}, "error": ""},
 		Config: json.RawMessage(`{"type":"object","required":["mode"],"properties":{
 			"mode":{"type":"string","title":"Mode","ref":"chat.modes#modes","description":"The chat mode whose graph runs"},
 			"level":{"type":"string","title":"Level","ref":"ai.chat.levels#levels","description":"The level asked; empty is the default level"},
@@ -62,12 +62,15 @@ func ContributeRunMode(reg *extensions.Registry, deps func() toolsnodes.Deps) {
 				{ID: "retrieval", Name: "Retrieval", Type: "json", Optional: true, Description: "Narrows its searches to the run's {sources, volumeIds}, as on the Agent node; never widens them"},
 				{ID: "tools", Name: "Tools", Type: toolsnodes.TypeToolSet, Optional: true, Description: "Tools added to those the mode offers"},
 				{ID: "level", Name: "Level", Type: "string", Optional: true, Description: "An ai.chat.levels id, in place of its config's"},
+				{ID: "mode", Name: "Mode", Type: "string", Optional: true, Description: "A chat mode's id, in place of its config's (forge 26j-3b: a bot binding's modes)"},
+				{ID: "plan", Name: "Plan", Type: "bool", Optional: true, Description: "Makes no change: the writes it would make are held and given in Planned, for a person to confirm (forge 26j-3b)"},
 			}, toolsnodes.ModelPins()...),
 			Out: []cognition.Pin{
 				cognition.ExecPin(cognition.Then, ""),
 				cognition.ExecPin("failed", "Failed"),
 				cognition.DataPin("reply", "Reply", "string", "The mode's reply"),
 				cognition.DataPin("calls", "Calls", "json", "The tool calls it made: name, status, summary, error, args and result"),
+				cognition.DataPin("planned", "Planned", "json", "With Plan on, the writes it held, in order: {name, args}; empty when it would change nothing"),
 				cognition.DataPin("segments", "Segments", TypeSegments, "The passages it numbered, as the run cites them"),
 				cognition.DataPin("usage", "Usage", "json", "What it cost: {steps, inputTokens, cachedTokens, outputTokens, thinkingTokens, costMicros, currency, level, model, temperature}"),
 				cognition.DataPin("error", "Error", "string", "Why it failed, when it did"),
@@ -85,7 +88,7 @@ func runMode(x *cognition.Exec, in cognition.Values, d toolsnodes.Deps) (cogniti
 		return nil, "", err
 	}
 	fail := func(msg string) (cognition.Values, string, error) {
-		return cognition.Values{"reply": "", "calls": []any{}, "segments": []retrieval.RoundSegment{}, "usage": map[string]any{}, "error": msg}, "failed", nil
+		return cognition.Values{"reply": "", "calls": []any{}, "planned": []any{}, "segments": []retrieval.RoundSegment{}, "usage": map[string]any{}, "error": msg}, "failed", nil
 	}
 	message, err := cognition.Get[string](in, "message")
 	if err != nil {
@@ -94,6 +97,10 @@ func runMode(x *cognition.Exec, in cognition.Values, d toolsnodes.Deps) (cogniti
 	if l, _ := cognition.Get[string](in, "level"); l != "" {
 		c.Level = l
 	}
+	if md, _ := cognition.Get[string](in, "mode"); md != "" {
+		c.Mode = md
+	}
+	plan, _ := cognition.Get[bool](in, "plan")
 	m, err := toolsnodes.ModelSettingsOf(x, in)
 	if err != nil {
 		return nil, "", err
@@ -149,7 +156,7 @@ func runMode(x *cognition.Exec, in cognition.Values, d toolsnodes.Deps) (cogniti
 	host := &conversation.CallHost{
 		Args: sa, Registry: d.Registry, Calls: d.Calls, Chat: d.Chat, Config: d.Config,
 		ModeID: mode.ID, ModeLabel: mode.Label, Message: message, Window: windowOf(turns),
-		Level: level.ID, ContextWindow: window, Passages: passages,
+		Level: level.ID, ContextWindow: window, Passages: passages, Plan: plan,
 		ProviderSettings: map[string]json.RawMessage{
 			"workbench": json.RawMessage(`{"enabled":false}`),
 			"debug":     json.RawMessage(`{"enabled":false}`),
@@ -180,7 +187,15 @@ func runMode(x *cognition.Exec, in cognition.Values, d toolsnodes.Deps) (cogniti
 	if segments == nil {
 		segments = []retrieval.RoundSegment{}
 	}
-	values := cognition.Values{"reply": out.Reply, "calls": toolsnodes.Calls(out.Calls), "segments": segments,
+	planned := []any{}
+	for _, call := range out.Calls {
+		if call.Status == tools.StatusPlanned {
+			var args any
+			_ = json.Unmarshal([]byte(call.Args), &args)
+			planned = append(planned, map[string]any{"name": call.Name, "args": args})
+		}
+	}
+	values := cognition.Values{"reply": out.Reply, "calls": toolsnodes.Calls(out.Calls), "planned": planned, "segments": segments,
 		"usage": toolsnodes.UsageOf(x, d, level.ID, m, out.Model, out.Steps, out.Usage), "error": ""}
 	switch {
 	case runErr != nil:

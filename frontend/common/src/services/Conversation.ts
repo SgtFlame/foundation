@@ -140,10 +140,11 @@ export interface Retry {
 export type ToolEffect = 'none' | 'read' | 'write' | 'external' | 'ui'
 
 // running: a server tool runs; awaiting: waits for the user's approval;
-// client: waits for this browser to run it (or the user to answer it)
-export type ToolCallStatus = 'running' | 'awaiting' | 'client' | 'done' | 'failed' | 'denied' | 'timeout'
+// client: waits for this browser to run it (or the user to answer it);
+// planned: a write a planning run held (forge 26j-3b, a bot's plan)
+export type ToolCallStatus = 'running' | 'awaiting' | 'client' | 'done' | 'failed' | 'denied' | 'timeout' | 'planned'
 
-export type ToolApproval = 'auto' | 'approved' | 'always' | 'denied'
+export type ToolApproval = 'auto' | 'approved' | 'always' | 'denied' | 'agent' | 'planned'
 
 // One tool call of a round. A "tool" event brings it each time its status
 // changes; awaiting and client calls wait for Conversations.answer.

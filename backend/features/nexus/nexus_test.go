@@ -29,6 +29,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
 	connectorsnodes "github.com/SgtFlame/foundation/backend/features/connectors/nodes"
 	oauthproviders "github.com/SgtFlame/foundation/backend/features/connectors/oauth/providers"
+	conversationnodes "github.com/SgtFlame/foundation/backend/features/conversation/nodes"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/identity"
@@ -131,6 +132,13 @@ func newStack(t *testing.T) *stack {
 	chat := &scriptedChat{}
 	installs.ContributeTools(reg, func() installs.Deps { return installDep })
 	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Calls: noCalls{}, Chat: chat, Registry: reg} })
+	// Bot mentions run a chat mode as a person's agent (forge 26j-3b): Run
+	// mode, the chat nodes and a small mode over the same model
+	conversationnodes.Contribute(reg)
+	conversationnodes.ContributeRunMode(reg, func() toolsnodes.Deps {
+		return toolsnodes.Deps{Calls: noCalls{}, Chat: chat, Registry: reg, Config: botSections}
+	})
+	contributeHelperMode(t, reg)
 	authz.ContributeAgents(reg)
 	// Connectors, for bridges (forge 26f-2): chat.messaging@1, the
 	// Messaging test server, connections and their event sources

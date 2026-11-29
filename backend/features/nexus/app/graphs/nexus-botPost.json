@@ -1,0 +1,352 @@
+{
+  "id": "nexus-botPost",
+  "name": "The bot posts in an outside thread",
+  "description": "Posts the bot's message on an outside chat service (forge 26j-3b), as the caller (the app, through the connection a bridged channel holds): post is {channel, thread, key, text, actions?}, keyed so a retried job posts once (a post with a key already used posts nothing and gives that message). Used by nexus-botMention and nexus-botConfirm.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The connection to post through"
+          },
+          {
+            "id": "post",
+            "type": "json",
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "channel",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(post?.channel ?? \"\")"
+      }
+    },
+    {
+      "id": "thread",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(post?.thread ?? \"\")"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(post?.key ?? \"\")"
+      }
+    },
+    {
+      "id": "text",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(post?.text ?? \"\")"
+      }
+    },
+    {
+      "id": "actions",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "post?.actions ?? []"
+      }
+    },
+    {
+      "id": "send",
+      "type": "connector.call",
+      "title": "Post it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "contract": "chat.messaging@1",
+        "operation": "message.post",
+        "connection": true,
+        "inputs": [
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "thread",
+            "name": "thread",
+            "type": "string"
+          },
+          {
+            "id": "key",
+            "name": "key",
+            "type": "string"
+          },
+          {
+            "id": "text",
+            "name": "text",
+            "type": "string"
+          },
+          {
+            "id": "actions",
+            "name": "actions",
+            "type": "json"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(error?.message ?? \"the post failed\")"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "channel",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "thread",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "key",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "text",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "actions",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "send",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "channel",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "thread",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "thread"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "text",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "actions",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "actions"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "id"
+      },
+      "to": {
+        "node": "done",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "error"
+      },
+      "to": {
+        "node": "why",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    }
+  ]
+}

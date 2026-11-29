@@ -13,10 +13,13 @@
     {"id": "volumes", "name": "Knowledge", "type": "json", "description": "Volumes it may search with kb.search, as {id, name} items; none named searches none"},
     {"id": "graph", "name": "Blueprint", "type": "text", "description": "The id of an agent graph it runs in place of nexus-agentReply, with the same inputs and outputs; empty runs the standard one"},
     {"id": "enabled", "name": "Enabled", "type": "bool", "default": true, "description": "A disabled agent stays in its channels but answers no mention"},
+    {"id": "personal", "name": "Personal", "type": "bool", "default": false, "description": "A person's own agent (forge 26j-3b), made by them with person their user id: an outside chat bot mention they make plans and, once they confirm, runs as it, on their behalf, holding only the roles they grant it. When a person has several, the first made is used"},
+    {"id": "person", "name": "Person", "type": "text", "description": "Whose personal agent it is: their user id, the only one a person may set (forge 26j-3b)"},
     {"id": "autonomy", "name": "Autonomy", "type": "enum", "options": [{"id": "post", "name": "Posts its replies"}, {"id": "propose", "name": "Proposes its replies"}], "default": "post", "description": "Whether its reply is posted at once, or proposed in the thread for a member of the channel to approve or dismiss first (forge 26j-2)"}
   ],
   "access": {
-    "update": "principal.kind == 'app' || (principal.kind == 'user' && string(record._createdBy ?? '') == principal.user)",
+    "create": "principal.kind != 'user' || !(record.personal ?? false) || string(record.person ?? '') == principal.user",
+    "update": "principal.kind == 'app' || (principal.kind == 'user' && string(record._createdBy ?? '') == principal.user && (!(record.personal ?? false) || string(record.person ?? '') == principal.user))",
     "delete": "principal.kind == 'app' || (principal.kind == 'user' && string(record._createdBy ?? '') == principal.user)"
   }
 }

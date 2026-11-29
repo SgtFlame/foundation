@@ -45,6 +45,8 @@ function StatusIcon({ call }: { call: ToolCall }) {
       return <CheckCircleOutlineIcon fontSize="small" color="success" aria-label="Done" />
     case 'denied':
       return <BlockIcon fontSize="small" color="disabled" aria-label="Denied" />
+    case 'planned':
+      return <BlockIcon fontSize="small" color="disabled" aria-label="Planned" />
     case 'failed':
     case 'timeout':
       return <ErrorOutlineIcon fontSize="small" color="error" aria-label="Failed" />
@@ -64,6 +66,8 @@ function statusText(call: ToolCall, asks: boolean): string {
       return call.approval === 'denied' ? 'Denied' : 'Not run'
     case 'timeout':
       return 'Timed out'
+    case 'planned':
+      return 'Planned, not made yet'
     case 'failed':
       return call.error ?? 'Failed'
   }

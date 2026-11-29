@@ -1,0 +1,327 @@
+{
+  "id": "nexus-botRun",
+  "name": "The bot runs a mode for a person",
+  "description": "The agent graph a bot mention runs as the asker's personal agent (forge 26j-3b), as that agent on their behalf: runs a chat mode (one of the bound channel's botModes) on the request with the agent's tools added. With plan on, it changes nothing: each write it would make is held and given back as planned, with its reply describing the plan; without it, the writes are made as the agent's own roles allow. Edit its prompt to change how every bot request is framed.",
+  "kind": "agent",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "mode",
+            "type": "string",
+            "description": "The chat mode to run"
+          },
+          {
+            "id": "request",
+            "type": "string",
+            "description": "What the person asked, and in a confirmed run the plan they confirmed"
+          },
+          {
+            "id": "plan",
+            "type": "bool",
+            "description": "Whether to plan only, holding every write"
+          },
+          {
+            "id": "tools",
+            "type": "json",
+            "description": "The personal agent's tools, by name"
+          },
+          {
+            "id": "facts",
+            "type": "json",
+            "description": "What the mention brought: {channel: the bridged channel's name, subject: the channel's botSubject, asker: their name at the service}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "message",
+      "type": "text.template",
+      "title": "The request",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "template": "{{.request}}\n\n(Asked in #{{.facts.channel}} by {{.facts.asker}}{{if .facts.subject}}, about {{.facts.subject.label}}{{end}}.{{if .plan}} Plan first: say briefly what you will read and change. Your changes are held until they confirm.{{end}})"
+      }
+    },
+    {
+      "id": "include",
+      "type": "data.expression",
+      "title": "Its tools",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "tools ?? []"
+      }
+    },
+    {
+      "id": "toolset",
+      "type": "tools.select",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "run",
+      "type": "chat.runMode",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "mode": "personal"
+      }
+    },
+    {
+      "id": "answered",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "reply",
+            "name": "reply",
+            "type": "string"
+          },
+          {
+            "id": "planned",
+            "name": "planned",
+            "type": "json"
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "reply",
+            "name": "reply",
+            "type": "string"
+          },
+          {
+            "id": "planned",
+            "name": "planned",
+            "type": "json"
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "request"
+      },
+      "to": {
+        "node": "message",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "message",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "facts"
+      },
+      "to": {
+        "node": "message",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "tools"
+      },
+      "to": {
+        "node": "include",
+        "pin": "tools"
+      }
+    },
+    {
+      "from": {
+        "node": "include",
+        "pin": "value"
+      },
+      "to": {
+        "node": "toolset",
+        "pin": "include"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "run",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "message",
+        "pin": "text"
+      },
+      "to": {
+        "node": "run",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "mode"
+      },
+      "to": {
+        "node": "run",
+        "pin": "mode"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "run",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "toolset",
+        "pin": "tools"
+      },
+      "to": {
+        "node": "run",
+        "pin": "tools"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "then"
+      },
+      "to": {
+        "node": "answered",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "answered",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "planned"
+      },
+      "to": {
+        "node": "answered",
+        "pin": "planned"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "answered",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "planned"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "planned"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "error"
+      }
+    }
+  ]
+}
