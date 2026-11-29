@@ -210,12 +210,12 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 		Example:     "Built-in templates joined with a Volume's template pages for the template gallery",
 		Tags:        []string{"docs", "template", "page"},
 		Pins: cognition.Pins{
-			Out: []cognition.Pin{{ID: "templates", Name: "Templates", Type: "json", Description: "[{id, title, icon, description}]"}},
+			Out: []cognition.Pin{{ID: "templates", Name: "Templates", Type: "json", Description: "[{id, title, icon, description, kind}], kind a technical template's page kind (forge 35f-2)"}},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
 			out := make([]any, 0, len(docs.Templates))
 			for _, t := range docs.Templates {
-				out = append(out, map[string]any{"id": t.ID, "title": t.Title, "icon": t.Icon, "description": t.Description, "builtin": true})
+				out = append(out, map[string]any{"id": t.ID, "title": t.Title, "icon": t.Icon, "description": t.Description, "kind": t.Kind, "builtin": true})
 			}
 			return cognition.Values{"templates": out}, "", nil
 		},

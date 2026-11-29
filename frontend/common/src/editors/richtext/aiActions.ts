@@ -5,6 +5,7 @@
 // critique (as comments), tighten and expand.
 
 export type AiAction = 'ask' | 'summarize' | 'rewrite' | 'table' | 'continue' | 'voice' | 'critique' | 'tighten' | 'expand'
+  | 'steps' | 'reference' | 'glossary' | 'releaseNotes'
 
 export interface AiRequest {
   action: AiAction
@@ -14,7 +15,10 @@ export interface AiRequest {
 
 export const writerMode = 'docsWriter'
 
-export const aiActions: { action: AiAction; title: string; needsText: boolean }[] = [
+// The 📘 Technical writer (forge 35f-2), which its actions ask
+export const technicalMode = 'docsTechWriter'
+
+export const aiActions: { action: AiAction; title: string; needsText: boolean; mode?: string }[] = [
   { action: 'ask', title: 'Ask AI…', needsText: false },
   { action: 'summarize', title: 'Summarize', needsText: true },
   { action: 'rewrite', title: 'Rewrite', needsText: true },
@@ -24,7 +28,17 @@ export const aiActions: { action: AiAction; title: string; needsText: boolean }[
   { action: 'critique', title: 'Critique', needsText: true },
   { action: 'tighten', title: 'Tighten', needsText: true },
   { action: 'expand', title: 'Expand', needsText: true },
+  { action: 'steps', title: 'Turn into steps', needsText: true, mode: technicalMode },
+  { action: 'reference', title: 'Write the reference from this code', needsText: true, mode: technicalMode },
+  { action: 'glossary', title: 'Check against the glossary', needsText: false, mode: technicalMode },
+  { action: 'releaseNotes', title: 'Summarize for release notes', needsText: true, mode: technicalMode },
 ]
+
+// The chat mode an action asks: the Technical writer for its own, else
+// the Writer
+export function modeOf(action: AiAction): string {
+  return aiActions.find((a) => a.action === action)?.mode ?? writerMode
+}
 
 const maxQuote = 4000
 
@@ -58,6 +72,16 @@ export function aiMessage(r: AiRequest, page?: string): string {
       return `Tighten this passage of ${doc}: the same meaning in fewer words, cutting repetition and filler:${passage}`
     case 'expand':
       return `Expand this passage of ${doc} with more detail and examples, keeping its voice:${passage}`
+    case 'steps':
+      return `Turn this passage of ${doc} into numbered steps, one action a step, as a suggestion:${passage}`
+    case 'reference':
+      return `Write the reference for this code from ${doc}, as a table of what the code shows and nothing more, added after it:${passage}`
+    case 'glossary':
+      return passage
+        ? `Check this passage of ${doc} against the project's glossary (docs.check), and suggest the preferred terms:${passage}`
+        : `Check ${doc} against the project's glossary (docs.check), and suggest the preferred terms.`
+    case 'releaseNotes':
+      return `Summarize this passage of ${doc} for release notes, one line per change under New, Changed and Fixed, added after it:${passage}`
     default:
       return passage ? `${r.instruction ?? ''}\n\nThis is about this passage of ${doc}:${passage}` : `${r.instruction ?? ''}\n\n(About ${doc}.)`
   }

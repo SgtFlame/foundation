@@ -177,7 +177,7 @@
         "y": 0
       },
       "config": {
-        "expr": "{volume: volume, parent: parent ?? \"\", title: (title ?? \"\") != \"\" ? title : tpl != nil ? string(tpl.title ?? \"\") : string(find(builtins ?? [], #.id == (template ?? \"\"))?.title ?? \"\"), file: file, database: database ?? \"\"}",
+        "expr": "{volume: volume, parent: parent ?? \"\", title: (title ?? \"\") != \"\" ? title : tpl != nil ? string(tpl.title ?? \"\") : string(find(builtins ?? [], #.id == (template ?? \"\"))?.title ?? \"\"), file: file, database: database ?? \"\", docKind: string(find(builtins ?? [], #.id == (template ?? \"\"))?.kind ?? \"\")}",
         "type": "json"
       }
     },

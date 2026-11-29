@@ -89,6 +89,16 @@ func contributeWriting(reg *extensions.Registry, deps func() Deps) {
 		panic("docstools: writer_template.json: " + err.Error()) // embedded, so a test catches it
 	}
 	cognition.Graphs.Register(reg, cognition.BuiltIn{Descriptor: extensions.Descriptor{ID: TemplateID, Order: 710, Source: source}, Graph: template, Editable: true})
+	for i, m := range GenreModes {
+		g, err := m.Graph(template)
+		if err != nil {
+			panic("docstools: " + m.ID + ": " + err.Error()) // embedded, so a test catches it
+		}
+		cognition.Graphs.Register(reg, cognition.BuiltIn{Descriptor: extensions.Descriptor{ID: m.ID, Order: 711 + i, Source: source}, Graph: g, Editable: true})
+		conversation.Modes.Register(reg, conversation.ModeEntry{Descriptor: extensions.Descriptor{ID: m.ID, Order: 701 + i, Source: source},
+			Label: m.Label, Icon: m.Icon, GraphRef: m.ID, Purpose: m.Purpose,
+			Focus: &conversation.Focus{Kinds: WriterKinds, OfferOnly: true, OfferIn: []string{"*"}}})
+	}
 
 	conversation.ContextProviders.Register(reg, conversation.ContextProvider{
 		Descriptor: extensions.Descriptor{ID: ProjectContextID, Order: 720, Source: source},
@@ -115,6 +125,13 @@ func contributeWriting(reg *extensions.Registry, deps func() Deps) {
 			}
 			items := []conversation.ContextItem{{Kind: ProjectContextID, Ref: "workbench:docsPage/" + project.Page, Title: "Writing project: " + project.Name,
 				Text: project.Profile() + "\nThe page the person has open is " + page + ".", Score: 1000}}
+			if title, md := (docs.Deps{Root: d.Root, Records: d.Records}).StyleGuide(a.ServiceArgs, project); md != "" {
+				item := conversation.ContextItem{Kind: "docsStyleGuide", Title: "Style guide: " + title, Text: md, Score: 950}
+				if project.StyleGuide != "" {
+					item.Ref = "workbench:docsPage/" + project.StyleGuide
+				}
+				items = append(items, item)
+			}
 			for i, r := range refs {
 				items = append(items, conversation.ContextItem{Kind: "docsReference", Ref: "workbench:docsPage/" + r.ID, Title: "Reference: " + r.Title,
 					Text: r.Markdown, Score: 900 - float64(i)})
@@ -181,10 +198,10 @@ func contributeWriting(reg *extensions.Registry, deps func() Deps) {
 	tools.Tools.Register(reg, tools.Tool{
 		Descriptor:  extensions.Descriptor{ID: CheckID, Order: 1240, Source: source},
 		Title:       "Check a Docs page's style",
-		Description: "Runs the writer modes' style checks over a Docs page, without a model: readability (sentence length, Flesch reading ease, passive voice), repetition (words repeated close together, sentences opening alike) and, in a writing project, its glossary. Gives the measures and findings [{kind, quote, message}], quotes copied exactly from the page; turn the ones worth the person's time into docs.comment calls, a few at most.",
+		Description: "Runs the writer modes' style checks over a Docs page, without a model: readability (sentence length, Flesch reading ease, passive voice), repetition (words repeated close together, sentences opening alike), in a writing project its glossary, and for technical writing (forge 35f-2) the house style (sentence-case headings, you, present tense, one idea per step: in a technical project or when asked) and the page's kind (the sections a tutorial, how-to, reference, explanation, SOP, release notes or decision record expects: when the page has a kind). Gives the measures and findings [{kind, quote, message}], quotes copied exactly from the page; turn the ones worth the person's time into docs.comment calls, a few at most.",
 		Input: json.RawMessage(`{"type":"object","properties":{
   "page":{"type":"string","description":"The page's id"},
-  "checks":{"type":"array","items":{"type":"string","enum":["readability","repetition","glossary"]},"description":"Which checks; all when left out"},
+  "checks":{"type":"array","items":{"type":"string","enum":["readability","repetition","glossary","technical","kind"]},"description":"Which checks; all that apply when left out"},
   "maxWords":{"type":"integer","description":"The longest sentence readability lets pass; 25 when left out"}},
  "required":["page"]}`),
 		Effect: tools.EffectRead,
@@ -214,10 +231,16 @@ func contributeWriting(reg *extensions.Registry, deps func() Deps) {
 			if want("repetition") {
 				findings = append(findings, text.Repetitions(md, 0)...)
 			}
-			if want("glossary") {
-				if project, _, ok, _ := (docs.Deps{Root: d.Root, Records: d.Records}).WritingContext(call.ServiceArgs, a.Page); ok && len(project.Glossary) > 0 {
-					findings = append(findings, text.GlossaryCheck(md, project.Glossary)...)
-				}
+			project, _, inProject, _ := (docs.Deps{Root: d.Root, Records: d.Records}).WritingContext(call.ServiceArgs, a.Page)
+			if want("glossary") && inProject && len(project.Glossary) > 0 {
+				findings = append(findings, text.GlossaryCheck(md, project.Glossary)...)
+			}
+			if slices.Contains(a.Checks, "technical") || (len(a.Checks) == 0 && inProject && project.Kind == "technical") {
+				findings = append(findings, text.TechnicalStyle(md)...)
+			}
+			if kind, _ := page["docKind"].(string); kind != "" && want("kind") {
+				content["docKind"] = kind
+				findings = append(findings, text.KindCheck(md, kind)...)
 			}
 			const most = 60
 			if len(findings) > most {

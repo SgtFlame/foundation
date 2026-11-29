@@ -198,3 +198,22 @@ The writer modes' common pieces ([forge plan 035f-1](../../forge/documentation/p
 
 ### Tests
 `go test ./features/docs/app -run 'TestWritingProject|TestPublishHugo|TestWordImportAndExport'`, `go test ./features/text/... ./features/conversation/made`: a project set, refused and read, its writing context, a template round reading the profile and the reference and commenting through `docs.check`; a page committed to the Git test server as a draft bundle with a draft pull request; the checks over fixed texts; a copied mode.
+
+## Built in forge 35f-2
+
+The 📘 Technical writer ([forge plan 035f-2](../../forge/documentation/plans/035f-2-TechnicalWriter.md)).
+
+- **Genre writer modes** (`docs/tools/genres.go`): `GenreModes` lists the writer modes made from `writerModeTemplate`, each an editable built-in graph with the template's instructions followed by its own (`docs/tools/modes/<kind>.md`), the template's tools plus its own, and a `chat.mode` offered wherever the Writer is (`OfferOnly`, chosen by its purpose); `ModeForKind(kind)` is the mode a project kind uses. The first is `docsTechWriter` (📘, kind `technical`, adding `kb.search`).
+- **Page kinds**: `docsPage.docKind` (`tutorial`, `howto`, `reference`, `explanation`, `sop`, `releaseNotes`, `adr`), set by `record.update` or by `createPage` from a built-in template's `Kind`; the built-in templates add *Tutorial*, *How-to guide*, *Reference*, *Explanation*, *Release notes*, *Decision record* and *House style*, and *Templates* gives each one's `kind`. `docs.read` gives a page's `docKind`.
+- **Checks** (`features/text/Technical.go`, pure): `TechnicalStyle` (headings in sentence case, the reader as you, the present tense, one idea per numbered step; fenced code skipped) and `KindCheck` (the sections a kind expects, a how-to's and an SOP's numbered steps, no long background before a how-to's steps), with the nodes *Technical style* (`text.technicalStyle`) and *Page kind check* (`text.kindCheck`). `docs.check` runs them in a technical project or when asked (`technical`), and for a page with a kind (`kind`).
+- **House style**: `docsProject.styleGuide` names a page holding the house style; a technical project without one follows the built-in `docs.HouseStyle()`. `docs.Deps.StyleGuide` gives it, and the `docsProject` context provider adds it after the profile.
+- **Docs as code**: *Export page* takes `folder` (the page as `<slug>/index.md`, or `<slug>.md` with no subpages or pictures, each readable subpage the same in its parent's folder, depth first in rank order; `hugo.Markdown` writes each page with its pictures beside it), and the docs app's `publishFolder` tool (`fn-docs-publishFolder`) commits them under `root` to `docs/<slug>` and opens a draft pull request.
+- **Mermaid**: a code block whose language is `mermaid` shows its diagram below it in the rich-text editor (`editors/richtext/mermaid.ts`, a decoration drawn by mermaid 11, MIT, loaded on first use, `securityLevel: strict`); nothing about the diagram is saved.
+- **Actions**: *Turn into steps*, *Write the reference from this code*, *Check against the glossary* and *Summarize for release notes* in the editor's AI menu ask the Technical writer (`modeOf`).
+
+### Not built
+- The mode cites its sources in comments by instruction only: nothing refuses a claim without a citation. Repository sources are the git mirror's Volumes (24e), searched with `kb.search` as any Volume.
+- Generated images for technical pages are 35f-7's *Generate image*, not offered by the mode's tools yet.
+
+### Tests
+`go test ./features/docs/app -run 'TestTechnicalWriter|TestPublishFolder|TestTemplates'`, `go test ./features/text -run 'TestTechnical|TestKind'`, and common's `yarn test` (`aiActions.test.ts`): a how-to in a technical project checked for its missing steps, tense and person in a 📘 round reading the house style, a page made from the how-to template having its kind, and a manual with nested subpages committed as folders to the Git test server.

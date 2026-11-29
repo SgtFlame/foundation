@@ -313,6 +313,10 @@ func Read(args features.ServiceArgs, d Deps, id string) (map[string]any, error) 
 		return nil, fmt.Errorf("the page's document is not readable")
 	}
 	derived := prosemirror.Derive(doc)
-	return map[string]any{"page": id, "title": page["title"], "volume": volume, "parent": page["parent"], "access": access,
-		"markdown": derived.Markdown, "blocks": derived.Blocks}, nil
+	out := map[string]any{"page": id, "title": page["title"], "volume": volume, "parent": page["parent"], "access": access,
+		"markdown": derived.Markdown, "blocks": derived.Blocks}
+	if k, _ := page["docKind"].(string); k != "" { // a technical page's kind (forge 35f-2)
+		out["docKind"] = k
+	}
+	return out, nil
 }

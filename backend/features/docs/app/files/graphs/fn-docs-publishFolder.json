@@ -1,0 +1,583 @@
+{
+  "id": "fn-docs-publishFolder",
+  "name": "Publish pages to a repository's docs",
+  "description": "Commits a page and its subpages as Markdown files to a repository (docs as code, forge 35f-2) and opens a draft pull request: the page is \u003cslug\u003e/index.md under root (or \u003cslug\u003e.md without subpages), each subpage the same in its parent's folder, pictures beside their page; the commit goes to branch (docs/\u003cslug\u003e when left out), made from base, and the pull request into base. The pages are read as the caller reads them, the repository through a git connection the caller may use.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "type": "string",
+            "description": "The page's id"
+          },
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The site's git connection (connections.list with contract git.repo@1)"
+          },
+          {
+            "id": "root",
+            "type": "string",
+            "description": "The folder the pages go in, such as docs"
+          },
+          {
+            "id": "branch",
+            "type": "string",
+            "optional": true,
+            "description": "The branch to commit to; docs/\u003cfolder\u003e when left out"
+          },
+          {
+            "id": "base",
+            "type": "string",
+            "optional": true,
+            "description": "The branch the pull request merges into, and a new branch starts from; the default branch when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "export",
+      "type": "docs.exportPage",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "format": "folder"
+      }
+    },
+    {
+      "id": "exported",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "branchName",
+      "type": "data.expression",
+      "title": "The branch asked for, else docs/\u003cfolder\u003e",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "(branch ?? \"\") != \"\" ? branch : \"docs/\" + folder",
+        "type": "string"
+      }
+    },
+    {
+      "id": "message",
+      "type": "data.expression",
+      "title": "The commit message",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "\"Update the docs in \" + folder",
+        "type": "string"
+      }
+    },
+    {
+      "id": "commit",
+      "type": "git.commit",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "pr",
+      "type": "git.pullRequest",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "draft": true
+      }
+    },
+    {
+      "id": "prTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "expr": "\"Docs: \" + folder",
+        "type": "string"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "url",
+            "type": "string"
+          },
+          {
+            "id": "number",
+            "type": "number"
+          },
+          {
+            "id": "branch",
+            "type": "string"
+          },
+          {
+            "id": "folder",
+            "type": "string"
+          },
+          {
+            "id": "warnings",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unread",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "title": "The git error in plain words",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "string(err?.message ?? \"the repository refused the change\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "prWhy",
+      "type": "data.expression",
+      "title": "The git error in plain words",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "expr": "string(err?.message ?? \"the pull request could not be opened\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "prFailed",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "export",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "page"
+      },
+      "to": {
+        "node": "export",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "root"
+      },
+      "to": {
+        "node": "export",
+        "pin": "root"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "then"
+      },
+      "to": {
+        "node": "exported",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "exported",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "exported",
+        "pin": "false"
+      },
+      "to": {
+        "node": "unread",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "error"
+      },
+      "to": {
+        "node": "unread",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "branch"
+      },
+      "to": {
+        "node": "branchName",
+        "pin": "branch"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "folder"
+      },
+      "to": {
+        "node": "branchName",
+        "pin": "folder"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "folder"
+      },
+      "to": {
+        "node": "message",
+        "pin": "folder"
+      }
+    },
+    {
+      "from": {
+        "node": "exported",
+        "pin": "true"
+      },
+      "to": {
+        "node": "commit",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "commit",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "branchName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "commit",
+        "pin": "branch"
+      }
+    },
+    {
+      "from": {
+        "node": "message",
+        "pin": "value"
+      },
+      "to": {
+        "node": "commit",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "changes"
+      },
+      "to": {
+        "node": "commit",
+        "pin": "changes"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "base"
+      },
+      "to": {
+        "node": "commit",
+        "pin": "base"
+      }
+    },
+    {
+      "from": {
+        "node": "commit",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "commit",
+        "pin": "error"
+      },
+      "to": {
+        "node": "why",
+        "pin": "err"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "commit",
+        "pin": "then"
+      },
+      "to": {
+        "node": "pr",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "pr",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "branchName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pr",
+        "pin": "head"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "base"
+      },
+      "to": {
+        "node": "pr",
+        "pin": "base"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "folder"
+      },
+      "to": {
+        "node": "prTitle",
+        "pin": "folder"
+      }
+    },
+    {
+      "from": {
+        "node": "prTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pr",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "message",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pr",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "pr",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "prFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pr",
+        "pin": "error"
+      },
+      "to": {
+        "node": "prWhy",
+        "pin": "err"
+      }
+    },
+    {
+      "from": {
+        "node": "prWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prFailed",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "pr",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pr",
+        "pin": "url"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "pr",
+        "pin": "number"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "number"
+      }
+    },
+    {
+      "from": {
+        "node": "branchName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "branch"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "folder"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "folder"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "warnings"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "warnings"
+      }
+    }
+  ]
+}
