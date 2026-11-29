@@ -76,3 +76,4 @@ What is built. Each document describes a feature as it works now, with what was 
 | [Live.md](Live.md) › *Changed in forge 40d* | A projector skips a batch's later events once its first folded the batch, instead of reading the rest again for each |
 | [Notifications.md](Notifications.md) | Notifications every app sends a person (forge 26e-1): the tenant's `notification` records only their recipient touches, *Notify* with keys that notify once, and `notifications.mine`, `notifications.count` and `notifications.readAll` |
 | [Nexus.md](Nexus.md) | The Nexus library app: native channels, private channels and direct conversations, messages, reactions, unread counts, mention notifications and agent tools (forge 26d-3) |
+| [MailStore.md](MailStore.md) | Mailboxes Axiom keeps itself in JetStream: folders, UIDs, flags, raw messages by hash, a watch across processes (forge 26c-2) |
