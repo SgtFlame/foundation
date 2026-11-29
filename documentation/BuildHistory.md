@@ -1146,6 +1146,16 @@ App panels: a manifest's `panels` place a prefab in another app's host slot (`ma
 
 `tasks.asana` (`features/tasks/tracker/asana`, `asanasim`): `tasks.tracker@1` on Asana's REST API with a personal access token, polling `/events` with sync tokens (a 412 is a full resync). The checklist is the task's subtasks, our key `external.gid`, a comment's key a visible last line. Documented in `Tasks.md` › *Built in forge 30j*. Later tracker adapters: ids of events become job ids and subjects, so keep them to letters, digits, `-` and `_`; `providers.Client` drops a failure body, so a type needing it (Asana's 412 sync token) reads it in `Message`.
 
+## Forge 40g: optional requirements
+
+Built 2026-11-29 (`Apps.md` › *Changed in forge 40g*). A manifest's `requires.optionalApps` lets its parts name another app's types and queries without needing that app installed. A trigger that reads an optional app's types (`Version.TriggerNeeds`, or the trigger's `needs`) runs only while that app is installed, and the jobs runner reconciles it when the optional app is installed or removed.
+
+Later work must follow this rule: an app that only enriches itself from another app (the CRM logging Nexus messages, Tasks taking action items from Mail) names it in `optionalApps`, not `apps`, and keeps whatever reads it in triggers.
+
+Forge 40h's walk fixed two browser bugs in `@foundation/common`:
+- `mui.chart`'s funnel drew nothing. Its slices kept their value in `y`, which Recharts spreads over each trapezoid's geometry; the value is now `v`.
+- The renderer's icon map lacked `call`, `chat` and `groups`.
+
 ## Part 30o (Linear)
 
 `tasks.linear` (`features/tasks/tracker/linear`, `linearsim`): `tasks.tracker@1` on Linear's GraphQL API with a personal API key. Linear lets a client choose an issue's or comment's id, so a create's key becomes a UUID and a retry finds it; a version is `updatedAt`; changes are polled by `updatedAt` and `createdAt` cursors. Documented in `Tasks.md` › *Built in forge 30o (Linear)*. Jira (30o's other half) follows the same shape. A GraphQL simulator dispatches on `operationName` and does not parse the query, so only a real recording checks the query text.
