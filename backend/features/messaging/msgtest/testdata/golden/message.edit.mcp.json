@@ -149,6 +149,40 @@
       "edited": {
         "type": "string",
         "description": "When it was last edited, RFC 3339"
+      },
+      "actions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "description": "A button on a message",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Our id for the button, given back in actionChosen"
+            },
+            "label": {
+              "type": "string",
+              "description": "Its label"
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "primary",
+                "danger"
+              ],
+              "description": "How it stands out; plain when left out"
+            }
+          },
+          "required": [
+            "id",
+            "label"
+          ]
+        },
+        "description": "Its buttons"
+      },
+      "botMentioned": {
+        "type": "boolean",
+        "description": "Whether it mentions the connection's own account (the bot), by the service's own flag"
       }
     },
     "required": [

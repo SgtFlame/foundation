@@ -1,0 +1,50 @@
+{
+  "name": "chat_messaging_bot_install",
+  "title": "Install the bot",
+  "description": "How an administrator of the service installs the connection's bot: a link to open (Slack, Discord), a package to upload (a Teams app package, base64 encoded), or none when the connection is already the install, with instructions in plain words.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {}
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "kind": {
+        "type": "string",
+        "enum": [
+          "link",
+          "package",
+          "none"
+        ],
+        "description": "link to open, package to upload, or none"
+      },
+      "url": {
+        "type": "string",
+        "description": "The link to open"
+      },
+      "fileName": {
+        "type": "string",
+        "description": "The package's file name"
+      },
+      "data": {
+        "type": "string",
+        "description": "The package's content, base64 encoded"
+      },
+      "instructions": {
+        "type": "string",
+        "description": "What the administrator does, in plain words"
+      }
+    },
+    "required": [
+      "kind",
+      "instructions"
+    ]
+  },
+  "annotations": {
+    "title": "Install the bot",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}

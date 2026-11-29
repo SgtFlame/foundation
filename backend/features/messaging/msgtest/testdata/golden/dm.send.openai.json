@@ -1,0 +1,29 @@
+{
+  "type": "function",
+  "function": {
+    "name": "chat_messaging_dm_send",
+    "description": "Sends a direct message to one member as the connection's account, under our key (a key already used sends nothing and gives that message).",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "member": {
+          "type": "string",
+          "description": "The member's id"
+        },
+        "key": {
+          "type": "string",
+          "description": "Our id for the message, the idempotency key"
+        },
+        "text": {
+          "type": "string",
+          "description": "The text as Markdown"
+        }
+      },
+      "required": [
+        "member",
+        "key",
+        "text"
+      ]
+    }
+  }
+}

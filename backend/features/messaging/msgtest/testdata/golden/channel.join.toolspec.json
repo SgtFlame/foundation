@@ -1,0 +1,19 @@
+{
+  "name": "chat.messaging.channel.join",
+  "title": "Join a channel",
+  "description": "Has the connection's bot join a public channel. A private channel refuses it as invalid: someone there invites the bot. Joining one it is in succeeds.",
+  "input": {
+    "type": "object",
+    "properties": {
+      "channel": {
+        "type": "string",
+        "description": "The channel's id"
+      }
+    },
+    "required": [
+      "channel"
+    ]
+  },
+  "effect": "write",
+  "source": "connector"
+}

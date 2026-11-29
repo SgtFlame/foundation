@@ -1,0 +1,11 @@
+{
+  "type": "function",
+  "function": {
+    "name": "chat_messaging_bot_install",
+    "description": "How an administrator of the service installs the connection's bot: a link to open (Slack, Discord), a package to upload (a Teams app package, base64 encoded), or none when the connection is already the install, with instructions in plain words.",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  }
+}
