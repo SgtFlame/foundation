@@ -559,3 +559,7 @@ Forge's starter library builds on them: *Stat tile* (`statTile`, a live aggregat
 ## Changed in forge 26j-3e
 - *Open link* (`ui.openLink`) also takes an `https://` link, which the browser opens in a new tab (`window.open` with `noopener`), so a page can send a person to an outside install page (Messaging's *Chat bots*). Any other scheme is refused.
 - *Download* (`ui.download`) takes an optional `url` (a `data:` or `https:` URL of the file, saved in place of the text, such as `data:application/zip;base64,…` for a Teams app package) and `fileName` as inputs. The browser saves a download without a URL from its text (a `Blob`); before, it read only the URL, so the text was never saved.
+
+
+## Changed in forge 30e
+- `mui.textField` takes `mentions` (`[{value, label}]`): typing an `@` after whitespace opens a menu of them, narrowed by what follows, moved with the arrow keys, picked with Enter, Tab or a click (Escape closes it), and the pick puts `@<value> ` in the text. The Tasks app gives it the project's members, whose user ids are what a comment's mention carries. The text logic is `renderers/mui/mentions.ts`, tested by `yarn test`.
