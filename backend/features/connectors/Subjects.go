@@ -192,6 +192,11 @@ type HookRegistration struct {
 	ID        string          `json:"id"`
 	Data      json.RawMessage `json:"data,omitempty"`
 	ExpiresAt time.Time       `json:"expiresAt,omitzero"`
+	// RenewAt is when Reconcile asks for an Update (forge 26i), for a
+	// service whose registrations last too short a time for RenewBefore
+	// (Graph's chat message subscriptions last an hour): zero renews
+	// RenewBefore ahead of ExpiresAt.
+	RenewAt time.Time `json:"renewAt,omitzero"`
 }
 
 // RegisterRequest is a cx.register body.

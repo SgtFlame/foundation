@@ -879,32 +879,9 @@ func Mentions(s string) []string {
 	return out
 }
 
-var emojis = map[string]string{
-	"thumbsup": "👍", "+1": "👍", "thumbsdown": "👎", "-1": "👎", "heart": "❤️", "smile": "😄", "laughing": "😆", "joy": "😂",
-	"tada": "🎉", "eyes": "👀", "rocket": "🚀", "fire": "🔥", "pray": "🙏", "ok_hand": "👌", "raised_hands": "🙌", "clap": "👏",
-	"white_check_mark": "✅", "heavy_check_mark": "✔️", "x": "❌", "thinking_face": "🤔", "wave": "👋", "100": "💯", "star": "⭐",
-}
-
 // EmojiOf is the emoji Discord takes for a name: Unicode for a known
 // name, name:id for a custom one, else as given.
-func EmojiOf(name string) string {
-	name = strings.Trim(name, ":")
-	if e, ok := emojis[name]; ok {
-		return e
-	}
-	return name
-}
+func EmojiOf(name string) string { return messaging.EmojiOf(name) }
 
 // NameOf is the name of a Unicode emoji Discord gave, or the emoji itself.
-func NameOf(emoji string) string {
-	best := ""
-	for n, e := range emojis {
-		if e == emoji && (best == "" || len(n) > len(best) || (len(n) == len(best) && n < best)) {
-			best = n
-		}
-	}
-	if best == "" {
-		return emoji
-	}
-	return best
-}
+func NameOf(emoji string) string { return messaging.NameOf(emoji) }

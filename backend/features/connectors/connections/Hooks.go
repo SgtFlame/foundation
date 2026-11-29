@@ -52,7 +52,7 @@ func sameHook(a, b *HookState) bool {
 	}
 	x, y := *a, *b
 	x.At, y.At = time.Time{}, time.Time{}
-	return x.URL == y.URL && slices.Equal(x.Events, y.Events) && x.Registered == y.Registered && x.Manual == y.Manual && x.Error == y.Error && x.Expires.Equal(y.Expires)
+	return x.URL == y.URL && slices.Equal(x.Events, y.Events) && x.Registered == y.Registered && x.Manual == y.Manual && x.Error == y.Error && x.Expires.Equal(y.Expires) && x.Renew.Equal(y.Renew)
 }
 
 // syncHook makes c's registration what events (the listened callback
@@ -116,7 +116,7 @@ func syncHook(ctx context.Context, d Deps, tenant uint64, c Connection, events [
 	}
 	want.Registered = true
 	if rep.Registration != nil {
-		want.Expires = rep.Registration.ExpiresAt
+		want.Expires, want.Renew = rep.Registration.ExpiresAt, rep.Registration.RenewAt
 	}
 	secret := rep.Secret
 	if secret == "" {
@@ -135,10 +135,19 @@ func done(have, want *HookState) bool {
 	if have == nil || have.URL != want.URL || !slices.Equal(have.Events, want.Events) {
 		return false
 	}
-	if have.Registered && !have.Expires.IsZero() && time.Until(have.Expires) < RenewBefore {
+	if have.Registered && renewDue(have, time.Now()) {
 		return false // renewed by an update, under the same lock
 	}
 	return have.Registered || have.Manual || (want.URL == "" && have.Error == want.Error)
+}
+
+// renewDue reports whether a registration is to be renewed at now: at the
+// time its registrar named, else RenewBefore ahead of its expiry.
+func renewDue(have *HookState, now time.Time) bool {
+	if !have.Renew.IsZero() {
+		return !now.Before(have.Renew)
+	}
+	return !have.Expires.IsZero() && have.Expires.Sub(now) < RenewBefore
 }
 
 func readHook(ctx context.Context, d Deps, tenant uint64, c Connection) hookKept {
