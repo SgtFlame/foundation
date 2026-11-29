@@ -340,6 +340,19 @@ func contributeReads(reg *extensions.Registry, deps func() data.Deps) {
 				q.Reads = append(q.Reads, livenodes.Read{Projector: data.Projector, Key: data.Key(c.Entity, id)},
 					livenodes.Read{Projector: entities.PublishedProjector, Key: entities.TargetType + "." + c.Entity})
 			}
+			// In a records command, read through the decision: it waits for
+			// this process's last commit to the record, and the commit
+			// expects the record as read
+			if h, ok := x.Host.(*livenodes.CommandHost); ok && h.Decision != nil && h.Decision.Read != nil && h.Decision.Target.Area == live.AreaRecords {
+				r, err := data.GetFor(*h.Decision, d, c.Entity, id)
+				if err != nil {
+					return nil, "", err
+				}
+				if r == nil {
+					return cognition.Values{"record": nil, "exists": false}, "", nil
+				}
+				return cognition.Values{"record": plain(r), "exists": true}, "", nil
+			}
 			r, pos, err := data.Get(x.ServiceArgs, d, c.Entity, id)
 			if err != nil {
 				return nil, "", err

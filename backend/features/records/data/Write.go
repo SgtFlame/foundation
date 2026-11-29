@@ -85,6 +85,36 @@ func Write(d live.Decision, deps Deps, typ, id string, args json.RawMessage) ([]
 	return events, id, nil
 }
 
+// GetFor reads one record as Get does, but inside a command's decision
+// through d.Read when it has one, so the command's commit expects the
+// record unchanged since and is decided again on a conflict (forge 28m-2:
+// two quick votes by one person both saw no vote and both created it).
+func GetFor(d live.Decision, deps Deps, entity, id string) (Record, error) {
+	if d.Read == nil {
+		r, _, err := Get(d.ServiceArgs, deps, entity, id)
+		return r, err
+	}
+	e, problems := Entity(d.ServiceArgs, deps.Projections, entity)
+	if problems != nil {
+		return nil, log.Code("entity_not_found").Errorf("%s", problems[0].Message)
+	}
+	if !live.ValidToken(id) {
+		return nil, nil
+	}
+	v, err := d.Read(Projector, live.Target{Area: live.AreaRecords, Type: entity, ID: id})
+	if err != nil || len(v) == 0 || string(v) == "null" {
+		return nil, err
+	}
+	var r Record
+	if err := json.Unmarshal(v, &r); err != nil {
+		return nil, log.Wrap(err)
+	}
+	if !records.Allows(first(e.RuleFor(d.Context(), d.Principal, "read")), r, d.Principal) {
+		return nil, nil
+	}
+	return r, nil
+}
+
 // Get reads one record once, as records.get gives it: nil when there is
 // none or the entity type's read rule hides it from the principal. pos is
 // the record's position.
