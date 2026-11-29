@@ -1,6 +1,6 @@
 {
   "name": "Channel member",
-  "description": "One person's membership of a channel (forge 26d-3): their role there and how many of its messages they have read, which with the channel's count in the unread projection gives their unread count. Its id is <channel>-<user>",
+  "description": "One membership of a channel (forge 26d-3): a person's, or an agent's (forge 28m), with their role there and how many of its messages they have read, which with the channel's count in the unread projection gives their unread count. Its id is <channel>-<user>, or <channel>-<agent> for an agent",
   "owner": "app:nexus",
   "titleField": "user",
   "fields": [
@@ -21,7 +21,19 @@
       "relation": {
         "entity": "user"
       },
-      "required": true
+      "description": "The person, for a person's membership; empty for an agent's"
+    },
+    {
+      "id": "agent",
+      "name": "Agent",
+      "type": "text",
+      "description": "The agent's id (its nexusAgent record's), for an agent's membership (forge 28m); empty for a person's"
+    },
+    {
+      "id": "name",
+      "name": "Agent name",
+      "type": "text",
+      "description": "The agent's name, copied when it was added, for mentions and member lists"
     },
     {
       "id": "role",
@@ -82,10 +94,17 @@
         "user",
         "createdAt"
       ]
+    },
+    {
+      "id": "by_agent",
+      "fields": [
+        "agent",
+        "createdAt"
+      ]
     }
   ],
   "access": {
-    "update": "principal.kind != 'user' || string(record.user) == principal.user",
-    "delete": "principal.kind != 'user' || string(record.user) == principal.user"
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.user ?? '') == principal.user || (string(record.agent ?? '') != '' && (string(record._createdBy ?? '') == principal.user || string(record.owner ?? '') == principal.user))))",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.user ?? '') == principal.user || (string(record.agent ?? '') != '' && (string(record._createdBy ?? '') == principal.user || string(record.owner ?? '') == principal.user))))"
   }
 }

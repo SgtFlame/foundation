@@ -642,3 +642,7 @@ Tests: `records/nodes` `TestDefineEntityTypesAtRuntime` (a server action makes a
 ## Built in forge 40d: *Move record*
 Forge's part 40d (the CRM's `deal.moveStage`) added ***Move record*** (`records.move`, `records/nodes/nodes.go`, `command` graphs only), a write node beside *Create record* and *Update record*. Config `{entity, field}` names the rank field. The inputs are `id`, `after`, `before` (neighbours' ids; both empty puts the record at a fresh first rank, so a graph wanting the end of a column passes the last record as `after`), `set` (other values changed with the move) and `expect`. It decides through `data.Write` exactly as `record.move` does, so its event commits with the command's other writes, such as a logged activity, or not at all. The Tasks library app (forge 30c) adds the same node, byte for byte, so either branch may merge first. Test: `records/nodes` `TestMoveNodeMovesWithTheCommand`.
 
+
+## Changed in forge 28m-2: *Get record* in a command reads through the decision
+
+In a command graph of the `rec` area, *Get record* now reads with the decision's `Read` (`data.GetFor`), as the record write nodes do: it waits for this process's last commit to that record, and the commit expects the record as read, so a change in between decides the command again. Before, two quick commands by one person (two votes, two reactions) could both see no record and the second create was refused with *there is already a record*.

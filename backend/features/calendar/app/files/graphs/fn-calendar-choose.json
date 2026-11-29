@@ -1,7 +1,7 @@
 {
   "id": "fn-calendar-choose",
   "name": "Choose a held time",
-  "description": "Settles a proposal: the chosen slot's tentative event becomes a confirmed one and the hold's other events are deleted, then the Hold is marked chosen. A Hold already settled is left as it is, and a retry finishes what an interrupted one began. Args {hold, slot: the chosen event's id (as hold gave it)}.",
+  "description": "Settles a proposal: the chosen slot's tentative event becomes a confirmed one and the hold's other events are deleted, then the Hold is marked chosen. The chosen event keeps the Hold's subject in ledBy (forge 28m). A Hold already settled is left as it is, and a retry finishes what an interrupted one began. Args {hold, slot: the chosen event's id (as hold gave it)}.",
   "kind": "function",
   "version": 1,
   "owner": "app:calendar",
@@ -75,12 +75,13 @@
     {
       "id": "confirmArgs",
       "type": "data.expression",
+      "title": "Confirmed, keeping what the proposal was for",
       "position": {
-        "x": 0,
+        "x": 680,
         "y": 200
       },
       "config": {
-        "expr": "{entity: \"calEvent\", set: {status: \"confirmed\", hold: \"\"}}",
+        "expr": "let sub = record?.subject; {entity: \"calEvent\", set: {status: \"confirmed\", hold: \"\", ledBy: type(sub) == \"map\" \u0026\u0026 string(sub.id ?? \"\") != \"\" ? [sub] : nil}}",
         "type": "json"
       }
     },
@@ -100,7 +101,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 200
+        "y": 400
       },
       "config": {
         "expr": "map(filter(record.slots ?? [], #.event != slot), #.event)",
@@ -120,7 +121,7 @@
       "type": "data.expression",
       "position": {
         "x": 0,
-        "y": 400
+        "y": 200
       },
       "config": {
         "expr": "{entity: \"calEvent\"}",
@@ -143,7 +144,7 @@
       "type": "data.expression",
       "position": {
         "x": 0,
-        "y": 600
+        "y": 400
       },
       "config": {
         "expr": "{entity: \"calHold\", set: {status: \"chosen\"}}",
@@ -361,6 +362,16 @@
       "to": {
         "node": "confirm",
         "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "confirmArgs",
+        "pin": "record"
       }
     },
     {

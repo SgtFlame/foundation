@@ -1,0 +1,773 @@
+{
+  "id": "nexus-slotsSettle",
+  "name": "Settle a slot card",
+  "description": "Settles the slot a message's card chose (forge 28m), as the app's job (id settle-\u003cmessage\u003e): calls the card's choose tool with its args and the slot's event as its card's agent, confined to the channel, marks the card chosen, and has the agent say so in the thread (reply id chosen-\u003cmessage\u003e, so a retry posts once). A card already chosen is left alone.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "message",
+            "type": "string",
+            "description": "The message carrying the card"
+          },
+          {
+            "id": "slot",
+            "type": "string",
+            "description": "The chosen slot's start"
+          }
+        ]
+      }
+    },
+    {
+      "id": "msg",
+      "type": "records.get",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let card = record?.card;\nlet picked = filter(card?.slots ?? [], string(#.start) == slot);\nlet s = len(picked) \u003e 0 ? picked[0] : nil;\nlet zone = string(card?.zone ?? \"\") != \"\" ? card.zone : \"UTC\";\nlet cid = string(record?.channel ?? \"\");\nlet root = string(record?.parent ?? \"\") != \"\" ? record.parent : message;\n{ok: card != nil \u0026\u0026 card.kind == \"slots\" \u0026\u0026 (card.chosen ?? \"\") == \"\" \u0026\u0026 s != nil \u0026\u0026 string(card.agent ?? \"\") != \"\" \u0026\u0026 string(card?.choose?.tool ?? \"\") != \"\",\n agent: string(card?.agent ?? \"\"), reach: {entity: \"nexusChannel\", id: cid},\n tool: string(card?.choose?.tool ?? \"\"),\n args: fromPairs(concat(toPairs(card?.choose?.args ?? {}), [[\"slot\", s == nil ? \"\" : string(s.event ?? s.start)]])),\n set: {card: card == nil ? nil : fromPairs(concat(toPairs(card), [[\"chosen\", slot]]))},\n seq: record?._seq,\n post: {channel: cid, parent: root, id: \"chosen-\" + message,\n        text: s == nil ? \"\" : \"Booked: \" + date(s.start).In(timezone(zone)).Format(\"Mon 2 Jan 15:04\") + \" – \" + date(s.end).In(timezone(zone)).Format(\"15:04\") + \" (\" + zone + \")\"}}"
+      }
+    },
+    {
+      "id": "ok?",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.ok"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "pAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.agent"
+      }
+    },
+    {
+      "id": "pReach",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.reach"
+      }
+    },
+    {
+      "id": "pTool",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.tool"
+      }
+    },
+    {
+      "id": "pArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "choose",
+      "type": "flow.callGraph",
+      "title": "Settle it as the agent",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-agentTool",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "tool",
+            "name": "tool",
+            "type": "string",
+            "description": "The tool's name"
+          },
+          {
+            "id": "args",
+            "name": "args",
+            "type": "json",
+            "description": "Its arguments"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "chosen?",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "(error ?? \"\") == \"\""
+      }
+    },
+    {
+      "id": "ifChosen",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "setArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusMessage\", set: plan.set, expect: plan.seq}"
+      }
+    },
+    {
+      "id": "mark",
+      "type": "live.sendCommand",
+      "title": "Mark the card chosen",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "postTool",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"nexus.post\""
+      }
+    },
+    {
+      "id": "postArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.post"
+      }
+    },
+    {
+      "id": "say",
+      "type": "flow.callGraph",
+      "title": "Say so in the thread, as the agent",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-agentTool",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "tool",
+            "name": "tool",
+            "type": "string",
+            "description": "The tool's name"
+          },
+          {
+            "id": "args",
+            "name": "args",
+            "type": "json",
+            "description": "Its arguments"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "settled",
+      "type": "flow.return",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "settledStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"chosen\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "skippedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"refused: \" + (error ?? \"\")"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "retryable": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "slot"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "slot"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skippedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pAgent",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pReach",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pTool",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "choose",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pTool",
+        "pin": "value"
+      },
+      "to": {
+        "node": "choose",
+        "pin": "tool"
+      }
+    },
+    {
+      "from": {
+        "node": "pArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "choose",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "pAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "choose",
+        "pin": "asAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "pReach",
+        "pin": "value"
+      },
+      "to": {
+        "node": "choose",
+        "pin": "reach"
+      }
+    },
+    {
+      "from": {
+        "node": "choose",
+        "pin": "error"
+      },
+      "to": {
+        "node": "chosen?",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "choose",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifChosen",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "chosen?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifChosen",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifChosen",
+        "pin": "false"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "choose",
+        "pin": "error"
+      },
+      "to": {
+        "node": "refusedStatus",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "choose",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifChosen",
+        "pin": "true"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "setArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "mark",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mark",
+        "pin": "message"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "mark",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "say",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postTool",
+        "pin": "value"
+      },
+      "to": {
+        "node": "say",
+        "pin": "tool"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "postArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "say",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "pAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "say",
+        "pin": "asAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "pReach",
+        "pin": "value"
+      },
+      "to": {
+        "node": "say",
+        "pin": "reach"
+      }
+    },
+    {
+      "from": {
+        "node": "say",
+        "pin": "then"
+      },
+      "to": {
+        "node": "settled",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "say",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "settled",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "settledStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "settled",
+        "pin": "status"
+      }
+    }
+  ]
+}

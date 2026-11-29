@@ -48,6 +48,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
+	toolsnodes "github.com/SgtFlame/foundation/backend/features/tools/nodes"
 	"github.com/SgtFlame/foundation/backend/features/ui"
 	uicomponents "github.com/SgtFlame/foundation/backend/features/ui/components"
 	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
@@ -73,6 +74,9 @@ type stack struct {
 	dispatcher *connectors.Dispatcher
 	connDeps   func() connections.Deps
 	install    installs.Deps
+	// The model agents in channels talk to (forge 28m)
+	model *scriptedChat
+	pol   *authz.Policy
 }
 
 const (
@@ -122,6 +126,12 @@ func newStack(t *testing.T) *stack {
 	branches.Contribute(reg, func() branches.Deps { return branchDeps })
 	jobs.Contribute(reg, func() jobs.Deps { return jobDeps })
 	jobsnodes.Contribute(reg, func() jobsnodes.Deps { return jobNodes })
+	// Agents in channels (forge 28m): the app's tools, the tool nodes over a
+	// scripted model, and agent principals from records
+	chat := &scriptedChat{}
+	installs.ContributeTools(reg, func() installs.Deps { return installDep })
+	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Calls: noCalls{}, Chat: chat, Registry: reg} })
+	authz.ContributeAgents(reg)
 	// Connectors, for bridges (forge 26f-2): chat.messaging@1, the
 	// Messaging test server, connections and their event sources
 	connectors.Contribute(reg, func() connectors.Deps { return cxDeps })
@@ -163,6 +173,8 @@ func newStack(t *testing.T) *stack {
 	}
 	authz.Install(pol)
 	t.Cleanup(func() { authz.Install(nil) })
+	authz.SetAgents(data.Agents{Deps: func() data.Deps { return dataDeps }})
+	t.Cleanup(func() { authz.SetAgents(nil) })
 
 	srv := natsd.StartTest(t)
 	p := project.New(srv.JS(), reg)
@@ -230,7 +242,7 @@ func newStack(t *testing.T) *stack {
 		t.Fatal(err)
 	}
 	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps,
-		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep}
+		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol}
 }
 
 func until(t *testing.T, what string, ok func() bool) {

@@ -7,9 +7,18 @@
     "nexusChannel",
     "nexusMember",
     "nexusMessage",
-    "nexusReaction"
+    "nexusReaction",
+    "nexusAgent",
+    "nexusVote"
   ],
   "commands": [
+    {
+      "type": "channel.addAgent",
+      "graph": "cmd-nexus-channel-addAgent",
+      "action": "entity:nexusChannel.read",
+      "title": "Add an agent to a channel",
+      "description": "Adds an agent (args.agent, its nexusAgent record's id) to the target channel as a member (forge 28m): only the agent's creator adds it, and only to a channel they are a member of or own; never to a direct conversation or an archived channel. The app then gives the agent the Channel agent role there. Adding it again changes nothing."
+    },
     {
       "type": "channel.addMember",
       "graph": "cmd-nexus-channel-addMember",
@@ -78,7 +87,7 @@
       "graph": "cmd-nexus-message-post",
       "action": "entity:nexusMessage.create",
       "title": "Post a message",
-      "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). Only a member of the channel posts, and not in an archived one."
+      "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m), and a run confined to some subjects posts only in a channel among them."
     },
     {
       "type": "reaction.toggle",
@@ -86,6 +95,13 @@
       "action": "entity:nexusMessage.read",
       "title": "React to a message",
       "description": "Adds the emoji (args.emoji, the character) to the caller's reactions to the target message, or takes it away when they already reacted with it."
+    },
+    {
+      "type": "message.vote",
+      "graph": "cmd-nexus-message-vote",
+      "action": "entity:nexusMessage.read",
+      "title": "Vote for a proposed time",
+      "description": "Votes for one of the slots the target message's card proposes (args.slot, the slot's start), replacing the caller's earlier vote (forge 28m). Only someone the card asks votes, and not once a slot is chosen. The app then settles the slot when everyone asked agrees, or when the person who asked picks one."
     }
   ],
   "queries": [
@@ -127,7 +143,9 @@
         "entity:nexusChannel.*",
         "entity:nexusMember.*",
         "entity:nexusMessage.*",
-        "entity:nexusReaction.*"
+        "entity:nexusReaction.*",
+        "entity:nexusAgent.*",
+        "entity:nexusVote.*"
       ]
     },
     {
@@ -148,13 +166,22 @@
         "entity:nexusReaction.read",
         "entity:nexusReaction.create",
         "entity:nexusReaction.update",
-        "entity:nexusReaction.delete"
+        "entity:nexusReaction.delete",
+        "entity:nexusAgent.read",
+        "entity:nexusAgent.create",
+        "entity:nexusAgent.update",
+        "entity:nexusAgent.delete",
+        "entity:nexusVote.read",
+        "entity:nexusVote.create",
+        "entity:nexusVote.update",
+        "entity:nexusVote.delete"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
         "nexusMember": "!(record.private ?? false) || principal.hasRole('member', record.channel) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user",
         "nexusMessage": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
-        "nexusReaction": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
+        "nexusReaction": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusVote": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -165,13 +192,34 @@
         "entity:nexusChannel.read",
         "entity:nexusMember.read",
         "entity:nexusMessage.read",
-        "entity:nexusReaction.read"
+        "entity:nexusReaction.read",
+        "entity:nexusVote.read"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
         "nexusMember": "principal.hasRole('member', record.channel)",
         "nexusMessage": "principal.hasRole('member', record.channel)",
-        "nexusReaction": "principal.hasRole('member', record.channel)"
+        "nexusReaction": "principal.hasRole('member', record.channel)",
+        "nexusVote": "principal.hasRole('member', record.channel)"
+      }
+    },
+    {
+      "id": "channelAgent",
+      "title": "Channel agent",
+      "description": "Granted on one channel by the app to each agent added to it (forge 28m): the agent sees that channel, its members and messages, and posts there; nothing else of the Nexus",
+      "agentWarning": "The agent will read every message of this channel and may post in it",
+      "actions": [
+        "entity:nexusChannel.read",
+        "entity:nexusMember.read",
+        "entity:nexusMessage.read",
+        "entity:nexusMessage.create",
+        "entity:nexusVote.read"
+      ],
+      "rowRules": {
+        "nexusChannel": "principal.hasRole('channelAgent', record._id)",
+        "nexusMember": "principal.hasRole('channelAgent', record.channel)",
+        "nexusMessage": "principal.hasRole('channelAgent', record.channel)",
+        "nexusVote": "principal.hasRole('channelAgent', record.channel)"
       }
     }
   ],
@@ -211,6 +259,18 @@
       "title": "A bridged message was deleted",
       "description": "Takes a deletion made on an outside chat service a channel is bridged to (forge 26f-2): enqueues nexus-bridgePull, which deletes the message here.",
       "graph": "nexus-onBridgedDeleted"
+    },
+    {
+      "id": "onMention",
+      "title": "An agent was mentioned",
+      "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent, which runs the agent as itself, confined to the channel, and posts its answer in the thread. Messages agents write run no agent.",
+      "graph": "nexus-onMention"
+    },
+    {
+      "id": "onVote",
+      "title": "Someone voted for a time",
+      "description": "Counts the votes on a message's slot card, as the app (forge 28m): keeps the card's votes, and once everyone the card asks has voted for one slot, or the person who asked has, enqueues nexus-slotsSettle, once per message, which settles it through the card's tool as its agent and says so in the thread.",
+      "graph": "nexus-onVote"
     }
   ],
   "tools": [
@@ -233,7 +293,7 @@
       "graph": "fn-nexus-post",
       "title": "Post a message",
       "effect": "write",
-      "description": "Posts a message to a channel as the caller (nexus.message.post): Markdown text, optionally a reply in the thread of parent, mentioning the user ids in mentions. Gives the new message's id, or why it was refused (not a member, archived)."
+      "description": "Posts a message to a channel as the caller (nexus.message.post): Markdown text, optionally a reply in the thread of parent, mentioning the ids in mentions, with an id when posting again must post once. Gives the new message's id, or why it was refused (not a member, archived, outside an agent's reach)."
     },
     {
       "name": "react",
@@ -241,6 +301,13 @@
       "title": "React to a message",
       "effect": "write",
       "description": "Toggles an emoji reaction (the character, such as 👍) on a message as the caller (nexus.reaction.toggle): added, or taken away when they had it."
+    },
+    {
+      "name": "agentOptions",
+      "graph": "fn-nexus-agentOptions",
+      "title": "Channel agent options",
+      "effect": "read",
+      "description": "What a channel agent can be, for making one: its entity type (nexusAgent) and fields, the tools and levels it may have, how a mention starts it, how it is added to a channel (nexus.channel.addAgent) and what access that gives it."
     }
   ],
   "ephemeral": [

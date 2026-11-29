@@ -1,0 +1,72 @@
+{
+  "id": "fn-nexus-agentOptions",
+  "name": "Channel agent options",
+  "description": "What a channel agent can be (forge 28m), for making one from the chat: its entity type (nexusAgent) and fields, the tools it may be given (any server tool by name; its reply is posted for it), its levels, how it starts (mentioned in a channel it is a member of), how it is added (nexus.channel.addAgent by its creator, to a channel they are a member of) and what access that gives it (the Channel agent role on that channel alone).",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "options",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{agentEntity: \"nexusAgent\",\n fields: [{id: \"name\", what: \"What people call it, as in @scheduler (required)\"},\n          {id: \"description\", what: \"What it is for\"},\n          {id: \"instructions\", what: \"What it does when mentioned, in plain language (Markdown)\"},\n          {id: \"tools\", what: \"The tools it is offered, by name, such as calendar.findFreeTime; it can call no other\"},\n          {id: \"level\", what: \"fast, standard or deep\"},\n          {id: \"graph\", what: \"Its own blueprint in place of nexus-agentReply, with the same inputs and outputs; usually empty\"},\n          {id: \"enabled\", what: \"A disabled agent answers no mention\"}],\n levels: [\"fast\", \"standard\", \"deep\"],\n trigger: {event: \"mentioned\", how: \"A message in a channel the agent is a member of that mentions its id (in mentions) runs it once, as itself, confined to that channel; it answers in the message's thread. Messages agents write never run agents.\"},\n adding: {command: \"nexus.channel.addAgent\", args: \"{agent}\", target: \"the channel's id\", who: \"the agent's creator, a member or the owner of the channel\"},\n access: {role: \"channelAgent\", gives: \"read the channel, its members and messages, and post there; nothing else of the Nexus. Give it the roles its tools need in their own apps (such as Calendar) separately.\"},\n make: \"record.create on nexusAgent with values {name, instructions, tools, level}\"}"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "options",
+            "name": "options",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "options",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "options"
+      }
+    }
+  ]
+}

@@ -170,3 +170,24 @@ Two outside calendar types, Go connector types beside the Calendar test server, 
   - `Receive` checks every notification's `clientState` and raises `eventChanged {id, calendar, event, etag}` for each, and also `eventRemoved` for a delete (the app's `onOutsideChanged` trigger listens to `eventChanged`). The event id is a hash of the subscription, the change, the event and its etag, so a notification Graph sends again is one event.
 - **Wired** from `wiring/calendar.go`.
 - **Tested**: `go test ./features/calendar/providers/microsoft` runs the contract suite against `microsoft/graphtest`, an in-memory Graph written from Graph's reference (transactionId, `If-Match` with 412, series expanded from their patterns with occurrences written or deleted in place, `/instances`, calendar views and their deltas with pages, `@removed` and 410, the answers, `getSchedule`, subscriptions validated before they are made). The suite's invitation step needs an outside organizer, so `TestRespondAndFreeBusy` covers answering with one. The package also covers rules both ways, folding (a moved and a cancelled occurrence, then the series deleted), the calendars' mapping, cursor checks, a cassette of Graph's error answers written from its reference, and push (subscriptions per calendar, notifications, a wrong `clientState`, renewal asked twice, a dropped subscription, a refused validation). A real tenant's recording waits for Dec 15.
+
+## Changed in forge 28m: what led to a meeting, and its notes
+
+Part 28m-1 (forge plan `028m-SchedulerNexus.md`) gives a meeting's tab what it gathers. The `calendar` library app keeps it on the event, so the tab reads nothing of another app:
+
+- **`calEvent.ledBy`** (json, `[{entity, id, title}]`): the conversations that led to the meeting. `calendar.choose` copies the Hold's `subject` into the chosen event's `ledBy` (it clears `hold`, so this is where the link lives on). `calendar.answerInvitation` takes an optional `from` (`{entity, id, title?}`, the thread the invitation came in) and adds it once, after the answer; the answer stands if that write fails. A channel message's entry carries its `channel` too, so a link can open the channel at the message.
+- **`calEvent.notes`** (markdown): the meeting's notes, edited together by everyone who can open the event (`doc.markdown`), never sent to an outside calendar. A Docs page needs a Volume every attendee may use, so the notes stay on the event for now.
+- `calHold.subject` may carry a `title`.
+- *Calendar writer*, *Calendar reader* and *Free/busy* also read working hours (`calAvailability`, whose own read rule is `true`). Since record nodes check `record.read` on the type, an agent holding only *Calendar writer* on one calendar was refused them in `calendar.proposeMeeting`.
+- An editor kind's subject detail that names a list or an object (`{record.attendees}`) now reaches the chat as JSON, not Go's `%v` (`apps/installs` `fill`).
+- **Tested** in Forge: `starter/calendar` `TestHolds` (the chosen event's `ledBy`), `starter/mail` `TestInvitationsReceived` (the thread an accepted invitation came in), and `TestMeetingTab`; Foundation's `apps/installs` `TestFillJSON`.
+
+## Built in forge 28m-2: the scheduler agent
+
+Part 28m-2 (forge plan `028m-SchedulerNexus.md`) is a Nexus agent that schedules meetings in a channel. The library app ships its graph; a person makes the agent:
+
+- **`calendar-scheduler`** (kind `agent`, owner `app:calendar`) has `nexus-agentReply`'s inputs and outputs, so a *Nexus agent* whose `graph` names it runs it in place of the standard reply. It asks the model (*Ask model* with a JSON schema, the request in its prompt as untrusted data) only for `durationMinutes`, `from`, `to`, `purpose` and `zone`. **Who** it is for never comes from the model: the asker plus the people the message mentions who are channel members. Someone mentioned who is not a member gets a refusal (*I schedule only people in this channel*), and nothing is held.
+- It calls `calendar.proposeMeeting` (three slots, the Hold's `subject` the thread's first message with its channel, so the booked event's `ledBy` opens the thread) and posts its answer with `nexus.post`, with a `slots` card (Nexus.md › *Changed in forge 28m-2*) whose `choose` is `calendar.choose {hold}`. When the asker votes, or everyone agrees, Nexus calls `calendar.choose` as the agent and the other held times go.
+- **Grants.** The agent books on a calendar it may write and reads the others' free/busy, by grants to the agent (*Calendar writer* on its maker's calendar, *Free/busy* on the others'; the Share dialog). It holds on the first calendar among the people's that it may write.
+- **Tested** in Forge's `starter/calendar` `TestScheduler`; `calendar/app` `TestDocument` counts agent graphs as used.
+

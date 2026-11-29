@@ -268,6 +268,14 @@ func fill(template string, data map[string]any) string {
 			return ""
 		}
 		filled = true
+		switch v.(type) {
+		case map[string]any, []any:
+			// A list or an object (a meeting's attendees, forge 28m) as JSON,
+			// which a model reads better than Go's %v
+			if raw, err := json.Marshal(v); err == nil {
+				return string(raw)
+			}
+		}
 		return fmt.Sprint(v)
 	})
 	if found && !filled {

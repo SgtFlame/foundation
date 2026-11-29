@@ -57,7 +57,7 @@
       "id": "subject",
       "name": "Subject",
       "type": "json",
-      "description": "What it is about: {entity, id} (a mail thread, a conversation)"
+      "description": "What it is about: {entity, id, title?} (a mail thread, a channel message); the chosen event keeps it in ledBy"
     }
   ],
   "access": {

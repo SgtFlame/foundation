@@ -1,0 +1,1 @@
+| [Calendar.md](Calendar.md) › *Built in forge 28m-2* | The scheduler agent: `calendar-scheduler`, a Nexus agent graph that proposes times for the asker and the channel members mentioned, refuses people outside the channel, and books the time they vote for |

@@ -1,7 +1,7 @@
 {
   "id": "fn-nexus-post",
   "name": "Post a message",
-  "description": "Posts a message to a channel as the caller (nexus.message.post): Markdown text, optionally a reply in the thread of parent, mentioning the user ids in mentions. Gives the new message's id, or why it was refused (not a member, archived).",
+  "description": "Posts a message to a channel as the caller (nexus.message.post): Markdown text, optionally a reply in the thread of parent, mentioning the user ids in mentions. An id given makes posting it again change nothing. Gives the new message's id, or why it was refused (not a member, archived).",
   "kind": "function",
   "version": 1,
   "owner": "app:nexus",
@@ -44,6 +44,18 @@
             "type": "json",
             "optional": true,
             "description": "User ids it mentions"
+          },
+          {
+            "id": "id",
+            "type": "string",
+            "optional": true,
+            "description": "The new message's id, when the caller makes it so that posting again posts once (forge 28m: an agent's reply); a new one when left out"
+          },
+          {
+            "id": "card",
+            "type": "json",
+            "optional": true,
+            "description": "A card for people to act on, from an agent or app (forge 28m), such as proposed times: {kind: slots, hold, zone, slots, people, asker, agent, choose}"
           }
         ]
       }
@@ -57,10 +69,22 @@
       }
     },
     {
+      "id": "pick",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "(id ?? \"\") != \"\" ? id : fresh"
+      }
+    },
+    {
       "id": "keep",
       "type": "data.setVariable",
       "position": {
-        "x": 340,
+        "x": 680,
         "y": 0
       },
       "config": {
@@ -89,14 +113,14 @@
       },
       "config": {
         "type": "json",
-        "expr": "{channel: channel ?? \"\", text: text ?? \"\", parent: parent ?? \"\", mentions: mentions ?? []}"
+        "expr": "{channel: channel ?? \"\", text: text ?? \"\", parent: parent ?? \"\", mentions: mentions ?? [], card: card}"
       }
     },
     {
       "id": "send",
       "type": "live.sendCommand",
       "position": {
-        "x": 680,
+        "x": 1020,
         "y": 0
       },
       "config": {
@@ -107,7 +131,7 @@
       "id": "ok",
       "type": "flow.return",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 0
       },
       "config": {
@@ -124,7 +148,7 @@
       "id": "refused",
       "type": "flow.return",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 200
       },
       "config": {
@@ -153,6 +177,26 @@
       "from": {
         "node": "fresh",
         "pin": "id"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "fresh"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
       },
       "to": {
         "node": "keep",
@@ -187,6 +231,16 @@
       "to": {
         "node": "args",
         "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "card"
+      },
+      "to": {
+        "node": "args",
+        "pin": "card"
       }
     },
     {

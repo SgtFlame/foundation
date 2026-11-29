@@ -91,6 +91,27 @@ A channel may be bridged to a channel of an outside chat service through a `chat
 
 For it, an installed app's manifest tool may return citable passages (Foundation `apps/installs`, `Apps.md` › *Changed in forge 26j-1*).
 
+## Changed in forge 28m: agents as channel members
+
+Calendar's scheduler (forge 28m-2) answers in channels, so the app gained agents as members (forge plan `028m-SchedulerNexus.md`; the pieces 26j-2 builds on). An app may run only agents of its own entity types, and a trigger starts only on types its app may read, so the agent type and the mention trigger live here.
+
+- **Agent type.** *Agent* (`nexusAgent`) is an agent principal (`principal` field): `name`, `description`, `instructions` (markdown), `tools` (tool names the agent may call), `level` (`fast`, `standard`, `deep`), `volumes`, `graph` (a graph run in place of `nexus-agentReply`, with its inputs and outputs) and `enabled`. Its creator changes and deletes it; the `user` role may create one. The `agentOptions` tool describes the type for a model.
+- **Membership.** *Member* gained `agent` and `name`; `user` is no longer required. `channel.addAgent {agent}` (target the channel) adds an agent the caller created to a channel the caller belongs to (not a direct conversation, not archived), as membership `<channel>-<agent>`. `onMember` then grants the agent the new **Channel agent** role (`channelAgent`, with an `agentWarning`) on that channel, after checking again that the agent's creator added it and may add members there, and revokes it when the membership is deleted. The role reads the channel, its members and messages and creates messages, by the row rule `principal.hasRole('channelAgent', record._id | record.channel)`, so an agent reads only the channels it was added to.
+- **Mentions.** The `onMention` trigger (`nexus-onMention`) enqueues `nexus-agentRun` once per mentioned agent member (job id `mention-<message>-<agent>`), never for a message an agent wrote. The job reads the message, its thread (up to 50 replies), the channel and its members, and runs `nexus-agentReply` **as the agent**, with its run's `reach` the channel (`{entity: nexusChannel, id}`) and the thread as `facts`. The reply graph builds the prompt from the agent's instructions with Go templates, runs the Agent node with the agent's tools and posts its answer with `nexus.post` in the thread, keyed `reply-<message>-<agent>`, so a retried job posts once. Mention notifications skip agent members.
+- **Posting.** `message.post` takes an agent's message as `agent` and `authorName` with no `author`, and refuses an agent whose run's reach names other channels ("an agent posts only in the channel it was asked in"). `nexus.post` takes an optional `id`.
+- **Access rules.** Rules that allowed every principal but a user (`principal.kind != 'user'`) now name `app` and `service`: an agent creates only its own messages (`record.agent == principal.agent`, no `author`) and edits only those, and never changes channels, reactions or others' memberships. Bridges still edit their copies as the app.
+- **Tests.** `TestAgents`: only the agent's creator adds it; an agent reads only its channels; a mention gets one answer in the thread as the agent, with the thread and instructions in its prompt; other messages and its own run nothing; posting outside its reach, or where it is not a member, is refused; it cannot edit others' messages; it joins a private channel; removing it revokes the role. The fixture now has the tool nodes, a scripted model and `authz.SetAgents`.
+
+## Changed in forge 28m-2: proposed times and votes
+
+Calendar's scheduler (forge plan `028m-SchedulerNexus.md`, part 28m-2) proposes meeting times in a thread and books the one people agree on. Nexus holds the generic part, so any agent may post a vote:
+
+- **Cards.** *Message* gained `card` (json): what an app's agent attaches to its message. Only `app`, `service` and agent principals set it (`message.post` drops a person's, and the `user` create rule refuses one), and the bridge never sends it outward (`nexus-onBridgeOut` posts text and files), so cards stay native. `nexus.post` passes an optional `card`. The one kind so far is `slots`: `{kind: "slots", hold, zone, slots: [{start, end, event?}], people (user ids asked), asker, agent, choose: {tool, args}, votes: {user: start}, chosen}`.
+- **Votes.** *Vote* (`nexusVote`, id `<message>-<user>`: `message`, `channel`, `user`, `slot`, `private`) is one person's vote on a card. `message.vote {slot}` (target the message) refuses a message without a `slots` card, a voter the card does not ask, a time it did not propose and a card already chosen, and replaces the voter's earlier vote. The `user` role reads the votes of channels they read and changes only their own; members and channel agents read them.
+- **Settling.** The `onVote` trigger (`nexus-onVote`) tallies a card's votes into `card.votes` (an expected-sequence update, retried on a conflict) and picks a slot when the person who asked votes, or when everyone asked agrees on one. It then enqueues `nexus-slotsSettle` (job id `settle-<message>`), which calls the card's `choose.tool` **as the card's agent** with its reach the channel (the generic `nexus-agentTool` agent graph), its args plus `slot` (the slot's `event`, else its start); on success it sets `card.chosen` and posts *Booked: …* in the thread as the agent, keyed `chosen-<message>`, so a retried job books and posts once. A refused tool leaves the card open.
+- **Facts.** A mention's `facts` now also carry `text`, `mentions` and `asker` (the message's), for agent graphs such as the scheduler that read the request itself.
+- **Tested** in Forge's `starter/calendar` `TestScheduler` (end to end with Calendar's scheduler) and here by `TestAgents` and `TestDocument`.
+
 ## Tests
 
 `go test ./features/nexus`:
@@ -98,6 +119,7 @@ For it, an installed app's manifest tool may return citable passages (Foundation
 - `TestChannels` covers posting, a live `unread` subscription, joining, retries, unread counts, mark read, editing, deleting, reactions, mentions and archiving.
 - `TestPrivateChannels` covers hiding, adding, a forged membership, leaving and direct conversations.
 - `TestDocument` checks the blueprints-only document.
+- `TestAgents` covers agent members (forge 28m). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).
 
 The fixture is the stack serve wires, with access control and a job runner for the triggers.
 
