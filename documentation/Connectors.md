@@ -652,3 +652,39 @@ What Microsoft Graph's change notifications (`Calendar.md` › *Built in forge 2
   - Authors' pictures (`authorAvatar`): the contract has no field for them yet.
   - Reading a file's content (`url_private` needs the token).
   - Slack's other text marks (`*bold*`, `_italic_`), passed through unchanged.
+
+## Built in forge 26h
+
+`chat.discord` is the Discord bot behind `chat.messaging@1` (forge's part 26h, [026h-Discord.md](../../forge/documentation/plans/026h-Discord.md)), in `features/messaging/discord`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
+
+- **The type**: settings `botToken` (a secret) and `guild` (the server's id). There is no OAuth and no hook: events come over the Gateway, which the leased event source of 07c holds in one process at a time. Calls use REST v10 with `Authorization: Bot <token>`.
+  - `channels.list`: the guild's text and announcement channels; one that `@everyone` may not view is `private`. A bot sees no direct messages here.
+  - `members.list`: the guild's members, under their nicknames (the Server Members intent).
+  - `messages.list` reads a channel oldest first. A thread is the channel Discord makes from its first message, sharing its id, so a reply's `thread` is that message's id and listing a thread reads that channel. Thread notices (types 18 and 21) are left out. The cursor is the shared `messaging.DigestCursor`, read again from `after` its oldest id less one, and expires after a week.
+  - `message.post` sends our key as the message's `nonce` with `enforce_nonce`, so a retry within Discord's few minutes gives back the first message. The Gateway's `MESSAGE_CREATE` returns the nonce as `key`. A key over 25 characters goes as a hash (`discord.Nonce`). A reply whose thread does not exist yet starts it from the first message, named after its text.
+  - Files: `file.upload` asks for an upload URL (`POST /channels/{id}/attachments`) and puts the bytes there. Its file id is the uploaded file name, which the post attaches.
+  - Reactions take emoji names (`thumbsup`) as Unicode and back (`EmojiOf`, `NameOf`); a custom emoji is `name:id`. Text maps `<@id>` to `@id` both ways.
+  - Editing or deleting is done in the thread's channel when the message is a reply (`where`).
+  - Errors: 401 is `auth`, 404 `notFound` (unknown message `10008` on a delete is `deleted: false`), 403 `50001` `auth`, other 4xx `invalid`, 5xx `unavailable`.
+  - Rate limits: every route's bucket is followed from `X-RateLimit-Bucket`, `-Remaining` and `-Reset-After`. An exhausted bucket waits when its reset is within `MaxWait` (2 s); otherwise it is `rateLimited` without sending. A 429 is `rateLimited` with its `retry_after`.
+- **The Gateway** (`Watch`, `gateway.go`):
+  - It sends Identify with the guild, member, message, reaction and message content intents (`discord.Intents`), heartbeats with the last sequence, and treats a missed ACK as a zombie connection to drop.
+  - The cursor stored after each event is `{session, seq, url}`. A dropped connection, or a restarted watch on another process, Resumes from it, so nothing is lost or doubled. Op 7 reconnects. Op 9, or close code 4007 or 4009, identifies afresh; the next `messages.list` finds anything missed. Close code 4004 is a bad token and 4014 a missing intent, both `auth`.
+  - Event mapping: `MESSAGE_CREATE` is `messagePosted`. `MESSAGE_UPDATE` with an edit time is `messageEdited`; an embed or pin update is dropped. `MESSAGE_DELETE` is `messageDeleted`, `MESSAGE_REACTION_ADD|REMOVE` is `reactionChanged`, and `CHANNEL_*` on text channels is `channelChanged`. A thread's message is named by its parent channel, with the thread from `GUILD_CREATE`, `THREAD_CREATE` or asked of REST.
+  - Event ids come from what happened (`p-<id>`, `e-<id>-<edit time in Unix ns>`, `d-<id>`), so an event seen on two sessions publishes once. A reaction or channel event uses `<session>-<seq>`.
+  - **Every event id is one subject token**: the bridge makes job ids from it, and an id holding `.` or `:` never ran its job. That is a pitfall for every type.
+- **The pretend guild** (`messaging/discord/discordsim`) covers REST and the Gateway (`github.com/coder/websocket`) in Discord's shapes:
+  - snowflakes, `{code, message}` errors, nonces, threads, the attachment upload flow, and `Fail` and `Limit` per route;
+  - the Gateway with Hello, Identify and READY, `GUILD_CREATE` with threads, heartbeat ACKs, dispatches with sequences, Resume replaying what was missed, and Invalid Session;
+  - `Drop` and `Invalidate`, and `Stats` (the most connections open at once, Identify and Resume counts);
+  - someone else's `Post` (a reply starts a thread), `Edit`, `Delete` and `React`.
+- **Tests**:
+  - `go test ./features/messaging/discord`: the `chat.messaging` suite over the pretend guild, `CheckType`, errors, rate limits (a 429, and an exhausted bucket refused without sending), private channels and names.
+  - `TestGateway`: events with threads named by their parent. A drop resumes with the edit and reaction made while down. A watch restarted from its cursor gets the delete once. An invalidated session identifies again. One connection at a time, no event twice, every id one token.
+  - `go test ./features/nexus -run TestBridgeDiscord`: the bridge over `chat.discord` served by two adapter instances. The lease keeps one Gateway connection, Dana's message and Lee's thread reply come in once, and Ana's post goes out once with its key as the nonce. An edit made while the Gateway was dropped arrives after the resume, and deletes follow both ways.
+- **Not yet**:
+  - Recording against a real guild, deferred until Dec 15.
+  - Direct messages.
+  - Sharding: one shard, enough until a bot is in 2,500 guilds.
+  - A retry later than Discord's nonce window posts again.
+  - Authors' pictures.
