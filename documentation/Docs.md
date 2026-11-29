@@ -175,3 +175,26 @@ Databases in pages, their rows pages ([forge plan 035c-3](../../forge/documentat
 
 ### Tests
 `go test ./features/docs/app -run 'TestDatabases|TestDocument'`: a database made on a page with its Table view, a Select property, a row with its page, views added, changed and the last one kept, a person without write refused, and the server actions counted as used by the app's document.
+
+## Built in forge 35f-1
+
+The writer modes' common pieces ([forge plan 035f-1](../../forge/documentation/plans/035f-1-WriterModesCommon.md)).
+
+- **Writing projects** (`docsProject {page, volume, scope, name, kind (technical, fantasy, scifi, poetry, general), mode, draft, audience, voice, tense, pointOfView, spelling (us, uk), avoid, prefer, styleNote, examples, glossary [{term, avoid}], reference}`, index `by_page`): a page and its subpages. `docs.project.set` makes one on a page or changes only the fields given (refused unless the sender may change the page, in the trash, or with a `reference` outside the project), `docs.project.remove` stops it, and the live query `docs.project {page}` gives `{access, project, own}`, the nearest project up the page's ancestors. Page roles reach projects as they reach pages (`scope`).
+- `docs.Deps.WritingContext(args, page)` gives the nearest project and its reference pages (the `reference` subpage and its subpages, depth first, each checked with `MayPage`, at most `MaxReferenceBytes`); `Project.Profile()` is the style profile as prompt text, saying not to draft new prose when `draft` is false.
+- The **`docsProject` context provider** (`docs/tools/writing.go`) gathers, for the workbench subject's page (focused, else previous), the profile first and then the reference pages; `conversation.CallHost` now carries `Workbench`, so *Run mode* rounds gather it too.
+- **Tools**: `docs.comment {page, quote, body}` (a write that does not ask, like `docs.suggest`: a comment anchored to a quote, authored by the round's principal, sent as `docs.comment.add`) and `docs.check {page}` (read: readability, repetition and the project's glossary, at most 60 findings with quotes).
+- **Checks** (`features/text/Style.go`, pure): `ReadabilityOf` (sentences, words per sentence, Flesch reading ease, a passive estimate, long-sentence and passive findings), `Repetitions` (repeated words and openings within a window) and `GlossaryCheck` (a term's forms the glossary says to avoid), with the nodes *Readability* (`text.readability`), *Repetition* (`text.repetition`) and *Glossary check* (`text.glossary`).
+- **`writerModeTemplate`**, an editable built-in mode graph: a copy of the ✍️ Writer gathering `workbench`, `docsProject` and `rag`, with `docs.read`, `docs.suggest`, `docs.comment`, `docs.check` and `docs.search`, and instructions to follow the project's profile and reference, draft only when the project allows, and critique as comments. The general Writer (`docsWriter`) now gathers and offers the same.
+- **`chat.mode.copy {mode, label, icon?, purpose?}`** (`conversation/made`): copies any mode the person sees, its graph whole and its focus, into a made mode of theirs, as `chat.mode.create` does with `from`.
+- **Hugo page bundles** (`features/text/hugo`): `hugo.Write(doc, Meta)` gives the folder `YYYYMMDD-slug` with `index.md` (YAML front matter: title, author, date with its offset, description, tags, `draft: true`) and the document's pictures beside it (data URLs as files, other sites' as links, the server's left out with a warning), `Bundle.Zip()` and `Bundle.Changes(root)` (Commit files' changes). *Export page* takes `hugo` (a zip), with `description` and `root` inputs and `changes` and `folder` outputs; the docs app's `publishHugo` tool (`fn-docs-publishHugo`, effect `external`) commits the bundle under `root` to its own branch (`docs/<folder>` unless given) through a git connection and opens a draft pull request: the post stays a draft until the person takes it out by hand.
+- **Writing actions** (common's `aiActions.ts`): *Continue*, *Rewrite in my voice*, *Critique* (as comments), *Tighten* and *Expand*, beside 35b-5's.
+
+### Not built
+- The style profile is fields on `docsProject`, not a separate `docsProfile`, and the writer does not propose changes to it yet.
+- A page in a project does not choose the project's mode on its own; the writing actions use the Writer, which reads the project.
+- The writer modes run at the round's level, not Deep by default; retrieval is not narrowed to the project, and the reference pages are context, not citable segments.
+- No *Copy mode* menu entry or `/mode copy` yet: the `chat.mode.copy` tool only.
+
+### Tests
+`go test ./features/docs/app -run 'TestWritingProject|TestPublishHugo|TestWordImportAndExport'`, `go test ./features/text/... ./features/conversation/made`: a project set, refused and read, its writing context, a template round reading the profile and the reference and commenting through `docs.check`; a page committed to the Git test server as a draft bundle with a draft pull request; the checks over fixed texts; a copied mode.

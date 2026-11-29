@@ -8,6 +8,14 @@ test('an action names the page and quotes the selection', () => {
   assert.match(aiMessage({ action: 'table', text: 'a, b' }, '7'), /^Turn this passage of page 7 into a table/)
 })
 
+test('the writing actions (35f-1) say what they do with the passage', () => {
+  assert.match(aiMessage({ action: 'continue', text: 'The keep fell.' }, '7'), /^Continue page 7 after this passage.*\n\n> The keep fell\.$/s)
+  assert.match(aiMessage({ action: 'voice', text: 'x' }), /in my voice, as the writing project's style profile/)
+  assert.match(aiMessage({ action: 'critique', text: 'x' }, '7'), /as comments on the lines.*without changing the text/)
+  assert.match(aiMessage({ action: 'tighten', text: 'x' }), /fewer words/)
+  assert.match(aiMessage({ action: 'expand', text: 'x' }), /^Expand this passage/)
+})
+
 test('a page is known by its file\'s place', () => {
   assert.equal(pageOfPath(['handbook', 'pages', '120332870357660047']), '120332870357660047')
   assert.equal(pageOfPath(['handbook', 'notes', 'x']), undefined)

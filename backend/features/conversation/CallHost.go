@@ -42,8 +42,12 @@ type CallHost struct {
 	ModeID, ModeLabel string
 	Message           string
 	Window            []Round
-	Level             string // an ai.chat.levels id, resolved
-	ContextWindow     int
+	// Workbench is a workbench snapshot its context providers read
+	// (forge 35f-1: the writing project of the page it is about); empty
+	// for none
+	Workbench     json.RawMessage
+	Level         string // an ai.chat.levels id, resolved
+	ContextWindow int
 	// Settings are the providers' settings by id, laid over their defaults
 	ProviderSettings map[string]json.RawMessage
 	// Extra are tools added to those the mode offers (Run mode's Tools input)
@@ -151,7 +155,7 @@ func (h *CallHost) Gather(named []string) []ContextItem {
 		if v.Enabled != nil && !*v.Enabled {
 			continue
 		}
-		ga := GatherArgs{ServiceArgs: h.Args, Text: h.Message, Window: h.Window, Settings: settings, ContextWindow: h.ContextWindow}
+		ga := GatherArgs{ServiceArgs: h.Args, Text: h.Message, Window: h.Window, Workbench: h.Workbench, Settings: settings, ContextWindow: h.ContextWindow}
 		wg.Go(func() {
 			items, err := p.Gather(ga)
 			if err != nil {

@@ -1,0 +1,616 @@
+{
+  "id": "cmd-docs-project-set",
+  "name": "docs.project.set",
+  "description": "Makes a page a writing project, or changes its project (forge 35f-1): kind, mode, Draft new text, the style profile and the glossary, the reference subpage. Refused unless the sender may change the page, when the page is in the trash, or when reference is not under the page.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "command": "project.set",
+    "title": "Set a page's writing project",
+    "description": "Makes the target project on page, or changes only the fields given: args {page (when made), name?, kind? (technical, fantasy, scifi, poetry or general), mode? (a chat mode id; the kind's when empty), draft? (the writer may draft new text), audience?, voice?, tense?, pointOfView?, spelling? (us or uk), avoid? [words], prefer? [words], styleNote?, examples? [passages], glossary? [{term, avoid?}], reference? (a subpage whose pages every round reads first)}",
+    "args": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "string",
+          "description": "The project's root page (when it is made)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Its name; the page's title when left out"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "technical",
+            "fantasy",
+            "scifi",
+            "poetry",
+            "general"
+          ],
+          "description": "What is written, which picks the writer mode"
+        },
+        "mode": {
+          "type": "string",
+          "description": "A chat mode id the project's pages use in place of its kind's"
+        },
+        "draft": {
+          "type": "boolean",
+          "description": "Whether the writer may draft new text (as suggestions); else it only critiques and edits"
+        },
+        "audience": {
+          "type": "string",
+          "description": "Who reads it"
+        },
+        "voice": {
+          "type": "string",
+          "description": "The voice, e.g. warm and direct"
+        },
+        "tense": {
+          "type": "string",
+          "description": "The tense, e.g. past"
+        },
+        "pointOfView": {
+          "type": "string",
+          "description": "The point of view, e.g. close third person"
+        },
+        "spelling": {
+          "type": "string",
+          "enum": [
+            "us",
+            "uk",
+            ""
+          ],
+          "description": "US or UK spelling; none when empty"
+        },
+        "avoid": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Words and phrases to avoid"
+        },
+        "prefer": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Words and phrases to prefer"
+        },
+        "styleNote": {
+          "type": "string",
+          "description": "Anything else about the style, in plain words"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Passages the person marked as their voice"
+        },
+        "glossary": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Terms as they must be written: [{term, avoid?: [forms]}]"
+        },
+        "reference": {
+          "type": "string",
+          "description": "A subpage of the project whose pages (glossary, characters, places, rules) every round reads first; empty for none"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "docsProject",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "pageId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "state != nil ? string(state.page) : string(args.page ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "page",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "refId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "string(args.reference ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "ref",
+      "type": "records.get",
+      "title": "The reference page",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "volumeId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(page?.volume ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "write",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "\"write\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "may",
+      "type": "docs.mayUseVolume",
+      "title": "May change the page",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "let pid = state != nil ? string(state.page) : string(args.page ?? \"\");\nlet given = fromPairs(filter(toPairs(args ?? {}), #[0] in [\"name\", \"kind\", \"mode\", \"draft\", \"audience\", \"voice\", \"tense\", \"pointOfView\", \"spelling\", \"avoid\", \"prefer\", \"styleNote\", \"examples\", \"glossary\", \"reference\"]));\nlet rid = string(args.reference ?? \"\");\n{problem: pid == \"\" ? \"name the page that is the project\"\n  : page == nil ? \"there is no page \" + pid\n  : page.trashedAt != nil ? \"the page is in the trash\"\n  : !may ? \"you may not change page \" + pid\n  : rid != \"\" \u0026\u0026 (ref == nil || !(pid in map(ref.ancestors ?? [], string(#)))) ? \"the reference page must be a subpage of the project's page\"\n  : len(string(args.name ?? \"\")) \u003e 200 ? \"a project's name is at most 200 characters\" : \"\",\n create: state == nil,\n values: state == nil ? fromPairs(concat(toPairs({page: pid, volume: string(page?.volume ?? \"\"), scope: concat([pid], map(page?.ancestors ?? [], string(#))),\n     name: string(page?.title ?? \"\") == \"\" ? \"Untitled\" : string(page.title), kind: \"general\", draft: false}), toPairs(given))) : given}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "isNew",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.create",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "which",
+      "type": "flow.branch",
+      "title": "Made or changed",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "create",
+      "type": "records.create",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsProject"
+      }
+    },
+    {
+      "id": "update",
+      "type": "records.update",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsProject"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "pageId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "pageId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "page",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "refId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "refId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ref",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "volumeId",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "volumeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "may",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "value"
+      },
+      "to": {
+        "node": "may",
+        "pin": "access"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "may",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "ref",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "ref"
+      }
+    },
+    {
+      "from": {
+        "node": "may",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "may"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isNew",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "which",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isNew",
+        "pin": "value"
+      },
+      "to": {
+        "node": "which",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "which",
+        "pin": "true"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "create",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "which",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "update",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "set"
+      }
+    }
+  ]
+}

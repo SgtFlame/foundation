@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	gitnodes "github.com/SgtFlame/foundation/backend/features/connectors/git/nodes"
 	"github.com/SgtFlame/foundation/backend/features/jobs"
 	jobsnodes "github.com/SgtFlame/foundation/backend/features/jobs/nodes"
 	"github.com/SgtFlame/foundation/backend/features/notifications"
@@ -76,6 +77,7 @@ type stack struct {
 	files  *recordsfiles.Store   // versions' documents (35b-4)
 	collab collabservice.Service // the page rooms, once rooms() made them
 	parse  parseservice.Service  // Word imports (35d-1), when a test sets it
+	git    *gitWorld             // the Git test server, for Hugo publishing (35f-1)
 	n      atomic.Int64
 }
 
@@ -146,6 +148,8 @@ func newStack(t *testing.T) *stack {
 		}
 		return d
 	})
+	s.git = newGitWorld()
+	gitnodes.Contribute(reg, func() gitnodes.Deps { return gitnodes.Deps{Call: s.git.call} })
 	gdb, err := db.Open(db.WithPath(filepath.Join(t.TempDir(), "test.db")))
 	if err != nil {
 		t.Fatal(err)
