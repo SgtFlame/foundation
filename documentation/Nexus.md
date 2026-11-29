@@ -122,6 +122,17 @@ The Messaging app's channel agents (forge plan `026j-2-AgentsInChannels.md`) ans
 - **Tested** by `TestAgentCitesAndProposes` (a scripted `kb.search` over a Volume: sources on the reply, a proposal, a refused approval from outside the channel, approve and dismiss), with the fixture's scripted model now able to call tools.
 - **Not built.** An approved reply is not bridged outward afterwards (the bridge skips the app's own changes).
 
+## Changed in forge 26j-3a: chat identities
+
+A bot obeys only people of the tenant, so an outside chat account is linked to one (forge plan `026j-3-BotsInOutsideChannels.md`, slice 26j-3a):
+- **Identity.** *Chat identity* (`nexusIdentity`, id `<connection>-<outside id>`: `connection`, `outsideId`, `nickname`, `user`, `verifiedBy`, `verifiedAt`) links an outside account to a person. Only the app makes or changes one; its person, or a Nexus administrator, removes it. People see only their own.
+- **Asking.** The `onLinkAsked` trigger takes a `messagePosted` from a person (not a bot) that mentions the connection's bot (`botMentioned`) and says *link me*, and enqueues `nexus-linkAsk` once per message. The job makes a *Link code* (`nexusLinkCode`, its id a *Random token*, one per message, expiring after a day; only the app reads codes) and sends the link in a direct message with `dm.send`, keyed per message. The link is the app's `publicUrl` setting plus `linkPage` (default `/workbench?app=messaging&route=/link/`) plus the token.
+- **Claiming.** `identity.link` (target the token, no args) records the signed-in person's *Link claim* (`nexusLinkClaim`, id the token, `status` `pending`); a token already claimed is refused. The `onLinkClaim` trigger, as the app, checks the code (one the bot sent, unused or already this person's, not expired), makes or moves the identity to the person, uses up the code and sets the claim `linked` with the `nickname`, or `refused` with a `reason`.
+- **Heard only where held.** The app hears a connection's events only once a record of its own holds the connection (a bridged channel today, a bot binding in 26j-3b).
+- **Settings.** The manifest's first settings: `publicUrl` and `linkPage`.
+- **Tested** by `TestChatIdentities`: one direct message per *link me* (none for a message that does not mention the bot), a claimed link linking the account, a second claim refused, a made-up token refused with its reason, identities private to their person and removable by them alone.
+- **Not built.** Prefilling the email the service verified, removing identities when a membership is revoked, and a tenant administrator's view of every identity (the admin role reads them).
+
 ## Tests
 
 `go test ./features/nexus`:
@@ -129,7 +140,7 @@ The Messaging app's channel agents (forge plan `026j-2-AgentsInChannels.md`) ans
 - `TestChannels` covers posting, a live `unread` subscription, joining, retries, unread counts, mark read, editing, deleting, reactions, mentions and archiving.
 - `TestPrivateChannels` covers hiding, adding, a forged membership, leaving and direct conversations.
 - `TestDocument` checks the blueprints-only document.
-- `TestAgents` covers agent members (forge 28m), and `TestAgentCitesAndProposes` citations and proposed replies (forge 26j-2). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).
+- `TestAgents` covers agent members (forge 28m), and `TestAgentCitesAndProposes` citations and proposed replies (forge 26j-2). `TestChatIdentities` covers linking chat accounts (forge 26j-3a). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).
 
 The fixture is the stack serve wires, with access control and a job runner for the triggers.
 

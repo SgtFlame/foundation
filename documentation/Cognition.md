@@ -259,3 +259,6 @@ For Forge's *Call connector* ([Connectors.md › Built in slice 46](Connectors.m
 
 ## Changed in forge 18f
 - ***Split sections*** (`text.sections`, `textnodes.Contribute`, pure, every kind) splits a markdown text into each heading's own part (heading line to the next heading of any level; the text before the first heading a section with an empty path), with its heading path, its own heading and its 1-based lines, cutting a section longer than *Max characters* (config, or the `maxChars` pin) at blank lines into pieces with the same path and leaving out blank ones. Over `text.Parts` (`features/text/Markdown.go`). Forge's Requirements app indexes a board's head with it for the Blackboards search. Tests: `text` `TestParts`, `text/nodes` `TestSplitSections`.
+
+## Changed in forge 26j-3a
+- ***Random token*** (`data.randomToken`): 32 bytes from the system's secure random source as unpadded base64url (43 characters), for one-time links and codes. *New id* is a TSID, ordered and guessable, so never use it for a secret. The Nexus app's link codes use it.
