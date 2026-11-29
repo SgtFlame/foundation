@@ -1067,6 +1067,10 @@ Built 2026-11-28 ([Tasks.md](Tasks.md) › *Built in forge 30h*). Two-way sync o
 
 Built 2026-11-28 ([MarkdownEditor.md](MarkdownEditor.md) › *Built in forge 35c-2*). Block mode for the rich-text editor: the `blocks` mode and the `doc.blocks` component over the one document schema, toggles, callouts, columns and page link, file and embed cards (`blockNodes.ts`, with their derived Markdown in `text/prosemirror`), the slash menu with an app's items and `command {id, block}`, drag handles and keys moving blocks as one transaction (`blockOps.moveBlocks`), and `blocks` in a document's page setup choosing its mode. Later parts: 35c-3's database item is a `command` item answered by the page's handler graph; blueprints answer menu commands, never keystrokes; a new block node goes in `blockNodes.ts`, `richTextSchema()` and `text/prosemirror`.
 
+## Forge 40e: the CRM app
+
+Forge's part 40e built the CRM sample app (`sales`) over the `crm` library app. Foundation changed in one place: a page may read a required app's query by `<app>.<query>`. Draft documents, exports and `apps.CheckDocument` now find its data.query graph (`Apps.md` › *Changed in forge 40e*). An app reading another app's query must list that app in `requires.apps`.
+
 ## Forge 24a: the git contracts and the Git test server
 
 `git.repo@1`, `git.review@1`, the Git test server and the contract suite ([GitConnector.md](GitConnector.md) › *Built in forge 24a*). Later parts must:

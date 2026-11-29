@@ -76,6 +76,7 @@ What is built. Each document describes a feature as it works now, with what was 
 | [CRM.md](CRM.md) › *Built in forge 40d* | The `crm` library app (forge 40d): companies, contacts, pipelines and stages, deals, activities and saved views; Sales rep and Sales manager by owner rules; `deal.moveStage`, `pipeline.create`, `record.reassign`; the `crm.*` tools |
 | [Records.md](Records.md) › *Built in forge 40d* | *Move record* (`records.move`): `record.move` from a command graph, committed with the command's other writes |
 | [Live.md](Live.md) › *Changed in forge 40d* | A projector skips a batch's later events once its first folded the batch, instead of reading the rest again for each |
+| [Apps.md](Apps.md) › *Changed in forge 40e* | A page reads a required app's query by `<app>.<query>`; draft documents and exports carry its data.query graph |
 | [Notifications.md](Notifications.md) | Notifications every app sends a person (forge 26e-1): the tenant's `notification` records only their recipient touches, *Notify* with keys that notify once, and `notifications.mine`, `notifications.count` and `notifications.readAll` |
 | [Nexus.md](Nexus.md) | The Nexus library app: native channels, private channels and direct conversations, messages, reactions, unread counts, mention notifications and agent tools (forge 26d-3) |
 | [MailStore.md](MailStore.md) | Mailboxes Axiom keeps itself in JetStream: folders, UIDs, flags, raw messages by hash, a watch across processes (forge 26c-2) |
