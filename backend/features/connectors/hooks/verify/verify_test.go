@@ -17,7 +17,7 @@ import (
 func TestSchemes(t *testing.T) {
 	now := time.Unix(1_790_000_000, 0)
 	body := []byte(`{"id":"evt_1","type":"invoice.paid"}`)
-	for _, scheme := range []string{Stripe, GitHub, StandardWebhooks, HMACSHA256} {
+	for _, scheme := range []string{Stripe, GitHub, StandardWebhooks, HMACSHA256, Slack} {
 		secret := "s3cret"
 		if scheme == StandardWebhooks {
 			secret = "whsec_" + base64.StdEncoding.EncodeToString([]byte("a key of some length"))
@@ -80,6 +80,13 @@ func TestDocumentedRecipes(t *testing.T) {
 	h.Set(WebhookSig, "v1,AAAA v1,"+base64.StdEncoding.EncodeToString(hm(key, "msg_1."+ts+"."+string(body))))
 	if err := Verify(StandardWebhooks, "whsec_"+base64.StdEncoding.EncodeToString(key), h, body, now); err != nil {
 		t.Errorf("standard webhooks: %v", err)
+	}
+	// Slack: v0= and the HMAC of "v0:<ts>:<body>"
+	h = http.Header{}
+	h.Set(SlackTimestamp, ts)
+	h.Set(SlackSignature, "v0="+hex.EncodeToString(hm([]byte("8f742231b10e8888abcd99yyyzzz85a5"), "v0:"+ts+":"+string(body))))
+	if err := Verify(Slack, "8f742231b10e8888abcd99yyyzzz85a5", h, body, now); err != nil {
+		t.Errorf("slack: %v", err)
 	}
 	// The generic scheme without a timestamp
 	h = http.Header{}

@@ -618,3 +618,37 @@ What Microsoft Graph's change notifications (`Calendar.md` › *Built in forge 2
 - **The `graph-client-state` callback scheme** (`verify.GraphClientState`, in `connectors.Receivers`): Graph signs nothing; each notification in the body's `value` list carries the `clientState` given when the subscription was made. Every one must equal the connection's `hookSecret` (constant time); an empty list refuses. `verify.GraphBody` makes such a body for tests.
 - **`when.Windows`** gives the Windows zone name for an IANA zone, from the CLDR table `when.IANA` reads.
 - **Tests**: `hooks`' `TestChallenge` and the scheme in `TestSchemes`, `verify`'s `TestGraphClientState`, `when`'s `TestWindows`.
+
+## Built in forge 26g
+
+`chat.slack` is the first outside chat service behind `chat.messaging@1` (forge's part 26g, [026g-Slack.md](../../forge/documentation/plans/026g-Slack.md)), in `features/messaging/slack`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
+
+- **The type**: signed in with Slack (`OAuth: slack`, a bot token with the chat scopes of 26a-2), one setting, the Slack app's `signingSecret` (a secret), and `Receives: slack`. Every call is a Web API method posted form-encoded with the bot token.
+  - `channels.list` is `conversations.list` (public, private, group and direct conversations; a direct one named after the other person). `members.list` is `conversations.members` named from `users.list`, read once per session.
+  - `messages.list` is `conversations.history`, or `conversations.replies` for a thread, with the thread's first message left out, oldest first. Slack gives no changes since a point, so the cursor is a **digest cursor** (below), read again from its oldest message. A thread start deleted under its replies stays at Slack as a tombstone and is reported deleted. A cursor older than a week (`slack.CursorAge`) is `cursor_expired`.
+  - `message.post` is `chat.postMessage`, carrying our key in the message's metadata (event type `axiom_post`). The channel's or thread's latest messages are searched for the key first, so a retry posts once. With files, the upload is completed into the channel (`files.completeUploadExternal`, the text as its comment), and the message it made is found by its file and given the key with `chat.update`.
+  - `message.edit` and `message.delete` are `chat.update` and `chat.delete`. `message_not_found` on a delete is `deleted: false`. `reaction.add|remove` take `already_reacted` and `no_reaction` as done. `file.upload` is `files.getUploadURLExternal` and the upload.
+  - Text is Slack's escaping, `<@U…>` as `@U…`, `<url|text>` as a Markdown link, `<#C…|name>` as `#name` and `<!here>` as `@here`, both ways where Markdown has them (`slack.FromSlack`, `ToSlack`).
+  - Errors: Slack's `ok: false` codes map to connector codes (`channel_not_found` and the like `notFound`; `invalid_auth`, `missing_scope` and the like `auth`; `internal_error` and the like `unavailable`; `not_in_channel` `invalid`, naming the fix). A 429 is `rateLimited` with its `Retry-After` as `RetryAfterMs`.
+- **Events**: the Events API pushes to the connection's hook. Slack has no API to register one, so there is no `Registrar`; the hook URL (`connections.describe`) is pasted into the Slack app's *Event Subscriptions*.
+  - `Challenge` answers Slack's `url_verification` with its challenge.
+  - `Receive` verifies with the new **`verify.Slack`** scheme: `X-Slack-Signature: v0=` plus the hex HMAC-SHA256 of `v0:<timestamp>:<body>`, with `X-Slack-Request-Timestamp` within five minutes. `slack` joined `connectors.Receivers`.
+  - Event mapping:
+    - `message` (plain, `thread_broadcast`, `file_share`, `bot_message`, `me_message`) is `messagePosted`;
+    - `message_changed` is `messageEdited` (or `messageDeleted` for a tombstone; an unfurl that changes nothing is dropped);
+    - `message_deleted` is `messageDeleted`;
+    - `reaction_added|removed` on a message is `reactionChanged`;
+    - channel, group and membership events, and topic or name changes, are `channelChanged`.
+  - The notice id is Slack's `event_id`, so Slack's retries publish once. The author's name is read with `users.info`, best effort, since events carry none.
+- **The digest cursor** (`messaging.DigestCursor`, `NewDigestCursor`, `ParseDigestCursor`, `Changes`) is for any service that cannot list changes since a point: Discord and Teams after Slack. It records a window of up to 200 messages as a short hash per message of its text, edit time, files and reactions, its oldest id and when it was made. Listing from that oldest message again gives what is new or changed and the ids gone. Edits to messages older than the window are not seen by a cursor; the events carry those.
+- **The pretend workspace** (`messaging/slack/slacksim`) is an `http.Handler` with Slack's method and payload shapes: the team, the bot `U0BOT`, Dana and Lee, `#general`, `#random`, a private `#secret` and a direct message. It covers metadata, threads and tombstones, the upload v2 flow, `Fail(method, times, error, retryAfter)` (a 429 for `ratelimited`), and someone outside posting, editing, deleting or reacting (`Post`, `Edit`, `Delete`, `React`). Each change is pushed as a signed `event_callback` to the hook set with `SetHook`; `Envelope` and `Deliver` build and send one.
+- **Tests**:
+  - `go test ./features/messaging/slack`: the `chat.messaging` suite over the pretend workspace (the cursor expiring by its clock), `CheckType`, listing (names, mentions, links, a deleted thread start), the error mapping, signed event fixtures for every event kind (another secret or a stale signature refused, an unknown event dropped), `url_verification`, and the text both ways.
+  - `go test ./features/messaging`: `TestDigestCursor`.
+  - `go test ./features/connectors/hooks/verify`: Slack's scheme and its documented recipe.
+  - `go test ./features/nexus -run TestBridgeSlack`: the 26f-2 bridge over `chat.slack`, with events coming through the real hook server. Dana's message appears once, named, and Lee's reply keeps its thread. Ana's post goes out once, keyed in its metadata, and is not taken back in. Edits and deletes follow both ways.
+- **Not yet**:
+  - Recording against a real workspace (cassettes), deferred until Dec 15 with the Slack app's registration.
+  - Authors' pictures (`authorAvatar`): the contract has no field for them yet.
+  - Reading a file's content (`url_private` needs the token).
+  - Slack's other text marks (`*bold*`, `_italic_`), passed through unchanged.
