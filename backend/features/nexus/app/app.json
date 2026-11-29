@@ -219,7 +219,7 @@
       "graph": "fn-nexus-readChannel",
       "title": "Read a channel",
       "effect": "read",
-      "description": "A channel's latest messages as the caller sees them (nexus.readChannel): oldest first, each {id, author, text, at, parent, replies?}, at most limit (30 when left out), with the channel's name and topic. A channel the caller may not read gives an error."
+      "description": "A channel's messages as the caller sees them (nexus.readChannel): oldest first, each {id, author, text, at, files}, the latest limit (30 when left out), or those between since and until, with the channel's name and topic. Each message is also a passage to cite by its [n], which opens the channel at that message. A channel the caller may not read gives an error."
     },
     {
       "name": "search",

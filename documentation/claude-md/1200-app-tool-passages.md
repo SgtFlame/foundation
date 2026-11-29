@@ -1,0 +1,1 @@
+**App tools cite** (forge 26j-1, `documentation/Apps.md` › *Changed in forge 26j-1*): a manifest tool's graph that returns `passages` (`[{id, title, text, link, entity, recordId}]`) gives the round citable segments (source `app:<appId>`, opened by `link`), and `summary` the call's line; `nexus.readChannel` does, with `since`/`until`.

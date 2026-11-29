@@ -85,9 +85,16 @@ A channel may be bridged to a channel of an outside chat service through a `chat
   - edits and deletes follow both ways.
   The nexus fixture now has the connector stack (`connections.ContributeTrigger`, the dispatcher, `msgtest` served by `serveChat`).
 
+## Changed in forge 26j-1: catching up in the main chat
+
+`nexus.readChannel` takes `since` and `until` (RFC 3339, on `_createdAt`) beside `limit`, and gives each message that is not deleted as a **passage**: the chat numbers it `[n]` like a Volume passage, and a citation opens `workbench:nexusChannel/<channel>?message=<id>`, the channel at that message (Forge's opener). It also gives a `summary` line for the call. So "catch me up on #design since Monday" in the main chat reads the channel as the person and cites the messages it summarizes; a channel they may not read gives an error and nothing to cite.
+
+For it, an installed app's manifest tool may return citable passages (Foundation `apps/installs`, `Apps.md` › *Changed in forge 26j-1*).
+
 ## Tests
 
 `go test ./features/nexus`:
+- `TestReadChannelTool` runs `nexus.readChannel` as the chat does: passages with their links, deleted messages left out, `since` and `until`, and a private channel refused.
 - `TestChannels` covers posting, a live `unread` subscription, joining, retries, unread counts, mark read, editing, deleting, reactions, mentions and archiving.
 - `TestPrivateChannels` covers hiding, adding, a forged membership, leaving and direct conversations.
 - `TestDocument` checks the blueprints-only document.

@@ -72,6 +72,7 @@ type stack struct {
 	srv        *natsd.Server
 	dispatcher *connectors.Dispatcher
 	connDeps   func() connections.Deps
+	install    installs.Deps
 }
 
 const (
@@ -229,7 +230,7 @@ func newStack(t *testing.T) *stack {
 		t.Fatal(err)
 	}
 	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps,
-		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }}
+		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep}
 }
 
 func until(t *testing.T, what string, ok func() bool) {
