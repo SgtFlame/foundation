@@ -228,6 +228,9 @@ func (c *decision) pin(m apps.Manifest) (apps.Version, []live.Problem) {
 	for _, p := range m.Pages {
 		queue = append(queue, p.Prefab)
 	}
+	for _, p := range m.Panels {
+		queue = append(queue, p.Prefab)
+	}
 	used := map[string]ui.Prefab{}
 	for len(queue) > 0 {
 		id := queue[0]
@@ -237,7 +240,7 @@ func (c *decision) pin(m apps.Manifest) (apps.Version, []live.Problem) {
 		}
 		p, ok := c.publishedPrefab(id)
 		if !ok {
-			unpublished("parts.prefab["+id+"]", "the prefab "+id+", which the app's pages render,", "publish it with prefab.publish")
+			unpublished("parts.prefab["+id+"]", "the prefab "+id+", which the app's pages or panels render,", "publish it with prefab.publish")
 			continue
 		}
 		used[id] = p
@@ -298,6 +301,11 @@ func (c *decision) pin(m apps.Manifest) (apps.Version, []live.Problem) {
 		v.Entities[e] = et.Version
 		if et.Owner == apps.Owner(m.ID) {
 			v.Owned = append(v.Owned, e)
+		} else if app, ok := strings.CutPrefix(et.Owner, "app:"); ok && slices.Contains(m.Requires.Apps, app) {
+			if v.Required == nil {
+				v.Required = map[string]string{}
+			}
+			v.Required[e] = app
 		}
 	}
 	slices.SortFunc(problems, func(a, b live.Problem) int { return strings.Compare(a.Path, b.Path) })

@@ -86,6 +86,9 @@ func named(m apps.Manifest) map[string][]string {
 	for _, p := range m.Pages {
 		add("prefab", p.Prefab)
 	}
+	for _, p := range m.Panels {
+		add("prefab", p.Prefab)
+	}
 	for _, c := range m.Commands {
 		add("graph", c.Graph)
 	}

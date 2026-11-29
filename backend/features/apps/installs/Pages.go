@@ -179,6 +179,14 @@ func pageOf(args features.ServiceArgs, d Deps, id string) (ui.Page, bool, error)
 		frame, declared := frameOf(args, d, v.Manifest.Frame, v.Prefabs, false)
 		return mainPage(page, fixed(m), frame, declared), true, nil
 	}
+	if id, ok := strings.CutPrefix(name, apps.PanelPage); ok {
+		pn, ok := m.FindPanel(id)
+		if !ok {
+			return ui.Page{}, true, fmt.Errorf("the app %s has no panel %s since version %d", app, id, v.Version)
+		}
+		page.Reach = panelReach(v, pn)
+		return panelPage(page, pn), true, nil
+	}
 	i := slices.IndexFunc(m.EditorKinds, func(k apps.EditorKind) bool { return k.Kind == name })
 	if i < 0 {
 		return ui.Page{}, true, fmt.Errorf("the app %s has no editor kind %s since version %d", app, name, v.Version)
@@ -329,6 +337,20 @@ func kindPage(page ui.Page, v apps.Version, k apps.EditorKind) ui.Page {
 		}
 		return title, sub
 	}
+	return out
+}
+
+// panelPage is an app's panel (forge 40f): its prefab, given the params the
+// host passes as the props it declares, in its own app's context.
+func panelPage(page ui.Page, pn apps.Panel) ui.Page {
+	out := ui.HostedPage(func(r *ui.Render) *ui.Node {
+		props := map[string]any{}
+		_ = json.Unmarshal(r.Params(), &props)
+		return &ui.Node{Type: ui.PrefabPrefix + pn.Prefab, Key: "root", Props: props}
+	})
+	out.Descriptor, out.App, out.Description = page.Descriptor, page.App, firstOf(pn.Description, page.Description)
+	out.Reach, out.Pins, out.Graph, out.AppCommands, out.AppQueries, out.Stale = page.Reach, page.Pins, page.Graph, page.AppCommands, page.AppQueries, page.Stale
+	out.Title = firstOf(pn.Title, page.Title)
 	return out
 }
 
