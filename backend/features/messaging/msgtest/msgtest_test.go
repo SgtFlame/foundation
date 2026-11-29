@@ -246,3 +246,84 @@ func TestWatchBothWays(t *testing.T) {
 		t.Fatalf("%s", raw)
 	}
 }
+
+// The bot's parts (forge 26j-3a): the install link, joining a public
+// channel and not a private one, a keyed direct message, buttons on a post,
+// botMentioned as each connection sees a message, and a press raising
+// actionChosen with who pressed.
+func TestBot(t *testing.T) {
+	s := msgtest.New()
+	bot := open(t, s, "bot", `{"workspace":"acme","user":"u-axiom","name":"Axiom"}`)
+	m, ctl := caller(bot, messaging.ContractRef), caller(bot, msgtest.ControlRef)
+	var ce *connectors.Error
+	raw, err := m("bot.install", map[string]any{})
+	var in messaging.Install
+	_ = json.Unmarshal(raw, &in)
+	if err != nil || in.Kind != messaging.InstallLink || in.URL == "" || in.Instructions == "" {
+		t.Fatalf("%s %v", raw, err)
+	}
+	if _, err := ctl("addChannel", map[string]any{"name": "open", "members": []string{"u-dana"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctl("addChannel", map[string]any{"name": "closed", "kind": "private", "members": []string{"u-dana"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m("channel.join", map[string]any{"channel": "c-open"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m("channel.join", map[string]any{"channel": "c-closed"}); !errors.As(err, &ce) || ce.Code != connectors.CodeInvalid {
+		t.Fatalf("joined a private channel: %v", err)
+	}
+	// a keyed direct message, sent once
+	dm := map[string]any{"member": "u-dana", "key": "link-1", "text": "Open https://example.com/link/abc"}
+	raw1, err := m("dm.send", dm)
+	raw2, _ := m("dm.send", dm)
+	var d1, d2 messaging.Message
+	_ = json.Unmarshal(raw1, &d1)
+	_ = json.Unmarshal(raw2, &d2)
+	if err != nil || d1.ID == "" || d1.ID != d2.ID || !strings.HasPrefix(d1.Channel, "d-") {
+		t.Fatalf("%s %s %v", raw1, raw2, err)
+	}
+	// a mention of the bot is flagged for the bot, not for Dana
+	dana := open(t, s, "dana", `{"workspace":"acme","user":"u-dana"}`)
+	id, _ := ctl("post", map[string]any{"channel": "c-open", "user": "u-lee", "text": "@u-axiom catch me up"})
+	var posted struct{ ID string }
+	_ = json.Unmarshal(id, &posted)
+	for name, sess := range map[string]adapter.Session{"bot": bot, "dana": dana} {
+		raw, _ := caller(sess, messaging.ContractRef)("messages.list", map[string]any{"channel": "c-open"})
+		var page struct{ Messages []messaging.Message }
+		_ = json.Unmarshal(raw, &page)
+		if len(page.Messages) != 1 || page.Messages[0].BotMentioned != (name == "bot") {
+			t.Errorf("%s sees %s", name, raw)
+		}
+	}
+	// buttons on a reply, pressed by Lee
+	raw, err = m("message.post", map[string]any{"channel": "c-open", "key": "plan-1", "thread": posted.ID, "text": "The plan", "actions": []any{map[string]any{"id": "confirm", "label": "Confirm", "style": "primary"}, map[string]any{"id": "change", "label": "Change…"}}})
+	var plan messaging.Message
+	_ = json.Unmarshal(raw, &plan)
+	if err != nil || len(plan.Actions) != 2 {
+		t.Fatalf("%s %v", raw, err)
+	}
+	if _, err := ctl("press", map[string]any{"channel": "c-open", "id": plan.ID, "action": "nope"}); !errors.As(err, &ce) || ce.Code != connectors.CodeNotFound {
+		t.Fatalf("pressed a button the message has not: %v", err)
+	}
+	if _, err := ctl("press", map[string]any{"channel": "c-open", "id": plan.ID, "action": "confirm", "user": "u-lee"}); err != nil {
+		t.Fatal(err)
+	}
+	wctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := ctxFor(messaging.ContractRef)
+	c.Context = wctx
+	done := errors.New("done")
+	var got map[string]any
+	_ = bot.(adapter.Watcher).Watch(c, nil, func(e adapter.Event) error {
+		if e.Name == "actionChosen" {
+			_ = json.Unmarshal(e.Payload, &got)
+			return done
+		}
+		return nil
+	})
+	if got["action"] != "confirm" || got["user"] != "u-lee" || got["message"] != plan.ID || got["thread"] != posted.ID {
+		t.Fatalf("%v", got)
+	}
+}

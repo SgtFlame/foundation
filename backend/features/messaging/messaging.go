@@ -71,6 +71,30 @@ type Reaction struct {
 	Users []string `json:"users,omitempty"`
 }
 
+// Action is a button on a message (forge 26j-3a): pressing it raises
+// actionChosen with its id and who pressed it.
+type Action struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Style string `json:"style,omitempty"` // primary, danger or empty
+}
+
+// Install kinds.
+const (
+	InstallLink    = "link"
+	InstallPackage = "package"
+	InstallNone    = "none"
+)
+
+// Install is how a bot is installed at the service (bot.install).
+type Install struct {
+	Kind         string `json:"kind"` // link, package or none
+	URL          string `json:"url,omitempty"`
+	FileName     string `json:"fileName,omitempty"`
+	Data         string `json:"data,omitempty"` // a package's content, base64 encoded
+	Instructions string `json:"instructions"`
+}
+
 // Message is a message as chat.messaging@1 carries it.
 type Message struct {
 	ID        string     `json:"id"`
@@ -85,6 +109,10 @@ type Message struct {
 	Replies   int        `json:"replies,omitempty"`
 	Posted    string     `json:"posted"`
 	Edited    string     `json:"edited,omitempty"`
+	// Actions are its buttons, and BotMentioned whether it mentions the
+	// connection's own account, by the service's own flag (forge 26j-3a).
+	Actions      []Action `json:"actions,omitempty"`
+	BotMentioned bool     `json:"botMentioned,omitempty"`
 }
 
 const source = "messaging"
@@ -112,6 +140,11 @@ const fileSchema = `{"type":"object","description":"A file attached to a message
   "contentType":{"type":"string","description":"Its media type"},
   "url":{"type":"string","description":"Where the service serves it to the connection"}},"required":["id","name"]}`
 
+const actionSchema = `{"type":"object","description":"A button on a message","properties":{
+  "id":{"type":"string","description":"Our id for the button, given back in actionChosen"},
+  "label":{"type":"string","description":"Its label"},
+  "style":{"type":"string","enum":["primary","danger"],"description":"How it stands out; plain when left out"}},"required":["id","label"]}`
+
 // MessageSchema is the message shape's JSON Schema.
 const MessageSchema = `{"type":"object","description":"A message","properties":{
   "id":{"type":"string","description":"The message's id at the service"},
@@ -125,7 +158,9 @@ const MessageSchema = `{"type":"object","description":"A message","properties":{
   "reactions":{"type":"array","description":"Its reactions, one per emoji","items":{"type":"object","properties":{"emoji":{"type":"string","description":"The emoji, e.g. thumbsup"},"count":{"type":"integer","description":"How many reacted"},"users":{"type":"array","items":{"type":"string"},"description":"Who reacted"}},"required":["emoji","count"]}},
   "replies":{"type":"integer","description":"How many replies its thread has"},
   "posted":{"type":"string","description":"When it was posted, RFC 3339"},
-  "edited":{"type":"string","description":"When it was last edited, RFC 3339"}},"required":["id","channel","author","text","posted"]}`
+  "edited":{"type":"string","description":"When it was last edited, RFC 3339"},
+  "actions":{"type":"array","items":` + actionSchema + `,"description":"Its buttons"},
+  "botMentioned":{"type":"boolean","description":"Whether it mentions the connection's own account (the bot), by the service's own flag"}},"required":["id","channel","author","text","posted"]}`
 
 // MessageExample is an example message.
 const MessageExample = `{"id":"m-1","channel":"general","author":{"id":"u-dana","name":"Dana"},"text":"Standup moved to 10:30","posted":"2026-12-01T09:00:00Z"}`
@@ -149,7 +184,7 @@ func Contract() connectors.Contract {
 	both := []string{connectors.DeliveryWatch, connectors.DeliveryCallback}
 	return connectors.Contract{
 		ID: ContractID, Version: 1,
-		Meta: connectors.Meta{Title: "Chat messaging", Description: "Reads and posts in an outside chat service (Slack, Discord, Microsoft Teams): its channels and members, messages in a channel or a thread or the changes since a cursor, posting (keyed, so a retry posts once), editing and deleting messages, reactions and file uploads; and raises an event for each message posted, edited or deleted, each reaction and each channel change. Every chat service implements it, so bridging a Nexus channel is the same for every service.", Tags: []string{"chat", "messaging", "channels", "bridge"}},
+		Meta: connectors.Meta{Title: "Chat messaging", Description: "Reads and posts in an outside chat service (Slack, Discord, Microsoft Teams): its channels and members, messages in a channel or a thread or the changes since a cursor, posting (keyed, so a retry posts once), editing and deleting messages, reactions and file uploads; and raises an event for each message posted, edited or deleted, each reaction and each channel change. As a bot (forge 26j-3a) it also gives how to install it, joins channels, sends direct messages, posts buttons and raises an event when one is pressed; a service that cannot answers notSupported. Every chat service implements it, so bridging a Nexus channel is the same for every service.", Tags: []string{"chat", "messaging", "channels", "bridge"}},
 		Operations: []connectors.Operation{
 			{
 				ID: "channels.list", Title: "List channels", Description: "The channels the connection's account can see or is in, with their kind (channel, private, direct, group), topic and member count.",
@@ -186,7 +221,8 @@ func Contract() connectors.Contract {
   "key":{"type":"string","description":"Our id for the message, the idempotency key"},
   "text":{"type":"string","description":"The text as Markdown"},
   "thread":{"type":"string","description":"Reply in the thread this message starts"},
-  "files":{"type":"array","items":{"type":"string"},"description":"Ids of files uploaded with file.upload"}`, "channel", "key", "text"),
+  "files":{"type":"array","items":{"type":"string"},"description":"Ids of files uploaded with file.upload"},
+  "actions":{"type":"array","items":`+actionSchema+`,"description":"Buttons under the message (Slack Block Kit, Discord components, Teams Adaptive Cards); a service without them posts the text alone, so say in the text what to reply instead"}`, "channel", "key", "text"),
 				Result:   message,
 				Examples: []connectors.Example{{Args: json.RawMessage(`{"channel":"general","key":"nx-123","text":"Standup moved to 10:30"}`), Result: json.RawMessage(MessageExample)}},
 				Errors:   append([]string{connectors.CodeNotFound, connectors.CodeInvalid, connectors.CodeAuth}, retryable...),
@@ -236,6 +272,35 @@ func Contract() connectors.Contract {
 				Errors:   append([]string{connectors.CodeNotFound, connectors.CodeInvalid}, retryable...),
 			},
 			{
+				ID: "bot.install", Title: "Install the bot", Description: "How an administrator of the service installs the connection's bot: a link to open (Slack, Discord), a package to upload (a Teams app package, base64 encoded), or none when the connection is already the install, with instructions in plain words.",
+				Effect: connectors.EffectRead, Args: obj(``),
+				Result: obj(`"kind":{"type":"string","enum":["link","package","none"],"description":"link to open, package to upload, or none"},
+  "url":{"type":"string","description":"The link to open"},
+  "fileName":{"type":"string","description":"The package's file name"},
+  "data":{"type":"string","description":"The package's content, base64 encoded"},
+  "instructions":{"type":"string","description":"What the administrator does, in plain words"}`, "kind", "instructions"),
+				Examples: []connectors.Example{{Args: json.RawMessage(`{}`), Result: json.RawMessage(`{"kind":"link","url":"https://example.com/install","instructions":"Open the link as an administrator of the workspace and allow the bot."}`)}},
+				Errors:   append([]string{connectors.CodeAuth, connectors.CodeNotSupported}, retryable...),
+			},
+			{
+				ID: "channel.join", Title: "Join a channel", Description: "Has the connection's bot join a public channel. A private channel refuses it as invalid: someone there invites the bot. Joining one it is in succeeds.",
+				Effect:   connectors.EffectWrite,
+				Args:     obj(`"channel":{"type":"string","description":"The channel's id"}`, "channel"),
+				Result:   ok,
+				Examples: []connectors.Example{{Args: json.RawMessage(`{"channel":"general"}`), Result: json.RawMessage(`{"ok":true}`)}},
+				Errors:   append([]string{connectors.CodeNotFound, connectors.CodeInvalid, connectors.CodeNotSupported}, retryable...),
+			},
+			{
+				ID: "dm.send", Title: "Send a direct message", Description: "Sends a direct message to one member as the connection's account, under our key (a key already used sends nothing and gives that message).",
+				Effect: connectors.EffectSend, Key: "key",
+				Args: obj(`"member":{"type":"string","description":"The member's id"},
+  "key":{"type":"string","description":"Our id for the message, the idempotency key"},
+  "text":{"type":"string","description":"The text as Markdown"}`, "member", "key", "text"),
+				Result:   message,
+				Examples: []connectors.Example{{Args: json.RawMessage(`{"member":"u-dana","key":"link-1","text":"Open this link to link your account"}`), Result: json.RawMessage(`{"id":"m-2","channel":"d-u-dana","author":{"id":"u-bot","name":"Axiom","bot":true},"text":"Open this link to link your account","posted":"2026-12-01T09:00:00Z"}`)}},
+				Errors:   append([]string{connectors.CodeNotFound, connectors.CodeInvalid, connectors.CodeNotSupported}, retryable...),
+			},
+			{
 				ID: "check", Title: "Check", Description: "Signs in and lists the channels: whether the connection's credentials work.",
 				Effect: connectors.EffectRead, Args: obj(``), Result: ok,
 				Examples: []connectors.Example{{Args: json.RawMessage(`{}`), Result: json.RawMessage(`{"ok":true}`)}},
@@ -275,6 +340,15 @@ func Contract() connectors.Contract {
 				Payload:  obj(notice, "id", "channel"),
 				Example:  json.RawMessage(`{"id":"n-5","channel":"general"}`),
 				IDFields: []string{"id"}, Delivery: both, Subscription: "channelChanged",
+			},
+			{
+				ID: "actionChosen", Title: "Button pressed", Description: "Someone pressed a button (an action) on a message the connection's account posted.",
+				Payload: obj(notice+`,"message":{"type":"string","description":"The message's id"},
+  "action":{"type":"string","description":"The button's id"},
+  "user":{"type":"string","description":"Who pressed it"},
+  "thread":{"type":"string","description":"The thread the message is in, when it is a reply"}`, "id", "channel", "message", "action", "user"),
+				Example:  json.RawMessage(`{"id":"n-6","channel":"general","message":"m-2","action":"confirm","user":"u-dana"}`),
+				IDFields: []string{"id"}, Delivery: both, Subscription: "actionChosen",
 			},
 		},
 	}

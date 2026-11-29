@@ -10,7 +10,10 @@
     "nexusReaction",
     "nexusAgent",
     "nexusVote",
-    "nexusApproval"
+    "nexusApproval",
+    "nexusIdentity",
+    "nexusLinkCode",
+    "nexusLinkClaim"
   ],
   "commands": [
     {
@@ -110,6 +113,13 @@
       "action": "entity:nexusMessage.read",
       "title": "Approve a proposed reply",
       "description": "Approves (args.approve true) or dismisses (false) the target message, an agent's reply proposed in a thread (forge 26j-2). Only a person who is a member of its channel answers, and only once; the app then posts the reply, or deletes it."
+    },
+    {
+      "type": "identity.link",
+      "graph": "cmd-nexus-identity-link",
+      "action": "entity:nexusLinkClaim.create",
+      "title": "Link my chat account",
+      "description": "Claims the one-time link whose token is the target, sent by the bot in a direct message (forge 26j-3a): the signed-in person links that outside chat account to themselves. The app checks the link (unused, under a day old), links the account and says so on the claim (nexusLinkClaim), or says why not."
     }
   ],
   "queries": [
@@ -154,7 +164,10 @@
         "entity:nexusReaction.*",
         "entity:nexusAgent.*",
         "entity:nexusVote.*",
-        "entity:nexusApproval.*"
+        "entity:nexusApproval.*",
+        "entity:nexusIdentity.*",
+        "entity:nexusLinkCode.*",
+        "entity:nexusLinkClaim.*"
       ]
     },
     {
@@ -185,7 +198,11 @@
         "entity:nexusVote.update",
         "entity:nexusVote.delete",
         "entity:nexusApproval.read",
-        "entity:nexusApproval.create"
+        "entity:nexusApproval.create",
+        "entity:nexusIdentity.read",
+        "entity:nexusIdentity.delete",
+        "entity:nexusLinkClaim.read",
+        "entity:nexusLinkClaim.create"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -193,7 +210,9 @@
         "nexusMessage": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusReaction": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusVote": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
-        "nexusApproval": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
+        "nexusApproval": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusIdentity": "string(record.user ?? '') == principal.user",
+        "nexusLinkClaim": "string(record.user ?? '') == principal.user"
       }
     },
     {
@@ -291,6 +310,18 @@
       "title": "A proposed reply was answered",
       "description": "Applies a member's answer to an agent's proposed reply, as the app (forge 26j-2): approved, the message stops being proposed and names who approved it; dismissed, it is deleted.",
       "graph": "nexus-onApproval"
+    },
+    {
+      "id": "onLinkAsked",
+      "title": "Someone asked the bot to link them",
+      "description": "Takes a message on an outside chat service that mentions the bot and says link me, from a person (forge 26j-3a): enqueues nexus-linkAsk once per message, which sends them a one-time link in a direct message.",
+      "graph": "nexus-onLinkAsked"
+    },
+    {
+      "id": "onLinkClaim",
+      "title": "A chat link was claimed",
+      "description": "Links an outside chat account to the person who opened its one-time link, as the app (forge 26j-3a), when the link is one the bot sent, unused and under a day old; otherwise says why not on the claim.",
+      "graph": "nexus-onLinkClaim"
     }
   ],
   "tools": [
@@ -330,6 +361,13 @@
       "description": "What a channel agent can be, for making one: its entity type (nexusAgent) and fields, the tools and levels it may have, how a mention starts it, how it is added to a channel (nexus.channel.addAgent) and what access that gives it."
     }
   ],
+  "settings": {
+    "schema": {"type": "object", "properties": {
+      "publicUrl": {"type": "string", "title": "Public address", "description": "The address people reach this server at, such as https://axiom.example.com: links the bot sends outside start with it"},
+      "linkPage": {"type": "string", "title": "Link page", "description": "The path of the page that links a chat account, before the link's token"}
+    }},
+    "defaults": {"publicUrl": "", "linkPage": "/workbench?app=messaging&route=/link/"}
+  },
   "ephemeral": [
     {
       "topic": "typing",

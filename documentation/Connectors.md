@@ -734,3 +734,14 @@ What Microsoft Graph's change notifications (`Calendar.md` › *Built in forge 2
   - Encrypted resource data.
   - Authors' pictures.
   - Hosted contents (inline images).
+
+## Changed in forge 26j-3a
+
+`chat.messaging@1` gained a bot's parts, still version 1 (forge's part 26j-3a, [026j-3-BotsInOutsideChannels.md](../../forge/documentation/plans/026j-3-BotsInOutsideChannels.md)):
+- `bot.install` gives how an administrator installs the connection's bot: `{kind: link|package|none, url?, fileName?, data? (base64), instructions}` (`messaging.Install`).
+- `channel.join {channel}` joins a public channel; a private one is refused as `invalid` (someone there invites the bot).
+- `dm.send {member, key, text}` sends a keyed direct message.
+- `message.post` takes `actions` (`[{id, label, style?}]`, `messaging.Action`): buttons, or the text alone where a service has none, so the text says what to reply instead. A message carries its `actions` and `botMentioned` (it mentions the connection's own account, by the service's flag).
+- The event `actionChosen {id, channel, message, action, user, thread?}` is a button press.
+
+The Messaging test server implements them all (its control contract's `press` presses a button; direct conversations are `d-<a>-<b>`, made on first use). Slack, Discord and Teams answer the three new operations with `notSupported` and post the text of a message with actions; their own parts are 26j-3d. `go test ./features/messaging/msgtest -run TestBot`.

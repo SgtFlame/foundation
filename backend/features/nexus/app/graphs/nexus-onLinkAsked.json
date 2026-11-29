@@ -1,0 +1,207 @@
+{
+  "id": "nexus-onLinkAsked",
+  "name": "Someone asked the bot to link them",
+  "description": "Takes a message on an outside chat service that mentions the connection's bot and asks it to link me (forge 26j-3a), from a person, not a bot: enqueues nexus-linkAsk once per message, which sends them a one-time link in a direct message.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "on",
+      "type": "connector.on",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "contract": "chat.messaging@1",
+        "event": "messagePosted",
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "message",
+            "name": "message",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "asks",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "(message?.botMentioned ?? false) \u0026\u0026 !(message?.author?.bot ?? false) \u0026\u0026 lower(string(message?.text ?? \"\")) matches \"(^|\\\\W)link me(\\\\W|$)\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{connection: connection, channel: channel, message: message}"
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"link-ask-\" + connection + \"-\" + id"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Send the link",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-linkAsk"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "on",
+        "pin": "message"
+      },
+      "to": {
+        "node": "asks",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "asks",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "message"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "id"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    }
+  ]
+}

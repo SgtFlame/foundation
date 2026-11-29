@@ -1,0 +1,21 @@
+{
+  "name": "Link codes",
+  "description": "A one-time link the bot sent an outside chat account in a direct message when it asked to be linked (forge 26j-3a). Its id is the secret in the link, a random token; it expires after a day and is used once. Only the app reads it",
+  "owner": "app:nexus",
+  "titleField": "nickname",
+  "fields": [
+    {"id": "connection", "name": "Connection", "type": "text", "required": true},
+    {"id": "outsideId", "name": "Outside id", "type": "text", "required": true},
+    {"id": "nickname", "name": "Nickname", "type": "text"},
+    {"id": "email", "name": "Email", "type": "text"},
+    {"id": "ask", "name": "Asked in", "type": "text"},
+    {"id": "expiresAt", "name": "Expires at", "type": "text"},
+    {"id": "used", "name": "Used", "type": "bool", "default": false}
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service'",
+    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

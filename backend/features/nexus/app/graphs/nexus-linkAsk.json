@@ -1,0 +1,627 @@
+{
+  "id": "nexus-linkAsk",
+  "name": "Send a link to link a chat account",
+  "description": "The job answering \"link me\" on an outside chat service (forge 26j-3a), as the app: makes a one-time link code for the asker's outside account (a random token, used once, expiring after a day), once per message, and sends the link in a direct message (keyed per message, so a retried job sends one). The link opens Messaging's link page on the app's publicUrl setting, where the person signs in and confirms.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The connection the message came through"
+          },
+          {
+            "id": "channel",
+            "type": "string",
+            "description": "The outside channel's id"
+          },
+          {
+            "id": "message",
+            "type": "json",
+            "description": "The outside message, as chat.messaging@1 carries it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "askId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "connection + \"-\" + string(message?.id ?? \"\")"
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {ask: askId}, limit: 1}"
+      }
+    },
+    {
+      "id": "found",
+      "type": "records.query",
+      "title": "A link already made for this message",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusLinkCode"
+      }
+    },
+    {
+      "id": "token",
+      "type": "data.randomToken",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "code",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ex = first(found ?? []);\n{id: ex != nil ? string(ex._id) : token, make: ex == nil,\n values: {connection: connection, outsideId: string(message?.author?.id ?? \"\"), nickname: string(message?.author?.name ?? message?.author?.id ?? \"\"), ask: askId,\n   expiresAt: now().UTC().Add(duration(\"24h\")).Format(\"2006-01-02T15:04:05Z\"), used: false}}"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "variable": "code",
+        "type": "json"
+      }
+    },
+    {
+      "id": "kept",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "code",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make?",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "kept.make"
+      }
+    },
+    {
+      "id": "ifMake",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "kept.id"
+      }
+    },
+    {
+      "id": "makeArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusLinkCode\", values: kept.values}"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "title": "Make the link code",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "base",
+      "type": "apps.setting",
+      "title": "The server's public address",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "app": "nexus",
+        "key": "publicUrl"
+      }
+    },
+    {
+      "id": "page",
+      "type": "apps.setting",
+      "title": "The link page",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "app": "nexus",
+        "key": "linkPage"
+      }
+    },
+    {
+      "id": "member",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "kept.values.outsideId"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"link-\" + askId"
+      }
+    },
+    {
+      "id": "text",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"To link this account to Axiom, open \" + trimSuffix(string(base ?? \"\"), \"/\") + string(page ?? \"/workbench?app=messaging\u0026route=/link/\") + kept.id + \" and sign in. The link works once, for a day.\""
+      }
+    },
+    {
+      "id": "dm",
+      "type": "connector.call",
+      "title": "Send it in a direct message",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "contract": "chat.messaging@1",
+        "operation": "dm.send",
+        "connection": true,
+        "inputs": [
+          {
+            "id": "member",
+            "name": "member",
+            "type": "string"
+          },
+          {
+            "id": "key",
+            "name": "key",
+            "type": "string"
+          },
+          {
+            "id": "text",
+            "name": "text",
+            "type": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "askId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "askId",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "askId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "q",
+        "pin": "askId"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "records"
+      },
+      "to": {
+        "node": "code",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "token",
+        "pin": "token"
+      },
+      "to": {
+        "node": "code",
+        "pin": "token"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "code",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "code",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "askId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "code",
+        "pin": "askId"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "code",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "kept",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make?",
+        "pin": "kept"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifMake",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "kept",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "kept"
+      }
+    },
+    {
+      "from": {
+        "node": "kept",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeArgs",
+        "pin": "kept"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMake",
+        "pin": "true"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "makeArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "dm",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMake",
+        "pin": "false"
+      },
+      "to": {
+        "node": "dm",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "dm",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "kept",
+        "pin": "value"
+      },
+      "to": {
+        "node": "member",
+        "pin": "kept"
+      }
+    },
+    {
+      "from": {
+        "node": "member",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dm",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "askId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "key",
+        "pin": "askId"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dm",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "base",
+        "pin": "value"
+      },
+      "to": {
+        "node": "text",
+        "pin": "base"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "value"
+      },
+      "to": {
+        "node": "text",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "kept",
+        "pin": "value"
+      },
+      "to": {
+        "node": "text",
+        "pin": "kept"
+      }
+    },
+    {
+      "from": {
+        "node": "text",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dm",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "dm",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    }
+  ]
+}

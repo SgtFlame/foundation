@@ -60,7 +60,7 @@ func ControlContract() connectors.Contract {
 	idResult := json.RawMessage(`{"type":"object","properties":{"id":{"type":"string","description":"The message's id"}},"required":["id"]}`)
 	return connectors.Contract{
 		ID: ControlID, Version: 1,
-		Meta: connectors.Meta{Title: "Messaging test server control", Description: "Makes the Messaging test server act like the outside world: someone posting, editing, deleting or reacting in a channel, a channel being made, calls failing, the cursor expiring and notifications getting lost; and shows its channels, messages and pending faults. For tests only.", Tags: []string{"chat", "messaging", "test"}},
+		Meta: connectors.Meta{Title: "Messaging test server control", Description: "Makes the Messaging test server act like the outside world: someone posting, editing, deleting or reacting in a channel or pressing a button, a channel being made, calls failing, the cursor expiring and notifications getting lost; and shows its channels, messages and pending faults. For tests only.", Tags: []string{"chat", "messaging", "test"}},
 		Operations: []connectors.Operation{
 			{
 				ID: "post", Title: "Someone posts", Description: "Posts a message as another member (Dana, Lee or anyone named), as if they wrote it at the service, raising messagePosted.",
@@ -101,6 +101,18 @@ func ControlContract() connectors.Contract {
   "removed":{"type":"boolean","description":"Take the reaction back instead"}},"required":["id","emoji"]}`),
 				Result:   ok,
 				Examples: []connectors.Example{{Args: json.RawMessage(`{"id":"m-1","user":"u-lee","emoji":"thumbsup"}`), Result: json.RawMessage(`{"ok":true}`)}},
+				Errors:   []string{connectors.CodeNotFound},
+			},
+			{
+				ID: "press", Title: "Someone presses a button", Description: "Presses a button (an action) on a message, as a member, raising actionChosen.",
+				Effect: connectors.EffectWrite,
+				Args: json.RawMessage(`{"type":"object","properties":{
+  "channel":{"type":"string","description":"The channel's id; general when left out"},
+  "id":{"type":"string","description":"The message's id"},
+  "action":{"type":"string","description":"The button's id"},
+  "user":{"type":"string","description":"The member's id; u-dana when left out"}},"required":["id","action"]}`),
+				Result:   ok,
+				Examples: []connectors.Example{{Args: json.RawMessage(`{"id":"m-2","action":"confirm","user":"u-dana"}`), Result: json.RawMessage(`{"ok":true}`)}},
 				Errors:   []string{connectors.CodeNotFound},
 			},
 			{
@@ -188,6 +200,7 @@ type change struct {
 	emoji   string
 	user    string
 	added   bool
+	action  string
 	notice  bool
 }
 
@@ -440,11 +453,16 @@ func (x *session) Watch(ctx adapter.Context, cursor json.RawMessage, emit func(a
 			p := map[string]any{"id": fmt.Sprintf("%s-%d", x.conn, c.seq), "channel": c.channel}
 			switch c.kind {
 			case "messagePosted", "messageEdited":
-				p["message"] = sp.messages[c.message].msg
+				p["message"] = x.view(sp.messages[c.message].msg)
 			case "messageDeleted":
 				p["message"] = c.message
 			case "reactionChanged":
 				p["message"], p["emoji"], p["user"], p["added"] = c.message, c.emoji, c.user, c.added
+			case "actionChosen":
+				p["message"], p["action"], p["user"] = c.message, c.action, c.user
+				if t := sp.messages[c.message].msg.Thread; t != "" {
+					p["thread"] = t
+				}
 			}
 			payloads[i], _ = json.Marshal(p)
 		}
@@ -469,6 +487,26 @@ func (x *session) Watch(ctx adapter.Context, cursor json.RawMessage, emit func(a
 	}
 }
 
+// view is a message as this session's account sees it: botMentioned when
+// it mentions the account, as a service flags a bot's mention.
+func (x *session) view(m messaging.Message) messaging.Message {
+	m.BotMentioned = contains(m.Mentions, x.user)
+	return m
+}
+
+// direct is the direct conversation between two members, made on first use.
+func (sp *space) direct(a, b string) *channel {
+	lo, hi := min(a, b), max(a, b)
+	id := "d-" + lo + "-" + hi
+	if c := sp.channel(id); c != nil {
+		return c
+	}
+	c := &channel{Channel: messaging.Channel{ID: id, Name: sp.members[b].Name, Kind: messaging.KindDirect}, members: []string{lo, hi}}
+	sp.channels = append(sp.channels, c)
+	sp.log(change{kind: "channelChanged", channel: id})
+	return c
+}
+
 func errf(code, format string, args ...any) error { return connectors.Errorf(code, format, args...) }
 
 func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (json.RawMessage, error) {
@@ -486,18 +524,20 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 		return nil, errf(f.kind, "the test server failed %s as asked", op)
 	}
 	var in struct {
-		Channel     string   `json:"channel"`
-		ID          string   `json:"id"`
-		Key         string   `json:"key"`
-		Text        string   `json:"text"`
-		Thread      string   `json:"thread"`
-		Since       string   `json:"since"`
-		Limit       int      `json:"limit"`
-		Files       []string `json:"files"`
-		Emoji       string   `json:"emoji"`
-		Name        string   `json:"name"`
-		ContentType string   `json:"contentType"`
-		Data        string   `json:"data"`
+		Channel     string             `json:"channel"`
+		ID          string             `json:"id"`
+		Key         string             `json:"key"`
+		Text        string             `json:"text"`
+		Thread      string             `json:"thread"`
+		Since       string             `json:"since"`
+		Limit       int                `json:"limit"`
+		Files       []string           `json:"files"`
+		Emoji       string             `json:"emoji"`
+		Name        string             `json:"name"`
+		ContentType string             `json:"contentType"`
+		Data        string             `json:"data"`
+		Member      string             `json:"member"`
+		Actions     []messaging.Action `json:"actions"`
 	}
 	if err := json.Unmarshal(args, &in); err != nil {
 		return nil, errf(connectors.CodeInvalid, "the arguments cannot be read: %v", err)
@@ -534,6 +574,38 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 			out = append(out, sp.members[id])
 		}
 		return json.Marshal(map[string]any{"members": out})
+	case "bot.install":
+		return json.Marshal(messaging.Install{Kind: messaging.InstallLink, URL: "https://msgtest.invalid/install/" + x.workspace, Instructions: "The test server's bot is installed already: this link is for show."})
+	case "dm.send":
+		if in.Key == "" || strings.TrimSpace(in.Text) == "" {
+			return nil, errf(connectors.CodeInvalid, "give the message's key and its text")
+		}
+		if _, ok := sp.members[in.Member]; !ok || in.Member == x.user {
+			return nil, errf(connectors.CodeNotFound, "there is no other member %q", in.Member)
+		}
+		if id, ok := sp.keys[in.Key]; ok {
+			if st := sp.messages[id]; st != nil {
+				return json.Marshal(x.view(st.msg))
+			}
+		}
+		m, err := x.s.post(sp, sp.direct(x.user, in.Member), sp.members[x.user], in.Text, "", in.Key, nil)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(x.view(m))
+	case "channel.join":
+		c := sp.channel(in.Channel)
+		if c == nil {
+			return nil, errf(connectors.CodeNotFound, "there is no channel %q", in.Channel)
+		}
+		if !contains(c.members, x.user) {
+			if c.Kind != messaging.KindChannel {
+				return nil, errf(connectors.CodeInvalid, "channel %q is private: someone there invites the bot", in.Channel)
+			}
+			c.members = append(c.members, x.user)
+			sp.log(change{kind: "channelChanged", channel: c.ID})
+		}
+		return json.RawMessage(`{"ok":true}`), nil
 	}
 	c := x.visible(sp, in.Channel)
 	if c == nil {
@@ -541,7 +613,7 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 	}
 	switch op {
 	case "messages.list":
-		return sp.list(c.ID, in.Thread, in.Since, in.Limit)
+		return sp.list(c.ID, in.Thread, in.Since, in.Limit, x.view)
 	case "message.post":
 		if in.Key == "" || strings.TrimSpace(in.Text) == "" && len(in.Files) == 0 {
 			return nil, errf(connectors.CodeInvalid, "give the message's key and its text")
@@ -551,7 +623,12 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 		}
 		if id, ok := sp.keys[in.Key]; ok {
 			if st := sp.messages[id]; st != nil {
-				return json.Marshal(st.msg)
+				return json.Marshal(x.view(st.msg))
+			}
+		}
+		for _, a := range in.Actions {
+			if a.ID == "" || a.Label == "" {
+				return nil, errf(connectors.CodeInvalid, "give each action its id and label")
 			}
 		}
 		var files []messaging.File
@@ -566,7 +643,11 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 		if err != nil {
 			return nil, err
 		}
-		return json.Marshal(m)
+		if len(in.Actions) > 0 {
+			sp.messages[m.ID].msg.Actions = in.Actions
+			m.Actions = in.Actions
+		}
+		return json.Marshal(x.view(m))
 	case "message.edit":
 		st := sp.message(c.ID, in.ID)
 		if st == nil {
@@ -618,7 +699,7 @@ func (x *session) visible(sp *space, id string) *channel {
 	return c
 }
 
-func (sp *space) list(ch, thread, since string, limit int) (json.RawMessage, error) {
+func (sp *space) list(ch, thread, since string, limit int, view func(messaging.Message) messaging.Message) (json.RawMessage, error) {
 	if limit <= 0 {
 		limit = 50
 	}
@@ -660,7 +741,7 @@ func (sp *space) list(ch, thread, since string, limit int) (json.RawMessage, err
 			if st.gone {
 				out.Deleted = append(out.Deleted, id)
 			} else if len(out.Messages) < limit {
-				out.Messages = append(out.Messages, st.msg)
+				out.Messages = append(out.Messages, view(st.msg))
 			}
 		}
 		return json.Marshal(out)
@@ -671,7 +752,7 @@ func (sp *space) list(ch, thread, since string, limit int) (json.RawMessage, err
 		if st.gone || st.msg.Channel != ch || !keep(st.msg) {
 			continue
 		}
-		all = append(all, st.msg)
+		all = append(all, view(st.msg))
 	}
 	if len(all) > limit {
 		all = all[len(all)-limit:]
@@ -700,6 +781,7 @@ func (x *session) control(sp *space, op string, args json.RawMessage) (json.RawM
 		Operation string   `json:"operation"`
 		Times     int      `json:"times"`
 		N         int      `json:"n"`
+		Action    string   `json:"action"`
 	}
 	if err := json.Unmarshal(args, &in); err != nil {
 		return nil, errf(connectors.CodeInvalid, "the arguments cannot be read: %v", err)
@@ -749,6 +831,24 @@ func (x *session) control(sp *space, op string, args json.RawMessage) (json.RawM
 		}
 		sp.join(messaging.Member{ID: in.User})
 		sp.react(st, in.User, in.Emoji, !in.Removed)
+		return json.RawMessage(`{"ok":true}`), nil
+	case "press":
+		st := sp.message(in.Channel, in.ID)
+		if st == nil {
+			return nil, errf(connectors.CodeNotFound, "there is no message %q", in.ID)
+		}
+		found := false
+		for _, a := range st.msg.Actions {
+			found = found || a.ID == in.Action
+		}
+		if !found {
+			return nil, errf(connectors.CodeNotFound, "message %q has no button %q", in.ID, in.Action)
+		}
+		if in.User == "" {
+			in.User = "u-dana"
+		}
+		sp.join(messaging.Member{ID: in.User})
+		sp.log(change{kind: "actionChosen", channel: st.msg.Channel, message: st.msg.ID, user: in.User, action: in.Action})
 		return json.RawMessage(`{"ok":true}`), nil
 	case "addChannel":
 		if in.Kind == "" {

@@ -26,6 +26,36 @@
           "type": "string"
         },
         "description": "Ids of files uploaded with file.upload"
+      },
+      "actions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "description": "A button on a message",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Our id for the button, given back in actionChosen"
+            },
+            "label": {
+              "type": "string",
+              "description": "Its label"
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "primary",
+                "danger"
+              ],
+              "description": "How it stands out; plain when left out"
+            }
+          },
+          "required": [
+            "id",
+            "label"
+          ]
+        },
+        "description": "Buttons under the message (Slack Block Kit, Discord components, Teams Adaptive Cards); a service without them posts the text alone, so say in the text what to reply instead"
       }
     },
     "required": [
