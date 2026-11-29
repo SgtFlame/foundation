@@ -7,9 +7,10 @@
     {"id": "channel", "name": "Channel", "type": "text", "required": true, "description": "The channel's id"},
     {"id": "author", "name": "Author", "type": "relation", "relation": {"entity": "user"}},
     {"id": "authorName", "name": "Author (name)", "type": "text", "description": "Who wrote it when not a person of the tenant: an agent, or an outside author through a bridge"},
+    {"id": "agent", "name": "Agent", "type": "text", "description": "The agent that wrote it (its nexusAgent record's id), for an agent's message (forge 28m); author is then empty"},
     {"id": "text", "name": "Text", "type": "markdown", "searchable": true},
     {"id": "parent", "name": "Reply to", "type": "text", "description": "The message whose thread it is in; empty in the channel itself"},
-    {"id": "mentions", "name": "Mentions", "type": "tags", "description": "The user ids it mentions"},
+    {"id": "mentions", "name": "Mentions", "type": "tags", "description": "The ids it mentions: users', and agents' (their nexusAgent records'), which runs those that are members of the channel"},
     {"id": "files", "name": "Files", "type": "json", "description": "Its attachments: [{id, name, size, contentType}]"},
     {"id": "private", "name": "Private", "type": "bool", "default": false, "description": "Its channel's, copied so the row rule needs no lookup"},
     {"id": "edited", "name": "Edited", "type": "bool", "default": false},
@@ -26,7 +27,8 @@
     {"id": "by_outside", "fields": ["channel", "outsideId"]}
   ],
   "access": {
-    "update": "principal.kind != 'user' || string(record.author) == principal.user",
-    "delete": "principal.kind != 'user'"
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '') || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
   }
 }

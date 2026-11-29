@@ -1,0 +1,21 @@
+{
+  "name": "Channel agent",
+  "description": "An agent that can be a member of channels (forge 28m, for iteration 26j-2): a record whose principal is an agent principal, with the Agents library's field names (instructions, tools, level, volumes, enabled) so the Agents editor can show it. Added to a channel by its creator (nexus.channel.addAgent), it is given the Channel agent role on that channel alone; a message mentioning it runs it as itself, confined to the channel, and it answers in the thread",
+  "owner": "app:nexus",
+  "titleField": "name",
+  "fields": [
+    {"id": "name", "name": "Name", "type": "text", "required": true, "description": "What people call it, as in @scheduler"},
+    {"id": "description", "name": "Description", "type": "longText", "description": "What it is for, in a line or two"},
+    {"id": "principal", "name": "Principal", "type": "principal", "kind": "agent", "description": "Makes the record an agent principal: it holds roles as people do, and its writes are checked against them alone"},
+    {"id": "instructions", "name": "Instructions", "type": "markdown", "description": "What it does, in plain language: the prompt's instructions"},
+    {"id": "tools", "name": "Tools", "type": "list", "items": {"id": "item", "name": "Item", "type": "text"}, "description": "The tools it is offered, by name (calendar.proposeMeeting); it can call no other. Its reply is posted for it, so it needs no posting tool"},
+    {"id": "level", "name": "Level", "type": "enum", "options": [{"id": "fast", "name": "Fast"}, {"id": "standard", "name": "Standard"}, {"id": "deep", "name": "Deep"}], "default": "standard", "description": "The chat level it runs at (ai.chat.levels)"},
+    {"id": "volumes", "name": "Knowledge", "type": "json", "description": "Volumes it may search with kb.search, as {id, name} items; none named searches none"},
+    {"id": "graph", "name": "Blueprint", "type": "text", "description": "The id of an agent graph it runs in place of nexus-agentReply, with the same inputs and outputs; empty runs the standard one"},
+    {"id": "enabled", "name": "Enabled", "type": "bool", "default": true, "description": "A disabled agent stays in its channels but answers no mention"}
+  ],
+  "access": {
+    "update": "principal.kind == 'app' || (principal.kind == 'user' && string(record._createdBy ?? '') == principal.user)",
+    "delete": "principal.kind == 'app' || (principal.kind == 'user' && string(record._createdBy ?? '') == principal.user)"
+  }
+}

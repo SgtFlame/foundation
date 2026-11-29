@@ -1,7 +1,7 @@
 {
   "id": "nexus-onMember",
   "name": "A membership changed",
-  "description": "Keeps private channels' access in step with their memberships, as the app: a new member of a private channel gets the member role on it when whoever added them is its owner or holds that role there; a member who leaves loses it.",
+  "description": "Keeps channels' access in step with their memberships, as the app: a new member of a private channel gets the member role on it when whoever added them is its owner or holds that role there; a member who leaves loses it. An agent added to a channel (forge 28m), private or not, gets the Channel agent role on it when whoever added it made the agent and is the channel's owner or a member of it (holding the member role, for a private one); an agent taken out loses it.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -65,22 +65,70 @@
       }
     },
     {
-      "id": "plan",
+      "id": "aid",
       "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let a = string(rec.agent ?? \"\"); a == \"\" ? \"none\" : a"
+      }
+    },
+    {
+      "id": "agentRec",
+      "type": "records.get",
+      "title": "The agent added",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusAgent"
+      }
+    },
+    {
+      "id": "adderId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "cid + \"-\" + string(rec._createdBy ?? \"none\")"
+      }
+    },
+    {
+      "id": "adder",
+      "type": "records.get",
+      "title": "Whoever added it, as a member",
       "position": {
         "x": 1360,
         "y": 0
       },
       "config": {
+        "entity": "nexusMember"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
         "type": "json",
-        "expr": "let creator = string(rec._createdBy ?? \"\");\nlet user = string(rec.user ?? \"\");\nlet holders = map(filter(grants ?? [], #.role == \"member\"), string(#.user ?? \"\"));\n{grant: kind == \"created\" \u0026\u0026 (rec.private ?? false) \u0026\u0026 chan != nil \u0026\u0026 user != \"\" \u0026\u0026 (creator == string(chan.owner ?? \"\") || creator in holders),\n revoke: kind == \"deleted\" \u0026\u0026 (rec.private ?? false) \u0026\u0026 user in holders, user: user}"
+        "expr": "let creator = string(rec._createdBy ?? \"\");\nlet user = string(rec.user ?? \"\");\nlet agent = string(rec.agent ?? \"\");\nlet priv = rec.private ?? false;\nlet holders = map(filter(grants ?? [], #.role == \"member\"), string(#.user ?? \"\"));\nlet agents = map(filter(grants ?? [], #.role == \"channelAgent\"), string(#.agent ?? \"\"));\nlet owner = chan != nil \u0026\u0026 creator == string(chan.owner ?? \"\");\nlet mayAdd = agentRec != nil \u0026\u0026 creator != \"\" \u0026\u0026 string(agentRec._createdBy ?? \"\") == creator \u0026\u0026 (owner || (priv ? creator in holders : adder != nil));\n{grant: kind == \"created\" \u0026\u0026 priv \u0026\u0026 chan != nil \u0026\u0026 user != \"\" \u0026\u0026 (owner || creator in holders),\n revoke: kind == \"deleted\" \u0026\u0026 priv \u0026\u0026 user != \"\" \u0026\u0026 user in holders, user: user,\n grantAgent: kind == \"created\" \u0026\u0026 chan != nil \u0026\u0026 agent != \"\" \u0026\u0026 !(agent in agents) \u0026\u0026 mayAdd,\n revokeAgent: kind == \"deleted\" \u0026\u0026 agent != \"\" \u0026\u0026 agent in agents, agent: agent}"
       }
     },
     {
       "id": "grant?",
       "type": "data.expression",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 0
       },
       "config": {
@@ -92,7 +140,7 @@
       "id": "revoke?",
       "type": "data.expression",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 200
       },
       "config": {
@@ -101,15 +149,51 @@
       }
     },
     {
+      "id": "grantAgent?",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.grantAgent"
+      }
+    },
+    {
+      "id": "revokeAgent?",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.revokeAgent"
+      }
+    },
+    {
       "id": "user",
       "type": "data.expression",
       "position": {
-        "x": 1700,
-        "y": 400
+        "x": 2040,
+        "y": 800
       },
       "config": {
         "type": "string",
         "expr": "plan.user"
+      }
+    },
+    {
+      "id": "agent",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.agent"
       }
     },
     {
@@ -137,10 +221,22 @@
       }
     },
     {
+      "id": "agentRole",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"channelAgent\""
+      }
+    },
+    {
       "id": "if1",
       "type": "flow.branch",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       }
     },
@@ -148,7 +244,23 @@
       "id": "if2",
       "type": "flow.branch",
       "position": {
-        "x": 2380,
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "if3",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "if4",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
         "y": 0
       }
     },
@@ -156,7 +268,7 @@
       "id": "give",
       "type": "authz.grantRole",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 200
       }
     },
@@ -164,7 +276,23 @@
       "id": "take",
       "type": "authz.revokeRole",
       "position": {
-        "x": 2720,
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "giveAgent",
+      "type": "authz.grantRole",
+      "position": {
+        "x": 3400,
+        "y": 200
+      }
+    },
+    {
+      "id": "takeAgent",
+      "type": "authz.revokeRole",
+      "position": {
+        "x": 3740,
         "y": 0
       }
     }
@@ -236,6 +364,56 @@
         "pin": "value"
       },
       "to": {
+        "node": "aid",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agentRec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "adderId",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "adderId",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "adderId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "adder",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
         "node": "plan",
         "pin": "rec"
       }
@@ -258,6 +436,26 @@
       "to": {
         "node": "plan",
         "pin": "grants"
+      }
+    },
+    {
+      "from": {
+        "node": "agentRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentRec"
+      }
+    },
+    {
+      "from": {
+        "node": "adder",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "adder"
       }
     },
     {
@@ -296,7 +494,37 @@
         "pin": "value"
       },
       "to": {
+        "node": "grantAgent?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revokeAgent?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
         "node": "user",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agent",
         "pin": "plan"
       }
     },
@@ -437,6 +665,146 @@
       },
       "to": {
         "node": "take",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "if2",
+        "pin": "false"
+      },
+      "to": {
+        "node": "if3",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "grantAgent?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if3",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if3",
+        "pin": "true"
+      },
+      "to": {
+        "node": "giveAgent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "giveAgent",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "agentRole",
+        "pin": "value"
+      },
+      "to": {
+        "node": "giveAgent",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "giveAgent",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "giveAgent",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "if3",
+        "pin": "false"
+      },
+      "to": {
+        "node": "if4",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "revokeAgent?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if4",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if4",
+        "pin": "true"
+      },
+      "to": {
+        "node": "takeAgent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "takeAgent",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "agentRole",
+        "pin": "value"
+      },
+      "to": {
+        "node": "takeAgent",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "takeAgent",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "takeAgent",
         "pin": "record"
       }
     }
