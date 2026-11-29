@@ -14,11 +14,16 @@
     {"id": "private", "name": "Private", "type": "bool", "default": false, "description": "Its channel's, copied so the row rule needs no lookup"},
     {"id": "edited", "name": "Edited", "type": "bool", "default": false},
     {"id": "deleted", "name": "Deleted", "type": "bool", "default": false},
+    {"id": "authorAvatar", "name": "Author (picture)", "type": "text", "description": "An outside author's picture URL, through a bridge, when the service gives one (forge 26f-2)"},
+    {"id": "outsideAuthor", "name": "Outside author", "type": "text", "description": "The outside author's member id on the bridged service (forge 26f-2)"},
+    {"id": "outsideId", "name": "Outside id", "type": "text", "description": "The message's id on the bridged service: set when it came through the bridge, or once it went out through it; a message with one never goes out again (forge 26f-2)"},
+    {"id": "outsideSynced", "name": "Bridged as", "type": "json", "description": "What the bridged service holds of it, {text, deleted}, so only a change made here goes out (forge 26f-2)"},
     {"id": "createdAt", "name": "Sent", "type": "createdAt"}
   ],
   "indexes": [
     {"id": "by_channel", "fields": ["channel", "createdAt"]},
-    {"id": "by_parent", "fields": ["parent", "createdAt"]}
+    {"id": "by_parent", "fields": ["parent", "createdAt"]},
+    {"id": "by_outside", "fields": ["channel", "outsideId"]}
   ],
   "access": {
     "update": "principal.kind != 'user' || string(record.author) == principal.user",

@@ -2,7 +2,7 @@
   "id": "nexus",
   "name": "Nexus",
   "icon": "forum",
-  "description": "Native channels (forge 26d-3): channels, private channels and direct conversations, their members, messages with mentions, files and threads, and reactions, with the unread counts and the tools agents use. A library app: Forge's Messaging app draws it, bridges and agents build on it.",
+  "description": "Native channels (forge 26d-3): channels, private channels and direct conversations, their members, messages with mentions, files and threads, and reactions, with the unread counts and the tools agents use. A library app: Forge's Messaging app draws it, agents build on it, and a channel may be bridged to an outside chat service (forge 26f-2: bridgeConnection and bridgeChannel, set by its owner with record.update).",
   "entities": [
     "nexusChannel",
     "nexusMember",
@@ -187,6 +187,30 @@
       "title": "A message was posted",
       "description": "Notifies the people a new message mentions, as the app, once per message and person (key nexus:<message>:mention): in a private channel only its members, and never its author. The notification links to the message.",
       "graph": "nexus-onMessage"
+    },
+    {
+      "id": "onBridgeOut",
+      "title": "A message to send through a bridge",
+      "description": "Sends a message posted, edited or deleted in a bridged channel out to its outside channel (forge 26f-2), as the app, unless the change was the app's own (what the bridge brought in never goes back out): enqueues nexus-bridgePush, one at a time per message.",
+      "graph": "nexus-onBridgeOut"
+    },
+    {
+      "id": "onBridgedPosted",
+      "title": "A bridged message was posted",
+      "description": "Takes a message posted on an outside chat service a channel is bridged to (forge 26f-2): enqueues nexus-bridgePull, which posts it as its outside author once, or keeps the outside id of our own post.",
+      "graph": "nexus-onBridgedPosted"
+    },
+    {
+      "id": "onBridgedEdited",
+      "title": "A bridged message was edited",
+      "description": "Takes an edit made on an outside chat service a channel is bridged to (forge 26f-2): enqueues nexus-bridgePull, which changes the message's text here.",
+      "graph": "nexus-onBridgedEdited"
+    },
+    {
+      "id": "onBridgedDeleted",
+      "title": "A bridged message was deleted",
+      "description": "Takes a deletion made on an outside chat service a channel is bridged to (forge 26f-2): enqueues nexus-bridgePull, which deletes the message here.",
+      "graph": "nexus-onBridgedDeleted"
     }
   ],
   "tools": [

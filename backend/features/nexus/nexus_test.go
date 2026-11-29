@@ -2,12 +2,12 @@ package nexus_test
 
 import (
 	"context"
-	"sync"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -25,6 +25,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/cognition/engine"
 	cognitionnodes "github.com/SgtFlame/foundation/backend/features/cognition/nodes"
 	"github.com/SgtFlame/foundation/backend/features/cognition/traces"
+	"github.com/SgtFlame/foundation/backend/features/connectors"
+	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
+	connectorsnodes "github.com/SgtFlame/foundation/backend/features/connectors/nodes"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/identity"
@@ -36,6 +39,8 @@ import (
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
 	"github.com/SgtFlame/foundation/backend/features/live/project"
 	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
+	"github.com/SgtFlame/foundation/backend/features/messaging"
+	"github.com/SgtFlame/foundation/backend/features/messaging/msgtest"
 	"github.com/SgtFlame/foundation/backend/features/nexus"
 	"github.com/SgtFlame/foundation/backend/features/notifications"
 	"github.com/SgtFlame/foundation/backend/features/records"
@@ -62,6 +67,10 @@ type stack struct {
 	p    *project.Projections
 	data data.Deps
 	n    atomic.Int64
+	// The connector stack, for bridges (forge 26f-2)
+	srv        *natsd.Server
+	dispatcher *connectors.Dispatcher
+	connDeps   func() connections.Deps
 }
 
 const (
@@ -79,6 +88,7 @@ func user(id uint64) features.ServiceArgs {
 // its users given the Nexus user role.
 func newStack(t *testing.T) *stack {
 	reg := extensions.NewRegistry()
+	reg.Declare(livenodes.TriggerEvents, connectors.Contracts, connectors.Types)
 	cognitionnodes.Contribute(reg)
 	uinodes.Contribute(reg)
 	authznodes.Contribute(reg)
@@ -96,6 +106,8 @@ func newStack(t *testing.T) *stack {
 		branchDeps branches.Deps
 		jobDeps    jobs.Deps
 		jobNodes   jobsnodes.Deps
+		cxDeps     connectors.Deps
+		connDeps   connections.Deps
 	)
 	livenodes.Contribute(reg, func() livenodes.Deps { return nodeDeps })
 	drafts.Contribute(reg, func() drafts.Deps { return draftDeps })
@@ -108,6 +120,16 @@ func newStack(t *testing.T) *stack {
 	branches.Contribute(reg, func() branches.Deps { return branchDeps })
 	jobs.Contribute(reg, func() jobs.Deps { return jobDeps })
 	jobsnodes.Contribute(reg, func() jobsnodes.Deps { return jobNodes })
+	// Connectors, for bridges (forge 26f-2): chat.messaging@1, the
+	// Messaging test server, connections and their event sources
+	connectors.Contribute(reg, func() connectors.Deps { return cxDeps })
+	connectorsnodes.Contribute(reg, func() connectors.Deps { return cxDeps })
+	connections.Contribute(reg, func() connections.Deps { return connDeps })
+	connections.ContributeTrigger(reg, func() connections.Deps { return connDeps })
+	messaging.Contribute(reg)
+	msgtest.Contribute(reg)
+	connectors.ContributeAccess(reg)
+	connections.ContributeAccess(reg)
 	notifications.ContributeAccess(reg)
 	notifications.Contribute(reg, func() notifications.Deps { return dataDeps })
 	authz.Contribute(reg)
@@ -160,6 +182,13 @@ func newStack(t *testing.T) *stack {
 	records.SetPlacement(installs.Placement(func() installs.Deps { return installDep }))
 	t.Cleanup(func() { records.SetPlacement(nil) })
 	jobDeps = jobs.Deps{Projections: p, Bus: b, Engine: eng, Config: settings{jobs.Settings{MaxConcurrent: 4, MaxAttempts: 3, BackoffSeconds: 1, MaxBackoffSeconds: 1, DoneHours: 24}}}
+	registry := connectors.NewRegistry(reg, srv.JS())
+	registry.SetCheckEvery(50 * time.Millisecond)
+	t.Cleanup(registry.Close)
+	cx := connections.Connections{Deps: func() connections.Deps { return connDeps }}
+	dispatcher := &connectors.Dispatcher{NC: srv.Conn(), Registry: registry, Connections: cx, Failed: cx.Failed, Timeout: 10 * time.Second}
+	cxDeps = connectors.Deps{Registry: registry, Dispatcher: dispatcher}
+	connDeps = connections.Deps{Projections: p, Bus: b, Registry: registry, Secrets: memSecrets{}, Dispatcher: dispatcher}
 	nodesRunner := jobs.New(jobDeps, jobs.Options{Name: "nodes"})
 	t.Cleanup(nodesRunner.Close)
 	jobNodes = jobsnodes.Deps{Runner: nodesRunner, Store: p}
@@ -197,7 +226,8 @@ func newStack(t *testing.T) *stack {
 	if err := runner.Serve(features.LocalTenantID); err != nil {
 		t.Fatal(err)
 	}
-	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps}
+	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps,
+		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }}
 }
 
 func until(t *testing.T, what string, ok func() bool) {

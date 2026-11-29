@@ -64,6 +64,27 @@ The Messaging app (Forge's starter library) is the pages over this app. For it:
 - A query graph that reads an app projection with *Read projection* now runs again when the key changed between its read and its watch's start (Foundation `live/nodes`, `Read.Checked`/`Seq`). An app projector starts on its first read, so its first folds land right after that read, and `unread` used to stay at its first count.
 - `TestChannels` follows `unread` live.
 
+## Built in forge 26f-2: bridged channels
+
+A channel may be bridged to a channel of an outside chat service through a `chat.messaging@1` connection (Slack, Discord and Teams in 26g to 26i, the Messaging test server today). Both sides then hold one conversation, with no echo (forge plan `026f-2-Bridges.md`; iteration question 8: an outside author is a name and avatar on the message).
+
+- **Data.** *Channel* gained `bridgeConnection` (a `connection` field for `chat.messaging@1`, so the app may use the connection a channel holds, `connections.Held`) and `bridgeChannel` (the outside channel's id), indexed `by_bridge`. Its owner sets both with `record.update`; clearing them ends the bridge. *Message* gained `outsideId` (indexed `by_outside` with the channel), `outsideAuthor` (the outside member's id), `authorAvatar` (empty until a service gives a picture) and `outsideSynced` (`{text, deleted}`: what the outside service holds).
+- **Out.** The `onBridgeOut` trigger (`nexus-onBridgeOut`) fires when a message of a bridged channel is posted, or its text changes or it is deleted, by anyone but the app. It enqueues `nexus-bridgePush`, one at a time per message.
+  - A message with no outside id is posted with `message.post`, keyed by the message's id, in its parent's outside thread when the parent went out. Its outside id is then kept.
+  - A message with an outside id is edited when its text differs from `outsideSynced`, or deleted once deleted here.
+  - The app's own writes never fire the trigger (*On record changed* skips its own app's changes), so what the bridge brings in and its bookkeeping never go back out.
+- **In.** `onBridgedPosted`, `onBridgedEdited` and `onBridgedDeleted` (*On connector event* on the contract's three message events) enqueue `nexus-bridgePull`, one at a time per outside message and once per notice. It finds the channel holding the connection and outside channel, then:
+  - a message the channel holds by outside id is edited or deleted;
+  - the echo of our own post (its `key` one of the channel's messages) only keeps its outside id;
+  - any other message is created as the app, with no `author` but `authorName`, `outsideAuthor` and `authorAvatar`, in the thread of the message it replies to. Its id is `bx-<channel>-<outside id>` (with `.`, `:`, `@`, `/` and spaces made `_`), so a redelivered notice posts nothing.
+- **Tests.** `TestBridge` bridges a channel to the test server's `#general` and checks the following:
+  - a message posted outside appears once as its outside author;
+  - one posted here goes out once and is not taken back;
+  - a reply keeps its thread;
+  - a redelivered notice changes nothing;
+  - edits and deletes follow both ways.
+  The nexus fixture now has the connector stack (`connections.ContributeTrigger`, the dispatcher, `msgtest` served by `serveChat`).
+
 ## Tests
 
 `go test ./features/nexus`:
@@ -78,4 +99,5 @@ The fixture is the stack serve wires, with access control and a job runner for t
 - Mention counts per channel: mentions reach people as notifications instead.
 - Removing someone else from a channel.
 - Retention settings and channel export.
+- Bridges: reactions and files do not cross yet. An outside delete that arrives before its post (each event has its own trigger) leaves the post. The contract's authors carry no avatar yet. Mentions of outside members stay as written (`@<member id>`).
 - A record command sent directly (`record.create` on `nexusMessage`) skips the command's checks: entity and row rules still hold, but such a message may claim `private: false` in a private channel.
