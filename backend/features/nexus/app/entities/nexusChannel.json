@@ -65,6 +65,19 @@
       "description": "Read-only: no one posts or joins"
     },
     {
+      "id": "bridgeConnection",
+      "name": "Bridged through",
+      "type": "connection",
+      "contract": "chat.messaging@1",
+      "description": "The outside chat connection (Slack, Discord, Teams) this channel is bridged to, with bridgeChannel: one conversation on both sides (forge 26f-2)"
+    },
+    {
+      "id": "bridgeChannel",
+      "name": "Bridged channel",
+      "type": "text",
+      "description": "The outside channel's id (channels.list on the bridge connection) whose messages appear here and to which messages here go (forge 26f-2)"
+    },
+    {
       "id": "createdAt",
       "name": "Made",
       "type": "createdAt"
@@ -73,6 +86,14 @@
       "id": "createdBy",
       "name": "Made by",
       "type": "createdBy"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_bridge",
+      "fields": [
+        "bridgeChannel"
+      ]
     }
   ],
   "access": {

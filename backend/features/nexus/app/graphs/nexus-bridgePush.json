@@ -1,0 +1,1124 @@
+{
+  "id": "nexus-bridgePush",
+  "name": "Send a message through its bridge",
+  "description": "The job sending a message's change to its channel's bridged outside channel (forge 26f-2), as the app, one at a time per message. A message with no outside id is posted (message.post keyed by its id, so a retry posts once; in its parent's outside thread when the parent went out), and its outside id is kept, so it never goes out again; one with an outside id is edited when its text differs from what the bridge last sent or took (outsideSynced), or deleted once deleted here. Skipped when the channel is not bridged or nothing changed.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "message",
+            "name": "message",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "(message ?? \"\") == \"\" ? \"none\" : message",
+        "type": "string"
+      }
+    },
+    {
+      "id": "m",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "cidOf",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "m == nil || string(m.channel ?? \"\") == \"\" ? \"none\" : string(m.channel)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "pidOf",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "expr": "m == nil || string(m.parent ?? \"\") == \"\" ? \"none\" : string(m.parent)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "par",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let linked = m != nil \u0026\u0026 chan != nil \u0026\u0026 string(chan.bridgeConnection ?? \"\") != \"\" \u0026\u0026 string(chan.bridgeChannel ?? \"\") != \"\";\nlet oid = string(m?.outsideId ?? \"\");\nlet synced = m?.outsideSynced ?? {};\nlet text = string(m?.text ?? \"\");\nlet gone = m?.deleted ?? false;\n{mode: !linked ? \"skip\" : oid == \"\" ? (gone || text == \"\" ? \"skip\" : \"post\") : gone ? ((synced.deleted ?? false) ? \"skip\" : \"delete\") : text != string(synced.text ?? \"\") ? \"edit\" : \"skip\",\n connection: string(chan?.bridgeConnection ?? \"\"), channel: string(chan?.bridgeChannel ?? \"\"), id: oid, text: text, thread: string(par?.outsideId ?? \"\")}"
+      }
+    },
+    {
+      "id": "isSkip",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.mode == \"skip\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifSkip",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.connection",
+        "type": "string"
+      }
+    },
+    {
+      "id": "outChan",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.channel",
+        "type": "string"
+      }
+    },
+    {
+      "id": "text",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.text",
+        "type": "string"
+      }
+    },
+    {
+      "id": "oid",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "expr": "plan.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "thread",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "expr": "plan.thread",
+        "type": "string"
+      }
+    },
+    {
+      "id": "isPost",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1200
+      },
+      "config": {
+        "expr": "plan.mode == \"post\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifPost",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "post",
+      "type": "connector.call",
+      "title": "Post it outside",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "contract": "chat.messaging@1",
+        "operation": "message.post",
+        "connection": true,
+        "inputs": [
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "key",
+            "name": "key",
+            "type": "string"
+          },
+          {
+            "id": "text",
+            "name": "text",
+            "type": "string"
+          },
+          {
+            "id": "thread",
+            "name": "thread",
+            "type": "string",
+            "optional": true
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "postedArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "expr": "{entity: \"nexusMessage\", set: {outsideId: id, outsideSynced: {text: plan.text}}}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "savePosted",
+      "type": "live.sendCommand",
+      "title": "Keep its outside id",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "isEdit",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1400
+      },
+      "config": {
+        "expr": "plan.mode == \"edit\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifEdit",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "edit",
+      "type": "connector.call",
+      "title": "Edit it outside",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "contract": "chat.messaging@1",
+        "operation": "message.edit",
+        "connection": true,
+        "inputs": [
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "id": "text",
+            "name": "text",
+            "type": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "editedArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1600
+      },
+      "config": {
+        "expr": "{entity: \"nexusMessage\", set: {outsideSynced: {text: plan.text}}}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "saveEdited",
+      "type": "live.sendCommand",
+      "title": "Keep what went out",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "delete",
+      "type": "connector.call",
+      "title": "Delete it outside",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "contract": "chat.messaging@1",
+        "operation": "message.delete",
+        "connection": true,
+        "inputs": [
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "deleted",
+            "name": "deleted",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "deletedArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "{entity: \"nexusMessage\", set: {outsideSynced: {text: \"\", deleted: true}}}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "saveDeleted",
+      "type": "live.sendCommand",
+      "title": "Keep that it went out",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 600
+      },
+      "config": {
+        "expr": "let e = perr ?? eerr ?? derr; \"the bridge refused the message: \" + string(e?.message ?? e?.code ?? \"unknown\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "jobs.fail",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "retryable": false
+      }
+    },
+    {
+      "id": "saveWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "expr": "\"the bridge's outside id could not be kept: \" + string(m1 ?? m2 ?? m3 ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "saveFail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "mid",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "m",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "m",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cidOf",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "cidOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "m",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pidOf",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "pidOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "par",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "m",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "par",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "par"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isSkip",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifSkip",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isSkip",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifSkip",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSkip",
+        "pin": "true"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outChan",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "text",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "oid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "thread",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isPost",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSkip",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifPost",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isPost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifPost",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPost",
+        "pin": "true"
+      },
+      "to": {
+        "node": "post",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "outChan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "text",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "thread",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "thread"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "id"
+      },
+      "to": {
+        "node": "postedArgs",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postedArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "then"
+      },
+      "to": {
+        "node": "savePosted",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "savePosted",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "postedArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "savePosted",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isEdit",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPost",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifEdit",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isEdit",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifEdit",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifEdit",
+        "pin": "true"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "outChan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "oid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "text",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "editedArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "then"
+      },
+      "to": {
+        "node": "saveEdited",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveEdited",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "editedArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveEdited",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "ifEdit",
+        "pin": "false"
+      },
+      "to": {
+        "node": "delete",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "delete",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "outChan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "delete",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "oid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "delete",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "delete",
+        "pin": "then"
+      },
+      "to": {
+        "node": "saveDeleted",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveDeleted",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "deletedArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveDeleted",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "delete",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "error"
+      },
+      "to": {
+        "node": "why",
+        "pin": "perr"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "error"
+      },
+      "to": {
+        "node": "why",
+        "pin": "eerr"
+      }
+    },
+    {
+      "from": {
+        "node": "delete",
+        "pin": "error"
+      },
+      "to": {
+        "node": "why",
+        "pin": "derr"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "savePosted",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "saveFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "saveEdited",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "saveFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "saveDeleted",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "saveFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "savePosted",
+        "pin": "message"
+      },
+      "to": {
+        "node": "saveWhy",
+        "pin": "m1"
+      }
+    },
+    {
+      "from": {
+        "node": "saveEdited",
+        "pin": "message"
+      },
+      "to": {
+        "node": "saveWhy",
+        "pin": "m2"
+      }
+    },
+    {
+      "from": {
+        "node": "saveDeleted",
+        "pin": "message"
+      },
+      "to": {
+        "node": "saveWhy",
+        "pin": "m3"
+      }
+    },
+    {
+      "from": {
+        "node": "saveWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveFail",
+        "pin": "message"
+      }
+    }
+  ]
+}
