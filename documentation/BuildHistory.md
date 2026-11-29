@@ -1156,6 +1156,12 @@ Forge 40h's walk fixed two browser bugs in `@foundation/common`:
 - `mui.chart`'s funnel drew nothing. Its slices kept their value in `y`, which Recharts spreads over each trapezoid's geometry; the value is now `v`.
 - The renderer's icon map lacked `call`, `chat` and `groups`.
 
+### After forge 40h: CRM follow-ups (Foundation side)
+- `records/data` expands `user` fields as relations to `user` (`Records.md` › *Changed after forge 40h*).
+- `mui.text` `time`/`timeFormat`, the people picker for `user` fields, the funnel drawn as bands (`ServerUI.md` › *Changed after forge 40h*).
+- The `crm` library's `crm.pipelineTotals` names each owner in `groups[].name`.
+- **Later work**: show times with `mui.text`'s `time` (never formatted on the server); a free-solo MUI `Autocomplete` whose labels arrive late needs a `key` that changes with them, or it keeps the first text it showed.
+
 ## Part 30o (Linear)
 
 `tasks.linear` (`features/tasks/tracker/linear`, `linearsim`): `tasks.tracker@1` on Linear's GraphQL API with a personal API key. Linear lets a client choose an issue's or comment's id, so a create's key becomes a UUID and a retry finds it; a version is `updatedAt`; changes are polled by `updatedAt` and `createdAt` cursors. Documented in `Tasks.md` › *Built in forge 30o (Linear)*. Jira (30o's other half) follows the same shape. A GraphQL simulator dispatches on `operationName` and does not parse the query, so only a real recording checks the query text.
