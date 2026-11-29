@@ -2,7 +2,9 @@
 // The field's collaboration room (Collab.openDoc, kind record) holds the
 // document as a document file does, {format: 1, doc}; the room's writer
 // saves it with record.setRichText a second after typing pauses. The view
-// is the workbench's rich-text editor (editors/richtext).
+// is the workbench's rich-text editor (editors/richtext). Given page (forge
+// 35b-3) it edits a docs page's document instead (kind docsPage), with the
+// page's comments beside it and suggesting mode, always on for a Commenter.
 
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Box, Typography } from '@mui/material'
@@ -17,10 +19,11 @@ import type { BlockCommand } from '../../../editors/richtext/BlockChrome.tsx'
 import { openWorkbenchLink } from '../../../workbench/links.ts'
 import { useUiHost } from '../../UiHostContext.ts'
 import type { RendererProps } from '../../points.ts'
+import type { Person } from '../../../editors/richtext/CommentsPanel.tsx'
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
 
-type Room = { fileId: string; readOnly: boolean } | { error: string }
+type Room = { fileId: string; readOnly: boolean; suggestOnly?: boolean } | { error: string }
 
 // What a richText field's editor takes, from doc.richText's props or a
 // record form's field
@@ -28,6 +31,10 @@ export interface RichTextFieldProps {
   entity: string
   id: string
   field: string
+  // A docs page whose document to edit, with its comments (35b-3), in
+  // place of a record's field
+  page?: string
+  people?: Person[]
   mode?: RichTextMode
   toolbar?: boolean
   outline?: boolean
@@ -52,11 +59,12 @@ export default function DocRichText(p: RendererProps) {
   const mode = (['page', 'pageless', 'compact', 'blocks'].includes(str(p.props.mode)) ? str(p.props.mode) : 'pageless') as RichTextMode
   const minHeight = p.props.minHeight as number | undefined
   const maxHeight = p.props.maxHeight as number | undefined
-  if (!str(p.props.entity) && !str(p.props.id) && p.props.value && typeof p.props.value === 'object') {
+  if (!str(p.props.page) && !str(p.props.entity) && !str(p.props.id) && p.props.value && typeof p.props.value === 'object') {
     return <StaticRichText value={p.props.value as Record<string, unknown>} minHeight={minHeight} maxHeight={maxHeight} />
   }
   return (
     <RichTextField entity={str(p.props.entity)} id={str(p.props.id)} field={str(p.props.field)} mode={mode}
+      page={str(p.props.page) || undefined} people={Array.isArray(p.props.people) ? (p.props.people as Person[]) : undefined}
       toolbar={p.props.toolbar !== false} outline={!!p.props.outline} placeholder={str(p.props.placeholder) || undefined}
       minHeight={minHeight} maxHeight={maxHeight} disabled={!!p.props.disabled}
       onSaved={(at) => handles.current('saved') && emit.current('saved', { at })}
@@ -73,30 +81,31 @@ export default function DocRichText(p: RendererProps) {
 }
 
 export function RichTextField(p: RichTextFieldProps) {
-  const { entity, id, field } = p
+  const { entity, id, field, page } = p
   const [room, setRoom] = useState<Room>()
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    if (!entity || !id || !field) return
+    if (!page && (!entity || !id || !field)) return
     let alive = true
-    Collab.openDoc({ kind: 'record', ref: { entity, id, field } })
-      .then((r) => alive && setRoom(r.fileId ? { fileId: r.fileId, readOnly: !!r.readOnly } : { error: r.message ?? 'cannot open' }))
+    const open = page ? Collab.openDoc({ kind: 'docsPage', ref: { page } }) : Collab.openDoc({ kind: 'record', ref: { entity, id, field } })
+    open
+      .then((r) => alive && setRoom(r.fileId ? { fileId: r.fileId, readOnly: !!r.readOnly, suggestOnly: !!r.suggestOnly } : { error: r.message ?? 'cannot open' }))
       .catch((e: Error) => alive && setRoom({ error: e.message }))
     return () => {
       alive = false
     }
-  }, [entity, id, field, attempt])
-  if (!entity || !id || !field) return <Typography variant="body2" color="text.secondary">Save the record to edit this together.</Typography>
+  }, [entity, id, field, page, attempt])
+  if (!page && (!entity || !id || !field)) return <Typography variant="body2" color="text.secondary">Save the record to edit this together.</Typography>
   if (!room) return <Box sx={{ minHeight: p.minHeight ?? 160 }} />
   if ('error' in room) return <Alert severity="error" variant="outlined">{room.error}</Alert>
   return (
-    <RoomEditor key={room.fileId} fileId={room.fileId} readOnly={room.readOnly || !!p.disabled} p={p}
+    <RoomEditor key={room.fileId} fileId={room.fileId} readOnly={(room.readOnly && !room.suggestOnly) || !!p.disabled} suggestOnly={!!room.suggestOnly && !p.disabled} p={p}
       // A dropped room (the server restarted, or the room emptied) is opened again
       onClosed={() => setTimeout(() => setAttempt((a) => a + 1), 500)} />
   )
 }
 
-function RoomEditor({ fileId, readOnly, p, onClosed }: { fileId: string; readOnly: boolean; p: RichTextFieldProps; onClosed(): void }) {
+function RoomEditor({ fileId, readOnly, suggestOnly, p, onClosed }: { fileId: string; readOnly: boolean; suggestOnly: boolean; p: RichTextFieldProps; onClosed(): void }) {
   const session = useCollabSession(fileId, readOnly, richTextContent)
   const state = useCollabState(session)
   const closed = useRef(onClosed)
@@ -112,7 +121,7 @@ function RoomEditor({ fileId, readOnly, p, onClosed }: { fileId: string; readOnl
   return (
     <RichTextView session={session} readOnly={readOnly} mode={p.mode ?? 'compact'} toolbar={p.toolbar} outline={p.outline} placeholder={p.placeholder}
       minHeight={p.minHeight} maxHeight={p.maxHeight} label={p.label} onLink={p.onLink} onSelection={p.onSelection}
-      items={p.items} onCommand={p.onCommand} />
+      items={p.items} onCommand={p.onCommand} suggestOnly={suggestOnly} comments={p.page ? { page: p.page, people: p.people } : undefined} />
   )
 }
 

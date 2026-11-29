@@ -1,0 +1,487 @@
+{
+  "id": "cmd-docs-comment-add",
+  "name": "docs.comment.add",
+  "description": "Adds a comment on a page as its author: a thread's first comment (anchored to a range, or on the whole page, optionally assigned) or a reply in a thread. Refused unless the sender may comment on the page (a Commenter or Member on it or an ancestor, or the Volume's read), when the page is in the trash, or when the thread is not one of the page's.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "command": "comment.add",
+    "title": "Comment on a page",
+    "description": "Adds a comment (target: its new id) on page: a thread's first comment, or a reply when thread names one. args {page, body (Markdown), thread?, anchor? and quote? (a first comment's range, from the editor), mentions? (user ids), assignee? (a first comment's, a user id)}",
+    "args": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "string",
+          "description": "The page's id"
+        },
+        "body": {
+          "type": "string",
+          "description": "What the comment says, in Markdown"
+        },
+        "thread": {
+          "type": "string",
+          "description": "The thread's first comment, for a reply; left out, a new thread"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "The range a new thread is about, as the editor encodes it; left out, the whole page"
+        },
+        "quote": {
+          "type": "string",
+          "description": "The anchored text"
+        },
+        "mentions": {
+          "type": "array",
+          "description": "The ids of the users the comment mentions, as text",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assignee": {
+          "type": "string",
+          "description": "The id of the user a new thread is assigned to"
+        }
+      },
+      "required": [
+        "page",
+        "body"
+      ]
+    },
+    "area": "rec",
+    "targetType": "docsComment",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "pageId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(args.page ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "page",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "volumeId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(page?.volume ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "comment",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "\"comment\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "may",
+      "type": "docs.mayUseVolume",
+      "title": "May comment on the page",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "threadId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "(args.thread ?? \"\") == \"\" ? \"none\" : string(args.thread)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "thread",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsComment"
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "let pid = string(args.page ?? \"\");\nlet tid = string(args.thread ?? \"\");\nlet root = tid == \"\";\n{problem: state != nil ? \"there is already a comment \" + target\n  : page == nil ? \"there is no page \" + pid\n  : page.trashedAt != nil ? \"the page is in the trash\"\n  : !may ? \"you may not comment on page \" + pid\n  : trim(string(args.body ?? \"\")) == \"\" ? \"a comment needs a body\"\n  : !root \u0026\u0026 (thread == nil || string(thread.page ?? \"\") != pid) ? \"there is no thread \" + tid + \" on page \" + pid\n  : !root \u0026\u0026 string(thread.thread ?? \"\") != \"\" ? \"reply to a thread's first comment\" : \"\",\n values: {page: pid, volume: string(page?.volume ?? \"\"), scope: concat([pid], map(page?.ancestors ?? [], string(#))),\n   thread: tid, author: user, body: string(args.body ?? \"\"), mentions: map(args.mentions ?? [], string(#)),\n   assignee: root ? string(args.assignee ?? \"\") : \"\", assignedBy: root \u0026\u0026 string(args.assignee ?? \"\") != \"\" ? user : \"\", resolved: false,\n   anchor: root ? string(args.anchor ?? \"\") : \"\", quote: root ? string(args.quote ?? \"\") : \"\"}}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "create",
+      "type": "records.create",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsComment"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "pageId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "page",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "volumeId",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "volumeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "may",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "comment",
+        "pin": "value"
+      },
+      "to": {
+        "node": "may",
+        "pin": "access"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "may",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "threadId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "threadId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "thread",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "may",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "may"
+      }
+    },
+    {
+      "from": {
+        "node": "thread",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "thread"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "create",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "values"
+      }
+    }
+  ]
+}

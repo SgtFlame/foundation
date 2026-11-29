@@ -64,6 +64,15 @@ import { FindHighlight, findKey } from './findHighlight.ts'
 import { findInBlocks, nextMatch, replacements, type FindOptions, type Range } from './find.ts'
 import { describeSelection, headings, textBlocks, type Heading } from './blocks.ts'
 import { paragraphStyles, styleOf, stylesCss, type ParagraphStyle } from './styles.ts'
+import { Suggesting } from './suggestMarks.ts'
+import { suggestionsOf } from './suggestions.ts'
+import { CommentHighlights } from './commentHighlights.ts'
+import { CommentsPanel, pendingFrom, type PendingComment, type Person } from './CommentsPanel.tsx'
+import { SuggestionsPanel } from './SuggestionsPanel.tsx'
+import { session as browserSession } from '../../session/session.ts'
+import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined'
+import AddCommentOutlinedIcon from '@mui/icons-material/AddCommentOutlined'
+import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined'
 
 // blocks (forge 35c-2) is block mode: the slash menu, drag handles and
 // collapsible toggles, without page view
@@ -96,6 +105,12 @@ export interface RichTextViewProps {
   onCommand?(c: BlockCommand): void
   // Shows the page/block mode switch in the toolbar
   onMode?(mode: 'page' | 'blocks'): void
+  // Suggesting mode (forge 35b-3): the reader may only suggest (a page's
+  // Commenter), so edits are always suggestions; else a toolbar switch
+  suggestOnly?: boolean
+  // A docs page's comments beside the text (forge 35b-3), people being
+  // whom @mentions and assignment offer
+  comments?: { page: string; people?: Person[] }
 }
 
 function useCollabState(session: CollabSession): CollabState {
@@ -121,11 +136,25 @@ export function RichTextView(p: RichTextViewProps) {
   setupRef.current = setup
   const [layout, setLayout] = useState<Layout>()
   const box = pageBox(setup)
+  // Suggesting (35b-3): forced for who may only suggest
+  const [suggestingOn, setSuggesting] = useState(false)
+  const suggesting = !!p.suggestOnly || suggestingOn
+  const suggestingRef = useRef(suggesting)
+  suggestingRef.current = suggesting
+  const [activeComment, setActiveComment] = useState<string>()
 
   const editor = useEditor({
     extensions: [
       ...baseExtensions(),
       FindHighlight,
+      Suggesting.configure({
+        active: () => suggestingRef.current,
+        author: () => {
+          const user = browserSession.get().account?.user
+          return { id: user?.id ?? '', name: user?.displayName || user?.username || '' }
+        },
+      }),
+      CommentHighlights.configure({ onClick: (id: string) => setActiveComment(id) }),
       Pagination.configure({
         enabled: () => pagedRef.current,
         setup: () => setupRef.current,
@@ -217,6 +246,16 @@ export function RichTextView(p: RichTextViewProps) {
   const blockMode = p.mode === 'blocks'
   const items = useMemo(() => slashItems(p.items), [p.items])
   const toolbar = p.toolbar !== false && !p.readOnly
+  const [showChanges, setShowChanges] = useState(false)
+  const [pending, setPending] = useState<PendingComment>()
+  const [commentAccess, setCommentAccess] = useState('')
+  const me = browserSession.get().account?.user.id ?? ''
+  const mayComment = !!p.comments && (commentAccess === 'write' || commentAccess === 'comment')
+  const review = editor && (
+    <ReviewButtons editor={editor} suggestOnly={!!p.suggestOnly} suggesting={suggesting} locked={locked} showChanges={showChanges}
+      onSuggesting={() => setSuggesting((x) => !x)} onChanges={() => setShowChanges((x) => !x)}
+      onComment={p.comments ? () => setPending(pendingFrom(editor, session)) : undefined} mayComment={mayComment} />
+  )
   const minHeight = p.minHeight ?? (compact ? 120 : 160)
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -235,7 +274,15 @@ export function RichTextView(p: RichTextViewProps) {
           <Toolbar editor={editor} disabled={locked} compact={compact} styles={styles}
             outline={showOutline} onOutline={() => setShowOutline((o) => !o)} onFind={() => setFinding(true)}
             page={p.mode === 'page' ? { paged, onSetup: () => setSetupOpen(true), onHeaders: () => setHeadersOpen('header'), onPrint: print } : undefined}
-            mode={p.onMode && (p.mode === 'page' || blockMode) ? { blocks: blockMode, onToggle: () => p.onMode?.(blockMode ? 'page' : 'blocks') } : undefined} />
+            mode={p.onMode && (p.mode === 'page' || blockMode) ? { blocks: blockMode, onToggle: () => p.onMode?.(blockMode ? 'page' : 'blocks') } : undefined}
+            extra={review} />
+        )}
+        {!toolbar && editor && (p.suggestOnly || p.comments) && (
+          <Stack direction="row" sx={{ alignItems: 'center', px: 0.5, borderBottom: 1, borderColor: 'divider' }}>
+            {p.suggestOnly && <Typography variant="caption" color="text.secondary" sx={{ flex: 1, px: 1 }}>Suggesting: your edits are suggestions</Typography>}
+            {!p.suggestOnly && <Box sx={{ flex: 1 }} />}
+            {review}
+          </Stack>
         )}
         {finding && editor && <FindPanel editor={editor} readOnly={locked} onClose={() => setFinding(false)} />}
         <Box sx={{ display: 'flex', flex: 1, minHeight: 0 }}>
@@ -283,6 +330,11 @@ export function RichTextView(p: RichTextViewProps) {
               },
               '& .rt-math': { fontFamily: 'monospace', bgcolor: 'action.hover', borderRadius: 0.5, px: 0.5 },
               '& .rt-mention': { color: 'primary.main', fontWeight: 500 },
+              // Suggestions and comments (35b-3)
+              '& .rt-ins': { color: 'success.main', textDecoration: 'underline', textDecorationColor: 'currentColor', bgcolor: 'rgba(46,125,50,0.08)' },
+              '& .rt-del': { color: 'error.main', textDecoration: 'line-through', bgcolor: 'rgba(211,47,47,0.08)' },
+              '& .rt-comment': { bgcolor: 'rgba(255,193,7,0.25)', borderBottom: '2px solid rgba(255,193,7,0.8)', cursor: 'pointer' },
+              '& .rt-comment-active': { bgcolor: 'rgba(255,193,7,0.5)' },
               '& .rt-find': { bgcolor: 'warning.light', color: 'common.black' },
               '& .rt-find-current': { bgcolor: 'warning.main' },
               // Remote cursors and selections (CollaborationCursor), in each person's colour
@@ -300,6 +352,11 @@ export function RichTextView(p: RichTextViewProps) {
               )}
             </Box>
           </Box>
+          {showChanges && editor && <SuggestionsPanel editor={editor} me={me} suggestOnly={!!p.suggestOnly} onClose={() => setShowChanges(false)} />}
+          {p.comments && editor && (
+            <CommentsPanel editor={editor} session={session} page={p.comments.page} people={p.comments.people} pending={pending}
+              onPendingDone={() => setPending(undefined)} onAccess={setCommentAccess} active={activeComment} onActive={setActiveComment} />
+          )}
         </Box>
         <StatusBar editor={editor} state={state} readOnly={p.readOnly} pages={paged ? layout?.pages : undefined} />
       </Box>
@@ -365,6 +422,32 @@ function statusText(state: CollabState, readOnly: boolean): string {
 }
 
 // Re-renders a component on every transaction of the editor
+// Suggesting, the suggestions panel and a new comment (35b-3)
+function ReviewButtons(p: {
+  editor: Editor; suggestOnly: boolean; suggesting: boolean; locked: boolean; showChanges: boolean; mayComment: boolean
+  onSuggesting(): void; onChanges(): void; onComment?(): void
+}) {
+  useEditorTick(p.editor)
+  const changes = suggestionsOf(p.editor.state.doc).length
+  return (
+    <>
+      {!p.suggestOnly && (
+        <ToolButton title={p.suggesting ? 'Suggesting: your edits are suggestions' : 'Suggest changes'} active={p.suggesting} disabled={p.locked} onClick={p.onSuggesting}>
+          <RateReviewOutlinedIcon fontSize="small" />
+        </ToolButton>
+      )}
+      <ToolButton title={`Suggestions (${changes})`} active={p.showChanges} onClick={p.onChanges}>
+        <FactCheckOutlinedIcon fontSize="small" />
+      </ToolButton>
+      {p.onComment && (
+        <ToolButton title="Comment on the selection" disabled={!p.mayComment || p.editor.state.selection.empty} onClick={p.onComment}>
+          <AddCommentOutlinedIcon fontSize="small" />
+        </ToolButton>
+      )}
+    </>
+  )
+}
+
 function useEditorTick(editor: Editor | null) {
   const [, setTick] = useState(0)
   useEffect(() => {
@@ -419,9 +502,10 @@ interface PageActions {
   onPrint(): void
 }
 
-function Toolbar({ editor, disabled, compact, styles, outline, onOutline, onFind, page, mode }: {
+function Toolbar({ editor, disabled, compact, styles, outline, onOutline, onFind, page, mode, extra }: {
   editor: Editor; disabled: boolean; compact: boolean; styles: ParagraphStyle[]; outline: boolean; onOutline(): void; onFind(): void; page?: PageActions
   mode?: { blocks: boolean; onToggle(): void }
+  extra?: ReactNode
 }) {
   useEditorTick(editor)
   const chain = () => editor.chain().focus()
@@ -503,6 +587,7 @@ function Toolbar({ editor, disabled, compact, styles, outline, onOutline, onFind
       )}
       <ToolButton title="Clear formatting" disabled={disabled} onClick={() => chain().unsetAllMarks().clearNodes().run()}><FormatClearIcon fontSize="small" /></ToolButton>
       <Box sx={{ flex: 1 }} />
+      {extra}
       {mode && (
         <ToolButton title={mode.blocks ? 'Block mode: switch to page mode' : 'Switch to block mode'} active={mode.blocks} disabled={disabled} onClick={mode.onToggle}>
           <ViewAgendaOutlinedIcon fontSize="small" />

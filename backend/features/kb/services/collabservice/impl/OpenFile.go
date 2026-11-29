@@ -91,8 +91,10 @@ func (s *service) OpenDoc(args collabservice.OpenDocArgs) collabservice.OpenFile
 	if failed != nil {
 		return collabservice.OpenFileResponse{Common: *failed}
 	}
+	suggester := suggesterOf(d)
+	suggestOnly := readOnly && suggester != nil && suggester(sa)
 	if fd, isFile := d.(collabservice.FileDocument); isFile {
-		return s.openFileDoc(fd, readOnly)
+		return s.openFileDoc(fd, readOnly, suggestOnly, suggester)
 	}
 	doc := otherDoc{d: d}
 	s.mu.Lock()
@@ -100,15 +102,18 @@ func (s *service) OpenDoc(args collabservice.OpenDocArgs) collabservice.OpenFile
 	r, ok := s.byPath[doc.key()]
 	if !ok {
 		r = newRoom(s, features.NewTSID(), doc, d.Access)
+		if suggester != nil {
+			r.suggesters = append(r.suggesters, suggester)
+		}
 		s.rooms[r.id] = r
 		s.byPath[doc.key()] = r
 	}
-	return collabservice.OpenFileResponse{Common: features.OK(), FileID: r.id, ReadOnly: readOnly}
+	return collabservice.OpenFileResponse{Common: features.OK(), FileID: r.id, ReadOnly: readOnly, SuggestOnly: suggestOnly}
 }
 
 // openFileDoc gives a FileDocument the room of its file, adding its access
 // to the room's (forge 35a-3).
-func (s *service) openFileDoc(d collabservice.FileDocument, readOnly bool) collabservice.OpenFileResponse {
+func (s *service) openFileDoc(d collabservice.FileDocument, readOnly, suggestOnly bool, suggester func(features.ServiceArgs) bool) collabservice.OpenFileResponse {
 	file := d.File()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -116,6 +121,9 @@ func (s *service) openFileDoc(d collabservice.FileDocument, readOnly bool) colla
 	if !ok {
 		r = newRoom(s, features.NewTSID(), fileDoc{svc: s, file: file, typ: d.FileType()}, d.Access)
 		r.docKeys = map[string]bool{d.Key(): true}
+		if suggester != nil {
+			r.suggest(suggester)
+		}
 		s.rooms[r.id] = r
 		s.byPath[file] = r
 	} else if !r.docKeys[d.Key()] {
@@ -124,8 +132,24 @@ func (s *service) openFileDoc(d collabservice.FileDocument, readOnly bool) colla
 		}
 		r.docKeys[d.Key()] = true
 		r.allow(d.Access)
+		if suggester != nil {
+			r.suggest(suggester)
+		}
 	}
-	return collabservice.OpenFileResponse{Common: features.OK(), FileID: r.id, ReadOnly: readOnly}
+	return collabservice.OpenFileResponse{Common: features.OK(), FileID: r.id, ReadOnly: readOnly, SuggestOnly: suggestOnly}
+}
+
+// suggesterOf is how a document says who may suggest (35b-3), or nil: only
+// a document of ProseMirror text takes suggestions.
+func suggesterOf(d collabservice.Document) func(features.ServiceArgs) bool {
+	sg, ok := d.(collabservice.Suggester)
+	if !ok {
+		return nil
+	}
+	if fd, isFile := d.(collabservice.FileDocument); isFile && fd.FileType() != "document" {
+		return nil
+	}
+	return sg.SuggestOnly
 }
 
 // statFile checks that file exists and is a regular file.

@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/SgtFlame/foundation/backend/features/jobs"
+	jobsnodes "github.com/SgtFlame/foundation/backend/features/jobs/nodes"
+	"github.com/SgtFlame/foundation/backend/features/notifications"
 	"os"
 	"path/filepath"
 	"slices"
@@ -66,7 +69,24 @@ type stack struct {
 	events volumeservice.FileEvents
 	graphs map[string]cognition.Graph
 	pol    *authz.Policy
+	jobs   jobs.Deps
 	n      atomic.Int64
+}
+
+type jobSettings struct{ s jobs.Settings }
+
+func (s jobSettings) Resolved(features.ServiceArgs, string) (json.RawMessage, error) {
+	return json.Marshal(s.s)
+}
+
+// runTriggers starts a jobs runner, so the app's triggers run (35b-3).
+func (s *stack) runTriggers() {
+	s.t.Helper()
+	runner := jobs.New(s.jobs, jobs.Options{Name: "a", Discover: 200 * time.Millisecond})
+	s.t.Cleanup(runner.Close)
+	if err := runner.Serve(features.LocalTenantID); err != nil {
+		s.t.Fatal(err)
+	}
 }
 
 // owner is the local user, the tenant's Owner.
@@ -88,6 +108,8 @@ func newStack(t *testing.T) *stack {
 		appDeps    manifests.Deps
 		installDep installs.Deps
 		branchDeps branches.Deps
+		jobDeps    jobs.Deps
+		jobNodes   jobsnodes.Deps
 	)
 	s := &stack{t: t, reg: reg, root: t.TempDir(), events: volumeservice.NewFileEvents()}
 	s.volume = filepath.Join(s.root, "handbook")
@@ -104,6 +126,9 @@ func newStack(t *testing.T) *stack {
 	entities.Contribute(reg, func() entities.Deps { return entityDeps })
 	data.Contribute(reg, func() data.Deps { return dataDeps })
 	recordsnodes.Contribute(reg, func() data.Deps { return dataDeps })
+	notifications.Contribute(reg, func() notifications.Deps { return dataDeps })
+	jobs.Contribute(reg, func() jobs.Deps { return jobDeps })
+	jobsnodes.Contribute(reg, func() jobsnodes.Deps { return jobNodes })
 	prefabs.Contribute(reg, func() prefabs.Deps { return prefabDeps })
 	manifests.Contribute(reg, func() manifests.Deps { return appDeps })
 	installs.Contribute(reg, func() installs.Deps { return installDep })
@@ -139,6 +164,11 @@ func newStack(t *testing.T) *stack {
 	appDeps = manifests.Deps{Projections: p, DB: gdb}
 	installDep = installs.Deps{Projections: p, DB: gdb, Nodes: nodeDeps}
 	branchDeps = branches.Deps{Projections: p}
+	jobDeps = jobs.Deps{Projections: p, Bus: b, Engine: eng, Config: jobSettings{jobs.Settings{MaxConcurrent: 4, MaxAttempts: 3, BackoffSeconds: 1, MaxBackoffSeconds: 1, DoneHours: 24}}}
+	nodesRunner := jobs.New(jobDeps, jobs.Options{Name: "nodes"})
+	t.Cleanup(nodesRunner.Close)
+	jobNodes = jobsnodes.Deps{Runner: nodesRunner, Store: p}
+	s.jobs = jobDeps
 
 	// Access (forge 35a-3), before the app installs, so its roles are made:
 	// the local user is the tenant's Owner
@@ -156,6 +186,8 @@ func newStack(t *testing.T) *stack {
 	ui.ContributeAccess(reg)
 	ui.ContributePrefabAccess(reg)
 	kbservice.ContributeAccess(reg)
+	notifications.ContributeAccess(reg)
+	jobs.ContributeAccess(reg)
 	pol := authz.NewPolicy(appDB, reg)
 	authz.Install(pol)
 	t.Cleanup(func() { authz.Install(nil) })

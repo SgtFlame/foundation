@@ -25,6 +25,7 @@ import type { Schema } from '@tiptap/pm/model'
 import { Footnote, MathBlock, MathInline, Mention } from './nodes.ts'
 import { Indent, PageBreak, PageNumber, SectionBreak, TableOfContents } from './pageNodes.ts'
 import { blockNodes } from './blockNodes.ts'
+import { Deletion, Insertion } from './suggestMarks.ts'
 
 // Every extension but collaboration's, which needs the room
 export function baseExtensions(): AnyExtension[] {
@@ -57,6 +58,9 @@ export function baseExtensions(): AnyExtension[] {
     PageNumber,
     Indent,
     ...blockNodes,
+    // Suggesting mode's marks (forge 35b-3)
+    Insertion,
+    Deletion,
   ]
 }
 

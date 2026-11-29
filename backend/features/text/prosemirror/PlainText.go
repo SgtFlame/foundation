@@ -8,7 +8,7 @@ import "strings"
 // richText the same way, more loosely.
 func PlainText(doc Node) string {
 	p := &plainer{}
-	lines := p.blocks(doc.Content)
+	lines := p.blocks(RejectSuggestions(doc).Content)
 	lines = append(lines, p.footnotes...)
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
