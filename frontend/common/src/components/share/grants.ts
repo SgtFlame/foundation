@@ -11,6 +11,8 @@ export interface Person {
   id: string
   name: string
   agent?: boolean
+  // A guest of the tenant: holds only roles that allow guests (forge 26j-4a)
+  guest?: boolean
 }
 
 // The tenant's agents as grantees; none for "app" or when they cannot be read
@@ -37,7 +39,7 @@ export function granteeRequest(id: string): Pick<GrantRequest, 'userId' | 'agent
 // for "app", else the tenant's members
 export async function peopleFor(resource: string, tenantId: string): Promise<Person[]> {
   const users = resource === 'app' ? (await Users.list()).users : (await Tenants.members(tenantId)).users
-  return users.map((u) => ({ id: u.id, name: u.displayName ? `${u.displayName} (${u.username})` : u.username }))
+  return users.map((u) => ({ id: u.id, name: u.displayName ? `${u.displayName} (${u.username})` : u.username, guest: 'guest' in u && !!u.guest }))
 }
 
 // Whether a role may be granted on resource: app roles only on "app"
