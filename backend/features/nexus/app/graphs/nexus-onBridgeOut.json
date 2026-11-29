@@ -1,7 +1,7 @@
 {
   "id": "nexus-onBridgeOut",
   "name": "A message to send through a bridge",
-  "description": "Sends a message's change out through its channel's bridge (forge 26f-2): when a message of a bridged channel is posted, or its text changes or it is deleted, by anyone but the app itself (so what the bridge brought in, and its own bookkeeping, never goes back out), enqueues nexus-bridgePush, one at a time per message.",
+  "description": "Sends a message's change out through its channel's bridge (forge 26f-2): when a message of a bridged channel is posted, or its text changes or it is deleted, by anyone but the app itself (so what the bridge brought in, and its own bookkeeping, never goes back out), enqueues nexus-bridgePush, one at a time per message. An agent's proposed reply stays inside (forge 26j-2).",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -53,7 +53,7 @@
       },
       "config": {
         "type": "bool",
-        "expr": "let o = old ?? {};\nlet linked = chan != nil \u0026\u0026 string(chan.bridgeConnection ?? \"\") != \"\" \u0026\u0026 string(chan.bridgeChannel ?? \"\") != \"\";\nlinked \u0026\u0026 record != nil \u0026\u0026 (kind == \"created\" || \"text\" in o || \"deleted\" in o)"
+        "expr": "let o = old ?? {};\nlet linked = chan != nil && string(chan.bridgeConnection ?? \"\") != \"\" && string(chan.bridgeChannel ?? \"\") != \"\";\nlinked && record != nil && !(record.proposed ?? false) && (kind == \"created\" || \"text\" in o || \"deleted\" in o)"
       }
     },
     {

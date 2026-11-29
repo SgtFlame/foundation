@@ -198,7 +198,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let ok = msg != nil \u0026\u0026 !(msg.deleted ?? false) \u0026\u0026 agentRec != nil \u0026\u0026 (agentRec.enabled ?? true) \u0026\u0026 membership != nil \u0026\u0026 chan != nil;\nlet thread = concat(rootMsg == nil ? [] : [rootMsg], replies ?? []);\n{ok: ok,\n name: string(agentRec?.name ?? \"\"), instructions: string(agentRec?.instructions ?? \"\"), tools: agentRec?.tools ?? [], level: string(agentRec?.level ?? \"standard\"), graph: string(agentRec?.graph ?? \"\"),\n channel: cid, root: rootId, replyId: \"reply-\" + mid + \"-\" + aid, asker: string(msg?.author ?? \"\"),\n reach: {entity: \"nexusChannel\", id: cid},\n facts: {channel: {name: string(chan?.name ?? \"\"), topic: string(chan?.topic ?? \"\")},\n         members: map(members ?? [], (string(#.agent ?? \"\") != \"\" ? {agent: string(#.agent), name: string(#.name ?? \"\")} : {user: string(#.user ?? \"\")})),\n         thread: map(thread, ({id: #._id, author: string(#.author ?? \"\"), agent: string(#.agent ?? \"\"), name: string(#.authorName ?? \"\"), text: (#.deleted ?? false) ? \"(deleted)\" : string(#.text ?? \"\")})),\n         message: mid, text: string(msg?.text ?? \"\"), mentions: msg?.mentions ?? [], asker: string(msg?.author ?? \"\")}}"
+        "expr": "let ok = msg != nil \u0026\u0026 !(msg.deleted ?? false) \u0026\u0026 agentRec != nil \u0026\u0026 (agentRec.enabled ?? true) \u0026\u0026 membership != nil \u0026\u0026 chan != nil;\nlet thread = concat(rootMsg == nil ? [] : [rootMsg], replies ?? []);\n{ok: ok,\n name: string(agentRec?.name ?? \"\"), instructions: string(agentRec?.instructions ?? \"\"), tools: agentRec?.tools ?? [], level: string(agentRec?.level ?? \"standard\"), graph: string(agentRec?.graph ?? \"\"),\n channel: cid, root: rootId, replyId: \"reply-\" + mid + \"-\" + aid, asker: string(msg?.author ?? \"\"),\n reach: {entity: \"nexusChannel\", id: cid},\n facts: {channel: {name: string(chan?.name ?? \"\"), topic: string(chan?.topic ?? \"\")},\n         members: map(members ?? [], (string(#.agent ?? \"\") != \"\" ? {agent: string(#.agent), name: string(#.name ?? \"\")} : {user: string(#.user ?? \"\")})),\n         thread: map(thread, ({id: #._id, author: string(#.author ?? \"\"), agent: string(#.agent ?? \"\"), name: string(#.authorName ?? \"\"), text: (#.deleted ?? false) ? \"(deleted)\" : string(#.text ?? \"\")})),\n         message: mid, text: string(msg?.text ?? \"\"), mentions: msg?.mentions ?? [], asker: string(msg?.author ?? \"\"),\n         volumes: map(agentRec?.volumes ?? [], string(#?.id ?? #)), autonomy: string(agentRec?.autonomy ?? \"post\")}}"
       }
     },
     {
@@ -417,7 +417,7 @@
             "id": "facts",
             "name": "facts",
             "type": "json",
-            "description": "What the mention brought: {channel: {name, topic}, members: [{user} or {agent, name}], thread: [{id, author, agent, name, text}], message, text, mentions, asker}"
+            "description": "What the mention brought: {channel: {name, topic}, members: [{user} or {agent, name}], thread: [{id, author, agent, name, text}], message, text, mentions, asker, volumes (the Volume ids it searches), autonomy (post or propose)}"
           }
         ],
         "outputs": [

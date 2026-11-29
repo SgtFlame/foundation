@@ -150,7 +150,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Tags:        []string{"tools", "citations", "agents", "retrieval"},
 		Pins: cognition.Pins{Out: []cognition.Pin{
 			cognition.DataPin("passages", "Passages", "json", "The run's numbered passages, in order; empty outside an agent's run"),
-			cognition.DataPin("segments", "Segments", "json", "The same as a chat round's segments (forge 15b), for an agent run's record: [{number, sourceId, key, title, snippet, location: {volumeId, path, startLine, endLine, entryId}}], the snippet cut to 400 bytes and left out for Chronicle memory"),
+			cognition.DataPin("segments", "Segments", "json", "The same as a chat round's segments (forge 15b), for an agent run's record: [{number, sourceId, key, title, snippet, location: {volumeId, path, startLine, endLine, entryId, and entity, recordId and link for a record's passage}}], the snippet cut to 400 bytes and left out for Chronicle memory"),
 		}},
 		Run: func(x *cognition.Exec, _ cognition.Values) (cognition.Values, string, error) {
 			out := []any{}
@@ -163,6 +163,12 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				}
 				if s.Location.EntryID != 0 {
 					loc["entryId"] = strconv.FormatUint(s.Location.EntryID, 10)
+				}
+				// A record's passage, such as an app tool's (forge 26j-2), opens by its link
+				for k, v := range map[string]string{"entity": s.Location.Entity, "recordId": s.Location.RecordID, "link": s.Location.Link} {
+					if v != "" {
+						loc[k] = v
+					}
 				}
 				if s.SourceID == "chronicle" {
 					snippet = "" // a person's memory: its title only

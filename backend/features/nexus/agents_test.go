@@ -52,6 +52,11 @@ func (c *scriptedChat) next(msgs []chatservice.Message) chatservice.Message {
 	if len(c.replies) > 0 {
 		text, c.replies = c.replies[0], c.replies[1:]
 	}
+	// "call <tool> <json args>" is a tool call (forge 26j-2)
+	if rest, ok := strings.CutPrefix(text, "call "); ok {
+		name, args, _ := strings.Cut(rest, " ")
+		return chatservice.Message{Role: chatservice.RoleAssistant, ToolCalls: []chatservice.ToolCall{{ID: name, Name: strings.ReplaceAll(name, ".", "_"), Args: json.RawMessage(args)}}}
+	}
 	return chatservice.Message{Role: chatservice.RoleAssistant, Content: text}
 }
 

@@ -1,0 +1,18 @@
+{
+  "name": "Approvals",
+  "description": "A member's answer to an agent's proposed reply (forge 26j-2), set by message.approve: approve posts the reply, dismiss deletes it. The app applies it (onApproval). Its id is the message's, so one answer settles a proposal",
+  "owner": "app:nexus",
+  "titleField": "message",
+  "fields": [
+    {"id": "message", "name": "Message", "type": "text", "required": true},
+    {"id": "channel", "name": "Channel", "type": "text", "required": true},
+    {"id": "user", "name": "User", "type": "relation", "relation": {"entity": "user"}, "required": true},
+    {"id": "approve", "name": "Approve", "type": "bool", "default": true},
+    {"id": "private", "name": "Private", "type": "bool", "default": false}
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}
