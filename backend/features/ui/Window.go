@@ -223,7 +223,12 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 	if more {
 		count += size
 	}
-	if got := hold("count", "records.aggregate", countParams); got != nil {
+	// Counting reads every record, slow over many: opening does not wait
+	got := hold("count", "records.aggregate", countParams)
+	if q := s.queries[here+"#count"]; q != nil {
+		q.lazy = true
+	}
+	if got != nil {
 		if n, ok := getPath(got, "groups.0.values.count").(float64); ok && int(n) >= offset+len(rows) {
 			count = int(n)
 		}
