@@ -66,6 +66,7 @@ var writerJSON []byte
 // ✍️ Writer mode, an editable built-in graph answering with docs.suggest.
 func Contribute(reg *extensions.Registry, deps func() Deps) {
 	contributeWriting(reg, deps)
+	contributeContinuity(reg, deps)
 	var writer cognition.Graph
 	if err := json.Unmarshal(writerJSON, &writer); err != nil {
 		panic("docstools: writer.json: " + err.Error()) // embedded, so a test catches it

@@ -151,6 +151,45 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			}, nil
 		},
 	})
+
+	tools.Tools.Register(reg, tools.Tool{
+		Descriptor: extensions.Descriptor{ID: "chronicle.proposeEntry", Order: 230, Source: source},
+		Title:      "Propose a Chronicle",
+		Description: "Proposes a new Chronicle entry, such as a story bible entry for a character, place or rule a chapter introduces (forge 35f-3): it waits in the person's Proposed list, used nowhere until they accept it. " +
+			"type is an entry type id (chronicle.search shows the types in use: character, place, faction, object, magicRule, storyEvent in a story bible), scope project:<page> puts it in a writing project's bible, and fields are the type's fields by id. Search first, and propose only what the bible lacks.",
+		Input: json.RawMessage(`{"type":"object","properties":{
+  "type":{"type":"string","minLength":1,"description":"The entry type's id"},
+  "title":{"type":"string","minLength":1,"description":"The entry's name, such as the character's"},
+  "shortSummary":{"type":"string","description":"One or two sentences"},
+  "fullSummary":{"type":"string","description":"The core facts, in markdown"},
+  "fields":{"type":"object","description":"The type's fields by id, such as {\"age\": \"19\"}"},
+  "scope":{"type":"string","description":"project:<page> for a writing project's story bible; empty for the person's own memory"}},
+ "required":["type","title"]}`),
+		Effect: tools.EffectWrite,
+		// A proposal changes nothing until the person accepts it
+		Asks: func(json.RawMessage) bool { return false },
+		Run: func(call tools.Call) (tools.Result, error) {
+			a, err := tools.Decode[struct {
+				Type, Title, ShortSummary, FullSummary, Scope string
+				Fields                                        json.RawMessage
+			}](call)
+			if err != nil {
+				return tools.Result{}, err
+			}
+			fields := json.RawMessage("{}")
+			if len(a.Fields) > 0 && string(a.Fields) != "null" {
+				fields = a.Fields
+			}
+			resp := deps().Entries.Create(chronicleservice.CreateArgs{ServiceArgs: call.ServiceArgs, Proposed: true, EntryInput: chronicleservice.EntryInput{
+				Type: strings.TrimSpace(a.Type), Title: strings.TrimSpace(a.Title), ShortSummary: a.ShortSummary, FullSummary: a.FullSummary,
+				Fields: fields, Scope: strings.TrimSpace(a.Scope)}})
+			if resp.Common.Code >= 300 {
+				return tools.Result{}, errors.New(resp.Common.Message)
+			}
+			return tools.Result{Content: map[string]any{"proposed": strconv.FormatUint(resp.Entry.ID, 10), "status": resp.Entry.Status},
+				Summary: fmt.Sprintf("Proposed *%s* for the Chronicles", strings.ReplaceAll(resp.Entry.Title, "*", ""))}, nil
+		},
+	})
 }
 
 // entryID is a call's "id" argument as an entry ID.

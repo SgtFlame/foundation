@@ -1201,3 +1201,31 @@ Built forge 26j-3e-2a: Nexus channel agents may **listen** (`nexusAgent.listens`
 ## Forge 26j-4a: guests in identity and access (2026-11-29)
 
 A tenant can add a **guest** by email (`tenantservice.AddGuest`, action `tenant.addGuest`): a person who never signs in there, with no role until one is granted, never *Owner*, *Administrator* or an app role not marked `guests: true` (`authz.GuestMay`, enforced by `Policy.Grant`). Guest memberships are skipped wherever a session starts (`MultiTenant.md`, `RBAC.md` › *Changed in forge 26j-4a*). `Principal.Guest` (`principal.guest` in row rules) is set by `authz.MarkGuest`, which the jobs runner applies to each job's `as`. Later parts: make a person's principal without a session through `authz.MarkGuest`; give an app role `guests: true` only when it suits outsiders.
+
+### Forge 35a-4: the tree primitive for the Docs app
+
+Built 2026-11-29 ([Docs.md](Docs.md) and [ServerUI.md](ServerUI.md) › *Changed in forge 35a-4*). `mui.tree` (component and renderer, its logic in `treeRows.ts`), `docs.tree`'s `open` param and `docs.search`'s `snippet`; the Docs app itself is forge's (`starter/apps/docsapp`). Later parts: a tree of records draws with `mui.tree` over a query that answers the open nodes' children at once (as `docs.tree` with `open` does), keeping the open nodes in the prefab's state; a change to what a drop means changes `treeRows.ts` and its test.
+
+### Forge 35b-4: version history and smart chips
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35b-4*, [MarkdownEditor.md](MarkdownEditor.md) › *Changed in forge 35b-4*). `docsVersion` records with snapshots in the file bucket, kept by the `onSaved` trigger at most every `versionMinutes` and thinned by age; who edited a save (`FileEvent.By`, the page's `editors`); *Version diff* and *Restore version* through `collabservice.RestoreDoc`; the `chip` node with the `@` menu and `doc.richText`'s `chips`, and `docs.pages`. Later parts: a new kind of chip is a `kind` in `chips.ts`, `chipNode.tsx` and `prosemirror/Chips.go` together; a change that puts a whole document back into an open room goes through `RestoreDoc`, never the file.
+
+### Forge 35d-1: Word in and out, Markdown and EPUB out
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35d-1*, [MarkdownEditor.md](MarkdownEditor.md) › *Changed in forge 35d-1*). `features/text/docx` (reader in a child process, writer in process, a corpus from pandoc, python-docx and LibreOffice), `parseservice.ParseDocx`, `prosemirror.HTML`, `features/text/epub` with its `Check`, *Read Word document*, *Export page*, the `importFile` tool and *Print or save as PDF* in every editor mode. Later parts: a new parser of strangers' files is a `parseservice` operation with its own child (as `docx.ChildReader`), its env switch checked first in both `cli/main.go`; an export reads pages through `docs.Deps.Export`, so access and rejected suggestions hold.
+
+### Forge 35c-3: databases in pages
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35c-3*). The docs app's `docsDatabase` and `docsView` types, their commands and the `docs.databases` query, rows as records of a user-defined type each with a row page, and the `server.action` graphs that make a database and change its properties with 35c-1's definition nodes. Later parts: a database's type is changed only through `docs-addProperty`/`docs-updateProperty`/`docs-removeProperty`, and its rows made only by `docs-addRow`, so a row always has its page; a Call graph node's inputs are a copy of the called graph's signature, so a new input on a shared function graph (as `fn-docs-createPage`'s `database` and `document`) means regenerating its callers or the seeder republishes them.
+
+### Forge 35f-1: the writer modes' common pieces
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-1*). Writing projects (`docsProject`) with their style profile, glossary and reference pages, the `docsProject` context provider, `docs.comment` and `docs.check`, the style checks in `features/text` and their nodes, `writerModeTemplate`, `chat.mode.copy`, Hugo page bundles (`features/text/hugo`, *Export page* `hugo`, the `publishHugo` tool committing a draft and opening a draft pull request) and the editor's writing actions. Later parts: a genre writer mode (35f-2 to 35f-5) is a copy of `writerModeTemplate` with its own instructions and checks; the docs app now uses the git nodes, so a test stack that seeds it contributes `gitnodes`; a headless round reads the workbench through `CallHost.Workbench`.
+
+### Forge 35f-2: the technical writer
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-2*). `GenreModes` and the 📘 `docsTechWriter` mode, page kinds (`docsPage.docKind`, the technical templates), the technical style and page kind checks with their nodes, the house style (`docsProject.styleGuide`, `docs.HouseStyle`), docs as code (*Export page* `folder`, `publishFolder`), Mermaid diagrams in the editor and the technical actions. Later parts: a genre mode (35f-3 to 35f-5) is one `GenreModes` entry and its `modes/<kind>.md`; a check a genre needs goes in `features/text` with its node, and `docs.check` runs it for that project kind.
+
+### Forge 35f-3: the fantasy writer
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-3*). Continuity checks as `docs.check` graphs (the template and six built-ins, `docsProject.checks`), *Check continuity* (`docs.checkContinuity`, the `checkContinuity` tool) commenting on findings, `chronicle.proposeEntry` for story bible proposals, *Similar names*, the 🐉 `docsFantasyWriter` mode with its actions and `/continuity`. Later parts: the sci-fi writer (35f-4) reuses the checks (its own copies for technologies and physical rules) and `chronicle.proposeEntry`; a chat command that sends a message uses `ChatCommandContext.send`.

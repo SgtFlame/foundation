@@ -25,7 +25,6 @@ import (
 	docstools "github.com/SgtFlame/foundation/backend/features/docs/tools"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
 	collabimpl "github.com/SgtFlame/foundation/backend/features/kb/services/collabservice/impl"
-	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 	"github.com/SgtFlame/foundation/backend/features/tools"
@@ -123,12 +122,9 @@ func (s *stack) rooms() collabservice.Service {
 // writer adds what the ✍️ Writer mode runs on to the stack: the chat
 // nodes, the tool nodes, the page rooms and the docs tools.
 func (s *stack) writer() *engine.Engine {
-	collab := s.rooms()
+	s.rooms() // the docs tools, contributed by the stack, read them
 	conversationnodes.Contribute(s.reg)
 	toolsnodes.Contribute(s.reg, func() toolsnodes.Deps { return toolsnodes.Deps{Calls: noCalls{}, Registry: s.reg} })
-	docstools.Contribute(s.reg, func() docstools.Deps {
-		return docstools.Deps{Root: s.root, Records: s.data, Collab: collab, Bus: func() *bus.Bus { return s.bus }}
-	})
 	gdb, err := db.Open(db.WithPath(filepath.Join(s.t.TempDir(), "writer.db")))
 	if err != nil {
 		s.t.Fatal(err)

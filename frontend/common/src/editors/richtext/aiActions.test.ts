@@ -27,3 +27,9 @@ test('the technical actions (35f-2) ask the Technical writer', () => {
   assert.match(aiMessage({ action: 'glossary', text: '' }, '7'), /^Check page 7 against the project's glossary/)
   assert.match(aiMessage({ action: 'releaseNotes', text: 'x' }), /New, Changed and Fixed/)
 })
+
+test('the fantasy actions (35f-3) ask the Fantasy writer', () => {
+  assert.equal(modeOf('continuity'), 'docsFantasyWriter')
+  assert.match(aiMessage({ action: 'continuity', text: '' }, '9'), /^Check the continuity of page 9 .*docs\.checkContinuity/)
+  assert.match(aiMessage({ action: 'bible', text: 'Sela arrived.' }), /chronicle\.proposeEntry:\n\n> Sela arrived\.$/)
+})
