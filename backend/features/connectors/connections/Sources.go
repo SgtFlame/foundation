@@ -324,6 +324,9 @@ func followed(ctx context.Context, d Deps, tenant uint64, e live.Event) error {
 		return err
 	}
 	if e.Target.Type == TargetType && e.Type == EventDeleted {
+		if err := cleanUp(ctx, d, tenant, e.Target.ID); err != nil {
+			return err
+		}
 		if err := purgeSecrets(ctx, d, tenant, e.Target.ID); err != nil {
 			return err
 		}

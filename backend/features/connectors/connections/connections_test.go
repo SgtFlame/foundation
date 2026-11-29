@@ -742,3 +742,33 @@ func TestBackfillThenLateCallbacks(t *testing.T) {
 		t.Fatalf("hits %v, want j-1, j-2, j-3 once each", got)
 	}
 }
+
+// A deleted connection's hook is removed at its service before its
+// secrets are forgotten: cx.resolve still answers for it while it is
+// cleaned up, and not after (forge 26b-2's leftover).
+func TestDeletedConnectionUnregistersItsHook(t *testing.T) {
+	f := setup(t)
+	f.live.PublicBase = "https://axiom.test/"
+	f.deps = *f.live
+	connectorstest.Hooks.Reset()
+	f.installWatcher("")
+	f.serve(connectorstest.Options("a", nil))
+	f.online("test.secure")
+	f.keep()
+	c := f.create(map[string]any{"type": "test.secure", "name": "Pushed", "owner": "tenant", "settings": map[string]any{"user": "u"},
+		"secrets": map[string]any{"password": "p"}})
+	eventually(t, "the hook registered", 5*time.Second, func() bool {
+		_ = connections.Reconcile(context.Background(), f.deps, 1)
+		now, _, _ := connections.Get(context.Background(), f.p, 1, c.ID)
+		return now.Hook != nil && now.Hook.Registered
+	})
+	f.ok("connection.delete", c.ID, map[string]any{})
+	eventually(t, "the hook unregistered", 10*time.Second, func() bool {
+		calls := connectorstest.Hooks.Calls()
+		return len(calls) == 2 && calls[1] == "unregister "+c.ID+" reg-"+c.ID
+	})
+	eventually(t, "the secrets forgotten", 5*time.Second, func() bool {
+		_, err := adapter.ResolveOverBus(context.Background(), f.srv.Conn(), 1, "test.secure", c.ID)
+		return err != nil
+	})
+}

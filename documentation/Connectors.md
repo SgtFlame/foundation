@@ -762,3 +762,13 @@ Slack, Discord and Teams implement the bot's parts of `chat.messaging@1` (forge'
 
 ### Verification
 `go test ./features/messaging/...` (`TestBot` in `slack`, `discord` and `teams`, `TestBotFrameworkJWT` in `teams`: valid, expired, wrong audience, unpublished key, another service URL, not a token); `go test ./features/connectors/connections -run TestHookRegistration` (the resolved `hookUrl`); `scripts/build.sh --test ./features/apps/tools -run TestMetadata`. Golden files are rewritten with `-golden`.
+
+## Changed in forge 26a and 26b: a deleted connection is cleaned up at its service
+
+Deleting a connection now removes what it left at its service before its secrets are forgotten (`connections/Deleted.go`). The connections follower reads the connection's last state from its events (`Projections.History`), marks it deleting in its secrets bucket so that `cx.resolve` still answers for it, then:
+
+1. asks its type's registrar to unregister a hook it registered;
+2. revokes its OAuth sign-in at the provider (`connections.TokenRevoker`, implemented by `oauth.Tokens.Revoke`: RFC 7009, the refresh token else the access token, with the registration's client credentials; a provider with no `RevokeURL` is left alone);
+3. purges the secrets, the mark with them.
+
+Each step is tried once, and a service that cannot be reached is logged. Tested by `TestDeletedConnectionUnregistersItsHook` and `TestDeletedConnectionRevokesItsSignIn`. `TestRenewDue` no longer depends on the day it runs.
