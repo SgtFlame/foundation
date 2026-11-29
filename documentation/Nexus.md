@@ -112,6 +112,16 @@ Calendar's scheduler (forge plan `028m-SchedulerNexus.md`, part 28m-2) proposes 
 - **Facts.** A mention's `facts` now also carry `text`, `mentions` and `asker` (the message's), for agent graphs such as the scheduler that read the request itself.
 - **Tested** in Forge's `starter/calendar` `TestScheduler` (end to end with Calendar's scheduler) and here by `TestAgents` and `TestDocument`.
 
+## Changed in forge 26j-2: citations and proposed replies
+
+The Messaging app's channel agents (forge plan `026j-2-AgentsInChannels.md`) answer from Volumes and may wait for a person's approval:
+
+- **Volumes.** A mention's `facts` carry the agent's `volumes` (ids) and `autonomy`. `nexus-agentReply` gives the Agent node a retrieval of the `library` source narrowed to those Volumes, so `kb.search` (among the agent's tools) searches only them, as the agent's maker may read them (`volume.read` is `AsMaker`).
+- **Citations.** The reply graph reads the run's numbered passages (*Run passages*, whose segments now carry the location's `entity`, `recordId` and `link`) and posts those whose `[n]` the answer uses as the message's `sources` (json, the round segment shape). Only `app`, `service` and agent principals set `sources` (`message.post` drops a person's, and the `user` create rule refuses one). Chronicle passages are never posted.
+- **Proposed replies.** *Agent* gained `autonomy` (`post`, the default, or `propose`). A proposing agent's reply is posted with `proposed: true`; the bridge does not send it outward. `message.approve {approve}` (target the message) lets a member of its channel (a person) approve or dismiss it once: it records a *Approval* (`nexusApproval`, id the message's: `message`, `channel`, `user`, `approve`, `private`), and the `onApproval` trigger, as the app, clears `proposed` and sets `approvedBy`, or deletes the message's text. A person cannot change an agent's message, hence the separate record and trigger. Members and channel agents read approvals.
+- **Tested** by `TestAgentCitesAndProposes` (a scripted `kb.search` over a Volume: sources on the reply, a proposal, a refused approval from outside the channel, approve and dismiss), with the fixture's scripted model now able to call tools.
+- **Not built.** An approved reply is not bridged outward afterwards (the bridge skips the app's own changes).
+
 ## Tests
 
 `go test ./features/nexus`:
@@ -119,7 +129,7 @@ Calendar's scheduler (forge plan `028m-SchedulerNexus.md`, part 28m-2) proposes 
 - `TestChannels` covers posting, a live `unread` subscription, joining, retries, unread counts, mark read, editing, deleting, reactions, mentions and archiving.
 - `TestPrivateChannels` covers hiding, adding, a forged membership, leaving and direct conversations.
 - `TestDocument` checks the blueprints-only document.
-- `TestAgents` covers agent members (forge 28m). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).
+- `TestAgents` covers agent members (forge 28m), and `TestAgentCitesAndProposes` citations and proposed replies (forge 26j-2). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).
 
 The fixture is the stack serve wires, with access control and a job runner for the triggers.
 
