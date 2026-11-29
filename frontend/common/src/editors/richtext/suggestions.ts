@@ -32,6 +32,8 @@ export interface Suggestion {
   from: number
   to: number
   text: string
+  // Part of blocks suggested whole (35b-5), which rejecting removes whole
+  block?: boolean
 }
 
 // What the plugin puts on the transactions it makes, so it never rewrites
@@ -171,7 +173,7 @@ export function suggestionsOf(doc: Node): Suggestion[] {
         last.to = pos + n.nodeSize
         last.text += text
       } else {
-        out.push({ id, kind, author: String(m.attrs.author ?? ''), name: String(m.attrs.name ?? ''), time: Number(m.attrs.time ?? 0), from: pos, to: pos + n.nodeSize, text })
+        out.push({ id, kind, author: String(m.attrs.author ?? ''), name: String(m.attrs.name ?? ''), time: Number(m.attrs.time ?? 0), from: pos, to: pos + n.nodeSize, text, ...(kind === 'insertion' && m.attrs.block === true ? { block: true } : {}) })
       }
     }
     return false
@@ -189,17 +191,49 @@ export function resolveSuggestions(state: EditorState, accept: boolean, which: (
   const picked = suggestionsOf(state.doc).filter(which)
   if (picked.length === 0 || !ins || !del) return null
   const tr = state.tr
+  // Blocks suggested whole that rejecting removes go whole (35b-5)
+  const blockIds = new Set(picked.filter((s) => s.kind === 'insertion' && s.block && !accept).map((s) => s.id))
+  const removals: { from: number; to: number }[] = blockIds.size ? suggestedBlocks(state.doc, (id) => blockIds.has(id)) : []
+  const inRemoved = (s: Suggestion) => removals.some((r) => r.from <= s.from && s.to <= r.to)
   // Marks first (positions stay), then removals from the end
-  const removals: { from: number; to: number }[] = []
   for (const s of picked) {
     const type = s.kind === 'insertion' ? ins : del
     const keep = (s.kind === 'insertion') === accept
     if (keep) removeMarkById(tr, s, type)
-    else removals.push({ from: s.from, to: s.to })
+    else if (!inRemoved(s)) removals.push({ from: s.from, to: s.to })
   }
   removals.sort((a, b) => b.from - a.from)
   for (const r of removals) tr.delete(tr.mapping.map(r.from), tr.mapping.map(r.to))
   return tr
+}
+
+// The outermost blocks suggested whole (35b-5) whose suggestion ids
+// match: every text in them inserted with the insertion mark's block set,
+// as the server's prosemirror.suggestedBlock reads them
+export function suggestedBlocks(doc: Node, match: (id: string) => boolean = () => true): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = []
+  doc.descendants((n, pos) => {
+    if (n.isInline) return false
+    if (wholeBlock(n, match)) {
+      out.push({ from: pos, to: pos + n.nodeSize })
+      return false
+    }
+    return true
+  })
+  return out
+}
+
+function wholeBlock(n: Node, match: (id: string) => boolean): boolean {
+  let texts = 0
+  let all = true
+  n.descendants((c) => {
+    if (!all) return false
+    if (!c.isText) return true
+    texts++
+    if (!c.marks.some((m) => m.type.name === insertionMark && m.attrs.block === true && match(String(m.attrs.id ?? '')))) all = false
+    return false
+  })
+  return all && texts > 0
 }
 
 // Removes one suggestion's mark, leaving another's of the same type that
@@ -218,6 +252,7 @@ function removeMarkById(tr: Transaction, s: Suggestion, type: MarkType) {
 export function rejectedText(doc: Node): string {
   const parts: string[] = []
   doc.descendants((n) => {
+    if (!n.isInline && wholeBlock(n, () => true)) return false
     if (n.isTextblock) {
       let t = ''
       n.forEach((c) => {

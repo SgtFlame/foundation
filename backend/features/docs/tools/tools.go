@@ -6,6 +6,7 @@
 package docstools
 
 import (
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,10 +16,15 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/authz"
+	"github.com/SgtFlame/foundation/backend/features/cognition"
+	"github.com/SgtFlame/foundation/backend/features/conversation"
 	"github.com/SgtFlame/foundation/backend/features/docs"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/retrieval"
 	"github.com/SgtFlame/foundation/backend/features/retrieval/services/retrievalservice"
@@ -30,8 +36,9 @@ const source = "docs"
 
 // The tools' names.
 const (
-	SearchID = "docs.search"
-	ReadID   = "docs.read"
+	SearchID  = "docs.search"
+	ReadID    = "docs.read"
+	SuggestID = "docs.suggest"
 )
 
 // Deps are what the tools call, made after the registry.
@@ -39,10 +46,31 @@ type Deps struct {
 	Root      string // the knowledge base root
 	Retrieval retrievalservice.Service
 	Records   data.Deps
+	Collab    collabservice.Service
 }
 
-// Contribute registers docs.search and docs.read.
+// WriterID is the ✍️ Writer chat mode's id and its graph's (forge 35b-5).
+const WriterID = "docsWriter"
+
+// WriterKinds are the editors the Writer is chosen in: a Volume's
+// document file and the docs app's tabs; it is offered everywhere.
+var WriterKinds = []string{"richtext", "app:docs:*"}
+
+//go:embed writer.json
+var writerJSON []byte
+
+// Contribute registers docs.search, docs.read and docs.suggest, and the
+// ✍️ Writer mode, an editable built-in graph answering with docs.suggest.
 func Contribute(reg *extensions.Registry, deps func() Deps) {
+	var writer cognition.Graph
+	if err := json.Unmarshal(writerJSON, &writer); err != nil {
+		panic("docstools: writer.json: " + err.Error()) // embedded, so a test catches it
+	}
+	cognition.Graphs.Register(reg, cognition.BuiltIn{Descriptor: extensions.Descriptor{ID: WriterID, Order: 700, Source: source}, Graph: writer, Editable: true})
+	conversation.Modes.Register(reg, conversation.ModeEntry{Descriptor: extensions.Descriptor{ID: WriterID, Order: 700, Source: source},
+		Label: "Writer", Icon: "✍️", GraphRef: WriterID, Focus: &conversation.Focus{Kinds: WriterKinds, OfferIn: []string{"*"}},
+		Purpose: "Helps write and edit the open document: drafts, rewrites, shortens, summarizes or turns text into a table, as suggestions the person accepts or rejects in place."})
+
 	tools.Tools.Register(reg, tools.Tool{
 		Descriptor:  extensions.Descriptor{ID: SearchID, Order: 1200, Source: source},
 		Title:       "Search Docs pages",
@@ -97,6 +125,116 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			return tools.Result{Content: page, Summary: fmt.Sprintf("Read *%s*", strings.NewReplacer("*", `\*`, "_", `\_`).Replace(fmt.Sprint(page["title"])))}, nil
 		},
 	})
+	tools.Tools.Register(reg, tools.Tool{
+		Descriptor:  extensions.Descriptor{ID: SuggestID, Order: 1220, Source: source},
+		Title:       "Suggest changes to a Docs page",
+		Description: "Suggests changes to a Docs page as suggestions its people see in place and accept or reject: replacements of text and new blocks (tables too). Nothing changes until someone accepts, so it never asks first. Read the page with docs.read first and copy the text to find exactly. The caller must be able to edit or comment on the page.",
+		Input:       json.RawMessage(suggestInput),
+		Effect:      tools.EffectWrite,
+		// A suggestion changes nothing until a person accepts it
+		Asks: func(json.RawMessage) bool { return false },
+		Run: func(call tools.Call) (tools.Result, error) {
+			args, err := tools.Decode[struct {
+				Page  string
+				Edits []SuggestItem
+			}](call)
+			if err != nil {
+				return tools.Result{}, err
+			}
+			resp, err := Suggest(call, deps(), args.Page, args.Edits)
+			if err != nil {
+				return tools.Result{}, err
+			}
+			n := len(args.Edits)
+			return tools.Result{Content: map[string]any{"page": args.Page, "suggested": n, "live": resp.Live},
+				Summary: fmt.Sprintf("Suggested %d %s", n, map[bool]string{true: "change", false: "changes"}[n == 1])}, nil
+		},
+	})
+}
+
+// suggestInput is docs.suggest's input.
+const suggestInput = `{"type":"object","properties":{
+ "page":{"type":"string","minLength":1,"description":"The page's id, as docs.read, docs.search or the workbench subject gives it"},
+ "edits":{"type":"array","minItems":1,"maxItems":50,"description":"The changes to suggest, in order. Each is either {find, replace}: text of one block exactly as docs.read shows it but without Markdown syntax (no ** or #), which must occur once in the page, suggested replaced by replace (empty to suggest removing it); or {after, markdown}: new blocks written in Markdown (paragraphs, headings, lists, quotes, code, tables), suggested added after the top-level block holding the text after (at the end of the page when after is empty)","items":{"type":"object","properties":{
+  "find":{"type":"string","description":"Text of one block to replace, found exactly once"},
+  "replace":{"type":"string","description":"What to put in its place; empty suggests removing it"},
+  "after":{"type":"string","description":"Text of the block the new blocks follow; empty adds them at the end"},
+  "markdown":{"type":"string","description":"The new blocks, in Markdown"}}}}},
+ "required":["page","edits"]}`
+
+// Suggest applies a docs.suggest call: the edits go into the page as the
+// call's suggestions, through its room while it is open (forge 35b-5).
+func Suggest(call tools.Call, d Deps, page string, edits []SuggestItem) (collabservice.SuggestDocResponse, error) {
+	if d.Collab == nil {
+		return collabservice.SuggestDocResponse{}, errors.New("documents cannot be edited here")
+	}
+	by := SuggestedBy(call, d)
+	var out []prosemirror.SuggestEdit
+	for i, e := range edits {
+		switch {
+		case e.Markdown != "" && e.Find == "":
+			blocks := prosemirror.SuggestedBlocks(e.Markdown, by.Edit(i))
+			if len(blocks) == 0 {
+				return collabservice.SuggestDocResponse{}, fmt.Errorf("edit %d: the markdown has no text to add", i+1)
+			}
+			out = append(out, prosemirror.SuggestEdit{After: e.After, Blocks: blocks})
+		case e.Find != "" && e.Markdown == "" && e.After == "":
+			out = append(out, prosemirror.SuggestEdit{Find: e.Find, Replace: e.Replace})
+		default:
+			return collabservice.SuggestDocResponse{}, fmt.Errorf("edit %d: give either find and replace, or after and markdown", i+1)
+		}
+	}
+	ref, _ := json.Marshal(map[string]string{"page": page})
+	resp := d.Collab.SuggestDoc(collabservice.SuggestDocArgs{ServiceArgs: call.ServiceArgs, Kind: docs.DocumentKind, Ref: ref, Edits: out, By: by})
+	if resp.Common.Code >= 300 {
+		return resp, errors.New(resp.Common.Message)
+	}
+	return resp, nil
+}
+
+// SuggestItem is one of docs.suggest's edits.
+type SuggestItem struct {
+	Find     string `json:"find"`
+	Replace  string `json:"replace"`
+	After    string `json:"after"`
+	Markdown string `json:"markdown"`
+}
+
+// SuggestedBy is whose a call's suggestions are: the agent's own for an
+// agent's run (agent:<id>, its name), else the user's; their id is the
+// chat round's or the run's, so one round's suggestions are one change.
+func SuggestedBy(call tools.Call, d Deps) prosemirror.SuggestedBy {
+	p := call.Principal
+	by := prosemirror.SuggestedBy{Time: time.Now().UnixMilli()}
+	switch {
+	case p.Kind == features.PrincipalAgent:
+		by.Author = fmt.Sprintf("agent:%d", p.AgentID)
+		if a, ok, _ := authz.FindAgent(call.Context(), p.TenantID, p.AgentID); ok {
+			by.Name = a.Name
+		}
+	case p.UserID != 0:
+		by.Author = strconv.FormatUint(p.UserID, 10)
+		if d.Records.Users != nil {
+			if u, ok := d.Records.Users(p.TenantID, []uint64{p.UserID})[p.UserID]; ok {
+				by.Name = u.DisplayName
+				if by.Name == "" {
+					by.Name = u.Username
+				}
+			}
+		}
+	case p.App != "":
+		by.Author, by.Name = "app:"+p.App, p.App
+	}
+	m := call.Meta
+	switch {
+	case m.RoundID != 0:
+		by.ID = fmt.Sprintf("round-%d", m.RoundID)
+	case m.RunID != 0:
+		by.ID = fmt.Sprintf("run-%d", m.RunID)
+	default:
+		by.ID = strconv.FormatUint(features.NewTSID(), 10)
+	}
+	return by
 }
 
 // SearchArgs are docs.search's retrieval: the Volumes alone, narrowed by

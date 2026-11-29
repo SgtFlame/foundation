@@ -24,6 +24,7 @@ import type { ChatObject } from './ChatObject.ts'
 import { PendingActivity } from '../../activity/ActivityLines.tsx'
 import ActivityIndicator from '../../activity/ActivityIndicator.tsx'
 import { chatClientTools, chatCommands, type ChatCommandContext, type ChatCommandContribution } from './points.ts'
+import { onChatRequest } from './requests.ts'
 
 // About four characters a token, for the level toggle's estimate
 const tokensOf = (chars: number) => Math.ceil(chars / 4)
@@ -147,6 +148,20 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
     })
   }
   const send = (text: string) => sendWith(text, modeId)
+
+  // Another editor's message (forge 35b-5: the rich-text editor's AI
+  // actions), sent in the mode it names as if chosen here
+  const latest = useRef({ sendWith, modeId, key: current.key })
+  latest.current = { sendWith, modeId, key: current.key }
+  useEffect(
+    () =>
+      onChatRequest((r) => {
+        const { sendWith: sendNow, modeId: now, key } = latest.current
+        if (r.mode) setChosenModes((m) => ({ ...m, [key]: r.mode! }))
+        sendNow(r.text, r.mode ?? now, { modeChosen: !!r.mode })
+      }),
+    [],
+  )
 
   // Undo of a pre-mode switch: the message runs again in the mode it left,
   // and the switched round leaves the history (forge 15f)

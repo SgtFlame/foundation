@@ -6,6 +6,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
+	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 )
 
 // Service lets several users edit one volume file together. Clients sync a Yjs
@@ -24,6 +25,10 @@ type Service interface {
 	// record's markdown field), through its room's writer while it is
 	// open, else to the document. Go-only (the Edit text together node).
 	EditDoc(args EditDocArgs) EditDocResponse
+	// SuggestDoc applies edits to a rich-text document of a kind as
+	// suggestions (forge 35b-5: a docs page), through its room's writer
+	// while it is open, else to its file. Go-only (the docs.suggest tool).
+	SuggestDoc(args SuggestDocArgs) SuggestDocResponse
 }
 
 // Conn is one client's message stream, independent of the transport.
@@ -94,4 +99,21 @@ type EditDocResponse struct {
 	// Applied and Problems tell, per edit given, whether it applied and why not
 	Applied  []bool
 	Problems []string
+}
+
+// SuggestDocArgs suggests edits to a document of a kind that is a Volume
+// document file (a FileDocument of type document): find/replace edits and
+// blocks to add, all or none, as By's suggestions. The principal must be
+// able to write it or to suggest in it.
+type SuggestDocArgs struct {
+	features.ServiceArgs
+	Kind  string
+	Ref   json.RawMessage
+	Edits []prosemirror.SuggestEdit
+	By    prosemirror.SuggestedBy
+}
+
+type SuggestDocResponse struct {
+	Common features.ServiceResponse
+	Live   bool // applied to the open document rather than its file
 }

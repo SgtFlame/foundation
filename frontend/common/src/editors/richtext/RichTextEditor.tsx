@@ -13,6 +13,8 @@ import { richTextContent, fragmentOf, setPageSetup } from './content.ts'
 import { usePageSetup } from './PageView.tsx'
 import type { RichTextObject } from './RichTextObject.ts'
 import { RichTextView, type RichTextSelection } from './RichTextView.tsx'
+import { aiMessage, pageOfPath, writerMode } from './aiActions.ts'
+import { askChat } from '../chat/requests.ts'
 
 function RichTextEditor({ object, tabId, registry }: EditorProps<RichTextObject>) {
   const session = useCollabSession(object.fileId, object.readOnly, richTextContent)
@@ -20,9 +22,11 @@ function RichTextEditor({ object, tabId, registry }: EditorProps<RichTextObject>
   const store = useWorkbenchContext()
   const [selection, setSelection] = useState<RichTextSelection>()
   const setup = usePageSetup(session.doc)
+  // A docs page's file names its page, for the Writer's tools (35b-5)
+  const page = pageOfPath(object.path)
   useWorkbenchSubject(
     tabId,
-    { type: 'document', id: object.fileId, label: object.name, summary: object.helpText },
+    { type: 'document', id: object.fileId, label: object.name, summary: object.helpText, details: page ? { page } : undefined },
     {
       selection: selection && selection.blocks.length ? { node: String(selection.blocks[0]), part: selection.heading || undefined } : undefined,
       dirty: state.saving || !!state.pending,
@@ -44,7 +48,8 @@ function RichTextEditor({ object, tabId, registry }: EditorProps<RichTextObject>
   return (
     <RichTextView session={session} readOnly={object.readOnly} mode={setup.blocks ? 'blocks' : 'page'} label={object.name} onSelection={setSelection}
       onMode={(mode) => setPageSetup(session.doc, { ...setup, blocks: mode === 'blocks' })}
-      onLink={(href) => (href.startsWith('workbench:') ? openWorkbenchLink(registry, href) : false)} />
+      onLink={(href) => (href.startsWith('workbench:') ? openWorkbenchLink(registry, href) : false)}
+      onAsk={(r) => askChat(registry, { text: aiMessage(r, page), mode: writerMode })} />
   )
 }
 

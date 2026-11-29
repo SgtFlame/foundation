@@ -4,7 +4,8 @@
 // saves it with record.setRichText a second after typing pauses. The view
 // is the workbench's rich-text editor (editors/richtext). Given page (forge
 // 35b-3) it edits a docs page's document instead (kind docsPage), with the
-// page's comments beside it and suggesting mode, always on for a Commenter.
+// page's comments beside it and suggesting mode, always on for a Commenter,
+// and (35b-5) the ✨ AI actions, sent to the chat's ✍️ Writer mode.
 
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Box, Typography } from '@mui/material'
@@ -20,6 +21,8 @@ import { openWorkbenchLink } from '../../../workbench/links.ts'
 import { useUiHost } from '../../UiHostContext.ts'
 import type { RendererProps } from '../../points.ts'
 import type { Person } from '../../../editors/richtext/CommentsPanel.tsx'
+import { aiMessage, writerMode, type AiRequest } from '../../../editors/richtext/aiActions.ts'
+import { askChat } from '../../../editors/chat/requests.ts'
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
 
@@ -48,6 +51,8 @@ export interface RichTextFieldProps {
   onSelection?(s: RichTextSelection): void
   items?: SlashItem[]
   onCommand?(c: BlockCommand): void
+  // A docs page's ✨ AI actions (35b-5), sent to the chat
+  onAsk?(r: AiRequest): void
 }
 
 export default function DocRichText(p: RendererProps) {
@@ -71,6 +76,7 @@ export default function DocRichText(p: RendererProps) {
       onSelection={(s) => handles.current('selection') && emit.current('selection', { ...s })}
       items={Array.isArray(p.props.items) ? (p.props.items as SlashItem[]) : undefined}
       onCommand={(c) => emit.current('command', { ...c })}
+      onAsk={str(p.props.page) && host.registry ? (r) => askChat(host.registry!, { text: aiMessage(r, str(p.props.page)), mode: writerMode }) : undefined}
       onLink={async (href, text) => {
         if (href.startsWith('workbench:') && host.registry) return openWorkbenchLink(host.registry, href)
         if (!handles.current('linkClicked')) return false
@@ -121,7 +127,7 @@ function RoomEditor({ fileId, readOnly, suggestOnly, p, onClosed }: { fileId: st
   return (
     <RichTextView session={session} readOnly={readOnly} mode={p.mode ?? 'compact'} toolbar={p.toolbar} outline={p.outline} placeholder={p.placeholder}
       minHeight={p.minHeight} maxHeight={p.maxHeight} label={p.label} onLink={p.onLink} onSelection={p.onSelection}
-      items={p.items} onCommand={p.onCommand} suggestOnly={suggestOnly} comments={p.page ? { page: p.page, people: p.people } : undefined} />
+      items={p.items} onCommand={p.onCommand} suggestOnly={suggestOnly} comments={p.page ? { page: p.page, people: p.people } : undefined} onAsk={p.onAsk} />
   )
 }
 

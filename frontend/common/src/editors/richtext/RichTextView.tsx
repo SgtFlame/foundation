@@ -66,6 +66,8 @@ import { describeSelection, headings, textBlocks, type Heading } from './blocks.
 import { paragraphStyles, styleOf, stylesCss, type ParagraphStyle } from './styles.ts'
 import { Suggesting } from './suggestMarks.ts'
 import { suggestionsOf } from './suggestions.ts'
+import { AiMenu } from './AiMenu.tsx'
+import type { AiRequest } from './aiActions.ts'
 import { CommentHighlights } from './commentHighlights.ts'
 import { CommentsPanel, pendingFrom, type PendingComment, type Person } from './CommentsPanel.tsx'
 import { SuggestionsPanel } from './SuggestionsPanel.tsx'
@@ -111,6 +113,8 @@ export interface RichTextViewProps {
   // A docs page's comments beside the text (forge 35b-3), people being
   // whom @mentions and assignment offer
   comments?: { page: string; people?: Person[] }
+  // The ✨ menu's AI actions (forge 35b-5), sent to the chat by the editor
+  onAsk?(r: AiRequest): void
 }
 
 function useCollabState(session: CollabSession): CollabState {
@@ -252,9 +256,12 @@ export function RichTextView(p: RichTextViewProps) {
   const me = browserSession.get().account?.user.id ?? ''
   const mayComment = !!p.comments && (commentAccess === 'write' || commentAccess === 'comment')
   const review = editor && (
-    <ReviewButtons editor={editor} suggestOnly={!!p.suggestOnly} suggesting={suggesting} locked={locked} showChanges={showChanges}
-      onSuggesting={() => setSuggesting((x) => !x)} onChanges={() => setShowChanges((x) => !x)}
-      onComment={p.comments ? () => setPending(pendingFrom(editor, session)) : undefined} mayComment={mayComment} />
+    <>
+      <ReviewButtons editor={editor} suggestOnly={!!p.suggestOnly} suggesting={suggesting} locked={locked} showChanges={showChanges}
+        onSuggesting={() => setSuggesting((x) => !x)} onChanges={() => setShowChanges((x) => !x)}
+        onComment={p.comments ? () => setPending(pendingFrom(editor, session)) : undefined} mayComment={mayComment} />
+      {p.onAsk && <AiMenu editor={editor} onAsk={p.onAsk} />}
+    </>
   )
   const minHeight = p.minHeight ?? (compact ? 120 : 160)
 
@@ -277,7 +284,7 @@ export function RichTextView(p: RichTextViewProps) {
             mode={p.onMode && (p.mode === 'page' || blockMode) ? { blocks: blockMode, onToggle: () => p.onMode?.(blockMode ? 'page' : 'blocks') } : undefined}
             extra={review} />
         )}
-        {!toolbar && editor && (p.suggestOnly || p.comments) && (
+        {!toolbar && editor && (p.suggestOnly || p.comments || p.onAsk) && (
           <Stack direction="row" sx={{ alignItems: 'center', px: 0.5, borderBottom: 1, borderColor: 'divider' }}>
             {p.suggestOnly && <Typography variant="caption" color="text.secondary" sx={{ flex: 1, px: 1 }}>Suggesting: your edits are suggestions</Typography>}
             {!p.suggestOnly && <Box sx={{ flex: 1 }} />}

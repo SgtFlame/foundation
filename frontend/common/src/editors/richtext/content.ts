@@ -16,6 +16,7 @@ import { log } from '../../logging/index.ts'
 import type { CollabContent, ContentFactory } from '../markdown/collab/CollabSession.ts'
 import { richTextSchema } from './extensions.ts'
 import { setupOf, storedSetup, type PageSetup } from './pages.ts'
+import { applySuggestions } from './suggestApply.ts'
 
 const logger = log.In('collab').Tags('richtext')
 
@@ -103,6 +104,8 @@ export const richTextContent: ContentFactory = (doc): CollabContent => {
       return JSON.stringify({ format: 1, doc: Object.keys(attrs).length > 0 ? { type: 'doc', attrs, content: body.content } : body })
     },
     edits: false,
+    // A tool's suggestions go straight into the fragment (35b-5)
+    suggest: (control) => (control.by ? applySuggestions(richTextSchema(), fragment, control.suggestions ?? [], control.by, 'tool') : 'the suggestions name no author'),
     bridgeCursors: false,
   }
 }

@@ -31,6 +31,9 @@ export interface Control {
   at?: number
   id?: string // edit, and the edited answer to it
   edits?: { find: string; replace: string }[]
+  // An edit's suggestions (forge 35b-5: docs.suggest) and whose they are
+  suggestions?: { find?: string; replace?: string; after?: string; blocks?: Record<string, unknown>[] }[]
+  by?: { author: string; name: string; time: number; id: string }
 }
 
 export interface CollabProviderEvents {
