@@ -169,6 +169,9 @@ type Trigger struct {
 	// Queue is the job queue its runs go to; default when empty.
 	Queue  string         `json:"queue,omitempty"`
 	Config map[string]any `json:"config,omitempty"`
+	// Needs are optional apps the trigger runs only while they are
+	// installed, beside those its graphs' entity types show (forge 40g).
+	Needs []string `json:"needs,omitempty"`
 }
 
 // Connector is a scripted connector type (forge 07d): it implements
@@ -219,6 +222,22 @@ type Requires struct {
 	// Primitives are component ids (mui.table) or families (mui).
 	Primitives []string `json:"primitives,omitempty"`
 	Apps       []string `json:"apps,omitempty"`
+	// OptionalApps are apps it uses when they are installed (forge 40g):
+	// its parts may name theirs as they name a required app's, it installs
+	// without them, and a trigger that needs one runs only while it is
+	// installed (Version.TriggerNeeds).
+	OptionalApps []string `json:"optionalApps,omitempty"`
+}
+
+// Uses tells whether the app may name the parts of the app: one it
+// requires or uses when installed.
+func (r Requires) Uses(app string) bool {
+	return slices.Contains(r.Apps, app) || slices.Contains(r.OptionalApps, app)
+}
+
+// Optional tells whether the app is one this app uses only when installed.
+func (r Requires) Optional(app string) bool {
+	return slices.Contains(r.OptionalApps, app) && !slices.Contains(r.Apps, app)
 }
 
 // Normalize gives a manifest's lists empty slices rather than null.

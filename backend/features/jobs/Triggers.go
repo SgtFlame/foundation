@@ -76,6 +76,17 @@ func (r *Runner) watchInstalls(t *tenant) {
 		if err := r.reconcile(t, in); err != nil {
 			log.With("appId", in.App).Error(r.ctx, err, "jobs: cannot keep the triggers of app %s", in.App)
 		}
+		// The apps whose triggers need this one when installed (forge 40g)
+		t.mu.Lock()
+		dependents := slices.Sorted(maps.Keys(t.dependents[in.App]))
+		t.mu.Unlock()
+		for _, app := range dependents {
+			if other, ok := installs.Get(r.ctx, r.d.Projections, t.id, app); ok {
+				if err := r.reconcile(t, other); err != nil {
+					log.With("appId", app).Error(r.ctx, err, "jobs: cannot keep the triggers of app %s", app)
+				}
+			}
+		}
 	}
 }
 
@@ -89,6 +100,27 @@ type desired struct {
 	subjects []string
 	schedule string // for On schedule: the Nats-Schedule pattern
 	zone     string
+}
+
+// missingNeed notes app as a dependent of each app its trigger needs and
+// tells whether one of them is not installed.
+func (r *Runner) missingNeed(t *tenant, app string, needs []string) bool {
+	missing := false
+	for _, need := range needs {
+		t.mu.Lock()
+		if t.dependents == nil {
+			t.dependents = map[string]map[string]bool{}
+		}
+		if t.dependents[need] == nil {
+			t.dependents[need] = map[string]bool{}
+		}
+		t.dependents[need][app] = true
+		t.mu.Unlock()
+		if _, ok := installed(r.ctx, r.d.Projections, t.id, need); !ok {
+			missing = true
+		}
+	}
+	return missing
 }
 
 // reconcile makes an app's trigger consumers and schedules what its
@@ -126,6 +158,11 @@ func (r *Runner) reconcile(t *tenant, in apps.Install) error {
 		for _, tr := range in.Version.Manifest.Triggers {
 			_, g, ok := in.Version.Trigger(tr.ID)
 			if !ok {
+				continue
+			}
+			// A trigger needing an app the app uses when installed runs
+			// only while that app is (forge 40g)
+			if r.missingNeed(t, app, in.Version.TriggerNeeds(tr.ID)) {
 				continue
 			}
 			node, ok := eventNode(r.d.Engine, g)

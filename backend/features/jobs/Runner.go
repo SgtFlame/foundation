@@ -76,6 +76,10 @@ type tenant struct {
 	// again on each discovery; warned is what was last logged per trigger
 	pending map[string]bool
 	warned  map[string]string
+	// dependents are, per optional app, the apps with a trigger that needs
+	// it (apps.Version.TriggerNeeds), reconciled again when it is
+	// installed, upgraded or uninstalled (forge 40g)
+	dependents map[string]map[string]bool
 }
 
 // New makes a runner; Serve starts it on a tenant.
