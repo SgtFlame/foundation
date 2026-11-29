@@ -320,6 +320,18 @@
       "graph": "nexus-onBridgedDeleted"
     },
     {
+      "id": "onBridgeReact",
+      "title": "A reaction to send through a bridge",
+      "description": "Sends the reactions people here make on a bridged message out to its outside channel (forge 26f-2), as the connection's account, by emoji name: enqueues nexus-bridgeReact on the message's bridge key, so it follows the message's own post.",
+      "graph": "nexus-onBridgeReact"
+    },
+    {
+      "id": "onBridgedReaction",
+      "title": "A bridged reaction changed",
+      "description": "Takes a reaction added or taken back on an outside chat service a channel is bridged to (forge 26f-2): enqueues nexus-bridgeReactIn, which keeps the outside member under the emoji and counts it in the message's reactions, leaving out the bridge's own echo.",
+      "graph": "nexus-onBridgedReaction"
+    },
+    {
       "id": "onMention",
       "title": "An agent was mentioned",
       "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent, which runs the agent as itself, confined to the channel, and posts its answer in the thread. Messages agents write run no agent.",

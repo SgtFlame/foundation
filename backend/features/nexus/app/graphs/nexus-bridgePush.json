@@ -1,10 +1,18 @@
 {
   "id": "nexus-bridgePush",
   "name": "Send a message through its bridge",
-  "description": "The job sending a message's change to its channel's bridged outside channel (forge 26f-2), as the app, one at a time per message. A message with no outside id is posted (message.post keyed by its id, so a retry posts once; in its parent's outside thread when the parent went out), and its outside id is kept, so it never goes out again; one with an outside id is edited when its text differs from what the bridge last sent or took (outsideSynced), or deleted once deleted here. Skipped when the channel is not bridged or nothing changed.",
+  "description": "The job sending a message's change to its channel's bridged outside channel (forge 26f-2), as the app, one at a time per message. A message with no outside id is posted (message.post keyed by its id, so a retry posts once; in its parent's outside thread when the parent went out), and its outside id is kept, so it never goes out again; one with an outside id is edited when its text differs from what the bridge last sent or took (outsideSynced), or deleted once deleted here. Its files go first (file.upload with File content, up to 700 KB each; a larger one is named in the text instead) and are attached to the post. Skipped when the channel is not bridged or nothing changed. Its first post teaches the channel the connection's own member id (bridgeAccount), so the bridge's own reactions coming back are not counted twice.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:nexus",
+  "variables": [
+    {
+      "id": "sent",
+      "name": "Files sent",
+      "type": "json",
+      "description": "The outside ids of the files uploaded for the post"
+    }
+  ],
   "nodes": [
     {
       "id": "call",
@@ -101,7 +109,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let linked = m != nil \u0026\u0026 chan != nil \u0026\u0026 string(chan.bridgeConnection ?? \"\") != \"\" \u0026\u0026 string(chan.bridgeChannel ?? \"\") != \"\";\nlet oid = string(m?.outsideId ?? \"\");\nlet synced = m?.outsideSynced ?? {};\nlet text = string(m?.text ?? \"\");\nlet gone = m?.deleted ?? false;\n{mode: !linked ? \"skip\" : oid == \"\" ? (gone || text == \"\" ? \"skip\" : \"post\") : gone ? ((synced.deleted ?? false) ? \"skip\" : \"delete\") : text != string(synced.text ?? \"\") ? \"edit\" : \"skip\",\n connection: string(chan?.bridgeConnection ?? \"\"), channel: string(chan?.bridgeChannel ?? \"\"), id: oid, text: text, thread: string(par?.outsideId ?? \"\")}"
+        "expr": "let linked = m != nil \u0026\u0026 chan != nil \u0026\u0026 string(chan.bridgeConnection ?? \"\") != \"\" \u0026\u0026 string(chan.bridgeChannel ?? \"\") != \"\";\nlet oid = string(m?.outsideId ?? \"\");\nlet synced = m?.outsideSynced ?? {};\nlet text = string(m?.text ?? \"\");\nlet gone = m?.deleted ?? false;\nlet files = m?.files ?? [];\nlet big = filter(files, (#.size ?? 0) \u003e 716800);\n{mode: !linked ? \"skip\" : oid == \"\" ? (gone || text == \"\" \u0026\u0026 len(files) == 0 ? \"skip\" : \"post\") : gone ? ((synced.deleted ?? false) ? \"skip\" : \"delete\") : text != string(synced.text ?? \"\") ? \"edit\" : \"skip\",\n connection: string(chan?.bridgeConnection ?? \"\"), channel: string(chan?.bridgeChannel ?? \"\"), id: oid, text: text, thread: string(par?.outsideId ?? \"\"),\n files: filter(files, (#.size ?? 0) \u003c= 716800),\n postText: len(big) == 0 ? text : trim(text + \"\\n\\n\" + join(map(big, \"📎 \" + string(#.name ?? \"\") + \" (too large to send through the bridge)\"), \"\\n\"))}"
       }
     },
     {
@@ -220,7 +228,7 @@
       "type": "connector.call",
       "title": "Post it outside",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 0
       },
       "config": {
@@ -248,6 +256,12 @@
             "name": "thread",
             "type": "string",
             "optional": true
+          },
+          {
+            "id": "files",
+            "name": "files",
+            "type": "json",
+            "optional": true
           }
         ],
         "outputs": [
@@ -255,6 +269,11 @@
             "id": "id",
             "name": "id",
             "type": "string"
+          },
+          {
+            "id": "author",
+            "name": "author",
+            "type": "json"
           }
         ]
       }
@@ -263,7 +282,7 @@
       "id": "postedArgs",
       "type": "data.expression",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 0
       },
       "config": {
@@ -276,7 +295,7 @@
       "type": "live.sendCommand",
       "title": "Keep its outside id",
       "position": {
-        "x": 3740,
+        "x": 4080,
         "y": 0
       },
       "config": {
@@ -300,7 +319,7 @@
       "type": "flow.branch",
       "position": {
         "x": 3060,
-        "y": 200
+        "y": 0
       }
     },
     {
@@ -439,7 +458,7 @@
       "type": "jobs.fail",
       "position": {
         "x": 4080,
-        "y": 0
+        "y": 200
       },
       "config": {
         "retryable": false
@@ -449,8 +468,8 @@
       "id": "saveWhy",
       "type": "data.expression",
       "position": {
-        "x": 4080,
-        "y": 200
+        "x": 4420,
+        "y": 0
       },
       "config": {
         "expr": "\"the bridge's outside id could not be kept: \" + string(m1 ?? m2 ?? m3 ?? \"\")",
@@ -461,11 +480,225 @@
       "id": "saveFail",
       "type": "jobs.fail",
       "position": {
-        "x": 4420,
+        "x": 4760,
         "y": 0
       },
       "config": {
         "retryable": true
+      }
+    },
+    {
+      "id": "isLearn",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "chan != nil \u0026\u0026 string(chan.bridgeAccount ?? \"\") == \"\" \u0026\u0026 string(author?.id ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "ifLearn",
+      "type": "flow.branch",
+      "position": {
+        "x": 4420,
+        "y": 200
+      }
+    },
+    {
+      "id": "learnArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusChannel\", set: {bridgeAccount: string(author.id)}}"
+      }
+    },
+    {
+      "id": "learn",
+      "type": "live.sendCommand",
+      "title": "Keep the bridge's own account",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "fileList",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.files"
+      }
+    },
+    {
+      "id": "eachFile",
+      "type": "flow.forEach",
+      "title": "Each file to send",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "content",
+      "type": "records.fileContent",
+      "title": "The file's content",
+      "position": {
+        "x": 3400,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusMessage",
+        "field": "files"
+      }
+    },
+    {
+      "id": "hasData",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 1200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "data != \"\""
+      }
+    },
+    {
+      "id": "ifData",
+      "type": "flow.branch",
+      "position": {
+        "x": 4080,
+        "y": 400
+      }
+    },
+    {
+      "id": "upload",
+      "type": "connector.call",
+      "title": "Upload it outside",
+      "position": {
+        "x": 4420,
+        "y": 400
+      },
+      "config": {
+        "contract": "chat.messaging@1",
+        "operation": "file.upload",
+        "connection": true,
+        "inputs": [
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "name",
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "id": "contentType",
+            "name": "contentType",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "data",
+            "name": "data",
+            "type": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sentNow",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "sent",
+        "type": "json"
+      }
+    },
+    {
+      "id": "more",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "concat(had ?? [], [id])"
+      }
+    },
+    {
+      "id": "keepSent",
+      "type": "data.setVariable",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "variable": "sent",
+        "type": "json"
+      }
+    },
+    {
+      "id": "sentIds",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "sent",
+        "type": "json"
+      }
+    },
+    {
+      "id": "postFiles",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "ids ?? []"
+      }
+    },
+    {
+      "id": "postText",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 2000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.postText"
       }
     }
   ],
@@ -686,8 +919,218 @@
         "pin": "true"
       },
       "to": {
+        "node": "eachFile",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fileList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "fileList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachFile",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "content",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "eachFile",
+        "pin": "item"
+      },
+      "to": {
+        "node": "content",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "content",
+        "pin": "data"
+      },
+      "to": {
+        "node": "hasData",
+        "pin": "data"
+      }
+    },
+    {
+      "from": {
+        "node": "eachFile",
+        "pin": "body"
+      },
+      "to": {
+        "node": "ifData",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasData",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifData",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifData",
+        "pin": "true"
+      },
+      "to": {
+        "node": "upload",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "outChan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "upload",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "upload",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "content",
+        "pin": "name"
+      },
+      "to": {
+        "node": "upload",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "content",
+        "pin": "contentType"
+      },
+      "to": {
+        "node": "upload",
+        "pin": "contentType"
+      }
+    },
+    {
+      "from": {
+        "node": "content",
+        "pin": "data"
+      },
+      "to": {
+        "node": "upload",
+        "pin": "data"
+      }
+    },
+    {
+      "from": {
+        "node": "sentNow",
+        "pin": "value"
+      },
+      "to": {
+        "node": "more",
+        "pin": "had"
+      }
+    },
+    {
+      "from": {
+        "node": "upload",
+        "pin": "id"
+      },
+      "to": {
+        "node": "more",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "upload",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepSent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "more",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepSent",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "eachFile",
+        "pin": "completed"
+      },
+      "to": {
         "node": "post",
         "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sentIds",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postFiles",
+        "pin": "ids"
+      }
+    },
+    {
+      "from": {
+        "node": "postFiles",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "files"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postText",
+        "pin": "plan"
       }
     },
     {
@@ -722,7 +1165,7 @@
     },
     {
       "from": {
-        "node": "text",
+        "node": "postText",
         "pin": "value"
       },
       "to": {
@@ -1118,6 +1561,86 @@
       "to": {
         "node": "saveFail",
         "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "isLearn",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "author"
+      },
+      "to": {
+        "node": "isLearn",
+        "pin": "author"
+      }
+    },
+    {
+      "from": {
+        "node": "savePosted",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ifLearn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isLearn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifLearn",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "author"
+      },
+      "to": {
+        "node": "learnArgs",
+        "pin": "author"
+      }
+    },
+    {
+      "from": {
+        "node": "ifLearn",
+        "pin": "true"
+      },
+      "to": {
+        "node": "learn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cidOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "learn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "learnArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "learn",
+        "pin": "args"
       }
     }
   ]

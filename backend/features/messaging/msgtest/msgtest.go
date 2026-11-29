@@ -69,7 +69,8 @@ func ControlContract() connectors.Contract {
   "channel":{"type":"string","description":"The channel's id; general when left out"},
   "user":{"type":"string","description":"The member's id; u-dana when left out (an unknown id joins the workspace)"},
   "text":{"type":"string","description":"The text"},
-  "thread":{"type":"string","description":"Reply in this message's thread"}},"required":["text"]}`),
+  "thread":{"type":"string","description":"Reply in this message's thread"},
+  "files":{"type":"array","items":{"type":"string"},"description":"Names of small text files to attach"}},"required":["text"]}`),
 				Result:   idResult,
 				Examples: []connectors.Example{{Args: json.RawMessage(`{"channel":"general","user":"u-dana","text":"Standup moved to 10:30"}`), Result: json.RawMessage(`{"id":"m-1"}`)}},
 				Errors:   []string{connectors.CodeNotFound},
@@ -782,6 +783,7 @@ func (x *session) control(sp *space, op string, args json.RawMessage) (json.RawM
 		Times     int      `json:"times"`
 		N         int      `json:"n"`
 		Action    string   `json:"action"`
+		Files     []string `json:"files"`
 	}
 	if err := json.Unmarshal(args, &in); err != nil {
 		return nil, errf(connectors.CodeInvalid, "the arguments cannot be read: %v", err)
@@ -803,7 +805,14 @@ func (x *session) control(sp *space, op string, args json.RawMessage) (json.RawM
 		if !contains(c.members, in.User) {
 			c.members = append(c.members, in.User)
 		}
-		m, err := x.s.post(sp, c, sp.members[in.User], in.Text, in.Thread, "", nil)
+		var files []messaging.File
+		for _, name := range in.Files {
+			sp.next++
+			f := messaging.File{ID: fmt.Sprintf("f-%d", sp.next), Name: name, Size: int64(len(name)), ContentType: "text/plain"}
+			sp.files[f.ID] = f
+			files = append(files, f)
+		}
+		m, err := x.s.post(sp, c, sp.members[in.User], in.Text, in.Thread, "", files)
 		if err != nil {
 			return nil, err
 		}

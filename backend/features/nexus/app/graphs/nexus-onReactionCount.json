@@ -1,7 +1,7 @@
 {
   "id": "nexus-onReactionCount",
   "name": "Count a message's reactions",
-  "description": "Keeps a message's reactions, each emoji with its count and who reacted with it, for the message list's chips (forge 26d-4), as the app, whenever someone's reactions to it change.",
+  "description": "Keeps a message's reactions, each emoji with its count and who reacted with it, for the message list's chips (forge 26d-4), as the app, whenever someone's reactions to it change; reactions made outside through a bridge (outsideReactions, forge 26f-2) are counted with them.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -80,7 +80,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let rs = reactions ?? [];\nlet emojis = uniq(flatten(map(rs, #.emoji ?? [])));\n{ok: msg != nil, args: {entity: \"nexusMessage\", set: {reactions: map(emojis, let e = #; {emoji: e, count: count(rs, e in (#.emoji ?? [])), users: map(filter(rs, e in (#.emoji ?? [])), string(#.user ?? \"\"))})}}}\n"
+        "expr": "let rs = reactions ?? [];\nlet out = msg?.outsideReactions ?? {};\nlet emojis = uniq(concat(uniq(flatten(map(rs, #.emoji ?? []))), sort(keys(out))));\n{ok: msg != nil, args: {entity: \"nexusMessage\", set: {reactions: map(emojis, let e = #; let us = concat(map(filter(rs, e in (#.emoji ?? [])), string(#.user ?? \"\")), out[e] ?? []); {emoji: e, count: len(us), users: us})}}}\n"
       }
     },
     {

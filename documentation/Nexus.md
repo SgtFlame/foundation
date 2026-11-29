@@ -199,6 +199,12 @@ So the Messaging app's list draws each row from the row alone, the app keeps on 
 
 A person cannot create a message carrying `reactions` or `replies`. **Pins**: `nexus.message.pin {pinned?}` (`cmd-nexus-message-pin`, on the message, `record.read`) makes or removes `nexusPin` `pin-<message>` (`channel`, `message`, `by`, `author` (an agent's or outsider's name), `authorUser` (the person, a `user` relation), `text` cut at 280 characters, `private`); anyone who reads the message may pin or unpin it, and a private channel's pins are its members' alone (row rules as messages'). `TestMessageShape` covers it.
 
+## Changed in forge 26f-2: reactions and files across a bridge
+
+**Reactions** cross both ways. *Message* gained `reactionsSent` (the emoji names the bridge connection's account holds on the outside message) and `outsideReactions` (`{<emoji>: [outside member ids]}`), *Channel* `bridgeAccount` (the connection's own member id, kept from the first post's author by `nexus-bridgePush`, or learned from the echo of its first reaction). Out: `onBridgeReact` (`nexus-onBridgeReact`, on a person's `nexusReaction` change in a bridged channel) enqueues `nexus-bridgeReact` on the message's bridge key (`bridge-<message>`, so it follows the message's own post), which adds as the connection's account each emoji someone here holds and takes back each no one does, by its chat.messaging name, then keeps `reactionsSent`. In: `onBridgedReaction` (`nexus-onBridgedReaction`, on `reactionChanged`) enqueues `nexus-bridgeReactIn` on the outside message's key, which keeps the outside member under the emoji and counts the message's `reactions` again with them; `onReactionCount` counts `outsideReactions` too. The bridge's own echo is left out. Emoji map to names with literals in the graphs, which `TestBridgeEmojiMaps` checks against `messaging.EmojiOf`/`NameOf`.
+
+**Files**: *Message*'s `files` is a list of `file` fields (it was `json`), so a message's files are checked as its sender's uploads and served to its readers. `nexus-bridgePush` uploads each with `file.upload` (its content read by Records' *File content*, at most 700 KB; a larger one is named in the text) and attaches them to the post. A message that came in keeps its files' names in `outsideFiles` (`[{name, size, contentType}]`); their content stays outside. A person cannot create a message carrying `outsideFiles` or `outsideReactions`. `TestBridgeReactions` and `TestBridgeFiles` cover them.
+
 ## Tests
 
 - `TestVouchedGuests` (26j-4b): only an administrator vouches; the guest's agent is made, answers a mention, and the request is counted; at the limit the guest is told to wait; once he leaves the tenant his mention gets the link hint.
@@ -217,5 +223,5 @@ The fixture is the stack serve wires, with access control and a job runner for t
 - Mention counts per channel: mentions reach people as notifications instead.
 - Removing someone else from a channel.
 - Retention settings and channel export.
-- Bridges: reactions and files do not cross yet. An outside delete that arrives before its post (each event has its own trigger) leaves the post. The contract's authors carry no avatar yet. Mentions of outside members stay as written (`@<member id>`).
+- Bridges: an outside delete that arrives before its post (each event has its own trigger) leaves the post. The contract's authors carry no avatar yet. Mentions of outside members stay as written (`@<member id>`).
 - A record command sent directly (`record.create` on `nexusMessage`) skips the command's checks: entity and row rules still hold, but such a message may claim `private: false` in a private channel.
