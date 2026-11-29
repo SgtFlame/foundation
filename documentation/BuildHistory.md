@@ -1054,6 +1054,15 @@ What later parts must do:
 - Microsoft's other Graph types (Teams in 26i, Mail) reuse `graph-client-state`, the `?<scope>=` hook URL for what a notification leaves out, and the in-place renewal.
 - Iteration 28 waits only for 28m (the scheduler in Nexus), which needs iteration 26's channels and mention triggers.
 
+## Forge 28m-1: what led to a meeting
+
+Built 2026-11-29 (`Calendar.md` › *Changed in forge 28m*). The `calendar` library app keeps a meeting's conversations on the event (`calEvent.ledBy`, `[{entity, id, title}]`, filled by `calendar.choose` from the Hold's subject and by `calendar.answerInvitation`'s new `from`) and its notes (`calEvent.notes`, markdown). Subject details that name a list or an object reach the chat as JSON. The calendar sharing roles read working hours, so an agent can propose times again.
+
+What later parts must do:
+- Give a Hold's `subject` a `title`, and a channel message's a `channel`, so the meeting tab can name and open it (28m-2's scheduler does).
+- Pass `from` to `calendar.answerInvitation` wherever an invitation came in a conversation.
+- Read what led to a meeting from `ledBy`, never by reading another app's records from Calendar.
+
 Built 2026-11-27 ([Connectors.md](Connectors.md) › *Built in forge 35f-7*). AI image generation: the `refused` connector error code, `image.generate@1`, `image.google` over Gemini's native image model with chat's key selection and usage priced from `ai.models` (kind `image`), *Generate image* and the `image.generate` tool, tested with cassettes. Later parts: 35b-3's *Insert generated image* dialog calls the tool's contract and inserts the file as a suggestion; a real recording replaces the cassettes once a key has image access (Dec 15 at the earliest).
 
 Built 2026-11-27 ([MarkdownEditor.md](MarkdownEditor.md) › *Built in forge 35b-1*). The rich-text editor's core: TipTap 2 with y-prosemirror over document rooms (`CollabSession` content factories), the toolbar, find and replace, the outline and word count, Volume document files opening in it, `doc.richText` and the compact field editor over record `richText` rooms saved with `record.setRichText`. Later parts: 35b-2 adds pagination to `page` mode, 35b-3 comments and suggestions as marks in this schema, 35b-4 versions and chips; named styles from `docs.styles`, fonts, line spacing, image upload, KaTeX and the browser walk are still to build.
