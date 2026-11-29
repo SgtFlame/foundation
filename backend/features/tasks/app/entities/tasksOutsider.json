@@ -1,0 +1,49 @@
+{
+  "id": "tasksOutsider",
+  "owner": "app:tasks",
+  "name": "Tracker member",
+  "description": "Someone on a project's tracker board, listed by the sync so a project admin can say which person here they are (part 30h)",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "project",
+      "name": "Project",
+      "type": "relation",
+      "description": "The project whose board they are on",
+      "relation": {
+        "entity": "tasksProject"
+      },
+      "required": true
+    },
+    {
+      "id": "outsideId",
+      "name": "Tracker member",
+      "type": "text",
+      "description": "The member's id in the project's tracker, set by the sync",
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The member's name in the tracker"
+    },
+    {
+      "id": "user",
+      "name": "Person",
+      "type": "relation",
+      "description": "The person here this tracker member is, chosen by a project admin; cards assigned to the member are assigned to them and the reverse",
+      "relation": {
+        "entity": "user"
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "id": "byProject",
+      "fields": [
+        "project"
+      ]
+    }
+  ]
+}

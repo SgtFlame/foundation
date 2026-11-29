@@ -111,3 +111,77 @@ func anyList(v any) []string {
 	}
 	return out
 }
+
+// Forge 30h: the board's members are listed on the project, a project admin
+// says which person each is, and assignees then follow both ways; a member
+// nobody mapped is left as the tracker has it.
+func TestMemberSync(t *testing.T) {
+	f := setup(t)
+	conn := f.serveTracker()
+	f.mustTracker(conn, trackerfake.ControlRef, "seed", map[string]any{
+		"board": map[string]any{"id": "b3", "name": "People", "lists": []string{"To do", "Done"}, "members": []string{"Ada Lovelace", "Bob Stranger"}},
+		"cards": []map[string]any{{"title": "One"}, {"title": "Two"}}})
+	cards := map[string]string{}
+	for _, c := range f.mustTracker(conn, tracker.Ref, "card.list", map[string]any{"board": "b3"})["cards"].([]any) {
+		m := c.(map[string]any)
+		cards[fmt.Sprint(m["title"])] = fmt.Sprint(m["id"])
+	}
+	pr := f.newProject(owner, "People", nil, nil)
+	f.okOn(owner, "record.update", tasks.EntityProject, pr, map[string]any{"entity": tasks.EntityProject, "set": map[string]any{"connection": conn, "board": "b3"}})
+	eventually(t, "the import", 30*time.Second, func() bool {
+		s, _ := f.get(tasks.EntityProject, pr)["sync"].(map[string]any)
+		return s != nil && s["state"] == "ok"
+	})
+
+	// The members are listed, matched to no one
+	people := map[string]string{}
+	eventually(t, "the members listed", 10*time.Second, func() bool {
+		for _, o := range f.find(user(owner), "tasksOutsider", map[string]any{"project": pr}) {
+			people[str(o["outsideId"])] = fmt.Sprint(o["_id"])
+			if str(o["user"]) != "" {
+				t.Errorf("a member is mapped already: %v", o)
+			}
+		}
+		return len(people) == 2
+	})
+	ada, ok := people["b3-m1"]
+	if !ok || people["b3-m2"] == "" {
+		t.Fatalf("members: %v", people)
+	}
+	task := func(title string) map[string]any {
+		for _, tk := range f.find(user(owner), tasks.EntityTask, map[string]any{"project": pr}) {
+			if tk["title"] == title {
+				return tk
+			}
+		}
+		t.Fatalf("no task %q", title)
+		return nil
+	}
+	assigned := func(title string) string {
+		var out []string
+		for _, a := range anyList(task(title)["assignees"]) {
+			out = append(out, a)
+		}
+		sort.Strings(out)
+		return strings.Join(out, ",")
+	}
+	me := fmt.Sprint(owner)
+
+	// A project admin maps Ada to themselves; a card given to both members
+	// reaches its task with Ada only
+	f.okOn(owner, "record.update", "tasksOutsider", ada, map[string]any{"entity": "tasksOutsider", "set": map[string]any{"user": me}})
+	f.mustTracker(conn, trackerfake.ControlRef, "change", map[string]any{"card": cards["One"], "set": map[string]any{"assignees": []string{"b3-m1", "b3-m2"}}})
+	eventually(t, "the mapped assignee", 20*time.Second, func() bool { return assigned("One") == me })
+
+	// Unassigned here, the card keeps the member nobody mapped
+	f.okOn(owner, "record.update", tasks.EntityTask, fmt.Sprint(task("One")["_id"]), map[string]any{"entity": tasks.EntityTask, "set": map[string]any{"assignees": []string{}}})
+	eventually(t, "the unassigned card", 20*time.Second, func() bool {
+		return strings.Join(anyList(f.mustTracker(conn, tracker.Ref, "card.get", map[string]any{"id": cards["One"]})["assignees"]), ",") == "b3-m2"
+	})
+
+	// Assigned here, the card gets Ada
+	f.okOn(owner, "record.update", tasks.EntityTask, fmt.Sprint(task("Two")["_id"]), map[string]any{"entity": tasks.EntityTask, "set": map[string]any{"assignees": []string{me}}})
+	eventually(t, "the assigned card", 20*time.Second, func() bool {
+		return strings.Join(anyList(f.mustTracker(conn, tracker.Ref, "card.get", map[string]any{"id": cards["Two"]})["assignees"]), ",") == "b3-m1"
+	})
+}
