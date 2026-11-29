@@ -229,10 +229,13 @@ type HookState struct {
 	Events []string `json:"events,omitempty"`
 	// Registered is set once the service has it; Manual when the type
 	// registers nothing, so a person pastes URL into the service.
-	Registered bool      `json:"registered,omitempty"`
-	Manual     bool      `json:"manual,omitempty"`
-	Error      string    `json:"error,omitempty"`
-	At         time.Time `json:"at"`
+	Registered bool   `json:"registered,omitempty"`
+	Manual     bool   `json:"manual,omitempty"`
+	Error      string `json:"error,omitempty"`
+	// Expires is when the service drops the registration unless it is
+	// renewed (forge 28j): zero for never.
+	Expires time.Time `json:"expires,omitzero"`
+	At      time.Time `json:"at"`
 }
 
 // HookSecret is the secret a connection keeps its hook's registration

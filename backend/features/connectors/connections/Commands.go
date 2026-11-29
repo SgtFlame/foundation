@@ -317,7 +317,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Descriptor: extensions.Descriptor{ID: "connection.setHook"}, Title: "Keep a connection's hook registration", Internal: true, NoTool: true,
 		Description: "Keeps where a connection's hook registration with its service stands and, as its hook secret, the registration and the signing secret the service gave. Committed by the server only.",
 		Args: json.RawMessage(`{"type":"object","properties":{
-  "hook":{"description":"{url, events, registered, manual, error}, or null once removed"},
+  "hook":{"description":"{url, events, registered, manual, error, expires}, or null once removed"},
   "secrets":{"type":"object","description":"{hook: the registration as JSON, or null to clear it}, sealed before it is decided","properties":{"hook":{"description":"The registration as JSON, or null"}}}}}`),
 		Examples: []json.RawMessage{json.RawMessage(`{"hook":{"url":"https://axiom.example.com/hooks/cx/…","events":["job.finished"],"registered":true}}`)},
 		Events:   []string{EventHookChanged},

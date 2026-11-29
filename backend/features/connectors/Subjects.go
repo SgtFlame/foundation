@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Token is an id as one subject token: . replaced by _ (mail.imap is
@@ -184,10 +185,13 @@ const (
 
 // HookRegistration is what a type's Registrar keeps of a hook it
 // registered with the service: the service's id for it and any data it
-// needs to change it.
+// needs to change it, and when the service drops it unless it is renewed
+// (zero for never; forge 28j): Reconcile asks for an update within
+// connections.RenewBefore of it.
 type HookRegistration struct {
-	ID   string          `json:"id"`
-	Data json.RawMessage `json:"data,omitempty"`
+	ID        string          `json:"id"`
+	Data      json.RawMessage `json:"data,omitempty"`
+	ExpiresAt time.Time       `json:"expiresAt,omitzero"`
 }
 
 // RegisterRequest is a cx.register body.

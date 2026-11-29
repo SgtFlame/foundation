@@ -1,6 +1,7 @@
 // Package verify checks the signatures of callbacks services push to a
 // hook (forge 26b-1), one function per scheme a type's Receives names:
-// stripe, github, standard-webhooks and hmac-sha256. A type's Receive
+// stripe, github, standard-webhooks, hmac-sha256 and google-channel. A
+// type's Receive
 // calls Verify with its connection's signing secret before it reads the
 // body. Sign makes a signed request for tests, as each service would.
 package verify
@@ -28,6 +29,10 @@ const (
 	GitHub           = "github"
 	StandardWebhooks = "standard-webhooks"
 	HMACSHA256       = "hmac-sha256"
+	// GoogleChannel is a Google push channel's token (forge 28j): the
+	// secret given when the channel was opened, sent back in
+	// X-Goog-Channel-Token with every ping, which carries no body to sign.
+	GoogleChannel = "google-channel"
 )
 
 // The headers each scheme reads.
@@ -39,6 +44,7 @@ const (
 	WebhookSig      = "Webhook-Signature"
 	SignatureHeader = "X-Signature-256"
 	TimestampHeader = "X-Signature-Timestamp"
+	ChannelToken    = "X-Goog-Channel-Token"
 )
 
 // ErrSignature is a signature that does not match, or is missing.
@@ -61,6 +67,11 @@ func Verify(scheme, secret string, h http.Header, body []byte, now time.Time) er
 		return standard(secret, h, body, now)
 	case HMACSHA256:
 		return generic(secret, h, body, now)
+	case GoogleChannel:
+		if !hmac.Equal([]byte(h.Get(ChannelToken)), []byte(secret)) {
+			return ErrSignature
+		}
+		return nil
 	}
 	return fmt.Errorf("%q is not a callback scheme", scheme)
 }
@@ -82,6 +93,8 @@ func Sign(scheme, secret string, body []byte, now time.Time) http.Header {
 	case HMACSHA256:
 		h.Set(TimestampHeader, ts)
 		h.Set(SignatureHeader, "sha256="+hexMAC([]byte(secret), ts+"."+string(body)))
+	case GoogleChannel:
+		h.Set(ChannelToken, secret)
 	}
 	return h
 }
