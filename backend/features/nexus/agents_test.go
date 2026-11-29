@@ -219,3 +219,76 @@ func TestAgents(t *testing.T) {
 		t.Errorf("the model was asked %d times", len(s.model.seen()))
 	}
 }
+
+// A listening agent (forge 26j-3e) reads every message after a quiet
+// moment, unasked: it posts only when it has something to say, a burst of
+// messages is one run, and a mention still runs it the usual way.
+func TestListeningAgents(t *testing.T) {
+	s := newStack(t)
+	s.ok(ana, "channel.create", "art", map[string]any{"name": "art"})
+	s.ok(bo, "channel.join", "art", nil)
+	res := s.record(ana, "record.create", "", map[string]any{"entity": nexus.EntityAgent, "values": map[string]any{
+		"name": "Scribe", "instructions": "Note what the channel settles.", "level": "fast", "listens": true, "listenSeconds": 1}})
+	if res.Common.Code >= 300 {
+		t.Fatalf("making the agent: %s %+v", res.Common.Message, res.Problems)
+	}
+	agentID := res.Target
+	s.ok(ana, "channel.addAgent", "art", map[string]any{"agent": agentID})
+	until(t, "the scribe's membership", func() bool { return s.get(ana, nexus.EntityMember, "art-"+agentID) != nil })
+
+	// Nothing to say: it reads, and posts nothing
+	s.model.say("PASS")
+	s.ok(bo, "message.post", "h1", map[string]any{"channel": "art", "text": "morning all"})
+	untilJobs(t, s, "the scribe reading #art", func() bool { return len(s.model.seen()) == 1 })
+	if p := s.model.seen()[0]; !strings.Contains(p, "Nobody asked you") || !strings.Contains(p, "morning all") || !strings.Contains(p, "Note what the channel settles.") {
+		t.Errorf("the heard prompt: %s", p)
+	}
+	time.Sleep(700 * time.Millisecond)
+	if rs := s.find(bo, nexus.EntityMessage, map[string]any{"agent": agentID}); len(rs) != 0 {
+		t.Errorf("the scribe posted %d messages with nothing to say", len(rs))
+	}
+
+	// A burst is one run, after the last message, which it answers in its
+	// thread once
+	s.model.say("Settled: the blacksmith trades only at night.")
+	s.ok(bo, "message.post", "h2", map[string]any{"channel": "art", "text": "so the blacksmith only trades at night?"})
+	s.ok(ana, "message.post", "h3", map[string]any{"channel": "art", "text": "yes, only at night"})
+	until(t, "the scribe's note", func() bool { return len(s.replies(bo, "h3")) == 1 })
+	note := s.replies(bo, "h3")[0]
+	if str(note, "_id") != "heard-h3-"+agentID || str(note, "agent") != agentID || !strings.Contains(str(note, "text"), "only at night") {
+		t.Errorf("the note: %v", note)
+	}
+	time.Sleep(1500 * time.Millisecond)
+	if n := len(s.model.seen()); n != 2 {
+		t.Errorf("the model was asked %d times for a burst and a quiet message, want 2", n)
+	}
+	if p := s.model.seen()[1]; !strings.Contains(p, "so the blacksmith only trades at night?") || !strings.Contains(p, "yes, only at night") {
+		t.Errorf("the burst's prompt: %s", p)
+	}
+	if len(s.replies(bo, "h2")) != 0 {
+		t.Error("the scribe answered the earlier message of the burst")
+	}
+
+	// A mention runs it as before, not as heard; its own message starts nothing
+	s.model.say("Here is what we settled.")
+	s.ok(bo, "message.post", "h4", map[string]any{"channel": "art", "text": "@Scribe what did we settle?", "mentions": []string{agentID}})
+	until(t, "the scribe's answer", func() bool { return len(s.replies(bo, "h4")) == 1 })
+	if r := s.replies(bo, "h4")[0]; str(r, "_id") != "reply-h4-"+agentID {
+		t.Errorf("the mention's answer: %s", r["_id"])
+	}
+	time.Sleep(2500 * time.Millisecond)
+	if n := len(s.model.seen()); n != 3 {
+		t.Errorf("the model was asked %d times, want 3 (a mention is not also heard; an agent's message is not heard)", n)
+	}
+}
+
+func untilJobs(t *testing.T, s *stack, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s; jobs:\n%s", what, s.jobLines())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}

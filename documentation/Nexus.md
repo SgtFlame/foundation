@@ -162,6 +162,23 @@ Agents in a bridged channel weigh each message by who wrote it, and never act on
   - Agents still answer only when named, not every message of the channel.
   - The approval runs the agent again with its plan; it does not replay the held calls.
 
+## Changed in forge 26j-3e: listening agents
+
+A channel agent can listen: it reads every message people write in its channels, not only the ones that mention it. Forge's Game Design scribe is the first, keeping a board in step with its channel.
+- `nexusAgent` gains `listens` (off by default) and `listenSeconds` (the wait after a message, 60 when empty).
+- The trigger **onHeard** (`nexus-onHeard`) runs on each new message, including what a bridge brings in. For each enabled listening agent in the channel, it enqueues `nexus-agentRun` with `heard`, as job `heard-<message>-<agent>`, after the agent's wait. Some messages start nothing:
+  - agents' messages;
+  - deleted messages;
+  - proposed replies;
+  - messages that mention the agent, since *onMention* runs it then.
+- **A heard run** (`nexus-agentRun`) does nothing when a newer person's message has arrived in the channel since. So a burst of messages is one run, answered on its last message. Its thread is the channel's last 30 messages, oldest first. Its reply id is `heard-<message>-<agent>`. 26j-3c's rule still holds: an outsider's message holds its writes for a member.
+- `nexus-agentReply` tells a heard run that nobody asked it (`facts.heard`). It posts nothing when the reply is `PASS` or empty. An agent's own blueprint receives `facts.heard` too.
+
+`TestListeningAgents` covers:
+- a quiet message read and nothing posted;
+- a two-message burst read once and answered on its last message;
+- a mention that runs the agent the usual way and is not also heard.
+
 ## Tests
 
 `go test ./features/nexus`:

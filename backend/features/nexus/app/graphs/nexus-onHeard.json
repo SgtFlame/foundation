@@ -1,0 +1,326 @@
+{
+  "id": "nexus-onHeard",
+  "name": "A listening agent heard a message",
+  "description": "Runs each listening agent (listens) that is a member of a new message's channel (forge 26j-3e), as the app: enqueues nexus-agentRun with heard once per message and agent (job id heard-\u003cmessage\u003e-\u003cagent\u003e), after the agent's listenSeconds (60 when empty). The run does nothing when a newer message came since, so a burst is one run, and posts only when the agent has something to say. Agents' messages, deleted ones and those mentioning the agent (onMention runs it) start nothing. It hears the app's own messages too, so what a bridge brings in from outside is heard.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage",
+        "events": [
+          "created"
+        ],
+        "ownChanges": true
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let c = string((record ?? {}).channel ?? \"\"); c == \"\" ? \"none\" : c"
+      }
+    },
+    {
+      "id": "mq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: cid}, limit: 2000}"
+      }
+    },
+    {
+      "id": "members",
+      "type": "records.query",
+      "title": "The channel's members",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMember"
+      }
+    },
+    {
+      "id": "aq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {listens: true}, limit: 2000}"
+      }
+    },
+    {
+      "id": "listeners",
+      "type": "records.query",
+      "title": "The listening agents",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusAgent"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = record ?? {};\nlet mentioned = r.mentions ?? [];\nlet skip = string(r.agent ?? \"\") != \"\" || (r.deleted ?? false) || (r.proposed ?? false);\nlet inChannel = map(filter(members ?? [], string(#.agent ?? \"\") != \"\"), string(#.agent));\nlet heard = skip ? [] : filter(listeners ?? [], (#.enabled ?? true) \u0026\u0026 string(#._id) in inChannel \u0026\u0026 !(string(#._id) in mentioned));\nmap(heard, ({id: \"heard-\" + id + \"-\" + string(#._id), inputs: {message: id, agent: string(#._id), heard: \"true\"},\n  delay: string(int(#.listenSeconds ?? 0) \u003e 0 ? int(#.listenSeconds) : 60) + \"s\"}))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each listening agent",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.id"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.inputs"
+      }
+    },
+    {
+      "id": "delay",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.delay"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Run it as a job, after its wait",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-agentRun"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mq",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "mq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "members",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "aq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "listeners",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "members",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "members"
+      }
+    },
+    {
+      "from": {
+        "node": "listeners",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "listeners"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "delay",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "delay",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "delay"
+      }
+    }
+  ]
+}
