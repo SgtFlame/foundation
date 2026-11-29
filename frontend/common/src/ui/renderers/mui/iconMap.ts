@@ -1,6 +1,7 @@
 // The Material icons server-described trees may name, by name
 import AddIcon from '@mui/icons-material/Add'
 import CircleIcon from '@mui/icons-material/Circle'
+import LinkOffIcon from '@mui/icons-material/LinkOff'
 // Block mode's slash menu (forge 35c-2)
 import NotesIcon from '@mui/icons-material/Notes'
 import TitleIcon from '@mui/icons-material/Title'
@@ -211,6 +212,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   report: ReportIcon,
   group: GroupIcon,
   link: LinkIcon,
+  link_off: LinkOffIcon,
   undo: UndoIcon,
   record_voice_over: RecordVoiceOverIcon,
   upload_file: UploadFileIcon,
