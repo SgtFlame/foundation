@@ -100,6 +100,10 @@ type Impl struct {
 	// Receive, for a type with Receives, verifies a callback and turns it
 	// into events: the runtime answers cx.receive with it (26b-1).
 	Receive Receiver
+	// Challenge, for a service that checks a hook's URL before it pushes
+	// to it (Microsoft Graph's validationToken), answers that check
+	// (forge 28k); nil when the type has none.
+	Challenge Challenger
 	// Register registers the hook URL with the service (26b-2): the
 	// runtime answers cx.register with it.
 	Register Registrar
@@ -162,10 +166,30 @@ type Registrar interface {
 // Registration is what a Registrar keeps of a registered hook.
 type Registration = connectors.HookRegistration
 
+// Challenger answers a service's check that a hook URL is meant for it
+// (forge 28k), such as Microsoft Graph's POST with ?validationToken=,
+// which must be echoed as text/plain before the subscription is made. It
+// is asked first, before the connection is resolved, and ok false passes
+// the callback on to Receive. A check carries no signature, so the answer
+// must give nothing away but what the caller sent.
+type Challenger interface {
+	Challenge(cb Callback) (Answer, bool)
+}
+
+// Answer is the body a hook replies with in place of its plain "ok".
+type Answer struct {
+	ContentType string `json:"contentType"` // text/plain only
+	Body        string `json:"body"`
+}
+
+// MaxAnswer caps an answer's body.
+const MaxAnswer = 4096
+
 // Callback is one HTTP request a service pushed to a hook.
 type Callback struct {
 	Method     string      `json:"method"`
 	Path       string      `json:"path"`
+	Query      string      `json:"query,omitempty"` // the raw query string
 	Header     http.Header `json:"header"`
 	Body       []byte      `json:"body"`
 	ReceivedAt time.Time   `json:"receivedAt"`

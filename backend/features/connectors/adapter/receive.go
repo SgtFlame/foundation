@@ -17,6 +17,9 @@ import (
 // already in CX_<tenant> (26b-1).
 type Received struct {
 	Events int `json:"events"`
+	// Answer is what the hook replies with, for a service's check of its
+	// URL (forge 28k).
+	Answer *Answer `json:"answer,omitempty"`
 }
 
 // ReceiveTimeout bounds verifying a callback and publishing its events.
@@ -27,7 +30,7 @@ const ReceiveTimeout = 10 * time.Second
 func (s *server) receiveSubjects() map[string][]string {
 	out := map[string][]string{}
 	for id, im := range s.impls {
-		if im.Receive == nil {
+		if im.Receive == nil && im.Challenge == nil {
 			continue
 		}
 		if len(s.o.Tenants) == 0 {
@@ -63,13 +66,28 @@ func (s *server) handleCallback(m *nats.Msg) {
 		return
 	}
 	im, ok := s.impls[typ]
-	if !ok || im.Receive == nil {
+	if !ok || (im.Receive == nil && im.Challenge == nil) {
 		s.reply(m, nil, connectors.Errorf(connectors.CodeNotSupported, "this adapter receives no callbacks for %s", typ))
 		return
 	}
 	var cb Callback
 	if err := json.Unmarshal(m.Data, &cb); err != nil {
 		s.reply(m, nil, connectors.Errorf(connectors.CodeInvalid, "the callback is not readable"))
+		return
+	}
+	if im.Challenge != nil {
+		if a, ok := im.Challenge.Challenge(cb); ok {
+			if a.ContentType != "text/plain" || len(a.Body) > MaxAnswer {
+				s.reply(m, nil, connectors.Errorf(connectors.CodeInvalid, "%s's answer to a check is not plain text under %d bytes", typ, MaxAnswer))
+				return
+			}
+			raw, _ := json.Marshal(Received{Answer: &a})
+			s.reply(m, raw, nil)
+			return
+		}
+	}
+	if im.Receive == nil {
+		s.reply(m, nil, connectors.Errorf(connectors.CodeNotSupported, "this adapter receives no callbacks for %s", typ))
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), ReceiveTimeout)

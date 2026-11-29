@@ -8,6 +8,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/calendar/providers/caldav"
 	"github.com/SgtFlame/foundation/backend/features/calendar/providers/google"
 	"github.com/SgtFlame/foundation/backend/features/calendar/providers/ics"
+	"github.com/SgtFlame/foundation/backend/features/calendar/providers/microsoft"
 	calendarsettings "github.com/SgtFlame/foundation/backend/features/calendar/settings"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
@@ -38,15 +39,15 @@ func init() {
 				return d
 			})
 			calendar.Contribute(reg)
-			connectors.ContributeBuiltins(reg, "calendar", nil, []connectors.Type{caldav.Type(), google.Type(), ics.Type()})
+			connectors.ContributeBuiltins(reg, "calendar", nil, []connectors.Type{caldav.Type(), google.Type(), ics.Type(), microsoft.Type()})
 			caltest.Contribute(reg)
 			caltest.ContributeLive(reg, func() connections.Deps { return env.Connections() }) // caltest.call, for forge caltest
 			return nil
 		},
 		Adapter: func(o *adapter.Options) {
-			o.Types = append(o.Types, caltest.Type(), caldav.Type(), google.Type(), ics.Type())
+			o.Types = append(o.Types, caltest.Type(), caldav.Type(), google.Type(), ics.Type(), microsoft.Type())
 			o.Contracts = append(o.Contracts, calendar.EventsContract(), caltest.ControlContract())
-			o.Impls = append(o.Impls, caltest.Default.Impl(), caldav.Impl(caldav.Options{}), google.Impl(google.Options{}), ics.Impl(ics.Options{}))
+			o.Impls = append(o.Impls, caltest.Default.Impl(), caldav.Impl(caldav.Options{}), google.Impl(google.Options{}), ics.Impl(ics.Options{}), microsoft.Impl(microsoft.Options{}))
 		},
 	})
 }

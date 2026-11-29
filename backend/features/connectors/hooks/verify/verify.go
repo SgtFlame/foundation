@@ -1,7 +1,7 @@
 // Package verify checks the signatures of callbacks services push to a
 // hook (forge 26b-1), one function per scheme a type's Receives names:
-// stripe, github, standard-webhooks, hmac-sha256 and google-channel. A
-// type's Receive
+// stripe, github, standard-webhooks, hmac-sha256, google-channel and
+// graph-client-state. A type's Receive
 // calls Verify with its connection's signing secret before it reads the
 // body. Sign makes a signed request for tests, as each service would.
 package verify
@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -33,6 +34,11 @@ const (
 	// secret given when the channel was opened, sent back in
 	// X-Goog-Channel-Token with every ping, which carries no body to sign.
 	GoogleChannel = "google-channel"
+	// GraphClientState is a Microsoft Graph change notification's
+	// clientState (forge 28k): the secret given when the subscription was
+	// made, sent back inside every notification of the body's value list,
+	// which is not signed.
+	GraphClientState = "graph-client-state"
 )
 
 // The headers each scheme reads.
@@ -72,6 +78,21 @@ func Verify(scheme, secret string, h http.Header, body []byte, now time.Time) er
 			return ErrSignature
 		}
 		return nil
+	case GraphClientState:
+		var b struct {
+			Value []struct {
+				ClientState string `json:"clientState"`
+			} `json:"value"`
+		}
+		if err := json.Unmarshal(body, &b); err != nil || len(b.Value) == 0 {
+			return fmt.Errorf("the body holds no notifications: %w", ErrSignature)
+		}
+		for _, n := range b.Value {
+			if !hmac.Equal([]byte(n.ClientState), []byte(secret)) {
+				return ErrSignature
+			}
+		}
+		return nil
 	}
 	return fmt.Errorf("%q is not a callback scheme", scheme)
 }
@@ -95,8 +116,21 @@ func Sign(scheme, secret string, body []byte, now time.Time) http.Header {
 		h.Set(SignatureHeader, "sha256="+hexMAC([]byte(secret), ts+"."+string(body)))
 	case GoogleChannel:
 		h.Set(ChannelToken, secret)
+	case GraphClientState:
+		// The secret is in the body (GraphBody), not a header.
 	}
 	return h
+}
+
+// GraphBody is a Graph notification body carrying clientState around
+// the given notification fields, for tests.
+func GraphBody(secret string, fields map[string]any) []byte {
+	n := map[string]any{"clientState": secret}
+	for k, v := range fields {
+		n[k] = v
+	}
+	raw, _ := json.Marshal(map[string]any{"value": []any{n}})
+	return raw
 }
 
 func mac(key []byte, msg string) []byte {

@@ -608,3 +608,13 @@ Three changes the Google Calendar type (`Calendar.md` › *Built in forge 28j*) 
 - **Sessions are opened again before their access token expires.** `adapter.Serve` keeps the `expiresAt` an OAuth connection resolved with. A call within `adapter.TokenMargin` (4 minutes) of it opens a new session, whose resolve refreshes the token (Foundation refreshes within 5 minutes of expiry). The old session is closed once its calls end. Before this, a session kept busy past an hour kept its first token. Event sources (`Watch`) still hold the session they opened.
 - **The `google-channel` callback scheme** (`verify.GoogleChannel`, in `connectors.Receivers`): a Google push channel's ping carries no body to sign, only the token given when the channel was opened, in `X-Goog-Channel-Token`. It is compared in constant time with the connection's `hookSecret`, and no timestamp is checked.
 - **Tests**: `connections`' `TestHookRenewal` (a registration two hours from expiry is renewed by one `update` when three processes reconcile at once, keeping the signing secret, then left alone), `adapter`'s `TestSessionReopenedBeforeTokenExpires`, and `verify`'s `TestGoogleChannel`.
+
+## Changed in forge 28k
+
+What Microsoft Graph's change notifications (`Calendar.md` › *Built in forge 28k*) needed, for every type:
+
+- **A hook can answer a service's check of its URL.** `adapter.Impl.Challenge` is an `adapter.Challenger`: given the callback, it says whether it is such a check and gives the `adapter.Answer` (`text/plain`, at most `adapter.MaxAnswer` bytes). The runtime asks it first, before resolving the connection, and replies `adapter.Received{Answer}`; the hook endpoint then writes exactly that body as `text/plain` with `X-Content-Type-Options: nosniff`, and publishes no event. Graph's `POST <url>?validationToken=…` before it makes a subscription is the first. A check carries no signature, so an answer gives back only what the caller sent.
+- **`adapter.Callback.Query`** is the request's raw query string, so a type can put what a notification leaves out in its hook URL (Graph's calendar).
+- **The `graph-client-state` callback scheme** (`verify.GraphClientState`, in `connectors.Receivers`): Graph signs nothing; each notification in the body's `value` list carries the `clientState` given when the subscription was made. Every one must equal the connection's `hookSecret` (constant time); an empty list refuses. `verify.GraphBody` makes such a body for tests.
+- **`when.Windows`** gives the Windows zone name for an IANA zone, from the CLDR table `when.IANA` reads.
+- **Tests**: `hooks`' `TestChallenge` and the scheme in `TestSchemes`, `verify`'s `TestGraphClientState`, `when`'s `TestWindows`.

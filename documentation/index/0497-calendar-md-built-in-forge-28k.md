@@ -1,0 +1,1 @@
+| [Calendar.md](Calendar.md) › *Built in forge 28k* | `calendar.microsoft`: Microsoft sign-in through Graph, rules as Graph's patterns, series folded from calendar view deltas, keyed creates, exceptions in place, etag-checked writes, free/busy, change notification subscriptions renewed in place; the in-memory Graph |
