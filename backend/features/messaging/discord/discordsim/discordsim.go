@@ -33,6 +33,8 @@ const (
 	General = "1100000000000000100"
 	Random  = "1100000000000000101"
 	Secret  = "1100000000000000102"
+	// Staff is a channel the bot's role may not view (26j-3d).
+	Staff = "1100000000000000103"
 )
 
 // Options configure a guild: Token the bot token it takes, Heartbeat the
@@ -101,6 +103,8 @@ type Message struct {
 	Reactions       []Reaction   `json:"reactions,omitempty"`
 	Nonce           string       `json:"nonce,omitempty"`
 	Thread          *Channel     `json:"thread,omitempty"`
+	// Components are its buttons, kept as sent (26j-3d).
+	Components json.RawMessage `json:"components,omitempty"`
 }
 
 // Server is the guild.
@@ -116,8 +120,10 @@ type Server struct {
 	nonces   map[string]string     // channel|nonce → message id
 	uploads  map[string]int64      // upload filename → size, waiting
 	uploaded map[string]Attachment
-	fails    map[string]failure
-	limits   map[string]int // route → remaining before a 429
+	// Acks are the interactions answered, by id (26j-3d).
+	Acks   map[string]int
+	fails  map[string]failure
+	limits map[string]int // route → remaining before a 429
 
 	// The Gateway
 	seq      int
@@ -147,12 +153,13 @@ type dispatch struct {
 // (everyone but Lee, by an overwrite).
 func New(o Options) *Server {
 	s := &Server{o: o, ids: 1300000000000000000, msgs: map[string][]*Message{}, nonces: map[string]string{}, uploads: map[string]int64{}, uploaded: map[string]Attachment{},
-		fails: map[string]failure{}, limits: map[string]int{}, sessions: map[string]bool{}, conns: map[*websocket.Conn]context.CancelFunc{}}
+		fails: map[string]failure{}, limits: map[string]int{}, Acks: map[string]int{}, sessions: map[string]bool{}, conns: map[*websocket.Conn]context.CancelFunc{}}
 	s.users = []User{{ID: Bot, Username: "axiom", GlobalName: "Axiom", Bot: true}, {ID: Dana, Username: "dana", GlobalName: "Dana"}, {ID: Lee, Username: "lee", GlobalName: "Lee"}}
 	s.channels = []*Channel{
 		{ID: General, Type: 0, GuildID: Guild, Name: "general", Perms: []Overwrite{}},
 		{ID: Random, Type: 0, GuildID: Guild, Name: "random", Perms: []Overwrite{}},
 		{ID: Secret, Type: 0, GuildID: Guild, Name: "secret", Perms: []Overwrite{{ID: Guild, Type: 0, Allow: "0", Deny: "1024"}, {ID: Dana, Type: 1, Allow: "1024", Deny: "0"}, {ID: Bot, Type: 1, Allow: "1024", Deny: "0"}}},
+		{ID: Staff, Type: 0, GuildID: Guild, Name: "staff", Perms: []Overwrite{{ID: Guild, Type: 0, Allow: "0", Deny: "1024"}, {ID: Dana, Type: 1, Allow: "1024", Deny: "0"}}},
 	}
 	return s
 }
@@ -318,6 +325,28 @@ func (s *Server) rest(r *http.Request, path string, body map[string]any) (int, a
 	switch {
 	case r.Method == "GET" && path == "/users/@me":
 		return 200, s.user(Bot), nil
+	case r.Method == "GET" && path == "/applications/@me":
+		return 200, map[string]any{"id": Bot, "name": "Axiom", "bot_public": true}, nil
+	case r.Method == "POST" && path == "/users/@me/channels":
+		to := str("recipient_id")
+		u := s.user(to)
+		if to == "" || u.Username == to { // not a user of the guild
+
+			return 400, map[string]any{"code": 50035, "message": "Invalid Form Body"}, nil
+		}
+		if u.Bot {
+			return 400, map[string]any{"code": 50007, "message": "Cannot send messages to this user"}, nil
+		}
+		id := "12" + to[2:]
+		c := s.channel(id)
+		if c == nil {
+			c = &Channel{ID: id, Type: 1, Perms: []Overwrite{}}
+			s.channels = append(s.channels, c)
+		}
+		return 200, map[string]any{"id": c.ID, "type": 1, "recipients": []User{u}}, nil
+	case r.Method == "POST" && len(seg) == 4 && seg[0] == "interactions" && seg[3] == "callback":
+		s.Acks[seg[1]]++
+		return http.StatusNoContent, nil, nil
 	case r.Method == "GET" && path == "/gateway/bot":
 		return 200, map[string]any{"url": strings.Replace(s.base, "http", "ws", 1) + "/gateway", "shards": 1}, nil
 	case r.Method == "GET" && len(seg) == 3 && seg[0] == "guilds" && seg[2] == "channels":
@@ -338,6 +367,9 @@ func (s *Server) rest(r *http.Request, path string, body map[string]any) (int, a
 		c := s.channel(seg[1])
 		if c == nil {
 			return 404, map[string]any{"code": 10003, "message": "Unknown Channel"}, nil
+		}
+		if c.ID == Staff {
+			return 403, map[string]any{"code": 50001, "message": "Missing Access"}, nil
 		}
 		if len(seg) == 2 && r.Method == "GET" {
 			return 200, c, nil
@@ -449,6 +481,12 @@ func (s *Server) post(c *Channel, body map[string]any) (int, any, []event) {
 	if c.Type == 11 {
 		m.Type = 0
 	}
+	if c.Type == 1 {
+		m.GuildID = ""
+	}
+	if comps, ok := body["components"]; ok {
+		m.Components, _ = json.Marshal(comps)
+	}
 	if atts, ok := body["attachments"].([]any); ok {
 		for _, a := range atts {
 			am, _ := a.(map[string]any)
@@ -557,6 +595,11 @@ func (s *Server) Post(user, channel, content, thread string) string {
 		ch = thread
 	}
 	m := &Message{ID: s.newID(), ChannelID: ch, GuildID: Guild, Author: s.user(user), Content: content, Timestamp: time.Now().UTC().Format(time.RFC3339Nano), Mentions: []User{}, Attachments: []Attachment{}}
+	for _, u := range s.users {
+		if strings.Contains(content, "<@"+u.ID+">") {
+			m.Mentions = append(m.Mentions, u)
+		}
+	}
 	s.msgs[ch] = append(s.msgs[ch], m)
 	evs = append(evs, event{"MESSAGE_CREATE", s.view(m)})
 	s.mu.Unlock()
@@ -564,6 +607,25 @@ func (s *Server) Post(user, channel, content, thread string) string {
 		s.Dispatch(e.t, e.d)
 	}
 	return m.ID
+}
+
+// Press presses one of the bot's buttons (a custom_id) on a message as
+// user, dispatching INTERACTION_CREATE (26j-3d); it gives the
+// interaction's id, whose answer Acks counts.
+func (s *Server) Press(user, channel, id, customID string) string {
+	s.mu.Lock()
+	m := s.find(channel, id)
+	if m == nil {
+		s.mu.Unlock()
+		return ""
+	}
+	iid := s.newID()
+	d := map[string]any{"id": iid, "application_id": Bot, "type": 3, "token": "itok-" + iid, "version": 1, "guild_id": Guild, "channel_id": channel,
+		"member": map[string]any{"user": s.user(user), "nick": nil}, "message": s.view(m),
+		"data": map[string]any{"custom_id": customID, "component_type": 2}}
+	s.mu.Unlock()
+	s.Dispatch("INTERACTION_CREATE", d)
+	return iid
 }
 
 // Edit edits a message as its author.

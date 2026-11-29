@@ -38,7 +38,7 @@ func ctxFor(op string) adapter.Context {
 }
 
 func conn(tok, secret string) adapter.Connection {
-	raw, _ := json.Marshal(map[string]string{"accessToken": tok, "signingSecret": secret})
+	raw, _ := json.Marshal(map[string]string{"accessToken": tok, "signingSecret": secret, "hookUrl": "https://axiom.example.com/hooks/cx/h-slack"})
 	return adapter.Connection{ID: "c1", Type: slack.TypeID, Tenant: 1, Settings: raw}
 }
 
@@ -258,5 +258,74 @@ func TestText(t *testing.T) {
 	}
 	if got := slack.FromSlack("<!here> in <#C1|general>"); got != "@here in #general" {
 		t.Fatal(got)
+	}
+}
+
+// The bot's parts (forge 26j-3d): the manifest link (its manifest a
+// golden file), joining #random but not #secret, a keyed direct message
+// to Lee, Block Kit buttons read back, a press verified and raised as
+// actionChosen once per press, and a mention of the bot flagged both in
+// the list and on its event.
+func TestBot(t *testing.T) {
+	c := &clock{t: time.Unix(1_790_000_000, 0)}
+	sim, srv := workspace(t, c)
+	call := caller(t, srv, c, token)
+	in, plan := contracttest.RunBot(t, call, contracttest.BotOptions{Public: slacksim.Random, Private: slacksim.Secret, Member: slacksim.Lee, Install: messaging.InstallLink})
+	if !strings.HasPrefix(in.URL, slack.ManifestURL) || in.FileName == "" {
+		t.Fatalf("the install: %+v", in)
+	}
+	contracttest.Golden(t, "manifest.json", slack.Manifest("https://axiom.example.com/hooks/cx/h-slack"))
+	var blocks []map[string]any
+	for _, m := range sim.Messages(slacksim.Random) {
+		if m.TS == plan.ID {
+			_ = json.Unmarshal(m.Blocks, &blocks)
+		}
+	}
+	if len(blocks) != 2 || blocks[1]["block_id"] != slack.ActionsBlock {
+		t.Fatalf("the plan's blocks: %v", blocks)
+	}
+	// Dana presses Confirm: verified, and the same press delivered twice is one event
+	var v slacksim.Message
+	for _, m := range sim.Messages(slacksim.Random) {
+		if m.TS == plan.ID {
+			v = m
+		}
+	}
+	at := c.Now()
+	body := slacksim.Interaction(slacksim.Dana, slacksim.Random, v, "confirm", at)
+	var ids []string
+	for i := 0; i < 2; i++ {
+		evs, err := receive(t, "sign", body, at, nil)
+		if err != nil || len(evs) != 1 || evs[0].Name != "actionChosen" {
+			t.Fatalf("the press: %v %v", evs, err)
+		}
+		var p map[string]any
+		_ = json.Unmarshal(evs[0].Payload, &p)
+		if p["action"] != "confirm" || p["user"] != slacksim.Dana || p["message"] != plan.ID || p["channel"] != slacksim.Random || p["id"] != evs[0].ID || strings.ContainsAny(evs[0].ID, ". ") {
+			t.Fatalf("the press: %s", evs[0].Payload)
+		}
+		ids = append(ids, evs[0].ID)
+	}
+	if ids[0] != ids[1] {
+		t.Fatalf("a redelivered press has two ids: %v", ids)
+	}
+	if _, err := receive(t, "other", body, at, nil); code(err) != connectors.CodeInvalid {
+		t.Fatalf("a press signed with another secret: %v", err)
+	}
+	// A mention of the bot is flagged; one of Lee is not
+	sim.Post(slacksim.Dana, slacksim.General, "<@U0BOT> summarize", "")
+	sim.Post(slacksim.Dana, slacksim.General, "<@U0LEE> hi", "")
+	raw, err := call("messages.list", map[string]any{"channel": slacksim.General})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var l struct{ Messages []messaging.Message }
+	_ = json.Unmarshal(raw, &l)
+	if len(l.Messages) != 2 || !l.Messages[0].BotMentioned || l.Messages[1].BotMentioned {
+		t.Fatalf("botMentioned in the list: %+v", l.Messages)
+	}
+	evs, err := receive(t, "sign", slacksim.Envelope("EvM", map[string]any{"type": "message", "channel": slacksim.General, "user": slacksim.Dana, "text": "<@U0BOT> go", "ts": "1790000009.000100"}, at), at, nil)
+	if err != nil || len(evs) != 1 || !strings.Contains(string(evs[0].Payload), `"botMentioned":true`) {
+		t.Fatalf("botMentioned on the event: %v %v", evs, err)
 	}
 }

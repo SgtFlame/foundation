@@ -1,0 +1,1 @@
+https://discord.com/oauth2/authorize?client_id=1100000000000000010&disable_guild_select=true&guild_id=1100000000000000001&permissions=309237746752&scope=bot+applications.commands

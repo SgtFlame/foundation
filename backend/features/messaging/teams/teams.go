@@ -28,6 +28,12 @@
 //     read as chat.messaging's names.
 //   - Events (push.go): Graph subscriptions made by the Registrar, renewed
 //     before their hour runs out, each notification read again from Graph.
+//   - The bot (bot.go, forge 26j-3d): with an Azure Bot's app id and
+//     password, bot.install is the Teams app package; Bot Framework's
+//     activities reach the hook, verified by their JWT (botframework);
+//     posts with actions are the bot's Adaptive Cards and direct messages
+//     its one on one conversations; a card's Submit is actionChosen and a
+//     message mentioning the bot has botMentioned.
 package teams
 
 import (
@@ -47,6 +53,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
 	oauthproviders "github.com/SgtFlame/foundation/backend/features/connectors/oauth/providers"
 	"github.com/SgtFlame/foundation/backend/features/messaging"
+	"github.com/SgtFlame/foundation/backend/features/messaging/teams/botframework"
 )
 
 // TypeID is the connector type.
@@ -68,7 +75,10 @@ const ChatFilesFolder = "Microsoft Teams Chat Files"
 // SettingsSchema is chat.teams's settings: the team whose channels it
 // sees.
 const SettingsSchema = `{"type":"object","properties":{
-  "team":{"type":"string","title":"Team","description":"The id of the Microsoft Teams team whose channels this connection lists and follows (Teams › the team › … › Get link to team: the groupId in the link); empty for chats only"}}}`
+  "team":{"type":"string","title":"Team","description":"The id of the Microsoft Teams team whose channels this connection lists and follows (Teams › the team › … › Get link to team: the groupId in the link); empty for chats only"},
+  "botAppId":{"type":"string","title":"Bot app id","description":"The Microsoft app id of the Azure Bot that answers mentions and posts buttons in this team (forge 26j-3d); empty for none"},
+  "botAppPassword":{"type":"secret","title":"Bot app password","description":"That Azure Bot's client secret"},
+  "botTenant":{"type":"string","title":"Bot tenant","description":"The Microsoft Entra tenant of a single-tenant bot; empty for a multi-tenant one"}}}`
 
 const graph = "https://graph.microsoft.com/"
 
@@ -82,7 +92,7 @@ func Type() connectors.Type {
 		ID: TypeID, Contracts: []string{messaging.ContractRef}, Source: connectors.SourceBuiltin, Settings: json.RawMessage(SettingsSchema),
 		Receives: Scheme,
 		OAuth:    &connectors.OAuth{Provider: oauthproviders.Microsoft, Scopes: Scopes},
-		Meta:     connectors.Meta{Title: "Microsoft Teams", Description: "A Microsoft Teams team and the person's chats, signed in with Microsoft and posting as that person: implements chat.messaging@1 with the team's channels and the person's chats, their members, messages of a channel, thread or chat and the changes since a cursor, keyed posts (a retry posts once), edits and deletes of the person's own messages, reactions and file uploads. Graph's change notifications reach the connection's hook within seconds once a trigger listens, the subscriptions made, renewed before their hour runs out and remade when Graph drops one, so a Nexus channel bridged to a Teams channel follows it.", Tags: []string{"chat", "messaging", "teams", "microsoft", "bridge"}},
+		Meta:     connectors.Meta{Title: "Microsoft Teams", Description: "A Microsoft Teams team and the person's chats, signed in with Microsoft and posting as that person: implements chat.messaging@1 with the team's channels and the person's chats, their members, messages of a channel, thread or chat and the changes since a cursor, keyed posts (a retry posts once), edits and deletes of the person's own messages, reactions and file uploads. Graph's change notifications reach the connection's hook within seconds once a trigger listens, the subscriptions made, renewed before their hour runs out and remade when Graph drops one, so a Nexus channel bridged to a Teams channel follows it. With an Azure Bot set, it also gives the Teams app package, receives the bot's mentions through Bot Framework, posts Adaptive Card buttons and raises each press, and sends the bot's direct messages.", Tags: []string{"chat", "messaging", "teams", "microsoft", "bridge"}},
 	}
 }
 
@@ -92,6 +102,12 @@ type Settings struct {
 	ExpiresAt   string `json:"expiresAt"`
 	Team        string `json:"team"`
 	HookSecret  string `json:"hookSecret"`
+	// The Azure Bot (forge 26j-3d): its app id, password and tenant, and
+	// the hook (its messaging endpoint) for the app package.
+	BotAppID       string `json:"botAppId"`
+	BotAppPassword string `json:"botAppPassword"`
+	BotTenant      string `json:"botTenant"`
+	HookURL        string `json:"hookUrl"`
 }
 
 // Options are for tests: HTTP the client, Base Graph's address (BaseURL
@@ -103,6 +119,12 @@ type Options struct {
 	Now             func() time.Time
 	SubscriptionTTL time.Duration
 	RenewBefore     time.Duration
+	// The bot's (forge 26j-3d): BotOpenID the Bot Framework OpenID
+	// metadata URL, BotToken its token URL and BotServiceURL the Connector
+	// API's (each Bot Framework's own when empty).
+	BotOpenID     string
+	BotToken      string
+	BotServiceURL string
 }
 
 func (o Options) base() string {
@@ -122,12 +144,13 @@ func (o Options) now() time.Time {
 // Impl is the adapter implementation: calls, the subscriptions, the
 // notifications and Graph's check of the hook URL.
 func Impl(o Options) adapter.Impl {
+	rv := receiver{o: o, bf: &botframework.Verifier{OpenID: o.BotOpenID, HTTP: o.HTTP, Now: o.Now}}
 	return adapter.Impl{Type: TypeID,
 		Open: func(ctx adapter.Context, conn adapter.Connection) (adapter.Session, error) {
 			return Open(conn, o)
 		},
-		Receive:   receiver{o},
-		Challenge: receiver{o},
+		Receive:   rv,
+		Challenge: rv,
 		Register:  registrar{o},
 	}
 }
@@ -155,7 +178,11 @@ func Open(conn adapter.Connection, o Options) (*Session, error) {
 	if o.HTTP != nil {
 		hc = o.HTTP
 	}
-	return &Session{o: o, base: o.base(), token: st.AccessToken, team: st.Team, hc: hc}, nil
+	x := &Session{o: o, base: o.base(), token: st.AccessToken, team: st.Team, hc: hc, st: st, sent: map[string]messaging.Message{}}
+	if st.BotAppID != "" {
+		x.bot = &botframework.Client{AppID: st.BotAppID, Password: st.BotAppPassword, Tenant: st.BotTenant, TokenURL: o.BotToken, HTTP: o.HTTP, Now: o.Now}
+	}
+	return x, nil
 }
 
 // Session is one connection's account.
@@ -168,6 +195,12 @@ type Session struct {
 
 	mu   sync.Mutex
 	self gUser
+
+	// The bot (forge 26j-3d): nil without a bot app id; sent are its keyed
+	// posts this session made (the ledger keeps them across processes).
+	st   Settings
+	bot  *botframework.Client
+	sent map[string]messaging.Message
 }
 
 func (x *Session) Close() error { return nil }
@@ -324,7 +357,24 @@ func (x *Session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 	case "message.post":
 		var a postArgs
 		if err = decode(args, &a); err == nil {
-			out, err = x.post(ctx, a)
+			if len(a.Actions) > 0 {
+				out, err = x.card(ctx, a)
+			} else {
+				out, err = x.post(ctx, a)
+			}
+		}
+	case "bot.install":
+		out, err = x.install()
+	case "channel.join":
+		var a struct{ Channel string }
+		if err = decode(args, &a); err == nil {
+			err = x.join(ctx, a.Channel)
+			out = map[string]bool{"ok": true}
+		}
+	case "dm.send":
+		var a struct{ Member, Key, Text string }
+		if err = decode(args, &a); err == nil {
+			out, err = x.dm(ctx, a.Member, a.Key, a.Text)
 		}
 	case "message.edit":
 		var a struct{ Channel, ID, Text string }
@@ -612,6 +662,10 @@ type gMention struct {
 			ID          string `json:"id"`
 			DisplayName string `json:"displayName"`
 		} `json:"user"`
+		Application *struct {
+			ID          string `json:"id"`
+			DisplayName string `json:"displayName"`
+		} `json:"application"`
 	} `json:"mentioned"`
 }
 
@@ -780,7 +834,7 @@ func (x *Session) list(ctx adapter.Context, a listArgs) (any, error) {
 	conv := func(ms []gMessage) []messaging.Message {
 		out := make([]messaging.Message, 0, len(ms))
 		for _, m := range ms {
-			out = append(out, convert(m, a.Channel, a.Thread))
+			out = append(out, x.mentioning(m, convert(m, a.Channel, a.Thread)))
 		}
 		return out
 	}
@@ -825,6 +879,8 @@ type postArgs struct {
 	Text    string   `json:"text"`
 	Thread  string   `json:"thread"`
 	Files   []string `json:"files"`
+	// Actions are buttons: the post is the bot's Adaptive Card (26j-3d).
+	Actions []messaging.Action `json:"actions"`
 }
 
 // mine finds the account's own message carrying key among the latest

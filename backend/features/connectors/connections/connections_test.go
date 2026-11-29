@@ -619,7 +619,7 @@ func TestHookRegistration(t *testing.T) {
 		t.Fatalf("calls: %v", calls)
 	}
 	conn, err := adapter.ResolveOverBus(context.Background(), f.srv.Conn(), 1, "test.secure", c.ID)
-	if err != nil || !strings.Contains(string(conn.Settings), `"hookSecret":"signing-`+c.ID+`"`) {
+	if err != nil || !strings.Contains(string(conn.Settings), `"hookSecret":"signing-`+c.ID+`"`) || !strings.Contains(string(conn.Settings), `"hookUrl":"`+h.URL+`"`) {
 		t.Fatalf("resolved: %s %v", conn.Settings, err)
 	}
 	desc := f.query(args(), "connections.describe", map[string]any{"id": c.ID})

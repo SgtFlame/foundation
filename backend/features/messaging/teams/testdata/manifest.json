@@ -1,0 +1,80 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
+  "accentColor": "#3B5BDB",
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [
+        {
+          "name": "ChannelMessage.Read.Group",
+          "type": "Application"
+        },
+        {
+          "name": "ChatMessage.Read.Chat",
+          "type": "Application"
+        }
+      ]
+    }
+  },
+  "bots": [
+    {
+      "botId": "b0700000-0000-4000-8000-0000000000b7",
+      "commandLists": [
+        {
+          "commands": [
+            {
+              "description": "Link your Axiom account",
+              "title": "link me"
+            },
+            {
+              "description": "What Axiom can do here",
+              "title": "help"
+            }
+          ],
+          "scopes": [
+            "team",
+            "groupChat"
+          ]
+        }
+      ],
+      "isNotificationOnly": false,
+      "scopes": [
+        "team",
+        "groupChat",
+        "personal"
+      ],
+      "supportsFiles": false
+    }
+  ],
+  "description": {
+    "full": "Mention @Axiom to run a mode: it answers in a thread, plans what it would change and acts once you confirm. Agents added to a channel hear every message.",
+    "short": "Axiom's agents and modes in your channels"
+  },
+  "developer": {
+    "name": "Axiom",
+    "privacyUrl": "https://axiom.example.com/privacy",
+    "termsOfUseUrl": "https://axiom.example.com/terms",
+    "websiteUrl": "https://axiom.example.com"
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "id": "b0700000-0000-4000-8000-0000000000b7",
+  "manifestVersion": "1.17",
+  "name": {
+    "full": "Axiom agents and modes",
+    "short": "Axiom"
+  },
+  "permissions": [
+    "identity",
+    "messageTeamMembers"
+  ],
+  "validDomains": [
+    "axiom.example.com"
+  ],
+  "version": "1.0.0",
+  "webApplicationInfo": {
+    "id": "b0700000-0000-4000-8000-0000000000b7",
+    "resource": "https://RscBasedStoreApp"
+  }
+}
