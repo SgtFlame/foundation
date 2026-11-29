@@ -399,7 +399,7 @@
             "id": "root",
             "name": "root",
             "type": "string",
-            "description": "The thread's first message"
+            "description": "The thread's first message, which the reply answers"
           },
           {
             "id": "replyId",
@@ -411,13 +411,13 @@
             "id": "asker",
             "name": "asker",
             "type": "string",
-            "description": "Who mentioned it, a user id"
+            "description": "The user id of whoever mentioned it"
           },
           {
             "id": "facts",
             "name": "facts",
             "type": "json",
-            "description": "The channel, its members and the thread"
+            "description": "What the mention brought: {channel: {name, topic}, members: [{user} or {agent, name}], thread: [{id, author, agent, name, text, mentions}], message}"
           }
         ],
         "outputs": [
