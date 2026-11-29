@@ -579,17 +579,17 @@ func Contribute(reg *extensions.Registry) {
 			h.OpenEditor(c.Kind, id, str(in, "name", id), c.HelpText, params)
 			return nil
 		})
-	effect(312, "ui.openLink", "Open link", "Opens a workbench: link in the browser through its subject openers (forge 15b), as a click on one in a chat reply does: workbench:graph/<id> opens a graph in the Blueprint Editor, workbench:file/<volumeId>/<path>?lines=3-9 a Volume file at its lines, workbench:chronicle/<id> a Chronicle entry. A link the browser cannot open shows why", "Open link workbench:graph/agent-42 after customizing an agent's blueprint",
-		`{"type":"object","properties":{"link":{"type":"string","title":"Link","description":"A workbench: link; used when the input is unconnected"}}}`,
-		[]cognition.Pin{{ID: "link", Name: "Link", Type: "string", Optional: true, Description: "The link, workbench:<type>/<id>?<where>; the config's when unconnected"}},
+	effect(312, "ui.openLink", "Open link", "Opens a workbench: link in the browser through its subject openers (forge 15b), as a click on one in a chat reply does: workbench:graph/<id> opens a graph in the Blueprint Editor, workbench:file/<volumeId>/<path>?lines=3-9 a Volume file at its lines, workbench:chronicle/<id> a Chronicle entry. A link the browser cannot open shows why. An https: link opens in a new browser tab (forge 26j-3e: a bot's install page)", "Open link workbench:graph/agent-42 after customizing an agent's blueprint",
+		`{"type":"object","properties":{"link":{"type":"string","title":"Link","description":"A workbench: or https: link; used when the input is unconnected"}}}`,
+		[]cognition.Pin{{ID: "link", Name: "Link", Type: "string", Optional: true, Description: "The link, workbench:<type>/<id>?<where> or https://…; the config's when unconnected"}},
 		func(h Host, x *cognition.Exec, in cognition.Values) error {
 			var c struct{ Link string }
 			if err := x.Config(&c); err != nil {
 				return err
 			}
 			link := str(in, "link", c.Link)
-			if !strings.HasPrefix(link, "workbench:") {
-				return fmt.Errorf("%q is not a workbench: link", link)
+			if !strings.HasPrefix(link, "workbench:") && !strings.HasPrefix(link, "https://") {
+				return fmt.Errorf("%q is not a workbench: or https: link", link)
 			}
 			h.Do(ui.Action{Type: "openLink", URL: link})
 			return nil
@@ -645,15 +645,21 @@ func Contribute(reg *extensions.Registry) {
 			h.Do(ui.Action{Type: "confirm", Message: str(in, "message", c.Message), Handler: c.Handler})
 			return nil
 		})
-	effect(330, "ui.download", "Download", "Gives the user a file to save", "Download the export as items.json",
+	effect(330, "ui.download", "Download", "Gives the user a file to save: the text, or the file a data: or https: URL holds (forge 26j-3e: a base64 package as data:application/zip;base64,…)", "Download the export as items.json",
 		`{"type":"object","properties":{"fileName":{"type":"string","title":"File name"}}}`,
-		[]cognition.Pin{cognition.DataPin("text", "Text", "string", "The file's content")},
+		[]cognition.Pin{{ID: "text", Name: "Text", Type: "string", Optional: true, Description: "The file's content"},
+			{ID: "url", Name: "URL", Type: "string", Optional: true, Description: "A data: or https: URL of the file, saved in place of the text"},
+			{ID: "fileName", Name: "File name", Type: "string", Optional: true, Description: "The file's name; the config's when unconnected"}},
 		func(h Host, x *cognition.Exec, in cognition.Values) error {
 			var c struct{ FileName string }
 			if err := x.Config(&c); err != nil {
 				return err
 			}
-			h.Do(ui.Action{Type: "download", Text: str(in, "text", ""), FileName: c.FileName})
+			url := str(in, "url", "")
+			if url != "" && !strings.HasPrefix(url, "data:") && !strings.HasPrefix(url, "https://") {
+				return fmt.Errorf("a download's URL is data: or https:, not %q", url)
+			}
+			h.Do(ui.Action{Type: "download", Text: str(in, "text", ""), URL: url, FileName: str(in, "fileName", c.FileName)})
 			return nil
 		})
 	effect(340, "ui.copy", "Copy", "Copies text to the user's clipboard", "Copy the share link",

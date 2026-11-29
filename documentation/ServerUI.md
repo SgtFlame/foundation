@@ -555,3 +555,7 @@ Forge's starter library builds on them: *Stat tile* (`statTile`, a live aggregat
 
 *Send command* (`live.sendCommand`) also takes an optional `command` input, which replaces the config's command when it is not empty, for a generic view that sends a command its page names in a prop (the Board view's `moveCommand`, such as `todos.task.move`).
 
+
+## Changed in forge 26j-3e
+- *Open link* (`ui.openLink`) also takes an `https://` link, which the browser opens in a new tab (`window.open` with `noopener`), so a page can send a person to an outside install page (Messaging's *Chat bots*). Any other scheme is refused.
+- *Download* (`ui.download`) takes an optional `url` (a `data:` or `https:` URL of the file, saved in place of the text, such as `data:application/zip;base64,…` for a Teams app package) and `fileName` as inputs. The browser saves a download without a URL from its text (a `Blob`); before, it read only the URL, so the text was never saved.
