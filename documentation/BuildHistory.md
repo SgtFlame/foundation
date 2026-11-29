@@ -1045,6 +1045,15 @@ What later parts must do:
 - An OAuth type reads `accessToken` from its settings at `Open` and keeps it for the session. The runtime opens a new session before the token expires.
 - Microsoft (28k) reuses `calendar/providers`, passes the same suite, and adds its own callback scheme for Graph's `clientState` if `hmac-sha256` does not fit.
 
+## Forge 28k: Microsoft 365 calendars
+
+Built 2026-11-28 (`Calendar.md` › *Built in forge 28k*, `Connectors.md` › *Changed in forge 28k*). The connector type `calendar.microsoft` implements `calendar.events@1` on Microsoft Graph, signed in with Microsoft. Graph's calendar view delta gives occurrences, which the type folds back into series with their exceptions and cancelled occurrences, keeping the series it saw in its cursor. Changes arrive as change notification subscriptions per calendar, renewed in place before their three days end. `microsoft/graphtest` is an in-memory Graph written from its reference. In connectors, a hook can answer a service's check of its URL (`adapter.Challenger`), callbacks carry their query string, and `graph-client-state` is a callback scheme.
+
+What later parts must do:
+- A service that checks a hook URL before pushing (Slack's `url_verification` in 26f) answers through `adapter.Impl.Challenge`, never through `Receive`.
+- Microsoft's other Graph types (Teams in 26i, Mail) reuse `graph-client-state`, the `?<scope>=` hook URL for what a notification leaves out, and the in-place renewal.
+- Iteration 28 waits only for 28m (the scheduler in Nexus), which needs iteration 26's channels and mention triggers.
+
 Built 2026-11-27 ([Connectors.md](Connectors.md) › *Built in forge 35f-7*). AI image generation: the `refused` connector error code, `image.generate@1`, `image.google` over Gemini's native image model with chat's key selection and usage priced from `ai.models` (kind `image`), *Generate image* and the `image.generate` tool, tested with cassettes. Later parts: 35b-3's *Insert generated image* dialog calls the tool's contract and inserts the file as a suggestion; a real recording replaces the cassettes once a key has image access (Dec 15 at the earliest).
 
 Built 2026-11-27 ([MarkdownEditor.md](MarkdownEditor.md) › *Built in forge 35b-1*). The rich-text editor's core: TipTap 2 with y-prosemirror over document rooms (`CollabSession` content factories), the toolbar, find and replace, the outline and word count, Volume document files opening in it, `doc.richText` and the compact field editor over record `richText` rooms saved with `record.setRichText`. Later parts: 35b-2 adds pagination to `page` mode, 35b-3 comments and suggestions as marks in this schema, 35b-4 versions and chips; named styles from `docs.styles`, fonts, line spacing, image upload, KaTeX and the browser walk are still to build.
