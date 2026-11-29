@@ -1,0 +1,1137 @@
+{
+  "id": "nexus-agentRun",
+  "name": "Run a mentioned agent",
+  "description": "The job nexus-onMention enqueues (forge 28m), as the app: reads the message, the agent and its membership of the channel (an agent taken out of the channel, disabled or deleted does nothing, nor does a deleted message), gathers the channel's members and the thread (its first message and up to 50 replies, oldest first) as facts, and calls nexus-agentReply, or the agent's own blueprint, as the agent, its reach the channel alone, so it reads and posts only there and only as its own roles allow. The reply's id is reply-\u003cmessage\u003e-\u003cagent\u003e, so a retried job posts once.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "message",
+            "type": "string",
+            "description": "The message that mentioned the agent"
+          },
+          {
+            "id": "agent",
+            "type": "string",
+            "description": "The agent's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "(message ?? \"\") == \"\" ? \"none\" : message"
+      }
+    },
+    {
+      "id": "msg",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "(agent ?? \"\") == \"\" ? \"none\" : agent"
+      }
+    },
+    {
+      "id": "agentRec",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusAgent"
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "msg == nil || string(msg.channel ?? \"\") == \"\" ? \"none\" : string(msg.channel)"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "membershipId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "cid + \"-\" + aid"
+      }
+    },
+    {
+      "id": "membership",
+      "type": "records.get",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMember"
+      }
+    },
+    {
+      "id": "rootId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "msg == nil ? \"none\" : string(msg.parent ?? \"\") != \"\" ? string(msg.parent) : mid"
+      }
+    },
+    {
+      "id": "rootMsg",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {parent: rootId}, sort: [{field: \"createdAt\"}], limit: 50}"
+      }
+    },
+    {
+      "id": "replies",
+      "type": "records.query",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "mq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: cid}, limit: 200}"
+      }
+    },
+    {
+      "id": "members",
+      "type": "records.query",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusMember"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ok = msg != nil \u0026\u0026 !(msg.deleted ?? false) \u0026\u0026 agentRec != nil \u0026\u0026 (agentRec.enabled ?? true) \u0026\u0026 membership != nil \u0026\u0026 chan != nil;\nlet thread = concat(rootMsg == nil ? [] : [rootMsg], replies ?? []);\n{ok: ok,\n name: string(agentRec?.name ?? \"\"), instructions: string(agentRec?.instructions ?? \"\"), tools: agentRec?.tools ?? [], level: string(agentRec?.level ?? \"standard\"), graph: string(agentRec?.graph ?? \"\"),\n channel: cid, root: rootId, replyId: \"reply-\" + mid + \"-\" + aid, asker: string(msg?.author ?? \"\"),\n reach: {entity: \"nexusChannel\", id: cid},\n facts: {channel: {name: string(chan?.name ?? \"\"), topic: string(chan?.topic ?? \"\")},\n         members: map(members ?? [], (string(#.agent ?? \"\") != \"\" ? {agent: string(#.agent), name: string(#.name ?? \"\")} : {user: string(#.user ?? \"\")})),\n         thread: map(thread, ({id: #._id, author: string(#.author ?? \"\"), agent: string(#.agent ?? \"\"), name: string(#.authorName ?? \"\"), text: (#.deleted ?? false) ? \"(deleted)\" : string(#.text ?? \"\")})),\n         message: mid}}"
+      }
+    },
+    {
+      "id": "ok?",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.ok"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "pName",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.name"
+      }
+    },
+    {
+      "id": "pInstructions",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.instructions"
+      }
+    },
+    {
+      "id": "pTools",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.tools"
+      }
+    },
+    {
+      "id": "pLevel",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.level"
+      }
+    },
+    {
+      "id": "pChannel",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.channel"
+      }
+    },
+    {
+      "id": "pRoot",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.root"
+      }
+    },
+    {
+      "id": "pReply",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.replyId"
+      }
+    },
+    {
+      "id": "pAsker",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.asker"
+      }
+    },
+    {
+      "id": "pFacts",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.facts"
+      }
+    },
+    {
+      "id": "pReach",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 2000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.reach"
+      }
+    },
+    {
+      "id": "pGraph",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 2200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.graph"
+      }
+    },
+    {
+      "id": "run",
+      "type": "flow.callGraph",
+      "title": "The agent, as the agent",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-agentReply",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "name",
+            "name": "name",
+            "type": "string",
+            "description": "The agent's name"
+          },
+          {
+            "id": "instructions",
+            "name": "instructions",
+            "type": "string",
+            "description": "Its instructions"
+          },
+          {
+            "id": "tools",
+            "name": "tools",
+            "type": "json",
+            "description": "The tools it is offered, by name"
+          },
+          {
+            "id": "level",
+            "name": "level",
+            "type": "string",
+            "description": "Its chat level"
+          },
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string",
+            "description": "The channel it was mentioned in"
+          },
+          {
+            "id": "root",
+            "name": "root",
+            "type": "string",
+            "description": "The thread's first message"
+          },
+          {
+            "id": "replyId",
+            "name": "replyId",
+            "type": "string",
+            "description": "The id its reply is posted with"
+          },
+          {
+            "id": "asker",
+            "name": "asker",
+            "type": "string",
+            "description": "Who mentioned it, a user id"
+          },
+          {
+            "id": "facts",
+            "name": "facts",
+            "type": "json",
+            "description": "The channel, its members and the thread"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "reply",
+            "name": "reply",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "calls",
+            "name": "calls",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "usage",
+            "name": "usage",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "posted",
+            "name": "posted",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "refused",
+            "name": "refused",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "answered",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "skippedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "answeredStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "(error ?? \"\") == \"\" ? \"answered\" : \"refused: \" + error"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "title": "The run failed",
+      "position": {
+        "x": 3400,
+        "y": 200
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "mid",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agentRec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "membershipId",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "membershipId",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "membershipId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "membership",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "rootId",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rootId",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "rootId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rootMsg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "rootId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "rootId"
+      }
+    },
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "replies",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mq",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "mq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "members",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "agentRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentRec"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "membership",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "membership"
+      }
+    },
+    {
+      "from": {
+        "node": "rootMsg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rootMsg"
+      }
+    },
+    {
+      "from": {
+        "node": "replies",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "replies"
+      }
+    },
+    {
+      "from": {
+        "node": "members",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "members"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "rootId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rootId"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skippedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pName",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pInstructions",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pTools",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pLevel",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pChannel",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pRoot",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pReply",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pAsker",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pFacts",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pReach",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pGraph",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "run",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "pInstructions",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "instructions"
+      }
+    },
+    {
+      "from": {
+        "node": "pTools",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "tools"
+      }
+    },
+    {
+      "from": {
+        "node": "pLevel",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "level"
+      }
+    },
+    {
+      "from": {
+        "node": "pChannel",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "pRoot",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "root"
+      }
+    },
+    {
+      "from": {
+        "node": "pReply",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "replyId"
+      }
+    },
+    {
+      "from": {
+        "node": "pAsker",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "asker"
+      }
+    },
+    {
+      "from": {
+        "node": "pFacts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "asAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "pReach",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "reach"
+      }
+    },
+    {
+      "from": {
+        "node": "pGraph",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "graphOverride"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "then"
+      },
+      "to": {
+        "node": "answered",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "refused"
+      },
+      "to": {
+        "node": "answeredStatus",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "answeredStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "answered",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    }
+  ]
+}

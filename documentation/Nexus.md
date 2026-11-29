@@ -85,12 +85,24 @@ A channel may be bridged to a channel of an outside chat service through a `chat
   - edits and deletes follow both ways.
   The nexus fixture now has the connector stack (`connections.ContributeTrigger`, the dispatcher, `msgtest` served by `serveChat`).
 
+## Changed in forge 28m: agents as channel members
+
+Calendar's scheduler (forge 28m-2) answers in channels, so the app gained agents as members (forge plan `028m-MeetingsInChat.md`; the pieces 26j-2 builds on). An app may run only agents of its own entity types, and a trigger starts only on types its app may read, so the agent type and the mention trigger live here.
+
+- **Agent type.** *Agent* (`nexusAgent`) is an agent principal (`principal` field): `name`, `description`, `instructions` (markdown), `tools` (tool names the agent may call), `level` (`fast`, `standard`, `deep`), `volumes`, `graph` (a graph run in place of `nexus-agentReply`, with its inputs and outputs) and `enabled`. Its creator changes and deletes it; the `user` role may create one. The `agentOptions` tool describes the type for a model.
+- **Membership.** *Member* gained `agent` and `name`; `user` is no longer required. `channel.addAgent {agent}` (target the channel) adds an agent the caller created to a channel the caller belongs to (not a direct conversation, not archived), as membership `<channel>-<agent>`. `onMember` then grants the agent the new **Channel agent** role (`channelAgent`, with an `agentWarning`) on that channel, after checking again that the agent's creator added it and may add members there, and revokes it when the membership is deleted. The role reads the channel, its members and messages and creates messages, by the row rule `principal.hasRole('channelAgent', record._id | record.channel)`, so an agent reads only the channels it was added to.
+- **Mentions.** The `onMention` trigger (`nexus-onMention`) enqueues `nexus-agentRun` once per mentioned agent member (job id `mention-<message>-<agent>`), never for a message an agent wrote. The job reads the message, its thread (up to 50 replies), the channel and its members, and runs `nexus-agentReply` **as the agent**, with its run's `reach` the channel (`{entity: nexusChannel, id}`) and the thread as `facts`. The reply graph builds the prompt from the agent's instructions with Go templates, runs the Agent node with the agent's tools and posts its answer with `nexus.post` in the thread, keyed `reply-<message>-<agent>`, so a retried job posts once. Mention notifications skip agent members.
+- **Posting.** `message.post` takes an agent's message as `agent` and `authorName` with no `author`, and refuses an agent whose run's reach names other channels ("an agent posts only in the channel it was asked in"). `nexus.post` takes an optional `id`.
+- **Access rules.** Rules that allowed every principal but a user (`principal.kind != 'user'`) now name `app` and `service`: an agent creates only its own messages (`record.agent == principal.agent`, no `author`) and edits only those, and never changes channels, reactions or others' memberships. Bridges still edit their copies as the app.
+- **Tests.** `TestAgents`: only the agent's creator adds it; an agent reads only its channels; a mention gets one answer in the thread as the agent, with the thread and instructions in its prompt; other messages and its own run nothing; posting outside its reach, or where it is not a member, is refused; it cannot edit others' messages; it joins a private channel; removing it revokes the role. The fixture now has the tool nodes, a scripted model and `authz.SetAgents`.
+
 ## Tests
 
 `go test ./features/nexus`:
 - `TestChannels` covers posting, a live `unread` subscription, joining, retries, unread counts, mark read, editing, deleting, reactions, mentions and archiving.
 - `TestPrivateChannels` covers hiding, adding, a forged membership, leaving and direct conversations.
 - `TestDocument` checks the blueprints-only document.
+- `TestAgents` covers agent members (forge 28m).
 
 The fixture is the stack serve wires, with access control and a job runner for the triggers.
 

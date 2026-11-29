@@ -97,7 +97,7 @@
     }
   ],
   "access": {
-    "update": "principal.kind != 'user' || string(record.owner) == principal.user",
-    "delete": "principal.kind != 'user'"
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.owner) == principal.user)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
   }
 }

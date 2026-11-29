@@ -15,7 +15,7 @@
     {"id": "by_channel", "fields": ["channel"]}
   ],
   "access": {
-    "update": "principal.kind != 'user' || string(record.user) == principal.user",
-    "delete": "principal.kind != 'user' || string(record.user) == principal.user"
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)"
   }
 }
