@@ -94,7 +94,7 @@
         "y": 200
       },
       "config": {
-        "expr": "{where: {pipeline: pid, state: \"active\"}, limit: 5000}",
+        "expr": "{where: {pipeline: pid, state: \"active\"}, limit: 5000, expand: [\"owner\"]}",
         "type": "json"
       }
     },
@@ -118,7 +118,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let ds = deals ?? [];\nlet byOwner = (grouping ?? \"\") == \"owner\";\nlet groupKeys = byOwner ? uniq(map(ds, string(#.owner ?? \"\"))) : map(stages ?? [], #._id);\n{groupBy: byOwner ? \"owner\" : \"stage\",\n groups: map(groupKeys, { let k = #; let xs = filter(ds, (byOwner ? string(#.owner ?? \"\") : string(#.stage ?? \"\")) == k);\n   let st = byOwner ? nil : find(stages ?? [], #._id == k);\n   {key: k, name: byOwner ? k : string(st?.name ?? \"\"), category: st?.category ?? \"\", count: len(xs),\n    total: sum(map(xs, float(#.amount ?? \"0\"))), weighted: sum(map(xs, float(#.amount ?? \"0\") * float(#.probability ?? 0) / 100))} }),\n count: len(ds), total: sum(map(ds, float(#.amount ?? \"0\"))), weighted: sum(map(ds, float(#.amount ?? \"0\") * float(#.probability ?? 0) / 100))}",
+        "expr": "let ds = deals ?? [];\nlet byOwner = (grouping ?? \"\") == \"owner\";\nlet groupKeys = byOwner ? uniq(map(ds, string(#.owner ?? \"\"))) : map(stages ?? [], #._id);\n{groupBy: byOwner ? \"owner\" : \"stage\",\n groups: map(groupKeys, { let k = #; let xs = filter(ds, (byOwner ? string(#.owner ?? \"\") : string(#.stage ?? \"\")) == k);\n   let st = byOwner ? nil : find(stages ?? [], #._id == k);\n   {key: k, name: byOwner ? string(first(xs)?._expanded?.owner?._title ?? \"\") : string(st?.name ?? \"\"), category: st?.category ?? \"\", count: len(xs),\n    total: sum(map(xs, float(#.amount ?? \"0\"))), weighted: sum(map(xs, float(#.amount ?? \"0\") * float(#.probability ?? 0) / 100))} }),\n count: len(ds), total: sum(map(ds, float(#.amount ?? \"0\"))), weighted: sum(map(ds, float(#.amount ?? \"0\") * float(#.probability ?? 0) / 100))}",
         "type": "json"
       }
     },

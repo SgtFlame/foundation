@@ -56,7 +56,8 @@ var specs = []spec{
 		props: `"orientation":{"type":"string","enum":["horizontal","vertical"]}`, example: `{"type":"mui.divider","key":"d"}`},
 	// Display
 	{id: "mui.text", title: "Text", category: "Display", tags: []string{"paragraph", "typography", "label"}, description: "A line or paragraph of plain text.",
-		props:   `"text":{"type":"string"},"variant":{"type":"string","enum":["body1","body2","caption","overline","subtitle1","subtitle2"]},"color":{"type":"string"},` + sx,
+		props: `"text":{"type":"string"},"variant":{"type":"string","enum":["body1","body2","caption","overline","subtitle1","subtitle2"]},"color":{"type":"string"},` +
+			`"time":{"type":"string","description":"An RFC 3339 time shown before text in the viewer's own zone and language (forge 40h follow-up)"},"timeFormat":{"type":"string","enum":["relative","dateTime","date","time"],"description":"How time is shown: relative (3 hours ago), dateTime (the default), date or time"},` + sx,
 		example: `{"type":"mui.text","key":"t","props":{"text":"Hello"}}`},
 	{id: "mui.heading", title: "Heading", category: "Display", tags: []string{"title", "text", "typography"}, description: "A section heading, level 1 to 6.",
 		props: `"text":{"type":"string"},"level":{"type":"integer","minimum":1,"maximum":6},` + sx, required: `"text"`,

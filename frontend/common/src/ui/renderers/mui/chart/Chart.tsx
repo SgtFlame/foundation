@@ -1,5 +1,5 @@
 // mui.chart (forge 40a): bar, stacked bar, line, area, pie and funnel over a
-// series prop or aggregate rows, in the dashboard palette, drawn as SVG by
+// series prop or aggregate rows (a funnel as centred bands), in the dashboard palette, drawn as SVG by
 // Recharts (lazy-loaded with this renderer). The data is chartData.ts (pure,
 // tested); this picks colours for the theme's mode, formats values, animates
 // changes (Recharts' own transitions) and sends select {series, x} on a click.
@@ -13,8 +13,6 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Funnel,
-  FunnelChart,
   LabelList,
   Legend,
   Line,
@@ -33,6 +31,8 @@ import { foldOther, formatValue, otherKey, seriesFrom, slicesOf, tableOf, xsOf, 
 type Kind = 'bar' | 'stackedBar' | 'line' | 'area' | 'pie' | 'funnel'
 const KINDS: Kind[] = ['bar', 'stackedBar', 'line', 'area', 'pie', 'funnel']
 const FORMATS: Format[] = ['number', 'money', 'percent', 'duration']
+
+const maxOf = (xs: { v: number }[]) => Math.max(0, ...xs.map((x) => x.v))
 
 export default function MuiChart(p: RendererProps) {
   const theme = useTheme()
@@ -80,9 +80,9 @@ export default function MuiChart(p: RendererProps) {
 
   let chart
   if (kind === 'pie' || kind === 'funnel') {
-    // The value is v, never y or x: a funnel spreads each entry over its
-    // trapezoid's geometry, so a y field would move the stage off the chart
-    const slices = slicesOf(series, xs, kind).map((s, i) => ({ id: s.x, v: s.y, name: xLabel(s.x), fill: colorAt(i, s.other) }))
+    // The value is v, never y or x (a funnel once spread each entry over its
+    // trapezoid's geometry, so a y field moved the stage off the chart)
+    const slices = slicesOf(series, xs, kind).map((s, i) => ({ id: s.x, v: s.y, name: xLabel(s.x), color: colorAt(i, s.other) }))
     const onSlice = (d: unknown) => select(seriesKey, String((d as { payload?: { id?: string } })?.payload?.id ?? ''))
     const seriesKey = series.length === 1 ? series[0].key : ''
     chart =
@@ -92,19 +92,25 @@ export default function MuiChart(p: RendererProps) {
           {legend !== false && <Legend formatter={(v) => <span style={{ color: theme.palette.text.primary }}>{v}</span>} />}
           <Pie data={slices} dataKey="v" nameKey="name" innerRadius="45%" outerRadius="80%" paddingAngle={1} stroke={theme.palette.background.paper}
             onClick={onSlice} style={{ cursor: clickable }}>
-            {slices.map((s) => <Cell key={s.id} fill={s.fill} />)}
+            {slices.map((s) => <Cell key={s.id} fill={s.color} />)}
           </Pie>
         </PieChart>
       ) : (
-        <FunnelChart>
+        // Each stage is its own band, centred, as wide as its value (forge
+        // 40h follow-up): a stage with nothing in it is an empty row under
+        // its name, never a pinch between its neighbours. A transparent
+        // bar before each band centres it (the colour is not a data field
+        // named fill, which Recharts would paint that bar with too).
+        <BarChart layout="vertical" data={slices.map((s) => ({ ...s, pad: (maxOf(slices) - s.v) / 2 }))} barCategoryGap={4}>
+          <XAxis type="number" hide domain={[0, maxOf(slices) || 1]} />
+          <YAxis type="category" dataKey="name" tick={axis} stroke="none" width={88} />
           {tooltip}
-          <Funnel data={slices} dataKey="v" nameKey="name" isAnimationActive
-            onClick={onSlice} style={{ cursor: clickable }}>
-            {slices.map((s) => <Cell key={s.id} fill={s.fill} stroke={theme.palette.background.paper} />)}
-            <LabelList position="right" dataKey="name" fill={theme.palette.text.primary} stroke="none" fontSize={12} />
-            <LabelList position="center" dataKey="v" fill="#fff" stroke="none" fontSize={12} formatter={(v: unknown) => fmt(v)} />
-          </Funnel>
-        </FunnelChart>
+          <Bar dataKey="pad" stackId="f" fill="transparent" tooltipType="none" isAnimationActive={false} />
+          <Bar dataKey="v" stackId="f" name={series.length === 1 ? series[0].label : undefined} onClick={onSlice} style={{ cursor: clickable }} radius={4} minPointSize={0}>
+            {slices.map((s) => <Cell key={s.id} fill={s.color} />)}
+            <LabelList position="center" dataKey="v" fill={theme.palette.text.primary} stroke="none" fontSize={12} formatter={(v: unknown) => fmt(v)} />
+          </Bar>
+        </BarChart>
       )
   } else {
     const data = tableOf(series, xs)
