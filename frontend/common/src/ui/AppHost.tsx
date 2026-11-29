@@ -98,8 +98,10 @@ function AppHost({ object, registry, tabId, page }: AppHostProps) {
             if (a.kind && a.id) registry.edit(new AppEditorObject({ kind: a.kind, id: a.id, name: a.name, helpText: a.helpText, params: a.params }))
             break
           case 'openLink':
-            // A workbench: link, through the subject openers (forge 15b)
-            if (a.url)
+            // An https: link in a new browser tab (forge 26j-3e), else a
+            // workbench: link, through the subject openers (forge 15b)
+            if (a.url?.startsWith('https://')) window.open(a.url, '_blank', 'noopener,noreferrer')
+            else if (a.url)
               void openWorkbenchLink(registry, a.url).then((opened) => {
                 if (!opened) setToast({ message: `Nothing here opens ${a.url}`, severity: 'warning', key: Date.now() })
               })
@@ -116,10 +118,13 @@ function AppHost({ object, registry, tabId, page }: AppHostProps) {
             void navigator.clipboard.writeText(a.text ?? '')
             break
           case 'download': {
+            // A data: or https: URL, else the text as a file
+            const blob = a.url ? undefined : URL.createObjectURL(new Blob([a.text ?? ''], { type: 'text/plain' }))
             const link = document.createElement('a')
-            link.href = a.url ?? ''
+            link.href = a.url || blob || ''
             link.download = a.fileName ?? ''
             link.click()
+            if (blob) setTimeout(() => URL.revokeObjectURL(blob), 1000)
             break
           }
           case 'share':

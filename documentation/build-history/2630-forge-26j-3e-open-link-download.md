@@ -1,0 +1,1 @@
+Changed for forge 26j-3e: *Open link* opens `https://` links in a new browser tab, and *Download* saves a `data:` or `https:` URL (its new `url` and `fileName` inputs) or, as it always meant to, its text. Forge's Messaging *Chat bots* page uses them for each bot's install. `ServerUI.md` › *Changed in forge 26j-3e*.
