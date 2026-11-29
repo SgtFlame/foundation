@@ -1215,3 +1215,7 @@ A tenant can add a **guest** by email (`tenantservice.AddGuest`, action `tenant.
 ## Forge 30e: the @ member menu (2026-11-29)
 
 `mui.textField` takes `mentions` (`[{value, label}]`) and shows a menu while an `@` is being typed (`renderers/mui/mentions.ts`: `mentionQuery`, `mentionOptions`, `pickMention`, covered by `yarn test`), writing `@<value> ` on a pick (`ServerUI.md` › *Changed in forge 30e*). Later parts: give a message or comment box its people through `mentions` rather than asking for typed ids.
+
+## Forge 30h: label sync (2026-11-29)
+
+A board's labels become the project's `taskLabel`s (each keeping the tracker's id in `outsideId`), and a card's labels and its task's follow each other through the import, pull and push graphs, with labels part of the conflict check and the `synced` snapshot (`Tasks.md` › *Built in forge 30h*). Later parts: a tracker type must give label ids that stay the same, and a new synced field goes in the three sync graphs together, as labels did.
