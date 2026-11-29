@@ -41,6 +41,7 @@ import (
 	liveproxy "github.com/SgtFlame/foundation/backend/features/live/services/liveservice/proxy"
 	"github.com/SgtFlame/foundation/backend/features/logs/services/logsservice"
 	logsproxy "github.com/SgtFlame/foundation/backend/features/logs/services/logsservice/proxy"
+	"github.com/SgtFlame/foundation/backend/features/notifications"
 	"github.com/SgtFlame/foundation/backend/features/records/services/entityservice"
 	entityproxy "github.com/SgtFlame/foundation/backend/features/records/services/entityservice/proxy"
 	"github.com/SgtFlame/foundation/backend/features/records/services/filesservice"
@@ -890,6 +891,13 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				configimpl.WithServerSecret(aisettings.ProvidersID, "gemini.apiKey", bundle["gemini-api-key"]), // under every stored key
 				configimpl.WithEnv(aisettings.ProvidersID, "gemini.apiKey", geminiKey),                         // flags and env win for secrets
 			)
+		})
+		notifications.SetSettings(func(args features.ServiceArgs) notifications.Settings { // keepDays and muted kinds (forge 26e)
+			s, err := config.Read[notifications.Settings](configService, args, notifications.SectionID)
+			if err != nil {
+				return notifications.Defaults
+			}
+			return s
 		})
 		userName := func(id uint64) string {
 			var u identity.User

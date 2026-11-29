@@ -22,6 +22,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
 )
@@ -57,12 +58,40 @@ type Notification struct {
 	// (<app>:<subject>:<kind>): sent again with the same key, nothing new
 	// is made. Empty never deduplicates.
 	Key string `json:"key,omitempty"`
+	// Subject is the record it is about, when there is one: a recipient
+	// who may not read it is not notified (forge 26e).
+	Subject *Subject `json:"subject,omitempty"`
+}
+
+// Subject is a record a notification is about.
+type Subject struct {
+	Entity string `json:"entity"`
+	ID     string `json:"id"`
+}
+
+// mayRead says whether the person may read the subject: record.read on
+// its entity type and its read rule.
+func mayRead(as features.ServiceArgs, d Deps, s *Subject) bool {
+	if s == nil || s.Entity == "" || s.ID == "" {
+		return true
+	}
+	ctx := as.Context()
+	p := authz.MarkGuest(ctx, as.Principal)
+	as.Principal = p
+	if authz.Check(ctx, p, "record.read", records.Resource(p, s.Entity)).Err("record.read", s.Entity) != nil {
+		return false
+	}
+	r, _, err := data.Get(as, d, s.Entity, s.ID)
+	return err == nil && r != nil
 }
 
 // ensured are the tenants whose entity type is published, by the
 // projections they were read from (so a test's fresh server is asked
 // again), a cache of the projection.
 var ensured sync.Map
+
+// ensuring holds a lock per tenant while Ensure runs in this process.
+var ensuring sync.Map
 
 type ensuredKey struct {
 	store  any
@@ -78,36 +107,65 @@ func Ensure(ctx context.Context, d Deps, tenant uint64) error {
 	if _, ok := ensured.Load(key); ok {
 		return nil
 	}
-	if v, ok, err := d.Projections.Get(ctx, tenant, entities.PublishedProjector, "entity."+Entity); err == nil && ok && v.Value != nil {
-		ensured.Store(key, true)
+	// One at a time in this process; other processes settle by the
+	// commands' ids and by checking again after a refusal
+	mu, _ := ensuring.LoadOrStore(key, &sync.Mutex{})
+	mu.(*sync.Mutex).Lock()
+	defer mu.(*sync.Mutex).Unlock()
+	if _, ok := ensured.Load(key); ok {
 		return nil
 	}
 	args := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipal(tenant)}
-	var e map[string]any
-	_ = json.Unmarshal(entityJSON, &e)
-	raw, _ := json.Marshal(map[string]any{"entity": e})
-	res := d.Bus.Execute(bus.Request{ServiceArgs: args, ID: "notifications-entity-import-1", Type: "entity.import", Target: Entity, Args: raw})
-	if res.Common.Code >= 300 {
-		return log.Code("notifications_unavailable").Errorf("cannot make the notification entity type: %s", res.Common.Message)
-	}
-	v, err := d.Projections.WaitFor(ctx, tenant, entities.DraftProjector, "entity."+Entity, res.Seq, 5*time.Second)
-	if err != nil {
-		return log.Wrap(err)
-	}
-	var draft entities.Draft
-	_ = json.Unmarshal(v.Value, &draft)
-	if draft.Published == 0 || draft.PublishedRev != draft.Rev {
-		raw, _ = json.Marshal(map[string]any{"rev": draft.Rev})
-		res = d.Bus.Execute(bus.Request{ServiceArgs: args, ID: "notifications-entity-publish-1", Type: "entity.publish", Target: Entity, Args: raw})
+	var last string
+	for try := 0; try < 5; try++ {
+		if v, ok, err := d.Projections.Get(ctx, tenant, entities.PublishedProjector, "entity."+Entity); err == nil && ok && v.Value != nil {
+			ensured.Store(key, true)
+			return nil
+		}
+		if try > 0 {
+			select {
+			case <-ctx.Done():
+				return log.Wrap(ctx.Err())
+			case <-time.After(time.Duration(100*try) * time.Millisecond):
+			}
+		}
+		var draft entities.Draft
+		v, ok, err := d.Projections.Get(ctx, tenant, entities.DraftProjector, "entity."+Entity)
+		if err != nil {
+			return log.Wrap(err)
+		}
+		if !ok || v.Value == nil {
+			var e map[string]any
+			_ = json.Unmarshal(entityJSON, &e)
+			raw, _ := json.Marshal(map[string]any{"entity": e})
+			res := d.Bus.Execute(bus.Request{ServiceArgs: args, ID: "notifications-entity-import-1", Type: "entity.import", Target: Entity, Args: raw})
+			if res.Common.Code >= 300 {
+				last = res.Common.Message
+				continue
+			}
+			if v, err = d.Projections.WaitFor(ctx, tenant, entities.DraftProjector, "entity."+Entity, res.Seq, 5*time.Second); err != nil {
+				return log.Wrap(err)
+			}
+		}
+		_ = json.Unmarshal(v.Value, &draft)
+		if draft.Published > 0 && draft.PublishedRev == draft.Rev {
+			continue // published: the projection follows
+		}
+		raw, _ := json.Marshal(map[string]any{"rev": draft.Rev})
+		res := d.Bus.Execute(bus.Request{ServiceArgs: args, ID: "notifications-entity-publish-" + strconv.Itoa(draft.Rev), Type: "entity.publish", Target: Entity, Args: raw})
 		if res.Common.Code >= 300 {
-			return log.Code("notifications_unavailable").Errorf("cannot publish the notification entity type: %s", res.Common.Message)
+			last = res.Common.Message // another caller moved it: look again
+			continue
 		}
 		if _, err := d.Projections.WaitFor(ctx, tenant, entities.PublishedProjector, "entity."+Entity, res.Seq, 5*time.Second); err != nil {
 			return log.Wrap(err)
 		}
 	}
-	ensured.Store(key, true)
-	return nil
+	if v, ok, err := d.Projections.Get(ctx, tenant, entities.PublishedProjector, "entity."+Entity); err == nil && ok && v.Value != nil {
+		ensured.Store(key, true)
+		return nil
+	}
+	return log.Code("notifications_unavailable").Errorf("cannot publish the notification entity type: %s", last)
 }
 
 // RecordID is a notification's record id: from its recipient and key, so
@@ -151,6 +209,14 @@ func Notify(args features.ServiceArgs, d Deps, n Notification) ([]string, *featu
 			continue
 		}
 		seen[to] = true
+		if them, ok := person(args, to); ok {
+			if muted(readSettings(them), n) || !mayRead(them, d, n.Subject) {
+				continue // turned off, or not theirs to see
+			}
+			purgeLater(args, d, to, readSettings(args).KeepDays)
+		} else if n.Subject != nil {
+			continue
+		}
 		id := RecordID(to, n.Key)
 		key := data.Key(Entity, id)
 		if v, ok, _ := d.Projections.Get(ctx, p.TenantID, data.Projector, key); ok && v.Value != nil {
