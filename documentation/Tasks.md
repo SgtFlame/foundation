@@ -137,3 +137,20 @@ The Asana adapter, `tasks.asana` (`features/tasks/tracker/asana`): `tasks.tracke
   - `go test ./features/tasks -run TestAsanaSync` is the two-way sync of 30h with a 20-task project.
 - **Deferred until Dec 15:** recording the cassette from a real project (`TRACKER_RECORD=1` with `ASANA_TOKEN`, `ASANA_PROJECT`).
 - **Not built yet:** OAuth sign-in (26a), webhooks (26b), mapping Asana users to users by email, labels and comments in the sync, rich-text notes, custom fields.
+
+## Built in forge 30o (Linear)
+
+The Linear adapter, `tasks.linear` (`features/tasks/tracker/linear`): `tasks.tracker@1` on Linear's GraphQL API with a personal API key (a secret), polling for changes. Jira (the other half of 30o) is not built yet.
+- **Mapping:** team → board, workflow state → list, issue → card, team label → label, comment → comment. A position is the issue's `sortOrder`. Archived is `archivedAt`: `card.list` leaves archived issues out unless asked for them.
+- **What Linear lacks:** it has no start date and no checklist on an issue, so both are dropped (a checklist is returned empty and ignored on write); only the first assignee syncs; the due date is a date (a time of day is dropped).
+- **What Linear lets us make:**
+  - A client may choose an entity's id on create, so `card.create` and `comment.create` use a UUID derived from the key (`uuidFor`): a retry, or a second session, finds the entity it made. The key is also kept in the text as a hidden Markdown reference line (`[axiom-task]: #<key>`, `[axiom-comment]: #<key>`) so reads give it back.
+  - A card's version and `updatedAt` are the issue's `updatedAt`; a versioned write reads the issue first and refuses with `conflict` when it moved on.
+- **Changes:** `Watch` reads each team's issues updated since the cursor (`updatedAt` filter, archived included) and its comments created since, and reports them oldest first; the cursor holds both newest stamps per team. A team seen first starts at its newest issue and comment. Event ids are `is-<issue>-<updatedAt>` and `cm-<comment>` (letters, digits, `-`, `_`). Webhooks replace polling with 26b.
+- **Errors:** Linear answers errors in a `{errors}` body (HTTP 200, 400 or 429) with `extensions.type`: authentication is `auth`, rate limiting `rateLimited` (60 s, or Retry-After), "not found" and an id that is not a UUID `notFound`, "already exists" `conflict`.
+- **Tests:**
+  - `go test ./features/tasks/tracker/linear` passes the suite against `testdata/contract.json`, a cassette written through `linearsim` (`linear/linearsim`; `LINEAR_CASSETTE=write` writes it again, byte for byte the same). The simulator dispatches on the request's `operationName` and variables and does not parse the query text, so a malformed query is found only by a real recording.
+  - It also checks `Watch` with the suite's events and a change made in Linear, the errors, and assignee, labels, due date and key lookup from a second session.
+  - `go test ./features/tasks -run TestLinearSync` is the two-way sync of 30h with a 20-issue team.
+- **Deferred until Dec 15:** recording the cassette from a real workspace (`TRACKER_RECORD=1` with `LINEAR_API_KEY`, `LINEAR_TEAM`).
+- **Not built yet:** OAuth sign-in (26a), webhooks (26b), mapping Linear users to users by email, checklists as sub-issues, labels and comments in the sync.
