@@ -269,6 +269,9 @@ func Settings(ctx context.Context, d Deps, tenant uint64, c Connection) (json.Ra
 		}
 		out[field] = v
 	}
+	if c.Hook != nil && c.Hook.URL != "" { // for a bot's install link or package (forge 26j-3d)
+		out["hookUrl"] = c.Hook.URL
+	}
 	if err := resolveRefs(ctx, d, tenant, c.Type, out); err != nil {
 		return nil, err
 	}

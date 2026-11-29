@@ -1,0 +1,71 @@
+{
+  "_metadata": {
+    "major_version": 1,
+    "minor_version": 1
+  },
+  "display_information": {
+    "background_color": "#1d2330",
+    "description": "Axiom's agents and modes in your channels",
+    "name": "Axiom"
+  },
+  "features": {
+    "app_home": {
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": false
+    },
+    "bot_user": {
+      "always_online": true,
+      "display_name": "Axiom"
+    }
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "channels:read",
+        "channels:history",
+        "groups:read",
+        "groups:history",
+        "im:read",
+        "im:history",
+        "chat:write",
+        "reactions:read",
+        "reactions:write",
+        "files:read",
+        "files:write",
+        "users:read",
+        "users:read.email",
+        "team:read",
+        "app_mentions:read",
+        "channels:join",
+        "im:write",
+        "chat:write.customize"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "bot_events": [
+        "app_mention",
+        "message.channels",
+        "message.groups",
+        "message.im",
+        "message.mpim",
+        "reaction_added",
+        "reaction_removed",
+        "channel_rename",
+        "channel_archive",
+        "channel_unarchive",
+        "member_joined_channel",
+        "member_left_channel"
+      ],
+      "request_url": "https://axiom.example.com/hooks/cx/h-slack"
+    },
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://axiom.example.com/hooks/cx/h-slack"
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

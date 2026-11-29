@@ -1,7 +1,10 @@
 package teams_test
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -18,6 +21,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/messaging"
 	"github.com/SgtFlame/foundation/backend/features/messaging/contracttest"
 	"github.com/SgtFlame/foundation/backend/features/messaging/teams"
+	"github.com/SgtFlame/foundation/backend/features/messaging/teams/botsim"
 	"github.com/SgtFlame/foundation/backend/features/messaging/teams/teamssim"
 )
 
@@ -440,5 +444,159 @@ func TestPushRefused(t *testing.T) {
 	impl = teams.Impl(o)
 	if _, _, err := impl.Register.Register(ctxFor(""), conn(token, ""), h.srv.URL+"/hooks/cx/h1", []string{"channelChanged"}); err != nil || len(sim.Subscriptions()) != 1 {
 		t.Fatalf("channels only: %v, %d", err, len(sim.Subscriptions()))
+	}
+}
+
+// botConn is a connection with the Azure Bot set (forge 26j-3d).
+func botConn(tok string) adapter.Connection {
+	raw, _ := json.Marshal(map[string]string{"accessToken": tok, "team": teamssim.Team, "hookSecret": "hs", "botAppId": botsim.AppID, "botAppPassword": botsim.Password,
+		"hookUrl": "https://axiom.example.com/hooks/cx/h-teams"})
+	return adapter.Connection{ID: "c1", Type: teams.TypeID, Tenant: 1, Settings: raw}
+}
+
+func botFramework(t *testing.T) *botsim.Server {
+	t.Helper()
+	bf := botsim.New()
+	srv := httptest.NewServer(bf)
+	t.Cleanup(srv.Close)
+	bf.SetBase(srv.URL)
+	return bf
+}
+
+func botOptions(srv *httptest.Server, c *clock, bf *botsim.Server) teams.Options {
+	o := options(srv, c)
+	o.BotOpenID, o.BotToken, o.BotServiceURL = bf.OpenID(), bf.Token(), bf.ServiceURL()
+	return o
+}
+
+func activity(t *testing.T, o teams.Options, tok string, a botsim.Activity) ([]adapter.Event, error) {
+	t.Helper()
+	raw, _ := json.Marshal(a)
+	h := http.Header{}
+	h.Set("Authorization", "Bearer "+tok)
+	return teams.Impl(o).Receive.Receive(ctxFor(""), botConn(token), adapter.Callback{Method: http.MethodPost, Header: h, Body: raw, ReceivedAt: time.Now()})
+}
+
+// The bot's parts (forge 26j-3d): the app package (its manifest a golden
+// file, the zip holding the icons), joining a standard channel but not a
+// private one or a chat, a keyed direct message as the bot's one on one
+// conversation, buttons as an Adaptive Card in a thread, a Submit press
+// verified and raised as actionChosen once, and a channel message
+// mentioning the bot raised with botMentioned and Graph's own event id.
+// A connection without a bot answers notSupported.
+func TestBot(t *testing.T) {
+	c := &clock{t: time.Now()}
+	sim, srv := graph(t, c)
+	bf := botFramework(t)
+	o := botOptions(srv, c, bf)
+	if _, err := caller(t, o, token)("bot.install", map[string]any{}); code(err) != connectors.CodeNotSupported {
+		t.Fatalf("bot.install without a bot: %v", err)
+	}
+	sess, err := teams.Impl(o).Open(ctxFor(""), botConn(token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(op string, args any) (json.RawMessage, error) {
+		raw, _ := json.Marshal(args)
+		return sess.Call(ctxFor(op), op, raw)
+	}
+	in, plan := contracttest.RunBot(t, call, contracttest.BotOptions{Public: teamssim.Random, Private: teamssim.Secret, Member: teamssim.Lee, Install: messaging.InstallPackage})
+	contracttest.Golden(t, "manifest.json", teams.Manifest(botsim.AppID, "https://axiom.example.com"))
+	zipped, _ := base64.StdEncoding.DecodeString(in.Data)
+	zr, err := zip.NewReader(bytes.NewReader(zipped), int64(len(zipped)))
+	if err != nil || len(zr.File) != 3 || zr.File[0].Name != "manifest.json" || zr.File[1].Name != "color.png" || zr.File[2].Name != "outline.png" {
+		t.Fatalf("the package: %v %v", zr, err)
+	}
+	if !bytes.Equal(zipped, teams.Package(botsim.AppID, "https://axiom.example.com")) {
+		t.Fatal("the package is not the same each time")
+	}
+	if _, err := call("channel.join", map[string]any{"channel": teamssim.GroupChat}); code(err) != connectors.CodeInvalid {
+		t.Fatalf("joining a chat: %v", err)
+	}
+	if plan.Author.ID != botsim.AppID || len(bf.Posts) != 2 || bf.Posts[0].Conversation != "a:1on1-"+teamssim.Lee || bf.Tokens() != 1 {
+		t.Fatalf("the bot's posts: %+v (%d tokens)", bf.Posts, bf.Tokens())
+	}
+	card := bf.Posts[1].Activity["attachments"].([]any)[0].(map[string]any)
+	if card["contentType"] != "application/vnd.microsoft.card.adaptive" || !strings.Contains(mustJSON(card), `"axiomKey":"plan-suite-1"`) || !strings.Contains(mustJSON(card), `"style":"positive"`) {
+		t.Fatalf("the card: %s", mustJSON(card))
+	}
+	// a card in a thread goes to the thread's reply chain
+	root := sim.Post(teamssim.Dana, teamssim.General, "@Axiom post the notes", "")
+	raw, err := call("message.post", map[string]any{"channel": teamssim.General, "thread": root, "key": "plan-2", "text": "The plan", "actions": []any{map[string]any{"id": "confirm", "label": "Confirm"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var threaded messaging.Message
+	_ = json.Unmarshal(raw, &threaded)
+	last := bf.Posts[len(bf.Posts)-1]
+	if last.Conversation != teamssim.General+";messageid="+root || threaded.Thread != root || threaded.ID != root+"_"+last.ID {
+		t.Fatalf("the threaded card: %+v in %s", threaded, last.Conversation)
+	}
+
+	// Dana presses Confirm on it
+	press := bf.Submit("1790000000500", teamssim.General, root, last.ID, teamssim.Dana, map[string]any{"axiomAction": "confirm"})
+	var ids []string
+	for i := 0; i < 2; i++ {
+		evs, err := activity(t, o, bf.Sign(botsim.Claims{}), press)
+		if err != nil || len(evs) != 1 || evs[0].Name != "actionChosen" {
+			t.Fatalf("the press: %v %v", evs, err)
+		}
+		var p map[string]any
+		_ = json.Unmarshal(evs[0].Payload, &p)
+		if p["action"] != "confirm" || p["user"] != teamssim.Dana || p["message"] != threaded.ID || p["thread"] != root || p["channel"] != teamssim.General {
+			t.Fatalf("the press: %s", evs[0].Payload)
+		}
+		ids = append(ids, evs[0].ID)
+	}
+	if ids[0] != ids[1] {
+		t.Fatalf("one press, two ids: %v", ids)
+	}
+	// a mention of the bot, and Graph's notification of the same message, are one event
+	msg := bf.Message(root, teamssim.General, "", teamssim.Dana, "Dana", "summarize", true)
+	evs, err := activity(t, o, bf.Sign(botsim.Claims{}), msg)
+	if err != nil || len(evs) != 1 || evs[0].Name != "messagePosted" {
+		t.Fatalf("the mention: %v %v", evs, err)
+	}
+	var p struct{ Message messaging.Message }
+	_ = json.Unmarshal(evs[0].Payload, &p)
+	if !p.Message.BotMentioned || p.Message.Text != "@Axiom summarize" || p.Message.Author.ID != teamssim.Dana || p.Message.ID != root {
+		t.Fatalf("the mention: %s", evs[0].Payload)
+	}
+	h := http.Header{}
+	h.Set("Content-Type", "application/json")
+	gbody := []byte(`{"value":[{"subscriptionId":"s1","changeType":"created","clientState":"hs","resource":"teams('` + teamssim.Team + `')/channels('` + teamssim.General + `')/messages('` + root + `')","resourceData":{"id":"` + root + `"}}]}`)
+	gevs, err := teams.Impl(o).Receive.Receive(ctxFor(""), botConn(token), adapter.Callback{Method: http.MethodPost, Header: h, Body: gbody, ReceivedAt: time.Now()})
+	if err != nil || len(gevs) != 1 || gevs[0].ID != evs[0].ID {
+		t.Fatalf("Graph's event for the same message: %v %v (the bot's %s)", gevs, err, evs[0].ID)
+	}
+}
+
+func mustJSON(v any) string {
+	raw, _ := json.Marshal(v)
+	return string(raw)
+}
+
+// Bot Framework's tokens (forge 26j-3d): a valid one passes; an expired
+// one, one for another bot, one signed with an unpublished key, one for
+// another service URL and none at all are refused as auth.
+func TestBotFrameworkJWT(t *testing.T) {
+	c := &clock{t: time.Now()}
+	_, srv := graph(t, c)
+	bf := botFramework(t)
+	o := botOptions(srv, c, bf)
+	msg := bf.Message("1790000000600", teamssim.General, "", teamssim.Dana, "Dana", "hello", false)
+	if evs, err := activity(t, o, bf.Sign(botsim.Claims{}), msg); err != nil || len(evs) != 1 {
+		t.Fatalf("a valid token: %v %v", evs, err)
+	}
+	for name, tok := range map[string]string{
+		"expired":           bf.Sign(botsim.Claims{Expires: time.Now().Add(-10 * time.Minute)}),
+		"wrong audience":    bf.Sign(botsim.Claims{Audience: "another-bot"}),
+		"unpublished key":   bf.Sign(botsim.Claims{Other: true}),
+		"other service URL": bf.Sign(botsim.Claims{ServiceURL: "https://elsewhere.example.com/"}),
+		"not a token":       "x.y.z",
+	} {
+		if _, err := activity(t, o, tok, msg); code(err) != connectors.CodeAuth {
+			t.Fatalf("%s: %v", name, err)
+		}
 	}
 }

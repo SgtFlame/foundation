@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -115,7 +116,9 @@ type Message struct {
 	Reactions  []Reaction `json:"reactions,omitempty"`
 	Files      []File     `json:"files,omitempty"`
 	Metadata   *Metadata  `json:"metadata,omitempty"`
-	channel    string
+	// Blocks are a message's Block Kit blocks, kept as sent (26j-3d).
+	Blocks  json.RawMessage `json:"blocks,omitempty"`
+	channel string
 }
 
 // Server is the workspace.
@@ -412,8 +415,44 @@ func (s *Server) method(method string, r *http.Request) (map[string]any, []map[s
 			}
 			m.Metadata = &md
 		}
+		if raw := f.Get("blocks"); raw != "" {
+			var blocks []map[string]any
+			if err := json.Unmarshal([]byte(raw), &blocks); err != nil || len(blocks) == 0 {
+				return errOf("invalid_blocks"), nil
+			}
+			m.Blocks = json.RawMessage(raw)
+		}
 		s.msgs[c.ID] = append(s.msgs[c.ID], m)
 		return okWith("channel", c.ID, "ts", m.TS, "message", s.view(m, true)), []map[string]any{s.posted(m)}
+	case "conversations.join":
+		c := s.channel(f.Get("channel"))
+		if c == nil {
+			return errOf("channel_not_found"), nil
+		}
+		if c.IsPrivate || c.IsIM || c.IsMPIM {
+			return errOf("method_not_supported_for_channel_type"), nil
+		}
+		if s.member(c, Bot) {
+			return okWith("channel", c, "warning", "already_in_channel"), nil
+		}
+		c.members = append(c.members, Bot)
+		return okWith("channel", c), []map[string]any{{"type": "member_joined_channel", "user": Bot, "channel": c.ID, "channel_type": "C"}}
+	case "conversations.open":
+		u := s.user(f.Get("users"))
+		if u == nil {
+			return errOf("user_not_found"), nil
+		}
+		if u.IsBot {
+			return errOf("cannot_dm_bot"), nil
+		}
+		for _, c := range s.channels {
+			if c.IsIM && c.User == u.ID {
+				return okWith("channel", map[string]any{"id": c.ID}), nil
+			}
+		}
+		c := &Channel{ID: "D0" + strings.TrimPrefix(u.ID, "U0"), IsIM: true, User: u.ID, members: []string{Bot, u.ID}}
+		s.channels = append(s.channels, c)
+		return okWith("channel", map[string]any{"id": c.ID}), nil
 	case "chat.update":
 		c := s.channel(f.Get("channel"))
 		if c == nil {
@@ -655,7 +694,8 @@ func (s *Server) Push(event map[string]any) {
 // Envelope is an Events API event_callback around one event.
 func Envelope(id string, event map[string]any, at time.Time) []byte {
 	raw, _ := json.Marshal(map[string]any{"token": "verification-token-unused", "team_id": Team, "api_app_id": "A0AXIOM", "type": "event_callback",
-		"event_id": id, "event_time": at.Unix(), "event": event})
+		"event_id": id, "event_time": at.Unix(), "event": event,
+		"authorizations": []map[string]any{{"team_id": Team, "user_id": Bot, "is_bot": true, "is_enterprise_install": false}}})
 	return raw
 }
 
@@ -669,6 +709,68 @@ func Deliver(hook, secret string, body []byte, at time.Time) error {
 		req.Header[k] = v
 	}
 	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		b, _ := io.ReadAll(res.Body)
+		return fmt.Errorf("the hook answered %d: %s", res.StatusCode, b)
+	}
+	return nil
+}
+
+// Interaction is the form-encoded block_actions request Slack sends to
+// the interactivity URL when user presses a button (26j-3d).
+func Interaction(user, channel string, m Message, actionID string, at time.Time) []byte {
+	var blockID string
+	var blocks []struct {
+		BlockID  string `json:"block_id"`
+		Elements []struct {
+			ActionID string `json:"action_id"`
+		} `json:"elements"`
+	}
+	_ = json.Unmarshal(m.Blocks, &blocks)
+	for _, b := range blocks {
+		for _, e := range b.Elements {
+			if e.ActionID == actionID {
+				blockID = b.BlockID
+			}
+		}
+	}
+	ts := fmt.Sprintf("%d.%06d", at.Unix(), at.Nanosecond()/1000)
+	payload, _ := json.Marshal(map[string]any{"type": "block_actions", "trigger_id": "13345224609.738474920.8088930838d88f008e0", "api_app_id": "A0AXIOM",
+		"team": map[string]any{"id": Team}, "user": map[string]any{"id": user, "username": strings.ToLower(user), "team_id": Team},
+		"container": map[string]any{"type": "message", "message_ts": m.TS, "channel_id": channel, "is_ephemeral": false},
+		"channel":   map[string]any{"id": channel}, "message": m,
+		"actions": []map[string]any{{"type": "button", "action_id": actionID, "block_id": blockID, "value": actionID, "action_ts": ts}}})
+	return []byte(url.Values{"payload": {string(payload)}}.Encode())
+}
+
+// Press presses one of the bot's buttons as user, sending the interaction
+// to the hook, signed; it gives what the hook answered.
+func (s *Server) Press(user, channel, ts, actionID string) error {
+	s.mu.Lock()
+	m := s.find(channel, ts)
+	hook, secret := s.o.Hook, s.o.SigningSecret
+	var v Message
+	if m != nil {
+		v = s.view(m, true)
+	}
+	s.mu.Unlock()
+	if m == nil {
+		return fmt.Errorf("there is no message %s in %s", ts, channel)
+	}
+	body := Interaction(user, channel, v, actionID, s.now())
+	req, err := http.NewRequest(http.MethodPost, hook, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	for k, vs := range verify.Sign(verify.Slack, secret, body, s.now()) {
+		req.Header[k] = vs
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return err

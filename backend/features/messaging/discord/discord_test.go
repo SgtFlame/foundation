@@ -290,3 +290,62 @@ func TestText(t *testing.T) {
 		t.Fatalf("a long key's nonce: %q", n)
 	}
 }
+
+// The bot's parts (forge 26j-3d): the invite link with the bot's
+// permissions (a golden file), joining a channel its role may view but
+// not #staff, a keyed direct message to Lee, buttons as an action row
+// read back, a press over the Gateway acknowledged and raised as
+// actionChosen with the interaction's id, and a mention of the bot
+// flagged in the list and on its event.
+func TestBot(t *testing.T) {
+	sim, srv := guild(t, discordsim.Options{Heartbeat: 100 * time.Millisecond})
+	x := session(t, srv, discord.Options{Gateway: strings.Replace(srv.URL, "http", "ws", 1) + "/gateway"}, token)
+	call := caller(x)
+	in, plan := contracttest.RunBot(t, call, contracttest.BotOptions{Public: discordsim.Random, Private: discordsim.Staff, Member: discordsim.Lee, Install: messaging.InstallLink})
+	contracttest.Golden(t, "invite.txt", []byte(in.URL+"\n"))
+	if !strings.Contains(in.URL, "client_id="+discordsim.Bot) || !strings.Contains(in.URL, "guild_id="+discordsim.Guild) {
+		t.Fatalf("the invite: %s", in.URL)
+	}
+	if _, err := call("dm.send", map[string]any{"member": "1199999999999999999", "key": "dm-x", "text": "hi"}); code(err) != connectors.CodeNotFound {
+		t.Fatalf("a direct message to nobody: %v", err)
+	}
+
+	w := watch(x, nil)
+	until(t, "the connection", func() bool { return sim.Open() == 1 })
+	time.Sleep(100 * time.Millisecond) // READY
+	iid := sim.Press(discordsim.Dana, discordsim.Random, plan.ID, "confirm")
+	sim.Post(discordsim.Dana, discordsim.General, "<@"+discordsim.Bot+"> summarize", "")
+	until(t, "the press and the mention", func() bool { return len(w.names()) >= 2 })
+	w.stop()
+	var press, mention map[string]any
+	w.mu.Lock()
+	for _, e := range w.events {
+		var p map[string]any
+		_ = json.Unmarshal(e.Payload, &p)
+		switch {
+		case e.Name == "actionChosen":
+			press = p
+		case e.Name == "messagePosted" && strings.Contains(string(e.Payload), "summarize"):
+			mention = p
+		}
+	}
+	w.mu.Unlock()
+	if press == nil || press["id"] != "i-"+iid || press["action"] != "confirm" || press["user"] != discordsim.Dana || press["message"] != plan.ID || press["channel"] != discordsim.Random {
+		t.Fatalf("the press: %v", press)
+	}
+	if sim.Acks[iid] != 1 {
+		t.Fatalf("the press was answered %d times", sim.Acks[iid])
+	}
+	if mention == nil || mention["message"].(map[string]any)["botMentioned"] != true {
+		t.Fatalf("the mention's event: %v", mention)
+	}
+	raw, err := call("messages.list", map[string]any{"channel": discordsim.General})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var l struct{ Messages []messaging.Message }
+	_ = json.Unmarshal(raw, &l)
+	if len(l.Messages) != 1 || !l.Messages[0].BotMentioned {
+		t.Fatalf("botMentioned in the list: %+v", l.Messages)
+	}
+}

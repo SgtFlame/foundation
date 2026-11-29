@@ -16,6 +16,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
 	"github.com/SgtFlame/foundation/backend/features/connectors/hooks/verify"
 	"github.com/SgtFlame/foundation/backend/features/messaging"
+	"github.com/SgtFlame/foundation/backend/features/messaging/teams/botframework"
 )
 
 // Push (forge 26i): Graph's change notifications. When a trigger listens
@@ -295,7 +296,10 @@ func parseTime(s string, def time.Time) time.Time {
 	return def
 }
 
-type receiver struct{ o Options }
+type receiver struct {
+	o  Options
+	bf *botframework.Verifier
+}
 
 // Challenge answers Graph's check of a new subscription's URL (and its
 // lifecycle URL): the validationToken it sent, as plain text.
@@ -357,6 +361,9 @@ func (r receiver) Receive(ctx adapter.Context, conn adapter.Connection, cb adapt
 	st, err := readSettings(conn)
 	if err != nil {
 		return nil, err
+	}
+	if strings.HasPrefix(cb.Header.Get("Authorization"), "Bearer ") { // a Bot Framework activity (26j-3d)
+		return r.activity(ctx, st, cb)
 	}
 	if err := verify.Verify(verify.GraphClientState, st.HookSecret, cb.Header, cb.Body, cb.ReceivedAt); err != nil {
 		return nil, connectors.Errorf(connectors.CodeAuth, "the notification's clientState: %v", err)

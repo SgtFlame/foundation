@@ -34,6 +34,14 @@
 //     and membership events as channelChanged. Slack's url_verification is
 //     answered by the Challenger. Slack has no API to register a hook:
 //     the hook URL is pasted into the Slack app's Event Subscriptions.
+//   - The bot (bot.go, forge 26j-3d): bot.install is a link making the
+//     Axiom Slack app from its manifest (the hook as its event and
+//     interactivity URL); channel.join is conversations.join (public
+//     channels only); dm.send is conversations.open and a keyed post;
+//     posts with actions carry a Block Kit actions block, read back as
+//     actions; a button press (the interactivity request, signed like an
+//     event) is actionChosen; a message mentioning the bot (the event's
+//     authorization, or auth.test in a list) has botMentioned.
 package slack
 
 import (
@@ -77,7 +85,10 @@ const SettingsSchema = `{"type":"object","properties":{
 
 // Scopes are the bot token scopes the sign-in asks for.
 var Scopes = []string{"channels:read", "channels:history", "groups:read", "groups:history", "im:read", "im:history",
-	"chat:write", "reactions:read", "reactions:write", "files:read", "files:write", "users:read", "users:read.email", "team:read"}
+	"chat:write", "reactions:read", "reactions:write", "files:read", "files:write", "users:read", "users:read.email", "team:read",
+	// the bot's (forge 26j-3d): mentions, joining public channels, direct
+	// messages, and agents signing their posts with their own names
+	"app_mentions:read", "channels:join", "im:write", "chat:write.customize"}
 
 // Type is chat.slack.
 func Type() connectors.Type {
@@ -85,7 +96,7 @@ func Type() connectors.Type {
 		ID: TypeID, Contracts: []string{messaging.ContractRef}, Source: connectors.SourceBuiltin, Settings: json.RawMessage(SettingsSchema),
 		Receives: Scheme,
 		OAuth:    &connectors.OAuth{Provider: oauthproviders.Slack, Scopes: Scopes},
-		Meta:     connectors.Meta{Title: "Slack", Description: "A Slack workspace as the Axiom Slack app, signed in with Slack: implements chat.messaging@1 with the channels and members the app sees, messages of a channel or thread and the changes since a cursor, keyed posts (a retry posts once), edits and deletes of the app's own messages, reactions and file uploads. Slack pushes every message, edit, delete, reaction and channel change to the connection's hook once its URL is pasted into the Slack app's Event Subscriptions with the signing secret set here, so a Nexus channel bridged to a Slack channel follows it within seconds.", Tags: []string{"chat", "messaging", "slack", "bridge"}},
+		Meta:     connectors.Meta{Title: "Slack", Description: "A Slack workspace as the Axiom Slack app, signed in with Slack: implements chat.messaging@1 with the channels and members the app sees, messages of a channel or thread and the changes since a cursor, keyed posts (a retry posts once), edits and deletes of the app's own messages, reactions and file uploads. Slack pushes every message, edit, delete, reaction and channel change to the connection's hook once its URL is pasted into the Slack app's Event Subscriptions with the signing secret set here, so a Nexus channel bridged to a Slack channel follows it within seconds. As a bot it gives the app's manifest to install from, joins public channels, sends direct messages, posts Block Kit buttons and raises each press, and flags messages that mention it.", Tags: []string{"chat", "messaging", "slack", "bridge"}},
 	}
 }
 
@@ -94,6 +105,9 @@ type Settings struct {
 	AccessToken   string `json:"accessToken"`
 	ExpiresAt     string `json:"expiresAt"`
 	SigningSecret string `json:"signingSecret"`
+	// HookURL is the connection's hook, for the app manifest (forge
+	// 26j-3d); empty until a trigger listens to the connection.
+	HookURL string `json:"hookUrl"`
 }
 
 // Options are for tests: HTTP the client, Base the Web API's address
@@ -152,7 +166,7 @@ func Open(conn adapter.Connection, o Options) (*Session, error) {
 	if o.HTTP != nil {
 		hc = o.HTTP
 	}
-	return &Session{o: o, base: o.base(), token: st.AccessToken, hc: hc}, nil
+	return &Session{o: o, base: o.base(), token: st.AccessToken, hook: st.HookURL, hc: hc}, nil
 }
 
 // Session is one connection's workspace.
@@ -160,6 +174,7 @@ type Session struct {
 	o     Options
 	base  string
 	token string
+	hook  string
 	hc    *http.Client
 
 	mu    sync.Mutex
@@ -301,6 +316,19 @@ func (x *Session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 		var a struct{ Channel, Name, ContentType, Data string }
 		if err = decode(args, &a); err == nil {
 			out, err = x.upload(ctx, a.Name, a.ContentType, a.Data)
+		}
+	case "bot.install":
+		out, err = x.install()
+	case "channel.join":
+		var a struct{ Channel string }
+		if err = decode(args, &a); err == nil {
+			err = x.join(ctx, a.Channel)
+			out = map[string]bool{"ok": true}
+		}
+	case "dm.send":
+		var a struct{ Member, Key, Text string }
+		if err = decode(args, &a); err == nil {
+			out, err = x.dm(ctx, a.Member, a.Key, a.Text)
 		}
 	default:
 		return nil, connectors.Errorf(connectors.CodeNotSupported, "%s is not a chat.messaging operation", op)
@@ -538,6 +566,7 @@ type sMessage struct {
 	BotProfile *struct {
 		Name string `json:"name"`
 	} `json:"bot_profile"`
+	Blocks []sBlock `json:"blocks"`
 }
 
 // tombstone is a deleted thread start Slack keeps for its replies.
@@ -590,6 +619,7 @@ func convert(m sMessage, channel string, dir map[string]sUser) messaging.Message
 	for _, r := range m.Reactions {
 		out.Reactions = append(out.Reactions, messaging.Reaction{Emoji: r.Name, Count: r.Count, Users: r.Users})
 	}
+	out.Actions = actionsOf(m.Blocks)
 	return out
 }
 
@@ -689,10 +719,11 @@ func (x *Session) list(ctx adapter.Context, a listArgs) (any, error) {
 		return nil, err
 	}
 	now := x.o.now()
+	self, _ := x.whoami(ctx)
 	conv := func(ms []sMessage) []messaging.Message {
 		out := make([]messaging.Message, 0, len(ms))
 		for _, m := range ms {
-			out = append(out, convert(m, a.Channel, dir))
+			out = append(out, mentioning(convert(m, a.Channel, dir), self))
 		}
 		return out
 	}
@@ -734,6 +765,8 @@ type postArgs struct {
 	Text    string   `json:"text"`
 	Thread  string   `json:"thread"`
 	Files   []string `json:"files"`
+	// Actions are buttons, posted as a Block Kit actions block (26j-3d).
+	Actions []messaging.Action `json:"actions"`
 }
 
 // lookup finds a message of ours in the channel's or thread's latest
@@ -833,6 +866,13 @@ func (x *Session) post(ctx adapter.Context, a postArgs) (any, error) {
 		return convert(m, a.Channel, dir), nil
 	}
 	form := url.Values{"channel": {a.Channel}, "text": {text}, "metadata": {metadata(a.Key)}, "unfurl_links": {"false"}}
+	if len(a.Actions) > 0 {
+		blocks, err := blocksFor(text, a.Actions)
+		if err != nil {
+			return nil, err
+		}
+		form.Set("blocks", blocks)
+	}
 	if a.Thread != "" {
 		form.Set("thread_ts", a.Thread)
 	}
@@ -856,7 +896,11 @@ func (x *Session) post(ctx adapter.Context, a postArgs) (any, error) {
 			EventPayload map[string]any `json:"event_payload"`
 		}{MetadataType, map[string]any{"key": a.Key}}
 	}
-	return convert(m, a.Channel, dir), nil
+	out := convert(m, a.Channel, dir)
+	if len(out.Actions) == 0 && len(a.Actions) > 0 {
+		out.Actions = a.Actions
+	}
+	return out, nil
 }
 
 func (x *Session) edit(ctx adapter.Context, channel, id, text string) (any, error) {

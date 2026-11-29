@@ -21,6 +21,11 @@ type envelope struct {
 	EventID   string          `json:"event_id"`
 	EventTime int64           `json:"event_time"`
 	Event     json.RawMessage `json:"event"`
+	// Authorizations name the installation the event is for: its user is
+	// the bot, whose mentions set botMentioned (forge 26j-3d).
+	Authorizations []struct {
+		UserID string `json:"user_id"`
+	} `json:"authorizations"`
 }
 
 // Challenge answers Slack's check of the Request URL (url_verification)
@@ -72,6 +77,9 @@ func (r receiver) Receive(ctx adapter.Context, conn adapter.Connection, cb adapt
 	if err := verify.Verify(verify.Slack, st.SigningSecret, cb.Header, cb.Body, cb.ReceivedAt); err != nil {
 		return nil, connectors.Errorf(connectors.CodeInvalid, "the event's signature: %v", err)
 	}
+	if strings.HasPrefix(string(cb.Body), "payload=") { // an interaction: a button pressed (26j-3d)
+		return pressed(string(cb.Body), cb.ReceivedAt)
+	}
 	var env envelope
 	if err := json.Unmarshal(cb.Body, &env); err != nil {
 		return nil, connectors.Errorf(connectors.CodeInvalid, "the event is not readable: %v", err)
@@ -90,6 +98,10 @@ func (r receiver) Receive(ctx adapter.Context, conn adapter.Connection, cb adapt
 		at = time.Unix(env.EventTime, 0)
 	}
 	ch := e.channel()
+	self := ""
+	if len(env.Authorizations) > 0 {
+		self = env.Authorizations[0].UserID
+	}
 	mk := func(name string, payload map[string]any) []adapter.Event {
 		payload["id"] = env.EventID
 		payload["channel"] = ch
@@ -114,7 +126,7 @@ func (r receiver) Receive(ctx adapter.Context, conn adapter.Connection, cb adapt
 	case "message":
 		switch e.Subtype {
 		case "", "thread_broadcast", "file_share", "bot_message", "me_message":
-			return mk("messagePosted", map[string]any{"message": convert(raw, ch, names(raw))}), nil
+			return mk("messagePosted", map[string]any{"message": mentioning(convert(raw, ch, names(raw)), self)}), nil
 		case "message_changed":
 			if e.Message == nil {
 				return nil, nil
@@ -125,7 +137,7 @@ func (r receiver) Receive(ctx adapter.Context, conn adapter.Connection, cb adapt
 			if e.Previous != nil && e.Previous.Text == e.Message.Text && e.Message.Edited == nil {
 				return nil, nil // an unfurl or a reply count, not an edit
 			}
-			return mk("messageEdited", map[string]any{"message": convert(*e.Message, ch, names(*e.Message))}), nil
+			return mk("messageEdited", map[string]any{"message": mentioning(convert(*e.Message, ch, names(*e.Message)), self)}), nil
 		case "message_deleted":
 			id := e.DeletedTS
 			if id == "" && e.Previous != nil {

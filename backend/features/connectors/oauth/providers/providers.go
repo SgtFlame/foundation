@@ -114,6 +114,11 @@ func SlackProvider() connectors.OAuthProvider {
 			"users:read":       "Reads the workspace's members",
 			"users:read.email": "Reads members' email addresses",
 			"team:read":        "Reads the workspace's name and domain",
+			// the bot's (forge 26j-3d)
+			"app_mentions:read":    "Hears messages that mention the app",
+			"channels:join":        "Joins public channels",
+			"im:write":             "Starts direct messages with members",
+			"chat:write.customize": "Posts under an agent's own name and picture",
 		},
 		AccountField: "{team.id}/{authed_user.id}",
 		Register:     "https://api.slack.com/apps",

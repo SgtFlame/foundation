@@ -353,6 +353,8 @@ func (x *Session) event(ctx adapter.Context, t string, d json.RawMessage, cur Cu
 		add := t == "MESSAGE_REACTION_ADD"
 		// a reaction can come and go again: its id is the session's place
 		return mk("reactionChanged", "r-"+cur.Session+"-"+itoa(cur.Seq), ch, map[string]any{"message": r.MessageID, "emoji": name, "user": r.UserID, "added": add})
+	case "INTERACTION_CREATE":
+		return x.interaction(ctx, d, channel)
 	case "CHANNEL_CREATE", "CHANNEL_UPDATE", "CHANNEL_DELETE":
 		var c dChannel
 		_ = json.Unmarshal(d, &c)

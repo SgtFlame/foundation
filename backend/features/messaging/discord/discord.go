@@ -29,6 +29,14 @@
 //     reaction and message content intents, heartbeats, and Resume with
 //     the session and sequence kept as the cursor, so a dropped
 //     connection loses nothing and a lost session identifies again.
+//   - The bot (bot.go, forge 26j-3d): bot.install is the invite link with
+//     the least permissions the bot needs; channel.join checks its role
+//     may view the channel (bots join nothing); dm.send opens the direct
+//     message channel and posts by nonce; posts with actions carry an
+//     action row of buttons, read back as actions; a press arrives over
+//     the Gateway as INTERACTION_CREATE, acknowledged and raised as
+//     actionChosen; a message whose mentions hold the bot has
+//     botMentioned.
 package discord
 
 import (
@@ -70,7 +78,7 @@ const SettingsSchema = `{"type":"object","properties":{
 func Type() connectors.Type {
 	return connectors.Type{
 		ID: TypeID, Contracts: []string{messaging.ContractRef}, Source: connectors.SourceBuiltin, Settings: json.RawMessage(SettingsSchema),
-		Meta: connectors.Meta{Title: "Discord", Description: "A Discord server as the Axiom bot, with its bot token: implements chat.messaging@1 with the server's text channels and members, messages of a channel or thread and the changes since a cursor, keyed posts, edits and deletes of the bot's own messages, reactions and file uploads. Events come over Discord's Gateway, held by one process at a time and resumed after a drop without losing any, so a Nexus channel bridged to a Discord channel follows it within seconds.", Tags: []string{"chat", "messaging", "discord", "bridge"}},
+		Meta: connectors.Meta{Title: "Discord", Description: "A Discord server as the Axiom bot, with its bot token: implements chat.messaging@1 with the server's text channels and members, messages of a channel or thread and the changes since a cursor, keyed posts, edits and deletes of the bot's own messages, reactions and file uploads. Events come over Discord's Gateway, held by one process at a time and resumed after a drop without losing any, so a Nexus channel bridged to a Discord channel follows it within seconds. As a bot it gives its invite link, checks which channels it may see, sends direct messages, posts buttons and raises each press, and flags messages that mention it.", Tags: []string{"chat", "messaging", "discord", "bridge"}},
 	}
 }
 
@@ -355,6 +363,19 @@ func (x *Session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 		if err = decode(args, &a); err == nil {
 			out, err = x.upload(ctx, a.Channel, a.Name, a.ContentType, a.Data)
 		}
+	case "bot.install":
+		out, err = x.install(ctx)
+	case "channel.join":
+		var a struct{ Channel string }
+		if err = decode(args, &a); err == nil {
+			err = x.join(ctx, a.Channel)
+			out = map[string]bool{"ok": true}
+		}
+	case "dm.send":
+		var a struct{ Member, Key, Text string }
+		if err = decode(args, &a); err == nil {
+			out, err = x.dm(ctx, a.Member, a.Key, a.Text)
+		}
 	default:
 		return nil, connectors.Errorf(connectors.CodeNotSupported, "%s is not a chat.messaging operation", op)
 	}
@@ -411,6 +432,7 @@ type dChannel struct {
 	Name     string `json:"name"`
 	Topic    string `json:"topic"`
 	ParentID string `json:"parent_id"`
+	GuildID  string `json:"guild_id"`
 	Perms    []struct {
 		ID   string `json:"id"`
 		Type int    `json:"type"`
@@ -523,6 +545,10 @@ type dMessage struct {
 		} `json:"emoji"`
 	} `json:"reactions"`
 	Thread *dChannel `json:"thread"`
+	// Mentions are the users it mentions, and Components its buttons
+	// (forge 26j-3d).
+	Mentions   []dUser      `json:"mentions"`
+	Components []dComponent `json:"components"`
 }
 
 // parentOf is the channel a thread belongs to ("" for a channel), from
@@ -599,6 +625,15 @@ func (x *Session) convertIn(m dMessage, ch, thread string) messaging.Message {
 	}
 	x.mu.Unlock()
 	out.Mentions = Mentions(m.Content)
+	x.mu.Lock()
+	self := x.self
+	x.mu.Unlock()
+	for _, u := range m.Mentions {
+		if self != "" && u.ID == self {
+			out.BotMentioned = true
+		}
+	}
+	out.Actions = actionsOf(m.Components)
 	for _, a := range m.Attachments {
 		out.Files = append(out.Files, messaging.File{ID: a.ID, Name: a.Filename, Size: a.Size, ContentType: a.ContentType, URL: a.URL})
 	}
@@ -682,6 +717,7 @@ func (x *Session) list(ctx adapter.Context, a listArgs) (any, error) {
 	if _, _, err := x.directory(ctx); err != nil {
 		return nil, err
 	}
+	_, _ = x.whoami(ctx) // for botMentioned
 	src, thread := a.Channel, ""
 	if a.Thread != "" {
 		src, thread = a.Thread, a.Thread
@@ -749,6 +785,8 @@ type postArgs struct {
 	Text    string   `json:"text"`
 	Thread  string   `json:"thread"`
 	Files   []string `json:"files"`
+	// Actions are buttons, posted as an action row (26j-3d).
+	Actions []messaging.Action `json:"actions"`
 }
 
 // Nonce is the nonce a key is sent as: the key itself up to Discord's 25
@@ -805,12 +843,22 @@ func (x *Session) post(ctx adapter.Context, a postArgs) (any, error) {
 		}
 		body["attachments"] = atts
 	}
+	if len(a.Actions) > 0 {
+		row, err := componentsFor(a.Actions)
+		if err != nil {
+			return nil, err
+		}
+		body["components"] = row
+	}
 	var m dMessage
 	if err := x.do(ctx, http.MethodPost, "/channels/"+target+"/messages", body, &m); err != nil {
 		return nil, err
 	}
 	out := x.convertIn(m, a.Channel, a.Thread)
 	out.Key = a.Key
+	if len(out.Actions) == 0 && len(a.Actions) > 0 {
+		out.Actions = a.Actions
+	}
 	// Files keep the ids file.upload gave them, in the order posted
 	for i := range out.Files {
 		if i < len(a.Files) {
