@@ -28,6 +28,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
 	connectorsnodes "github.com/SgtFlame/foundation/backend/features/connectors/nodes"
+	oauthproviders "github.com/SgtFlame/foundation/backend/features/connectors/oauth/providers"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/identity"
@@ -128,6 +129,7 @@ func newStack(t *testing.T) *stack {
 	connections.ContributeTrigger(reg, func() connections.Deps { return connDeps })
 	messaging.Contribute(reg)
 	msgtest.Contribute(reg)
+	oauthproviders.Contribute(reg) // Slack's sign-in, for chat.slack (forge 26g)
 	connectors.ContributeAccess(reg)
 	connections.ContributeAccess(reg)
 	notifications.ContributeAccess(reg)
