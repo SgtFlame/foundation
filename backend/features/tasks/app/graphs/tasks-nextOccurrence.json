@@ -1,0 +1,472 @@
+{
+  "id": "tasks-nextOccurrence",
+  "name": "Make a repeating task's next occurrence",
+  "description": "The job making the next occurrence of a repeating task (part 30k), as the app, one at a time per series: the next date after the completed task's due date from its recurrence rule (RFC 5545, expanded from that date by Expand recurrence, so a monthly rule on the 31st skips months without one), as a new task in the project's first to-do status with the same title, description, assignees, priority, labels, parent and rule (a COUNT one fewer; none left, none made), a start date kept as far before the due date as before, and the series' first task as its series. The new task's id names the series and date, so a retried or repeated job refuses the second and makes one.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:tasks",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "task",
+            "name": "task",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tid",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "expr": "(task ?? \"\") == \"\" ? \"none\" : task",
+        "type": "string"
+      }
+    },
+    {
+      "id": "tk",
+      "type": "records.get",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let t = tk ?? {};\nlet rule = string(t.recurrence ?? \"\");\nlet due = string(t.due ?? \"\");\nlet start = string(t.start ?? \"\");\nlet series = string(t.series ?? \"\") != \"\" ? string(t.series) : string(tid);\nlet parts = split(rule, \";\");\nlet counted = filter(parts, hasPrefix(#, \"COUNT=\"));\nlet left = len(counted) == 0 ? -1 : int(counted[0][6:]) - 1;\nlet next = left == 0 ? \"\" : join(map(parts, hasPrefix(#, \"COUNT=\") ? \"COUNT=\" + string(left) : #), \";\");\nlet base = due != \"\" ? due : (start != \"\" ? start : \"\");\nlet day = base == \"\" ? nil : date(base + \"T00:00:00Z\");\nlet desc = tk?.description;\nlet text = desc == nil ? \"\" : join(map(desc.content ?? [], join(map(#.content ?? [], string(#.text ?? \"\")), \"\")), \"\\n\\n\");\n{ok: tk != nil && rule != \"\" && day != nil && left != 0 && string(t.state ?? \"active\") == \"active\",\n rule: next, ruleFull: rule, series: series, base: base,\n start: {date: base},\n window: day == nil ? nil : {from: day.Format(\"2006-01-02T15:04:05Z\"), to: day.AddDate(3, 0, 0).Format(\"2006-01-02T15:04:05Z\")},\n hasStart: start != \"\", shift: day == nil || start == \"\" ? 0 : int(day.Sub(date(start + \"T00:00:00Z\")).Hours() / 24),\n text: text}"
+      }
+    },
+    {
+      "id": "expand",
+      "type": "time.expand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {}
+    },
+    {
+      "id": "pick",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let day = date(plan.base + \"T00:00:00Z\");\nlet after = filter(occ ?? [], string(#.date ?? \"\") > plan.base);\nlet nd = first(after)?.date;\nlet sd = !plan.hasStart || nd == nil ? \"\" : date(string(nd) + \"T00:00:00Z\").AddDate(0, 0, -plan.shift).Format(\"2006-01-02\");\n{date: nd == nil ? \"\" : string(nd), start: sd, id: nd == nil ? \"\" : \"rc\" + plan.series + \"x\" + replace(string(nd), \"-\", \"\")}"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let t = tk ?? {};\nlet given = {description: plan.text, assignees: map(t.assignees ?? [], string(#)), due: pick.date, start: pick.start, priority: t.priority, labels: map(t.labels ?? [], string(#)), parent: t.parent == nil ? nil : string(t.parent), recurrence: plan.rule, series: plan.series};\nfromPairs(concat([[\"project\", string(t.project ?? \"\")], [\"title\", string(t.title ?? \"\")]], filter(toPairs(given), #[1] != nil && #[1] != \"\" && #[1] != [])))"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.ok && pick.date != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {}
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "command": "tasks.task.create"
+      },
+      "title": "Make the next task"
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "startN",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.start"
+      }
+    },
+    {
+      "id": "ruleN",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.ruleFull"
+      }
+    },
+    {
+      "id": "windowN",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.window"
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      },
+      "title": "Already made"
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "pick.id"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "task"
+      },
+      "to": {
+        "node": "tid",
+        "pin": "task"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tk",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "tk",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tk"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "startN",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ruleN",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "windowN",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "startN",
+        "pin": "value"
+      },
+      "to": {
+        "node": "expand",
+        "pin": "start"
+      }
+    },
+    {
+      "from": {
+        "node": "ruleN",
+        "pin": "value"
+      },
+      "to": {
+        "node": "expand",
+        "pin": "rrule"
+      }
+    },
+    {
+      "from": {
+        "node": "windowN",
+        "pin": "value"
+      },
+      "to": {
+        "node": "expand",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "expand",
+        "pin": "occurrences"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "occ"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "tk",
+        "pin": "record"
+      },
+      "to": {
+        "node": "args",
+        "pin": "tk"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    }
+  ]
+}

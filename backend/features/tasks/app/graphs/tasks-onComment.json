@@ -1,0 +1,281 @@
+{
+  "id": "tasks-onComment",
+  "name": "A comment was made",
+  "description": "Notifies, as the app, the people a task comment mentions (once per comment and person, key tasks:<comment>:mention, never its author). The notification links to the task.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:tasks",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskComment",
+        "events": [
+          "created",
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = record ?? {};\nlet author = string(r.author ?? \"\");\nlet body = string(r.body ?? \"\");\n{mentions: filter(uniq(map(r.mentions ?? [], string(#))), # != author && # != \"\"),\n body: len(body) > 140 ? body[:140] + \"…\" : body,\n link: \"workbench:taskItem/\" + string(r.task ?? \"\"),\n mentionKey: \"tasks:\" + id + \":mention\"}"
+      }
+    },
+    {
+      "id": "anyMention",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(plan.mentions) > 0"
+      }
+    },
+    {
+      "id": "ifMention",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "mentioned",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.mentions"
+      }
+    },
+    {
+      "id": "mentionTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"You were mentioned in a comment\""
+      }
+    },
+    {
+      "id": "body",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.body"
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.link"
+      }
+    },
+    {
+      "id": "mentionKey",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.mentionKey"
+      }
+    },
+    {
+      "id": "notifyMention",
+      "type": "notify.send",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "kind": "mention",
+        "app": "tasks"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "anyMention",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mentioned",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "body",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mentionKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifMention",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "anyMention",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifMention",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMention",
+        "pin": "true"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mentioned",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "mentionTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "mentionKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyMention",
+        "pin": "key"
+      }
+    }
+  ]
+}

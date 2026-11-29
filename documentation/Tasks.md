@@ -167,3 +167,21 @@ The Jira adapter, `tasks.jira` (`features/tasks/tracker/jira`): `tasks.tracker@1
 - **Tests:** `go test ./features/tasks/tracker/jira` passes the suite against `testdata/contract.json`, a cassette written through `jirasim` (written from Jira's REST reference; `JIRA_CASSETTE=write` regenerates it identically), plus `Watch`, errors and fields, and key lookup from a second session. `go test ./features/tasks -run TestJiraSync` is the 30h sync.
 - **Deferred until Dec 15:** recording from a real site (`TRACKER_RECORD=1` with `JIRA_SITE`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT`).
 - **Not built yet:** OAuth (26a), webhooks (26b), sprints and boards of Jira Software, issue types per list, mapping users by email.
+
+## Built in forge 30k (repeating tasks)
+
+A task repeats from an RFC 5545 rule. Calendar view (the tasks shown by due date) is Forge's (`TaskboardApp.md`).
+- **Fields:** `taskItem` has `recurrence` (the RRULE, set by `tasks.task.create` and `tasks.task.update`) and `series` (the first task of the series, set only by the app when it makes the next one).
+- **Completing makes the next:** the trigger `tasks-onCompleted` enqueues the job `tasks-nextOccurrence` when a task with a rule gets a completion time it did not have, one at a time per series. The job expands the rule from the completed task's due date (or start date) with *Expand recurrence* over three years, takes the first date after it and makes the next task with `tasks.task.create` as the app: the same title, description (as plain text), assignees, priority, labels and parent, in the project's first to-do status, with a start date kept as far before its due date as before.
+- **Once:** the new task's id is `rc<series>x<yyyymmdd>`, so a second job for the same completion, or completing the task again, is refused as "already a task" and makes nothing.
+- **Rules:** the rule is expanded from each completed task's date, so a monthly rule on the 31st goes from January to March. `COUNT` is one fewer on each next task and ends the series at 0; `UNTIL` ends it when no later date remains.
+- **Tests:** `go test ./features/tasks -run TestRecurrence`: a weekly task makes next week's once (also when completed twice), the 31st skips February, a count of two makes one more.
+- **Not built yet:** moving a series' later tasks when one is changed ("this and following"), exceptions and extra dates, a time of day or time zone (a task's dates are days).
+
+## Built in forge 30l (notifications)
+
+People are told through the notification centre (26e) by two triggers of the `tasks` app, which send as the app with *Notify* and a key, so a retried or edited record notifies once:
+- `tasks-onComment` (a `taskComment` made): each person in `mentions` but its author, key `tasks:<comment>:mention`, linking `workbench:taskItem/<task>`.
+- `tasks-onAssigned` (a `taskItem` made or changed): each person newly in `assignees` except whoever made the change, key `tasks:<task>:assigned`; for a task an agent proposed (`state` proposed), the title says a proposed task is waiting and the body names the proposer, key `tasks:<task>:proposal`.
+- **Tests:** `go test ./features/tasks -run TestNotify`: a mention and an assignment notify once; a later edit of the comment and of the task notifies nobody again; the maker is never told of their own change.
+- **Not built yet:** each person's choice of which of these they want (a trigger runs as the app and cannot read another person's user-scope setting), the due-today reminder (needs a schedule), and notifying an agent's assignment by the agent's name beyond the proposal body.

@@ -29,7 +29,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/config"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	calendarnodes "github.com/SgtFlame/foundation/backend/features/calendar/nodes"
 	"github.com/SgtFlame/foundation/backend/features/jobs"
+	"github.com/SgtFlame/foundation/backend/features/notifications"
 	jobsnodes "github.com/SgtFlame/foundation/backend/features/jobs/nodes"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
@@ -92,6 +94,7 @@ func setup(t *testing.T) *fixture {
 	reg := extensions.NewRegistry()
 	reg.Declare(livenodes.TriggerEvents, tools.Tools, tools.Sources, connectors.Contracts, connectors.Types)
 	cognitionnodes.Contribute(reg)
+	calendarnodes.Contribute(reg)
 	uinodes.Contribute(reg)
 	if err := uicomponents.Contribute(reg); err != nil {
 		t.Fatal(err)
@@ -114,6 +117,7 @@ func setup(t *testing.T) *fixture {
 	entities.Contribute(reg, func() entities.Deps { return entityDeps })
 	data.Contribute(reg, func() data.Deps { return dataDeps })
 	recordsnodes.Contribute(reg, func() data.Deps { return dataDeps })
+	notifications.Contribute(reg, func() notifications.Deps { return dataDeps })
 	prefabs.Contribute(reg, func() prefabs.Deps { return prefabDeps })
 	manifests.Contribute(reg, func() manifests.Deps { return appDeps })
 	installs.Contribute(reg, func() installs.Deps { return installDep })
@@ -189,6 +193,7 @@ func setup(t *testing.T) *fixture {
 	ui.ContributeAccess(reg)
 	ui.ContributePrefabAccess(reg)
 	jobs.ContributeAccess(reg)
+	notifications.ContributeAccess(reg)
 	connectors.ContributeAccess(reg)
 	connections.ContributeAccess(reg)
 	pol := authz.NewPolicy(appDB, reg)
