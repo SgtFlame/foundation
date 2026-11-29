@@ -43,7 +43,8 @@ const (
 	EntityMember   = "nexusMember"
 	EntityMessage  = "nexusMessage"
 	EntityReaction = "nexusReaction"
-	EntityAgent    = "nexusAgent" // forge 28m: agents as channel members
+	EntityAgent    = "nexusAgent"    // forge 28m: agents as channel members
+	EntityApproval = "nexusApproval" // forge 26j-2: a member's answer to a proposed reply
 )
 
 //go:embed app

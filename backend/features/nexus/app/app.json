@@ -9,7 +9,8 @@
     "nexusMessage",
     "nexusReaction",
     "nexusAgent",
-    "nexusVote"
+    "nexusVote",
+    "nexusApproval"
   ],
   "commands": [
     {
@@ -102,6 +103,13 @@
       "action": "entity:nexusMessage.read",
       "title": "Vote for a proposed time",
       "description": "Votes for one of the slots the target message's card proposes (args.slot, the slot's start), replacing the caller's earlier vote (forge 28m). Only someone the card asks votes, and not once a slot is chosen. The app then settles the slot when everyone asked agrees, or when the person who asked picks one."
+    },
+    {
+      "type": "message.approve",
+      "graph": "cmd-nexus-message-approve",
+      "action": "entity:nexusMessage.read",
+      "title": "Approve a proposed reply",
+      "description": "Approves (args.approve true) or dismisses (false) the target message, an agent's reply proposed in a thread (forge 26j-2). Only a person who is a member of its channel answers, and only once; the app then posts the reply, or deletes it."
     }
   ],
   "queries": [
@@ -145,7 +153,8 @@
         "entity:nexusMessage.*",
         "entity:nexusReaction.*",
         "entity:nexusAgent.*",
-        "entity:nexusVote.*"
+        "entity:nexusVote.*",
+        "entity:nexusApproval.*"
       ]
     },
     {
@@ -174,14 +183,17 @@
         "entity:nexusVote.read",
         "entity:nexusVote.create",
         "entity:nexusVote.update",
-        "entity:nexusVote.delete"
+        "entity:nexusVote.delete",
+        "entity:nexusApproval.read",
+        "entity:nexusApproval.create"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
         "nexusMember": "!(record.private ?? false) || principal.hasRole('member', record.channel) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user",
         "nexusMessage": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusReaction": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
-        "nexusVote": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
+        "nexusVote": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusApproval": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -193,14 +205,16 @@
         "entity:nexusMember.read",
         "entity:nexusMessage.read",
         "entity:nexusReaction.read",
-        "entity:nexusVote.read"
+        "entity:nexusVote.read",
+        "entity:nexusApproval.read"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
         "nexusMember": "principal.hasRole('member', record.channel)",
         "nexusMessage": "principal.hasRole('member', record.channel)",
         "nexusReaction": "principal.hasRole('member', record.channel)",
-        "nexusVote": "principal.hasRole('member', record.channel)"
+        "nexusVote": "principal.hasRole('member', record.channel)",
+        "nexusApproval": "principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -271,6 +285,12 @@
       "title": "Someone voted for a time",
       "description": "Counts the votes on a message's slot card, as the app (forge 28m): keeps the card's votes, and once everyone the card asks has voted for one slot, or the person who asked has, enqueues nexus-slotsSettle, once per message, which settles it through the card's tool as its agent and says so in the thread.",
       "graph": "nexus-onVote"
+    },
+    {
+      "id": "onApproval",
+      "title": "A proposed reply was answered",
+      "description": "Applies a member's answer to an agent's proposed reply, as the app (forge 26j-2): approved, the message stops being proposed and names who approved it; dismissed, it is deleted.",
+      "graph": "nexus-onApproval"
     }
   ],
   "tools": [

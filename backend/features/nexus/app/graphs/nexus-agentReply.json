@@ -58,7 +58,7 @@
           {
             "id": "facts",
             "type": "json",
-            "description": "What the mention brought: {channel: {name, topic}, members: [{user} or {agent, name}], thread: [{id, author, agent, name, text}], message, text, mentions, asker}"
+            "description": "What the mention brought: {channel: {name, topic}, members: [{user} or {agent, name}], thread: [{id, author, agent, name, text}], message, text, mentions, asker, volumes (the Volume ids it searches), autonomy (post or propose)}"
           }
         ]
       }
@@ -120,6 +120,28 @@
       }
     },
     {
+      "id": "retrieval",
+      "type": "data.expression",
+      "title": "Its Volumes",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "let v = facts?.volumes ?? []; len(v) == 0 ? nil : {sources: [\"library\"], volumeIds: v}"
+      }
+    },
+    {
+      "id": "passages",
+      "type": "tools.runPassages",
+      "title": "What it found",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
       "id": "postArgs",
       "type": "data.expression",
       "position": {
@@ -128,7 +150,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{channel: channel, text: trim(reply ?? \"\") == \"\" ? \"(no answer)\" : reply, parent: root, id: replyId}"
+        "expr": "let text = trim(reply ?? \"\") == \"\" ? \"(no answer)\" : reply;\nlet cited = filter(segments ?? [], #.sourceId != \"chronicle\" \u0026\u0026 text contains (\"[\" + string(#.number) + \"]\"));\n{channel: channel, text: text, parent: root, id: replyId, sources: len(cited) == 0 ? nil : cited, proposed: string(facts?.autonomy ?? \"post\") == \"propose\"}"
       }
     },
     {
@@ -136,7 +158,7 @@
       "type": "data.expression",
       "position": {
         "x": 0,
-        "y": 200
+        "y": 400
       },
       "config": {
         "type": "string",
@@ -181,7 +203,7 @@
       "type": "data.expression",
       "position": {
         "x": 0,
-        "y": 400
+        "y": 600
       },
       "config": {
         "type": "string",
@@ -372,6 +394,46 @@
       "to": {
         "node": "agent",
         "pin": "level"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "facts"
+      },
+      "to": {
+        "node": "retrieval",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "retrieval",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "retrieval"
+      }
+    },
+    {
+      "from": {
+        "node": "passages",
+        "pin": "segments"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "segments"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "facts"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "facts"
       }
     },
     {

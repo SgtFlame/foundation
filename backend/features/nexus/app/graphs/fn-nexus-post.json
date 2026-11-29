@@ -56,6 +56,18 @@
             "type": "json",
             "optional": true,
             "description": "A card for people to act on, from an agent or app (forge 28m), such as proposed times: {kind: slots, hold, zone, slots, people, asker, agent, choose}"
+          },
+          {
+            "id": "sources",
+            "type": "json",
+            "optional": true,
+            "description": "The passages the text cites by [n], from an agent or app (forge 26j-2): [{number, sourceId, key, title, snippet, location}]"
+          },
+          {
+            "id": "proposed",
+            "type": "bool",
+            "optional": true,
+            "description": "From an agent: propose the message for a member of the channel to approve, rather than post it (forge 26j-2)"
           }
         ]
       }
@@ -113,7 +125,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{channel: channel ?? \"\", text: text ?? \"\", parent: parent ?? \"\", mentions: mentions ?? [], card: card}"
+        "expr": "{channel: channel ?? \"\", text: text ?? \"\", parent: parent ?? \"\", mentions: mentions ?? [], card: card, sources: sources, proposed: proposed ?? false}"
       }
     },
     {
@@ -241,6 +253,26 @@
       "to": {
         "node": "args",
         "pin": "card"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "sources"
+      },
+      "to": {
+        "node": "args",
+        "pin": "sources"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "proposed"
+      },
+      "to": {
+        "node": "args",
+        "pin": "proposed"
       }
     },
     {
