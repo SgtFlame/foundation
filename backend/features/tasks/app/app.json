@@ -217,6 +217,24 @@
       "title": "A card changed in a tracker",
       "description": "Pulls a card's change from a tracker connection, dropping the echo of our own pushes (part 30h)",
       "graph": "tasks-onCardChanged"
+    },
+    {
+      "id": "onComment",
+      "title": "A comment was made",
+      "description": "Notifies the people a task comment mentions, once each (part 30l)",
+      "graph": "tasks-onComment"
+    },
+    {
+      "id": "onAssigned",
+      "title": "A task was assigned",
+      "description": "Notifies each person newly assigned a task, or a proposal waiting for them, once each (part 30l)",
+      "graph": "tasks-onAssigned"
+    },
+    {
+      "id": "onCompleted",
+      "title": "A repeating task was completed",
+      "description": "Makes the next occurrence of a repeating task (part 30k)",
+      "graph": "tasks-onCompleted"
     }
   ],
   "tools": [

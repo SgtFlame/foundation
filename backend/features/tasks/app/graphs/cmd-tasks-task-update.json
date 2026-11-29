@@ -45,6 +45,10 @@
         "status": {
           "type": "string",
           "description": "A status of its project to move it to"
+        },
+        "recurrence": {
+          "type": "string",
+          "description": "How it repeats, an RRULE such as FREQ=WEEKLY;BYDAY=MO; empty for a task that does not repeat. Completing a repeating task makes the next occurrence."
         }
       }
     },
@@ -133,7 +137,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args;\nlet t = state;\nlet asked = sid != \"none\";\nlet moving = st != nil \u0026\u0026 t != nil \u0026\u0026 string(st._id) != string(t.status ?? \"\");\nlet done = st?.category == \"done\";\nlet given = {title: a.title == nil ? nil : trim(a.title), assignees: a.assignees, due: a.due, start: a.start, priority: a.priority, labels: a.labels};\nlet changes = filter(toPairs(given), #[1] != nil);\nlet changed = fromPairs(moving ? concat(changes, [[\"status\", st._id], [\"completedAt\", done ? (t.completedAt ?? clock) : nil]]) : changes);\nlet tail = first(rows ?? []);\n{problem: t == nil ? \"there is no task \" + target\n   : asked \u0026\u0026 st == nil ? \"there is no status \" + sid\n   : st != nil \u0026\u0026 string(st.project) != string(t.project) ? \"that status is another project's\"\n   : a.title != nil \u0026\u0026 trim(a.title) == \"\" ? \"a task needs a title\"\n   : len(changed) == 0 \u0026\u0026 !asked ? \"give at least one change\" : \"\",\n moving: moving, empty: len(changed) == 0, after: tail == nil || tail._id == target ? \"\" : tail._id, changed: changed, expect: t?._seq}"
+        "expr": "let a = args;\nlet t = state;\nlet asked = sid != \"none\";\nlet moving = st != nil && t != nil && string(st._id) != string(t.status ?? \"\");\nlet done = st?.category == \"done\";\nlet given = {title: a.title == nil ? nil : trim(a.title), assignees: a.assignees, due: a.due, start: a.start, priority: a.priority, labels: a.labels, recurrence: a.recurrence == nil ? nil : trim(a.recurrence)};\nlet changes = filter(toPairs(given), #[1] != nil);\nlet changed = fromPairs(moving ? concat(changes, [[\"status\", st._id], [\"completedAt\", done ? (t.completedAt ?? clock) : nil]]) : changes);\nlet tail = first(rows ?? []);\n{problem: t == nil ? \"there is no task \" + target\n   : asked && st == nil ? \"there is no status \" + sid\n   : st != nil && string(st.project) != string(t.project) ? \"that status is another project's\"\n   : a.title != nil && trim(a.title) == \"\" ? \"a task needs a title\"\n   : len(changed) == 0 && !asked ? \"give at least one change\" : \"\",\n moving: moving, empty: len(changed) == 0, after: tail == nil || tail._id == target ? \"\" : tail._id, changed: changed, expect: t?._seq}"
       }
     },
     {
