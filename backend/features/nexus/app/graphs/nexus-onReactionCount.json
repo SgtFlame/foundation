@@ -1,0 +1,323 @@
+{
+  "id": "nexus-onReactionCount",
+  "name": "Count a message's reactions",
+  "description": "Keeps a message's reactions, each emoji with its count and who reacted with it, for the message list's chips (forge 26d-4), as the app, whenever someone's reactions to it change.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusReaction",
+        "events": [
+          "created",
+          "updated",
+          "deleted"
+        ],
+        "ownChanges": true
+      }
+    },
+    {
+      "id": "mid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let r = record ?? old ?? {}; string(r.message ?? \"\") == \"\" ? \"none\" : string(r.message)"
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {message: mid}, limit: 2000}"
+      }
+    },
+    {
+      "id": "reactions",
+      "type": "records.query",
+      "title": "Everyone's reactions to it",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusReaction"
+      }
+    },
+    {
+      "id": "msg",
+      "type": "records.get",
+      "title": "The message",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rs = reactions ?? [];\nlet emojis = uniq(flatten(map(rs, #.emoji ?? [])));\n{ok: msg != nil, args: {entity: \"nexusMessage\", set: {reactions: map(emojis, let e = #; {emoji: e, count: count(rs, e in (#.emoji ?? [])), users: map(filter(rs, e in (#.emoji ?? [])), string(#.user ?? \"\"))})}}}\n"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.ok",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.args",
+        "type": "json"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Keep the counts",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"cannot count the reactions: \" + (message ?? \"\")"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mid",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "mid",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reactions",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "reactions",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "reactions"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "why",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    }
+  ]
+}

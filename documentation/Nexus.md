@@ -190,6 +190,15 @@ A guest (`MultiTenant.md` › *Changed in forge 26j-4a*) never signs in, so they
 - **A guest's requests an hour**: an account whose `verifiedBy` starts with `admin:` counts the requests the bot runs for it on its identity (`runsHour`, `runs`, written as the app) and, at the app setting `guestRunsPerHour` (20; 0 for no limit), is told to ask again next hour, once per hour, without a run.
 - **Leaving the tenant unlinks**: `nexus-botMention`, `nexus-botConfirm` and `nexus-bridgePull` read an identity with its `user` expanded and take it only while that person is still a member or guest (the expansion names the tenant's people alone), so a removed guest's mention gets the link hint, their plan cannot be confirmed, and their outside messages are an outsider's.
 
+## Changed in forge 26d-4: what the message list draws
+
+So the Messaging app's list draws each row from the row alone, the app keeps on every message:
+- `startsDay` (the first message of its day in its channel or thread, for a day divider) and `continues` (the same author, agent and outside author as the message before, within five minutes, for grouping), set by the `onMessageShape` trigger (`nexus-onMessageShape`, as the app, on every new message, the app's own too);
+- for a reply, its parent's `replies` count and `lastReplyAt`, set by the same trigger;
+- `reactions`, `[{emoji, count, users}]` from the `nexusReaction` records, kept by `onReactionCount` (`nexus-onReactionCount`) whenever someone's reactions change.
+
+A person cannot create a message carrying `reactions` or `replies`. **Pins**: `nexus.message.pin {pinned?}` (`cmd-nexus-message-pin`, on the message, `record.read`) makes or removes `nexusPin` `pin-<message>` (`channel`, `message`, `by`, `author`, `text` cut at 280 characters, `private`); anyone who reads the message may pin or unpin it, and a private channel's pins are its members' alone (row rules as messages'). `TestMessageShape` covers it.
+
 ## Tests
 
 - `TestVouchedGuests` (26j-4b): only an administrator vouches; the guest's agent is made, answers a mention, and the request is counted; at the limit the guest is told to wait; once he leaves the tenant his mention gets the link hint.

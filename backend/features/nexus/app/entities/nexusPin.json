@@ -1,0 +1,59 @@
+{
+  "name": "Pinned messages",
+  "description": "A message pinned to its channel (forge 26d-4), id pin-<message>: who pinned it and its text then, for the channel's Pinned tab. Made and removed by nexus.message.pin.",
+  "owner": "app:nexus",
+  "titleField": "text",
+  "fields": [
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "text",
+      "required": true
+    },
+    {
+      "id": "message",
+      "name": "Message",
+      "type": "text",
+      "required": true
+    },
+    {
+      "id": "by",
+      "name": "Pinned by",
+      "type": "text"
+    },
+    {
+      "id": "author",
+      "name": "Author",
+      "type": "text",
+      "description": "Who wrote the message"
+    },
+    {
+      "id": "text",
+      "name": "Text",
+      "type": "longText"
+    },
+    {
+      "id": "private",
+      "name": "Private",
+      "type": "bool"
+    },
+    {
+      "id": "createdAt",
+      "name": "Pinned at",
+      "type": "createdAt"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_channel",
+      "fields": [
+        "channel"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || (principal.kind == 'user' && string(record.by ?? '') == principal.user)",
+    "update": "principal.kind == 'app'",
+    "delete": "principal.kind == 'app' || principal.kind == 'user'"
+  }
+}
