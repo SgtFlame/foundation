@@ -49,6 +49,7 @@ import AssignmentIndIcon from '@mui/icons-material/AssignmentInd'
 import DraftsIcon from '@mui/icons-material/Drafts'
 import ArchiveIcon from '@mui/icons-material/Archive'
 import DownloadIcon from '@mui/icons-material/Download'
+import SportsEsportsIcon from '@mui/icons-material/SportsEsports'
 import LabelIcon from '@mui/icons-material/Label'
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts'
 import ForumIcon from '@mui/icons-material/Forum'
@@ -175,6 +176,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   drafts: DraftsIcon,
   archive: ArchiveIcon,
   download: DownloadIcon,
+  sports_esports: SportsEsportsIcon,
   label: LabelIcon,
   manage_accounts: ManageAccountsIcon,
   forum: ForumIcon,

@@ -52,7 +52,7 @@
         "y": 0
       },
       "config": {
-        "template": "{{.request}}\n\n(Asked in #{{.facts.channel}} by {{.facts.asker}}{{if .facts.subject}}, about {{.facts.subject.label}}{{end}}.{{if .plan}} Plan first: say briefly what you will read and change. Your changes are held until they confirm.{{end}})"
+        "template": "{{.request}}\n\n(Asked in #{{.facts.channel}} by {{.facts.asker}}{{if .facts.subject}}, about {{.facts.subject.label}}{{if .facts.subject.link}} ({{.facts.subject.link}}){{end}}{{end}}.{{if .plan}} Plan first: say briefly what you will read and change. Your changes are held until they confirm.{{end}})"
       }
     },
     {
