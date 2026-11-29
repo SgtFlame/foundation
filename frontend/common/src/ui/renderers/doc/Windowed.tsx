@@ -159,6 +159,21 @@ function useWindowed(p: RendererProps, rowHeight: number, reverse = false): Wind
   useEffect(() => setSelected(server), [server])
   const [focus, setFocus] = useState(-1)
   const anchor = useRef(-1)
+
+  // scrollTo (forge 26j-1): the server found the record at scrollIndex;
+  // scroll there once per id and focus the row, leaving the bottom
+  const scrollKey = str(p.props.scrollKey)
+  const scrollIndex = num(p.props.scrollIndex, -1)
+  const scrolled = useRef('')
+  useLayoutEffect(() => {
+    if (!scrollKey || scrollIndex < 0 || scrollIndex >= count || scrolled.current === scrollKey) return
+    scrolled.current = scrollKey
+    atBottom.current = false
+    virtual.scrollToIndex(disp(scrollIndex), { align: 'center' })
+    setFocus(scrollIndex)
+    // disp and the virtualizer are stable for a count
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollKey, scrollIndex, count])
   const loaded = (i: number) => i >= offset && i < offset + ids.length
   const idAt = (i: number) => (loaded(i) ? ids[i - offset] : undefined)
 

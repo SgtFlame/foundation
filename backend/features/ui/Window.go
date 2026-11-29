@@ -85,6 +85,13 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 		st = map[string]any{"base": base, "first": 0, "last": size - 1, "cursors": map[string]any{}}
 		setPath(s.state, statePath, st)
 	}
+	// scrollTo (forge 26j-1): a record id the window moves to, once per id;
+	// its index is found by walking ids from the top, maxSkip at a time
+	target := ""
+	if v := e.boundValue(r, out, "scrollTo"); v != nil {
+		target = fmt.Sprint(v)
+	}
+	locate := e.locate(r, s, sc, here, statePath, st, params, target, size)
 	r.State(statePath + ".first")
 	r.State(statePath + ".last")
 	first, last := intProp(st["first"], 0), intProp(st["last"], size-1)
@@ -212,6 +219,10 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 			count = int(n)
 		}
 	}
+	if locate != "" {
+		used[here+"#"+locate] = true
+	}
+	shown(st, params, rows, offset, first, last)
 	// Queries the window no longer needs end
 	for name, q := range s.queries {
 		if strings.HasPrefix(name, here+"#") && !used[name] && q.owner == sc.inst {
@@ -234,6 +245,11 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 		ids[i] = getPath(rec, "_id")
 	}
 	out.P("count", count, "offset", offset, "ids", ids, "loading", loading, "pageSize", size)
+	delete(out.Props, "scrollTo")
+	delete(out.Bind, "scrollTo")
+	if at := intProp(st["scrolledAt"], -1); at >= 0 {
+		out.P("scrollIndex", at, "scrollKey", st["scrolled"])
+	}
 	if out.On == nil {
 		out.On = map[string]On{}
 	}
@@ -315,4 +331,98 @@ func (s *Session) windowEvent(statePath string, payload map[string]any) {
 	st["first"], st["last"] = first, last
 	s.changed = append(s.changed, "state."+statePath+".first", "state."+statePath+".last")
 	s.flush(nil)
+}
+
+// locate finds the index of the record scrollTo names (forge 26j-1) with a
+// records.find of ids only, maxSkip at a time from the top, and once found
+// moves the window there, keeping its height. It answers the name of the
+// query it holds while walking, "" once done. A record not found (another
+// filter's, deleted) is given up on, so the window stays where it is.
+func (e *evaluator) locate(r *Render, s *Session, sc *scope, here, statePath string, st map[string]any, params map[string]any, target string, size int) string {
+	if target == "" || st["scrolled"] == target {
+		return ""
+	}
+	from, _ := st["locateFrom"].(string)
+	base := intProp(st["locateBase"], 0)
+	if st["locating"] != target {
+		from, base = "", 0
+		st["locating"], st["locateFrom"], st["locateBase"] = target, "", 0
+	}
+	for {
+		p := maps.Clone(params)
+		p["limit"] = maxSkip
+		p["fields"] = []string{"_id"}
+		delete(p, "expand")
+		if from != "" {
+			p["cursor"] = from
+		}
+		full := here + "#locate"
+		ref := QueryRef{Query: s.page.Query("records.find"), Params: p}
+		if q := s.queries[full]; q == nil || q.ref.Query != ref.Query || string(s.boundParams(ref)) != string(q.params) {
+			if prob := s.holdAs(sc.inst, full, ref, ""); prob != nil {
+				st["scrolled"] = target
+				delete(st, "scrolledAt")
+				return ""
+			}
+			q := s.queries[full]
+			q.quiet, q.data = true, nil
+		}
+		m, _ := r.Query(full).(map[string]any)
+		if m == nil {
+			return "locate" // loading
+		}
+		list, _ := m["records"].([]any)
+		for i, rec := range list {
+			if fmt.Sprint(getPath(rec, "_id")) == target {
+				at := base + i
+				view := intProp(st["last"], size-1) - intProp(st["first"], 0) + 1
+				if view < 1 {
+					view = size
+				}
+				first := max(0, at-view/2)
+				st["first"], st["last"] = first, first+view-1
+				st["scrolled"], st["scrolledAt"] = target, at
+				delete(st, "locating")
+				return ""
+			}
+		}
+		next, _ := m["next"].(string)
+		if next == "" || len(list) == 0 {
+			st["scrolled"] = target // not there
+			delete(st, "scrolledAt")
+			delete(st, "locating")
+			return ""
+		}
+		from, base = next, base+len(list)
+		st["locateFrom"], st["locateBase"] = from, base
+	}
+}
+
+// shown keeps the rows shown (forge 26j-1) at the window's state's shown:
+// {first, last, firstRow, lastRow}, each row its _id and its sort fields,
+// so a page's subject details can say what is on screen (a channel's
+// visible messages by time). Read by the heading after the render.
+func shown(st map[string]any, params map[string]any, rows []any, offset, first, last int) {
+	last = min(last, offset+len(rows)-1) // before the browser says, the first page
+	if first < offset || last < first {
+		return
+	}
+	keep := []string{"_id"}
+	if sorts, ok := params["sort"].([]any); ok {
+		for _, x := range sorts {
+			if f, _ := getPath(x, "field").(string); f != "" {
+				keep = append(keep, f)
+			}
+		}
+	}
+	pick := func(rec any) map[string]any {
+		m := map[string]any{}
+		for _, f := range keep {
+			if v := getPath(rec, f); v != nil {
+				m[f] = v
+			}
+		}
+		return m
+	}
+	st["shown"] = map[string]any{"first": first, "last": last, "firstRow": pick(rows[first-offset]), "lastRow": pick(rows[last-offset])}
 }

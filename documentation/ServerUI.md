@@ -559,3 +559,7 @@ Forge's starter library builds on them: *Stat tile* (`statTile`, a live aggregat
 ## Changed in forge 26j-3e
 - *Open link* (`ui.openLink`) also takes an `https://` link, which the browser opens in a new tab (`window.open` with `noopener`), so a page can send a person to an outside install page (Messaging's *Chat bots*). Any other scheme is refused.
 - *Download* (`ui.download`) takes an optional `url` (a `data:` or `https:` URL of the file, saved in place of the text, such as `data:application/zip;base64,…` for a Teams app package) and `fileName` as inputs. The browser saves a download without a URL from its text (a `Blob`); before, it read only the URL, so the text was never saved.
+
+## Changed in forge 26j-1: scrolling a windowed list to a record
+
+`mui.virtualList` and `mui.virtualGrid` take `scrollTo`, a record id (usually bound, such as `props.message`). The window (`ui/Window.go` › `locate`) finds its index by walking a `records.find` of ids from the top, 5000 at a time (`#locate`), moves itself so the record is in its middle, and sends `scrollIndex` and `scrollKey`; the browser scrolls there once per id, centres the row and focuses it, leaving a reverse list's bottom. A record the query does not hold is ignored. The window also keeps the rows on screen at its state's `shown` (`{first, last, firstRow, lastRow}`, each row its `_id` and sort fields), which the page's subject details may read (`{state._window_<key>.shown.lastRow.createdAt}`), so the chat knows what is on screen. Tested by `TestAVirtualListScrollsToARecord`.

@@ -171,3 +171,24 @@ func TestAVirtualGridSendsRecordsAsRows(t *testing.T) {
 		t.Errorf("entity stays a prop")
 	}
 }
+
+// scrollTo (forge 26j-1): a list opened at a record walks its window there
+// and says where, so the browser scrolls to that row
+func TestAVirtualListScrollsToARecord(t *testing.T) {
+	st := newRender(t)
+	ids := st.items(300)
+	st.do("prefab.create", "itemsAt", map[string]any{"name": "Items at"})
+	st.do("prefab.setInterface", "itemsAt", map[string]any{"props": map[string]any{"at": map[string]any{"type": "string"}}})
+	st.insert("itemsAt", "", map[string]any{"type": "mui.virtualList", "key": "list", "props": map[string]any{"entity": "item", "pageSize": 20, "as": "item"}, "bind": map[string]any{"scrollTo": "props.at"}})
+	st.insert("itemsAt", "list", map[string]any{"type": "mui.text", "key": "title", "bind": map[string]any{"text": "item.title"}})
+	st.publish("itemsAt")
+	p := ui.PrefabPage("itemsAt", "", map[string]any{"at": ids[150]})
+	p.ID, p.App, p.Title = "test/itemsAt", "test", "Items"
+	ss := st.open(p)
+	tree := ss.follow(ss.tree(), "the window at item 150", func(n *ui.Node) bool {
+		return num(n.Props["scrollIndex"]) == 150 && n.Child(n.Key+"_"+ids[150]) != nil
+	})
+	if tree.Props["scrollKey"] != ids[150] || tree.Props["scrollTo"] != nil {
+		t.Errorf("scroll props: %s", summary(tree))
+	}
+}
