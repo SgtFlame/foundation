@@ -1,0 +1,2102 @@
+{
+  "provider": "linear",
+  "source": "written from Linear's GraphQL reference (linear.app/developers) through linearsim",
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Viewer",
+          "query": "query Viewer { viewer { id name } }",
+          "variables": null
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "viewer": {
+              "id": "5eed0001-0000-4000-8000-000000000001",
+              "name": "Ada Lovelace"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Teams",
+          "query": "query Teams($first: Int, $after: String) { teams(first: $first, after: $after) { nodes { id name key } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": null,
+            "first": 50
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "teams": {
+              "nodes": [
+                {
+                  "id": "5eed0002-0000-4000-8000-000000000002",
+                  "key": "WEB",
+                  "name": "Website"
+                }
+              ],
+              "pageInfo": {
+                "endCursor": "c1",
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Team",
+          "query": "query Team($id: String!) { team(id: $id) { id name key states { nodes { id name position type } } labels { nodes { id name color } } members { nodes { id name displayName email } } } }",
+          "variables": {
+            "id": "5eed0002-0000-4000-8000-000000000002"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "team": {
+              "id": "5eed0002-0000-4000-8000-000000000002",
+              "key": "WEB",
+              "labels": {
+                "nodes": [
+                  {
+                    "color": "#4cb782",
+                    "id": "5eed0006-0000-4000-8000-000000000006",
+                    "name": "Launch"
+                  }
+                ]
+              },
+              "members": {
+                "nodes": [
+                  {
+                    "displayName": "ada",
+                    "email": "ada@example.test",
+                    "id": "5eed0001-0000-4000-8000-000000000001",
+                    "name": "Ada Lovelace"
+                  },
+                  {
+                    "displayName": "grace",
+                    "email": "grace@example.test",
+                    "id": "5eed0007-0000-4000-8000-000000000007",
+                    "name": "Grace Hopper"
+                  }
+                ]
+              },
+              "name": "Website",
+              "states": {
+                "nodes": [
+                  {
+                    "id": "5eed0003-0000-4000-8000-000000000003",
+                    "name": "Todo",
+                    "position": 1,
+                    "type": "unstarted"
+                  },
+                  {
+                    "id": "5eed0004-0000-4000-8000-000000000004",
+                    "name": "In Progress",
+                    "position": 2,
+                    "type": "started"
+                  },
+                  {
+                    "id": "5eed0005-0000-4000-8000-000000000005",
+                    "name": "Done",
+                    "position": 3,
+                    "type": "completed"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Team",
+          "query": "query Team($id: String!) { team(id: $id) { id name key states { nodes { id name position type } } labels { nodes { id name color } } members { nodes { id name displayName email } } } }",
+          "variables": {
+            "id": "no-such-board-suite"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "errors": [
+            {
+              "extensions": {
+                "type": "invalid input",
+                "userPresentableMessage": "Argument Validation Error: id must be a UUID"
+              },
+              "message": "Argument Validation Error: id must be a UUID"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "errors": [
+            {
+              "extensions": {
+                "type": "invalid input",
+                "userPresentableMessage": "Entity not found: Issue"
+              },
+              "message": "Entity not found: Issue"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "IssueCreate",
+          "query": "mutation IssueCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } } }",
+          "variables": {
+            "input": {
+              "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+              "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+              "stateId": "5eed0003-0000-4000-8000-000000000003",
+              "teamId": "5eed0002-0000-4000-8000-000000000002",
+              "title": "Suite card"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issueCreate": {
+              "issue": {
+                "archivedAt": null,
+                "assignee": null,
+                "createdAt": "2026-11-27T10:00:06.000Z",
+                "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+                "dueDate": null,
+                "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+                "identifier": "WEB-6",
+                "labels": {
+                  "nodes": []
+                },
+                "sortOrder": 6000,
+                "state": {
+                  "id": "5eed0003-0000-4000-8000-000000000003"
+                },
+                "team": {
+                  "id": "5eed0002-0000-4000-8000-000000000002"
+                },
+                "title": "Suite card",
+                "updatedAt": "2026-11-27T10:00:07.000Z",
+                "url": "https://linear.app/example/issue/WEB-6"
+              },
+              "success": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issue": {
+              "archivedAt": null,
+              "assignee": null,
+              "createdAt": "2026-11-27T10:00:06.000Z",
+              "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+              "dueDate": null,
+              "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+              "identifier": "WEB-6",
+              "labels": {
+                "nodes": []
+              },
+              "sortOrder": 6000,
+              "state": {
+                "id": "5eed0003-0000-4000-8000-000000000003"
+              },
+              "team": {
+                "id": "5eed0002-0000-4000-8000-000000000002"
+              },
+              "title": "Suite card",
+              "updatedAt": "2026-11-27T10:00:07.000Z",
+              "url": "https://linear.app/example/issue/WEB-6"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "f552dd43-6347-47b3-b750-13ec0d9b86c7"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "errors": [
+            {
+              "extensions": {
+                "type": "invalid input",
+                "userPresentableMessage": "Entity not found: Issue"
+              },
+              "message": "Entity not found: Issue"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "IssueCreate",
+          "query": "mutation IssueCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } } }",
+          "variables": {
+            "input": {
+              "description": "[axiom-task]: #suite-2",
+              "id": "f552dd43-6347-47b3-b750-13ec0d9b86c7",
+              "stateId": "5eed0003-0000-4000-8000-000000000003",
+              "teamId": "5eed0002-0000-4000-8000-000000000002",
+              "title": "Suite card 2"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issueCreate": {
+              "issue": {
+                "archivedAt": null,
+                "assignee": null,
+                "createdAt": "2026-11-27T10:00:08.000Z",
+                "description": "[axiom-task]: #suite-2",
+                "dueDate": null,
+                "id": "f552dd43-6347-47b3-b750-13ec0d9b86c7",
+                "identifier": "WEB-7",
+                "labels": {
+                  "nodes": []
+                },
+                "sortOrder": 7000,
+                "state": {
+                  "id": "5eed0003-0000-4000-8000-000000000003"
+                },
+                "team": {
+                  "id": "5eed0002-0000-4000-8000-000000000002"
+                },
+                "title": "Suite card 2",
+                "updatedAt": "2026-11-27T10:00:09.000Z",
+                "url": "https://linear.app/example/issue/WEB-7"
+              },
+              "success": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "8540fb92-3ff6-45b5-829e-106523f65527"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "errors": [
+            {
+              "extensions": {
+                "type": "invalid input",
+                "userPresentableMessage": "Entity not found: Issue"
+              },
+              "message": "Entity not found: Issue"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "IssueCreate",
+          "query": "mutation IssueCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } } }",
+          "variables": {
+            "input": {
+              "description": "[axiom-task]: #suite-3",
+              "id": "8540fb92-3ff6-45b5-829e-106523f65527",
+              "stateId": "5eed0003-0000-4000-8000-000000000003",
+              "teamId": "5eed0002-0000-4000-8000-000000000002",
+              "title": "Suite card 3"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issueCreate": {
+              "issue": {
+                "archivedAt": null,
+                "assignee": null,
+                "createdAt": "2026-11-27T10:00:10.000Z",
+                "description": "[axiom-task]: #suite-3",
+                "dueDate": null,
+                "id": "8540fb92-3ff6-45b5-829e-106523f65527",
+                "identifier": "WEB-8",
+                "labels": {
+                  "nodes": []
+                },
+                "sortOrder": 8000,
+                "state": {
+                  "id": "5eed0003-0000-4000-8000-000000000003"
+                },
+                "team": {
+                  "id": "5eed0002-0000-4000-8000-000000000002"
+                },
+                "title": "Suite card 3",
+                "updatedAt": "2026-11-27T10:00:11.000Z",
+                "url": "https://linear.app/example/issue/WEB-8"
+              },
+              "success": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "8c326401-418b-4540-9dd2-9c7a7694f78f"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "errors": [
+            {
+              "extensions": {
+                "type": "invalid input",
+                "userPresentableMessage": "Entity not found: Issue"
+              },
+              "message": "Entity not found: Issue"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "IssueCreate",
+          "query": "mutation IssueCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } } }",
+          "variables": {
+            "input": {
+              "description": "[axiom-task]: #suite-4",
+              "id": "8c326401-418b-4540-9dd2-9c7a7694f78f",
+              "stateId": "5eed0003-0000-4000-8000-000000000003",
+              "teamId": "5eed0002-0000-4000-8000-000000000002",
+              "title": "Suite card 4"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issueCreate": {
+              "issue": {
+                "archivedAt": null,
+                "assignee": null,
+                "createdAt": "2026-11-27T10:00:12.000Z",
+                "description": "[axiom-task]: #suite-4",
+                "dueDate": null,
+                "id": "8c326401-418b-4540-9dd2-9c7a7694f78f",
+                "identifier": "WEB-9",
+                "labels": {
+                  "nodes": []
+                },
+                "sortOrder": 9000,
+                "state": {
+                  "id": "5eed0003-0000-4000-8000-000000000003"
+                },
+                "team": {
+                  "id": "5eed0002-0000-4000-8000-000000000002"
+                },
+                "title": "Suite card 4",
+                "updatedAt": "2026-11-27T10:00:13.000Z",
+                "url": "https://linear.app/example/issue/WEB-9"
+              },
+              "success": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "d8566616-0320-4a06-96cb-9d5adbbbb043"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "errors": [
+            {
+              "extensions": {
+                "type": "invalid input",
+                "userPresentableMessage": "Entity not found: Issue"
+              },
+              "message": "Entity not found: Issue"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "IssueCreate",
+          "query": "mutation IssueCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } } }",
+          "variables": {
+            "input": {
+              "description": "[axiom-task]: #suite-5",
+              "id": "d8566616-0320-4a06-96cb-9d5adbbbb043",
+              "stateId": "5eed0003-0000-4000-8000-000000000003",
+              "teamId": "5eed0002-0000-4000-8000-000000000002",
+              "title": "Suite card 5"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issueCreate": {
+              "issue": {
+                "archivedAt": null,
+                "assignee": null,
+                "createdAt": "2026-11-27T10:00:14.000Z",
+                "description": "[axiom-task]: #suite-5",
+                "dueDate": null,
+                "id": "d8566616-0320-4a06-96cb-9d5adbbbb043",
+                "identifier": "WEB-10",
+                "labels": {
+                  "nodes": []
+                },
+                "sortOrder": 10000,
+                "state": {
+                  "id": "5eed0003-0000-4000-8000-000000000003"
+                },
+                "team": {
+                  "id": "5eed0002-0000-4000-8000-000000000002"
+                },
+                "title": "Suite card 5",
+                "updatedAt": "2026-11-27T10:00:15.000Z",
+                "url": "https://linear.app/example/issue/WEB-10"
+              },
+              "success": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "2ff131d4-5acb-4b43-a33b-59e9231f8eb7"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "errors": [
+            {
+              "extensions": {
+                "type": "invalid input",
+                "userPresentableMessage": "Entity not found: Issue"
+              },
+              "message": "Entity not found: Issue"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "IssueCreate",
+          "query": "mutation IssueCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } } }",
+          "variables": {
+            "input": {
+              "description": "[axiom-task]: #suite-6",
+              "id": "2ff131d4-5acb-4b43-a33b-59e9231f8eb7",
+              "stateId": "5eed0003-0000-4000-8000-000000000003",
+              "teamId": "5eed0002-0000-4000-8000-000000000002",
+              "title": "Suite card 6"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issueCreate": {
+              "issue": {
+                "archivedAt": null,
+                "assignee": null,
+                "createdAt": "2026-11-27T10:00:16.000Z",
+                "description": "[axiom-task]: #suite-6",
+                "dueDate": null,
+                "id": "2ff131d4-5acb-4b43-a33b-59e9231f8eb7",
+                "identifier": "WEB-11",
+                "labels": {
+                  "nodes": []
+                },
+                "sortOrder": 11000,
+                "state": {
+                  "id": "5eed0003-0000-4000-8000-000000000003"
+                },
+                "team": {
+                  "id": "5eed0002-0000-4000-8000-000000000002"
+                },
+                "title": "Suite card 6",
+                "updatedAt": "2026-11-27T10:00:17.000Z",
+                "url": "https://linear.app/example/issue/WEB-11"
+              },
+              "success": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "04be0c6e-a476-4f3f-a330-0f12559419da"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "errors": [
+            {
+              "extensions": {
+                "type": "invalid input",
+                "userPresentableMessage": "Entity not found: Issue"
+              },
+              "message": "Entity not found: Issue"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "IssueCreate",
+          "query": "mutation IssueCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } } }",
+          "variables": {
+            "input": {
+              "description": "[axiom-task]: #suite-7",
+              "id": "04be0c6e-a476-4f3f-a330-0f12559419da",
+              "stateId": "5eed0003-0000-4000-8000-000000000003",
+              "teamId": "5eed0002-0000-4000-8000-000000000002",
+              "title": "Suite card 7"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issueCreate": {
+              "issue": {
+                "archivedAt": null,
+                "assignee": null,
+                "createdAt": "2026-11-27T10:00:18.000Z",
+                "description": "[axiom-task]: #suite-7",
+                "dueDate": null,
+                "id": "04be0c6e-a476-4f3f-a330-0f12559419da",
+                "identifier": "WEB-12",
+                "labels": {
+                  "nodes": []
+                },
+                "sortOrder": 12000,
+                "state": {
+                  "id": "5eed0003-0000-4000-8000-000000000003"
+                },
+                "team": {
+                  "id": "5eed0002-0000-4000-8000-000000000002"
+                },
+                "title": "Suite card 7",
+                "updatedAt": "2026-11-27T10:00:19.000Z",
+                "url": "https://linear.app/example/issue/WEB-12"
+              },
+              "success": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issues",
+          "query": "query Issues($team: ID!, $first: Int, $after: String, $archived: Boolean) { issues(first: $first, after: $after, includeArchived: $archived, filter: { team: { id: { eq: $team } } }) { nodes { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": null,
+            "archived": false,
+            "first": 3,
+            "team": "5eed0002-0000-4000-8000-000000000002"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issues": {
+              "nodes": [
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:01.000Z",
+                  "description": null,
+                  "dueDate": null,
+                  "id": "5eed0008-0000-4000-8000-000000000008",
+                  "identifier": "WEB-1",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 1000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Issue 1",
+                  "updatedAt": "2026-11-27T10:00:01.000Z",
+                  "url": "https://linear.app/example/issue/WEB-1"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:02.000Z",
+                  "description": null,
+                  "dueDate": null,
+                  "id": "5eed0009-0000-4000-8000-000000000009",
+                  "identifier": "WEB-2",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 2000,
+                  "state": {
+                    "id": "5eed0004-0000-4000-8000-000000000004"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Issue 2",
+                  "updatedAt": "2026-11-27T10:00:02.000Z",
+                  "url": "https://linear.app/example/issue/WEB-2"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:03.000Z",
+                  "description": null,
+                  "dueDate": null,
+                  "id": "5eed000a-0000-4000-8000-00000000000a",
+                  "identifier": "WEB-3",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 3000,
+                  "state": {
+                    "id": "5eed0005-0000-4000-8000-000000000005"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Issue 3",
+                  "updatedAt": "2026-11-27T10:00:03.000Z",
+                  "url": "https://linear.app/example/issue/WEB-3"
+                }
+              ],
+              "pageInfo": {
+                "endCursor": "c3",
+                "hasNextPage": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issues",
+          "query": "query Issues($team: ID!, $first: Int, $after: String, $archived: Boolean) { issues(first: $first, after: $after, includeArchived: $archived, filter: { team: { id: { eq: $team } } }) { nodes { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": "c3",
+            "archived": false,
+            "first": 3,
+            "team": "5eed0002-0000-4000-8000-000000000002"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issues": {
+              "nodes": [
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:04.000Z",
+                  "description": null,
+                  "dueDate": null,
+                  "id": "5eed000b-0000-4000-8000-00000000000b",
+                  "identifier": "WEB-4",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 4000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Issue 4",
+                  "updatedAt": "2026-11-27T10:00:04.000Z",
+                  "url": "https://linear.app/example/issue/WEB-4"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:05.000Z",
+                  "description": null,
+                  "dueDate": null,
+                  "id": "5eed000c-0000-4000-8000-00000000000c",
+                  "identifier": "WEB-5",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 5000,
+                  "state": {
+                    "id": "5eed0004-0000-4000-8000-000000000004"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Issue 5",
+                  "updatedAt": "2026-11-27T10:00:05.000Z",
+                  "url": "https://linear.app/example/issue/WEB-5"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:06.000Z",
+                  "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+                  "dueDate": null,
+                  "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+                  "identifier": "WEB-6",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 6000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card",
+                  "updatedAt": "2026-11-27T10:00:07.000Z",
+                  "url": "https://linear.app/example/issue/WEB-6"
+                }
+              ],
+              "pageInfo": {
+                "endCursor": "c6",
+                "hasNextPage": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issues",
+          "query": "query Issues($team: ID!, $first: Int, $after: String, $archived: Boolean) { issues(first: $first, after: $after, includeArchived: $archived, filter: { team: { id: { eq: $team } } }) { nodes { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": "c6",
+            "archived": false,
+            "first": 3,
+            "team": "5eed0002-0000-4000-8000-000000000002"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issues": {
+              "nodes": [
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:08.000Z",
+                  "description": "[axiom-task]: #suite-2",
+                  "dueDate": null,
+                  "id": "f552dd43-6347-47b3-b750-13ec0d9b86c7",
+                  "identifier": "WEB-7",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 7000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card 2",
+                  "updatedAt": "2026-11-27T10:00:09.000Z",
+                  "url": "https://linear.app/example/issue/WEB-7"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:10.000Z",
+                  "description": "[axiom-task]: #suite-3",
+                  "dueDate": null,
+                  "id": "8540fb92-3ff6-45b5-829e-106523f65527",
+                  "identifier": "WEB-8",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 8000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card 3",
+                  "updatedAt": "2026-11-27T10:00:11.000Z",
+                  "url": "https://linear.app/example/issue/WEB-8"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:12.000Z",
+                  "description": "[axiom-task]: #suite-4",
+                  "dueDate": null,
+                  "id": "8c326401-418b-4540-9dd2-9c7a7694f78f",
+                  "identifier": "WEB-9",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 9000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card 4",
+                  "updatedAt": "2026-11-27T10:00:13.000Z",
+                  "url": "https://linear.app/example/issue/WEB-9"
+                }
+              ],
+              "pageInfo": {
+                "endCursor": "c9",
+                "hasNextPage": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issues",
+          "query": "query Issues($team: ID!, $first: Int, $after: String, $archived: Boolean) { issues(first: $first, after: $after, includeArchived: $archived, filter: { team: { id: { eq: $team } } }) { nodes { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": "c9",
+            "archived": false,
+            "first": 3,
+            "team": "5eed0002-0000-4000-8000-000000000002"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issues": {
+              "nodes": [
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:14.000Z",
+                  "description": "[axiom-task]: #suite-5",
+                  "dueDate": null,
+                  "id": "d8566616-0320-4a06-96cb-9d5adbbbb043",
+                  "identifier": "WEB-10",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 10000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card 5",
+                  "updatedAt": "2026-11-27T10:00:15.000Z",
+                  "url": "https://linear.app/example/issue/WEB-10"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:16.000Z",
+                  "description": "[axiom-task]: #suite-6",
+                  "dueDate": null,
+                  "id": "2ff131d4-5acb-4b43-a33b-59e9231f8eb7",
+                  "identifier": "WEB-11",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 11000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card 6",
+                  "updatedAt": "2026-11-27T10:00:17.000Z",
+                  "url": "https://linear.app/example/issue/WEB-11"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:18.000Z",
+                  "description": "[axiom-task]: #suite-7",
+                  "dueDate": null,
+                  "id": "04be0c6e-a476-4f3f-a330-0f12559419da",
+                  "identifier": "WEB-12",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 12000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card 7",
+                  "updatedAt": "2026-11-27T10:00:19.000Z",
+                  "url": "https://linear.app/example/issue/WEB-12"
+                }
+              ],
+              "pageInfo": {
+                "endCursor": "c12",
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issue": {
+              "archivedAt": null,
+              "assignee": null,
+              "createdAt": "2026-11-27T10:00:06.000Z",
+              "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+              "dueDate": null,
+              "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+              "identifier": "WEB-6",
+              "labels": {
+                "nodes": []
+              },
+              "sortOrder": 6000,
+              "state": {
+                "id": "5eed0003-0000-4000-8000-000000000003"
+              },
+              "team": {
+                "id": "5eed0002-0000-4000-8000-000000000002"
+              },
+              "title": "Suite card",
+              "updatedAt": "2026-11-27T10:00:07.000Z",
+              "url": "https://linear.app/example/issue/WEB-6"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issue": {
+              "archivedAt": null,
+              "assignee": null,
+              "createdAt": "2026-11-27T10:00:06.000Z",
+              "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+              "dueDate": null,
+              "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+              "identifier": "WEB-6",
+              "labels": {
+                "nodes": []
+              },
+              "sortOrder": 6000,
+              "state": {
+                "id": "5eed0003-0000-4000-8000-000000000003"
+              },
+              "team": {
+                "id": "5eed0002-0000-4000-8000-000000000002"
+              },
+              "title": "Suite card",
+              "updatedAt": "2026-11-27T10:00:07.000Z",
+              "url": "https://linear.app/example/issue/WEB-6"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "IssueUpdate",
+          "query": "mutation IssueUpdate($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success issue { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } } }",
+          "variables": {
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+            "input": {
+              "title": "Suite card, renamed"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issueUpdate": {
+              "issue": {
+                "archivedAt": null,
+                "assignee": null,
+                "createdAt": "2026-11-27T10:00:06.000Z",
+                "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+                "dueDate": null,
+                "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+                "identifier": "WEB-6",
+                "labels": {
+                  "nodes": []
+                },
+                "sortOrder": 6000,
+                "state": {
+                  "id": "5eed0003-0000-4000-8000-000000000003"
+                },
+                "team": {
+                  "id": "5eed0002-0000-4000-8000-000000000002"
+                },
+                "title": "Suite card, renamed",
+                "updatedAt": "2026-11-27T10:00:20.000Z",
+                "url": "https://linear.app/example/issue/WEB-6"
+              },
+              "success": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issue": {
+              "archivedAt": null,
+              "assignee": null,
+              "createdAt": "2026-11-27T10:00:06.000Z",
+              "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+              "dueDate": null,
+              "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+              "identifier": "WEB-6",
+              "labels": {
+                "nodes": []
+              },
+              "sortOrder": 6000,
+              "state": {
+                "id": "5eed0003-0000-4000-8000-000000000003"
+              },
+              "team": {
+                "id": "5eed0002-0000-4000-8000-000000000002"
+              },
+              "title": "Suite card, renamed",
+              "updatedAt": "2026-11-27T10:00:20.000Z",
+              "url": "https://linear.app/example/issue/WEB-6"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issue": {
+              "archivedAt": null,
+              "assignee": null,
+              "createdAt": "2026-11-27T10:00:06.000Z",
+              "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+              "dueDate": null,
+              "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+              "identifier": "WEB-6",
+              "labels": {
+                "nodes": []
+              },
+              "sortOrder": 6000,
+              "state": {
+                "id": "5eed0003-0000-4000-8000-000000000003"
+              },
+              "team": {
+                "id": "5eed0002-0000-4000-8000-000000000002"
+              },
+              "title": "Suite card, renamed",
+              "updatedAt": "2026-11-27T10:00:20.000Z",
+              "url": "https://linear.app/example/issue/WEB-6"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issue": {
+              "archivedAt": null,
+              "assignee": null,
+              "createdAt": "2026-11-27T10:00:06.000Z",
+              "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+              "dueDate": null,
+              "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+              "identifier": "WEB-6",
+              "labels": {
+                "nodes": []
+              },
+              "sortOrder": 6000,
+              "state": {
+                "id": "5eed0003-0000-4000-8000-000000000003"
+              },
+              "team": {
+                "id": "5eed0002-0000-4000-8000-000000000002"
+              },
+              "title": "Suite card, renamed",
+              "updatedAt": "2026-11-27T10:00:20.000Z",
+              "url": "https://linear.app/example/issue/WEB-6"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "IssueUpdate",
+          "query": "mutation IssueUpdate($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success issue { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } } }",
+          "variables": {
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+            "input": {
+              "stateId": "5eed0004-0000-4000-8000-000000000004"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issueUpdate": {
+              "issue": {
+                "archivedAt": null,
+                "assignee": null,
+                "createdAt": "2026-11-27T10:00:06.000Z",
+                "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+                "dueDate": null,
+                "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+                "identifier": "WEB-6",
+                "labels": {
+                  "nodes": []
+                },
+                "sortOrder": 6000,
+                "state": {
+                  "id": "5eed0004-0000-4000-8000-000000000004"
+                },
+                "team": {
+                  "id": "5eed0002-0000-4000-8000-000000000002"
+                },
+                "title": "Suite card, renamed",
+                "updatedAt": "2026-11-27T10:00:21.000Z",
+                "url": "https://linear.app/example/issue/WEB-6"
+              },
+              "success": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "no-such-card-suite"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "errors": [
+            {
+              "extensions": {
+                "type": "invalid input",
+                "userPresentableMessage": "Argument Validation Error: id must be a UUID"
+              },
+              "message": "Argument Validation Error: id must be a UUID"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Comments",
+          "query": "query Comments($id: String!, $first: Int, $after: String) { issue(id: $id) { id comments(first: $first, after: $after) { nodes { id body createdAt user { id } issue { id } } pageInfo { hasNextPage endCursor } } } }",
+          "variables": {
+            "after": null,
+            "first": 100,
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issue": {
+              "comments": {
+                "nodes": [],
+                "pageInfo": {
+                  "endCursor": "c0",
+                  "hasNextPage": false
+                }
+              },
+              "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "CommentCreate",
+          "query": "mutation CommentCreate($input: CommentCreateInput!) { commentCreate(input: $input) { success comment { id body createdAt user { id } issue { id } } } }",
+          "variables": {
+            "input": {
+              "body": "From the suite\n\n[axiom-comment]: #suite-c1",
+              "id": "f4202de4-0c0a-4dd8-9109-f5bc59aeed96",
+              "issueId": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "commentCreate": {
+              "comment": {
+                "body": "From the suite\n\n[axiom-comment]: #suite-c1",
+                "createdAt": "2026-11-27T10:00:22.000Z",
+                "id": "f4202de4-0c0a-4dd8-9109-f5bc59aeed96",
+                "issue": {
+                  "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+                },
+                "user": {
+                  "id": "5eed0001-0000-4000-8000-000000000001"
+                }
+              },
+              "success": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Comments",
+          "query": "query Comments($id: String!, $first: Int, $after: String) { issue(id: $id) { id comments(first: $first, after: $after) { nodes { id body createdAt user { id } issue { id } } pageInfo { hasNextPage endCursor } } } }",
+          "variables": {
+            "after": null,
+            "first": 100,
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issue": {
+              "comments": {
+                "nodes": [
+                  {
+                    "body": "From the suite\n\n[axiom-comment]: #suite-c1",
+                    "createdAt": "2026-11-27T10:00:22.000Z",
+                    "id": "f4202de4-0c0a-4dd8-9109-f5bc59aeed96",
+                    "issue": {
+                      "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+                    },
+                    "user": {
+                      "id": "5eed0001-0000-4000-8000-000000000001"
+                    }
+                  }
+                ],
+                "pageInfo": {
+                  "endCursor": "c1",
+                  "hasNextPage": false
+                }
+              },
+              "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Comments",
+          "query": "query Comments($id: String!, $first: Int, $after: String) { issue(id: $id) { id comments(first: $first, after: $after) { nodes { id body createdAt user { id } issue { id } } pageInfo { hasNextPage endCursor } } } }",
+          "variables": {
+            "after": null,
+            "first": 100,
+            "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issue": {
+              "comments": {
+                "nodes": [
+                  {
+                    "body": "From the suite\n\n[axiom-comment]: #suite-c1",
+                    "createdAt": "2026-11-27T10:00:22.000Z",
+                    "id": "f4202de4-0c0a-4dd8-9109-f5bc59aeed96",
+                    "issue": {
+                      "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+                    },
+                    "user": {
+                      "id": "5eed0001-0000-4000-8000-000000000001"
+                    }
+                  }
+                ],
+                "pageInfo": {
+                  "endCursor": "c1",
+                  "hasNextPage": false
+                }
+              },
+              "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issue",
+          "query": "query Issue($id: String!) { issue(id: $id) { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } }",
+          "variables": {
+            "id": "f552dd43-6347-47b3-b750-13ec0d9b86c7"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issue": {
+              "archivedAt": null,
+              "assignee": null,
+              "createdAt": "2026-11-27T10:00:08.000Z",
+              "description": "[axiom-task]: #suite-2",
+              "dueDate": null,
+              "id": "f552dd43-6347-47b3-b750-13ec0d9b86c7",
+              "identifier": "WEB-7",
+              "labels": {
+                "nodes": []
+              },
+              "sortOrder": 7000,
+              "state": {
+                "id": "5eed0003-0000-4000-8000-000000000003"
+              },
+              "team": {
+                "id": "5eed0002-0000-4000-8000-000000000002"
+              },
+              "title": "Suite card 2",
+              "updatedAt": "2026-11-27T10:00:09.000Z",
+              "url": "https://linear.app/example/issue/WEB-7"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "IssueArchive",
+          "query": "mutation IssueArchive($id: String!) { issueArchive(id: $id) { success entity { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } } }",
+          "variables": {
+            "id": "f552dd43-6347-47b3-b750-13ec0d9b86c7"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issueArchive": {
+              "entity": {
+                "archivedAt": "2026-11-27T10:00:23.000Z",
+                "assignee": null,
+                "createdAt": "2026-11-27T10:00:08.000Z",
+                "description": "[axiom-task]: #suite-2",
+                "dueDate": null,
+                "id": "f552dd43-6347-47b3-b750-13ec0d9b86c7",
+                "identifier": "WEB-7",
+                "labels": {
+                  "nodes": []
+                },
+                "sortOrder": 7000,
+                "state": {
+                  "id": "5eed0003-0000-4000-8000-000000000003"
+                },
+                "team": {
+                  "id": "5eed0002-0000-4000-8000-000000000002"
+                },
+                "title": "Suite card 2",
+                "updatedAt": "2026-11-27T10:00:23.000Z",
+                "url": "https://linear.app/example/issue/WEB-7"
+              },
+              "success": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.linear.test/graphql",
+        "body": {
+          "operationName": "Issues",
+          "query": "query Issues($team: ID!, $first: Int, $after: String, $archived: Boolean) { issues(first: $first, after: $after, includeArchived: $archived, filter: { team: { id: { eq: $team } } }) { nodes { id title description dueDate sortOrder createdAt updatedAt archivedAt url state { id } team { id } assignee { id } labels { nodes { id } } } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": null,
+            "archived": false,
+            "first": 100,
+            "team": "5eed0002-0000-4000-8000-000000000002"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "data": {
+            "issues": {
+              "nodes": [
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:01.000Z",
+                  "description": null,
+                  "dueDate": null,
+                  "id": "5eed0008-0000-4000-8000-000000000008",
+                  "identifier": "WEB-1",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 1000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Issue 1",
+                  "updatedAt": "2026-11-27T10:00:01.000Z",
+                  "url": "https://linear.app/example/issue/WEB-1"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:02.000Z",
+                  "description": null,
+                  "dueDate": null,
+                  "id": "5eed0009-0000-4000-8000-000000000009",
+                  "identifier": "WEB-2",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 2000,
+                  "state": {
+                    "id": "5eed0004-0000-4000-8000-000000000004"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Issue 2",
+                  "updatedAt": "2026-11-27T10:00:02.000Z",
+                  "url": "https://linear.app/example/issue/WEB-2"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:03.000Z",
+                  "description": null,
+                  "dueDate": null,
+                  "id": "5eed000a-0000-4000-8000-00000000000a",
+                  "identifier": "WEB-3",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 3000,
+                  "state": {
+                    "id": "5eed0005-0000-4000-8000-000000000005"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Issue 3",
+                  "updatedAt": "2026-11-27T10:00:03.000Z",
+                  "url": "https://linear.app/example/issue/WEB-3"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:04.000Z",
+                  "description": null,
+                  "dueDate": null,
+                  "id": "5eed000b-0000-4000-8000-00000000000b",
+                  "identifier": "WEB-4",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 4000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Issue 4",
+                  "updatedAt": "2026-11-27T10:00:04.000Z",
+                  "url": "https://linear.app/example/issue/WEB-4"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:05.000Z",
+                  "description": null,
+                  "dueDate": null,
+                  "id": "5eed000c-0000-4000-8000-00000000000c",
+                  "identifier": "WEB-5",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 5000,
+                  "state": {
+                    "id": "5eed0004-0000-4000-8000-000000000004"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Issue 5",
+                  "updatedAt": "2026-11-27T10:00:05.000Z",
+                  "url": "https://linear.app/example/issue/WEB-5"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:06.000Z",
+                  "description": "Made by the contract suite\n\n[axiom-task]: #suite-1",
+                  "dueDate": null,
+                  "id": "df15e254-b111-47b3-b3f8-caaa5eabaf3f",
+                  "identifier": "WEB-6",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 6000,
+                  "state": {
+                    "id": "5eed0004-0000-4000-8000-000000000004"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card, renamed",
+                  "updatedAt": "2026-11-27T10:00:22.000Z",
+                  "url": "https://linear.app/example/issue/WEB-6"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:10.000Z",
+                  "description": "[axiom-task]: #suite-3",
+                  "dueDate": null,
+                  "id": "8540fb92-3ff6-45b5-829e-106523f65527",
+                  "identifier": "WEB-8",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 8000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card 3",
+                  "updatedAt": "2026-11-27T10:00:11.000Z",
+                  "url": "https://linear.app/example/issue/WEB-8"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:12.000Z",
+                  "description": "[axiom-task]: #suite-4",
+                  "dueDate": null,
+                  "id": "8c326401-418b-4540-9dd2-9c7a7694f78f",
+                  "identifier": "WEB-9",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 9000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card 4",
+                  "updatedAt": "2026-11-27T10:00:13.000Z",
+                  "url": "https://linear.app/example/issue/WEB-9"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:14.000Z",
+                  "description": "[axiom-task]: #suite-5",
+                  "dueDate": null,
+                  "id": "d8566616-0320-4a06-96cb-9d5adbbbb043",
+                  "identifier": "WEB-10",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 10000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card 5",
+                  "updatedAt": "2026-11-27T10:00:15.000Z",
+                  "url": "https://linear.app/example/issue/WEB-10"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:16.000Z",
+                  "description": "[axiom-task]: #suite-6",
+                  "dueDate": null,
+                  "id": "2ff131d4-5acb-4b43-a33b-59e9231f8eb7",
+                  "identifier": "WEB-11",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 11000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card 6",
+                  "updatedAt": "2026-11-27T10:00:17.000Z",
+                  "url": "https://linear.app/example/issue/WEB-11"
+                },
+                {
+                  "archivedAt": null,
+                  "assignee": null,
+                  "createdAt": "2026-11-27T10:00:18.000Z",
+                  "description": "[axiom-task]: #suite-7",
+                  "dueDate": null,
+                  "id": "04be0c6e-a476-4f3f-a330-0f12559419da",
+                  "identifier": "WEB-12",
+                  "labels": {
+                    "nodes": []
+                  },
+                  "sortOrder": 12000,
+                  "state": {
+                    "id": "5eed0003-0000-4000-8000-000000000003"
+                  },
+                  "team": {
+                    "id": "5eed0002-0000-4000-8000-000000000002"
+                  },
+                  "title": "Suite card 7",
+                  "updatedAt": "2026-11-27T10:00:19.000Z",
+                  "url": "https://linear.app/example/issue/WEB-12"
+                }
+              ],
+              "pageInfo": {
+                "endCursor": "c11",
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
