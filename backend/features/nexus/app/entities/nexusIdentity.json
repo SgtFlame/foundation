@@ -1,0 +1,19 @@
+{
+  "name": "Chat identities",
+  "description": "An account on an outside chat service linked to a person of the tenant (forge 26j-3a): the bot obeys only linked people. Made by the app when the person opens the one-time link the bot sent them (identity.link); removed by its person or a Nexus administrator. Its id is <connection>-<outside id>, so an outside account links to one person",
+  "owner": "app:nexus",
+  "titleField": "nickname",
+  "fields": [
+    {"id": "connection", "name": "Connection", "type": "text", "required": true},
+    {"id": "outsideId", "name": "Outside id", "type": "text", "required": true},
+    {"id": "nickname", "name": "Nickname", "type": "text"},
+    {"id": "user", "name": "User", "type": "relation", "relation": {"entity": "user"}, "required": true},
+    {"id": "verifiedBy", "name": "Verified by", "type": "text"},
+    {"id": "verifiedAt", "name": "Verified at", "type": "text"}
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)"
+  }
+}

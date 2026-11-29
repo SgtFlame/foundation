@@ -1,0 +1,18 @@
+{
+  "name": "Link claims",
+  "description": "A person opening a one-time link to link their outside chat account (forge 26j-3a), made by identity.link with the link's token as its id; the app checks the link (onLinkClaim) and links the account, or says why not in status and reason",
+  "owner": "app:nexus",
+  "titleField": "status",
+  "fields": [
+    {"id": "user", "name": "User", "type": "relation", "relation": {"entity": "user"}, "required": true},
+    {"id": "status", "name": "Status", "type": "enum", "options": [{"id": "pending", "name": "Pending"}, {"id": "linked", "name": "Linked"}, {"id": "refused", "name": "Refused"}], "default": "pending"},
+    {"id": "reason", "name": "Reason", "type": "text"},
+    {"id": "identity", "name": "Identity", "type": "text"},
+    {"id": "nickname", "name": "Nickname", "type": "text"}
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user && (record.status ?? 'pending') == 'pending')",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

@@ -1,0 +1,740 @@
+{
+  "id": "nexus-onLinkClaim",
+  "name": "A chat link was claimed",
+  "description": "Links an outside chat account to the person who claimed its one-time link, as the app (forge 26j-3a): the link must be one the bot sent, unused and less than a day old; the account's identity (id \u003cconnection\u003e-\u003coutside id\u003e) then names the person, the link is used up, and the claim says linked. Otherwise the claim says refused and why. A claim no longer pending changes nothing, so a redelivered claim settles once.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusLinkClaim",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string((record ?? {})._id ?? \"none\")"
+      }
+    },
+    {
+      "id": "claim",
+      "type": "records.get",
+      "title": "The claim as it is now",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusLinkClaim"
+      }
+    },
+    {
+      "id": "code",
+      "type": "records.get",
+      "title": "The link the bot sent",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusLinkCode"
+      }
+    },
+    {
+      "id": "iid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "code == nil ? \"none\" : string(code.connection) + \"-\" + string(code.outsideId)"
+      }
+    },
+    {
+      "id": "ident",
+      "type": "records.get",
+      "title": "The account's identity, if linked before",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusIdentity"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let stamp = now().UTC().Format(\"2006-01-02T15:04:05Z\");\nlet user = string(claim?.user ?? \"\");\nlet mineAlready = ident != nil \u0026\u0026 string(ident.user ?? \"\") == user;\nlet problem = code == nil ? \"This is not a link the bot sent.\" :\n  (code.used ?? false) \u0026\u0026 !mineAlready ? \"This link was already used.\" :\n  string(code.expiresAt ?? \"\") != \"\" \u0026\u0026 string(code.expiresAt) \u003c stamp ? \"This link expired. Ask the bot again with: link me\" : \"\";\n{skip: claim == nil || string(claim.status ?? \"pending\") != \"pending\",\n problem: problem,\n ident: {connection: string(code?.connection ?? \"\"), outsideId: string(code?.outsideId ?? \"\"), nickname: string(code?.nickname ?? \"\"), user: user, verifiedBy: \"link\", verifiedAt: stamp},\n create: ident == nil,\n nickname: string(code?.nickname ?? \"\")}"
+      }
+    },
+    {
+      "id": "skip?",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.skip"
+      }
+    },
+    {
+      "id": "ifSkip",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "refused?",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "ifRefused",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "refuseArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusLinkClaim\", set: {status: \"refused\", reason: plan.problem}}"
+      }
+    },
+    {
+      "id": "refuse",
+      "type": "live.sendCommand",
+      "title": "Say why not",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "create?",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.create"
+      }
+    },
+    {
+      "id": "ifCreate",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "createArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusIdentity\", values: plan.ident}"
+      }
+    },
+    {
+      "id": "createIdent",
+      "type": "live.sendCommand",
+      "title": "Link the account",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "updateArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusIdentity\", set: plan.ident}"
+      }
+    },
+    {
+      "id": "updateIdent",
+      "type": "live.sendCommand",
+      "title": "Link the account to them now",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "usedArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusLinkCode\", set: {used: true}}"
+      }
+    },
+    {
+      "id": "useCode",
+      "type": "live.sendCommand",
+      "title": "Use up the link",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "linkedArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusLinkClaim\", set: {status: \"linked\", identity: iid, nickname: plan.nickname}}"
+      }
+    },
+    {
+      "id": "linked",
+      "type": "live.sendCommand",
+      "title": "Say it is linked",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "claim",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "code",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "code",
+        "pin": "record"
+      },
+      "to": {
+        "node": "iid",
+        "pin": "code"
+      }
+    },
+    {
+      "from": {
+        "node": "iid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ident",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "claim",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "claim"
+      }
+    },
+    {
+      "from": {
+        "node": "code",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "code"
+      }
+    },
+    {
+      "from": {
+        "node": "ident",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "ident"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skip?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifSkip",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skip?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifSkip",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSkip",
+        "pin": "true"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSkip",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifRefused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifRefused",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refuseArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifRefused",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "refuseArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifRefused",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifCreate",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "create?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifCreate",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCreate",
+        "pin": "true"
+      },
+      "to": {
+        "node": "createIdent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "iid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "createIdent",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "createArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "createIdent",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updateArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCreate",
+        "pin": "false"
+      },
+      "to": {
+        "node": "updateIdent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "iid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updateIdent",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "updateArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updateIdent",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "createIdent",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "useCode",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "updateIdent",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "useCode",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "useCode",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "usedArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "useCode",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "useCode",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "linked",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linked",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "iid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkedArgs",
+        "pin": "iid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkedArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "linkedArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linked",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "createIdent",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "updateIdent",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "useCode",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "linked",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "createIdent",
+        "pin": "message"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    }
+  ]
+}

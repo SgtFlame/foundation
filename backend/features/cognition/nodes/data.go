@@ -1,6 +1,8 @@
 package cognitionnodes
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -664,6 +666,20 @@ func contributeDataNodes(reg *extensions.Registry) {
 		Pins:        cognition.Pins{Out: []cognition.Pin{cognition.DataPin("id", "ID", "string", "The new id")}},
 		Run: func(*cognition.Exec, cognition.Values) (cognition.Values, string, error) {
 			return cognition.Values{"id": strconv.FormatUint(features.NewTSID(), 10)}, "", nil
+		},
+	})
+	node(reg, 451, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: "data.randomToken"}, Title: "Random token", Category: "Data",
+		Description: "A new secret that cannot be guessed: 32 random bytes from the system's secure source as unpadded base64url text (letters, digits, - and _), for one-time links and codes. Unlike New id, which is ordered and guessable",
+		Example:     "Random token as the id of a one-time link sent to someone",
+		Volatile:    true,
+		Pins:        cognition.Pins{Out: []cognition.Pin{cognition.DataPin("token", "Token", "string", "The new token, 43 characters")}},
+		Run: func(*cognition.Exec, cognition.Values) (cognition.Values, string, error) {
+			b := make([]byte, 32)
+			if _, err := rand.Read(b); err != nil {
+				return nil, "", err
+			}
+			return cognition.Values{"token": base64.RawURLEncoding.EncodeToString(b)}, "", nil
 		},
 	})
 }

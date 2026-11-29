@@ -39,12 +39,14 @@ const AppID = "nexus"
 
 // The entity types.
 const (
-	EntityChannel  = "nexusChannel"
-	EntityMember   = "nexusMember"
-	EntityMessage  = "nexusMessage"
-	EntityReaction = "nexusReaction"
-	EntityAgent    = "nexusAgent"    // forge 28m: agents as channel members
-	EntityApproval = "nexusApproval" // forge 26j-2: a member's answer to a proposed reply
+	EntityChannel   = "nexusChannel"
+	EntityMember    = "nexusMember"
+	EntityMessage   = "nexusMessage"
+	EntityReaction  = "nexusReaction"
+	EntityAgent     = "nexusAgent"     // forge 28m: agents as channel members
+	EntityApproval  = "nexusApproval"  // forge 26j-2: a member's answer to a proposed reply
+	EntityIdentity  = "nexusIdentity"  // forge 26j-3a: an outside chat account linked to a person
+	EntityLinkClaim = "nexusLinkClaim" // forge 26j-3a: a person opening a one-time link
 )
 
 //go:embed app
