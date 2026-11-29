@@ -795,3 +795,5 @@ Forge's Tasks app (`taskboard`, part 30e) shows another app's records: it requir
 - `summary`: text, the line the chat shows for the call (`tools.Result.Summary`).
 
 Every other output is the content as before. `nexus.readChannel` is the first to use it (`Nexus.md` › *Changed in forge 26j-1*).
+
+**An editor kind's extra params reach its templates.** The params an editor kind takes beside its route's (`EditorKind.Params`) were given to its page prefab but not to its title and subject `details` templates; now `{params.<name>}` reads them there too (`kindPage`'s heading). Forge's Messaging tabs give `openedAt` from `params.message`.

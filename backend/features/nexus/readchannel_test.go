@@ -52,7 +52,7 @@ func TestReadChannelTool(t *testing.T) {
 	}
 	p := res.Segments[1]
 	if p.SourceID != "app:nexus" || p.ID != "m2" || p.Text != "Ship it Friday" || p.Location.Link != "workbench:nexusChannel/c1?message=m2" ||
-		p.Location.Entity != nexus.EntityMessage || p.Location.RecordID != "m2" || !strings.HasPrefix(p.Title, "#design › ") {
+		p.Location.Entity != nexus.EntityMessage || p.Location.RecordID != "m2" || !strings.HasPrefix(p.Title, "#design › ") || strings.Count(p.Title, ":") != 1 {
 		t.Fatalf("Bo's message as a passage: %+v", p)
 	}
 
