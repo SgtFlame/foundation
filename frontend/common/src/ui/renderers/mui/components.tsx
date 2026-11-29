@@ -58,6 +58,7 @@ import MarkdownText from '../../../components/markdown/MarkdownText.tsx'
 import type { RendererProps } from '../../points.ts'
 import { ErrorBox } from '../../UiRenderer.tsx'
 import { NamedIcon } from './icons.tsx'
+import { timeText, type TimeFormat } from './timeText.ts'
 import type { Field } from '../record/fields.ts'
 import { FieldDisplay } from '../record/FieldValue.tsx'
 import { FieldInput } from '../record/FieldEditor.tsx'
@@ -117,9 +118,12 @@ export function MuiDivider(p: P) {
 }
 
 export function MuiText(p: P) {
+  // A time before the text, in the viewer's zone (forge 40h follow-up)
+  const time = p.props.time ? timeText(p.props.time, (p.props.timeFormat as TimeFormat) ?? 'dateTime') : ''
   return (
-    <Typography variant={(p.props.variant as 'body1') ?? 'body1'} color={p.props.color as string} sx={sxOf(p)}>
-      {str(p.props.text)}
+    <Typography variant={(p.props.variant as 'body1') ?? 'body1'} color={p.props.color as string} sx={sxOf(p)}
+      title={time && typeof p.props.time === 'string' ? new Date(p.props.time).toLocaleString() : undefined}>
+      {time + str(p.props.text)}
     </Typography>
   )
 }

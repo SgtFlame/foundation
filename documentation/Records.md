@@ -646,3 +646,6 @@ Forge's part 40d (the CRM's `deal.moveStage`) added ***Move record*** (`records.
 ## Changed in forge 28m-2: *Get record* in a command reads through the decision
 
 In a command graph of the `rec` area, *Get record* now reads with the decision's `Read` (`data.GetFor`), as the record write nodes do: it waits for this process's last commit to that record, and the commit expects the record as read, so a change in between decides the command again. Before, two quick commands by one person (two votes, two reactions) could both see no record and the second create was refused with *there is already a record*.
+
+## Changed after forge 40h: user fields expand
+A `user` field (and `createdBy`) may be named in a query's `expand`, as a relation to `user` may: `_expanded.<field>` holds the person's `username`, `displayName` and `_title`, read from identity through `Deps.Users`. The CRM's *Open amount by owner* names its owners this way (`crm.pipelineTotals` expands `owner`). Test: `records/data` `TestExpandUserField`.

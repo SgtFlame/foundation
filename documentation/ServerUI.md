@@ -559,3 +559,8 @@ Forge's starter library builds on them: *Stat tile* (`statTile`, a live aggregat
 ## Changed in forge 26j-3e
 - *Open link* (`ui.openLink`) also takes an `https://` link, which the browser opens in a new tab (`window.open` with `noopener`), so a page can send a person to an outside install page (Messaging's *Chat bots*). Any other scheme is refused.
 - *Download* (`ui.download`) takes an optional `url` (a `data:` or `https:` URL of the file, saved in place of the text, such as `data:application/zip;base64,…` for a Teams app package) and `fileName` as inputs. The browser saves a download without a URL from its text (a `Blob`); before, it read only the URL, so the text was never saved.
+
+## Changed after forge 40h: times, people and funnels in the browser
+- **`mui.text` takes a `time`** (RFC 3339) shown before its `text` in the viewer's own zone and language, `timeFormat` `relative` (*3 hours ago*, *in 2 days*), `dateTime` (the default), `date` or `time`, with the exact time on hover. The formatting is `renderers/mui/timeText.ts`, tested by `yarn test`. The server cannot know the viewer's zone, so show a time this way rather than formatting it in an `=` expression.
+- **A `user` field** is picked among the tenant's members by name in `record.fieldEditor` and `record.form` (it was a text box of ids), and `record.fieldValue` names the person when the value is not expanded.
+- **`mui.chart`'s funnel** draws each stage as its own band, centred and as wide as its value, so a stage with nothing in it is an empty row under its name rather than a pinch between its neighbours (Recharts' funnel narrowed each stage toward the next one's value). Chart data never has a field named `fill`: Recharts paints every bar of the entry with it.
