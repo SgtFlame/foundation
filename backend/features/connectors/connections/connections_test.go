@@ -772,3 +772,50 @@ func TestDeletedConnectionUnregistersItsHook(t *testing.T) {
 		return err != nil
 	})
 }
+
+// A correlated trigger starts only on callbacks whose correlation key a
+// record holds, and is given that record (forge 26b-2).
+func TestCorrelatedCallbacks(t *testing.T) {
+	f := setup(t)
+	f.live.Correlate = func(_ features.ServiceArgs, entity, field string, key any) (map[string]any, bool, error) {
+		if entity == "invoice" && field == "job" && key == "j-paid" {
+			return map[string]any{"_id": "inv1", "job": key}, true, nil
+		}
+		return nil, false, nil
+	}
+	f.deps = *f.live
+	f.keep()
+	f.runJobs()
+	f.installWatcherOf("", map[string]any{"entity": "invoice", "field": "job"})
+	f.serve(connectorstest.Options("a", nil))
+	f.online("test.secure")
+	c := f.create(map[string]any{"type": "test.secure", "name": "Pushed", "owner": "tenant", "settings": map[string]any{"user": "u"},
+		"secrets": map[string]any{"password": "p"}})
+	var h hooks.Hook
+	eventually(t, "the hook made", 5*time.Second, func() bool {
+		var ok bool
+		h, ok, _ = hooks.Of(context.Background(), f.srv.JS(), 1, c.ID)
+		return ok
+	})
+	hs := &hooks.Server{NC: f.srv.Conn(), JS: f.srv.JS()}
+	for _, body := range []string{`{"id":"cb_x","jobId":"j-other"}`, `{"id":"cb_p","jobId":"j-paid"}`} {
+		r := httptest.NewRequest(http.MethodPost, hooks.Path+h.ID, bytes.NewReader([]byte(body)))
+		for k, v := range verify.Sign("hmac-sha256", "p", []byte(body), time.Now()) {
+			r.Header[k] = v
+		}
+		w := httptest.NewRecorder()
+		hs.ServeHTTP(w, r)
+		if w.Code != 200 {
+			t.Fatalf("%s: %d", body, w.Code)
+		}
+	}
+	eventually(t, "the paid invoice's hit", 5*time.Second, func() bool { return len(f.hits.all()) >= 1 })
+	time.Sleep(time.Second)
+	got := f.hits.all()
+	if len(got) != 1 {
+		t.Fatalf("hits %v, want the paid invoice once", got)
+	}
+	if rec, _ := got[0].(map[string]any); rec["_id"] != "inv1" {
+		t.Fatalf("hit %v", got[0])
+	}
+}

@@ -430,11 +430,15 @@ func ContributeTrigger(reg *extensions.Registry, deps func() Deps) {
 		Stream: func(ctx context.Context, js jetstream.JetStream, tenant uint64) (jetstream.Stream, error) {
 			return connectors.EventStream(ctx, js, tenant)
 		},
-		Accept: func(args features.ServiceArgs, _ json.RawMessage, e live.Event) bool {
+		Accept: func(args features.ServiceArgs, config json.RawMessage, e live.Event) bool {
 			c, ok, err := Get(args.Context(), deps().Projections, args.Principal.TenantID, e.Target.ID)
-			return err == nil && ok && deps().CheckUse(args, c) == nil
+			if err != nil || !ok || deps().CheckUse(args, c) != nil {
+				return false
+			}
+			_, ok = correlated(args, deps(), config, e)
+			return ok
 		},
-		Inputs: func(_ features.ServiceArgs, config json.RawMessage, e live.Event) (cognition.Values, error) {
+		Inputs: func(args features.ServiceArgs, config json.RawMessage, e live.Event) (cognition.Values, error) {
 			var payload map[string]any
 			_ = json.Unmarshal(e.Data, &payload)
 			var c connectorsnodes.OnConfig
@@ -445,7 +449,34 @@ func ContributeTrigger(reg *extensions.Registry, deps func() Deps) {
 			}
 			out["connection"] = e.Target.ID
 			out["event"] = map[string]any{"contract": c.Contract, "name": e.Type, "id": e.CommandID, "payload": payload, "at": e.Time}
+			if c.Correlate != nil {
+				rec, _ := correlated(args, deps(), config, e)
+				out["record"] = rec
+			}
 			return out, nil
 		},
 	})
+}
+
+// correlated is the record a correlated trigger's event names (forge
+// 26b-2): ok without correlate; else the record of its entity whose field
+// holds the event's correlation key, read as the trigger's principal.
+func correlated(args features.ServiceArgs, d Deps, config json.RawMessage, e live.Event) (map[string]any, bool) {
+	var c connectorsnodes.OnConfig
+	_ = json.Unmarshal(config, &c)
+	if c.Correlate == nil {
+		return nil, true
+	}
+	var payload map[string]any
+	_ = json.Unmarshal(e.Data, &payload)
+	key := connectorsnodes.CorrelationKey(payload, c.CorrelateKey)
+	if key == nil || c.CorrelateKey == "" || d.Correlate == nil {
+		return nil, false
+	}
+	rec, ok, err := d.Correlate(args, c.Correlate.Entity, c.Correlate.Field, key)
+	if err != nil {
+		log.With("connection", e.Target.ID).Warn(args.Context(), "the record correlated with event %s could not be read: %v", e.CommandID, err)
+		return nil, false
+	}
+	return rec, ok
 }

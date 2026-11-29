@@ -772,3 +772,7 @@ Deleting a connection now removes what it left at its service before its secrets
 3. purges the secrets, the mark with them.
 
 Each step is tried once, and a service that cannot be reached is logged. Tested by `TestDeletedConnectionUnregistersItsHook` and `TestDeletedConnectionRevokesItsSignIn`. `TestRenewDue` no longer depends on the day it runs.
+
+## Changed in forge 26b-2: correlated callbacks
+
+*On connector event* takes `correlate {entity, field}` for an event that is an operation's declared callback. Normalizing finds the payload field that holds the correlation key (`CallbackDef.Correlate.Event`, saved as `correlateKey`), and refuses an event that is no operation's callback. The trigger then starts only when a record of `entity` whose `field` equals the key exists, read as the trigger's principal (`connections.Deps.Correlate`, which `serve.go` sets to `recordsdata.FindBy`), and it gives that record as its `record` output: the invoice whose Checkout session the payment names. Without `correlate` nothing changes. Tested by `TestCorrelatedCallbacks`.

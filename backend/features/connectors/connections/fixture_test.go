@@ -390,15 +390,26 @@ func edge(fromNode, fromPin, toNode, toPin string) map[string]any {
 // On connector event test.echo@1 finished (of connection when given) that
 // hits with the event's jobId.
 func (f *fixture) installWatcher(connection string) {
+	f.installWatcherOf(connection, nil)
+}
+
+// installWatcherOf installs the watcher, correlated when correlate is
+// given: its hits are then the correlated records (forge 26b-2).
+func (f *fixture) installWatcherOf(connection string, correlate map[string]any) {
 	f.t.Helper()
 	own := "app:watcher"
 	cfg := map[string]any{"contract": connectorstest.ContractRef, "event": "finished"}
 	if connection != "" {
 		cfg["connection"] = connection
 	}
+	hit := edge("event", "jobId", "hit", "value")
+	if correlate != nil {
+		cfg["correlate"] = correlate
+		hit = edge("event", "record", "hit", "value")
+	}
 	g := map[string]any{"name": "On finished", "kind": livenodes.KindTrigger, "owner": own,
 		"nodes": []any{node("event", connectorsnodes.On, cfg), node("hit", "test.hit", nil)},
-		"edges": []any{edge("event", "then", "hit", "then"), edge("event", "jobId", "hit", "value")},
+		"edges": []any{edge("event", "then", "hit", "then"), hit},
 	}
 	res := f.ok("bp.import", "watcher-finished", map[string]any{"graph": g})
 	var d drafts.Draft
