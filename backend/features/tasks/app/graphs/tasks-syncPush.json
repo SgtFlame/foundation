@@ -99,22 +99,45 @@
       }
     },
     {
-      "id": "plan",
+      "id": "lq",
       "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "{where: {project: pid}, limit: 200}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "pushLabels",
+      "type": "records.query",
       "position": {
         "x": 1700,
         "y": 0
       },
       "config": {
+        "entity": "taskLabel"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
         "type": "json",
-        "expr": "let linked = tk != nil && pr != nil && string(pr.connection ?? \"\") != \"\" && string(pr.board ?? \"\") != \"\";\nlet list = string((st ?? {}).outsideList ?? \"\");\nlet card = tk == nil ? \"\" : string(tk.outsideId ?? \"\");\nlet doc = tk?.description;\nlet text = doc == nil ? \"\" : join(map(doc.content ?? [], join(map(#.content ?? [], string(#.text ?? \"\")), \"\")), \"\\n\\n\");\nlet fields = {title: tk?.title ?? \"\", description: text, due: string(tk?.due ?? \"\")};\nlet snap = tk?.outside?.synced;\nlet same = snap != nil && string(snap.title ?? \"\") == fields.title && string(snap.description ?? \"\") == fields.description && string(snap.due ?? \"\") == fields.due && string(snap.list ?? \"\") == list;\nlet mine = tk != nil && !(force ?? false) && (snap != nil ? same : int(tk._updatedBy ?? 0) == 0);\n{mode: !linked || mine || tk.state == \"proposed\" ? \"skip\" : (card == \"\" ? (list == \"\" ? \"skip\" : \"create\") : \"update\"),\n card: card, list: list, version: string(tk?.outside?.version ?? \"\"), moved: card != \"\" && list != \"\" && list != string(tk?.outside?.list ?? \"\"),\n board: string(pr?.board ?? \"\"), connection: string(pr?.connection ?? \"\"),\n fields: fields}"
+        "expr": "let labelIds = sort(filter(map(filter(pushLabels ?? [], string(#._id) in map(tk?.labels ?? [], string(#))), string(#.outsideId ?? \"\")), # != \"\"));\nlet labelKey = join(sort(map(tk?.labels ?? [], string(#))), \",\");\nlet linked = tk != nil \u0026\u0026 pr != nil \u0026\u0026 string(pr.connection ?? \"\") != \"\" \u0026\u0026 string(pr.board ?? \"\") != \"\";\nlet list = string((st ?? {}).outsideList ?? \"\");\nlet card = tk == nil ? \"\" : string(tk.outsideId ?? \"\");\nlet doc = tk?.description;\nlet text = doc == nil ? \"\" : join(map(doc.content ?? [], join(map(#.content ?? [], string(#.text ?? \"\")), \"\")), \"\\n\\n\");\nlet fields = {title: tk?.title ?? \"\", description: text, due: string(tk?.due ?? \"\"), labels: labelIds};\nlet snap = tk?.outside?.synced;\nlet same = snap != nil \u0026\u0026 string(snap.title ?? \"\") == fields.title \u0026\u0026 string(snap.description ?? \"\") == fields.description \u0026\u0026 string(snap.due ?? \"\") == fields.due \u0026\u0026 string(snap.list ?? \"\") == list \u0026\u0026 (snap.labels == nil || string(snap.labels) == labelKey);\nlet mine = tk != nil \u0026\u0026 !(force ?? false) \u0026\u0026 (snap != nil ? same : int(tk._updatedBy ?? 0) == 0);\n{mode: !linked || mine || tk.state == \"proposed\" ? \"skip\" : (card == \"\" ? (list == \"\" ? \"skip\" : \"create\") : \"update\"),\n card: card, list: list, version: string(tk?.outside?.version ?? \"\"), moved: card != \"\" \u0026\u0026 list != \"\" \u0026\u0026 list != string(tk?.outside?.list ?? \"\"),\n board: string(pr?.board ?? \"\"), connection: string(pr?.connection ?? \"\"),\n fields: fields, labelKey: labelKey}"
       }
     },
     {
       "id": "isSkip",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       },
       "config": {
@@ -126,7 +149,7 @@
       "id": "ifSkip",
       "type": "flow.branch",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 0
       }
     },
@@ -134,7 +157,7 @@
       "id": "skipped",
       "type": "flow.return",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 0
       },
       "config": {
@@ -145,7 +168,7 @@
       "id": "isCreate",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 200
       },
       "config": {
@@ -157,7 +180,7 @@
       "id": "ifCreate",
       "type": "flow.branch",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 200
       }
     },
@@ -165,7 +188,7 @@
       "id": "conn",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 400
       },
       "config": {
@@ -177,7 +200,7 @@
       "id": "board",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 600
       },
       "config": {
@@ -189,7 +212,7 @@
       "id": "list",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 800
       },
       "config": {
@@ -201,7 +224,7 @@
       "id": "title",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 1000
       },
       "config": {
@@ -213,7 +236,7 @@
       "id": "text",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 1200
       },
       "config": {
@@ -225,7 +248,7 @@
       "id": "due",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 1400
       },
       "config": {
@@ -234,11 +257,23 @@
       }
     },
     {
+      "id": "labelsV",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1600
+      },
+      "config": {
+        "expr": "plan.fields.labels",
+        "type": "json"
+      }
+    },
+    {
       "id": "create",
       "type": "connector.call",
       "title": "Make the card",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 0
       },
       "config": {
@@ -277,6 +312,12 @@
             "name": "due",
             "type": "string",
             "optional": true
+          },
+          {
+            "id": "labels",
+            "name": "labels",
+            "type": "json",
+            "optional": true
           }
         ],
         "outputs": [
@@ -307,11 +348,11 @@
       "id": "createdArgs",
       "type": "data.expression",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 0
       },
       "config": {
-        "expr": "{entity: \"taskItem\", set: {outsideId: id, outside: {id: id, version: version, updatedAt: updatedAt, list: list, synced: {title: plan.fields.title, description: plan.fields.description, due: plan.fields.due, list: list}}}}",
+        "expr": "{entity: \"taskItem\", set: {outsideId: id, outside: {id: id, version: version, updatedAt: updatedAt, list: list, synced: {title: plan.fields.title, description: plan.fields.description, due: plan.fields.due, list: list, labels: plan.labelKey}}}}",
         "type": "json"
       }
     },
@@ -320,7 +361,7 @@
       "type": "live.sendCommand",
       "title": "Keep the new card on the task",
       "position": {
-        "x": 3740,
+        "x": 4080,
         "y": 0
       },
       "config": {
@@ -331,8 +372,8 @@
       "id": "card",
       "type": "data.expression",
       "position": {
-        "x": 2040,
-        "y": 1600
+        "x": 2380,
+        "y": 1800
       },
       "config": {
         "expr": "plan.card",
@@ -343,8 +384,8 @@
       "id": "version",
       "type": "data.expression",
       "position": {
-        "x": 2040,
-        "y": 1800
+        "x": 2380,
+        "y": 2000
       },
       "config": {
         "expr": "plan.version",
@@ -355,8 +396,8 @@
       "id": "set",
       "type": "data.expression",
       "position": {
-        "x": 2040,
-        "y": 2000
+        "x": 2380,
+        "y": 2200
       },
       "config": {
         "expr": "plan.fields",
@@ -368,7 +409,7 @@
       "type": "connector.call",
       "title": "Change the card",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 200
       },
       "config": {
@@ -421,8 +462,8 @@
       "id": "moved",
       "type": "data.expression",
       "position": {
-        "x": 2040,
-        "y": 2200
+        "x": 2380,
+        "y": 2400
       },
       "config": {
         "expr": "plan.moved",
@@ -433,7 +474,7 @@
       "id": "ifMoved",
       "type": "flow.branch",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 200
       }
     },
@@ -442,7 +483,7 @@
       "type": "connector.call",
       "title": "Move the card",
       "position": {
-        "x": 3740,
+        "x": 4080,
         "y": 200
       },
       "config": {
@@ -495,11 +536,11 @@
       "id": "movedArgs",
       "type": "data.expression",
       "position": {
-        "x": 4080,
+        "x": 4420,
         "y": 0
       },
       "config": {
-        "expr": "{entity: \"taskItem\", set: {outside: {id: id, version: version, updatedAt: updatedAt, list: list, synced: {title: plan.fields.title, description: plan.fields.description, due: plan.fields.due, list: list}}}}",
+        "expr": "{entity: \"taskItem\", set: {outside: {id: id, version: version, updatedAt: updatedAt, list: list, synced: {title: plan.fields.title, description: plan.fields.description, due: plan.fields.due, list: list, labels: plan.labelKey}}}}",
         "type": "json"
       }
     },
@@ -508,7 +549,7 @@
       "type": "live.sendCommand",
       "title": "Keep the card's version",
       "position": {
-        "x": 4420,
+        "x": 4760,
         "y": 0
       },
       "config": {
@@ -519,11 +560,11 @@
       "id": "updatedArgs",
       "type": "data.expression",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 400
       },
       "config": {
-        "expr": "{entity: \"taskItem\", set: {outside: {id: id, version: version, updatedAt: updatedAt, list: list, synced: {title: plan.fields.title, description: plan.fields.description, due: plan.fields.due, list: list}}}}",
+        "expr": "{entity: \"taskItem\", set: {outside: {id: id, version: version, updatedAt: updatedAt, list: list, synced: {title: plan.fields.title, description: plan.fields.description, due: plan.fields.due, list: list, labels: plan.labelKey}}}}",
         "type": "json"
       }
     },
@@ -532,7 +573,7 @@
       "type": "live.sendCommand",
       "title": "Keep the card's version",
       "position": {
-        "x": 3740,
+        "x": 4080,
         "y": 400
       },
       "config": {
@@ -543,7 +584,7 @@
       "id": "conflict",
       "type": "data.expression",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 600
       },
       "config": {
@@ -555,7 +596,7 @@
       "id": "ifConflict",
       "type": "flow.branch",
       "position": {
-        "x": 3740,
+        "x": 4080,
         "y": 600
       }
     },
@@ -563,8 +604,8 @@
       "id": "pullIn",
       "type": "data.expression",
       "position": {
-        "x": 2040,
-        "y": 2400
+        "x": 2380,
+        "y": 2600
       },
       "config": {
         "expr": "{connection: plan.connection, card: plan.card, version: \"\"}",
@@ -575,8 +616,8 @@
       "id": "pullKey",
       "type": "data.expression",
       "position": {
-        "x": 2040,
-        "y": 2600
+        "x": 2380,
+        "y": 2800
       },
       "config": {
         "expr": "\"card-\" + plan.card",
@@ -587,8 +628,8 @@
       "id": "pullId",
       "type": "data.expression",
       "position": {
-        "x": 2040,
-        "y": 2800
+        "x": 2380,
+        "y": 3000
       },
       "config": {
         "expr": "\"pull-\" + plan.card + \"-conflict-\" + string(tk._seq)",
@@ -600,7 +641,7 @@
       "type": "jobs.enqueue",
       "title": "Pull the card to settle the conflict",
       "position": {
-        "x": 4760,
+        "x": 5100,
         "y": 0
       },
       "config": {
@@ -611,7 +652,7 @@
       "id": "conflict2",
       "type": "data.expression",
       "position": {
-        "x": 4080,
+        "x": 4420,
         "y": 200
       },
       "config": {
@@ -623,7 +664,7 @@
       "id": "ifConflict2",
       "type": "flow.branch",
       "position": {
-        "x": 4420,
+        "x": 4760,
         "y": 200
       }
     },
@@ -631,7 +672,7 @@
       "id": "failure",
       "type": "data.expression",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 800
       },
       "config": {
@@ -644,7 +685,7 @@
       "type": "live.sendCommand",
       "title": "Log the failure",
       "position": {
-        "x": 4760,
+        "x": 5100,
         "y": 200
       },
       "config": {
@@ -655,7 +696,7 @@
       "id": "done",
       "type": "flow.return",
       "position": {
-        "x": 5100,
+        "x": 5440,
         "y": 0
       },
       "config": {
@@ -1592,6 +1633,56 @@
       "to": {
         "node": "movedArgs",
         "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pidOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lq",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "lq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pushLabels",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "pushLabels",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pushLabels"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "labelsV",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "labelsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "labels"
       }
     }
   ]
