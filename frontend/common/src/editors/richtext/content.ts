@@ -16,6 +16,7 @@ import { log } from '../../logging/index.ts'
 import type { CollabContent, ContentFactory } from '../markdown/collab/CollabSession.ts'
 import { richTextSchema } from './extensions.ts'
 import { setupOf, storedSetup, type PageSetup } from './pages.ts'
+import { restoreDocument } from './restore.ts'
 import { applySuggestions } from './suggestApply.ts'
 
 const logger = log.In('collab').Tags('richtext')
@@ -68,6 +69,14 @@ export function docOf(text: string): Record<string, unknown> | undefined {
   return undefined
 }
 
+// restoreInto puts an earlier document (a version, forge 35b-4) in place
+// of the room's as one transaction (restore.ts), with its page setup
+export function restoreInto(doc: Y.Doc, json: Record<string, unknown>): string | undefined {
+  return restoreDocument(richTextSchema(), doc, fragmentOf(doc), (name) => headerFooterOf(doc, name as HeaderFooter), headerFooters, json, (page) =>
+    setPageSetup(doc, setupOf(page && typeof page === 'object' ? page : {})),
+  )
+}
+
 export const richTextContent: ContentFactory = (doc): CollabContent => {
   const fragment = fragmentOf(doc)
   return {
@@ -105,6 +114,7 @@ export const richTextContent: ContentFactory = (doc): CollabContent => {
     },
     edits: false,
     // A tool's suggestions go straight into the fragment (35b-5)
+    restore: (json) => restoreInto(doc, json),
     suggest: (control) => (control.by ? applySuggestions(richTextSchema(), fragment, control.suggestions ?? [], control.by, 'tool') : 'the suggestions name no author'),
     bridgeCursors: false,
   }

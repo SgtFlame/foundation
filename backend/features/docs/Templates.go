@@ -76,6 +76,11 @@ func Links(doc prosemirror.Node) []string {
 	}
 	var walk func(n prosemirror.Node)
 	walk = func(n prosemirror.Node) {
+		if n.Type == "chip" && n.Attrs["kind"] == "record" && n.Attrs["entity"] == EntityPage {
+			if id, ok := n.Attrs["id"].(string); ok {
+				add(id) // a chip to a page is a link to it (35b-4)
+			}
+		}
 		if n.Type == "pageLink" {
 			if id, ok := n.Attrs["page"].(string); ok {
 				add(id)

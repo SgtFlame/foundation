@@ -23,6 +23,7 @@ import Superscript from '@tiptap/extension-superscript'
 import CharacterCount from '@tiptap/extension-character-count'
 import type { Schema } from '@tiptap/pm/model'
 import { Footnote, MathBlock, MathInline, Mention } from './nodes.ts'
+import { Chip } from './chipNode.tsx'
 import { Indent, PageBreak, PageNumber, SectionBreak, TableOfContents } from './pageNodes.ts'
 import { blockNodes } from './blockNodes.ts'
 import { Deletion, Insertion } from './suggestMarks.ts'
@@ -52,6 +53,8 @@ export function baseExtensions(): AnyExtension[] {
     MathInline,
     MathBlock,
     Mention,
+    // Smart chips (forge 35b-4)
+    Chip,
     PageBreak,
     SectionBreak,
     TableOfContents,

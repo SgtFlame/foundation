@@ -52,6 +52,9 @@ export interface CollabContent {
   // Applies a tool's suggestions (forge 35b-5: docs.suggest), all or
   // none; why not when they cannot apply
   suggest?(control: Control): string | undefined
+  // Puts an earlier document in place of the shared one as one change
+  // (forge 35b-4: restoring a version); why not when it cannot
+  restore?(doc: Record<string, unknown>): string | undefined
   // Whether views publish cursors y-codemirror and y-monaco both read
   bridgeCursors?: boolean
 }
@@ -182,6 +185,12 @@ export class CollabSession {
   // every view and peer sees them, and answers whether they applied
   private applyEdits(control: Control) {
     if (!this.state.writer || !control.id) return
+    if (control.restore) {
+      const failed = this.content.restore ? this.content.restore(control.restore) : 'this document cannot be restored'
+      this.provider?.sendControl({ op: 'edited', id: control.id, code: failed ? 409 : 200, message: failed })
+      if (!failed) logger.With('fileId', this.fileId).info('restored an earlier version')
+      return
+    }
     if (control.suggestions) {
       const failed = this.content.suggest ? this.content.suggest(control) : 'this document does not take suggestions'
       this.provider?.sendControl({ op: 'edited', id: control.id, code: failed ? 409 : 200, message: failed })

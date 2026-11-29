@@ -71,6 +71,8 @@ import type { AiRequest } from './aiActions.ts'
 import { CommentHighlights } from './commentHighlights.ts'
 import { CommentsPanel, pendingFrom, type PendingComment, type Person } from './CommentsPanel.tsx'
 import { SuggestionsPanel } from './SuggestionsPanel.tsx'
+import { ChipMenu } from './ChipMenu.tsx'
+import type { ChipChoice } from './chips.ts'
 import { session as browserSession } from '../../session/session.ts'
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined'
 import AddCommentOutlinedIcon from '@mui/icons-material/AddCommentOutlined'
@@ -115,6 +117,9 @@ export interface RichTextViewProps {
   comments?: { page: string; people?: Person[] }
   // The ✨ menu's AI actions (forge 35b-5), sent to the chat by the editor
   onAsk?(r: AiRequest): void
+  // Smart chips (forge 35b-4): the records typing @ offers beside the
+  // comments' people and dates (pages, contacts)
+  chips?: ChipChoice[]
 }
 
 function useCollabState(session: CollabSession): CollabState {
@@ -254,6 +259,9 @@ export function RichTextView(p: RichTextViewProps) {
   const [pending, setPending] = useState<PendingComment>()
   const [commentAccess, setCommentAccess] = useState('')
   const me = browserSession.get().account?.user.id ?? ''
+  const chipPeople = useMemo<ChipChoice[]>(() => (p.comments?.people ?? []).map((u) => ({ kind: 'user', id: u.id, label: u.name })), [p.comments?.people])
+  const chipRecords = useMemo(() => p.chips ?? [], [p.chips])
+  const withChips = (content: ReactNode) => (editor && !locked ? <ChipMenu editor={editor} people={chipPeople} records={chipRecords}>{content}</ChipMenu> : content)
   const mayComment = !!p.comments && (commentAccess === 'write' || commentAccess === 'comment')
   const review = editor && (
     <>
@@ -352,8 +360,8 @@ export function RichTextView(p: RichTextViewProps) {
               },
             }}>
               {blockMode && editor ? (
-                <BlockChrome editor={editor} items={items} locked={locked} onCommand={p.onCommand}><EditorContent editor={editor} /></BlockChrome>
-              ) : <EditorContent editor={editor} />}
+                <BlockChrome editor={editor} items={items} locked={locked} onCommand={p.onCommand}>{withChips(<EditorContent editor={editor} />)}</BlockChrome>
+              ) : withChips(<EditorContent editor={editor} />)}
               {p.placeholder && editor?.isEmpty && !locked && (
                 <Typography color="text.disabled" sx={{ mt: -3.5, pointerEvents: 'none' }}>{p.placeholder}</Typography>
               )}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
@@ -29,6 +30,7 @@ func FollowSaves(ctx context.Context, root string, events volumeservice.FileEven
 		if !ok {
 			return
 		}
+		s.By = e.By
 		go MarkSaved(ctx, b(), s, time.Now().UTC())
 	})
 }
@@ -47,8 +49,21 @@ func MarkSaved(ctx context.Context, b *bus.Bus, s Saved, at time.Time) {
 	if links == nil {
 		links = []string{}
 	}
-	raw, _ := json.Marshal(map[string]any{"entity": EntityPage, "set": map[string]any{"lastSavedAt": at.Format(time.RFC3339), "hash": hash, "links": links}})
 	args := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipalFor(features.LocalTenantID, "docs")}
+	// Who edited since the last version (forge 35b-4): its next version's
+	// authors, added once each, before the hash that keeps a version
+	if len(s.By) > 0 {
+		items := make([]string, 0, len(s.By))
+		for _, u := range s.By {
+			items = append(items, strconv.FormatUint(u, 10))
+		}
+		edRaw, _ := json.Marshal(map[string]any{"entity": EntityPage, "field": "editors", "items": items})
+		edRes := b.Execute(bus.Request{ServiceArgs: args, ID: fmt.Sprintf("docs-editors-%s-%s-%d", page, hash[:16], at.UnixMilli()), Type: "record.addTo", Target: page, Args: edRaw})
+		if edRes.Common.Code >= 300 {
+			log.Debug(ctx, "page %s's editors were not kept: %s", page, edRes.Common.Message)
+		}
+	}
+	raw, _ := json.Marshal(map[string]any{"entity": EntityPage, "set": map[string]any{"lastSavedAt": at.Format(time.RFC3339), "hash": hash, "links": links}})
 	res := b.Execute(bus.Request{ServiceArgs: args, ID: fmt.Sprintf("docs-saved-%s-%s-%d", page, hash[:16], at.UnixMilli()), Type: "record.update", Target: page, Args: raw})
 	if res.Common.Code >= 300 {
 		log.Debug(ctx, "page %s was saved but not marked: %s", page, res.Common.Message)

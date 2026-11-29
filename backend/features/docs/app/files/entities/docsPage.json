@@ -24,7 +24,8 @@
     {"id": "trashedWith", "name": "Trashed with", "type": "text", "description": "The page whose trashing took it (itself for the page trashed), so restoring that page brings back what went with it and no more"},
     {"id": "lastSavedAt", "name": "Last saved", "type": "dateTime", "description": "When its document file was last written (page.saved)"},
     {"id": "hash", "name": "Hash", "type": "text", "description": "The SHA-256 of its document file as last saved"},
-    {"id": "links", "name": "Links", "type": "list", "items": {"id": "item", "name": "Page", "type": "text"}, "description": "The ids of the pages its document links to (page link blocks and workbench:docsPage links), kept from each save (forge 35a-3), so a page's backlinks are one query"}
+    {"id": "links", "name": "Links", "type": "list", "items": {"id": "item", "name": "Page", "type": "text"}, "description": "The ids of the pages its document links to (page link blocks and workbench:docsPage links), kept from each save (forge 35a-3), so a page's backlinks are one query"},
+    {"id": "editors", "name": "Edited by", "type": "list", "items": {"id": "item", "name": "Id", "type": "text"}, "description": "The ids of the users whose edits were saved since the page's last version, as text (forge 35b-4); the next version names them as its authors"}
   ],
   "indexes": [
     {"id": "by_volume_parent_rank", "fields": ["volume", "parent", "rank"]},

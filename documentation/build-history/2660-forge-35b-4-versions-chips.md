@@ -1,0 +1,3 @@
+### Forge 35b-4: version history and smart chips
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35b-4*, [MarkdownEditor.md](MarkdownEditor.md) › *Changed in forge 35b-4*). `docsVersion` records with snapshots in the file bucket, kept by the `onSaved` trigger at most every `versionMinutes` and thinned by age; who edited a save (`FileEvent.By`, the page's `editors`); *Version diff* and *Restore version* through `collabservice.RestoreDoc`; the `chip` node with the `@` menu and `doc.richText`'s `chips`, and `docs.pages`. Later parts: a new kind of chip is a `kind` in `chips.ts`, `chipNode.tsx` and `prosemirror/Chips.go` together; a change that puts a whole document back into an open room goes through `RestoreDoc`, never the file.

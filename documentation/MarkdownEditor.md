@@ -241,3 +241,11 @@ Forge's part 35c-2 ([forge 035c-2-BlockMode.md](../../forge/documentation/plans/
 - **Not built yet**: the database block (35c-3), making a page link from the menu (an app item calling `docs.page.add`), choosing a callout's icon, uploading into a file block, a hover menu per block (turn into, duplicate, colour), and dragging into or out of columns.
 
 Tests: `editors/richtext/blockOps.test.ts` (`yarn test`: moves of a block and a range, a drag as one undo step with `prosemirror-history`, the selected blocks, the slash query, filtering and an app's items), `text/prosemirror` `TestBlockModeNodes` (each block's derived Markdown and plain text).
+
+## Changed in forge 35b-4
+
+For Docs' version history and smart chips ([Docs.md](Docs.md) › *Built in forge 35b-4*):
+
+- **Who edited a save**: a room notes the users of writable connections whose updates reach it after the seed, and names them on the save's `volumeservice.FileEvent` (`By`), cleared when a save is asked for and kept again when it fails.
+- **`collabservice.RestoreDoc`** (Go only) puts a whole document back as a document kind's: through the open room's writer, by an `edit` control with `restore` (the document envelope), which the content's `restore` applies (`CollabContent.restore`; the rich-text content's `restore.ts` diffs it into the fragment and sets the page setup, headers and footers), answering `edited`; with no room open, into the file as a room would save it. A reader is refused (403), something that is not a document 400.
+- **The `chip` node** (`chipNode.tsx`, in `baseExtensions`): an inline atom typed with `@` in `RichTextView` (`ChipMenu`, offering `comments.people`, the new `chips` prop and dates); `doc.richText` takes `chips` ([ServerUI.md](ServerUI.md) primitives). `prosemirror` derives it (`Chips.go`): a record as a `workbench:` link, a person as `@name`, a date as its ISO date; its plain text is its label.

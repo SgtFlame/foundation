@@ -1,0 +1,108 @@
+package impl
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
+)
+
+// writablePage is a page users 7 and 8 may change and user 9 may read.
+type writablePage struct{ pageLike }
+
+func (p writablePage) Access(args features.ServiceArgs) (bool, *features.ServiceResponse) {
+	switch args.Principal.UserID {
+	case 7, 8:
+		return false, nil
+	case 9:
+		return true, nil
+	}
+	return false, args.Fail(http.StatusForbidden, log.Code("forbidden").Errorf("not shared with you"))
+}
+
+// A version goes into the file while nobody has it open, kept whole, and
+// to the writer once someone does; the restorer and whoever edited count
+// among the save's editors; a reader may not restore (forge 35b-4).
+func TestRestoreDoc(t *testing.T) {
+	root := t.TempDir()
+	volume := filepath.Join(root, "vol")
+	file := filepath.Join(volume, "page.doc.json")
+	_ = os.MkdirAll(volume, 0o755)
+	_ = os.WriteFile(filepath.Join(volume, volumeservice.MarkerFile), []byte("{}"), 0o644)
+	_ = os.WriteFile(file, []byte(`{"format":1,"doc":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Now."}]}]}}`), 0o644)
+	kinds := func(kind string) (collabservice.DocumentKind, bool) {
+		return collabservice.DocumentKind{Open: func(features.ServiceArgs, json.RawMessage) (collabservice.Document, *features.ServiceResponse) {
+			return writablePage{pageLike{file: file}}, nil
+		}}, kind == "page"
+	}
+	events := volumeservice.NewFileEvents()
+	saves := make(chan volumeservice.FileEvent, 8)
+	events.Subscribe(func(e volumeservice.FileEvent) { saves <- e })
+	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(events), WithDocumentKinds(kinds))
+	as := func(user uint64) features.ServiceArgs {
+		return features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: user, TenantID: features.LocalTenantID}}
+	}
+	version := json.RawMessage(`{"format":1,"doc":{"type":"doc","attrs":{"page":{"size":"a4"}},"content":[{"type":"paragraph","content":[{"type":"text","text":"Then."}]}]}}`)
+	restore := func(user uint64, doc json.RawMessage) collabservice.RestoreDocResponse {
+		return s.RestoreDoc(collabservice.RestoreDocArgs{ServiceArgs: as(user), Kind: "page", Ref: json.RawMessage(`{}`), Doc: doc})
+	}
+
+	if resp := restore(7, version); resp.Common.Code != 200 || resp.Live {
+		t.Fatalf("RestoreDoc = %+v", resp.Common)
+	}
+	raw, _ := os.ReadFile(file)
+	if !strings.Contains(string(raw), `"Then."`) || !strings.Contains(string(raw), `"size":"a4"`) {
+		t.Fatalf("file %s", raw)
+	}
+	if e := <-saves; !slices.Equal(e.By, []uint64{7}) {
+		t.Errorf("the save names %v", e.By)
+	}
+	if resp := restore(9, version); resp.Common.Code != http.StatusForbidden {
+		t.Fatalf("a reader gave %+v", resp.Common)
+	}
+	if resp := restore(7, json.RawMessage(`{"type":"paragraph"}`)); resp.Common.Code != http.StatusBadRequest {
+		t.Fatalf("a paragraph gave %+v", resp.Common)
+	}
+
+	// Open: 7 is the writer, 8 edits, then restores
+	id := s.OpenDoc(collabservice.OpenDocArgs{ServiceArgs: as(7), Kind: "page", Ref: json.RawMessage(`{}`)}).FileID
+	writer := newFakeConn()
+	go s.Collaborate(collabservice.CollaborateArgs{ServiceArgs: as(7), FileID: id, Conn: writer})
+	writer.expectControl(t, "writer role", func(c control) bool { return c.Op == "role" && c.Writer })
+	writer.in <- controlMessage(control{Op: "seeded"})
+	writer.expectControl(t, "ready", func(c control) bool { return c.Op == "ready" })
+	other := newFakeConn()
+	go s.Collaborate(collabservice.CollaborateArgs{ServiceArgs: as(8), FileID: id, Conn: other})
+	other.expectControl(t, "reader role", func(c control) bool { return c.Op == "role" && !c.Writer })
+	other.in <- syncMessage(syncUpdate, []byte{1, 2, 3})
+
+	answered := make(chan collabservice.RestoreDocResponse, 1)
+	go func() { answered <- restore(8, version) }()
+	var asked control
+	writer.expectControl(t, "edit", func(c control) bool { asked = c; return c.Op == "edit" })
+	if !strings.Contains(string(asked.Restore), `"Then."`) {
+		t.Fatalf("edit sent = %+v", asked)
+	}
+	writer.in <- controlMessage(control{Op: "edited", ID: asked.ID, Code: 200})
+	if resp := <-answered; resp.Common.Code != 200 || !resp.Live {
+		t.Fatalf("live RestoreDoc = %+v", resp.Common)
+	}
+	writer.in <- controlMessage(control{Op: "save", Markdown: string(version)})
+	select {
+	case e := <-saves:
+		if !slices.Equal(e.By, []uint64{8}) {
+			t.Errorf("the room's save names %v, want 8", e.By)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the room did not save")
+	}
+}

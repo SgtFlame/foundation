@@ -23,9 +23,12 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/records/data"
+	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 )
 
@@ -44,6 +47,12 @@ var log = logging.In("docs")
 type Deps struct {
 	Root    string // the knowledge base root
 	Volumes volumeservice.Service
+	// Since forge 35b-4, for versions: the records (pages and versions,
+	// read as the docs service), the file bucket keeping versions'
+	// documents (records/files) and the rooms a restore goes through
+	Records data.Deps
+	Files   recordsfiles.Files
+	Collab  collabservice.Service
 }
 
 // File is a volumeFile value: a file in a Volume, path relative to it.
@@ -209,6 +218,7 @@ type Saved struct {
 	Page  string
 	Hash  string
 	Links []string
+	By    []uint64 // who edited since the last save, when the room knows (forge 35b-4)
 }
 
 // SavedPage is the page whose document file an absolute path is, with the

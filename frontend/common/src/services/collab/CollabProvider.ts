@@ -34,6 +34,9 @@ export interface Control {
   // An edit's suggestions (forge 35b-5: docs.suggest) and whose they are
   suggestions?: { find?: string; replace?: string; after?: string; blocks?: Record<string, unknown>[] }[]
   by?: { author: string; name: string; time: number; id: string }
+  // An edit's document to put in place of the shared one (forge 35b-4:
+  // restoring a docs page's version)
+  restore?: Record<string, unknown>
 }
 
 export interface CollabProviderEvents {
