@@ -688,3 +688,49 @@ What Microsoft Graph's change notifications (`Calendar.md` › *Built in forge 2
   - Sharding: one shard, enough until a bot is in 2,500 guilds.
   - A retry later than Discord's nonce window posts again.
   - Authors' pictures.
+
+## Built in forge 26i
+
+`chat.teams` is Microsoft Teams behind `chat.messaging@1` (forge's part 26i, [026i-Teams.md](../../forge/documentation/plans/026i-Teams.md)), in `features/messaging/teams`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
+
+- **The type**: signed in with Microsoft (`OAuth {microsoft, Scopes}`, delegated Graph permissions: User.Read, Team.ReadBasic.All, Channel.ReadBasic.All, ChannelMember.Read.All, ChannelMessage.Read.All, ChannelMessage.Send, ChannelMessage.ReadWrite, Chat.ReadWrite, Files.ReadWrite.All, added to the Microsoft provider's scopes), so it posts as the person who signed in. The setting `team` names the team whose channels it sees; empty means chats only. `Receives` is `graph-client-state`, with a Registrar.
+  - `channels.list`: the team's channels (standard ones `channel`, private and shared ones `private`) and the person's chats (`/me/chats?$expand=members`: one on one `direct`, named after the other person; group and meeting chats `group`). A channel id is Graph's own. A team channel's ends in `@thread.tacv2` (or `@thread.skype`), which is how the type tells it from a chat (`teams.TeamChannel`).
+  - `members.list`: the channel's or chat's members, or the team's with no channel, by their user ids.
+  - `messages.list`: a team channel's top-level messages, a thread's replies, or a chat's messages. Graph lists newest first in pages of 50; they are given oldest first, with soft-deleted and system messages left out. A reply's id is `<thread>_<reply>` (`teams.SplitID`), since Graph reaches a reply only through its thread, and record ids allow only `[A-Za-z0-9_-]`. Chats have no threads. The cursor is the shared `messaging.DigestCursor`, read again until the window's oldest id (Teams ids are the milliseconds they were made at); it expires after a week.
+  - `message.post`: Graph takes no client key, so the key rides in the HTML body as an empty `<span data-axiom-key>`. It is looked up first among the person's own latest 50 messages there, so a retry posts once. Mentions `@<user id>` go out as `<at id="n">` with Graph's `mentions`, named from the members. Links become `<a>`, and new lines `<br>`.
+  - Files: `file.upload` puts the bytes in the team channel's files folder (`filesFolder`), or for a chat in the person's OneDrive under *Microsoft Teams Chat Files*. Its file id is the upload's GUID from its eTag, which Teams attaches by. The post finds the upload again among the folder's latest 200 files and sends a `reference` attachment with its `<attachment>` tag.
+  - `message.edit` reads the message first, keeps its key and attachments, and PATCHes the body. `message.delete` is `softDelete`, and gives `deleted: false` for a message already gone or missing. Either refuses someone else's message as `invalid` before Graph's 403, which would read as a failed sign-in.
+  - Reactions are `setReaction`/`unsetReaction` with the Unicode emoji. Graph's older names (`like`, `heart`, `laugh`, `surprised`, `sad`, `angry`) are read as chat.messaging's names. The emoji names moved to `messaging.EmojiOf`/`NameOf`, shared with Discord.
+  - Errors: 401 and 403 are `auth`, 404 and 410 `notFound`, 409 and 412 `conflict`, 429 (and a 503 with `Retry-After`) `rateLimited` with its wait, 5xx `unavailable`, other 4xx `invalid`.
+- **Push** (`push.go`):
+  - The Registrar subscribes when a trigger listens to a message event. It subscribes to each of the team's unarchived channels (`/teams/{team}/channels/{channel}/messages`, replies included) and to the person's chats (`/users/{id}/chats/getAllMessages`). When one listens to `channelChanged`, it also subscribes to `/teams/{team}/channels`.
+  - Each subscription goes to the hook URL with one `clientState`, the hook's secret, and to a lifecycle URL: the hook URL with `?lifecycle=` and itself (`teams.LifecycleURL`). Graph checks both URLs first with `?validationToken=`, which the Challenger echoes.
+  - Subscriptions are asked to last 55 minutes, under Graph's hour for chat messages.
+  - **Renewal**: the registration's new `RenewAt` (`connectors.HookRegistration.RenewAt`, kept as `HookState.Renew`) asks Reconcile for an Update 15 minutes before the first subscription ends. Before this, every registration was renewed `connections.RenewBefore` (a day) ahead of its expiry, so an hour-long one would have renewed on every pass. A registration without `RenewAt` keeps the old rule.
+  - Update finds the subscriptions by what Graph lists for the hook URL, not by kept ids. It renews each in place (PATCH `expirationDateTime`), makes the missing ones and removes doubles and those no longer wanted. A subscription Graph dropped is therefore made again once. With no kept secret, it makes them all again under a new one.
+  - **Notifications** carry no resource data (encryption is off). Receive checks every `clientState`, reads the message from Graph, and gives:
+    - `created`: `messagePosted`.
+    - An update whose edit time is the change's (within 2 s): `messageEdited`.
+    - Any other update: the message's reactions as `reactionChanged` with `added`. A reaction taken back is seen by the next `messages.list`; the bridge does not carry reactions.
+    - `deleted`, or a message read back deleted or missing: `messageDeleted`.
+    - A channel's change: `channelChanged`.
+  - Event ids are `p-`, `e-` (with the edit time in Unix ns) and `d-`, followed by the channel's short hash and the message id. Reactions and channel changes use a hash of what happened. Every id is one subject token, and a notification Graph sends again is one event.
+  - **Lifecycle notifications**: `reauthorizationRequired` reauthorizes the subscription. `subscriptionRemoved` makes it again at the hook URL its lifecycle URL carries, unless Graph lists one already. `missed` is left to the bridge's next pull.
+- **The pretend Graph** (`messaging/teams/teamssim`) is written from Graph's v1.0 reference. It holds one team with General, Random and the private Secret, a one on one chat with Dana, and a group chat. It covers:
+  - members, and messages with replies, newest first in `$top` pages with `nextLink`;
+  - soft deletes that keep `deletedDateTime`, edits by the sender only, and `setReaction`/`unsetReaction`;
+  - files folders, uploads by PUT and folder listings;
+  - subscriptions validated over HTTP before they are made, refused past an hour, renewed, listed, removed and reauthorized;
+  - a notification POSTed to every matching subscription on each change, and lifecycle notifications on demand (`Remove`, `Lifecycle`, `Drop`);
+  - bearer tokens, and `FailNext`.
+- **Tests**:
+  - `go test ./features/messaging/teams`: the `chat.messaging` suite, `CheckType`, channels and chats by kind, mentions and links both ways, no threads in chats, someone else's message refused as `invalid`, and a 429 with its wait.
+  - `TestPush`: five subscriptions validated and expiring in 55 minutes, renewing 15 minutes earlier. A post, a reply, an edit, a reaction, a chat message and a delete come through the hook as events, the same notification twice giving one event. A renewal 45 minutes on extends the same subscriptions without making any. A silently dropped subscription is made again by the next renewal, and a removed one by its lifecycle notification. Reauthorization is asked, and a new channel gives `channelChanged` and a subscription at the next renewal. Unregister removes them all; a subscription asked to last two hours is refused, leaving none.
+  - `go test ./features/connectors/connections -run TestRenewDue`: the renew time.
+  - `go test ./features/nexus -run TestBridgeTeams`: the bridge over `chat.teams`, with the subscriptions made by Reconcile through the Registrar on the real hook server. Dana's message and Lee's thread reply come in once, named. Ana's post goes out once, keyed in its HTML. Edits and deletes follow both ways, and nothing echoes.
+- **Not yet**:
+  - Recording against a real Microsoft 365 tenant, deferred until Dec 15. To check there: whether Teams keeps the key's `<span data-axiom-key>` (if not, the lookup needs another place), and whether `/users/{id}/chats/getAllMessages` takes a delegated subscription.
+  - Application permissions for channels a tenant admin consents to (`/teams/{id}/channels/getAllMessages`).
+  - Encrypted resource data.
+  - Authors' pictures.
+  - Hosted contents (inline images).
