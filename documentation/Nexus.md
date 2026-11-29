@@ -227,5 +227,5 @@ The fixture is the stack serve wires, with access control and a job runner for t
 - Mention counts per channel: mentions reach people as notifications instead.
 - Removing someone else from a channel.
 - Retention settings and channel export.
-- Bridges: the contract's authors carry no avatar yet. A mention of an outside member whose account is not linked stays as written (`@<member id>`). An outside file's content stays outside (the contract has no download).
+- Bridges: a mention of an outside member whose account is not linked stays as written (`@<member id>`). An outside file's content stays outside (the contract has no download).
 - A record command sent directly (`record.create` on `nexusMessage`) skips the command's checks: entity and row rules still hold, but such a message may claim `private: false` in a private channel.
