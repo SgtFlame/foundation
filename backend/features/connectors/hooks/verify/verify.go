@@ -1,7 +1,7 @@
 // Package verify checks the signatures of callbacks services push to a
 // hook (forge 26b-1), one function per scheme a type's Receives names:
-// stripe, github, standard-webhooks, hmac-sha256, google-channel and
-// graph-client-state. A type's Receive
+// stripe, github, standard-webhooks, hmac-sha256, google-channel,
+// graph-client-state and slack. A type's Receive
 // calls Verify with its connection's signing secret before it reads the
 // body. Sign makes a signed request for tests, as each service would.
 package verify
@@ -39,6 +39,10 @@ const (
 	// made, sent back inside every notification of the body's value list,
 	// which is not signed.
 	GraphClientState = "graph-client-state"
+	// Slack is Slack's request signing (forge 26g): v0= and the hex
+	// HMAC-SHA256 of "v0:<timestamp>:<body>" under the app's signing
+	// secret, with the timestamp in X-Slack-Request-Timestamp.
+	Slack = "slack"
 )
 
 // The headers each scheme reads.
@@ -51,6 +55,8 @@ const (
 	SignatureHeader = "X-Signature-256"
 	TimestampHeader = "X-Signature-Timestamp"
 	ChannelToken    = "X-Goog-Channel-Token"
+	SlackSignature  = "X-Slack-Signature"
+	SlackTimestamp  = "X-Slack-Request-Timestamp"
 )
 
 // ErrSignature is a signature that does not match, or is missing.
@@ -73,6 +79,16 @@ func Verify(scheme, secret string, h http.Header, body []byte, now time.Time) er
 		return standard(secret, h, body, now)
 	case HMACSHA256:
 		return generic(secret, h, body, now)
+	case Slack:
+		ts := h.Get(SlackTimestamp)
+		if err := fresh(ts, now); err != nil {
+			return err
+		}
+		sig, ok := strings.CutPrefix(h.Get(SlackSignature), "v0=")
+		if !ok || !equalHex(mac([]byte(secret), "v0:"+ts+":"+string(body)), sig) {
+			return ErrSignature
+		}
+		return nil
 	case GoogleChannel:
 		if !hmac.Equal([]byte(h.Get(ChannelToken)), []byte(secret)) {
 			return ErrSignature
@@ -114,6 +130,9 @@ func Sign(scheme, secret string, body []byte, now time.Time) http.Header {
 	case HMACSHA256:
 		h.Set(TimestampHeader, ts)
 		h.Set(SignatureHeader, "sha256="+hexMAC([]byte(secret), ts+"."+string(body)))
+	case Slack:
+		h.Set(SlackTimestamp, ts)
+		h.Set(SlackSignature, "v0="+hexMAC([]byte(secret), "v0:"+ts+":"+string(body)))
 	case GoogleChannel:
 		h.Set(ChannelToken, secret)
 	case GraphClientState:

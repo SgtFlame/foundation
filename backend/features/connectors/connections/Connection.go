@@ -235,7 +235,10 @@ type HookState struct {
 	// Expires is when the service drops the registration unless it is
 	// renewed (forge 28j): zero for never.
 	Expires time.Time `json:"expires,omitzero"`
-	At      time.Time `json:"at"`
+	// Renew is when it is renewed, when the registrar named a time
+	// (forge 26i); zero renews RenewBefore ahead of Expires.
+	Renew time.Time `json:"renew,omitzero"`
+	At    time.Time `json:"at"`
 }
 
 // HookSecret is the secret a connection keeps its hook's registration

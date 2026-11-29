@@ -618,3 +618,119 @@ What Microsoft Graph's change notifications (`Calendar.md` › *Built in forge 2
 - **The `graph-client-state` callback scheme** (`verify.GraphClientState`, in `connectors.Receivers`): Graph signs nothing; each notification in the body's `value` list carries the `clientState` given when the subscription was made. Every one must equal the connection's `hookSecret` (constant time); an empty list refuses. `verify.GraphBody` makes such a body for tests.
 - **`when.Windows`** gives the Windows zone name for an IANA zone, from the CLDR table `when.IANA` reads.
 - **Tests**: `hooks`' `TestChallenge` and the scheme in `TestSchemes`, `verify`'s `TestGraphClientState`, `when`'s `TestWindows`.
+
+## Built in forge 26g
+
+`chat.slack` is the first outside chat service behind `chat.messaging@1` (forge's part 26g, [026g-Slack.md](../../forge/documentation/plans/026g-Slack.md)), in `features/messaging/slack`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
+
+- **The type**: signed in with Slack (`OAuth: slack`, a bot token with the chat scopes of 26a-2), one setting, the Slack app's `signingSecret` (a secret), and `Receives: slack`. Every call is a Web API method posted form-encoded with the bot token.
+  - `channels.list` is `conversations.list` (public, private, group and direct conversations; a direct one named after the other person). `members.list` is `conversations.members` named from `users.list`, read once per session.
+  - `messages.list` is `conversations.history`, or `conversations.replies` for a thread, with the thread's first message left out, oldest first. Slack gives no changes since a point, so the cursor is a **digest cursor** (below), read again from its oldest message. A thread start deleted under its replies stays at Slack as a tombstone and is reported deleted. A cursor older than a week (`slack.CursorAge`) is `cursor_expired`.
+  - `message.post` is `chat.postMessage`, carrying our key in the message's metadata (event type `axiom_post`). The channel's or thread's latest messages are searched for the key first, so a retry posts once. With files, the upload is completed into the channel (`files.completeUploadExternal`, the text as its comment), and the message it made is found by its file and given the key with `chat.update`.
+  - `message.edit` and `message.delete` are `chat.update` and `chat.delete`. `message_not_found` on a delete is `deleted: false`. `reaction.add|remove` take `already_reacted` and `no_reaction` as done. `file.upload` is `files.getUploadURLExternal` and the upload.
+  - Text is Slack's escaping, `<@U…>` as `@U…`, `<url|text>` as a Markdown link, `<#C…|name>` as `#name` and `<!here>` as `@here`, both ways where Markdown has them (`slack.FromSlack`, `ToSlack`).
+  - Errors: Slack's `ok: false` codes map to connector codes (`channel_not_found` and the like `notFound`; `invalid_auth`, `missing_scope` and the like `auth`; `internal_error` and the like `unavailable`; `not_in_channel` `invalid`, naming the fix). A 429 is `rateLimited` with its `Retry-After` as `RetryAfterMs`.
+- **Events**: the Events API pushes to the connection's hook. Slack has no API to register one, so there is no `Registrar`; the hook URL (`connections.describe`) is pasted into the Slack app's *Event Subscriptions*.
+  - `Challenge` answers Slack's `url_verification` with its challenge.
+  - `Receive` verifies with the new **`verify.Slack`** scheme: `X-Slack-Signature: v0=` plus the hex HMAC-SHA256 of `v0:<timestamp>:<body>`, with `X-Slack-Request-Timestamp` within five minutes. `slack` joined `connectors.Receivers`.
+  - Event mapping:
+    - `message` (plain, `thread_broadcast`, `file_share`, `bot_message`, `me_message`) is `messagePosted`;
+    - `message_changed` is `messageEdited` (or `messageDeleted` for a tombstone; an unfurl that changes nothing is dropped);
+    - `message_deleted` is `messageDeleted`;
+    - `reaction_added|removed` on a message is `reactionChanged`;
+    - channel, group and membership events, and topic or name changes, are `channelChanged`.
+  - The notice id is Slack's `event_id`, so Slack's retries publish once. The author's name is read with `users.info`, best effort, since events carry none.
+- **The digest cursor** (`messaging.DigestCursor`, `NewDigestCursor`, `ParseDigestCursor`, `Changes`) is for any service that cannot list changes since a point: Discord and Teams after Slack. It records a window of up to 200 messages as a short hash per message of its text, edit time, files and reactions, its oldest id and when it was made. Listing from that oldest message again gives what is new or changed and the ids gone. Edits to messages older than the window are not seen by a cursor; the events carry those.
+- **The pretend workspace** (`messaging/slack/slacksim`) is an `http.Handler` with Slack's method and payload shapes: the team, the bot `U0BOT`, Dana and Lee, `#general`, `#random`, a private `#secret` and a direct message. It covers metadata, threads and tombstones, the upload v2 flow, `Fail(method, times, error, retryAfter)` (a 429 for `ratelimited`), and someone outside posting, editing, deleting or reacting (`Post`, `Edit`, `Delete`, `React`). Each change is pushed as a signed `event_callback` to the hook set with `SetHook`; `Envelope` and `Deliver` build and send one.
+- **Tests**:
+  - `go test ./features/messaging/slack`: the `chat.messaging` suite over the pretend workspace (the cursor expiring by its clock), `CheckType`, listing (names, mentions, links, a deleted thread start), the error mapping, signed event fixtures for every event kind (another secret or a stale signature refused, an unknown event dropped), `url_verification`, and the text both ways.
+  - `go test ./features/messaging`: `TestDigestCursor`.
+  - `go test ./features/connectors/hooks/verify`: Slack's scheme and its documented recipe.
+  - `go test ./features/nexus -run TestBridgeSlack`: the 26f-2 bridge over `chat.slack`, with events coming through the real hook server. Dana's message appears once, named, and Lee's reply keeps its thread. Ana's post goes out once, keyed in its metadata, and is not taken back in. Edits and deletes follow both ways.
+- **Not yet**:
+  - Recording against a real workspace (cassettes), deferred until Dec 15 with the Slack app's registration.
+  - Authors' pictures (`authorAvatar`): the contract has no field for them yet.
+  - Reading a file's content (`url_private` needs the token).
+  - Slack's other text marks (`*bold*`, `_italic_`), passed through unchanged.
+
+## Built in forge 26h
+
+`chat.discord` is the Discord bot behind `chat.messaging@1` (forge's part 26h, [026h-Discord.md](../../forge/documentation/plans/026h-Discord.md)), in `features/messaging/discord`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
+
+- **The type**: settings `botToken` (a secret) and `guild` (the server's id). There is no OAuth and no hook: events come over the Gateway, which the leased event source of 07c holds in one process at a time. Calls use REST v10 with `Authorization: Bot <token>`.
+  - `channels.list`: the guild's text and announcement channels; one that `@everyone` may not view is `private`. A bot sees no direct messages here.
+  - `members.list`: the guild's members, under their nicknames (the Server Members intent).
+  - `messages.list` reads a channel oldest first. A thread is the channel Discord makes from its first message, sharing its id, so a reply's `thread` is that message's id and listing a thread reads that channel. Thread notices (types 18 and 21) are left out. The cursor is the shared `messaging.DigestCursor`, read again from `after` its oldest id less one, and expires after a week.
+  - `message.post` sends our key as the message's `nonce` with `enforce_nonce`, so a retry within Discord's few minutes gives back the first message. The Gateway's `MESSAGE_CREATE` returns the nonce as `key`. A key over 25 characters goes as a hash (`discord.Nonce`). A reply whose thread does not exist yet starts it from the first message, named after its text.
+  - Files: `file.upload` asks for an upload URL (`POST /channels/{id}/attachments`) and puts the bytes there. Its file id is the uploaded file name, which the post attaches.
+  - Reactions take emoji names (`thumbsup`) as Unicode and back (`EmojiOf`, `NameOf`); a custom emoji is `name:id`. Text maps `<@id>` to `@id` both ways.
+  - Editing or deleting is done in the thread's channel when the message is a reply (`where`).
+  - Errors: 401 is `auth`, 404 `notFound` (unknown message `10008` on a delete is `deleted: false`), 403 `50001` `auth`, other 4xx `invalid`, 5xx `unavailable`.
+  - Rate limits: every route's bucket is followed from `X-RateLimit-Bucket`, `-Remaining` and `-Reset-After`. An exhausted bucket waits when its reset is within `MaxWait` (2 s); otherwise it is `rateLimited` without sending. A 429 is `rateLimited` with its `retry_after`.
+- **The Gateway** (`Watch`, `gateway.go`):
+  - It sends Identify with the guild, member, message, reaction and message content intents (`discord.Intents`), heartbeats with the last sequence, and treats a missed ACK as a zombie connection to drop.
+  - The cursor stored after each event is `{session, seq, url}`. A dropped connection, or a restarted watch on another process, Resumes from it, so nothing is lost or doubled. Op 7 reconnects. Op 9, or close code 4007 or 4009, identifies afresh; the next `messages.list` finds anything missed. Close code 4004 is a bad token and 4014 a missing intent, both `auth`.
+  - Event mapping: `MESSAGE_CREATE` is `messagePosted`. `MESSAGE_UPDATE` with an edit time is `messageEdited`; an embed or pin update is dropped. `MESSAGE_DELETE` is `messageDeleted`, `MESSAGE_REACTION_ADD|REMOVE` is `reactionChanged`, and `CHANNEL_*` on text channels is `channelChanged`. A thread's message is named by its parent channel, with the thread from `GUILD_CREATE`, `THREAD_CREATE` or asked of REST.
+  - Event ids come from what happened (`p-<id>`, `e-<id>-<edit time in Unix ns>`, `d-<id>`), so an event seen on two sessions publishes once. A reaction or channel event uses `<session>-<seq>`.
+  - **Every event id is one subject token**: the bridge makes job ids from it, and an id holding `.` or `:` never ran its job. That is a pitfall for every type.
+- **The pretend guild** (`messaging/discord/discordsim`) covers REST and the Gateway (`github.com/coder/websocket`) in Discord's shapes:
+  - snowflakes, `{code, message}` errors, nonces, threads, the attachment upload flow, and `Fail` and `Limit` per route;
+  - the Gateway with Hello, Identify and READY, `GUILD_CREATE` with threads, heartbeat ACKs, dispatches with sequences, Resume replaying what was missed, and Invalid Session;
+  - `Drop` and `Invalidate`, and `Stats` (the most connections open at once, Identify and Resume counts);
+  - someone else's `Post` (a reply starts a thread), `Edit`, `Delete` and `React`.
+- **Tests**:
+  - `go test ./features/messaging/discord`: the `chat.messaging` suite over the pretend guild, `CheckType`, errors, rate limits (a 429, and an exhausted bucket refused without sending), private channels and names.
+  - `TestGateway`: events with threads named by their parent. A drop resumes with the edit and reaction made while down. A watch restarted from its cursor gets the delete once. An invalidated session identifies again. One connection at a time, no event twice, every id one token.
+  - `go test ./features/nexus -run TestBridgeDiscord`: the bridge over `chat.discord` served by two adapter instances. The lease keeps one Gateway connection, Dana's message and Lee's thread reply come in once, and Ana's post goes out once with its key as the nonce. An edit made while the Gateway was dropped arrives after the resume, and deletes follow both ways.
+- **Not yet**:
+  - Recording against a real guild, deferred until Dec 15.
+  - Direct messages.
+  - Sharding: one shard, enough until a bot is in 2,500 guilds.
+  - A retry later than Discord's nonce window posts again.
+  - Authors' pictures.
+
+## Built in forge 26i
+
+`chat.teams` is Microsoft Teams behind `chat.messaging@1` (forge's part 26i, [026i-Teams.md](../../forge/documentation/plans/026i-Teams.md)), in `features/messaging/teams`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
+
+- **The type**: signed in with Microsoft (`OAuth {microsoft, Scopes}`, delegated Graph permissions: User.Read, Team.ReadBasic.All, Channel.ReadBasic.All, ChannelMember.Read.All, ChannelMessage.Read.All, ChannelMessage.Send, ChannelMessage.ReadWrite, Chat.ReadWrite, Files.ReadWrite.All, added to the Microsoft provider's scopes), so it posts as the person who signed in. The setting `team` names the team whose channels it sees; empty means chats only. `Receives` is `graph-client-state`, with a Registrar.
+  - `channels.list`: the team's channels (standard ones `channel`, private and shared ones `private`) and the person's chats (`/me/chats?$expand=members`: one on one `direct`, named after the other person; group and meeting chats `group`). A channel id is Graph's own. A team channel's ends in `@thread.tacv2` (or `@thread.skype`), which is how the type tells it from a chat (`teams.TeamChannel`).
+  - `members.list`: the channel's or chat's members, or the team's with no channel, by their user ids.
+  - `messages.list`: a team channel's top-level messages, a thread's replies, or a chat's messages. Graph lists newest first in pages of 50; they are given oldest first, with soft-deleted and system messages left out. A reply's id is `<thread>_<reply>` (`teams.SplitID`), since Graph reaches a reply only through its thread, and record ids allow only `[A-Za-z0-9_-]`. Chats have no threads. The cursor is the shared `messaging.DigestCursor`, read again until the window's oldest id (Teams ids are the milliseconds they were made at); it expires after a week.
+  - `message.post`: Graph takes no client key, so the key rides in the HTML body as an empty `<span data-axiom-key>`. It is looked up first among the person's own latest 50 messages there, so a retry posts once. Mentions `@<user id>` go out as `<at id="n">` with Graph's `mentions`, named from the members. Links become `<a>`, and new lines `<br>`.
+  - Files: `file.upload` puts the bytes in the team channel's files folder (`filesFolder`), or for a chat in the person's OneDrive under *Microsoft Teams Chat Files*. Its file id is the upload's GUID from its eTag, which Teams attaches by. The post finds the upload again among the folder's latest 200 files and sends a `reference` attachment with its `<attachment>` tag.
+  - `message.edit` reads the message first, keeps its key and attachments, and PATCHes the body. `message.delete` is `softDelete`, and gives `deleted: false` for a message already gone or missing. Either refuses someone else's message as `invalid` before Graph's 403, which would read as a failed sign-in.
+  - Reactions are `setReaction`/`unsetReaction` with the Unicode emoji. Graph's older names (`like`, `heart`, `laugh`, `surprised`, `sad`, `angry`) are read as chat.messaging's names. The emoji names moved to `messaging.EmojiOf`/`NameOf`, shared with Discord.
+  - Errors: 401 and 403 are `auth`, 404 and 410 `notFound`, 409 and 412 `conflict`, 429 (and a 503 with `Retry-After`) `rateLimited` with its wait, 5xx `unavailable`, other 4xx `invalid`.
+- **Push** (`push.go`):
+  - The Registrar subscribes when a trigger listens to a message event. It subscribes to each of the team's unarchived channels (`/teams/{team}/channels/{channel}/messages`, replies included) and to the person's chats (`/users/{id}/chats/getAllMessages`). When one listens to `channelChanged`, it also subscribes to `/teams/{team}/channels`.
+  - Each subscription goes to the hook URL with one `clientState`, the hook's secret, and to a lifecycle URL: the hook URL with `?lifecycle=` and itself (`teams.LifecycleURL`). Graph checks both URLs first with `?validationToken=`, which the Challenger echoes.
+  - Subscriptions are asked to last 55 minutes, under Graph's hour for chat messages.
+  - **Renewal**: the registration's new `RenewAt` (`connectors.HookRegistration.RenewAt`, kept as `HookState.Renew`) asks Reconcile for an Update 15 minutes before the first subscription ends. Before this, every registration was renewed `connections.RenewBefore` (a day) ahead of its expiry, so an hour-long one would have renewed on every pass. A registration without `RenewAt` keeps the old rule.
+  - Update finds the subscriptions by what Graph lists for the hook URL, not by kept ids. It renews each in place (PATCH `expirationDateTime`), makes the missing ones and removes doubles and those no longer wanted. A subscription Graph dropped is therefore made again once. With no kept secret, it makes them all again under a new one.
+  - **Notifications** carry no resource data (encryption is off). Receive checks every `clientState`, reads the message from Graph, and gives:
+    - `created`: `messagePosted`.
+    - An update whose edit time is the change's (within 2 s): `messageEdited`.
+    - Any other update: the message's reactions as `reactionChanged` with `added`. A reaction taken back is seen by the next `messages.list`; the bridge does not carry reactions.
+    - `deleted`, or a message read back deleted or missing: `messageDeleted`.
+    - A channel's change: `channelChanged`.
+  - Event ids are `p-`, `e-` (with the edit time in Unix ns) and `d-`, followed by the channel's short hash and the message id. Reactions and channel changes use a hash of what happened. Every id is one subject token, and a notification Graph sends again is one event.
+  - **Lifecycle notifications**: `reauthorizationRequired` reauthorizes the subscription. `subscriptionRemoved` makes it again at the hook URL its lifecycle URL carries, unless Graph lists one already. `missed` is left to the bridge's next pull.
+- **The pretend Graph** (`messaging/teams/teamssim`) is written from Graph's v1.0 reference. It holds one team with General, Random and the private Secret, a one on one chat with Dana, and a group chat. It covers:
+  - members, and messages with replies, newest first in `$top` pages with `nextLink`;
+  - soft deletes that keep `deletedDateTime`, edits by the sender only, and `setReaction`/`unsetReaction`;
+  - files folders, uploads by PUT and folder listings;
+  - subscriptions validated over HTTP before they are made, refused past an hour, renewed, listed, removed and reauthorized;
+  - a notification POSTed to every matching subscription on each change, and lifecycle notifications on demand (`Remove`, `Lifecycle`, `Drop`);
+  - bearer tokens, and `FailNext`.
+- **Tests**:
+  - `go test ./features/messaging/teams`: the `chat.messaging` suite, `CheckType`, channels and chats by kind, mentions and links both ways, no threads in chats, someone else's message refused as `invalid`, and a 429 with its wait.
+  - `TestPush`: five subscriptions validated and expiring in 55 minutes, renewing 15 minutes earlier. A post, a reply, an edit, a reaction, a chat message and a delete come through the hook as events, the same notification twice giving one event. A renewal 45 minutes on extends the same subscriptions without making any. A silently dropped subscription is made again by the next renewal, and a removed one by its lifecycle notification. Reauthorization is asked, and a new channel gives `channelChanged` and a subscription at the next renewal. Unregister removes them all; a subscription asked to last two hours is refused, leaving none.
+  - `go test ./features/connectors/connections -run TestRenewDue`: the renew time.
+  - `go test ./features/nexus -run TestBridgeTeams`: the bridge over `chat.teams`, with the subscriptions made by Reconcile through the Registrar on the real hook server. Dana's message and Lee's thread reply come in once, named. Ana's post goes out once, keyed in its HTML. Edits and deletes follow both ways, and nothing echoes.
+- **Not yet**:
+  - Recording against a real Microsoft 365 tenant, deferred until Dec 15. To check there: whether Teams keeps the key's `<span data-axiom-key>` (if not, the lookup needs another place), and whether `/users/{id}/chats/getAllMessages` takes a delegated subscription.
+  - Application permissions for channels a tenant admin consents to (`/teams/{id}/channels/getAllMessages`).
+  - Encrypted resource data.
+  - Authors' pictures.
+  - Hosted contents (inline images).
