@@ -18,6 +18,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/messaging"
 	"github.com/SgtFlame/foundation/backend/features/messaging/msgtest"
 	"github.com/SgtFlame/foundation/backend/features/nexus"
+	"github.com/SgtFlame/foundation/backend/features/notifications"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 )
 
@@ -364,5 +365,113 @@ func TestBridgeFiles(t *testing.T) {
 	}
 	if fs, _ := here["files"].([]any); len(fs) != 0 {
 		t.Fatalf("Dana's message holds files here: %v", here["files"])
+	}
+}
+
+// Forge 26f-2: an outside delete taken before its post (each event has its
+// own trigger) keeps the message as deleted, and the post that follows adds
+// nothing.
+func TestBridgeDeleteBeforePost(t *testing.T) {
+	s := newStack(t)
+	conn := s.serveChat()
+	chanID := "c-design"
+	s.ok(features.LocalUserID, "channel.create", chanID, map[string]any{"name": "design"})
+	if res := s.raw(features.LocalUserID, "record.update", chanID, map[string]any{"entity": nexus.EntityChannel,
+		"set": map[string]any{"bridgeConnection": conn, "bridgeChannel": "general"}}); res.Common.Code >= 300 {
+		t.Fatalf("bridging: %s %+v", res.Common.Message, res.Problems)
+	}
+	publish := func(event, id string, payload map[string]any) {
+		b, _ := json.Marshal(payload)
+		if err := connectors.PublishEvent(context.Background(), s.srv.JS(), features.LocalTenantID, conn, messaging.ContractRef, event, id, b, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	inChannel := func() []map[string]any {
+		var out []map[string]any
+		for _, r := range s.find(features.LocalUserID, nexus.EntityMessage, map[string]any{"channel": chanID}) {
+			b, _ := json.Marshal(r)
+			var m map[string]any
+			_ = json.Unmarshal(b, &m)
+			out = append(out, m)
+		}
+		return out
+	}
+	publish("messageDeleted", "late-1", map[string]any{"id": "late-1", "channel": "general", "message": "m-late"})
+	until(t, "the deleted message kept", func() bool { ms := inChannel(); return len(ms) == 1 && ms[0]["deleted"] == true })
+	publish("messagePosted", "late-2", map[string]any{"id": "late-2", "channel": "general",
+		"message": messaging.Message{ID: "m-late", Channel: "general", Author: messaging.Author{ID: "u-dana", Name: "Dana"}, Text: "Oops, wrong channel", Posted: time.Now().UTC().Format(time.RFC3339)}})
+	time.Sleep(2 * time.Second)
+	ms := inChannel()
+	if len(ms) != 1 || ms[0]["deleted"] != true || ms[0]["text"] != "" {
+		t.Fatalf("after the late post: %v", ms)
+	}
+}
+
+// Forge 26f-2: mentions of people cross a bridge when their outside account
+// is linked: @<member id> outside is @<their name> here, a mention that
+// notifies them, and a mention here goes out as @<member id>.
+func TestBridgeMentions(t *testing.T) {
+	s := newStack(t)
+	conn := s.serveChat()
+	chanID := "c-design"
+	s.ok(features.LocalUserID, "channel.create", chanID, map[string]any{"name": "design"})
+	if res := s.raw(features.LocalUserID, "record.update", chanID, map[string]any{"entity": nexus.EntityChannel,
+		"set": map[string]any{"bridgeConnection": conn, "bridgeChannel": "general"}}); res.Common.Code >= 300 {
+		t.Fatalf("bridging: %s %+v", res.Common.Message, res.Problems)
+	}
+	s.ok(ana, "channel.join", chanID, nil)
+	s.ok(bo, "channel.join", chanID, nil)
+	// Lee's outside account is Bo's
+	if res := s.asService("record.create", conn+"-u-lee", map[string]any{"entity": nexus.EntityIdentity, "values": map[string]any{
+		"connection": conn, "outsideId": "u-lee", "nickname": "Lee", "user": fmt.Sprint(bo), "verifiedBy": "link"}}); res.Common.Code >= 300 {
+		t.Fatalf("identity: %s %+v", res.Common.Message, res.Problems)
+	}
+
+	// Dana mentions Lee outside: here it mentions Bo, who is notified
+	dana := fmt.Sprint(s.mustChat(conn, msgtest.ControlRef, "post", map[string]any{"user": "u-dana", "text": "@u-lee can you review?"})["id"])
+	var here map[string]any
+	until(t, "Dana's message here", func() bool {
+		for _, r := range s.find(ana, nexus.EntityMessage, map[string]any{"channel": chanID}) {
+			b, _ := json.Marshal(r)
+			var m map[string]any
+			_ = json.Unmarshal(b, &m)
+			if fmt.Sprint(m["outsideId"]) == dana {
+				here = m
+				return true
+			}
+		}
+		return false
+	})
+	if here["text"] != "@User8 can you review?" || fmt.Sprint(here["mentions"]) != "[8]" {
+		t.Fatalf("Dana's message here: %v %v", here["text"], here["mentions"])
+	}
+	until(t, "Bo's mention", func() bool {
+		raw, _ := json.Marshal(map[string]any{})
+		v, _, fail := s.subs.Once(user(bo), notifications.MineQuery, raw)
+		if fail != nil {
+			t.Fatal(fail.Message)
+		}
+		b, _ := json.Marshal(v)
+		return strings.Contains(string(b), "You were mentioned in #design")
+	})
+
+	// Ana mentions Bo here: it goes out as @u-lee
+	s.ok(ana, "message.post", "m-ana-1", map[string]any{"channel": chanID, "text": "@User8 thanks", "mentions": []string{fmt.Sprint(bo)}})
+	until(t, "Ana's mention outside", func() bool {
+		o := str(s.get(ana, nexus.EntityMessage, "m-ana-1"), "outsideId")
+		for _, m := range s.outside(conn) {
+			if m.ID == o {
+				return m.Text == "@u-lee thanks"
+			}
+		}
+		return false
+	})
+	// and nothing is edited after
+	time.Sleep(time.Second)
+	if r := s.get(ana, nexus.EntityMessage, "m-ana-1"); str(r, "text") != "@User8 thanks" || str(r, "edited") == "true" {
+		t.Fatalf("Ana's message here: %v", r)
+	}
+	if r := s.get(ana, nexus.EntityMessage, fmt.Sprint(here["_id"])); str(r, "edited") == "true" {
+		t.Fatalf("Dana's message was edited: %v", r)
 	}
 }

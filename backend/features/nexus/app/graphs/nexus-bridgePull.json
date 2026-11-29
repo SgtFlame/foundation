@@ -1,7 +1,7 @@
 {
   "id": "nexus-bridgePull",
   "name": "Take a message from a bridge",
-  "description": "The job taking a message posted, edited or deleted on an outside chat service into its bridged channel (forge 26f-2), as the app, one at a time per outside message. A message the channel already holds by its outside id is edited or deleted; the echo of our own post (its key one of our messages) only keeps its outside id; any other message is posted as its outside author (a name, an avatar when the service gives one, and their member id; no person of the tenant), its id made from the channel and the outside id, so a redelivered event posts nothing, and in the thread of the message it replies to, with its files named (outsideFiles; their content stays outside). Skipped for a connection or channel no channel is bridged to. A new message keeps its author's standing (forge 26j-3c): member, with linkedUser, when their outside account is linked to a person, else outside; and, unless it mentions the bot, the channel's agents it names as @\u003cname\u003e become its mentions, which runs them.",
+  "description": "The job taking a message posted, edited or deleted on an outside chat service into its bridged channel (forge 26f-2), as the app, one at a time per outside message. A message the channel already holds by its outside id is edited or deleted; the echo of our own post (its key one of our messages) only keeps its outside id; any other message is posted as its outside author (a name, an avatar when the service gives one, and their member id; no person of the tenant), its id made from the channel and the outside id, so a redelivered event posts nothing, and in the thread of the message it replies to, with its files named (outsideFiles; their content stays outside). A delete that comes before its post (each has its own trigger) keeps the message as deleted, so the post that follows finds it and adds nothing. Skipped for a connection or channel no channel is bridged to. A new message keeps its author's standing (forge 26j-3c): member, with linkedUser, when their outside account is linked to a person, else outside; and, unless it mentions the bot, the channel's agents it names as @\u003cname\u003e become its mentions, which runs them. A mention of an outside member whose account is linked to a person (@\u003cmember id\u003e) becomes a mention of that person, written @\u003ctheir name\u003e as the composer writes it, and notifies them.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:nexus",
@@ -235,7 +235,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let ex = first(found ?? []);\nlet mine = own != nil \u0026\u0026 string(own.channel ?? \"\") == string(chan?._id ?? \"\") ? own : nil;\nlet msg = kind == \"deleted\" ? {} : (message ?? {});\nlet text = string(msg.text ?? \"\");\nlet thread = string(msg.thread ?? \"\");\nlet root = first(roots ?? []);\nlet clean = replace(replace(replace(replace(replace(oid, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\");\nlet author = msg.author ?? {};\nlet linked = identity == nil ? \"\" : string(identity.user ?? \"\");\nlet low = lower(text);\nlet named = (msg.botMentioned ?? false) ? [] : map(filter(members ?? [], string(#.agent ?? \"\") != \"\" \u0026\u0026 string(#.name ?? \"\") != \"\" \u0026\u0026 low contains \"@\" + lower(string(#.name))), string(#.agent));\n{mode: chan == nil || oid == \"\" ? \"skip\" :\n   kind == \"deleted\" ? (ex != nil \u0026\u0026 !(ex.deleted ?? false) ? \"update\" : \"skip\") :\n   ex == nil \u0026\u0026 mine != nil ? (string(mine.outsideId ?? \"\") == \"\" ? \"update\" : \"skip\") :\n   ex == nil ? \"create\" :\n   kind == \"edited\" \u0026\u0026 !(ex.deleted ?? false) \u0026\u0026 string(ex.text ?? \"\") != text ? \"update\" : \"skip\",\n target: ex != nil ? ex._id : mine != nil ? mine._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + clean,\n create: {entity: \"nexusMessage\", values: {channel: string(chan?._id ?? \"\"), authorName: string(author.name ?? author.id ?? \"\"), authorAvatar: string(author.avatar ?? \"\"), outsideAuthor: string(author.id ?? \"\"),\n   text: text, parent: thread == \"\" || thread == oid ? \"\" : (root != nil ? root._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + replace(replace(replace(replace(replace(thread, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\")),\n   private: chan?.private ?? false, outsideId: oid, outsideSynced: {text: text},\n   standing: linked != \"\" ? \"member\" : \"outside\", linkedUser: linked, mentions: named,\n     outsideFiles: map(msg.files ?? [], ({name: string(#.name ?? #.id ?? \"\"), size: #.size ?? 0, contentType: string(#.contentType ?? \"\")}))}},\n update: {entity: \"nexusMessage\", set: kind == \"deleted\" ? {deleted: true, text: \"\", mentions: [], files: [], outsideSynced: {text: \"\", deleted: true}} :\n   ex == nil ? {outsideId: oid, outsideSynced: {text: text}} : {text: text, edited: true, outsideSynced: {text: text}}}}"
+        "expr": "let ex = first(found ?? []);\nlet mine = own != nil \u0026\u0026 string(own.channel ?? \"\") == string(chan?._id ?? \"\") ? own : nil;\nlet msg = kind == \"deleted\" ? {} : (message ?? {});\nlet text = string(msg.text ?? \"\");\nlet thread = string(msg.thread ?? \"\");\nlet root = first(roots ?? []);\nlet clean = replace(replace(replace(replace(replace(oid, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\");\nlet author = msg.author ?? {};\nlet linked = identity == nil ? \"\" : string(identity.user ?? \"\");\nlet links = sortBy(filter(people ?? [], #._expanded?.user != nil \u0026\u0026 string(#.outsideId ?? \"\") != \"\" \u0026\u0026 text contains \"@\" + string(#.outsideId)), len(string(#.outsideId)), \"desc\");\nlet shown = reduce(links, replace(#acc, \"@\" + string(#.outsideId), \"@\" + replace(string(#._expanded.user._title ?? \"\"), \" \", \"\")), text);\nlet low = lower(text);\nlet named = (msg.botMentioned ?? false) ? [] : map(filter(members ?? [], string(#.agent ?? \"\") != \"\" \u0026\u0026 string(#.name ?? \"\") != \"\" \u0026\u0026 low contains \"@\" + lower(string(#.name))), string(#.agent));\n{mode: chan == nil || oid == \"\" ? \"skip\" :\n   kind == \"deleted\" ? (ex == nil ? \"create\" : !(ex.deleted ?? false) ? \"update\" : \"skip\") :\n   ex == nil \u0026\u0026 mine != nil ? (string(mine.outsideId ?? \"\") == \"\" ? \"update\" : \"skip\") :\n   ex == nil ? \"create\" :\n   kind == \"edited\" \u0026\u0026 !(ex.deleted ?? false) \u0026\u0026 string(ex.text ?? \"\") != shown ? \"update\" : \"skip\",\n target: ex != nil ? ex._id : mine != nil ? mine._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + clean,\n create: kind == \"deleted\" ? {entity: \"nexusMessage\", values: {channel: string(chan?._id ?? \"\"), text: \"\", deleted: true, private: chan?.private ?? false, outsideId: oid, outsideSynced: {text: \"\", deleted: true}, standing: \"outside\"}} :\n   {entity: \"nexusMessage\", values: {channel: string(chan?._id ?? \"\"), authorName: string(author.name ?? author.id ?? \"\"), authorAvatar: string(author.avatar ?? \"\"), outsideAuthor: string(author.id ?? \"\"),\n   text: shown, parent: thread == \"\" || thread == oid ? \"\" : (root != nil ? root._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + replace(replace(replace(replace(replace(thread, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\")),\n   private: chan?.private ?? false, outsideId: oid, outsideSynced: {text: shown},\n   standing: linked != \"\" ? \"member\" : \"outside\", linkedUser: linked, mentions: uniq(concat(named, map(links, string(#.user)))),\n     outsideFiles: map(msg.files ?? [], ({name: string(#.name ?? #.id ?? \"\"), size: #.size ?? 0, contentType: string(#.contentType ?? \"\")}))}},\n update: {entity: \"nexusMessage\", set: kind == \"deleted\" ? {deleted: true, text: \"\", mentions: [], files: [], outsideSynced: {text: \"\", deleted: true}} :\n   ex == nil ? {outsideId: oid, outsideSynced: {text: string(mine?.text ?? text)}} : {text: shown, edited: true, outsideSynced: {text: shown}}}}"
       }
     },
     {
@@ -370,6 +370,30 @@
       },
       "config": {
         "retryable": true
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {connection: connection}, expand: [\"user\"], limit: 500}"
+      }
+    },
+    {
+      "id": "people",
+      "type": "records.query",
+      "title": "The connection's linked chat identities, for mentions",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusIdentity"
       }
     }
   ],
@@ -912,6 +936,36 @@
       "to": {
         "node": "failed",
         "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "people",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "people",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "people"
       }
     }
   ]
