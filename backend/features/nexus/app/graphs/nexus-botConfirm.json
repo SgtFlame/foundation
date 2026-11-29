@@ -1,0 +1,1584 @@
+{
+  "id": "nexus-botConfirm",
+  "name": "The bot acts on a plan's button",
+  "description": "The job acting on a press of a bot plan's button on an outside chat service (forge 26j-3b), as the app. Only the person who asked may press, only on the newest plan of the thread (others are told so), and only within a day. Cancel closes the plan. Confirm claims the plan once (an update expecting its sequence, so a second press or a redelivered event runs nothing), then runs the mode again as the asker's personal agent, on their behalf and without holding its writes (nexus-botRun), given the plan they confirmed: its writes are made as the agent's own roles allow, never the app's. The outcome is kept on the nexusBotRun and posted in the thread, keyed so it is posted once.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The connection the press came through"
+          },
+          {
+            "id": "channel",
+            "type": "string",
+            "description": "The outside channel's id"
+          },
+          {
+            "id": "message",
+            "type": "string",
+            "description": "The plan message's id"
+          },
+          {
+            "id": "action",
+            "type": "string",
+            "description": "The button, confirm:\u003cmention\u003e or cancel:\u003cmention\u003e"
+          },
+          {
+            "id": "user",
+            "type": "string",
+            "description": "Who pressed it, at the service"
+          },
+          {
+            "id": "thread",
+            "type": "string",
+            "description": "The thread the plan is in"
+          },
+          {
+            "id": "press",
+            "type": "string",
+            "description": "The press event's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "root",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "(thread ?? \"\") != \"\" ? thread : (message ?? \"none\")"
+      }
+    },
+    {
+      "id": "runId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"bot-\" + connection + \"-\" + root"
+      }
+    },
+    {
+      "id": "runRec",
+      "type": "records.get",
+      "title": "The plan",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusBotRun"
+      }
+    },
+    {
+      "id": "idId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "connection + \"-\" + ((user ?? \"\") == \"\" ? \"none\" : user)"
+      }
+    },
+    {
+      "id": "identity",
+      "type": "records.get",
+      "title": "Who pressed it, in Axiom",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusIdentity"
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "runRec == nil || string(runRec.agent ?? \"\") == \"\" ? \"none\" : string(runRec.agent)"
+      }
+    },
+    {
+      "id": "agentRec",
+      "type": "records.get",
+      "title": "The asker's personal agent",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusAgent"
+      }
+    },
+    {
+      "id": "pre",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = runRec;\nlet a = string(action ?? \"\");\nlet kind = hasPrefix(a, \"confirm:\") ? \"confirm\" : \"cancel\";\nlet planFor = kind == \"confirm\" ? trimPrefix(a, \"confirm:\") : trimPrefix(a, \"cancel:\");\nlet presser = identity == nil ? \"\" : string(identity.user ?? \"\");\nlet expired = r != nil \u0026\u0026 string(r.expiresAt ?? \"\") != \"\" \u0026\u0026 now().UTC().Format(\"2006-01-02T15:04:05Z\") \u003e string(r.expiresAt);\nlet agentOk = agentRec != nil \u0026\u0026 (agentRec.personal ?? false) \u0026\u0026 (agentRec.enabled ?? true) \u0026\u0026 string(agentRec._createdBy ?? \"\") == string(r?.user ?? \"\");\nlet state = r == nil || string(r.status ?? \"\") != \"planned\" ? \"skip\" : planFor != string(r.planFor ?? \"\") ? \"stale\" : presser == \"\" || presser != string(r.user ?? \"\") ? \"notYou\" : expired ? \"expired\" : kind == \"cancel\" ? \"cancel\" : !agentOk ? \"noAgent\" : \"confirm\";\nlet doneKey = \"bot-done-\" + connection + \"-\" + planFor;\n{state: state, say: state in [\"stale\", \"notYou\"], close: state in [\"expired\", \"cancel\", \"noAgent\"],\n post: {channel: channel, thread: root, key: \"bot-press-\" + connection + \"-\" + press,\n   text: state == \"stale\" ? \"That plan was replaced; confirm the newest one.\" : \"Only \" + string(r?.userName ?? \"the person who asked\") + \" can confirm or cancel this.\"},\n closeArgs: {entity: \"nexusBotRun\", expect: r?._seq,\n   set: {status: state == \"cancel\" ? \"cancelled\" : state == \"expired\" ? \"expired\" : \"failed\",\n     outcome: state == \"cancel\" ? \"Cancelled\" : state == \"expired\" ? \"Expired\" : \"The personal agent is gone or turned off\"}},\n closePost: {channel: channel, thread: root, key: doneKey,\n   text: state == \"cancel\" ? \"Cancelled: nothing was changed.\" : state == \"expired\" ? \"This plan expired, so nothing was changed. Mention me again.\" : \"Your personal agent is gone or turned off, so nothing was changed.\"},\n startArgs: {entity: \"nexusBotRun\", expect: r?._seq, set: {status: \"running\"}},\n agent: string(r?.agent ?? \"\"), mode: string(r?.mode ?? \"\"), tools: agentRec?.tools ?? [],\n facts: {channel: \"\", asker: string(r?.userName ?? \"\")},\n request: \"You planned this for my request (\" + string(r?.request ?? \"\") + \"):\\n\" + string(r?.plan ?? \"\") + \"\\n\\nI confirm it. Carry out the plan now, then say briefly what you did.\",\n doneKey: doneKey}"
+      }
+    },
+    {
+      "id": "confirm?",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "pre.state == \"confirm\""
+      }
+    },
+    {
+      "id": "ifConfirm",
+      "type": "flow.branch",
+      "title": "Confirmed?",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "close?",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "pre.close"
+      }
+    },
+    {
+      "id": "ifClose",
+      "type": "flow.branch",
+      "title": "Close it?",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "say?",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "pre.say"
+      }
+    },
+    {
+      "id": "ifSay",
+      "type": "flow.branch",
+      "title": "Say why not?",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "sayPost",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "pre.post"
+      }
+    },
+    {
+      "id": "say",
+      "type": "flow.callGraph",
+      "title": "Say why not",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-botPost",
+        "inputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The connection to post through"
+          },
+          {
+            "id": "post",
+            "name": "post",
+            "type": "json",
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "said",
+      "type": "flow.return",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "rid",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(runRec?._id ?? \"none\")"
+      }
+    },
+    {
+      "id": "closeArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "pre.closeArgs"
+      }
+    },
+    {
+      "id": "closeIt",
+      "type": "live.sendCommand",
+      "title": "Close the plan",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "closePost",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "pre.closePost"
+      }
+    },
+    {
+      "id": "sayClosed",
+      "type": "flow.callGraph",
+      "title": "Say it is closed",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "graph": "nexus-botPost",
+        "inputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The connection to post through"
+          },
+          {
+            "id": "post",
+            "name": "post",
+            "type": "json",
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "closed",
+      "type": "flow.return",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "raced",
+      "type": "flow.return",
+      "title": "Someone else's press got it",
+      "position": {
+        "x": 3740,
+        "y": 600
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "startArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "pre.startArgs"
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Claim the plan",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "pAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "pre.agent"
+      }
+    },
+    {
+      "id": "pMode",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "pre.mode"
+      }
+    },
+    {
+      "id": "pRequest",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "pre.request"
+      }
+    },
+    {
+      "id": "pTools",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 2000
+      },
+      "config": {
+        "type": "json",
+        "expr": "pre.tools"
+      }
+    },
+    {
+      "id": "pFacts",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 2200
+      },
+      "config": {
+        "type": "json",
+        "expr": "pre.facts"
+      }
+    },
+    {
+      "id": "no",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "false"
+      }
+    },
+    {
+      "id": "run",
+      "type": "flow.callGraph",
+      "title": "Run it, as their personal agent",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "graph": "nexus-botRun",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "mode",
+            "name": "mode",
+            "type": "string",
+            "description": "The chat mode to run"
+          },
+          {
+            "id": "request",
+            "name": "request",
+            "type": "string",
+            "description": "What the person asked, and in a confirmed run the plan they confirmed"
+          },
+          {
+            "id": "plan",
+            "name": "plan",
+            "type": "bool",
+            "description": "Whether to plan only, holding every write"
+          },
+          {
+            "id": "tools",
+            "name": "tools",
+            "type": "json",
+            "description": "The personal agent's tools, by name"
+          },
+          {
+            "id": "facts",
+            "name": "facts",
+            "type": "json",
+            "description": "What the mention brought: {channel: the bridged channel's name, subject: the channel's botSubject, asker: their name at the service}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "reply",
+            "name": "reply",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "planned",
+            "name": "planned",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "doneArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusBotRun\", set: {status: \"done\", outcome: reply ?? \"\"}}"
+      }
+    },
+    {
+      "id": "finish",
+      "type": "live.sendCommand",
+      "title": "Keep the outcome",
+      "position": {
+        "x": 4080,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "donePost",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{channel: channel, thread: root, key: pre.doneKey, text: trim(reply ?? \"\") == \"\" ? \"Done.\" : reply}"
+      }
+    },
+    {
+      "id": "sayDone",
+      "type": "flow.callGraph",
+      "title": "Say what it did",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-botPost",
+        "inputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The connection to post through"
+          },
+          {
+            "id": "post",
+            "name": "post",
+            "type": "json",
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "failArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusBotRun\", set: {status: \"failed\", outcome: error ?? \"the run failed\"}}"
+      }
+    },
+    {
+      "id": "failIt",
+      "type": "live.sendCommand",
+      "title": "Keep the failure",
+      "position": {
+        "x": 4080,
+        "y": 600
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "failPost",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{channel: channel, thread: root, key: pre.doneKey, text: \"I could not finish: \" + (error ?? \"the run failed\")}"
+      }
+    },
+    {
+      "id": "sayFailed",
+      "type": "flow.callGraph",
+      "title": "Say it failed",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "graph": "nexus-botPost",
+        "inputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The connection to post through"
+          },
+          {
+            "id": "post",
+            "name": "post",
+            "type": "json",
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "outputs": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "thread"
+      },
+      "to": {
+        "node": "root",
+        "pin": "thread"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "root",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "runId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "root",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runId",
+        "pin": "root"
+      }
+    },
+    {
+      "from": {
+        "node": "runId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runRec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "idId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "idId",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "idId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "identity",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "runRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "runRec"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agentRec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "runRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "runRec"
+      }
+    },
+    {
+      "from": {
+        "node": "identity",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "identity"
+      }
+    },
+    {
+      "from": {
+        "node": "agentRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "agentRec"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "action"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "action"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "press"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "press"
+      }
+    },
+    {
+      "from": {
+        "node": "root",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "root"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "confirm?",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "close?",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "say?",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifConfirm",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "confirm?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifConfirm",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifConfirm",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifClose",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "close?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifClose",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifClose",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifSay",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "say?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifSay",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSay",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayPost",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSay",
+        "pin": "true"
+      },
+      "to": {
+        "node": "say",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "say",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "sayPost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "say",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "say",
+        "pin": "then"
+      },
+      "to": {
+        "node": "said",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "runRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "rid",
+        "pin": "runRec"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closeArgs",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "ifClose",
+        "pin": "true"
+      },
+      "to": {
+        "node": "closeIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closeIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "closeArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closeIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "closeIt",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "raced",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closePost",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "closeIt",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "sayClosed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "sayClosed",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "closePost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayClosed",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "sayClosed",
+        "pin": "then"
+      },
+      "to": {
+        "node": "closed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "ifConfirm",
+        "pin": "true"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "startArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "raced",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pAgent",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pMode",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pRequest",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pTools",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pFacts",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "run",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "asAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "pMode",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "mode"
+      }
+    },
+    {
+      "from": {
+        "node": "pRequest",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "no",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pTools",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "tools"
+      }
+    },
+    {
+      "from": {
+        "node": "pFacts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "then"
+      },
+      "to": {
+        "node": "finish",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "finish",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "doneArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "finish",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "donePost",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "root",
+        "pin": "value"
+      },
+      "to": {
+        "node": "donePost",
+        "pin": "root"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "donePost",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "donePost",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "finish",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "sayDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "finish",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "sayDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "sayDone",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "donePost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayDone",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "sayDone",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failArgs",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "failArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "failPost",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "root",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failPost",
+        "pin": "root"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failPost",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failPost",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "failIt",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "sayFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "failIt",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "sayFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "sayFailed",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "failPost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayFailed",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "sayFailed",
+        "pin": "then"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    }
+  ]
+}

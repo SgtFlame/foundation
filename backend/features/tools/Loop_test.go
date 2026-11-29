@@ -212,6 +212,24 @@ func TestLoopLetsAnAgentWrite(t *testing.T) {
 	}
 }
 
+// A planning run holds its writes (forge 26j-3b), even an agent's or an
+// allowed one, and runs its reads.
+func TestLoopPlansWrites(t *testing.T) {
+	chat := &scriptChat{script: []chatservice.Message{calls(callOf("test_write", `{"n":1}`)), answer("I will write n=1.")}}
+	loop, args := newLoop(t, chat)
+	args.Tools = []Tool{write}
+	args.Principal = features.AgentPrincipal(1, 50, 1)
+	args.Allowed = map[string]bool{"test.write": true}
+	args.Plan = true
+	out := loop.Run(args)
+	if got := out.Calls[0]; got.Status != StatusPlanned || got.Approval != ApprovalPlanned || !strings.Contains(got.Result, "Not made yet") {
+		t.Fatalf("call = %+v", got)
+	}
+	if out.Reply != "I will write n=1." {
+		t.Fatalf("reply = %q", out.Reply)
+	}
+}
+
 func TestLoopAlwaysAllowsLaterCalls(t *testing.T) {
 	chat := &scriptChat{script: []chatservice.Message{calls(callOf("test_write", `{}`)), calls(callOf("test_write", `{}`)), answer("ok")}}
 	loop, args := newLoop(t, chat)

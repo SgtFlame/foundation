@@ -133,6 +133,18 @@ A bot obeys only people of the tenant, so an outside chat account is linked to o
 - **Tested** by `TestChatIdentities`: one direct message per *link me* (none for a message that does not mention the bot), a claimed link linking the account, a second claim refused, a made-up token refused with its reason, identities private to their person and removable by them alone.
 - **Not built.** Prefilling the email the service verified, removing identities when a membership is revoked, and a tenant administrator's view of every identity (the admin role reads them).
 
+## Changed in forge 26j-3b: bot mentions, plans and personal agents
+
+A linked person's mention of the bot in a bound outside channel runs a chat mode as their own personal agent, plans first, and changes anything only once they confirm (forge plan `026j-3-BotsInOutsideChannels.md`, slice 26j-3b; Tony's decision of 2026-11-29: through a personal agent, never the app acting as the person):
+- **Binding.** A channel bridged to an outside one (26f-2) is bound when its owner sets `botModes` (chat mode ids) on it, with `botDefaultMode` and an optional `botSubject`. The plan's separate *bot binding* record became these fields: a bound channel is always bridged, the channel's owner already sets the bridge, and the bridge's record is what makes the app hear the connection.
+- **Personal agent.** A `nexusAgent` with `personal` on and `person` the person's user id (the type's rules let a person set only their own id). It holds only the roles its person grants it; `authz.AsAgent` already makes an app-started run of it act `onBehalfOf` its creator. Messaging's link page has *Make my agent*. When someone has several, the first made is used.
+- **Mention.** `onBotMentioned` takes a `messagePosted` from a person that mentions the bot, other than *link me*, and enqueues `nexus-botMention` once per message. In a bound channel the job answers in the mention's thread. An unlinked author is told to link, once per channel (the post's key). A linked author without a personal agent is told to make one. Otherwise the mode is the one the text names (`research: …`) among `botModes`, else `botDefaultMode`, else the first. It runs `nexus-botRun` (an agent graph: Run mode with the mode, the agent's tools added) as the personal agent with `plan` on.
+- **Plan.** With no held writes, the reply is posted at once. With some, the thread's *Bot run* (`nexusBotRun`, id `bot-<connection>-<thread>`: asker, agent, mode, request, `planFor`, the plan and its `planned` calls, `status`, `expiresAt` a day later) keeps it. The plan is posted with *Confirm* and *Cancel* (`confirm:<mention>`, `cancel:<mention>`). A later mention in the thread plans again, given the earlier plan, and only the newest plan's buttons count. Only the app writes runs; their asker reads them.
+- **Confirm.** `onBotAction` enqueues `nexus-botConfirm` per press. Only the asker's press counts; others get *Only <name> can confirm or cancel this*, and a stale plan's press is told so. *Cancel*, expiry and a deleted or disabled agent close the run. *Confirm* claims the run with `record.update` `expect` (so a second press or a redelivered event runs nothing), runs the mode again as the agent without `plan`, given the plan, keeps the outcome, and posts it, keyed once.
+- **Posting.** `nexus-botPost` posts through the bridged channel's connection with `message.post`, keyed.
+- **Tested** by `TestBotMentions` on the Messaging test server: the link hint once, the personal agent hint, a person unable to make someone else's personal agent, a plan that changes nothing, a press by someone else refused, the confirmed run posting in `#notes` as the agent, a second press running nothing, and a question answered at once with no plan.
+- **Not built.** Picking the mode with the pre-mode, `yes`/`go` replies where a service has no buttons, `@bot undo` and showing bot runs as chat rounds in the person's activity, and *Change…* as a button (a mention in the thread plans again). Records changed by tools are not ops, so a run's record writes cannot be undone by request yet.
+
 ## Tests
 
 `go test ./features/nexus`:
@@ -140,7 +152,7 @@ A bot obeys only people of the tenant, so an outside chat account is linked to o
 - `TestChannels` covers posting, a live `unread` subscription, joining, retries, unread counts, mark read, editing, deleting, reactions, mentions and archiving.
 - `TestPrivateChannels` covers hiding, adding, a forged membership, leaving and direct conversations.
 - `TestDocument` checks the blueprints-only document.
-- `TestAgents` covers agent members (forge 28m), and `TestAgentCitesAndProposes` citations and proposed replies (forge 26j-2). `TestChatIdentities` covers linking chat accounts (forge 26j-3a). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).
+- `TestAgents` covers agent members (forge 28m), and `TestAgentCitesAndProposes` citations and proposed replies (forge 26j-2). `TestChatIdentities` covers linking chat accounts (forge 26j-3a), and `TestBotMentions` bot mentions with plans and confirmation (forge 26j-3b). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).
 
 The fixture is the stack serve wires, with access control and a job runner for the triggers.
 

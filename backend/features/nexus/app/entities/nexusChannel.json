@@ -78,6 +78,25 @@
       "description": "The outside channel's id (channels.list on the bridge connection) whose messages appear here and to which messages here go (forge 26f-2)"
     },
     {
+      "id": "botModes",
+      "name": "Bot modes",
+      "type": "list",
+      "items": {"id": "item", "name": "Item", "type": "text"},
+      "description": "The chat modes (chat.modes ids) a mention of the bot may run in the bridged outside channel (forge 26j-3b): with them the channel is bound, and a linked person's @bot mention plans as their personal agent and runs once they confirm; none leaves mentions unanswered"
+    },
+    {
+      "id": "botDefaultMode",
+      "name": "Default bot mode",
+      "type": "text",
+      "description": "The mode a mention runs when its text names none of botModes (as research: ...); the first of botModes when empty (forge 26j-3b)"
+    },
+    {
+      "id": "botSubject",
+      "name": "Bot subject",
+      "type": "json",
+      "description": "Optional: the Axiom thing the channel is about ({type, id, label}, such as a board), given to the mode with each mention (forge 26j-3b)"
+    },
+    {
       "id": "createdAt",
       "name": "Made",
       "type": "createdAt"

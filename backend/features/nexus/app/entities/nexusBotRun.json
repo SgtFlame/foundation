@@ -1,0 +1,29 @@
+{
+  "name": "Bot runs",
+  "description": "A mention of the bot in a bound outside channel that would change something (forge 26j-3b): one per outside thread (id bot-<connection>-<thread>), holding the plan the person's personal agent made without changing anything, until the person who asked confirms it (and it runs as that agent), cancels it, or it expires after a day. A later mention in the thread plans again. Only the app writes it; the person who asked reads it",
+  "owner": "app:nexus",
+  "titleField": "request",
+  "fields": [
+    {"id": "connection", "name": "Connection", "type": "text", "required": true},
+    {"id": "outsideChannel", "name": "Outside channel", "type": "text", "required": true},
+    {"id": "thread", "name": "Thread", "type": "text", "required": true, "description": "The outside thread's first message: the mention, or the message whose thread it is in"},
+    {"id": "channel", "name": "Channel", "type": "text", "description": "The bridged Nexus channel"},
+    {"id": "user", "name": "Asked by", "type": "text", "required": true, "description": "The user id of the linked person who asked, the only one who may confirm"},
+    {"id": "outsideUser", "name": "Outside account", "type": "text", "description": "Their account at the service"},
+    {"id": "userName", "name": "Name", "type": "text", "description": "Their name at the service"},
+    {"id": "agent", "name": "Agent", "type": "text", "required": true, "description": "Their personal agent's id, which plans and runs it"},
+    {"id": "mode", "name": "Mode", "type": "text", "description": "The chat mode it runs"},
+    {"id": "request", "name": "Request", "type": "longText", "description": "What they asked, without the mention"},
+    {"id": "planFor", "name": "Plan for", "type": "text", "description": "The outside message whose mention made the current plan: only its buttons count"},
+    {"id": "plan", "name": "Plan", "type": "longText", "description": "The plan the agent posted"},
+    {"id": "planned", "name": "Planned changes", "type": "json", "description": "The writes the plan holds, in order: {name, args}"},
+    {"id": "status", "name": "Status", "type": "enum", "options": [{"id": "planned", "name": "Waiting for confirmation"}, {"id": "running", "name": "Running"}, {"id": "done", "name": "Done"}, {"id": "failed", "name": "Failed"}, {"id": "cancelled", "name": "Cancelled"}, {"id": "expired", "name": "Expired"}], "default": "planned"},
+    {"id": "outcome", "name": "Outcome", "type": "longText", "description": "The run's reply, or why it failed"},
+    {"id": "expiresAt", "name": "Expires at", "type": "text", "description": "When the plan can no longer be confirmed (UTC, a day after it was made)"}
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

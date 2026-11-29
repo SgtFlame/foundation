@@ -57,6 +57,11 @@ type RunArgs struct {
 	// conversation's "Always allow"); an "always" approval adds to it.
 	Allowed map[string]bool
 	Gate    Gate
+	// Plan makes the run a plan (forge 26j-3b): a call that would ask is
+	// not made but held, its status planned, and the model is told so and
+	// carries on, so the planned calls are the plan's writes for a person
+	// to confirm. It wins over Allowed, an agent's own roles and Gate.
+	Plan bool
 	// Stream streams each model call, sending its text to OnDelta; steps
 	// after one that said something start with a blank line.
 	Stream  bool
@@ -290,6 +295,9 @@ func (l Loop) call(args RunArgs, step, n int, c chatservice.ToolCall, byWire map
 	rec.Approval = ApprovalAuto
 	if tool.AsksFor(c.Args) {
 		switch {
+		case args.Plan:
+			rec.Approval = ApprovalPlanned
+			return end(StatusPlanned, map[string]any{"planned": "Not made yet: this change is a step of your plan, made only once the person confirms it. Do not call it again; carry on, then tell them the plan in a few lines."}, "")
 		case args.Allowed[tool.ID]:
 			rec.Approval = ApprovalAlways
 		case args.Gate == nil && args.Principal.Kind == features.PrincipalAgent:

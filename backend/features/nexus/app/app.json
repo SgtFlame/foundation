@@ -13,7 +13,8 @@
     "nexusApproval",
     "nexusIdentity",
     "nexusLinkCode",
-    "nexusLinkClaim"
+    "nexusLinkClaim",
+    "nexusBotRun"
   ],
   "commands": [
     {
@@ -167,7 +168,8 @@
         "entity:nexusApproval.*",
         "entity:nexusIdentity.*",
         "entity:nexusLinkCode.*",
-        "entity:nexusLinkClaim.*"
+        "entity:nexusLinkClaim.*",
+        "entity:nexusBotRun.*"
       ]
     },
     {
@@ -202,7 +204,8 @@
         "entity:nexusIdentity.read",
         "entity:nexusIdentity.delete",
         "entity:nexusLinkClaim.read",
-        "entity:nexusLinkClaim.create"
+        "entity:nexusLinkClaim.create",
+        "entity:nexusBotRun.read"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -212,7 +215,8 @@
         "nexusVote": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusApproval": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusIdentity": "string(record.user ?? '') == principal.user",
-        "nexusLinkClaim": "string(record.user ?? '') == principal.user"
+        "nexusLinkClaim": "string(record.user ?? '') == principal.user",
+        "nexusBotRun": "string(record.user ?? '') == principal.user"
       }
     },
     {
@@ -322,6 +326,18 @@
       "title": "A chat link was claimed",
       "description": "Links an outside chat account to the person who opened its one-time link, as the app (forge 26j-3a), when the link is one the bot sent, unused and under a day old; otherwise says why not on the claim.",
       "graph": "nexus-onLinkClaim"
+    },
+    {
+      "id": "onBotMentioned",
+      "title": "Someone asked the bot for something",
+      "description": "Takes a message on an outside chat service that mentions the bot, from a person, other than link me (forge 26j-3b): enqueues nexus-botMention once per message, which answers in the bound channel's thread as the person's personal agent, or plans and waits for them to confirm.",
+      "graph": "nexus-onBotMentioned"
+    },
+    {
+      "id": "onBotAction",
+      "title": "Someone pressed a bot button",
+      "description": "Takes a press of a bot plan's Confirm or Cancel button on an outside chat service (forge 26j-3b): enqueues nexus-botConfirm once per press, which runs the plan as the asker's personal agent only when they pressed Confirm on the newest plan within a day.",
+      "graph": "nexus-onBotAction"
     }
   ],
   "tools": [

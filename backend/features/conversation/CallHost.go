@@ -54,6 +54,9 @@ type CallHost struct {
 	MaxTokens      *int
 	ThinkingBudget *int
 	Passages       *tools.Passages
+	// Plan holds the reply's writes as a plan (tools.RunArgs.Plan, forge
+	// 26j-3b): none is made, each is kept as a planned call
+	Plan bool
 
 	mu       sync.Mutex
 	said     strings.Builder
@@ -242,6 +245,7 @@ func (h *CallHost) Reply(a ReplyArgs) (ReplyOutcome, error) {
 		CompleteArgs: args,
 		Tools:        offered,
 		Settings:     settings,
+		Plan:         h.Plan,
 		Cite: func(segments []retrieval.Scored) []retrieval.Scored {
 			numbered := h.Passages.Cite(segments)
 			h.keep(numbered)

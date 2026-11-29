@@ -1,0 +1,1589 @@
+{
+  "id": "nexus-botMention",
+  "name": "The bot answers a mention",
+  "description": "The job answering a mention of the bot on an outside chat service (forge 26j-3b), as the app, in the mention's thread. Only in a bound channel (a Nexus channel bridged to it with botModes): an unlinked author is told once per channel to link their account; a linked one with no personal agent is told to make one. Otherwise the mode (named as research: ..., else the channel's botDefaultMode, else its first botMode) runs as their personal agent, on their behalf, holding every write (nexus-botRun with plan): with none it answers at once; with some it keeps the plan on the thread's nexusBotRun (bot-\u003cconnection\u003e-\u003cthread\u003e) and posts it with Confirm and Cancel buttons, which only the asker may press. A later mention in the thread plans again, given the earlier plan. Every post is keyed by the message, so a retried job posts once.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The connection the message came through"
+          },
+          {
+            "id": "channel",
+            "type": "string",
+            "description": "The outside channel's id"
+          },
+          {
+            "id": "message",
+            "type": "json",
+            "description": "The outside message, as chat.messaging@1 carries it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {bridgeChannel: channel}, limit: 50}"
+      }
+    },
+    {
+      "id": "chans",
+      "type": "records.query",
+      "title": "Channels bridged to it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "idId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "connection + \"-\" + string(message?.author?.id ?? \"none\")"
+      }
+    },
+    {
+      "id": "identity",
+      "type": "records.get",
+      "title": "The author's chat identity",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusIdentity"
+      }
+    },
+    {
+      "id": "aq",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {person: identity == nil ? \"none\" : string(identity.user ?? \"none\")}, limit: 20}"
+      }
+    },
+    {
+      "id": "agents",
+      "type": "records.query",
+      "title": "Their agents",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusAgent"
+      }
+    },
+    {
+      "id": "root",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(message?.thread ?? \"\") != \"\" ? string(message.thread) : string(message?.id ?? \"\")"
+      }
+    },
+    {
+      "id": "runId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"bot-\" + connection + \"-\" + root"
+      }
+    },
+    {
+      "id": "runRec",
+      "type": "records.get",
+      "title": "The thread's earlier plan",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusBotRun"
+      }
+    },
+    {
+      "id": "pre",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let chan = first(filter(chans ?? [], string(#.bridgeConnection ?? \"\") == connection));\nlet modes = chan?.botModes ?? [];\nlet mid = string(message?.id ?? \"\");\nlet author = string(message?.author?.id ?? \"\");\nlet user = identity == nil ? \"\" : string(identity.user ?? \"\");\nlet mine = sortBy(filter(agents ?? [], (#.personal ?? false) \u0026\u0026 string(#._createdBy ?? \"\") == user \u0026\u0026 (#.enabled ?? true)), string(#._createdAt ?? \"\"));\nlet agent = first(mine);\nlet words = filter(split(trim(string(message?.text ?? \"\")), \" \"), trim(#) != \"\");\nlet i = findIndex(words, !hasPrefix(#, \"@\") \u0026\u0026 !hasPrefix(#, \"\u003c@\"));\nlet rest = i \u003c 0 ? [] : words[i:];\nlet head = len(rest) \u003e 0 ? rest[0] : \"\";\nlet named = hasSuffix(head, \":\") \u0026\u0026 trimSuffix(head, \":\") in modes;\nlet mode = named ? trimSuffix(head, \":\") : string(chan?.botDefaultMode ?? \"\") != \"\" ? string(chan.botDefaultMode) : len(modes) \u003e 0 ? string(modes[0]) : \"\";\nlet request = join(named ? rest[1:] : rest, \" \");\nlet earlier = runRec != nil \u0026\u0026 string(runRec.status ?? \"\") == \"planned\" \u0026\u0026 string(runRec.user ?? \"\") == user ? string(runRec.plan ?? \"\") : \"\";\nlet state = chan == nil || len(modes) == 0 ? \"skip\" : user == \"\" ? \"unlinked\" : agent == nil ? \"noAgent\" : trim(request) == \"\" ? \"empty\" : \"run\";\n{state: state, say: state in [\"unlinked\", \"noAgent\", \"empty\"],\n post: {channel: channel, thread: root,\n   key: state == \"unlinked\" ? \"bot-hint-\" + connection + \"-\" + channel + \"-\" + author : \"bot-reply-\" + connection + \"-\" + mid,\n   text: state == \"unlinked\" ? \"Link your Axiom account to use me: mention me with link me.\" : state == \"noAgent\" ? \"Make your personal agent in Axiom first (Messaging, Chat accounts, Make my agent): I act for you as it, with only the access you give it.\" : \"What should I do? Mention me with a request.\"},\n agent: string(agent?._id ?? \"\"), tools: agent?.tools ?? [], mode: mode,\n request: earlier == \"\" ? request : \"My earlier plan, which you have not confirmed:\\n\" + earlier + \"\\n\\nWhat you say now: \" + request,\n facts: {channel: string(chan?.name ?? \"\"), subject: chan?.botSubject, asker: string(message?.author?.name ?? author)},\n run: {id: runId, exists: runRec != nil,\n   values: {connection: connection, outsideChannel: channel, thread: root, channel: string(chan?._id ?? \"\"), user: user, outsideUser: author, userName: string(message?.author?.name ?? author),\n     agent: string(agent?._id ?? \"\"), mode: mode, request: request, planFor: mid, status: \"planned\", outcome: \"\",\n     expiresAt: now().UTC().Add(duration(\"24h\")).Format(\"2006-01-02T15:04:05Z\")}},\n mid: mid}"
+      }
+    },
+    {
+      "id": "run?",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "pre.state == \"run\""
+      }
+    },
+    {
+      "id": "ifRun",
+      "type": "flow.branch",
+      "title": "Run it?",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "say?",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "pre.say"
+      }
+    },
+    {
+      "id": "ifSay",
+      "type": "flow.branch",
+      "title": "Say why not?",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "sayPost",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "pre.post"
+      }
+    },
+    {
+      "id": "say",
+      "type": "flow.callGraph",
+      "title": "Say it",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-botPost",
+        "inputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The connection to post through"
+          },
+          {
+            "id": "post",
+            "name": "post",
+            "type": "json",
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "said",
+      "type": "flow.return",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "pAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "pre.agent"
+      }
+    },
+    {
+      "id": "pMode",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "pre.mode"
+      }
+    },
+    {
+      "id": "pRequest",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "pre.request"
+      }
+    },
+    {
+      "id": "pTools",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "pre.tools"
+      }
+    },
+    {
+      "id": "pFacts",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "pre.facts"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "flow.callGraph",
+      "title": "Plan, as their personal agent",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "graph": "nexus-botRun",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "mode",
+            "name": "mode",
+            "type": "string",
+            "description": "The chat mode to run"
+          },
+          {
+            "id": "request",
+            "name": "request",
+            "type": "string",
+            "description": "What the person asked, and in a confirmed run the plan they confirmed"
+          },
+          {
+            "id": "plan",
+            "name": "plan",
+            "type": "bool",
+            "description": "Whether to plan only, holding every write"
+          },
+          {
+            "id": "tools",
+            "name": "tools",
+            "type": "json",
+            "description": "The personal agent's tools, by name"
+          },
+          {
+            "id": "facts",
+            "name": "facts",
+            "type": "json",
+            "description": "What the mention brought: {channel: the bridged channel's name, subject: the channel's botSubject, asker: their name at the service}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "reply",
+            "name": "reply",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "planned",
+            "name": "planned",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "failPost",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{channel: pre.post.channel, thread: pre.post.thread, key: \"bot-reply-\" + connection + \"-\" + pre.mid, text: \"I could not do that: \" + (error ?? \"the run failed\")}"
+      }
+    },
+    {
+      "id": "sayFailed",
+      "type": "flow.callGraph",
+      "title": "Say it failed",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "graph": "nexus-botPost",
+        "inputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The connection to post through"
+          },
+          {
+            "id": "post",
+            "name": "post",
+            "type": "json",
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "writes?",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(planned ?? []) \u003e 0"
+      }
+    },
+    {
+      "id": "ifWrites",
+      "type": "flow.branch",
+      "title": "Would it change anything?",
+      "position": {
+        "x": 3400,
+        "y": 400
+      }
+    },
+    {
+      "id": "answerPost",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{channel: pre.post.channel, thread: pre.post.thread, key: \"bot-reply-\" + connection + \"-\" + pre.mid, text: trim(reply ?? \"\") == \"\" ? \"(no answer)\" : reply}"
+      }
+    },
+    {
+      "id": "answer",
+      "type": "flow.callGraph",
+      "title": "Answer at once",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "graph": "nexus-botPost",
+        "inputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The connection to post through"
+          },
+          {
+            "id": "post",
+            "name": "post",
+            "type": "json",
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "answered",
+      "type": "flow.return",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "exists?",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "pre.run.exists"
+      }
+    },
+    {
+      "id": "ifExists",
+      "type": "flow.branch",
+      "title": "Planned in this thread before?",
+      "position": {
+        "x": 3740,
+        "y": 400
+      }
+    },
+    {
+      "id": "rid",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "pre.run.id"
+      }
+    },
+    {
+      "id": "createArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusBotRun\", values: fromPairs(concat(toPairs(pre.run.values), [[\"plan\", reply ?? \"\"], [\"planned\", planned ?? []]]))}"
+      }
+    },
+    {
+      "id": "updateArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusBotRun\", set: fromPairs(concat(toPairs(pre.run.values), [[\"plan\", reply ?? \"\"], [\"planned\", planned ?? []]]))}"
+      }
+    },
+    {
+      "id": "create",
+      "type": "live.sendCommand",
+      "title": "Keep the plan",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "update",
+      "type": "live.sendCommand",
+      "title": "Replace the plan",
+      "position": {
+        "x": 4080,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"cannot keep the plan: \" + (message ?? \"\")"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 4760,
+        "y": 0
+      }
+    },
+    {
+      "id": "planPost",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{channel: pre.post.channel, thread: pre.post.thread, key: \"bot-plan-\" + connection + \"-\" + pre.mid,\n text: (trim(reply ?? \"\") == \"\" ? \"Here is my plan.\" : reply) + \"\\n\\nNothing changes until \" + pre.facts.asker + \" presses Confirm (within a day). To change the plan, mention me in this thread.\",\n actions: [{id: \"confirm:\" + pre.mid, label: \"Confirm\", style: \"primary\"}, {id: \"cancel:\" + pre.mid, label: \"Cancel\"}]}"
+      }
+    },
+    {
+      "id": "postPlan",
+      "type": "flow.callGraph",
+      "title": "Post the plan",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "graph": "nexus-botPost",
+        "inputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The connection to post through"
+          },
+          {
+            "id": "post",
+            "name": "post",
+            "type": "json",
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "planned",
+      "type": "flow.return",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "outputs": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "cq",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chans",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "idId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "idId",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "idId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "identity",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "identity",
+        "pin": "record"
+      },
+      "to": {
+        "node": "aq",
+        "pin": "identity"
+      }
+    },
+    {
+      "from": {
+        "node": "aq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "root",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "runId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "root",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runId",
+        "pin": "root"
+      }
+    },
+    {
+      "from": {
+        "node": "runId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runRec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chans",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "chans"
+      }
+    },
+    {
+      "from": {
+        "node": "identity",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "identity"
+      }
+    },
+    {
+      "from": {
+        "node": "agents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "agents"
+      }
+    },
+    {
+      "from": {
+        "node": "runRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "runRec"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "root",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "root"
+      }
+    },
+    {
+      "from": {
+        "node": "runId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pre",
+        "pin": "runId"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run?",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifRun",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifRun",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "say?",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "ifRun",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifSay",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "say?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifSay",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSay",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayPost",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSay",
+        "pin": "true"
+      },
+      "to": {
+        "node": "say",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "say",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "sayPost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "say",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "say",
+        "pin": "then"
+      },
+      "to": {
+        "node": "said",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pAgent",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pMode",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pRequest",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pTools",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pFacts",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "ifRun",
+        "pin": "true"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "asAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "pMode",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mode"
+      }
+    },
+    {
+      "from": {
+        "node": "pRequest",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pTools",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tools"
+      }
+    },
+    {
+      "from": {
+        "node": "pFacts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "sayFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failPost",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "failPost",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failPost",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "sayFailed",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "failPost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayFailed",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "sayFailed",
+        "pin": "then"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "planned"
+      },
+      "to": {
+        "node": "writes?",
+        "pin": "planned"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifWrites",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "writes?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifWrites",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "answerPost",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "answerPost",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "answerPost",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "ifWrites",
+        "pin": "false"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "answerPost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "then"
+      },
+      "to": {
+        "node": "answered",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "exists?",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "ifWrites",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ifExists",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "exists?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifExists",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rid",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "planned"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "planned"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updateArgs",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "updateArgs",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "planned"
+      },
+      "to": {
+        "node": "updateArgs",
+        "pin": "planned"
+      }
+    },
+    {
+      "from": {
+        "node": "ifExists",
+        "pin": "false"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "createArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "ifExists",
+        "pin": "true"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "updateArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "message"
+      },
+      "to": {
+        "node": "why",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "pre",
+        "pin": "value"
+      },
+      "to": {
+        "node": "planPost",
+        "pin": "pre"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "planPost",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "planPost",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "postPlan",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "postPlan",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "postPlan",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "planPost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postPlan",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "postPlan",
+        "pin": "then"
+      },
+      "to": {
+        "node": "planned",
+        "pin": "then"
+      }
+    }
+  ]
+}

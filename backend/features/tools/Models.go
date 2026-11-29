@@ -15,6 +15,9 @@ const (
 	StatusFailed   Status = "failed" // the tool failed, or its arguments did not match its schema
 	StatusDenied   Status = "denied" // the user (or the run's policy) refused it
 	StatusTimeout  Status = "timeout"
+	// StatusPlanned is a write held by a planning run (RunArgs.Plan, forge
+	// 26j-3b): not made, kept as a step of the plan a person confirms
+	StatusPlanned Status = "planned"
 )
 
 // Ended reports whether a call with this status is finished.
@@ -33,6 +36,8 @@ const (
 	// ApprovalAgent is a write an agent made on its own (forge 07j): no one
 	// is asked, and the agent's own roles decide what it may change.
 	ApprovalAgent Approval = "agent"
+	// ApprovalPlanned is a write a planning run held (forge 26j-3b)
+	ApprovalPlanned Approval = "planned"
 )
 
 // ToolCall records one call, linked to its round or Cognition run, and is
