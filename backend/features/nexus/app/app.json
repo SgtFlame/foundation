@@ -121,6 +121,13 @@
       "action": "entity:nexusLinkClaim.create",
       "title": "Link my chat account",
       "description": "Claims the one-time link whose token is the target, sent by the bot in a direct message (forge 26j-3a): the signed-in person links that outside chat account to themselves. The app checks the link (unused, under a day old), links the account and says so on the claim (nexusLinkClaim), or says why not."
+    },
+    {
+      "type": "identity.vouch",
+      "graph": "cmd-nexus-identity-vouch",
+      "action": "entity:nexusIdentity.create",
+      "title": "Link a guest's chat account",
+      "description": "Links an outside chat account to a person on an administrator's word (forge 26j-4b), for a guest who never signs in to claim a link: the target is <connection>-<outside id>, the args the connection, outside id, person and nickname. Makes the person's personal agent too when they have none; grant it roles to let the bot act for them."
     }
   ],
   "queries": [
@@ -384,11 +391,32 @@
     }
   ],
   "settings": {
-    "schema": {"type": "object", "properties": {
-      "publicUrl": {"type": "string", "title": "Public address", "description": "The address people reach this server at, such as https://axiom.example.com: links the bot sends outside start with it"},
-      "linkPage": {"type": "string", "title": "Link page", "description": "The path of the page that links a chat account, before the link's token"}
-    }},
-    "defaults": {"publicUrl": "", "linkPage": "/workbench?app=messaging&route=/link/"}
+    "schema": {
+      "type": "object",
+      "properties": {
+        "publicUrl": {
+          "type": "string",
+          "title": "Public address",
+          "description": "The address people reach this server at, such as https://axiom.example.com: links the bot sends outside start with it"
+        },
+        "linkPage": {
+          "type": "string",
+          "title": "Link page",
+          "description": "The path of the page that links a chat account, before the link's token"
+        },
+        "guestRunsPerHour": {
+          "type": "integer",
+          "title": "A guest's requests an hour",
+          "description": "How many requests the bot runs in an hour for a chat account an administrator vouched for (a guest's); 0 for no limit",
+          "min": 0
+        }
+      }
+    },
+    "defaults": {
+      "publicUrl": "",
+      "linkPage": "/workbench?app=messaging&route=/link/",
+      "guestRunsPerHour": 20
+    }
   },
   "ephemeral": [
     {

@@ -1,0 +1,497 @@
+{
+  "id": "cmd-nexus-identity-vouch",
+  "name": "nexus.identity.vouch",
+  "description": "Links an outside chat account to a person on an administrator's word (forge 26j-4b), for a guest who never signs in to claim a link: the target is the identity's id, \u003cconnection\u003e-\u003coutside id\u003e. It also makes the person's personal agent when they have none, so the bot can act for them, holding only the roles an administrator grants it.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "identity.vouch",
+    "title": "Link a guest's chat account",
+    "description": "Links an outside chat account to a person on an administrator's word (forge 26j-4b), for a guest who never signs in: the target is \u003cconnection\u003e-\u003coutside id\u003e. Makes the person's personal agent too when they have none.",
+    "args": {
+      "type": "object",
+      "required": [
+        "connection",
+        "outsideId",
+        "user"
+      ],
+      "properties": {
+        "connection": {
+          "type": "string",
+          "description": "The connection id of the outside chat service"
+        },
+        "outsideId": {
+          "type": "string",
+          "description": "The account's id on that service"
+        },
+        "user": {
+          "type": "string",
+          "description": "The user id of the person (usually a guest) whose account it is"
+        },
+        "nickname": {
+          "type": "string",
+          "description": "What the account is called there, shown beside the person"
+        },
+        "agentName": {
+          "type": "string",
+          "description": "The name of the personal agent made for them when they have none; their nickname's agent when left out"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "nexusIdentity",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "aq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {person: string(args?.user ?? \"none\")}, limit: 20}\n"
+      }
+    },
+    {
+      "id": "agents",
+      "type": "records.query",
+      "title": "Their agents",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusAgent"
+      }
+    },
+    {
+      "id": "newAgent",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let conn = trim(string(args?.connection ?? \"\"));\nlet outside = trim(string(args?.outsideId ?? \"\"));\nlet who = trim(string(args?.user ?? \"\"));\nlet nick = trim(string(args?.nickname ?? \"\")) != \"\" ? trim(string(args.nickname)) : outside;\nlet has = len(filter(agents ?? [], (#.personal ?? false) \u0026\u0026 string(#.person ?? \"\") == who)) \u003e 0;\nlet name = trim(string(args?.agentName ?? \"\")) != \"\" ? trim(string(args.agentName)) : nick + \"'s agent\";\n{problem: me == \"\" ? \"only a person vouches for a chat account\" : conn == \"\" || outside == \"\" || who == \"\" ? \"give the connection, the outside id and the person\" : target != conn + \"-\" + outside || !(target matches \"^[A-Za-z0-9_-]+-[A-Za-z0-9_-]+$\") ? \"the target is \u003cconnection\u003e-\u003coutside id\u003e, with letters, digits, - and _ only\" : state != nil ? \"that account is already linked\" : \"\",\n identity: {connection: conn, outsideId: outside, nickname: nick, user: who, verifiedBy: \"admin:\" + me, verifiedAt: now().UTC().Format(\"2006-01-02T15:04:05Z\")},\n agents: has ? [] : [{id: newAgent, values: {name: name, description: \"Acts for \" + nick + \" when they mention the bot on an outside chat service\", personal: true, person: who, enabled: true, level: \"standard\", autonomy: \"post\"}}]}\n"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "idValues",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.identity",
+        "type": "json"
+      }
+    },
+    {
+      "id": "link",
+      "type": "records.create",
+      "title": "Link the account",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusIdentity"
+      }
+    },
+    {
+      "id": "alist",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.agents",
+        "type": "json"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Make their personal agent (when they have none)",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusAgent"
+      }
+    },
+    {
+      "id": "avals",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "aq",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "aq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "agents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agents"
+      }
+    },
+    {
+      "from": {
+        "node": "newAgent",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "newAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "idValues",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "link",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "link",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "idValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "alist",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "alist",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "avals",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "avals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}

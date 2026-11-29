@@ -180,7 +180,19 @@ A channel agent can listen: it reads every message people write in its channels,
 - a two-message burst read once and answered on its last message;
 - a mention that runs the agent the usual way and is not also heard.
 
+## Changed in forge 26j-4b: guests on outside chat
+
+A guest (`MultiTenant.md` › *Changed in forge 26j-4a*) never signs in, so they cannot claim the bot's one-time link or make a personal agent. A Nexus administrator (the *Nexus administrator* role on the tenant, or the tenant's Owner) vouches for them instead:
+
+- **`nexus.identity.vouch`** (`cmd-nexus-identity-vouch`, action `entity:nexusIdentity.create`; target `<connection>-<outside id>`, args `{connection, outsideId, user, nickname?, agentName?}`) links the outside account to the person with `verifiedBy: "admin:<administrator id>"`, and makes the person's personal agent (`personal`, `person` theirs, made by the administrator) when they have none, in one batch. It refuses a mismatched target and an account already linked. `nexusIdentity`'s create and update rules allow a user only for such a record, and only when they are the Owner or hold `admin` on the tenant; `nexusAgent`'s create rule lets them make a personal agent for someone else.
+- The administrator grants that agent roles as for any agent (the Share dialog on its record); it holds nothing until then.
+- **`nexus-botMention`** now finds a person's personal agent by `person` rather than its creator, so an agent an administrator made works for its guest.
+- **A guest's requests an hour**: an account whose `verifiedBy` starts with `admin:` counts the requests the bot runs for it on its identity (`runsHour`, `runs`, written as the app) and, at the app setting `guestRunsPerHour` (20; 0 for no limit), is told to ask again next hour, once per hour, without a run.
+- **Leaving the tenant unlinks**: `nexus-botMention`, `nexus-botConfirm` and `nexus-bridgePull` read an identity with its `user` expanded and take it only while that person is still a member or guest (the expansion names the tenant's people alone), so a removed guest's mention gets the link hint, their plan cannot be confirmed, and their outside messages are an outsider's.
+
 ## Tests
+
+- `TestVouchedGuests` (26j-4b): only an administrator vouches; the guest's agent is made, answers a mention, and the request is counted; at the limit the guest is told to wait; once he leaves the tenant his mention gets the link hint.
 
 `go test ./features/nexus`:
 - `TestReadChannelTool` runs `nexus.readChannel` as the chat does: passages with their links, deleted messages left out, `since` and `until`, and a private channel refused.
