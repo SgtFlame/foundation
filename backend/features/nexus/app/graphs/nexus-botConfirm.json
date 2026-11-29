@@ -239,13 +239,13 @@
             "id": "connection",
             "name": "connection",
             "type": "string",
-            "description": "The connection"
+            "description": "The connection to post through"
           },
           {
             "id": "post",
             "name": "post",
             "type": "json",
-            "description": "What to post"
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
           }
         ],
         "outputs": [
@@ -343,13 +343,13 @@
             "id": "connection",
             "name": "connection",
             "type": "string",
-            "description": "The connection"
+            "description": "The connection to post through"
           },
           {
             "id": "post",
             "name": "post",
             "type": "json",
-            "description": "What to post"
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
           }
         ],
         "outputs": [
@@ -497,31 +497,31 @@
             "id": "mode",
             "name": "mode",
             "type": "string",
-            "description": "The chat mode"
+            "description": "The chat mode to run"
           },
           {
             "id": "request",
             "name": "request",
             "type": "string",
-            "description": "The plan they confirmed"
+            "description": "What the person asked, and in a confirmed run the plan they confirmed"
           },
           {
             "id": "plan",
             "name": "plan",
             "type": "bool",
-            "description": "Plan only"
+            "description": "Whether to plan only, holding every write"
           },
           {
             "id": "tools",
             "name": "tools",
             "type": "json",
-            "description": "The agent's tools"
+            "description": "The personal agent's tools, by name"
           },
           {
             "id": "facts",
             "name": "facts",
             "type": "json",
-            "description": "The channel and asker"
+            "description": "What the mention brought: {channel: the bridged channel's name, subject: the channel's botSubject, asker: their name at the service}"
           }
         ],
         "outputs": [
@@ -597,13 +597,13 @@
             "id": "connection",
             "name": "connection",
             "type": "string",
-            "description": "The connection"
+            "description": "The connection to post through"
           },
           {
             "id": "post",
             "name": "post",
             "type": "json",
-            "description": "What to post"
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
           }
         ],
         "outputs": [
@@ -678,13 +678,13 @@
             "id": "connection",
             "name": "connection",
             "type": "string",
-            "description": "The connection"
+            "description": "The connection to post through"
           },
           {
             "id": "post",
             "name": "post",
             "type": "json",
-            "description": "What to post"
+            "description": "{channel, thread, key, text, actions?: [{id, label, style?}]}"
           }
         ],
         "outputs": [
