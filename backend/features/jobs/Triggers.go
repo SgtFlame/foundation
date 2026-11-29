@@ -324,6 +324,13 @@ func (r *Runner) consume(t *tenant, in apps.Install, d desired) error {
 	switch {
 	case errors.Is(err, jetstream.ErrConsumerNotFound):
 		start := in.UpdatedAt
+		// A trigger needing an optional app starts at that app's install
+		// too, so events from while it was missing are not replayed (forge 40g)
+		for _, need := range in.Version.TriggerNeeds(d.trigger.ID) {
+			if ni, ok := installed(r.ctx, r.d.Projections, t.id, need); ok && ni.UpdatedAt.After(start) {
+				start = ni.UpdatedAt
+			}
+		}
 		cons, err = stream.CreateConsumer(r.ctx, jetstream.ConsumerConfig{
 			Durable: name, FilterSubjects: d.subjects, DeliverPolicy: jetstream.DeliverByStartTimePolicy, OptStartTime: &start,
 			AckPolicy: jetstream.AckExplicitPolicy, MaxAckPending: 1, AckWait: 30 * time.Second, MaxDeliver: -1,

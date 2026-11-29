@@ -108,4 +108,22 @@ func TestOptionalAppTrigger(t *testing.T) {
 	if n := len(f.hits.named("pinned")); n != 1 {
 		t.Errorf("%d runs, want 1", n)
 	}
+
+	// Installed again: the trigger runs on new pins, and not on the one
+	// made while Pins was missing
+	time.Sleep(10 * time.Millisecond)
+	f.lifecycleOf("app.install", "pins")
+	deadline = time.Now().Add(5 * time.Second)
+	for len(f.triggerConsumers()) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("installing Pins again did not start Notes' trigger")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	f.ok("record.create", "p3", map[string]any{"entity": "pin", "values": map[string]any{"text": "third"}})
+	f.hits.wait(t, "pinned", 2, 5*time.Second)
+	time.Sleep(800 * time.Millisecond)
+	if n := len(f.hits.named("pinned")); n != 2 {
+		t.Errorf("%d runs after installing Pins again, want 2 (the pin made while it was missing replayed?)", n)
+	}
 }

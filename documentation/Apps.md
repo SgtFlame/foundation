@@ -749,7 +749,7 @@ Tests: `apps/installs` `TestAppProjector` (counts per key, an update folding, a 
   - every app whose entity type a node config's `entity` names, in the trigger graph or in a graph it names;
   - plus the trigger's own `needs` (`apps.Trigger.Needs`, checked to be optional apps).
 
-  The jobs runner skips such a trigger while a need is missing. It also notes the app as a dependent of each need, so installing, upgrading or uninstalling the optional app reconciles the dependent apps' triggers again (`jobs/Triggers.go` `missingNeed`, `watchInstalls`).
+  The jobs runner skips such a trigger while a need is missing. It also notes the app as a dependent of each need, so installing, upgrading or uninstalling the optional app reconciles the dependent apps' triggers again (`jobs/Triggers.go` `missingNeed`, `watchInstalls`). A trigger consumer made again when the optional app comes back starts at that app's install, so events from while it was missing are not replayed.
 - **Checks.** `apps.CheckManifest` and `apps.CheckDocument` treat an optional app like a required one. Publishing still needs the optional app's entity types published in the tenant, since references are checked against them, and an export carries them in `appParts`.
 
 Not built yet:
