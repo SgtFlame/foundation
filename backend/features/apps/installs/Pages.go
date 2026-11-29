@@ -310,7 +310,8 @@ func kindPage(page ui.Page, v apps.Version, k apps.EditorKind) ui.Page {
 		}
 	}
 	out.Heading = func(r *ui.Render) (string, *ui.Subject) {
-		params := routeParams(k.Page, r.Params())
+		// The kind's extra params reach its templates too (forge 26j-1)
+		params := routeParams(k.Page, r.Params(), k.Params...)
 		data := map[string]any{"params": params}
 		if inst := r.Instance("root"); inst != nil {
 			maps.Copy(data, inst)

@@ -11,6 +11,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/cognition/engine"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/retrieval"
 	"github.com/SgtFlame/foundation/backend/features/tools"
 )
 
@@ -94,13 +95,84 @@ func appTool(d Deps, app string, t apps.Tool, g cognition.Graph, types []cogniti
 				}
 				return tools.Result{}, fmt.Errorf("%s failed: %s", id, msg)
 			}
-			content := map[string]any{}
-			for k, v := range res.Outputs {
-				content[k] = v
-			}
-			return tools.Result{Content: content}, nil
+			return resultOf(app, res.Outputs), nil
 		},
 	}
+}
+
+// Passage is one item of a tool graph's `passages` output (forge 26j-1):
+// something the model may cite as [n], such as a message, opened by its
+// workbench link.
+type Passage struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Text     string `json:"text"`
+	Link     string `json:"link"`
+	Entity   string `json:"entity"`
+	RecordID string `json:"recordId"`
+	Key      string `json:"key"`
+}
+
+// resultOf turns a tool graph's outputs into its result. Two outputs are
+// read rather than passed on (forge 26j-1): `passages`, a list of Passage,
+// become the result's citable segments (source `app:<appId>`), numbered
+// [n] by the round or run, and `summary`, text, the line the chat shows
+// for the call. Every other output is the content the model reads.
+func resultOf(app string, outputs cognition.Values) tools.Result {
+	content := map[string]any{}
+	for k, v := range outputs {
+		content[k] = v
+	}
+	var out tools.Result
+	if s, ok := content["summary"].(string); ok {
+		out.Summary = s
+		delete(content, "summary")
+	}
+	if v, ok := content["passages"]; ok {
+		delete(content, "passages")
+		out.Segments = passagesOf(app, v)
+		content["passages"] = len(out.Segments)
+	}
+	out.Content = content
+	return out
+}
+
+// passagesOf reads a `passages` output, keeping the passages with text.
+func passagesOf(app string, v any) []retrieval.Scored {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	var ps []Passage
+	if json.Unmarshal(raw, &ps) != nil {
+		return nil
+	}
+	var out []retrieval.Scored
+	for i, p := range ps {
+		if strings.TrimSpace(p.Text) == "" {
+			continue
+		}
+		id := p.ID
+		if id == "" {
+			id = p.RecordID
+		}
+		if id == "" {
+			id = fmt.Sprintf("%d", i+1)
+		}
+		key := p.Key
+		if key == "" {
+			key = id
+		}
+		title := p.Title
+		if title == "" {
+			title = id
+		}
+		out = append(out, retrieval.Scored{Segment: retrieval.Segment{
+			SourceID: "app:" + app, ID: id, Key: key, Title: title, Text: p.Text,
+			Location: retrieval.Location{Entity: p.Entity, RecordID: p.RecordID, Link: p.Link},
+		}, Reason: "tool"})
+	}
+	return out
 }
 
 // InputSchema is a JSON Schema object of a function graph's inputs: its

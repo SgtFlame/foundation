@@ -73,6 +73,7 @@ type stack struct {
 	srv        *natsd.Server
 	dispatcher *connectors.Dispatcher
 	connDeps   func() connections.Deps
+	install    installs.Deps
 	// The model agents in channels talk to (forge 28m)
 	model *scriptedChat
 	pol   *authz.Policy
@@ -241,7 +242,7 @@ func newStack(t *testing.T) *stack {
 		t.Fatal(err)
 	}
 	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps,
-		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, model: chat, pol: pol}
+		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol}
 }
 
 func until(t *testing.T, what string, ok func() bool) {

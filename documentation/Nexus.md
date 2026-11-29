@@ -85,6 +85,12 @@ A channel may be bridged to a channel of an outside chat service through a `chat
   - edits and deletes follow both ways.
   The nexus fixture now has the connector stack (`connections.ContributeTrigger`, the dispatcher, `msgtest` served by `serveChat`).
 
+## Changed in forge 26j-1: catching up in the main chat
+
+`nexus.readChannel` takes `since` and `until` (RFC 3339, on `_createdAt`) beside `limit`, and gives each message that is not deleted as a **passage**: the chat numbers it `[n]` like a Volume passage, and a citation opens `workbench:nexusChannel/<channel>?message=<id>`, the channel at that message (Forge's opener). It also gives a `summary` line for the call. So "catch me up on #design since Monday" in the main chat reads the channel as the person and cites the messages it summarizes; a channel they may not read gives an error and nothing to cite.
+
+For it, an installed app's manifest tool may return citable passages (Foundation `apps/installs`, `Apps.md` › *Changed in forge 26j-1*).
+
 ## Changed in forge 28m: agents as channel members
 
 Calendar's scheduler (forge 28m-2) answers in channels, so the app gained agents as members (forge plan `028m-SchedulerNexus.md`; the pieces 26j-2 builds on). An app may run only agents of its own entity types, and a trigger starts only on types its app may read, so the agent type and the mention trigger live here.
@@ -109,6 +115,7 @@ Calendar's scheduler (forge plan `028m-SchedulerNexus.md`, part 28m-2) proposes 
 ## Tests
 
 `go test ./features/nexus`:
+- `TestReadChannelTool` runs `nexus.readChannel` as the chat does: passages with their links, deleted messages left out, `since` and `until`, and a private channel refused.
 - `TestChannels` covers posting, a live `unread` subscription, joining, retries, unread counts, mark read, editing, deleting, reactions, mentions and archiving.
 - `TestPrivateChannels` covers hiding, adding, a forged membership, leaving and direct conversations.
 - `TestDocument` checks the blueprints-only document.

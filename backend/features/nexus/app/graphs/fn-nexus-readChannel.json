@@ -1,7 +1,7 @@
 {
   "id": "fn-nexus-readChannel",
   "name": "Read a channel",
-  "description": "A channel's latest messages as the caller sees them (nexus.readChannel): oldest first, each {id, author, text, at, parent, replies?}, at most limit (30 when left out), with the channel's name and topic. A channel the caller may not read gives an error.",
+  "description": "A channel's messages as the caller sees them (nexus.readChannel): oldest first, each {id, author, text, at, files}, the latest limit (30 when left out), or those between since and until, with the channel's name and topic. Each message is also a passage to cite by its [n], which opens the channel at that message. A channel the caller may not read gives an error.",
   "kind": "function",
   "version": 1,
   "owner": "app:nexus",
@@ -25,6 +25,18 @@
             "type": "number",
             "optional": true,
             "description": "How many messages, 30 when left out"
+          },
+          {
+            "id": "since",
+            "type": "string",
+            "optional": true,
+            "description": "Only messages posted at or after this time (RFC 3339, e.g. 2026-11-28T09:00:00Z)"
+          },
+          {
+            "id": "until",
+            "type": "string",
+            "optional": true,
+            "description": "Only messages posted at or before this time (RFC 3339)"
           }
         ]
       }
@@ -61,7 +73,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{where: {channel: channel ?? \"\", parent: \"\"}, sort: [{field: \"createdAt\", desc: true}], limit: int(limit ?? 30), expand: [\"author\"]}"
+        "expr": "let fs = filter([(since ?? \"\") != \"\" ? {field: \"_createdAt\", op: \"gte\", value: since} : nil, (until ?? \"\") != \"\" ? {field: \"_createdAt\", op: \"lte\", value: until} : nil], # != nil);\n{where: {channel: channel ?? \"\", parent: \"\"}, filter: len(fs) == 0 ? nil : {\"and\": fs}, sort: [{field: \"createdAt\", desc: true}], limit: int(limit ?? 30), expand: [\"author\"]}"
       }
     },
     {
@@ -84,7 +96,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{channel: {id: chan?._id ?? \"\", name: chan?.name ?? \"\", topic: chan?.topic ?? \"\", kind: chan?.kind ?? \"\"},\n messages: reverse(map(found ?? [], ({id: #._id, author: #._expanded?.author?._title ?? #.authorName ?? string(#.author ?? \"\"), text: (#.deleted ?? false) ? \"(deleted)\" : #.text ?? \"\", at: #.createdAt, files: len(#.files ?? [])})))}"
+        "expr": "let ms = reverse(map(found ?? [], ({id: #._id, author: #._expanded?.author?._title ?? #.authorName ?? string(#.author ?? \"\"), text: (#.deleted ?? false) ? \"(deleted)\" : #.text ?? \"\", at: #.createdAt, files: len(#.files ?? []), deleted: #.deleted ?? false})));\nlet name = chan?.name ?? \"\";\n{channel: {id: chan?._id ?? \"\", name: name, topic: chan?.topic ?? \"\", kind: chan?.kind ?? \"\"},\n messages: map(ms, ({id: #.id, author: #.author, text: #.text, at: #.at, files: #.files})),\n passages: map(filter(ms, !#.deleted && #.text != \"\"), ({id: #.id, title: \"#\" + name + \" › \" + #.author + \" · \" + (len(string(#.at ?? \"\")) >= 16 ? replace(string(#.at)[:16], \"T\", \" \") : string(#.at ?? \"\")), text: #.text, link: \"workbench:nexusChannel/\" + (chan?._id ?? \"\") + \"?message=\" + #.id, entity: \"nexusMessage\", recordId: #.id})),\n summary: \"Read \" + string(len(ms)) + (len(ms) == 1 ? \" message\" : \" messages\") + \" in #\" + name}"
       }
     },
     {
@@ -137,6 +149,16 @@
             "id": "messages",
             "name": "messages",
             "type": "json"
+          },
+          {
+            "id": "passages",
+            "name": "passages",
+            "type": "json"
+          },
+          {
+            "id": "summary",
+            "name": "summary",
+            "type": "string"
           }
         ]
       }
@@ -180,6 +202,30 @@
       "config": {
         "type": "json",
         "expr": "out.messages"
+      }
+    },
+    {
+      "id": "ps",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "out.passages"
+      }
+    },
+    {
+      "id": "sm",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "out.summary"
       }
     }
   ],
@@ -362,6 +408,66 @@
       "to": {
         "node": "no",
         "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "since"
+      },
+      "to": {
+        "node": "q",
+        "pin": "since"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "until"
+      },
+      "to": {
+        "node": "q",
+        "pin": "until"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ps",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sm",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "ps",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "passages"
+      }
+    },
+    {
+      "from": {
+        "node": "sm",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "summary"
       }
     }
   ]

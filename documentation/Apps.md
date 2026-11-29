@@ -787,3 +787,13 @@ Forge's Tasks app (`taskboard`, part 30e) shows another app's records: it requir
 
 - **An editor kind's subject may be a required app's type.** `entityOf` (`apps/installs/Pages.go`) takes the editor kind's `subject.type` as the page's entity when the app uses that type or requires other apps. The tab is then present on `record_<type>.<id>`, and its `record` holds that record for the `{record.…}` templates. Before this change only the app's own types counted, so such a tab's subject was the page itself.
 - **The document check accepts a required app's queries.** A prefab query named `<requiredApp>.<query>` (such as `tasks.myDay`) passes `apps.CheckDocument` when the app's `requires.apps` names that app. The install still checks that the query exists, through `requires`.
+
+## Changed in forge 26j-1
+
+**App tools may return citable passages.** A manifest tool's function graph may return two outputs that are read rather than passed to the model as they are (`installs.resultOf`):
+- `passages`: a list of `{id, title, text, link, entity, recordId, key}` (`installs.Passage`). Each one with text becomes one of the result's `tools.Result.Segments`, with source `app:<appId>`, its `Key` defaulting to its id. A chat round numbers them `[n]` like any passage, and a citation opens its `link` (a `workbench:` link) through the subject openers. The content keeps `passages` only as their count.
+- `summary`: text, the line the chat shows for the call (`tools.Result.Summary`).
+
+Every other output is the content as before. `nexus.readChannel` is the first to use it (`Nexus.md` › *Changed in forge 26j-1*).
+
+**An editor kind's extra params reach its templates.** The params an editor kind takes beside its route's (`EditorKind.Params`) were given to its page prefab but not to its title and subject `details` templates; now `{params.<name>}` reads them there too (`kindPage`'s heading). Forge's Messaging tabs give `openedAt` from `params.message`.
