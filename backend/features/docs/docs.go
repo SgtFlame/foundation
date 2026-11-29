@@ -30,6 +30,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
+	"github.com/SgtFlame/foundation/backend/features/text/services/parseservice"
 )
 
 // AppID is the docs library app's id.
@@ -53,6 +54,8 @@ type Deps struct {
 	Records data.Deps
 	Files   recordsfiles.Files
 	Collab  collabservice.Service
+	// Since forge 35d-1, for Word imports: the parse service
+	Parse parseservice.Service
 }
 
 // File is a volumeFile value: a file in a Volume, path relative to it.

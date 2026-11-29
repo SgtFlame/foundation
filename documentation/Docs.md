@@ -132,3 +132,30 @@ Version history and smart chips. **Where**: `backend/features/docs` (`Versions.g
 
 ### Tests
 `go test ./features/docs/...`: `TestThin`, `TestDiffDocuments`, `TestChipLinks`; `app`'s `TestVersions` (a save names its editor; a version is kept with them as authors and the page's editors cleared; no second version within `versionMinutes`; naming; the diff; a restore with no room; a stranger refused) and `TestPagesQuery`. collabservice's `TestRestoreDoc` (into the file while closed, a reader refused, not a document refused, to the writer while open, a save naming who edited); `prosemirror`'s `TestChips`. `yarn test`: `restore.test.ts` (a restore keeps a concurrent edit elsewhere, and the page setup) and `chips.test.ts`.
+
+## Built in forge 35d-1
+
+Word documents in and out, Markdown and EPUB out, PDF through print ([forge plan 035d-1](../../forge/documentation/plans/035d-1-DocxPdfMarkdown.md)).
+
+### The Word codec (`features/text/docx`)
+- **`docx.Read(raw)`** reads WordprocessingML over `archive/zip` and `encoding/xml` (no dependency, question 2) into a document file `{format: 1, doc}`, the title from `docProps/core.xml`, the comments `[{id, author, date, text, quote, thread}]` and warnings (what was dropped, each once). It maps styles (by name, outline level and `basedOn`) to headings, quotes and code blocks; numbering (paragraph or style `numPr`, `numbering.xml`'s formats) to nested bullet and ordered lists, ☐/☑ prefixes to task lists; run properties to marks (bold, italic, underline, strike, sub/superscript, colour, highlight, monospace as code); hyperlinks (`http`, `https`, `mailto` only); `w:ins`/`w:del` to `insertion`/`deletion` marks whose author is `docx:<name>`; footnotes to `footnote` nodes; drawings to image blocks with data URLs (at most 4 MB each, 16 MB in all); tables with `gridSpan`/`vMerge` to colspan/rowspan and header rows to `tableHeader` cells; the section's page size and margins, headers and footers to the doc's `page`, `header`/`footer`/`firstHeader`/`firstFooter` attrs. Limits: 32 MB in, 128 MB unzipped, 2 000 000 elements, depth 512 (`ErrTooLarge`, `ErrNotDocx`).
+- **`docx.Write(file, Options{Title, Author, Comments, Image, Now})`** writes the same mapping back from the trusted JSON, suggestions as tracked changes, comments anchored where their quote is found.
+- **The child**: a DOCX comes from strangers, so a server reads it only through `docx.ChildReader(exe)`: the same binary started with `FOUNDATION_DOCX_CHILD=1` (checked first in `cli/main.go`, Foundation's and Forge's), stdin the bytes, stdout the JSON answer (capped), an empty environment, 20 s, a 512 MB heap and two children at a time. `docx.InProcess` is the tests' reader.
+- **The corpus** `testdata/docx/` (made by `make.py` with pandoc, python-docx and LibreOffice; one file with tracked changes and comments) is read, written and read again, compared as canonical JSON.
+
+### The parse service
+`parseservice.ParseDocx {file | content}` (Go only, question 3) reads an upload the principal made (as `ParseCSV` does) with the child (`parseimpl.WithDocx`, default `ChildReader(os.Executable())`): 400 `docx_unreadable`, 413 `file_too_large`.
+
+### EPUB and XHTML (`features/text/epub`, `prosemirror.HTML`)
+`prosemirror.HTML(doc)` is a document as well-formed XHTML with suggestions rejected (footnotes as `noteref` links to an aside, safe links only, tables with spans). `epub.Write(Book{Title, Author, Language, ID, Cover, Chapters, Modified})` writes an EPUB 3 book: a chapter per page, data-URL pictures as files of the book (remote ones left out with a warning), heading ids and a navigation document of the chapters and their first two heading levels. `epub.Check(raw)` holds the EPUBCheck rules the books must pass (mimetype first and stored, container, package 3.0 metadata with `dcterms:modified`, every file in the manifest, one nav with a toc, a spine of XHTML, well-formed XHTML, links and images within the book).
+
+### Import and export in the docs app
+- ***Read Word document*** (`docs.readWord`, effects graphs) reads an upload through `parseservice`; ***Create page file*** takes a `document` (a document file or bare doc); `fn-docs-importFile` (the tool **`importFile`**) reads the file, makes the page with `createPage` and adds each Word comment with `docs.comment.add` (the body naming its Word author, the quote what it was on), giving the page's id and the warnings.
+- ***Export page*** (`docs.exportPage`, effects graphs and handlers; `docs.Deps.Export`) writes a page as the caller reads it: `docx` (with the page's open comment threads, replies after their thread), `markdown` (the derived Markdown) or `epub` (the page, and with `subpages` every readable subpage out of the trash, depth first by rank), at most 24 MB, as a data URL for *Download*.
+- **PDF** is the browser's print (question 1): `doc.richText` offers *Print or save as PDF* in every mode (MarkdownEditor.md › *Changed in forge 35d-1*). A server-side PDF waits for a workflow that needs one without a person.
+
+### Not built
+- Comments imported are anchored by their quote alone (no comment mark in the document), so they show as the page's comments rather than highlights; Word's comment replies arrive as separate comments. Pictures by URL are left out of exports (the server fetches nothing). Styles beyond headings, quote and code, columns, text boxes, fields and equations are dropped with a warning (lossless is iteration 210).
+
+### Tests
+`go test ./features/text/docx/ ./features/text/epub/ ./features/text/services/parseservice/... ./features/docs/...`: the corpus round trip, reading details, writing details, refusals (a zip bomb, too many elements), the child reader; an EPUB that passes `Check` and broken ones that do not; `TestParseDocx` in process and over NATS; `app`'s `TestWordImportAndExport` (an import with suggestions and comments, Word export reading back with the comments, Markdown, an EPUB with a subpage, no export without access).

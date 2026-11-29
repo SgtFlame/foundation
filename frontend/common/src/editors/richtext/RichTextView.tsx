@@ -289,6 +289,7 @@ export function RichTextView(p: RichTextViewProps) {
           <Toolbar editor={editor} disabled={locked} compact={compact} styles={styles}
             outline={showOutline} onOutline={() => setShowOutline((o) => !o)} onFind={() => setFinding(true)}
             page={p.mode === 'page' ? { paged, onSetup: () => setSetupOpen(true), onHeaders: () => setHeadersOpen('header'), onPrint: print } : undefined}
+            onPrint={p.mode !== 'page' ? print : undefined}
             mode={p.onMode && (p.mode === 'page' || blockMode) ? { blocks: blockMode, onToggle: () => p.onMode?.(blockMode ? 'page' : 'blocks') } : undefined}
             extra={review} />
         )}
@@ -517,8 +518,10 @@ interface PageActions {
   onPrint(): void
 }
 
-function Toolbar({ editor, disabled, compact, styles, outline, onOutline, onFind, page, mode, extra }: {
+function Toolbar({ editor, disabled, compact, styles, outline, onOutline, onFind, page, onPrint, mode, extra }: {
   editor: Editor; disabled: boolean; compact: boolean; styles: ParagraphStyle[]; outline: boolean; onOutline(): void; onFind(): void; page?: PageActions
+  /** Print (or save as PDF) when there are no page actions (forge 35d-1) */
+  onPrint?(): void
   mode?: { blocks: boolean; onToggle(): void }
   extra?: ReactNode
 }) {
@@ -608,7 +611,8 @@ function Toolbar({ editor, disabled, compact, styles, outline, onOutline, onFind
           <ViewAgendaOutlinedIcon fontSize="small" />
         </ToolButton>
       )}
-      {page && <ToolButton title="Print" disabled={!page.paged} onClick={page.onPrint}><PrintIcon fontSize="small" /></ToolButton>}
+      {page && <ToolButton title="Print or save as PDF" disabled={!page.paged} onClick={page.onPrint}><PrintIcon fontSize="small" /></ToolButton>}
+      {!page && onPrint && <ToolButton title="Print or save as PDF" onClick={onPrint}><PrintIcon fontSize="small" /></ToolButton>}
       <ToolButton title="Find and replace (Ctrl+F)" onClick={onFind}><SearchIcon fontSize="small" /></ToolButton>
       {!compact && <ToolButton title="Outline" active={outline} onClick={onOutline}><TocIcon fontSize="small" /></ToolButton>}
 

@@ -20,7 +20,7 @@ func init() {
 		Contribute: func(reg *extensions.Registry, env *Env) error {
 			docsnodes.Contribute(reg, func() docs.Deps {
 				kb := env.Knowledge()
-				return docs.Deps{Root: kb.Root, Volumes: kb.Volumes, Records: env.RecordDeps(), Files: env.RecordFiles(), Collab: kb.Collab}
+				return docs.Deps{Root: kb.Root, Volumes: kb.Volumes, Records: env.RecordDeps(), Files: env.RecordFiles(), Collab: kb.Collab, Parse: parseService(env)}
 			})
 			docs.ContributeCollab(reg, func() docs.CollabDeps {
 				return docs.CollabDeps{Root: env.Knowledge().Root, Records: env.RecordDeps()}

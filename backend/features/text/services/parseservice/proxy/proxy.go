@@ -38,3 +38,7 @@ func Use(loc *services.Locator, real func() parseservice.Service) parseservice.S
 func (p *Proxy) ParseCSV(args parseservice.ParseCSVArgs) parseservice.ParseCSVResponse {
 	return services.Call[parseservice.ParseCSVResponse](p.C, Service, "ParseCSV", args, services.Idempotent())
 }
+
+func (p *Proxy) ParseDocx(args parseservice.ParseDocxArgs) parseservice.ParseDocxResponse {
+	return services.Call[parseservice.ParseDocxResponse](p.C, Service, "ParseDocx", args, services.Idempotent())
+}

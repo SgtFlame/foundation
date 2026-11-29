@@ -249,3 +249,7 @@ For Docs' version history and smart chips ([Docs.md](Docs.md) › *Built in forg
 - **Who edited a save**: a room notes the users of writable connections whose updates reach it after the seed, and names them on the save's `volumeservice.FileEvent` (`By`), cleared when a save is asked for and kept again when it fails.
 - **`collabservice.RestoreDoc`** (Go only) puts a whole document back as a document kind's: through the open room's writer, by an `edit` control with `restore` (the document envelope), which the content's `restore` applies (`CollabContent.restore`; the rich-text content's `restore.ts` diffs it into the fragment and sets the page setup, headers and footers), answering `edited`; with no room open, into the file as a room would save it. A reader is refused (403), something that is not a document 400.
 - **The `chip` node** (`chipNode.tsx`, in `baseExtensions`): an inline atom typed with `@` in `RichTextView` (`ChipMenu`, offering `comments.people`, the new `chips` prop and dates); `doc.richText` takes `chips` ([ServerUI.md](ServerUI.md) primitives). `prosemirror` derives it (`Chips.go`): a record as a `workbench:` link, a person as `@name`, a date as its ISO date; its plain text is its label.
+
+## Changed in forge 35d-1
+
+`doc.richText` and the rich-text editor offer *Print or save as PDF* in every mode, not only page mode: pageless and block documents print with the page setup's size and a 0.75 in margin (`printDocument`). It is how a page becomes a PDF ([Docs.md](Docs.md) › *Built in forge 35d-1*).
