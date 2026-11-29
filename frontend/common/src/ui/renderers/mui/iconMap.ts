@@ -32,6 +32,8 @@ import FlagIcon from '@mui/icons-material/Flag'
 import CategoryIcon from '@mui/icons-material/Category'
 import SyncIcon from '@mui/icons-material/Sync'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
+// Messages (forge 26d-4)
+import PushPinIcon from '@mui/icons-material/PushPin'
 // Branches and merges (forge 18d)
 import MergeIcon from '@mui/icons-material/Merge'
 import CallSplitIcon from '@mui/icons-material/CallSplit'
@@ -191,6 +193,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   category: CategoryIcon,
   sync: SyncIcon,
   person_add: PersonAddIcon,
+  push_pin: PushPinIcon,
   merge: MergeIcon,
   call_split: CallSplitIcon,
   compare_arrows: CompareArrowsIcon,

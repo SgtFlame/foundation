@@ -25,7 +25,14 @@
       "id": "author",
       "name": "Author",
       "type": "text",
-      "description": "Who wrote the message"
+      "description": "Who wrote the message, when an agent or someone outside wrote it"
+    },
+    {
+      "id": "authorUser",
+      "name": "Author (person)",
+      "type": "relation",
+      "relation": {"entity": "user"},
+      "description": "The person who wrote the message"
     },
     {
       "id": "text",

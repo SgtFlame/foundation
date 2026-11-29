@@ -197,7 +197,7 @@ So the Messaging app's list draws each row from the row alone, the app keeps on 
 - for a reply, its parent's `replies` count and `lastReplyAt`, set by the same trigger;
 - `reactions`, `[{emoji, count, users}]` from the `nexusReaction` records, kept by `onReactionCount` (`nexus-onReactionCount`) whenever someone's reactions change.
 
-A person cannot create a message carrying `reactions` or `replies`. **Pins**: `nexus.message.pin {pinned?}` (`cmd-nexus-message-pin`, on the message, `record.read`) makes or removes `nexusPin` `pin-<message>` (`channel`, `message`, `by`, `author`, `text` cut at 280 characters, `private`); anyone who reads the message may pin or unpin it, and a private channel's pins are its members' alone (row rules as messages'). `TestMessageShape` covers it.
+A person cannot create a message carrying `reactions` or `replies`. **Pins**: `nexus.message.pin {pinned?}` (`cmd-nexus-message-pin`, on the message, `record.read`) makes or removes `nexusPin` `pin-<message>` (`channel`, `message`, `by`, `author` (an agent's or outsider's name), `authorUser` (the person, a `user` relation), `text` cut at 280 characters, `private`); anyone who reads the message may pin or unpin it, and a private channel's pins are its members' alone (row rules as messages'). `TestMessageShape` covers it.
 
 ## Tests
 
