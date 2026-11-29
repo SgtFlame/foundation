@@ -76,4 +76,12 @@ func TestVouchedGuests(t *testing.T) {
 	if str(s.get(ana, nexus.EntityIdentity, idID), "runs") != "20" {
 		t.Fatal("a refused request was counted")
 	}
+
+	// Gus leaves the tenant: his account counts as unlinked, so his next
+	// mention gets the link hint and runs nothing
+	s.gone.Store(uint64(cy), true)
+	g3 := fmt.Sprint(s.mustChat(conn, msgtest.ControlRef, "post", map[string]any{"user": "u-gus", "text": "@u-axiom still there?"})["id"])
+	if got := s.waitBot(conn, g3, 1, "the link hint"); !strings.Contains(got[0].Text, "Link your Axiom account") {
+		t.Fatalf("after leaving: %q", got[0].Text)
+	}
 }

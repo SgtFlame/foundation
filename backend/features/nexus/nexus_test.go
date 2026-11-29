@@ -78,6 +78,8 @@ type stack struct {
 	// The model agents in channels talk to (forge 28m)
 	model *scriptedChat
 	pol   *authz.Policy
+	// gone are the people who left the tenant
+	gone *sync.Map
 }
 
 const (
@@ -193,7 +195,18 @@ func newStack(t *testing.T) *stack {
 	subs := subscribe.New(p, reg)
 	nodeDeps = livenodes.Deps{Engine: eng, Bus: b, Subscriptions: subs, Store: p}
 	draftDeps = drafts.Deps{Engine: eng, Projections: p}
-	dataDeps = data.Deps{Projections: p, Bus: b}
+	// The tenant's people, as identity names them (members and guests);
+	// a test removes one with stack.leave
+	gone := &sync.Map{}
+	dataDeps = data.Deps{Projections: p, Bus: b, Users: func(_ uint64, ids []uint64) map[uint64]data.User {
+		out := map[uint64]data.User{}
+		for _, id := range ids {
+			if _, left := gone.Load(id); !left {
+				out[id] = data.User{Username: fmt.Sprint("u", id), DisplayName: fmt.Sprint("User ", id)}
+			}
+		}
+		return out
+	}}
 	entityDeps = entities.Deps{Projections: p, DB: gdb, OnPublish: func(args features.ServiceArgs) error { return data.Follow(args, dataDeps) }}
 	prefabDeps = prefabs.Deps{Projections: p, DB: gdb}
 	appDeps = manifests.Deps{Projections: p, DB: gdb}
@@ -250,7 +263,7 @@ func newStack(t *testing.T) *stack {
 		t.Fatal(err)
 	}
 	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps,
-		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol}
+		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol, gone: gone}
 }
 
 func until(t *testing.T, what string, ok func() bool) {
