@@ -33,6 +33,7 @@ import (
 	docsapp "github.com/SgtFlame/foundation/backend/features/docs/app"
 	docsnodes "github.com/SgtFlame/foundation/backend/features/docs/nodes"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 	volumeimpl "github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice/impl"
@@ -44,6 +45,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
+	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
 	"github.com/SgtFlame/foundation/backend/features/ui"
 	uicomponents "github.com/SgtFlame/foundation/backend/features/ui/components"
@@ -70,6 +72,8 @@ type stack struct {
 	graphs map[string]cognition.Graph
 	pol    *authz.Policy
 	jobs   jobs.Deps
+	files  *recordsfiles.Store         // versions' documents (35b-4)
+	collab collabservice.Service       // the page rooms, once rooms() made them
 	n      atomic.Int64
 }
 
@@ -133,7 +137,13 @@ func newStack(t *testing.T) *stack {
 	manifests.Contribute(reg, func() manifests.Deps { return appDeps })
 	installs.Contribute(reg, func() installs.Deps { return installDep })
 	branches.Contribute(reg, func() branches.Deps { return branchDeps })
-	docsnodes.Contribute(reg, func() docs.Deps { return docs.Deps{Root: s.root, Volumes: volumes} })
+	docsnodes.Contribute(reg, func() docs.Deps {
+		d := docs.Deps{Root: s.root, Volumes: volumes, Records: s.data, Collab: s.collab}
+		if s.files != nil {
+			d.Files = s.files
+		}
+		return d
+	})
 	gdb, err := db.Open(db.WithPath(filepath.Join(t.TempDir(), "test.db")))
 	if err != nil {
 		t.Fatal(err)
@@ -143,6 +153,7 @@ func newStack(t *testing.T) *stack {
 	}
 	srv := natsd.StartTest(t)
 	p := project.New(srv.JS(), reg)
+	s.files = recordsfiles.New(srv.JS())
 	t.Cleanup(p.Close)
 	eng := engine.New(traces.In(gdb), reg, nil)
 	eng.SetSource(drafts.Source{Store: p})

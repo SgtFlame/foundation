@@ -156,3 +156,22 @@ func TestBlockModeNodes(t *testing.T) {
 		t.Errorf("plain text %q", got)
 	}
 }
+
+// Chips (forge 35b-4): a record's is a workbench link with its title, a
+// person's @name, a date its text, in the Markdown and the plain text.
+func TestChips(t *testing.T) {
+	doc, err := Parse([]byte(`{"type":"doc","content":[{"type":"paragraph","content":[
+	 {"type":"text","text":"Ask "},{"type":"chip","attrs":{"kind":"user","id":"7","label":"Ana"}},
+	 {"type":"text","text":" about "},{"type":"chip","attrs":{"kind":"record","entity":"crmContact","id":"42","label":"Acme [EU]"}},
+	 {"type":"text","text":" by "},{"type":"chip","attrs":{"kind":"date","date":"2026-12-01","label":"Dec 1, 2026"}},
+	 {"type":"text","text":", see "},{"type":"chip","attrs":{"kind":"record","entity":"docsPage","id":"9"}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := Markdown(doc), "Ask @Ana about [Acme \\[EU\\]](workbench:crmContact/42) by Dec 1, 2026, see [Untitled](workbench:docsPage/9)\n"; got != want {
+		t.Errorf("Markdown = %q, want %q", got, want)
+	}
+	if got, want := PlainText(doc), "Ask @Ana about Acme [EU] by Dec 1, 2026, see 9"; !strings.HasPrefix(got, want) {
+		t.Errorf("PlainText = %q, want %q", got, want)
+	}
+}

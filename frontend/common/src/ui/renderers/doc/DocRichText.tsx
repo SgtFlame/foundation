@@ -21,6 +21,7 @@ import { openWorkbenchLink } from '../../../workbench/links.ts'
 import { useUiHost } from '../../UiHostContext.ts'
 import type { RendererProps } from '../../points.ts'
 import type { Person } from '../../../editors/richtext/CommentsPanel.tsx'
+import type { ChipChoice } from '../../../editors/richtext/chips.ts'
 import { aiMessage, writerMode, type AiRequest } from '../../../editors/richtext/aiActions.ts'
 import { askChat } from '../../../editors/chat/requests.ts'
 
@@ -38,6 +39,8 @@ export interface RichTextFieldProps {
   // place of a record's field
   page?: string
   people?: Person[]
+  // Smart chips' records (35b-4), offered by typing @
+  chips?: ChipChoice[]
   mode?: RichTextMode
   toolbar?: boolean
   outline?: boolean
@@ -70,6 +73,7 @@ export default function DocRichText(p: RendererProps) {
   return (
     <RichTextField entity={str(p.props.entity)} id={str(p.props.id)} field={str(p.props.field)} mode={mode}
       page={str(p.props.page) || undefined} people={Array.isArray(p.props.people) ? (p.props.people as Person[]) : undefined}
+      chips={Array.isArray(p.props.chips) ? (p.props.chips as ChipChoice[]) : undefined}
       toolbar={p.props.toolbar !== false} outline={!!p.props.outline} placeholder={str(p.props.placeholder) || undefined}
       minHeight={minHeight} maxHeight={maxHeight} disabled={!!p.props.disabled}
       onSaved={(at) => handles.current('saved') && emit.current('saved', { at })}
@@ -127,7 +131,7 @@ function RoomEditor({ fileId, readOnly, suggestOnly, p, onClosed }: { fileId: st
   return (
     <RichTextView session={session} readOnly={readOnly} mode={p.mode ?? 'compact'} toolbar={p.toolbar} outline={p.outline} placeholder={p.placeholder}
       minHeight={p.minHeight} maxHeight={p.maxHeight} label={p.label} onLink={p.onLink} onSelection={p.onSelection}
-      items={p.items} onCommand={p.onCommand} suggestOnly={suggestOnly} comments={p.page ? { page: p.page, people: p.people } : undefined} onAsk={p.onAsk} />
+      items={p.items} onCommand={p.onCommand} suggestOnly={suggestOnly} comments={p.page ? { page: p.page, people: p.people } : undefined} onAsk={p.onAsk} chips={p.chips} />
   )
 }
 

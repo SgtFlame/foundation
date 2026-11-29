@@ -7,6 +7,7 @@
 // Markdown on the server.
 
 import { Node, mergeAttributes } from '@tiptap/core'
+import { chipHref, type ChipAttrs } from './chips.ts'
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -18,6 +19,7 @@ declare module '@tiptap/core' {
 
 // The href an atom block opens, or undefined for any other node
 export function hrefOfBlock(type: string, attrs: Record<string, unknown>): string | undefined {
+  if (type === 'chip') return chipHref(attrs as unknown as ChipAttrs)
   if (type === 'pageLink') return attrs.page ? `workbench:docsPage/${String(attrs.page)}` : undefined
   if (type === 'fileBlock') return attrs.url ? String(attrs.url) : undefined
   if (type === 'embed') return attrs.href ? String(attrs.href) : undefined

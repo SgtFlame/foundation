@@ -15,6 +15,9 @@ const (
 type FileEvent struct {
 	Op   FileOp
 	File string // absolute path
+	// By are the users whose edits a collaboration room's save holds
+	// (forge 35b-4), when known
+	By []uint64
 }
 
 // FileEvents carries FileEvents between the services that write volume files

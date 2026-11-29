@@ -2,11 +2,12 @@
   "id": "docs",
   "name": "Docs",
   "icon": "description",
-  "description": "The docs library app (forge 35a-2): pages, each a document file in a Volume, in a tree per Volume held in the page records, with icons, covers, templates, favourites and a trash purged after trashDays. A Volume's grants are the floor of who may read and change its pages. A page may also be shared with someone by a page role (Member, Commenter, Guest) that reaches its subpages (forge 35a-3), links between pages are kept as backlinks, and pages take comments with threads, mentions and assignment (forge 35b-3). Forge's Docs app requires it for its pages.",
+  "description": "The docs library app (forge 35a-2): pages, each a document file in a Volume, in a tree per Volume held in the page records, with icons, covers, templates, favourites and a trash purged after trashDays. A Volume's grants are the floor of who may read and change its pages. A page may also be shared with someone by a page role (Member, Commenter, Guest) that reaches its subpages (forge 35a-3), links between pages are kept as backlinks, and pages take comments with threads, mentions and assignment (forge 35b-3), and a page's versions are kept as it is saved, named and restored (forge 35b-4). Forge's Docs app requires it for its pages.",
   "entities": [
     "docsPage",
     "docsFavourite",
-    "docsComment"
+    "docsComment",
+    "docsVersion"
   ],
   "commands": [
     {
@@ -57,6 +58,20 @@
       "action": "entity:docsComment.delete",
       "title": "Delete a comment",
       "description": "Deletes the target comment (its author, or who may change the page); a thread's first comment goes with its replies"
+    },
+    {
+      "type": "version.add",
+      "graph": "cmd-docs-version-add",
+      "action": "entity:docsVersion.create",
+      "title": "Keep a version of a page",
+      "description": "Adds the record of a version of a page whose document Snapshot page has just kept: args {page, snapshot, hash, name?}; who may change the page"
+    },
+    {
+      "type": "version.name",
+      "graph": "cmd-docs-version-name",
+      "action": "entity:docsVersion.update",
+      "title": "Name a version",
+      "description": "Names the target version (args {name}), which keeps it from being thinned away; an empty name clears it"
     }
   ],
   "queries": [
@@ -99,6 +114,16 @@
       "name": "assigned",
       "graph": "qry-docs-assigned",
       "description": "The open comment threads assigned to the caller, on pages they may read, newest first"
+    },
+    {
+      "name": "versions",
+      "graph": "qry-docs-versions",
+      "description": "A page's versions, newest first, for whoever may change it: params {page}"
+    },
+    {
+      "name": "pages",
+      "graph": "qry-docs-pages",
+      "description": "The pages of a page's Volume that the caller may read, by title, which a page's @ menu offers as chips: params {page}"
     }
   ],
   "tools": [
@@ -126,7 +151,8 @@
       "actions": [
         "entity:docsPage.*",
         "entity:docsFavourite.*",
-        "entity:docsComment.*"
+        "entity:docsComment.*",
+        "entity:docsVersion.*"
       ]
     },
     {
@@ -136,7 +162,8 @@
       "actions": [
         "entity:docsPage.*",
         "entity:docsFavourite.*",
-        "entity:docsComment.*"
+        "entity:docsComment.*",
+        "entity:docsVersion.*"
       ]
     },
     {
@@ -147,11 +174,15 @@
         "entity:docsPage.read",
         "entity:docsPage.create",
         "entity:docsPage.update",
-        "entity:docsComment.*"
+        "entity:docsComment.*",
+        "entity:docsVersion.read",
+        "entity:docsVersion.create",
+        "entity:docsVersion.update"
       ],
       "rowRules": {
         "docsPage": "principal.hasRole('pageMember', concat([record._id ?? \"\"], record.ancestors ?? []))",
-        "docsComment": "principal.hasRole('pageMember', record.scope ?? [])"
+        "docsComment": "principal.hasRole('pageMember', record.scope ?? [])",
+        "docsVersion": "principal.hasRole('pageMember', record.scope ?? [])"
       },
       "agentWarning": "An agent that is a member may change the page and every page under it"
     },
@@ -191,11 +222,18 @@
           "title": "Days in the trash",
           "description": "How many days a page stays in the trash before it is deleted for good",
           "minimum": 1
+        },
+        "versionMinutes": {
+          "type": "integer",
+          "title": "Minutes between versions",
+          "description": "A page saved again keeps a new version once its last is at least this old",
+          "minimum": 1
         }
       }
     },
     "defaults": {
-      "trashDays": 30
+      "trashDays": 30,
+      "versionMinutes": 10
     }
   },
   "triggers": [
@@ -216,6 +254,12 @@
       "title": "A page moved",
       "description": "Keeps a moved page's comments reachable by the page roles on its new ancestors",
       "graph": "docs-onPageMoved"
+    },
+    {
+      "id": "onSaved",
+      "title": "A page was saved",
+      "description": "Keeps a version of a page as it is saved, at most every versionMinutes, and thins its unnamed versions as they age (forge 35b-4)",
+      "graph": "docs-onSaved"
     }
   ],
   "requires": {}

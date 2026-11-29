@@ -1,0 +1,70 @@
+{
+  "id": "docsVersion",
+  "name": "Version",
+  "owner": "app:docs",
+  "description": "A version of a page (forge 35b-4): a copy of its document kept in the tenant's file bucket (snapshot), as a page is saved at most every versionMinutes, before a restore, or by hand. A named version is never thinned away; unnamed ones are thinned as they age. scope (the page and its ancestors) is what page roles reach it by. Change versions only through docs.version.*.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "text",
+      "description": "The id of the page it is a version of",
+      "required": true
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "type": "text",
+      "description": "The page's Volume's id"
+    },
+    {
+      "id": "scope",
+      "name": "Scope",
+      "type": "list",
+      "description": "The page's id and its ancestors' ids when it was kept, which page roles reach it by",
+      "items": {
+        "id": "item",
+        "name": "Id",
+        "type": "text"
+      }
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "Its name; a named version is never thinned away"
+    },
+    {
+      "id": "authors",
+      "name": "Authors",
+      "type": "list",
+      "description": "The ids of the users whose edits it holds since the version before, as text",
+      "items": {
+        "id": "item",
+        "name": "Id",
+        "type": "text"
+      }
+    },
+    {
+      "id": "hash",
+      "name": "Hash",
+      "type": "text",
+      "description": "The SHA-256 of the document file kept, in hex"
+    },
+    {
+      "id": "snapshot",
+      "name": "Snapshot",
+      "type": "text",
+      "description": "The id of the kept copy of the document in the tenant's file bucket"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_page",
+      "fields": [
+        "page"
+      ]
+    }
+  ]
+}

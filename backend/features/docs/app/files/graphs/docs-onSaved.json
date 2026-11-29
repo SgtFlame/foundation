@@ -1,0 +1,671 @@
+{
+  "id": "docs-onSaved",
+  "name": "A page was saved",
+  "description": "Keeps a version of a page as it is saved (forge 35b-4), as the app: when its hash changed and its newest version is older than the app's versionMinutes (10 by default), Snapshot page and docs.version.add (a copy whose version another run already kept is dropped) with the people who edited since (the page's editors, then cleared), then thins its unnamed versions as they age (Thin versions), removing each dropped version's copy and record.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage",
+        "events": [
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "changed",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "let r = record ?? {}; let o = old ?? {}; \"hash\" in o \u0026\u0026 string(r.hash ?? \"\") != \"\" \u0026\u0026 string(r.hash ?? \"\") != string(o.hash ?? \"\") \u0026\u0026 r.trashedAt == nil"
+      }
+    },
+    {
+      "id": "ifChanged",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "minutes",
+      "type": "apps.setting",
+      "title": "Minutes between versions",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "docs",
+        "key": "versionMinutes"
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {page: id}, sort: [{field: \"_createdAt\", desc: true}], fields: [\"name\", \"hash\", \"snapshot\"], limit: 2000}"
+      }
+    },
+    {
+      "id": "versions",
+      "type": "records.query",
+      "title": "The page's versions, newest first",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsVersion"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "due",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "let vs = versions ?? []; len(vs) == 0 || (string(vs[0].hash ?? \"\") != string((record ?? {}).hash ?? \"\") \u0026\u0026 date(clock).Sub(date(string(vs[0]._createdAt))) \u003e= duration(string(int(minutes ?? 10)) + \"m\"))"
+      }
+    },
+    {
+      "id": "ifDue",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "snap",
+      "type": "docs.snapshotPage",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "versionId",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"v\" + id + \"-\" + hash[:12]"
+      }
+    },
+    {
+      "id": "addArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{page: id, snapshot: snapshot, hash: hash, authors: uniq(map((record ?? {}).editors ?? [], string(#)))}"
+      }
+    },
+    {
+      "id": "add",
+      "type": "live.sendCommand",
+      "title": "Keep the version",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "docs.version.add"
+      }
+    },
+    {
+      "id": "unkeep",
+      "type": "docs.removeSnapshot",
+      "title": "Drop the copy of a version already kept",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "clearArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"docsPage\", set: {editors: []}}"
+      }
+    },
+    {
+      "id": "clear",
+      "type": "live.sendCommand",
+      "title": "Clear the page's editors",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "thin",
+      "type": "docs.thinVersions",
+      "position": {
+        "x": 1020,
+        "y": 200
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "each version thinned away",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "snapshotOf",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.snapshot ?? \"\")"
+      }
+    },
+    {
+      "id": "rm",
+      "type": "docs.removeSnapshot",
+      "position": {
+        "x": 3740,
+        "y": 0
+      }
+    },
+    {
+      "id": "dropId",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item._id)"
+      }
+    },
+    {
+      "id": "delArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"docsVersion\"}"
+      }
+    },
+    {
+      "id": "del",
+      "type": "live.sendCommand",
+      "title": "Delete the version",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "command": "record.delete"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "changed",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "changed",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifChanged",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "changed",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifChanged",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "q",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "versions",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "versions",
+        "pin": "records"
+      },
+      "to": {
+        "node": "due",
+        "pin": "versions"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "due",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "due",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "minutes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "due",
+        "pin": "minutes"
+      }
+    },
+    {
+      "from": {
+        "node": "ifChanged",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ifDue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "due",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifDue",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifDue",
+        "pin": "true"
+      },
+      "to": {
+        "node": "snap",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "snap",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "versionId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "snap",
+        "pin": "hash"
+      },
+      "to": {
+        "node": "versionId",
+        "pin": "hash"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "addArgs",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "snap",
+        "pin": "snapshot"
+      },
+      "to": {
+        "node": "addArgs",
+        "pin": "snapshot"
+      }
+    },
+    {
+      "from": {
+        "node": "snap",
+        "pin": "hash"
+      },
+      "to": {
+        "node": "addArgs",
+        "pin": "hash"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "addArgs",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "snap",
+        "pin": "then"
+      },
+      "to": {
+        "node": "add",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "versionId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "addArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "unkeep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "unkeep",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "snap",
+        "pin": "snapshot"
+      },
+      "to": {
+        "node": "unkeep",
+        "pin": "snapshot"
+      }
+    },
+    {
+      "from": {
+        "node": "clearArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "clear",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "clear",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "clear",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "versions",
+        "pin": "records"
+      },
+      "to": {
+        "node": "thin",
+        "pin": "versions"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "thin",
+        "pin": "now"
+      }
+    },
+    {
+      "from": {
+        "node": "clear",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "thin",
+        "pin": "drop"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "snapshotOf",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "rm",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "rm",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "snapshotOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rm",
+        "pin": "snapshot"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "dropId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "rm",
+        "pin": "then"
+      },
+      "to": {
+        "node": "del",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "dropId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "del",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "delArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "del",
+        "pin": "args"
+      }
+    }
+  ]
+}

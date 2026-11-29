@@ -94,11 +94,13 @@ func (writerConfig) Resolved(_ features.ServiceArgs, section string) (json.RawMe
 	return nil, errors.New("not set here")
 }
 
-// writer adds what the ✍️ Writer mode runs on to the stack: the chat
-// nodes, the tool nodes, the page rooms and the docs tools.
-func (s *stack) writer() *engine.Engine {
+// rooms makes the page rooms (once) and gives them to the docs nodes.
+func (s *stack) rooms() collabservice.Service {
+	if s.collab != nil {
+		return s.collab
+	}
 	docs.ContributeCollab(s.reg, func() docs.CollabDeps { return docs.CollabDeps{Root: s.root, Records: s.data} })
-	collab := collabimpl.New(collabimpl.WithRoot(s.root), collabimpl.WithFileEvents(s.events), collabimpl.WithGracePeriod(time.Hour),
+	s.collab = collabimpl.New(collabimpl.WithRoot(s.root), collabimpl.WithFileEvents(s.events), collabimpl.WithGracePeriod(time.Hour),
 		collabimpl.WithDocumentKinds(func(kind string) (collabservice.DocumentKind, bool) {
 			for _, k := range collabservice.DocumentKinds.All(s.reg) {
 				if k.ID == kind {
@@ -107,6 +109,13 @@ func (s *stack) writer() *engine.Engine {
 			}
 			return collabservice.DocumentKind{}, false
 		}))
+	return s.collab
+}
+
+// writer adds what the ✍️ Writer mode runs on to the stack: the chat
+// nodes, the tool nodes, the page rooms and the docs tools.
+func (s *stack) writer() *engine.Engine {
+	collab := s.rooms()
 	conversationnodes.Contribute(s.reg)
 	toolsnodes.Contribute(s.reg, func() toolsnodes.Deps { return toolsnodes.Deps{Calls: noCalls{}, Registry: s.reg} })
 	docstools.Contribute(s.reg, func() docstools.Deps { return docstools.Deps{Root: s.root, Records: s.data, Collab: collab} })

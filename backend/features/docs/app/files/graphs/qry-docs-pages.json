@@ -1,0 +1,207 @@
+{
+  "id": "qry-docs-pages",
+  "name": "pages",
+  "description": "The pages of a page's Volume, outside the trash, by title, kept to those the caller may read (forge 35b-4): what a page's @ menu offers as page chips.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "query": "pages",
+    "title": "Pages beside a page",
+    "description": "The pages in the same Volume as page, outside the trash, by title, that the caller may read: [{_id, title, icon, volume, parent, access}], at most 500. params {page}",
+    "params": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "string",
+          "description": "A page of the Volume whose pages to list"
+        }
+      },
+      "required": [
+        "page"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "name": "page",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pageQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{filter: {field: \"_id\", value: string(page ?? \"\")}, fields: [\"volume\", \"ancestors\"], limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "one",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "seen",
+      "type": "docs.visiblePages",
+      "title": "The page, when the caller may read it",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "query",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "let volume = len(seen ?? []) == 0 ? \"-\" : string(seen[0].volume ?? \"-\"); {filter: {\"and\": [{field: \"volume\", value: volume}, {field: \"trashedAt\", value: nil}]}, sort: [{field: \"title\"}], fields: [\"title\", \"icon\", \"volume\", \"parent\", \"ancestors\"], limit: 500}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "find",
+      "type": "records.query",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "visible",
+      "type": "docs.visiblePages",
+      "title": "The ones the caller may read",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "pageQ",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "pageQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "one",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "one",
+        "pin": "records"
+      },
+      "to": {
+        "node": "seen",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "records"
+      },
+      "to": {
+        "node": "query",
+        "pin": "seen"
+      }
+    },
+    {
+      "from": {
+        "node": "query",
+        "pin": "value"
+      },
+      "to": {
+        "node": "find",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "find",
+        "pin": "records"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "visible",
+        "pin": "records"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

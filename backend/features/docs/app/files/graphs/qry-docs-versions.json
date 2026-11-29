@@ -1,0 +1,220 @@
+{
+  "id": "qry-docs-versions",
+  "name": "versions",
+  "description": "A page's versions, newest first, for whoever may change the page (its history is shown to its editors): nothing when the caller may not.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "query": "versions",
+    "title": "A page's versions",
+    "description": "The versions of page, newest first: {access (write, comment, read or empty), versions: [{_id, name, authors, hash, _createdAt}]}; versions are empty unless the caller may change the page. params {page}",
+    "params": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "string",
+          "description": "The page whose versions to list"
+        }
+      },
+      "required": [
+        "page"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "name": "page",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pageQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{filter: {field: \"_id\", value: string(page ?? \"\")}, fields: [\"title\", \"volume\", \"parent\", \"ancestors\"], limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "pages",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "visible",
+      "type": "docs.visiblePages",
+      "title": "The page, when the caller may read it",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "versionsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {page: string(page ?? \"\")}, sort: [{field: \"_createdAt\", desc: true}], fields: [\"name\", \"authors\", \"hash\"], limit: 500}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "versions",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsVersion"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "let access = len(visible ?? []) == 0 ? \"\" : string(visible[0].access ?? \"\"); {access: access, versions: access == \"write\" ? versions ?? [] : []}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "pageQ",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "pageQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pages",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "pages",
+        "pin": "records"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "versionsQ",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "versionsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "versions",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "visible",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "visible"
+      }
+    },
+    {
+      "from": {
+        "node": "versions",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "versions"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

@@ -79,6 +79,8 @@ func (p *plainer) inline(nodes []Node) string {
 		case "mathInline", "math_inline", "inlineMath":
 			b.WriteString(latex(n))
 		case "pageNumber":
+		case "chip":
+			b.WriteString(ChipText(n))
 		case "footnote", "footnoteReference":
 			text := p.inline(n.Content)
 			if text == "" {

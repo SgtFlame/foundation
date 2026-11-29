@@ -54,6 +54,9 @@ type control struct {
 	// the writer applies as suggestion marks (editors/richtext/suggestApply.ts)
 	Suggestions []prosemirror.SuggestEdit `json:"suggestions,omitempty"`
 	By          *prosemirror.SuggestedBy  `json:"by,omitempty"`
+	// Restore is an edit's document to replace the shared one with (forge
+	// 35b-4), which the writer applies as one change (editors/richtext/content.ts)
+	Restore json.RawMessage `json:"restore,omitempty"`
 }
 
 // decoder reads lib0-encoded values.

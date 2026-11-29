@@ -29,6 +29,11 @@ type Service interface {
 	// suggestions (forge 35b-5: a docs page), through its room's writer
 	// while it is open, else to its file. Go-only (the docs.suggest tool).
 	SuggestDoc(args SuggestDocArgs) SuggestDocResponse
+	// RestoreDoc replaces a rich-text document of a kind with an earlier
+	// one (forge 35b-4: restoring a docs page's version), through its
+	// room's writer while it is open, so everyone sees it at once, else in
+	// its file. Go-only (the Restore version node).
+	RestoreDoc(args RestoreDocArgs) RestoreDocResponse
 }
 
 // Conn is one client's message stream, independent of the transport.
@@ -111,6 +116,20 @@ type SuggestDocArgs struct {
 	Ref   json.RawMessage
 	Edits []prosemirror.SuggestEdit
 	By    prosemirror.SuggestedBy
+}
+
+// RestoreDocArgs replaces a document's content with Doc, a document file
+// or a bare ProseMirror doc; the principal must be able to write it.
+type RestoreDocArgs struct {
+	features.ServiceArgs
+	Kind string
+	Ref  json.RawMessage
+	Doc  json.RawMessage
+}
+
+type RestoreDocResponse struct {
+	Common features.ServiceResponse
+	Live   bool // applied to the open document rather than its file
 }
 
 type SuggestDocResponse struct {

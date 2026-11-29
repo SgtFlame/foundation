@@ -9,6 +9,7 @@ package docsnodes
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/cognition"
@@ -26,7 +27,17 @@ const (
 	MayUseVolumeID   = "docs.mayUseVolume"
 	VisiblePagesID   = "docs.visiblePages"
 	TemplatesID      = "docs.templates"
+	// Versions (forge 35b-4)
+	SnapshotPageID   = "docs.snapshotPage"
+	RemoveSnapshotID = "docs.removeSnapshot"
+	RestoreVersionID = "docs.restoreVersion"
+	VersionDiffID    = "docs.versionDiff"
+	ThinVersionsID   = "docs.thinVersions"
 )
+
+// versionKinds are where the nodes reading and writing versions' documents
+// run: graphs with effects, and a page's handlers.
+var versionKinds = []string{cognition.KindFunction, cognition.KindAgent, livenodes.KindAction, livenodes.KindTrigger, "ui.handler"}
 
 var effectKinds = []string{cognition.KindFunction, cognition.KindAgent, livenodes.KindAction, livenodes.KindTrigger}
 
@@ -36,6 +47,7 @@ var filePin = func(id, name, description string, optional bool) cognition.Pin {
 
 // Contribute registers the nodes; deps returns the Volumes once made.
 func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
+	contributeVersions(reg, deps)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: CreatePageFileID, Source: source, Order: 1200}, Title: "Create page file", Category: "Docs",
 		Description: "Makes a page's document file, pages/<page>.doc.json in a Volume, as the run's principal (who needs volume.write on it): empty, or a copy of a template page's document. Run it before the page's record is made, so a page never names a file that does not exist (forge 35a-2).",
@@ -195,6 +207,137 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 				out = append(out, map[string]any{"id": t.ID, "title": t.Title, "icon": t.Icon, "description": t.Description, "builtin": true})
 			}
 			return cognition.Values{"templates": out}, "", nil
+		},
+	})
+}
+
+// contributeVersions registers the version nodes (forge 35b-4).
+func contributeVersions(reg *extensions.Registry, deps func() docs.Deps) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: SnapshotPageID, Source: source, Order: 1250}, Title: "Snapshot page", Category: "Docs",
+		Description: "Keeps a copy of a page's document as it is saved now in the tenant's file bucket, as the run's principal, who must be able to change the page (or the docs app's own trigger), and gives the copy's id and the document's hash, for a docsVersion record (docs.version.add) to name (forge 35b-4).",
+		Example:     "Snapshot page when a page's hash changed and its last version is older than versionMinutes, then send docs.version.add",
+		Tags:        []string{"docs", "page", "version", "history", "snapshot"},
+		Kinds:       versionKinds, Effects: true, External: true,
+		Sample: cognition.Values{"snapshot": "7340032100", "hash": "9f2c0d6e4a1b"},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""), cognition.DataPin("page", "Page", "string", "The page's id")},
+			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
+				cognition.DataPin("snapshot", "Snapshot", "string", "The kept copy's id in the file bucket"),
+				cognition.DataPin("hash", "Hash", "string", "The SHA-256 of the document file kept, in hex")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			page, _ := cognition.Get[string](in, "page")
+			id, hash, err := deps().Snapshot(x.ServiceArgs, page)
+			if err != nil {
+				return nil, "", err
+			}
+			return cognition.Values{"snapshot": id, "hash": hash}, cognition.Then, nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: RemoveSnapshotID, Source: source, Order: 1260}, Title: "Remove snapshot", Category: "Docs",
+		Description: "Deletes a version's kept copy of a page's document from the file bucket (a version thinned away), as the run's principal, who must be able to change the page, or the docs app's own trigger; one already gone is no error (forge 35b-4).",
+		Example:     "Remove snapshot for each version Thin versions drops, then Delete record",
+		Tags:        []string{"docs", "version", "history", "snapshot", "delete"},
+		Kinds:       versionKinds, Effects: true, External: true,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""), cognition.DataPin("page", "Page", "string", "The page's id"),
+				cognition.DataPin("snapshot", "Snapshot", "string", "The copy's id, a version's snapshot")},
+			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, "")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			page, _ := cognition.Get[string](in, "page")
+			snapshot, _ := cognition.Get[string](in, "snapshot")
+			if err := deps().RemoveSnapshot(x.ServiceArgs, page, snapshot); err != nil {
+				return nil, "", err
+			}
+			return cognition.Values{}, cognition.Then, nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: RestoreVersionID, Source: source, Order: 1270}, Title: "Restore version", Category: "Docs",
+		Description: "Puts a page's version back as its document, as the run's principal, who must be able to change the page: through the page's room while someone has it open, as one change everyone sees at once (later edits stay theirs), else in its file (forge 35b-4). Keep the page as it is first (Snapshot page and docs.version.add) so the restore can be undone by restoring that.",
+		Example:     "On a version's Restore button: Snapshot page, send docs.version.add named Before restoring, then Restore version",
+		Tags:        []string{"docs", "version", "history", "restore", "collaboration"},
+		Kinds:       versionKinds, Effects: true, External: true,
+		Sample: cognition.Values{"live": true},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""), cognition.DataPin("version", "Version", "string", "The docsVersion record's id")},
+			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
+				cognition.DataPin("live", "Live", "bool", "Whether it went through an open room rather than the file")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			version, _ := cognition.Get[string](in, "version")
+			live, err := deps().Restore(x.ServiceArgs, version)
+			if err != nil {
+				return nil, "", err
+			}
+			return cognition.Values{"live": live}, cognition.Then, nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: VersionDiffID, Source: source, Order: 1280}, Title: "Version diff", Category: "Docs",
+		Description: "Compares a page's version with the page as it is saved now, as Text diff does by lines over both documents' derived Markdown (suggestions rejected), for whoever may read the page (forge 35b-4).",
+		Example:     "On a version's Compare button, Version diff into the page's state, shown as removed and added lines",
+		Tags:        []string{"docs", "version", "history", "diff", "compare"},
+		Kinds:       versionKinds, External: true, Volatile: true,
+		Sample: cognition.Values{"hunks": []any{map[string]any{"op": "replace", "before": "Old line\n", "after": "New line\n"}}, "before": "Old line\n", "after": "New line\n"},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{cognition.DataPin("version", "Version", "string", "The docsVersion record's id")},
+			Out: []cognition.Pin{{ID: "hunks", Name: "Hunks", Type: "json", Description: "The changes from the version to now, as Text diff's hunks [{op, before, after, aLines, bLines, …}]"},
+				cognition.DataPin("before", "Before", "string", "The version's derived Markdown"),
+				cognition.DataPin("after", "After", "string", "The page's derived Markdown now")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			version, _ := cognition.Get[string](in, "version")
+			d, err := deps().Diff(x.ServiceArgs, version)
+			if err != nil {
+				return nil, "", err
+			}
+			var hunks any
+			raw, _ := json.Marshal(d.Hunks)
+			_ = json.Unmarshal(raw, &hunks)
+			return cognition.Values{"hunks": hunks, "before": d.Before, "after": d.After}, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: ThinVersionsID, Source: source, Order: 1290}, Title: "Thin versions", Category: "Docs",
+		Description: "The unnamed versions of a page to drop as they age (forge 35b-4): every version of the last day stays, then the newest of each hour for a week, of each day for ninety days and of each week after; named versions and the newest always stay. Pure.",
+		Example:     "Thin versions over a page's versions after keeping a new one, then Remove snapshot and Delete record for each id",
+		Tags:        []string{"docs", "version", "history", "retention"},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{{ID: "versions", Name: "Versions", Type: "json", Description: "The page's versions [{_id, _createdAt (or at), name, snapshot}]"},
+				cognition.DataPin("now", "Now", "string", "The time to age them from (RFC 3339)")},
+			Out: []cognition.Pin{{ID: "drop", Name: "Drop", Type: "json", Description: "The versions to drop [{_id, snapshot}]"}},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			nowText, _ := cognition.Get[string](in, "now")
+			now, err := time.Parse(time.RFC3339, nowText)
+			if err != nil {
+				now = time.Now().UTC()
+			}
+			var list []map[string]any
+			raw, _ := json.Marshal(in["versions"])
+			_ = json.Unmarshal(raw, &list)
+			kept := make([]docs.Kept, 0, len(list))
+			snapshots := map[string]any{}
+			for _, v := range list {
+				id := fmt.Sprint(v["_id"])
+				when := v["at"]
+				if when == nil {
+					when = v["_createdAt"]
+				}
+				at, _ := time.Parse(time.RFC3339, fmt.Sprint(when))
+				name, _ := v["name"].(string)
+				kept = append(kept, docs.Kept{ID: id, At: at, Named: name != ""})
+				snapshots[id] = v["snapshot"]
+			}
+			drop := []any{}
+			for _, id := range docs.Thin(kept, now) {
+				drop = append(drop, map[string]any{"_id": id, "snapshot": snapshots[id]})
+			}
+			return cognition.Values{"drop": drop}, "", nil
 		},
 	})
 }

@@ -151,6 +151,12 @@ func (f fileDoc) load(features.ServiceArgs) (string, error) {
 
 // save writes the file atomically, through a dotted temp file.
 func (f fileDoc) save(args features.ServiceArgs, text string) error {
+	return f.saveBy(args, text, nil)
+}
+
+// saveBy saves, telling the file's followers whose edits the text holds
+// (forge 35b-4: the authors of a page's versions).
+func (f fileDoc) saveBy(args features.ServiceArgs, text string, by []uint64) error {
 	if f.typ == "document" {
 		file, refused := volumeservice.DocumentFile(args, []byte(text))
 		if refused != nil {
@@ -167,7 +173,7 @@ func (f fileDoc) save(args features.ServiceArgs, text string) error {
 		_ = os.Remove(tmp)
 		return err
 	}
-	f.svc.events.Publish(volumeservice.FileEvent{Op: volumeservice.FileChanged, File: f.file})
+	f.svc.events.Publish(volumeservice.FileEvent{Op: volumeservice.FileChanged, File: f.file, By: by})
 	return nil
 }
 
@@ -263,6 +269,7 @@ type saveRequest struct {
 	// changed anything: the save must hold only suggestions (35b-3)
 	suggested []*client
 	updatesAt uint64 // the room's updates when it was asked for
+	by        []uint64 // the users whose edits arrived since the last save (35b-4)
 }
 
 // room is one open document. The server relays the Yjs updates it receives and
@@ -282,6 +289,7 @@ type room struct {
 	// the document, who suggested, and the updates counted
 	changedSince bool
 	suggestedBy  map[*client]bool
+	editedBy     map[uint64]bool // the users whose edits arrived since the last save asked for (35b-4)
 	updates      uint64
 	saves        chan saveRequest
 	dropped      bool   // its save loop has ended
@@ -321,7 +329,13 @@ func (r *room) saveLoop() {
 			continue
 		}
 		var refused refusal
-		if err := r.doc.save(req.args, req.text); errors.As(err, &refused) {
+		var err error
+		if f, isFile := r.doc.(fileDoc); isFile {
+			err = f.saveBy(req.args, req.text, req.by)
+		} else {
+			err = r.doc.save(req.args, req.text)
+		}
+		if errors.As(err, &refused) {
 			saved.Code, saved.Message, saved.ErrorCode = int(refused.Code), refused.Message, refused.ErrorCode
 		} else if err != nil {
 			log.With("file", r.doc.name()).Error(context.Background(), err, "cannot save %q", r.doc.name())
@@ -329,6 +343,9 @@ func (r *room) saveLoop() {
 			saved.Message = "cannot save " + r.doc.name() + ": " + err.Error()
 		}
 		r.mu.Lock()
+		if saved.Code != http.StatusOK {
+			r.keepEditors(req.by) // the next save holds their edits too
+		}
 		if saved.Code == http.StatusOK && req.seq == r.saveSeq {
 			r.dirty = false
 			if r.updates == req.updatesAt {
@@ -491,6 +508,9 @@ func (r *room) handle(c *client, msg []byte) {
 			} else {
 				r.changedSince = true
 			}
+			if u := c.args.Principal.UserID; u != 0 && c.args.Principal.Kind == features.PrincipalUser {
+				r.keepEditors([]uint64{u})
+			}
 		}
 		r.addUpdate(c, payload)
 	case msgAwareness:
@@ -588,6 +608,11 @@ func (r *room) save(c *client, markdown string) {
 	}
 	r.saveSeq++
 	req := saveRequest{args: c.args, text: markdown, seq: r.saveSeq, updatesAt: r.updates}
+	for u := range r.editedBy {
+		req.by = append(req.by, u)
+	}
+	slices.Sort(req.by)
+	r.editedBy = nil
 	if !r.changedSince {
 		for s := range r.suggestedBy {
 			req.suggested = append(req.suggested, s)
@@ -598,6 +623,17 @@ func (r *room) save(c *client, markdown string) {
 	default:
 		// Saves are queued faster than they are stored: this one is
 		// dropped, and the next (of all the text) stands in for it
+	}
+}
+
+// keepEditors adds users whose edits a later save holds. Called with the
+// lock held.
+func (r *room) keepEditors(users []uint64) {
+	for _, u := range users {
+		if r.editedBy == nil {
+			r.editedBy = map[uint64]bool{}
+		}
+		r.editedBy[u] = true
 	}
 }
 
@@ -643,6 +679,23 @@ func (r *room) sendSuggest(id string, edits []prosemirror.SuggestEdit, by prosem
 	done := make(chan control, 1)
 	r.edits[id] = done
 	r.writer.queue(controlMessage(control{Op: "edit", ID: id, Suggestions: edits, By: &by}))
+	return done, true
+}
+
+// sendRestore asks the writer to replace the document with doc (35b-4);
+// the restorer counts among the next save's editors.
+func (r *room) sendRestore(id string, doc json.RawMessage, by features.Principal) (<-chan control, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.writer == nil || !r.seeded || r.writer.readOnly {
+		return nil, false
+	}
+	if by.Kind == features.PrincipalUser && by.UserID != 0 {
+		r.keepEditors([]uint64{by.UserID})
+	}
+	done := make(chan control, 1)
+	r.edits[id] = done
+	r.writer.queue(controlMessage(control{Op: "edit", ID: id, Restore: doc}))
 	return done, true
 }
 

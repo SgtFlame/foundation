@@ -237,6 +237,8 @@ func (r *renderer) inline(nodes []Node) string {
 			b.WriteString("$" + latex(n) + "$")
 		case "pageNumber":
 			// A header's or footer's field, never body text (forge 35b-2)
+		case "chip":
+			b.WriteString(ChipMarkdown(n))
 		case "footnote", "footnoteReference":
 			text := r.inline(n.Content)
 			if text == "" {
@@ -340,7 +342,7 @@ func atomText(n Node) string {
 
 func isInline(n Node) bool {
 	switch n.Type {
-	case "text", "hardBreak", "hard_break", "mathInline", "math_inline", "inlineMath", "footnote", "footnoteReference", "mention", "pageNumber":
+	case "text", "hardBreak", "hard_break", "mathInline", "math_inline", "inlineMath", "footnote", "footnoteReference", "mention", "pageNumber", "chip":
 		return true
 	}
 	return false

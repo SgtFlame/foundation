@@ -18,6 +18,7 @@ func Ops(svc collabservice.Service) map[string]services.Handler {
 		"EditFile":   services.Unary(svc.EditFile),
 		"EditDoc":    services.Unary(svc.EditDoc),
 		"SuggestDoc": services.Unary(svc.SuggestDoc),
+		"RestoreDoc": services.Unary(svc.RestoreDoc),
 	}
 }
 
