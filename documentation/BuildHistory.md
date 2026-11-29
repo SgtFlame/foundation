@@ -1136,3 +1136,11 @@ App panels: a manifest's `panels` place a prefab in another app's host slot (`ma
 ## Part 30j: the Asana adapter
 
 `tasks.asana` (`features/tasks/tracker/asana`, `asanasim`): `tasks.tracker@1` on Asana's REST API with a personal access token, polling `/events` with sync tokens (a 412 is a full resync). The checklist is the task's subtasks, our key `external.gid`, a comment's key a visible last line. Documented in `Tasks.md` › *Built in forge 30j*. Later tracker adapters: ids of events become job ids and subjects, so keep them to letters, digits, `-` and `_`; `providers.Client` drops a failure body, so a type needing it (Asana's 412 sync token) reads it in `Message`.
+
+## Part 30o (Linear)
+
+`tasks.linear` (`features/tasks/tracker/linear`, `linearsim`): `tasks.tracker@1` on Linear's GraphQL API with a personal API key. Linear lets a client choose an issue's or comment's id, so a create's key becomes a UUID and a retry finds it; a version is `updatedAt`; changes are polled by `updatedAt` and `createdAt` cursors. Documented in `Tasks.md` › *Built in forge 30o (Linear)*. Jira (30o's other half) follows the same shape. A GraphQL simulator dispatches on `operationName` and does not parse the query, so only a real recording checks the query text.
+
+## Part 30o (Jira)
+
+`tasks.jira` (`features/tasks/tracker/jira`, `jirasim`): `tasks.tracker@1` on Jira Cloud REST v2 with email and API token. Statuses are lists and moves go through transitions (`invalid` when none reaches the list); the idempotency key is the label `axiom-<key>`; versions are `updated` normalized to RFC 3339 UTC; changes are polled by JQL with a 24-hour margin filtered client-side. Documented in `Tasks.md` › *Built in forge 30o (Jira)*. Iteration 30o is built with Linear.
