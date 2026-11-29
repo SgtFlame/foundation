@@ -132,7 +132,14 @@
       "graph": "fn-docs-createPage",
       "title": "Create a page",
       "effect": "write",
-      "description": "Makes a page in a Volume, under parent or at the top: empty, from a template (a template page's id, or builtin:sop, builtin:meeting-notes, builtin:project-brief, builtin:policy) or from Markdown; its document file and its record, in one request; gives the page's id"
+      "description": "Makes a page in a Volume, under parent or at the top: empty, from a template (a template page's id, or builtin:sop, builtin:meeting-notes, builtin:project-brief, builtin:policy) from Markdown or from a document file; its document file and its record, in one request; gives the page's id"
+    },
+    {
+      "name": "importFile",
+      "graph": "fn-docs-importFile",
+      "title": "Import a Word document",
+      "effect": "write",
+      "description": "Makes a page from a Word document (.docx) the caller uploaded, under parent or at the Volume's top: its content, pictures, tables, footnotes and tracked changes (as suggestions), and its comments as the page's comments; gives the page's id and what could not be kept"
     },
     {
       "name": "purgePage",

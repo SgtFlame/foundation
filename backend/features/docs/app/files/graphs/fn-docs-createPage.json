@@ -42,7 +42,13 @@
             "id": "markdown",
             "type": "string",
             "optional": true,
-            "description": "The page's first content as Markdown (headings, lists, checklists, quotes, code, links), read into its document; used when there is no template"
+            "description": "The page's first content as Markdown (headings, lists, checklists, quotes, code, links), read into its document; used when there is no template or document"
+          },
+          {
+            "id": "document",
+            "type": "json",
+            "optional": true,
+            "description": "The page's first content as a document file {format: 1, doc} (a Word document read by importFile); used when there is no template"
           }
         ]
       }
@@ -347,6 +353,16 @@
       "to": {
         "node": "file",
         "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "document"
+      },
+      "to": {
+        "node": "file",
+        "pin": "document"
       }
     },
     {

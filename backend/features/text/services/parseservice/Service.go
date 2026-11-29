@@ -7,6 +7,8 @@
 package parseservice
 
 import (
+	"encoding/json"
+
 	"github.com/SgtFlame/foundation/backend/features"
 )
 
@@ -16,6 +18,38 @@ type Service interface {
 	// types and typed rows. Go only.
 	//svc:idempotent
 	ParseCSV(args ParseCSVArgs) ParseCSVResponse
+	// ParseDocx reads a Word document the principal uploaded, or given
+	// inline, into a document file with its comments, in a limited child
+	// process (forge 35d-1). Go only.
+	//svc:idempotent
+	ParseDocx(args ParseDocxArgs) ParseDocxResponse
+}
+
+type ParseDocxArgs struct {
+	features.ServiceArgs
+	// File is an uploaded file's id; the principal must have uploaded it
+	// (a service principal may read any)
+	File string
+	// Content is the file when no upload is named
+	Content []byte
+}
+
+// DocxComment is a Word comment: its author, date, text and the text it
+// was made on.
+type DocxComment struct {
+	Author string `json:"author,omitempty"`
+	Date   string `json:"date,omitempty"`
+	Text   string `json:"text"`
+	Quote  string `json:"quote,omitempty"`
+}
+
+type ParseDocxResponse struct {
+	Common   features.ServiceResponse
+	File     json.RawMessage // the document file, {format: 1, doc}
+	Title    string          // the document's own title, when it has one
+	Comments []DocxComment
+	Warnings []string // what could not be kept
+	Name     string   // the uploaded file's name
 }
 
 type ParseCSVArgs struct {

@@ -286,6 +286,7 @@ export function printDocument(page: HTMLElement, setup: PageSetup, title: string
   style.textContent = `${styleText()}
 @page { size: ${box.width}px ${box.height}px; margin: 0 }
 html, body { margin: 0; padding: 0; background: none }
+[data-printing]:not([data-page-view]) { padding: 0.75in !important; max-width: none !important; min-height: 0 !important }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact }`
   d.head.append(style)
   const copy = page.cloneNode(true) as HTMLElement

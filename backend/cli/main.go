@@ -7,6 +7,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/cli/cmd"
 	"github.com/SgtFlame/foundation/backend/features/calendar/ical"
 	"github.com/SgtFlame/foundation/backend/features/text"
+	"github.com/SgtFlame/foundation/backend/features/text/docx"
 )
 
 func main() {
@@ -19,6 +20,11 @@ func main() {
 	// A child started to parse one .ics file (forge 28b)
 	if ical.ChildRequested() {
 		ical.ServeChild()
+		return
+	}
+	// A child started to read one Word document (forge 35d-1)
+	if docx.ChildRequested() {
+		docx.ServeChild()
 		return
 	}
 	cmd.Execute()

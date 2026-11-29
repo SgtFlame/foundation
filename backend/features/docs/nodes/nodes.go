@@ -16,6 +16,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/docs"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
+	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 )
 
 const source = "docs"
@@ -48,6 +49,7 @@ var filePin = func(id, name, description string, optional bool) cognition.Pin {
 // Contribute registers the nodes; deps returns the Volumes once made.
 func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 	contributeVersions(reg, deps)
+	contributeFiles(reg, deps)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: CreatePageFileID, Source: source, Order: 1200}, Title: "Create page file", Category: "Docs",
 		Description: "Makes a page's document file, pages/<page>.doc.json in a Volume, as the run's principal (who needs volume.write on it): empty, or a copy of a template page's document. Run it before the page's record is made, so a page never names a file that does not exist (forge 35a-2).",
@@ -61,7 +63,8 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 				cognition.DataPin("page", "Page", "string", "The new page's id"),
 				filePin("from", "From", "A template page's file {volumeId, path} to copy, read as the run's principal", true),
 				{ID: "template", Name: "Built-in template", Type: "string", Optional: true, Description: "A built-in template's id (builtin:sop, builtin:meeting-notes, builtin:project-brief, builtin:policy) when from is unconnected"},
-				{ID: "markdown", Name: "Markdown", Type: "string", Optional: true, Description: "Markdown read into the document when neither from nor template gives one; an empty document when nothing does"},
+				{ID: "document", Name: "Document", Type: "json", Optional: true, Description: "A document file {format: 1, doc} or a bare ProseMirror doc (Read Word document's document) used when neither from nor template gives one (forge 35d-1)"},
+				{ID: "markdown", Name: "Markdown", Type: "string", Optional: true, Description: "Markdown read into the document when neither from, template nor document gives one; an empty document when nothing does"},
 				filePin("parent", "Parent", "The parent page's record: who holds Member on it or an ancestor may make its subpages' files without volume.write (forge 35a-3)", true)},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
 				filePin("file", "File", "The new file {volumeId, path}, for the page's file field", false)},
@@ -85,6 +88,14 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 					return nil, "", fmt.Errorf("there is no built-in template %q", template)
 				}
 				content = raw
+			} else if doc := in["document"]; doc != nil && !isEmpty(doc) {
+				raw, err := json.Marshal(doc)
+				if err != nil {
+					return nil, "", err
+				}
+				if content, err = prosemirror.Envelope(raw); err != nil {
+					return nil, "", fmt.Errorf("the document is not a document file: %v", err)
+				}
 			} else if markdown != "" {
 				content = docs.MarkdownDocument(markdown)
 			}
@@ -372,4 +383,15 @@ func fileOf(v any) (docs.File, bool) {
 		return docs.File{}, false
 	}
 	return f, true
+}
+
+// isEmpty is a value an unconnected or empty pin gives.
+func isEmpty(v any) bool {
+	switch x := v.(type) {
+	case string:
+		return x == ""
+	case map[string]any:
+		return len(x) == 0
+	}
+	return false
 }

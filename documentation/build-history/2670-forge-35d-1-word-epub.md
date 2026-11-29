@@ -1,0 +1,3 @@
+### Forge 35d-1: Word in and out, Markdown and EPUB out
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35d-1*, [MarkdownEditor.md](MarkdownEditor.md) › *Changed in forge 35d-1*). `features/text/docx` (reader in a child process, writer in process, a corpus from pandoc, python-docx and LibreOffice), `parseservice.ParseDocx`, `prosemirror.HTML`, `features/text/epub` with its `Check`, *Read Word document*, *Export page*, the `importFile` tool and *Print or save as PDF* in every editor mode. Later parts: a new parser of strangers' files is a `parseservice` operation with its own child (as `docx.ChildReader`), its env switch checked first in both `cli/main.go`; an export reads pages through `docs.Deps.Export`, so access and rejected suggestions hold.

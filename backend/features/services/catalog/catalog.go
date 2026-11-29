@@ -439,6 +439,7 @@ var Services = []services.Spec{
 		Interface: reflect.TypeOf((*parseservice.Service)(nil)).Elem(),
 		Ops: []services.OpSpec{
 			{Name: "ParseCSV", Idempotent: true},
+			{Name: "ParseDocx", Idempotent: true},
 		},
 		Proxy: func(c *services.Client) any { return parseproxy.New(c) },
 		Serve: func(nc *nats.Conn, svc any, opts ...services.ServerOption) (*services.Server, error) {

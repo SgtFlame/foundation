@@ -1,10 +1,12 @@
 package impl
 
 import (
+	"os"
 	"sync"
 
 	"github.com/SgtFlame/foundation/backend/features/logging"
 	"github.com/SgtFlame/foundation/backend/features/records/services/filesservice"
+	"github.com/SgtFlame/foundation/backend/features/text/docx"
 	"github.com/SgtFlame/foundation/backend/features/text/services/parseservice"
 )
 
@@ -13,6 +15,20 @@ var log = logging.In("parse")
 type service struct {
 	files    func() filesservice.Service
 	maxBytes int
+	docxRead docx.Reader
+}
+
+// docx is the Word reader: the one given, else a child process of this
+// program (which calls docx.ChildRequested first thing in main).
+func (s *service) docx() docx.Reader {
+	if s.docxRead != nil {
+		return s.docxRead
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return nil
+	}
+	return docx.ChildReader(exe)
 }
 
 type Option func(*service)
@@ -22,6 +38,10 @@ type Option func(*service)
 func WithFiles(files func() filesservice.Service) Option {
 	return func(s *service) { s.files = files }
 }
+
+// WithDocx reads Word documents with read (docx.Read in tests) rather
+// than in a child process.
+func WithDocx(read docx.Reader) Option { return func(s *service) { s.docxRead = read } }
 
 // WithMaxBytes bounds the files read; 64 MB when left out.
 func WithMaxBytes(n int) Option { return func(s *service) { s.maxBytes = n } }

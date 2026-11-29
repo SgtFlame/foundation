@@ -47,6 +47,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
+	"github.com/SgtFlame/foundation/backend/features/text/services/parseservice"
 	"github.com/SgtFlame/foundation/backend/features/ui"
 	uicomponents "github.com/SgtFlame/foundation/backend/features/ui/components"
 	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
@@ -74,6 +75,7 @@ type stack struct {
 	jobs   jobs.Deps
 	files  *recordsfiles.Store   // versions' documents (35b-4)
 	collab collabservice.Service // the page rooms, once rooms() made them
+	parse  parseservice.Service  // Word imports (35d-1), when a test sets it
 	n      atomic.Int64
 }
 
@@ -138,7 +140,7 @@ func newStack(t *testing.T) *stack {
 	installs.Contribute(reg, func() installs.Deps { return installDep })
 	branches.Contribute(reg, func() branches.Deps { return branchDeps })
 	docsnodes.Contribute(reg, func() docs.Deps {
-		d := docs.Deps{Root: s.root, Volumes: volumes, Records: s.data, Collab: s.collab}
+		d := docs.Deps{Root: s.root, Volumes: volumes, Records: s.data, Collab: s.collab, Parse: s.parse}
 		if s.files != nil {
 			d.Files = s.files
 		}
