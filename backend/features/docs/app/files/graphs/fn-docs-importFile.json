@@ -85,28 +85,42 @@
             "id": "volume",
             "name": "volume",
             "type": "string",
-            "description": "The Volume's id"
+            "description": "The Volume's id (kb.volumes)"
           },
           {
             "id": "parent",
             "name": "parent",
             "type": "string",
             "optional": true,
-            "description": "The page it goes under"
+            "description": "The page it goes under; the Volume's top level when left out"
+          },
+          {
+            "id": "template",
+            "name": "template",
+            "type": "string",
+            "optional": true,
+            "description": "A template it starts from, its document and title: a template page's id, or a built-in one (builtin:sop, builtin:meeting-notes, builtin:project-brief, builtin:policy; the templates query lists them)"
           },
           {
             "id": "title",
             "name": "title",
             "type": "string",
             "optional": true,
-            "description": "The title"
+            "description": "The title; the template's, or Untitled, when left out"
+          },
+          {
+            "id": "markdown",
+            "name": "markdown",
+            "type": "string",
+            "optional": true,
+            "description": "The page's first content as Markdown (headings, lists, checklists, quotes, code, links), read into its document; used when there is no template or document"
           },
           {
             "id": "document",
             "name": "document",
             "type": "json",
             "optional": true,
-            "description": "The page's document file"
+            "description": "The page's first content as a document file {format: 1, doc} (a Word document read by importFile); used when there is no template"
           }
         ],
         "outputs": [
