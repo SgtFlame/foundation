@@ -1212,6 +1212,10 @@ Built forge 26j-3e-2a: Nexus channel agents may **listen** (`nexusAgent.listens`
 
 A tenant can add a **guest** by email (`tenantservice.AddGuest`, action `tenant.addGuest`): a person who never signs in there, with no role until one is granted, never *Owner*, *Administrator* or an app role not marked `guests: true` (`authz.GuestMay`, enforced by `Policy.Grant`). Guest memberships are skipped wherever a session starts (`MultiTenant.md`, `RBAC.md` › *Changed in forge 26j-4a*). `Principal.Guest` (`principal.guest` in row rules) is set by `authz.MarkGuest`, which the jobs runner applies to each job's `as`. Later parts: make a person's principal without a session through `authz.MarkGuest`; give an app role `guests: true` only when it suits outsiders.
 
+### Forge 35a-4: the tree primitive for the Docs app
+
+Built 2026-11-29 ([Docs.md](Docs.md) and [ServerUI.md](ServerUI.md) › *Changed in forge 35a-4*). `mui.tree` (component and renderer, its logic in `treeRows.ts`), `docs.tree`'s `open` param and `docs.search`'s `snippet`; the Docs app itself is forge's (`starter/apps/docsapp`). Later parts: a tree of records draws with `mui.tree` over a query that answers the open nodes' children at once (as `docs.tree` with `open` does), keeping the open nodes in the prefab's state; a change to what a drop means changes `treeRows.ts` and its test.
+
 ## Forge 30e: the @ member menu (2026-11-29)
 
 `mui.textField` takes `mentions` (`[{value, label}]`) and shows a menu while an `@` is being typed (`renderers/mui/mentions.ts`: `mentionQuery`, `mentionOptions`, `pickMention`, covered by `yarn test`), writing `@<value> ` on a pick (`ServerUI.md` › *Changed in forge 30e*). Later parts: give a message or comment box its people through `mentions` rather than asking for typed ids.
