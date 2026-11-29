@@ -20,6 +20,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"html"
 	"regexp"
 	"sort"
 	"strconv"
@@ -335,7 +336,7 @@ func (s *Server) post(sp *space, ch *channel, author messaging.Member, text, thr
 	sp.next++
 	m := messaging.Message{
 		ID: fmt.Sprintf("m-%d", sp.next), Channel: ch.ID, Thread: thread, Key: key,
-		Author: messaging.Author{ID: author.ID, Name: author.Name, Bot: author.Bot},
+		Author: messaging.Author{ID: author.ID, Name: author.Name, Bot: author.Bot, Avatar: picture(author)},
 		Text:   text, Mentions: sp.mentions(text), Files: files, Posted: s.Now().Format(time.RFC3339),
 	}
 	sp.messages[m.ID] = &stored{msg: m}
@@ -942,4 +943,20 @@ func (x *session) control(sp *space, op string, args json.RawMessage) (json.RawM
 		return json.Marshal(out)
 	}
 	return nil, errf(connectors.CodeNotSupported, "msgtest.control has no operation %q", op)
+}
+
+// picture is a person's picture on the test server: their initial on a
+// colour of their id, as an SVG data image (forge 26f-2), none for bots.
+func picture(m messaging.Member) string {
+	if m.Bot || m.Name == "" {
+		return ""
+	}
+	colours := []string{"#5b8def", "#e8743b", "#19a979", "#ed4a7b", "#945ecf", "#13a4b4"}
+	sum := 0
+	for _, r := range m.ID {
+		sum += int(r)
+	}
+	initial := strings.ToUpper(string([]rune(m.Name)[:1]))
+	svg := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="32" fill="%s"/><text x="32" y="42" font-size="28" text-anchor="middle" fill="white" font-family="sans-serif">%s</text></svg>`, colours[sum%len(colours)], html.EscapeString(initial))
+	return "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(svg))
 }

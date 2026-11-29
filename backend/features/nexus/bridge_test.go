@@ -156,6 +156,10 @@ func TestBridge(t *testing.T) {
 	if m["authorName"] != "Dana" || m["outsideAuthor"] != "u-dana" || m["text"] != "Standup moved to 10:30" || m["author"] != nil {
 		t.Fatalf("Dana's message: %v", m)
 	}
+	// with her picture from the service (forge 26f-2: outside avatars)
+	if a, _ := m["authorAvatar"].(string); !strings.HasPrefix(a, "data:image/svg+xml;base64,") {
+		t.Errorf("Dana's avatar: %q", a)
+	}
 	danaHere := fmt.Sprint(m["_id"])
 
 	// Ana posts here: it goes out once, keyed by its id, and is not taken back
