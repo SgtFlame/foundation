@@ -50,6 +50,12 @@
             "type": "string",
             "optional": true,
             "description": "The new message's id, when the caller makes it so that posting again posts once (forge 28m: an agent's reply); a new one when left out"
+          },
+          {
+            "id": "card",
+            "type": "json",
+            "optional": true,
+            "description": "A card for people to act on, from an agent or app (forge 28m), such as proposed times: {kind: slots, hold, zone, slots, people, asker, agent, choose}"
           }
         ]
       }
@@ -107,7 +113,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{channel: channel ?? \"\", text: text ?? \"\", parent: parent ?? \"\", mentions: mentions ?? []}"
+        "expr": "{channel: channel ?? \"\", text: text ?? \"\", parent: parent ?? \"\", mentions: mentions ?? [], card: card}"
       }
     },
     {
@@ -225,6 +231,16 @@
       "to": {
         "node": "args",
         "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "card"
+      },
+      "to": {
+        "node": "args",
+        "pin": "card"
       }
     },
     {

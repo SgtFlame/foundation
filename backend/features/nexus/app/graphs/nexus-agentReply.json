@@ -58,7 +58,7 @@
           {
             "id": "facts",
             "type": "json",
-            "description": "What the mention brought: {channel: {name, topic}, members: [{user} or {agent, name}], thread: [{id, author, agent, name, text, mentions}], message}"
+            "description": "What the mention brought: {channel: {name, topic}, members: [{user} or {agent, name}], thread: [{id, author, agent, name, text}], message, text, mentions, asker}"
           }
         ]
       }

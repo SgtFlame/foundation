@@ -54,6 +54,13 @@ func TestDocument(t *testing.T) {
 			}
 		}
 	}
+	// and the agent graphs an agent record names (calendar-scheduler,
+	// a Nexus agent's graph, forge 28m-2)
+	for _, g := range d.Parts.Graphs {
+		if g.Graph.Kind == "agent" {
+			need = append(need, g.Graph.ID)
+		}
+	}
 	for _, g := range graphs {
 		if !slices.Contains(need, g) {
 			t.Errorf("graph %s is not used", g)

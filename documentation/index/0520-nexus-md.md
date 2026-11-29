@@ -1,1 +1,1 @@
-| [Nexus.md](Nexus.md) | The Nexus library app: native channels, private channels and direct conversations, messages, reactions, unread counts, mention notifications and agent tools (forge 26d-3), bridged channels (26f-2) and agents as channel members (28m) |
+| [Nexus.md](Nexus.md) | The Nexus library app: native channels, private channels and direct conversations, messages, reactions, unread counts, mention notifications and agent tools (forge 26d-3), bridged channels (26f-2), agents as channel members (28m), and proposed times with votes (28m-2) |
