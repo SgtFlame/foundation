@@ -27,7 +27,7 @@ func init() {
 			})
 			docstools.Contribute(reg, func() docstools.Deps {
 				kb := env.Knowledge()
-				return docstools.Deps{Root: kb.Root, Retrieval: kb.Retrieval, Records: env.RecordDeps()}
+				return docstools.Deps{Root: kb.Root, Retrieval: kb.Retrieval, Records: env.RecordDeps(), Collab: kb.Collab}
 			})
 			return nil
 		},

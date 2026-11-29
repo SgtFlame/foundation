@@ -19,7 +19,12 @@ const attrs = () => ({
 export const Insertion = Mark.create({
   name: insertionMark,
   inclusive: false,
-  addAttributes: attrs,
+  // block: part of blocks suggested whole (35b-5: docs.suggest), which
+  // rejecting removes whole
+  addAttributes: () => ({
+    ...attrs(),
+    block: { default: false, parseHTML: (el: HTMLElement) => el.getAttribute('data-block') === 'true', renderHTML: (a: Record<string, unknown>) => (a.block ? { 'data-block': 'true' } : {}) },
+  }),
   parseHTML: () => [{ tag: 'ins[data-suggestion]' }],
   renderHTML: ({ HTMLAttributes }) => ['ins', mergeAttributes(HTMLAttributes, { class: 'rt-ins' }), 0],
 })

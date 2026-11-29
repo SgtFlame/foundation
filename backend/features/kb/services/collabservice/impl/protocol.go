@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
+	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 )
 
 // Message types of the y-websocket protocol, plus our own control messages.
@@ -49,6 +50,10 @@ type control struct {
 	At        int64                `json:"at,omitempty"` // Unix milliseconds
 	ID        string               `json:"id,omitempty"` // edit and edited
 	Edits     []collabservice.Edit `json:"edits,omitempty"`
+	// Suggestions and By are an edit's suggestions (forge 35b-5), which
+	// the writer applies as suggestion marks (editors/richtext/suggestApply.ts)
+	Suggestions []prosemirror.SuggestEdit `json:"suggestions,omitempty"`
+	By          *prosemirror.SuggestedBy  `json:"by,omitempty"`
 }
 
 // decoder reads lib0-encoded values.

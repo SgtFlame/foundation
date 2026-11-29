@@ -71,6 +71,10 @@ func readBlocks(lines []string) []Node {
 			var n Node
 			n, i = readList(lines, i)
 			out = append(out, n)
+		case isTableStart(lines, i):
+			var n Node
+			n, i = readTable(lines, i)
+			out = append(out, n)
 		default:
 			var para []string
 			for i < len(lines) && strings.TrimSpace(lines[i]) != "" && !startsBlock(lines[i]) {
@@ -87,6 +91,54 @@ func readBlocks(lines []string) []Node {
 // a hard break (as Markdown writes one).
 func joinBreaks(lines []string) string {
 	return strings.Join(lines, "\n")
+}
+
+// A table (forge 35b-5: *Make a table*) is a row of cells between pipes,
+// then a line of dashes, then rows; its first row is the header.
+var tableRule = regexp.MustCompile(`^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$`)
+
+func isTableStart(lines []string, i int) bool {
+	return i+1 < len(lines) && strings.Contains(lines[i], "|") && strings.Contains(lines[i+1], "-") && tableRule.MatchString(lines[i+1])
+}
+
+func readTable(lines []string, i int) (Node, int) {
+	row := func(line string, cell string) Node {
+		line = strings.TrimSpace(line)
+		line = strings.TrimSuffix(strings.TrimPrefix(line, "|"), "|")
+		var cells []string
+		var b strings.Builder
+		for j := 0; j < len(line); j++ {
+			switch {
+			case line[j] == '\\' && j+1 < len(line) && line[j+1] == '|':
+				b.WriteByte('|')
+				j++
+			case line[j] == '|':
+				cells = append(cells, b.String())
+				b.Reset()
+			default:
+				b.WriteByte(line[j])
+			}
+		}
+		cells = append(cells, b.String())
+		out := Node{Type: "tableRow"}
+		for _, c := range cells {
+			p := Node{Type: "paragraph", Content: readInline(strings.TrimSpace(c))}
+			out.Content = append(out.Content, Node{Type: cell, Content: []Node{p}})
+		}
+		return out
+	}
+	table := Node{Type: "table", Content: []Node{row(lines[i], "tableHeader")}}
+	width := len(table.Content[0].Content)
+	i += 2
+	for i < len(lines) && strings.TrimSpace(lines[i]) != "" && strings.Contains(lines[i], "|") {
+		r := row(lines[i], "tableCell")
+		for len(r.Content) < width {
+			r.Content = append(r.Content, Node{Type: "tableCell", Content: []Node{{Type: "paragraph"}}})
+		}
+		table.Content = append(table.Content, Node{Type: "tableRow", Content: r.Content[:width]})
+		i++
+	}
+	return table, i
 }
 
 func startsBlock(line string) bool {

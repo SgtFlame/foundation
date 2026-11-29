@@ -9,6 +9,8 @@ import (
 // The marks of suggesting mode (forge 35b-3): text someone suggested adding
 // carries insertion, text they suggested removing carries deletion (and
 // stays in the document until accepted); both with {author, time, id}.
+// An insertion with block set (35b-5) is part of blocks suggested whole,
+// which rejecting removes whole.
 const (
 	MarkInsertion = "insertion"
 	MarkDeletion  = "deletion"
@@ -34,6 +36,9 @@ func reject(n Node) Node {
 		if c.Type == "text" && hasMark(c.Marks, MarkInsertion) {
 			continue
 		}
+		if c.Type != "text" && suggestedBlock(c) {
+			continue // a block suggested whole goes whole (35b-5)
+		}
 		c = reject(c)
 		if k := len(out.Content); k > 0 && c.Type == "text" && out.Content[k-1].Type == "text" && sameMarkList(out.Content[k-1].Marks, c.Marks) {
 			out.Content[k-1].Text += c.Text
@@ -45,6 +50,32 @@ func reject(n Node) Node {
 		out.Content = nil
 	}
 	return out
+}
+
+// suggestedBlock tells whether a block was suggested whole (forge 35b-5:
+// docs.suggest's blocks): it has text, all of it inserted with the
+// insertion mark's block set.
+func suggestedBlock(n Node) bool {
+	texts := 0
+	var all func(n Node) bool
+	all = func(n Node) bool {
+		if n.Type == "text" {
+			texts++
+			for _, m := range n.Marks {
+				if m.Type == MarkInsertion && m.Attrs["block"] == true {
+					return true
+				}
+			}
+			return false
+		}
+		for _, c := range n.Content {
+			if !all(c) {
+				return false
+			}
+		}
+		return true
+	}
+	return all(n) && texts > 0
 }
 
 func hasMark(marks []Mark, typ string) bool {

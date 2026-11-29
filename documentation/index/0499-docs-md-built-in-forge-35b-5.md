@@ -1,0 +1,1 @@
+| [Docs.md](Docs.md) › *Built in forge 35b-5* | `docs.suggest` putting edits and new blocks (tables too) into a page as the run's suggestions, through its room or its file; the ✍️ Writer chat mode; the editor's ✨ menu (Ask AI, Summarize, Rewrite, Make a table) sending the chat the selection |

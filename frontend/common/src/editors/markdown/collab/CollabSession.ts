@@ -49,6 +49,9 @@ export interface CollabContent {
   text(): string
   // Whether a tool's find and replace edits apply to it (kb.edit)
   edits?: boolean
+  // Applies a tool's suggestions (forge 35b-5: docs.suggest), all or
+  // none; why not when they cannot apply
+  suggest?(control: Control): string | undefined
   // Whether views publish cursors y-codemirror and y-monaco both read
   bridgeCursors?: boolean
 }
@@ -179,6 +182,12 @@ export class CollabSession {
   // every view and peer sees them, and answers whether they applied
   private applyEdits(control: Control) {
     if (!this.state.writer || !control.id) return
+    if (control.suggestions) {
+      const failed = this.content.suggest ? this.content.suggest(control) : 'this document does not take suggestions'
+      this.provider?.sendControl({ op: 'edited', id: control.id, code: failed ? 409 : 200, message: failed })
+      if (!failed) logger.With('fileId', this.fileId).info('applied %d suggestions from a tool', control.suggestions.length)
+      return
+    }
     if (!this.content.edits) {
       this.provider?.sendControl({ op: 'edited', id: control.id, code: 409, message: 'this document is not edited by find and replace' })
       return

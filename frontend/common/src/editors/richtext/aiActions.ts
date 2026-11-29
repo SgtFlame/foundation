@@ -1,0 +1,55 @@
+// The rich-text editor's AI actions (forge 35b-5): each sends the chat a
+// message about the selection, in the ✍️ Writer mode, which answers with
+// suggestions (docs.suggest) the person accepts or rejects in place.
+
+export type AiAction = 'ask' | 'summarize' | 'rewrite' | 'table'
+
+export interface AiRequest {
+  action: AiAction
+  text: string // the selected text, empty for the whole document
+  instruction?: string // Ask AI…'s
+}
+
+export const writerMode = 'docsWriter'
+
+export const aiActions: { action: AiAction; title: string; needsText: boolean }[] = [
+  { action: 'ask', title: 'Ask AI…', needsText: false },
+  { action: 'summarize', title: 'Summarize', needsText: true },
+  { action: 'rewrite', title: 'Rewrite', needsText: true },
+  { action: 'table', title: 'Make a table', needsText: true },
+]
+
+const maxQuote = 4000
+
+function quote(text: string): string {
+  const t = text.length > maxQuote ? `${text.slice(0, maxQuote)}…` : text
+  return t
+    .split('\n')
+    .map((l) => `> ${l}`)
+    .join('\n')
+}
+
+// The chat message for a request about page (a docs page's id), or the
+// open document when there is none
+export function aiMessage(r: AiRequest, page?: string): string {
+  const doc = page ? `page ${page}` : 'the open document'
+  const passage = r.text.trim() ? `\n\n${quote(r.text.trim())}` : ''
+  switch (r.action) {
+    case 'summarize':
+      return `Summarize this passage of ${doc}, adding the summary after it:${passage}`
+    case 'rewrite':
+      return `Rewrite this passage of ${doc} so it reads better, keeping its meaning:${passage}`
+    case 'table':
+      return `Turn this passage of ${doc} into a table, added after it:${passage}`
+    default:
+      return passage ? `${r.instruction ?? ''}\n\nThis is about this passage of ${doc}:${passage}` : `${r.instruction ?? ''}\n\n(About ${doc}.)`
+  }
+}
+
+// The docs page a Volume document file is, from its path (folders from
+// the root, then the file's name): pages/<id>
+export function pageOfPath(path: readonly string[]): string | undefined {
+  if (path.length < 2 || path.at(-2) !== 'pages') return undefined
+  const name = path.at(-1)!.replace(/\.doc$/, '')
+  return /^[A-Za-z0-9_-]+$/.test(name) ? name : undefined
+}
