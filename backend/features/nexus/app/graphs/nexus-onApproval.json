@@ -1,7 +1,7 @@
 {
   "id": "nexus-onApproval",
   "name": "A proposed reply was answered",
-  "description": "Applies a member's answer to an agent's proposed reply, as the app (forge 26j-2): approved, the message stops being proposed and names who approved it; dismissed, it is deleted. A message no longer proposed changes nothing, so a redelivered answer settles it once.",
+  "description": "Applies a member's answer to an agent's proposed reply, as the app (forge 26j-2): approved, the message stops being proposed and names who approved it; dismissed, it is deleted. A message no longer proposed changes nothing, so a redelivered answer settles it once. Approving a reply that holds writes an outsider prompted (forge 26j-3c: planned) enqueues nexus-agentRun with agreed, once per reply, which makes them as the agent.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -52,7 +52,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let approve = answer?.approve ?? true;\n{ok: msg != nil \u0026\u0026 (msg.proposed ?? false) \u0026\u0026 !(msg.deleted ?? false),\n set: approve ? {proposed: false, approvedBy: string(answer?.user ?? \"\")} : {proposed: false, deleted: true, text: \"\"},\n seq: msg?._seq}"
+        "expr": "let approve = answer?.approve ?? true;\n{ok: msg != nil \u0026\u0026 (msg.proposed ?? false) \u0026\u0026 !(msg.deleted ?? false),\n set: approve ? {proposed: false, approvedBy: string(answer?.user ?? \"\")} : {proposed: false, deleted: true, text: \"\"},\n seq: msg?._seq,\n run: approve \u0026\u0026 string(msg?.agent ?? \"\") != \"\" \u0026\u0026 len(msg?.planned ?? []) \u003e 0 \u0026\u0026 string(msg?.planFor ?? \"\") != \"\",\n jobId: \"agreed-\" + string(msg?._id ?? \"\"),\n inputs: {message: string(msg?.planFor ?? \"\"), agent: string(msg?.agent ?? \"\"), agreed: string(msg?._id ?? \"\")}}"
       }
     },
     {
@@ -100,11 +100,68 @@
       }
     },
     {
+      "id": "run?",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.run"
+      }
+    },
+    {
+      "id": "ifRun",
+      "type": "flow.branch",
+      "title": "Approved a held plan?",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.jobId"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.inputs"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Carry it out, as the agent",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-agentRun"
+      }
+    },
+    {
       "id": "failApply",
       "type": "jobs.fail",
       "position": {
         "x": 2380,
-        "y": 0
+        "y": 200
       },
       "config": {
         "retryable": true
@@ -240,6 +297,86 @@
       "to": {
         "node": "failApply",
         "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "apply",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ifRun",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifRun",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifRun",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
       }
     }
   ]

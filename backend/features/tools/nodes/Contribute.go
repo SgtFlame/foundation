@@ -76,7 +76,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Descriptor:  extensions.Descriptor{ID: AgentID, Order: 300, Source: "tools"},
 		Title:       "Agent",
 		Category:    "LLM",
-		Description: "Asks the model, letting it call tools until it answers: its Tools set when joined, else its config's. Its model, temperature, max output tokens and thinking budget win over the level's. Its Retrieval group (a preset or the dials) says how kb.search searches in this call; the Retrieval input narrows it to the run's Volumes. Passages are numbered once per run, as chat numbers a round's: one found twice keeps its number. Tools that change data and ask first are denied (a run cannot ask for approval), unless the run is an agent's: then its own roles decide, and a call it lacks the rights for fails with forbidden.",
+		Description: "Asks the model, letting it call tools until it answers: its Tools set when joined, else its config's. Its model, temperature, max output tokens and thinking budget win over the level's. Its Retrieval group (a preset or the dials) says how kb.search searches in this call; the Retrieval input narrows it to the run's Volumes. Passages are numbered once per run, as chat numbers a round's: one found twice keeps its number. Tools that change data and ask first are denied (a run cannot ask for approval), unless the run is an agent's: then its own roles decide, and a call it lacks the rights for fails with forbidden. With Plan on, no write is made: each is held, its call planned (forge 26j-3c).",
 		Example:     "Agent with the prompt \"Summarize the open tasks\" and the kb.search tool",
 		Effects:     true,
 		External:    true,
@@ -91,6 +91,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				{ID: "maxSteps", Name: "Steps", Type: "number", Optional: true, Description: "How many times it may call tools before it must answer, in place of its config's"},
 				{ID: "tools", Name: "Tools", Type: TypeToolSet, Optional: true, Description: "The tools it may call, in place of its config's"},
 				{ID: "level", Name: "Level", Type: "string", Optional: true, Description: "An ai.chat.levels id, in place of its config's (forge 7m: an agent record's level)"},
+				{ID: "plan", Name: "Plan", Type: "bool", Optional: true, Description: "Makes no change (forge 26j-3c): every write it would make is held, its call's status planned, for someone to agree to before a second run without Plan"},
 				{ID: "retrieval", Name: "Retrieval", Type: "json", Optional: true, Description: "Narrows how kb.search searches during the run (forge 15a, 15b): {sources, volumeIds} from an agent's record, never from the model. Its Volumes are searched, and its sources are intersected with the Retrieval group's: it never widens them. Whose memory the chronicle source reads is the run's principal's (Call graph's Memory of)"},
 			}, ModelPins()...),
 			Out: []cognition.Pin{
@@ -358,6 +359,7 @@ func runAgent(x *cognition.Exec, in cognition.Values, d Deps) (cognition.Values,
 	if steps > 0 {
 		cfg.MaxSteps = int(steps)
 	}
+	plan, _ := cognition.Get[bool](in, "plan")
 	if l, _ := cognition.Get[string](in, "level"); l != "" {
 		cfg.Level = l
 	}
@@ -419,6 +421,7 @@ func runAgent(x *cognition.Exec, in cognition.Values, d Deps) (cognition.Values,
 		Tools:        offered,
 		Settings:     settings,
 		Cite:         kept.Cite,
+		Plan:         plan,
 	})
 	if c := out.Response.Common; c.Code >= 300 {
 		return nil, "", tools.Log.Code("agent_failed").With("status", c.Code).Errorf("the model failed: %s", c.Message)

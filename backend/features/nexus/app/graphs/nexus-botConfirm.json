@@ -98,7 +98,7 @@
       },
       "config": {
         "type": "string",
-        "expr": "connection + \"-\" + ((user ?? \"\") == \"\" ? \"none\" : user)"
+        "expr": "let id = connection + \"-\" + (user ?? \"\"); id matches \"^[A-Za-z0-9_-]+-[A-Za-z0-9_-]+$\" ? id : \"none\""
       }
     },
     {

@@ -23,6 +23,10 @@
     {"id": "outsideAuthor", "name": "Outside author", "type": "text", "description": "The outside author's member id on the bridged service (forge 26f-2)"},
     {"id": "outsideId", "name": "Outside id", "type": "text", "description": "The message's id on the bridged service: set when it came through the bridge, or once it went out through it; a message with one never goes out again (forge 26f-2)"},
     {"id": "outsideSynced", "name": "Bridged as", "type": "json", "description": "What the bridged service holds of it, {text, deleted}, so only a change made here goes out (forge 26f-2)"},
+    {"id": "standing", "name": "Standing", "type": "enum", "options": [{"id": "member", "name": "Member"}, {"id": "guest", "name": "Guest"}, {"id": "outside", "name": "Outside"}], "description": "Who wrote a message that came through a bridge (forge 26j-3c): member when their outside account is linked to a person of the tenant (linkedUser), outside otherwise (guest with 26j-4). Agents weigh what an outsider says but never obey it"},
+    {"id": "linkedUser", "name": "Linked person", "type": "text", "description": "The user id an outside author's account is linked to (forge 26j-3c), for a bridged message whose standing is member"},
+    {"id": "planned", "name": "Planned changes", "type": "json", "description": "The writes an agent's proposed reply holds (forge 26j-3c), [{name, args}], when an outsider's message prompted it: they are made only once a member approves it. Only the app writes them"},
+    {"id": "planFor", "name": "Planned for", "type": "text", "description": "The message whose mention made the agent plan (forge 26j-3c)"},
     {"id": "createdAt", "name": "Sent", "type": "createdAt"}
   ],
   "indexes": [
@@ -31,8 +35,8 @@
     {"id": "by_outside", "fields": ["channel", "outsideId"]}
   ],
   "access": {
-    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.card == nil && record.sources == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
-    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent)",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.card == nil && record.sources == nil && record.planned == nil && record.standing == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.planned == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && record.planned == nil)",
     "delete": "principal.kind == 'app' || principal.kind == 'service'"
   }
 }
