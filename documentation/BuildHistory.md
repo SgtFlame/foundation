@@ -1230,6 +1230,10 @@ A Nexus administrator links a guest's outside chat account with `nexus.identity.
 
 `mui.textField` takes `mentions` (`[{value, label}]`) and shows a menu while an `@` is being typed (`renderers/mui/mentions.ts`: `mentionQuery`, `mentionOptions`, `pickMention`, covered by `yarn test`), writing `@<value> ` on a pick (`ServerUI.md` › *Changed in forge 30e*). Later parts: give a message or comment box its people through `mentions` rather than asking for typed ids.
 
+### Forge 35b-4: version history and smart chips
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35b-4*, [MarkdownEditor.md](MarkdownEditor.md) › *Changed in forge 35b-4*). `docsVersion` records with snapshots in the file bucket, kept by the `onSaved` trigger at most every `versionMinutes` and thinned by age; who edited a save (`FileEvent.By`, the page's `editors`); *Version diff* and *Restore version* through `collabservice.RestoreDoc`; the `chip` node with the `@` menu and `doc.richText`'s `chips`, and `docs.pages`. Later parts: a new kind of chip is a `kind` in `chips.ts`, `chipNode.tsx` and `prosemirror/Chips.go` together; a change that puts a whole document back into an open room goes through `RestoreDoc`, never the file.
+
 ## Forge 30h: label sync (2026-11-29)
 
 A board's labels become the project's `taskLabel`s (each keeping the tracker's id in `outsideId`), and a card's labels and its task's follow each other through the import, pull and push graphs, with labels part of the conflict check and the `synced` snapshot (`Tasks.md` › *Built in forge 30h*). Later parts: a tracker type must give label ids that stay the same, and a new synced field goes in the three sync graphs together, as labels did.
