@@ -101,7 +101,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 					continue
 				}
 				found = append(found, s)
-				pages = append(pages, map[string]any{"page": page, "volume": strconv.FormatUint(s.Location.VolumeID, 10), "title": s.Title, "startLine": s.Location.StartLine, "endLine": s.Location.EndLine})
+				pages = append(pages, map[string]any{"page": page, "volume": strconv.FormatUint(s.Location.VolumeID, 10), "title": s.Title, "startLine": s.Location.StartLine, "endLine": s.Location.EndLine, "snippet": retrieval.Snippet(s.Text, 240)})
 			}
 			content := map[string]any{"query": args.Query, "found": len(found), "pages": pages}
 			return tools.Result{Content: content, Segments: found, Summary: fmt.Sprintf("Found %d passages in Docs pages", len(found))}, nil

@@ -101,3 +101,11 @@ AI in the editor and `docs.suggest`. **Where**: `backend/features/docs/tools` (`
 
 ### Tests
 `go test ./features/docs/...`: `TestWriterSuggests` (a scripted round in Writer mode suggests a rewrite of one paragraph and leaves the derived Markdown unchanged; an agent holding *Commenter* suggests a table after the heading, as `agent:77` with its name). `prosemirror`'s `TestSuggestReplace`, `TestSuggestFindRules`, `TestSuggestBlocks`; collabservice's `TestSuggestDoc` (into the file while closed, keeping page setup; all or none; a stranger refused; to the writer while open). `yarn test`: `suggestApply.test.ts` (the server's cases on a Y fragment, and a suggested block rejected whole) and `aiActions.test.ts`.
+
+## Changed in forge 35a-4
+
+For forge's Docs app ([forge `DocsApp.md`](../../forge/documentation/DocsApp.md)), which draws each Volume as a page tree:
+
+- **`docs.tree` takes `open`**, a list of page ids: given it, the query answers the Volume's top level with the subpages of every open page, each naming its `parent`, so one query per Volume keeps a whole tree with its open pages live, rather than a query per open page. The tree's open pages are the prefab's state, bound to the query's `open`, so opening a page subscribes again. Without `open` the query answers one level as before. `TestTreeOpen` (`app/stack_test.go`) covers it, with trashing an open page.
+- **`docs.search` gives each page a `snippet`** (`retrieval.Snippet`, 240 characters) beside its title and lines, for a list of hits that shows what matched.
+- The tree is drawn by the new `mui.tree` primitive ([ServerUI.md](ServerUI.md) › *Changed in forge 35a-4*).
