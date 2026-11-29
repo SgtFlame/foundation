@@ -1238,6 +1238,10 @@ Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35b-4*, [MarkdownEditor
 
 A board's labels become the project's `taskLabel`s (each keeping the tracker's id in `outsideId`), and a card's labels and its task's follow each other through the import, pull and push graphs, with labels part of the conflict check and the `synced` snapshot (`Tasks.md` › *Built in forge 30h*). Later parts: a tracker type must give label ids that stay the same, and a new synced field goes in the three sync graphs together, as labels did.
 
+### Forge 35d-1: Word in and out, Markdown and EPUB out
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35d-1*, [MarkdownEditor.md](MarkdownEditor.md) › *Changed in forge 35d-1*). `features/text/docx` (reader in a child process, writer in process, a corpus from pandoc, python-docx and LibreOffice), `parseservice.ParseDocx`, `prosemirror.HTML`, `features/text/epub` with its `Check`, *Read Word document*, *Export page*, the `importFile` tool and *Print or save as PDF* in every editor mode. Later parts: a new parser of strangers' files is a `parseservice` operation with its own child (as `docx.ChildReader`), its env switch checked first in both `cli/main.go`; an export reads pages through `docs.Deps.Export`, so access and rejected suggestions hold.
+
 ## Forge 30h: member mapping by hand (2026-11-29)
 
 The import lists a board's members as `tasksOutsider` records for a project admin to match with people (Tony's choice: by hand, never by email), and assignees follow both ways through the three sync graphs; unmatched card assignees are kept in `outside.extra` (`Tasks.md` › *Built in forge 30h*). Later parts: a tracker type must give stable member ids, and an app that adds a subfield to a task's `outside` must declare it on the entity.
