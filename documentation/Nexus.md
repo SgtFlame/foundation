@@ -210,3 +210,7 @@ The fixture is the stack serve wires, with access control and a job runner for t
 - Retention settings and channel export.
 - Bridges: reactions and files do not cross yet. An outside delete that arrives before its post (each event has its own trigger) leaves the post. The contract's authors carry no avatar yet. Mentions of outside members stay as written (`@<member id>`).
 - A record command sent directly (`record.create` on `nexusMessage`) skips the command's checks: entity and row rules still hold, but such a message may claim `private: false` in a private channel.
+
+## Changed in forge 30m: a message's link in the facts
+
+A run's `facts` also carry `link`, the message's workbench link (`workbench:nexusChannel/<channel>?message=<message>`), so an agent with `tasks.create` can name it as the task's `source` (Tasks proposals from channel messages, forge 30m).
