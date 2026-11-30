@@ -1250,6 +1250,10 @@ The import lists a board's members as `tasksOutsider` records for a project admi
 
 Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35c-3*). The docs app's `docsDatabase` and `docsView` types, their commands and the `docs.databases` query, rows as records of a user-defined type each with a row page, and the `server.action` graphs that make a database and change its properties with 35c-1's definition nodes. Later parts: a database's type is changed only through `docs-addProperty`/`docs-updateProperty`/`docs-removeProperty`, and its rows made only by `docs-addRow`, so a row always has its page; a Call graph node's inputs are a copy of the called graph's signature, so a new input on a shared function graph (as `fn-docs-createPage`'s `database` and `document`) means regenerating its callers or the seeder republishes them.
 
+## Forge 30f: accepting a proposal into another project (2026-11-30)
+
+`tasks.task.accept` takes an optional `project` and moves the task to that project's first to-do status, last (`Tasks.md` › *Changed in forge 30f (accept into another project)*). Later parts: use it from the proposal cards that let a person choose where it goes.
+
 ### Forge 35f-1: the writer modes' common pieces
 
 Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-1*). Writing projects (`docsProject`) with their style profile, glossary and reference pages, the `docsProject` context provider, `docs.comment` and `docs.check`, the style checks in `features/text` and their nodes, `writerModeTemplate`, `chat.mode.copy`, Hugo page bundles (`features/text/hugo`, *Export page* `hugo`, the `publishHugo` tool committing a draft and opening a draft pull request) and the editor's writing actions. Later parts: a genre writer mode (35f-2 to 35f-5) is a copy of `writerModeTemplate` with its own instructions and checks; the docs app now uses the git nodes, so a test stack that seeds it contributes `gitnodes`; a headless round reads the workbench through `CallHost.Workbench`.
