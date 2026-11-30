@@ -230,6 +230,13 @@
       "title": "Check continuity",
       "effect": "write",
       "description": "Checks a chapter (a Docs page) against its story bible (forge 35f-3): runs the writing project's continuity checks (physical traits, who knows what, timeline, magic rules, dead and absent characters, names and spellings) and adds a comment on each contradiction's quote. Gives the comments' count and the findings; checks names which continuity check graphs to run in place of the project's."
+    },
+    {
+      "name": "createDatabase",
+      "graph": "fn-docs-createDatabase",
+      "title": "Create a database",
+      "effect": "write",
+      "description": "Makes a database in a Docs page: a table of rows (each row also a page) with the properties given beside Name, such as a Select with options, a person (a relation to user) or a date, and views beside the first Table, such as a Board grouped by a Select property. Gives the database's id and what could not be added"
     }
   ],
   "roles": [

@@ -266,3 +266,14 @@ The 🪶 Poetry writer ([forge plan 035f-5](../../forge/documentation/plans/035f
 ### Tests
 `go test ./features/text/prosody`, `go test ./features/text/prosemirror -run TestPoem`, `go test ./features/docs/app -run TestPoetryWriter` and common's `yarn test`: Sonnet 18 scans as iambic pentameter rhyming abab … gg, a limerick rhymes aabba, a haiku short of syllables on line 2 is a departure there, and a 🪶 round's prompt has the mode's instructions.
 
+
+## Built in forge 35e
+
+The golden test's needs (forge's `docs-wiki` golden test, `plans/035e-GoldenTest.md`): chat and agents can make a whole database, and a page they read is a passage they can cite.
+
+- **`createDatabase`** (a docs app tool, `fn-docs-createDatabase`, write): a database in a page in one call: `docs-createDatabase` (the Name property and the first Table view), each property of `properties` through `docs-addProperty` (as `entity.addField` takes a field, so an `id` makes a board's `group` predictable: an `enum` with options, a `relation` to `user` for a person, a `date`), then each view of `views` (`{type, group?}`, through `docs.view.add`). It gives `{database, entity, problems}`, a property or view it could not add named in `problems` while the rest is made; a caller who may not change the page gets an `error` and nothing is made.
+- **`docs.read` cites the page**: its result carries the page as one segment (`docstools.PageSegment`: the derived Markdown at its document file's lines, `entity` `docsPage`, `recordId`, and `link` `workbench:docsPage/<id>`, so the citation opens the page's tab), numbered `[n]` with the round's other passages.
+- **Call graph keeps a callee's error** (Cognition.md › *Changed in forge 35e*): with *Catch failures* on, a callee that returns its own `error` output keeps it; until now every caught call read `error` as `""` on success, so a caller's check of the callee's error (the docs app's import and database graphs, forge's handlers) never saw it.
+
+### Tests
+`go test ./features/docs/app -run 'TestCreateDatabaseTool|TestReadTool'` and `go test ./features/cognition/engine -run TestCallGraphCatchKeepsTheCalleesError`: Projects with Status (Planned, Active, Done), Owner and Due date, a Table and a Board grouped by status, takes a row with all three; an unknown field type and a chart view are named in `problems`; a stranger makes nothing; the page `docs.read` gives is a passage linking to its tab; a caught callee's error reaches its caller.

@@ -376,6 +376,29 @@ func TestCallGraphRunsTheCalleeAndTracesOnlyFailures(t *testing.T) {
 	}
 }
 
+// Forge 35e: a Call graph that catches failures keeps the error a callee
+// returns itself (a Return's error output), and reads "" when it gives none.
+func TestCallGraphCatchKeepsTheCalleesError(t *testing.T) {
+	callee := cognition.Graph{Kind: cognition.KindFunction,
+		Nodes: []cognition.Node{
+			{ID: "on", Type: "event.call", Config: json.RawMessage(`{"outputs": [{"id": "name", "type": "string", "description": "who"}]}`)},
+			{ID: "ret", Type: "flow.return", Config: json.RawMessage(`{"outputs": [{"id": "error", "type": "string"}]}`)},
+		},
+		Edges: []cognition.Edge{edge("on", "then", "ret", "then"), edge("on", "name", "ret", "error")},
+	}
+	e, _, _ := newEngine(t, map[string]cognition.Graph{"callee": callee})
+	in, out := cognition.SignatureOf(callee, e.NodeTypes())
+	cfg, _ := json.Marshal(map[string]any{"graph": "callee", "catch": true, "inputs": in, "outputs": out})
+	caller := cognition.Graph{ID: "caller",
+		Nodes: []cognition.Node{{ID: "start", Type: "test.start"}, {ID: "call", Type: "flow.callGraph", Config: cfg}, {ID: "ret", Type: "flow.return", Config: returns("string")}},
+		Edges: []cognition.Edge{edge("start", "then", "call", "then"), edge("start", "s", "call", "name"), edge("call", "then", "ret", "then"), edge("call", "error", "ret", "out")},
+	}
+	res, err := e.Run(RunArgs{ServiceArgs: args(), Graph: &caller, Event: "test.start", Inputs: cognition.Values{"s": "refused"}})
+	if err != nil || res.Outputs["out"] != "refused" {
+		t.Fatalf("the callee's error: %v, %v", res.Outputs, err)
+	}
+}
+
 // Forge 15b: Call graph's Graph override runs another graph with the same
 // signature in place of the configured one, and refuses one that lacks
 // the configured graph's inputs or outputs with graph_signature.

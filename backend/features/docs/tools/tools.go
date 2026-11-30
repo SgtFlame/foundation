@@ -6,7 +6,9 @@
 package docstools
 
 import (
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -117,7 +119,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 	tools.Tools.Register(reg, tools.Tool{
 		Descriptor:  extensions.Descriptor{ID: ReadID, Order: 1210, Source: source},
 		Title:       "Read a Docs page",
-		Description: "Reads a Docs page by its id: its title and its document as Markdown, with each top-level block's id, type and lines (a citation's lines name blocks). The caller must be able to read the page: through its Volume, or a page role on it or an ancestor.",
+		Description: "Reads a Docs page by its id: its title and its document as Markdown, with each top-level block's id, type and lines (a citation's lines name blocks); the page is a passage to cite by its [n]. The caller must be able to read the page: through its Volume, or a page role on it or an ancestor.",
 		Input:       json.RawMessage(`{"type":"object","properties":{"page":{"type":"string","minLength":1,"description":"The page's id, as docs.search or the docs app's queries give it"}},"required":["page"]}`),
 		Effect:      tools.EffectRead,
 		Run: func(call tools.Call) (tools.Result, error) {
@@ -125,11 +127,16 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			if err != nil {
 				return tools.Result{}, err
 			}
-			page, err := Read(call.ServiceArgs, deps(), args.Page)
+			d := deps()
+			page, err := Read(call.ServiceArgs, d, args.Page)
 			if err != nil {
 				return tools.Result{}, err
 			}
-			return tools.Result{Content: page, Summary: fmt.Sprintf("Read *%s*", strings.NewReplacer("*", `\*`, "_", `\_`).Replace(fmt.Sprint(page["title"])))}, nil
+			var cited []retrieval.Scored
+			if seg, ok := PageSegment(d.Root, page); ok { // the page as a passage to cite (forge 35e)
+				cited = append(cited, seg)
+			}
+			return tools.Result{Content: page, Segments: cited, Summary: fmt.Sprintf("Read *%s*", strings.NewReplacer("*", `\*`, "_", `\_`).Replace(fmt.Sprint(page["title"])))}, nil
 		},
 	})
 	tools.Tools.Register(reg, tools.Tool{
@@ -275,6 +282,35 @@ func PageOf(p string) (string, bool) {
 		return "", false
 	}
 	return docs.PageIDOf(docs.PagesFolder + "/" + file)
+}
+
+// PageSegment is a page docs.read gave as one passage to cite (forge
+// 35e): its derived Markdown, at its document file's lines, opening the
+// page's tab (workbench:docsPage/<id>) rather than the file.
+func PageSegment(root string, page map[string]any) (retrieval.Scored, bool) {
+	id, _ := page["page"].(string)
+	text, _ := page["markdown"].(string)
+	volume := fmt.Sprint(page["volume"])
+	dir, err := docs.VolumeDir(root, volume)
+	if err != nil || id == "" || strings.TrimSpace(text) == "" {
+		return retrieval.Scored{}, false
+	}
+	rel, err := filepath.Rel(root, filepath.Join(dir, docs.PagesFolder, id+".doc.json"))
+	if err != nil {
+		return retrieval.Scored{}, false
+	}
+	rel = filepath.ToSlash(rel)
+	vid, _ := strconv.ParseUint(volume, 10, 64)
+	lines := strings.Count(strings.TrimRight(text, "\n"), "\n") + 1
+	sum := sha256.Sum256([]byte(text))
+	title := strings.TrimSpace(fmt.Sprint(page["title"]))
+	if title == "" || title == "<nil>" {
+		title = "Untitled"
+	}
+	return retrieval.Scored{Segment: retrieval.Segment{
+		SourceID: "library", ID: rel + "#page", Key: hex.EncodeToString(sum[:16]), Title: title, Text: text,
+		Location: retrieval.Location{VolumeID: vid, Path: rel, StartLine: 1, EndLine: lines, Entity: docs.EntityPage, RecordID: id, Link: "workbench:docsPage/" + id},
+	}, Reason: ReadID}, true
 }
 
 // Read is a page for docs.read, as args' principal may read it.

@@ -262,3 +262,6 @@ For Forge's *Call connector* ([Connectors.md › Built in slice 46](Connectors.m
 
 ## Changed in forge 26j-3a
 - ***Random token*** (`data.randomToken`): 32 bytes from the system's secure random source as unpadded base64url (43 characters), for one-time links and codes. *New id* is a TSID, ordered and guessable, so never use it for a secret. The Nexus app's link codes use it.
+
+## Changed in forge 35e
+- ***Call graph*** with *Catch failures* keeps the `error` a callee returns itself (a Return's `error` output) and sets `""` only when it gives none; before, a caught call that returned normally always read `""`, hiding the callee's refusal. Test: `engine` `TestCallGraphCatchKeepsTheCalleesError`.

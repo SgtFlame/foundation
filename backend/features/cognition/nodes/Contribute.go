@@ -623,7 +623,11 @@ func caught(c callConfig, out cognition.Values, err error) (cognition.Values, st
 			if out == nil {
 				out = cognition.Values{}
 			}
-			out["error"] = ""
+			// A graph that returns its own error (a Return's error output)
+			// keeps it; only a call that gave none reads "" (forge 35e)
+			if v, ok := out["error"]; !ok || v == nil {
+				out["error"] = ""
+			}
 		}
 		return out, cognition.Then, nil
 	}

@@ -337,7 +337,8 @@ func TestPageRoom(t *testing.T) {
 }
 
 // docs.read gives a page's Markdown and blocks to who may read it, and
-// says nothing of a page hidden from them (forge 35a-3).
+// says nothing of a page hidden from them (forge 35a-3); the page is a
+// passage to cite (forge 35e).
 func TestReadTool(t *testing.T) {
 	s := newStack(t)
 	out := s.call("fn-docs-createPage", cognition.Values{"volume": volumeID, "title": "Handbook", "markdown": "# Handbook\n\nWelcome."})
@@ -351,6 +352,12 @@ func TestReadTool(t *testing.T) {
 	}
 	if blocks, _ := got["blocks"].([]prosemirror.Block); len(blocks) != 2 {
 		t.Errorf("blocks %v", got["blocks"])
+	}
+	// The page is one passage to cite, opening its tab (forge 35e)
+	seg, ok := docstools.PageSegment(s.root, got)
+	if !ok || seg.Title != "Handbook" || !strings.Contains(seg.Text, "Welcome.") || seg.Location.Link != "workbench:docsPage/"+page ||
+		seg.Location.RecordID != page || !strings.HasSuffix(seg.Location.Path, "/pages/"+page+".doc.json") || seg.Location.StartLine != 1 || seg.Location.EndLine < 3 {
+		t.Errorf("the page's passage: %+v %v", seg, ok)
 	}
 	if _, err := docstools.Read(person(guest), d, other); err == nil || !strings.Contains(err.Error(), "there is no page") {
 		t.Errorf("a hidden page: %v", err)
