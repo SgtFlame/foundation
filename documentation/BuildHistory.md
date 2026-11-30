@@ -1286,6 +1286,10 @@ Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-2*). `GenreModes` a
 `scrollToIndex` and `indexAs` (forge 26d-4) do the same by index and give a row its index.
 Opening a page no longer waits for a windowed list's count (forge 26d-4's 50 000 message check, `FOUNDATION_LARGE=1`).
 
+### Forge 35f-3: the fantasy writer
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-3*). Continuity checks as `docs.check` graphs (the template and six built-ins, `docsProject.checks`), *Check continuity* (`docs.checkContinuity`, the `checkContinuity` tool) commenting on findings, `chronicle.proposeEntry` for story bible proposals, *Similar names*, the 🐉 `docsFantasyWriter` mode with its actions and `/continuity`. Later parts: the sci-fi writer (35f-4) reuses the checks (its own copies for technologies and physical rules) and `chronicle.proposeEntry`; a chat command that sends a message uses `ChatCommandContext.send`.
+
 ## Forge 26a/26b leftovers: a deleted connection is cleaned up at its service (2026-11-29)
 
 The connections follower unregisters a deleted connection's hook and revokes its OAuth tokens (`connections.TokenRevoker`, `oauth.Tokens.Revoke`) before purging its secrets, with `cx.resolve` answering from the connection's last state meanwhile. Later parts: a new kind of state a connection leaves at a service is removed in `cleanUp`.
