@@ -160,6 +160,22 @@ Word documents in and out, Markdown and EPUB out, PDF through print ([forge plan
 ### Tests
 `go test ./features/text/docx/ ./features/text/epub/ ./features/text/services/parseservice/... ./features/docs/...`: the corpus round trip, reading details, writing details, refusals (a zip bomb, too many elements), the child reader; an EPUB that passes `Check` and broken ones that do not; `TestParseDocx` in process and over NATS; `app`'s `TestWordImportAndExport` (an import with suggestions and comments, Word export reading back with the comments, Markdown, an EPUB with a subpage, no export without access).
 
+## Built in forge 35d-2
+
+Google Docs import ([forge plan 035d-2](../../forge/documentation/plans/035d-2-GoogleDocsImport.md)).
+
+- **`docs.drive@1`** (`features/docs/drive`): `list {query?, cursor?, limit?}` gives the account's documents `{id, name, modified}`, the most recently changed first, a page at a time; `exportDocx {fileId}` exports one as a Word file into the tenant's file store as a file the caller uploaded (at most 10 MB, Drive's limit), with its title and when it changed; `check` names the account.
+- **`docs.google`**: the type on the Drive API v3 (`files.list` limited to Google documents not in the trash, `files.get`, `files.export` as DOCX, `about.get`), signed in with Google's provider for the scope `drive.readonly` (`oauthproviders.GoogleDriveReadonly`). Errors map to the contract's: 401 `auth`, 404 `notFound`, rate limits `rateLimited` (retryable), a file that is not a Google document or exports too large `invalid`, 5xx `unavailable`. Wired in `wiring/docs.go`, its exports kept in the records' file store.
+- **The import** (docs app graphs): the tools `listGoogleDocs` (`fn-docs-listGoogleDocs`) and `importGoogleDocs` (`fn-docs-importGoogleDocs`, which runs the server action `docs-importGoogle`). It queues one job per document (`docs-importGoogleDoc`) whose id names the connection, the document and when it last changed, so a version is imported once however often it is asked for. Each job exports the document, makes the page with `importFile` (so the Word file is read in the limited child as any upload is) and notifies the person who asked with what the page could not keep, or why it failed. A retryable export failure runs the job again.
+- **`drivetest`**: an in-memory Drive API written from Drive's API reference (paging, the query, export, errors) and the test type `docs.drivetest`, whose access token is a plain setting, for app tests without a Google sign-in.
+
+### Not built
+- Signing in with a real Google account and recording a cassette (deferred until Dec 15). Until then the type is tested against `drivetest`.
+- Importing a document again when it changes in Drive (each import is a new page), and Sheets or Slides.
+
+### Tests
+`go test ./features/docs/drive` (paging, the query, an export as the caller's upload, the errors, the metadata check) and `go test ./features/docs/app -run TestGoogleDocsImport`: two pages listed one at a time; a document asked for twice with its first export rate limited becomes one page from one export, and its importer is notified.
+
 ## Built in forge 35c-3
 
 Databases in pages, their rows pages ([forge plan 035c-3](../../forge/documentation/plans/035c-3-Databases.md)).

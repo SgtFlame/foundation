@@ -1,0 +1,237 @@
+{
+  "id": "fn-docs-importGoogleDocs",
+  "name": "Import Google Docs",
+  "description": "The importGoogleDocs tool (forge 35d-2): runs docs-importGoogle, which queues one import job per document (keyed by its version, so a document is imported once per change), each notifying the caller when its page is in. Gives how many were queued.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The Google Docs connection (connections.list with contract docs.drive@1)"
+          },
+          {
+            "id": "files",
+            "type": "json",
+            "description": "The documents to import, each {id, modified} as listGoogleDocs gives them"
+          },
+          {
+            "id": "volume",
+            "type": "string",
+            "description": "The Volume's id the pages go in (kb.volumes)"
+          },
+          {
+            "id": "parent",
+            "type": "string",
+            "optional": true,
+            "description": "The page they go under; the Volume's top level when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "queue",
+      "type": "flow.callGraph",
+      "title": "Queue the imports",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "graph": "docs-importGoogle",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The Google Docs connection (connections.list with contract docs.drive@1)"
+          },
+          {
+            "id": "files",
+            "name": "files",
+            "type": "json",
+            "description": "The documents to import, each {id, modified} as listGoogleDocs gives them"
+          },
+          {
+            "id": "volume",
+            "name": "volume",
+            "type": "string",
+            "description": "The Volume's id the pages go in (kb.volumes)"
+          },
+          {
+            "id": "parent",
+            "name": "parent",
+            "type": "string",
+            "optional": true,
+            "description": "The page they go under; the Volume's top level when left out"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "queued",
+            "name": "queued",
+            "type": "number",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "queued",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(err?.message ?? \"the imports could not be queued\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "files"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "files"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "parent"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "queue",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "queue",
+        "pin": "queued"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "queued"
+      }
+    },
+    {
+      "from": {
+        "node": "queue",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "queue",
+        "pin": "error"
+      },
+      "to": {
+        "node": "why",
+        "pin": "err"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "error"
+      }
+    }
+  ]
+}

@@ -1,0 +1,323 @@
+{
+  "id": "docs-importGoogle",
+  "name": "Import Google Docs",
+  "description": "Imports Google Docs as pages (forge 35d-2): one job per document, keyed by the connection, its id and when it last changed, so asking twice imports a version once and a retried job imports once. Each job exports the document as Word, makes the page with importFile and notifies the caller with what it could not keep. Gives how many were queued.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The Google Docs connection (connections.list with contract docs.drive@1)"
+          },
+          {
+            "id": "files",
+            "type": "json",
+            "description": "The documents to import, each {id, modified} as listGoogleDocs gives them"
+          },
+          {
+            "id": "volume",
+            "type": "string",
+            "description": "The Volume's id the pages go in (kb.volumes)"
+          },
+          {
+            "id": "parent",
+            "type": "string",
+            "optional": true,
+            "description": "The page they go under; the Volume's top level when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each document",
+      "position": {
+        "x": 340,
+        "y": 0
+      }
+    },
+    {
+      "id": "version",
+      "type": "data.expression",
+      "title": "The version's key",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "connection + \"-\" + string(item.id) + \"-\" + replace(replace(replace(replace(string(item.modified ?? \"\"), \":\", \"\"), \".\", \"\"), \"-\", \"\"), \"+\", \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "\"docs-gdoc-\" + version",
+        "type": "string"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "{connection: connection, fileId: string(item.id), volume: volume, parent: parent ?? \"\", key: version}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "queueKey",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "\"docs-gdoc-\" + connection",
+        "type": "string"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Import it in the background",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "graph": "docs-importGoogleDoc"
+      }
+    },
+    {
+      "id": "count",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "len(files ?? [])",
+        "type": "number"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "queued",
+            "type": "number"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "files"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "version",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "version",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "version",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "version"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "parent"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "version",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "version"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "queueKey",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "queueKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "files"
+      },
+      "to": {
+        "node": "count",
+        "pin": "files"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "queued"
+      }
+    }
+  ]
+}

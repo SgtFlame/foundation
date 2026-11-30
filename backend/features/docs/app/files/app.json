@@ -204,6 +204,20 @@
       "description": "Makes a page from a Word document (.docx) the caller uploaded, under parent or at the Volume's top: its content, pictures, tables, footnotes and tracked changes (as suggestions), and its comments as the page's comments; gives the page's id and what could not be kept"
     },
     {
+      "name": "listGoogleDocs",
+      "graph": "fn-docs-listGoogleDocs",
+      "title": "List Google Docs",
+      "effect": "read",
+      "description": "Lists the Google Docs a Google Docs connection (contract docs.drive@1) reaches, the most recently changed first, a page at a time, optionally those whose title contains query; gives each document's id, name and when it changed, and the next page's cursor"
+    },
+    {
+      "name": "importGoogleDocs",
+      "graph": "fn-docs-importGoogleDocs",
+      "title": "Import Google Docs",
+      "effect": "write",
+      "description": "Imports Google Docs as pages in a Volume, under parent or at its top, in the background: one job per document (each version once), exporting it as Word and importing it as importFile does, then notifying the caller with what the page could not keep; gives how many were queued"
+    },
+    {
       "name": "purgePage",
       "graph": "fn-docs-purgePage",
       "title": "Delete a page forever",
