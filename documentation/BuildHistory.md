@@ -1306,6 +1306,10 @@ Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-4*). `features/text
 
 `project.Projections` gains `DropProjector`, `NoteResolved` and `DropResolved`; the `apps.projectors` follower drops an app's generations its install no longer runs. Later parts: a resolver that makes per-version projectors notes them under a family and drops by it.
 
+### Forge 35f-5: the poetry writer
+
+Built 2026-11-30 ([Docs.md](Docs.md) › *Built in forge 35f-5*). `features/text/prosody` (the bundled CMU Pronouncing Dictionary with rules for unknown words: syllables, stresses, a line's best fitting meter with alternate pronunciations, rhyme schemes and kinds, rhymes and stress patterns, 12 fixed forms checked line by line) behind the pure nodes *Scan poem*, *Rhymes* and *Check poem form* and the tools `prosody.scan`, `prosody.rhymes` and `prosody.checkForm`; `docsPage.poemForm`; the rich-text `poem` block; the 🪶 `docsPoetryWriter` mode and its actions. Later parts: never let a model count syllables or judge meter and rhymes; call the prosody package or its tools.
+
 ## Forge 26b-2, more: correlated callbacks (2026-11-29)
 
 *On connector event*'s `correlate {entity, field}` starts a trigger only on a callback whose correlation key a record holds, given as `record` (`connections.Deps.Correlate` = `recordsdata.FindBy` in `serve.go`; forge's `serve.go` too). Later parts: listen for an operation's callback with `correlate`, not by filtering in the graph.
