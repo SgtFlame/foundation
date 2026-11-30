@@ -102,11 +102,23 @@
       }
     },
     {
-      "id": "identity",
-      "type": "records.get",
-      "title": "Who pressed it, in Axiom",
+      "id": "idq",
+      "type": "data.expression",
       "position": {
         "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let i = indexOf(id, \"-\"); i \u003c 1 ? {where: {connection: \"none\"}, limit: 1} : {where: {connection: id[:i], outsideId: id[i+1:]}, expand: [\"user\"], limit: 5}\n"
+      }
+    },
+    {
+      "id": "idRecs",
+      "type": "records.query",
+      "title": "Who pressed it, in Axiom",
+      "position": {
+        "x": 1020,
         "y": 200
       },
       "config": {
@@ -114,11 +126,23 @@
       }
     },
     {
-      "id": "aid",
+      "id": "identity",
       "type": "data.expression",
       "position": {
         "x": 1360,
         "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "first(filter(records ?? [], string(#._id ?? \"\") == id \u0026\u0026 #._expanded?.user != nil))\n"
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
       },
       "config": {
         "type": "string",
@@ -285,7 +309,7 @@
       "type": "data.expression",
       "position": {
         "x": 1360,
-        "y": 200
+        "y": 400
       },
       "config": {
         "type": "string",
@@ -786,6 +810,36 @@
         "pin": "value"
       },
       "to": {
+        "node": "idq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "idq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "idRecs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "idRecs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "identity",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "idId",
+        "pin": "value"
+      },
+      "to": {
         "node": "identity",
         "pin": "id"
       }
@@ -823,7 +877,7 @@
     {
       "from": {
         "node": "identity",
-        "pin": "record"
+        "pin": "value"
       },
       "to": {
         "node": "pre",

@@ -15,12 +15,14 @@ import {
   MenuItem,
   Select,
   Stack,
+  TextField,
   Tooltip,
   Typography,
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
 import EditIcon from '@mui/icons-material/Edit'
+import PersonAddAltIcon from '@mui/icons-material/PersonAddAlt'
 import PersonRemoveIcon from '@mui/icons-material/PersonRemove'
 import NameDialog from '../../components/folders/NameDialog.tsx'
 import ToolbarAction from '../../components/folders/ToolbarAction.tsx'
@@ -34,6 +36,48 @@ import { tenantActions, type TenantActionContribution } from './points.ts'
 
 const defaultTenant = '1'
 
+// Adding a guest by email and name (forge 26j-4a): someone who never signs
+// in here, holding no role until one is granted, who talks to the tenant's
+// bots once a Nexus administrator links their chat accounts
+function GuestDialog({ tenant, onClose, onAdded, fail }: { tenant: TenantSummary; onClose: () => void; onAdded: () => void; fail: (err: unknown) => void }) {
+  const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const valid = /^[^\s@]+@[^\s@]+$/.test(email.trim())
+  const add = async () => {
+    setBusy(true)
+    try {
+      await Tenants.addGuest(tenant.id, email.trim(), name.trim())
+      onAdded()
+      onClose()
+    } catch (err) {
+      fail(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog open onClose={onClose}>
+      <DialogTitle>Add a guest to {tenant.name}</DialogTitle>
+      <DialogContent>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          A guest never signs in here and holds no role until you grant one. Link their chat accounts in Messaging so the bot can act for them.
+        </Typography>
+        <Stack spacing={2}>
+          <TextField autoFocus label="Email" value={email} onChange={(e) => setEmail(e.target.value)} size="small" />
+          <TextField label="Full name" value={name} onChange={(e) => setName(e.target.value)} size="small" />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="contained" disabled={!valid || busy} onClick={() => void add()}>
+          Add guest
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
 // The selected tenant's members with their roles there, with adding (as
 // Editor) and removing; roles are changed in the Share dialog, from within
 // the tenant
@@ -42,6 +86,7 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
   const [members, setMembers] = useState<Member[]>([])
   const [adding, setAdding] = useState('')
   const [sharing, setSharing] = useState(false)
+  const [guesting, setGuesting] = useState(false)
   const resource = `tenant:${tenant.id}`
 
   const load = useCallback(() => {
@@ -66,6 +111,9 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
         <Typography variant="subtitle1" component="h3" sx={{ flex: 1 }}>
           Members of {tenant.name}
         </Typography>
+        <Button size="small" startIcon={<PersonAddAltIcon />} disabled={!can('tenant.addGuest', resource)} onClick={() => setGuesting(true)}>
+          Add guest…
+        </Button>
         <Tooltip title={current ? 'Grant and revoke roles in this tenant' : 'Switch to this tenant to change its roles'}>
           <span>
             <Button size="small" disabled={!current || !can('grant.read', resource)} onClick={() => setSharing(true)}>
@@ -88,12 +136,13 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
           >
             <ListItemText
               primary={m.displayName}
-              secondary={`${m.username} · ${m.roles.length ? m.roles.join(', ') : 'no role'}${m.superAdmin ? ' · Super Administrator' : ''}${m.disabled ? ' · disabled' : ''}`}
+              secondary={`${m.username}${m.guest ? ' · guest' : ''} · ${m.roles.length ? m.roles.join(', ') : 'no role'}${m.superAdmin ? ' · Super Administrator' : ''}${m.disabled ? ' · disabled' : ''}`}
             />
           </ListItem>
         ))}
         {members.length === 0 && <Typography variant="body2" color="text.secondary">No members</Typography>}
       </List>
+      {guesting && <GuestDialog tenant={tenant} onClose={() => setGuesting(false)} onAdded={() => { load(); onChange() }} fail={fail} />}
       {sharing && (
         <ShareDialog
           resource={resource}

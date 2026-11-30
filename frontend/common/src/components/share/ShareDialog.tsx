@@ -53,7 +53,7 @@ function GrantRow({ grant, role, person, onRevoke, mayRevoke }: { grant: Grant; 
         </ListItemIcon>
       ) : null}
       <ListItemText
-        primary={person?.name ?? (grant.agentId ? `Agent ${grant.agentId}` : `User ${grant.userId}`)}
+        primary={`${person?.name ?? (grant.agentId ? `Agent ${grant.agentId}` : `User ${grant.userId}`)}${person?.guest ? ' · guest' : ''}`}
         secondary={`${role?.name ?? `Role ${grant.roleId}`}${expiry}`}
       />
     </ListItem>
@@ -93,7 +93,9 @@ function ShareDialog({ resource, title, onClose }: { resource: string; title?: s
 
   const roleById = useMemo(() => new Map(roles.map((r) => [r.id, r])), [roles])
   const personById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people])
-  const offered = roles.filter((r) => grantable(r, resource))
+  // A guest is offered only the roles a guest may hold (forge 26j-4a)
+  const guest = !!personById.get(user)?.guest
+  const offered = roles.filter((r) => grantable(r, resource) && (!guest || r.guests))
   // A role's caution for agents, when one is about to get it (forge 7p-4)
   const agentWarning = personById.get(user)?.agent ? roleById.get(role)?.agentWarning : undefined
 
@@ -129,11 +131,12 @@ function ShareDialog({ resource, title, onClose }: { resource: string; title?: s
           </List>
           {mayGrant && (
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
-              <TextField select size="small" label="Person or agent" value={user} onChange={(e) => setUser(e.target.value)} sx={{ minWidth: 180 }}>
+              <TextField select size="small" label="Person or agent" value={user} onChange={(e) => { setUser(e.target.value); setRole('') }} sx={{ minWidth: 180 }}>
                 {people.map((p) => (
                   <MenuItem key={p.id} value={p.id}>
                     {p.agent && <SmartToyOutlined fontSize="small" sx={{ mr: 1, verticalAlign: 'middle' }} aria-label="Agent" />}
                     {p.name}
+                    {p.guest ? ' · guest' : ''}
                   </MenuItem>
                 ))}
               </TextField>

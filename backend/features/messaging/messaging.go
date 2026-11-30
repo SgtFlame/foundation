@@ -53,6 +53,9 @@ type Author struct {
 	ID   string `json:"id"`
 	Name string `json:"name,omitempty"`
 	Bot  bool   `json:"bot,omitempty"`
+	// Avatar is an https URL (or a data: image) of their picture, when the
+	// service gives one anyone may load (forge 26f-2: outside avatars).
+	Avatar string `json:"avatar,omitempty"`
 }
 
 // File is a file attached to a message.
@@ -151,7 +154,7 @@ const MessageSchema = `{"type":"object","description":"A message","properties":{
   "channel":{"type":"string","description":"Its channel's id"},
   "thread":{"type":"string","description":"For a reply: the id of the message that starts its thread"},
   "key":{"type":"string","description":"The key it was posted with through this contract, when it was; bridges know their own posts by it"},
-  "author":{"type":"object","description":"Who posted it","properties":{"id":{"type":"string","description":"Their id"},"name":{"type":"string","description":"Their name"},"bot":{"type":"boolean","description":"Whether a bot posted it"}},"required":["id"]},
+  "author":{"type":"object","description":"Who posted it","properties":{"id":{"type":"string","description":"Their id"},"name":{"type":"string","description":"Their name"},"bot":{"type":"boolean","description":"Whether a bot posted it"},"avatar":{"type":"string","description":"An https URL (or a data: image) of their picture, when the service gives one"}},"required":["id"]},
   "text":{"type":"string","description":"Its text as Markdown, mentions as @<member id>"},
   "mentions":{"type":"array","items":{"type":"string"},"description":"The member ids it mentions"},
   "files":{"type":"array","items":` + fileSchema + `,"description":"Its files"},

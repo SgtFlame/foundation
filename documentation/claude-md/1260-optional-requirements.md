@@ -1,0 +1,1 @@
+**Optional requirements** (forge 40g, `documentation/Apps.md` › *Changed in forge 40g*): `requires.optionalApps` names apps a manifest uses when they are installed; its triggers that read their types run only while they are (`Version.TriggerNeeds`, `Trigger.Needs`), so an app that only enriches itself from another names it there, never in `apps`.

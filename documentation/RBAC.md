@@ -274,3 +274,5 @@ Agents search Volumes and memory ([ContextRetrieval.md › Changed in forge 15a]
 - `Policy.Grant` refuses a guest of the resource's tenant a role `authz.GuestMay` rejects (`ErrGuestRole`): any role on `app`, *Owner*, *Administrator*, and an app's role whose manifest role lacks `guests: true` (`apps.Role.Guests`, kept as `CustomRole.Guests`/`Role.Guests`; the roles DTO gives `guests` for every role a guest may hold). A guest may hold the tenant's other roles like anyone, and gets none by default.
 - `features.Principal.Guest` marks a user principal who is a guest in its tenant. A session's principal never is one. `authz.MarkGuest` sets it on a principal made without a session, and the jobs runner does so for every job's `as`. Row rules read it as `principal.guest`. It grants nothing.
 - Who is a guest is identity's to say: `authz.SetGuests(identity.GuestFinder(appDB))`; with none set, nobody is a guest.
+
+- The Share dialog marks guests (*· guest*) and offers a guest only the roles a guest may hold (`Role.guests` in `authzservice`'s roles) (forge 26j-4c).

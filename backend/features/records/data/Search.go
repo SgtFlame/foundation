@@ -171,6 +171,13 @@ func contributeSearch(reg *extensions.Registry, deps func() Deps) {
 			_ = json.Unmarshal(f.Params(), &q)
 			d := deps()
 			if d.Search == nil {
+				if strings.TrimSpace(q.Text) == "" {
+					// Nothing asked yet (a search box left empty): no
+					// records, without the index
+					f.Snapshot(SearchResult{Records: []Record{}}, nil)
+					<-f.Context().Done()
+					return nil
+				}
 				return log.Code("search_unavailable").Errorf("records are not searched here")
 			}
 			args := f.Args()

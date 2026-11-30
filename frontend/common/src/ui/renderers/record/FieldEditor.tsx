@@ -138,7 +138,9 @@ function UserInput({ field, value, onChange, label, problem, disabled }: FieldIn
   const labelOf = (id: string) => options.find((o) => o.id === id)?.label ?? id
   const ids = many ? ((value as string[] | null) ?? []) : value ? [str(value)] : []
   return (
-    <Autocomplete size="small" multiple={many} freeSolo disabled={disabled}
+    // Keyed by the names' count: a free-solo input keeps the text it first
+    // showed, the id, until it is made again once the names arrive
+    <Autocomplete key={options.length} size="small" multiple={many} freeSolo disabled={disabled}
       options={options.map((o) => o.id)} getOptionLabel={(id) => labelOf(String(id))}
       value={many ? ids : (ids[0] ?? null)}
       onChange={(_, v) => onChange(many ? ((v as string[]) ?? []) : ((v as string | null) ?? null))}
@@ -310,7 +312,7 @@ export function FieldInput(props: FieldInputProps) {
     case 'relation':
       return <RelationInput {...p} />
     case 'user':
-      return text(false, str(value), (t) => (t.trim() === '' ? null : t.trim()))
+      return <UserInput {...p} />
     case 'file':
       return <FileInput {...p} />
     case 'connection':
@@ -333,7 +335,7 @@ export function RecordFieldEditor(p: RendererProps) {
     setOwn(server)
   }
   if (!field) return null
-  const textual = ['text', 'longText', 'markdown', 'richText', 'number', 'decimal', 'money', 'duration', 'user', 'json', 'list', 'object', 'volumeFile'].includes(field.type) &&
+  const textual = ['text', 'longText', 'markdown', 'richText', 'number', 'decimal', 'money', 'duration', 'json', 'list', 'object', 'volumeFile'].includes(field.type) &&
     !(field.type === 'list' && field.items?.type === 'file')
   return (
     <FieldInput field={field} value={own} label={p.props.label as string | undefined} problem={str(p.props.problem) || undefined}

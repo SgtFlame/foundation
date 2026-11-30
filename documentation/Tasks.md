@@ -69,10 +69,20 @@ Two-way sync between a project and one board of a `tasks.tracker@1` tracker. It 
   - When both sides changed, the later change wins (`_updatedAt` against the card's `updatedAt`), field by field.
   - The losing values go to a `taskSyncLog` record: `kind: conflict`, `fields`, `kept` (`ours` or `theirs`), `lost` as JSON, and both times.
   - When ours wins, the task is pushed again with `force`.
+- **Labels** (built after 30h, `label_sync_test.go`):
+  - The import reads the board's `labels` (`board.get`) once: a project label whose `outsideId` is the board label's id is renamed to match, and each board label with none gets a new `taskLabel` holding that `outsideId`. The cards of every imported page then get the project's labels for their label ids.
+  - A pulled card's labels become the task's, and a pushed task's labels become the card's, by `outsideId`. A task's label that has no `outsideId` yet is not sent. Labels count in the same conflict check and in `synced` as the title and the other fields.
+  - A card label the project has none for is ignored until the next import reads the board again.
+- **Members** (matched by hand; `TestMemberSync`):
+  - The import lists the board's members as `tasksOutsider` records (`project`, `outsideId`, `name`, `user`), once each. A project admin chooses the person each one is on Project settings; nothing is matched by name or email.
+  - A card's assignees that are mapped become the task's `assignees`, and a task's mapped assignees become the card's, in the same conflict check and `synced` snapshot as labels. A push sends assignees only when they changed here since the sync.
+  - A card's assignees nobody is mapped to are kept in `outside.extra` and sent back with every push, so assigning someone here never takes them off the card. Mapping a member later takes effect on the card's next change; it does not re-read cards already imported.
 - **New fields:**
   - *Project*: `board`, and `sync {state, lastSync, imported, error}`.
   - *Status*: `outsideList`.
   - *Task*: `outsideId` (index `byOutside`), and `list` inside `outside`.
+  - *Label*: `outsideId`.
+  - *Tracker member* `tasksOutsider` (new entity, on the roles like labels), and `extra` inside a task's `outside`.
 - **New type** *Sync log entry* `taskSyncLog`. Project admins and members read it on their projects. Managers may change it.
 - `task.create` takes `outside` from the app's own principal only.
 - **Not built yet:**
@@ -185,3 +195,6 @@ People are told through the notification centre (26e) by two triggers of the `ta
 - `tasks-onAssigned` (a `taskItem` made or changed): each person newly in `assignees` except whoever made the change, key `tasks:<task>:assigned`; for a task an agent proposed (`state` proposed), the title says a proposed task is waiting and the body names the proposer, key `tasks:<task>:proposal`.
 - **Tests:** `go test ./features/tasks -run TestNotify`: a mention and an assignment notify once; a later edit of the comment and of the task notifies nobody again; the maker is never told of their own change.
 - **Not built yet:** each person's choice of which of these they want (a trigger runs as the app and cannot read another person's user-scope setting), the due-today reminder (needs a schedule), and notifying an agent's assignment by the agent's name beyond the proposal body.
+
+## Changed in forge 30f (accept into another project)
+`tasks.task.accept {project?}`: with a `project`, the accepted proposal moves there, into its first to-do status, last (through *Move record*, since a position is only set by moving), with its labels cleared (they belong to the old project); without it, it stays in its project as before. A project the person may not see is refused. Later parts: an accept card that offers a choice of projects passes `project`; the person needs the Tasks role on both projects.

@@ -47,6 +47,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/notifications"
 	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
+	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
 	toolsnodes "github.com/SgtFlame/foundation/backend/features/tools/nodes"
@@ -78,6 +79,10 @@ type stack struct {
 	// The model agents in channels talk to (forge 28m)
 	model *scriptedChat
 	pol   *authz.Policy
+	// gone are the people who left the tenant
+	gone *sync.Map
+	// jobs enqueues jobs, such as a schedule trigger's tick (forge 26j-4)
+	jobs *jobs.Runner
 }
 
 const (
@@ -193,7 +198,18 @@ func newStack(t *testing.T) *stack {
 	subs := subscribe.New(p, reg)
 	nodeDeps = livenodes.Deps{Engine: eng, Bus: b, Subscriptions: subs, Store: p}
 	draftDeps = drafts.Deps{Engine: eng, Projections: p}
-	dataDeps = data.Deps{Projections: p, Bus: b}
+	// The tenant's people, as identity names them (members and guests);
+	// a test removes one with stack.leave
+	gone := &sync.Map{}
+	dataDeps = data.Deps{Projections: p, Bus: b, Files: recordsfiles.New(srv.JS()), Users: func(_ uint64, ids []uint64) map[uint64]data.User {
+		out := map[uint64]data.User{}
+		for _, id := range ids {
+			if _, left := gone.Load(id); !left {
+				out[id] = data.User{Username: fmt.Sprint("u", id), DisplayName: fmt.Sprint("User ", id)}
+			}
+		}
+		return out
+	}}
 	entityDeps = entities.Deps{Projections: p, DB: gdb, OnPublish: func(args features.ServiceArgs) error { return data.Follow(args, dataDeps) }}
 	prefabDeps = prefabs.Deps{Projections: p, DB: gdb}
 	appDeps = manifests.Deps{Projections: p, DB: gdb}
@@ -249,8 +265,8 @@ func newStack(t *testing.T) *stack {
 	if err := runner.Serve(features.LocalTenantID); err != nil {
 		t.Fatal(err)
 	}
-	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps,
-		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol}
+	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps, jobs: nodesRunner,
+		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol, gone: gone}
 }
 
 func until(t *testing.T, what string, ok func() bool) {
@@ -518,4 +534,24 @@ func (k *sink) count() float64 {
 	var v struct{ Count float64 }
 	_ = json.Unmarshal(raw, &v)
 	return v.Count
+}
+
+// tick runs an installed Nexus schedule trigger now, as its tick would.
+func (s *stack) tick(trigger string) {
+	s.t.Helper()
+	ctx := context.Background()
+	in, ok := installs.Running(ctx, s.p, features.LocalTenantID, nexus.AppID)
+	if !ok {
+		s.t.Fatal("nexus is not installed")
+	}
+	_, g, ok := in.Version.Trigger(trigger)
+	if !ok {
+		s.t.Fatalf("no trigger %s", trigger)
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	inputs, _ := json.Marshal(map[string]any{"event": map[string]any{"time": now}, "time": now})
+	if _, err := s.jobs.Enqueue(features.BackgroundArgs(ctx), jobs.Request{Graph: g.ID, Event: livenodes.OnSchedule, Trigger: trigger, App: nexus.AppID,
+		Inputs: inputs, As: features.AppPrincipal(features.LocalTenantID, nexus.AppID).Ref()}); err != nil {
+		s.t.Fatal(err)
+	}
 }

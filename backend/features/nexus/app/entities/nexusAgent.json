@@ -16,11 +16,11 @@
     {"id": "personal", "name": "Personal", "type": "bool", "default": false, "description": "A person's own agent (forge 26j-3b), made by them with person their user id: an outside chat bot mention they make plans and, once they confirm, runs as it, on their behalf, holding only the roles they grant it. When a person has several, the first made is used"},
     {"id": "listens", "name": "Listens", "type": "bool", "default": false, "description": "It reads every message people write in its channels, not only those that mention it (forge 26j-3e): after a quiet moment it reads the latest messages and posts only when its instructions give it something to do, such as a scribe keeping a board in step with the channel"},
     {"id": "listenSeconds", "name": "Listen wait", "type": "number", "description": "How many seconds a listening agent waits after a message before it reads the channel, so a burst of messages is one run; 60 when empty"},
-    {"id": "person", "name": "Person", "type": "text", "description": "Whose personal agent it is: their user id, the only one a person may set (forge 26j-3b)"},
+    {"id": "person", "name": "Person", "type": "text", "description": "Whose personal agent it is: their user id, the only one a person may set (forge 26j-3b); a Nexus administrator may make one for a guest, who cannot (forge 26j-4b)"},
     {"id": "autonomy", "name": "Autonomy", "type": "enum", "options": [{"id": "post", "name": "Posts its replies"}, {"id": "propose", "name": "Proposes its replies"}], "default": "post", "description": "Whether its reply is posted at once, or proposed in the thread for a member of the channel to approve or dismiss first (forge 26j-2)"}
   ],
   "access": {
-    "create": "principal.kind != 'user' || !(record.personal ?? false) || string(record.person ?? '') == principal.user",
+    "create": "principal.kind != 'user' || !(record.personal ?? false) || string(record.person ?? '') == principal.user || principal.owner || principal.hasRole('admin', 'tenant')",
     "update": "principal.kind == 'app' || (principal.kind == 'user' && string(record._createdBy ?? '') == principal.user && (!(record.personal ?? false) || string(record.person ?? '') == principal.user))",
     "delete": "principal.kind == 'app' || (principal.kind == 'user' && string(record._createdBy ?? '') == principal.user)"
   }

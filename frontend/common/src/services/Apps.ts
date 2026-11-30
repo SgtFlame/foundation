@@ -83,6 +83,7 @@ export interface AppConnector {
 export interface AppRequires {
   primitives?: string[]
   apps?: string[]
+  optionalApps?: string[]
 }
 
 // An application (apps.Manifest)

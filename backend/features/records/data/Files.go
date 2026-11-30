@@ -1,8 +1,10 @@
 package data
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -125,4 +127,71 @@ func HeldFiles(deps Deps) func(args features.ServiceArgs, callArgs json.RawMessa
 		}
 		return out, nil
 	}
+}
+
+// FileOpener is a file store that also reads files (records/files' Store).
+type FileOpener interface {
+	Open(ctx context.Context, tenant uint64, id string) (io.ReadCloser, records.FileRef, bool, error)
+}
+
+// FileContent reads a file a record's field holds, as the principal, for a
+// connector that takes a file's content (the File content node): the
+// principal must read the record (row rule included) and the field must
+// hold the file. A file that is missing, not held there or larger than max
+// bytes gives a problem, not an error; ref is what is known of it.
+func FileContent(args features.ServiceArgs, d Deps, entity, record, field, file string, max int64) (ref records.FileRef, body []byte, problem string, err error) {
+	if !live.ValidToken(entity) {
+		return ref, nil, "", log.Code("bad_entity").Errorf("%q is not an entity type id", entity)
+	}
+	resource := records.Resource(args.Principal, entity)
+	if err := authz.Check(args.Context(), args.Principal, "record.read", resource).Err("record.read", resource); err != nil {
+		return ref, nil, "", err
+	}
+	rec, _, err := Get(args, d, entity, record)
+	if err != nil {
+		return ref, nil, "", err
+	}
+	if rec == nil {
+		return ref, nil, "there is no record " + record, nil
+	}
+	e, problems := Entity(args, d.Projections, entity)
+	if problems != nil {
+		return ref, nil, "", log.Code("bad_entity").Errorf("%s: %s", entity, problems[0].Message)
+	}
+	f, _, ok := e.FieldByID(field)
+	if !ok || f.Hidden {
+		return ref, nil, "", log.Code("bad_field").Errorf("%s has no field %q", entity, field)
+	}
+	i := slices.IndexFunc(records.FilesOf(f, rec[f.ID]), func(x records.FileRef) bool { return x.ID == file })
+	if i < 0 {
+		return ref, nil, "the record does not hold file " + file, nil
+	}
+	ref = records.FilesOf(f, rec[f.ID])[i]
+	if ref.Size > max {
+		return ref, nil, fmt.Sprintf("%s is larger than %d KB", ref.Name, max>>10), nil
+	}
+	o, ok := d.Files.(FileOpener)
+	if !ok {
+		return ref, nil, "", log.Code("files_unavailable").Errorf("files are not read here")
+	}
+	r, stored, found, err := o.Open(args.Context(), args.Principal.TenantID, file)
+	if err != nil {
+		return ref, nil, "", log.Wrap(err)
+	}
+	if !found {
+		return ref, nil, "file " + file + " is gone", nil
+	}
+	defer r.Close()
+	body, err = io.ReadAll(io.LimitReader(r, max+1))
+	if err != nil {
+		return ref, nil, "", log.Wrap(err)
+	}
+	if int64(len(body)) > max {
+		return ref, nil, fmt.Sprintf("%s is larger than %d KB", ref.Name, max>>10), nil
+	}
+	if stored.Name != "" {
+		ref.Name, ref.ContentType = stored.Name, stored.ContentType
+	}
+	ref.Size = int64(len(body))
+	return ref, body, "", nil
 }

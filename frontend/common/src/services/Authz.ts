@@ -45,6 +45,8 @@ export interface Role {
   // role's, from its manifest; forge 7p-4)
   agentWarning?: string
   rules?: Record<string, string>
+  // Whether a guest of the tenant may hold it (forge 26j-4a)
+  guests?: boolean
 }
 
 export interface Grant {

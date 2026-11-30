@@ -646,3 +646,10 @@ Forge's part 40d (the CRM's `deal.moveStage`) added ***Move record*** (`records.
 ## Changed in forge 28m-2: *Get record* in a command reads through the decision
 
 In a command graph of the `rec` area, *Get record* now reads with the decision's `Read` (`data.GetFor`), as the record write nodes do: it waits for this process's last commit to that record, and the commit expects the record as read, so a change in between decides the command again. Before, two quick commands by one person (two votes, two reactions) could both see no record and the second create was refused with *there is already a record*.
+
+## Built in forge 26f-2: *File content*
+
+*File content* (`records.fileContent`, `records/nodes`, over `data.FileContent`) reads a file a record's file field holds, base64 encoded, as the run's principal, for a connector operation that takes a file's content (chat.messaging's `file.upload`): the principal must read the record (row rule included) and the field must hold the file. It reads at most `maxKB` (700 by default and at most, so the content fits in one bus message); a larger, missing or unheld file gives empty `data` and a `problem`. It is `External` (stubbed in a sandbox) and runs in `server.action`, `connector.op` and `ui.handler` graphs. The store must also read (`data.FileOpener`, which `records/files`' `Store` is). Nexus's bridge uses it to send a message's files out.
+
+## Changed after forge 40h: user fields expand
+A `user` field (and `createdBy`) may be named in a query's `expand`, as a relation to `user` may: `_expanded.<field>` holds the person's `username`, `displayName` and `_title`, read from identity through `Deps.Users`. The CRM's *Open amount by owner* names its owners this way (`crm.pipelineTotals` expands `owner`). Test: `records/data` `TestExpandUserField`.
