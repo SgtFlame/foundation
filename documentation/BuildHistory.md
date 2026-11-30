@@ -1298,6 +1298,10 @@ Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-3*). Continuity che
 
 The connections follower unregisters a deleted connection's hook and revokes its OAuth tokens (`connections.TokenRevoker`, `oauth.Tokens.Revoke`) before purging its secrets, with `cx.resolve` answering from the connection's last state meanwhile. Later parts: a new kind of state a connection leaves at a service is removed in `cleanUp`.
 
+### Forge 35f-4: the sci-fi writer
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-4*). `features/text`'s science (`Science.go`: distance units, a small star catalogue, constant-speed and relativistic flip-and-burn trips, light delay, `Plausible` over a chapter's claims at a hardness) behind the pure nodes *Travel time*, *Light delay* and *Plausibility* and the tools `science.travelTime` and `science.lightDelay`; continuity checks by project kind (`ContinuityCheck.Kinds`, a check with its own graph, `Own`), with *Technology* and *Physics and distances* (the model only extracts claims, *Plausibility* computes) for sci-fi; `docsProject.hardness`; the 🚀 `docsSciFiWriter` mode and its actions. Later parts: a check that needs arithmetic extracts with the model and computes in a node; a fixture running the docs app's sci-fi checks contributes `textnodes`.
+
 ## Forge 26d-1, more: superseded app projector generations dropped (2026-11-29)
 
 `project.Projections` gains `DropProjector`, `NoteResolved` and `DropResolved`; the `apps.projectors` follower drops an app's generations its install no longer runs. Later parts: a resolver that makes per-version projectors notes them under a family and drops by it.
