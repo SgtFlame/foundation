@@ -67,6 +67,7 @@ var writerJSON []byte
 func Contribute(reg *extensions.Registry, deps func() Deps) {
 	contributeWriting(reg, deps)
 	contributeContinuity(reg, deps)
+	contributeScience(reg) // forge 35f-4
 	var writer cognition.Graph
 	if err := json.Unmarshal(writerJSON, &writer); err != nil {
 		panic("docstools: writer.json: " + err.Error()) // embedded, so a test catches it

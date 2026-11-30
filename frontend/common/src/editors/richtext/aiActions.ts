@@ -7,6 +7,7 @@
 export type AiAction = 'ask' | 'summarize' | 'rewrite' | 'table' | 'continue' | 'voice' | 'critique' | 'tighten' | 'expand'
   | 'steps' | 'reference' | 'glossary' | 'releaseNotes'
   | 'continuity' | 'knows' | 'name' | 'bible'
+  | 'plausible' | 'timeline' | 'explainTech'
 
 export interface AiRequest {
   action: AiAction
@@ -21,6 +22,9 @@ export const technicalMode = 'docsTechWriter'
 
 // The 🐉 Fantasy writer (forge 35f-3), which its actions ask
 export const fantasyMode = 'docsFantasyWriter'
+
+// The 🚀 Sci-fi writer (forge 35f-4), which its actions ask
+export const sciFiMode = 'docsSciFiWriter'
 
 export const aiActions: { action: AiAction; title: string; needsText: boolean; mode?: string }[] = [
   { action: 'ask', title: 'Ask AI…', needsText: false },
@@ -40,6 +44,9 @@ export const aiActions: { action: AiAction; title: string; needsText: boolean; m
   { action: 'knows', title: 'What does this character know here?', needsText: true, mode: fantasyMode },
   { action: 'name', title: 'Name a place or person', needsText: true, mode: fantasyMode },
   { action: 'bible', title: 'Summarize the chapter for the bible', needsText: false, mode: fantasyMode },
+  { action: 'plausible', title: 'Is this plausible?', needsText: true, mode: sciFiMode },
+  { action: 'timeline', title: 'Check the timeline', needsText: false, mode: sciFiMode },
+  { action: 'explainTech', title: 'Explain this technology as a character would', needsText: true, mode: sciFiMode },
 ]
 
 // The chat mode an action asks: the Technical writer for its own, else
@@ -100,6 +107,12 @@ export function aiMessage(r: AiRequest, page?: string): string {
       return passage
         ? `Summarize this passage of ${doc} for the story bible: what it adds or changes for each entry it touches, proposing new entries with chronicle.proposeEntry:${passage}`
         : `Summarize ${doc} for the story bible: what it adds or changes for each entry it touches, proposing new entries with chronicle.proposeEntry.`
+    case 'plausible':
+      return `Is this passage of ${doc} plausible, at the project's hardness? Work any travel times and light delays out with science.travelTime and science.lightDelay, and say what the book would need to make it work:${passage}`
+    case 'timeline':
+      return `Check the timeline of ${doc} against the story bible's events, working journeys out with science.travelTime, and comment on what does not fit.`
+    case 'explainTech':
+      return `Explain the technology in this passage of ${doc} the way the viewpoint character would, from its bible entry and never beyond its limits:${passage}`
     default:
       return passage ? `${r.instruction ?? ''}\n\nThis is about this passage of ${doc}:${passage}` : `${r.instruction ?? ''}\n\n(About ${doc}.)`
   }

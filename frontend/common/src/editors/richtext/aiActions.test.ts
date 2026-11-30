@@ -33,3 +33,9 @@ test('the fantasy actions (35f-3) ask the Fantasy writer', () => {
   assert.match(aiMessage({ action: 'continuity', text: '' }, '9'), /^Check the continuity of page 9 .*docs\.checkContinuity/)
   assert.match(aiMessage({ action: 'bible', text: 'Sela arrived.' }), /chronicle\.proposeEntry:\n\n> Sela arrived\.$/)
 })
+
+test('the sci-fi actions (35f-4) ask the Sci-fi writer', () => {
+  assert.equal(modeOf('plausible'), 'docsSciFiWriter')
+  assert.match(aiMessage({ action: 'plausible', text: 'A week to Proxima.' }, '3'), /science\.travelTime.*\n\n> A week to Proxima\.$/s)
+  assert.match(aiMessage({ action: 'timeline', text: '' }, '3'), /^Check the timeline of page 3/)
+})

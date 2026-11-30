@@ -10,11 +10,12 @@ import (
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/ai/services/chatservice"
 	"github.com/SgtFlame/foundation/backend/features/cognition"
+	"github.com/SgtFlame/foundation/backend/features/cognition/engine"
+	"github.com/SgtFlame/foundation/backend/features/docs"
 	docstools "github.com/SgtFlame/foundation/backend/features/docs/tools"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/retrieval"
 	"github.com/SgtFlame/foundation/backend/features/retrieval/services/retrievalservice"
-	"github.com/SgtFlame/foundation/backend/features/cognition/engine"
 	toolsnodes "github.com/SgtFlame/foundation/backend/features/tools/nodes"
 )
 
@@ -76,7 +77,7 @@ func TestContinuity(t *testing.T) {
 		}
 		t.Fatalf("Check continuity: %v (calls %d)", out, len(chat.systems))
 	}
-	if len(chat.systems) != len(docstools.ContinuityChecks) || !strings.Contains(chat.systems[0], "physical facts") {
+	if len(chat.systems) != len(docstools.CheckIDs(docs.Project{Kind: "fantasy"})) || !strings.Contains(chat.systems[0], "physical facts") {
 		t.Fatalf("the checks' prompts: %d %v", len(chat.systems), chat.systems)
 	}
 	if len(lib.got) == 0 || !slices.Contains(lib.got[0].Sources, "chronicle") {
