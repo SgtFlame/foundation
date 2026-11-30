@@ -1245,3 +1245,7 @@ Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35d-1*, [MarkdownEditor
 ## Forge 30h: member mapping by hand (2026-11-29)
 
 The import lists a board's members as `tasksOutsider` records for a project admin to match with people (Tony's choice: by hand, never by email), and assignees follow both ways through the three sync graphs; unmatched card assignees are kept in `outside.extra` (`Tasks.md` › *Built in forge 30h*). Later parts: a tracker type must give stable member ids, and an app that adds a subfield to a task's `outside` must declare it on the entity.
+
+### Forge 35c-3: databases in pages
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35c-3*). The docs app's `docsDatabase` and `docsView` types, their commands and the `docs.databases` query, rows as records of a user-defined type each with a row page, and the `server.action` graphs that make a database and change its properties with 35c-1's definition nodes. Later parts: a database's type is changed only through `docs-addProperty`/`docs-updateProperty`/`docs-removeProperty`, and its rows made only by `docs-addRow`, so a row always has its page; a Call graph node's inputs are a copy of the called graph's signature, so a new input on a shared function graph (as `fn-docs-createPage`'s `database` and `document`) means regenerating its callers or the seeder republishes them.
