@@ -153,6 +153,7 @@ func newStack(t *testing.T) *stack {
 	connections.ContributeTrigger(reg, func() connections.Deps { return connDeps })
 	messaging.Contribute(reg)
 	msgtest.Contribute(reg)
+	msgtest.ContributeLive(reg, func() connections.Deps { return connDeps }) // msgtest.state, for the test server page (forge 26f-1)
 	oauthproviders.Contribute(reg) // Slack's sign-in, for chat.slack (forge 26g)
 	connectors.ContributeAccess(reg)
 	connections.ContributeAccess(reg)
