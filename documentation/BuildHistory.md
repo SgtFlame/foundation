@@ -1337,3 +1337,7 @@ Nexus's hourly `onPruneIdentities` trigger deletes outside chat links whose pers
 ### Forge 35d-2: Google Docs import
 
 Built 2026-11-30 ([Docs.md](Docs.md) › *Built in forge 35d-2*). The `docs.drive@1` contract (list, exportDocx, check) and the `docs.google` type on the Drive API, signed in with Google for `drive.readonly`; the docs app's `listGoogleDocs` and `importGoogleDocs` tools, one job per document version exporting it as Word and importing it with `importFile`, notifying the importer; `drivetest`, an in-memory Drive with the test type `docs.drivetest`. Later parts: import from another outside document service by implementing `docs.drive@1`; the docs stack test now has a connector dispatcher and connections (`s.dispatcher`, `s.connDeps`, `s.nats`). Real-account recording waits for Dec 15.
+
+### Forge 35e: what the Docs golden test needs
+
+Built 2026-11-30 ([Docs.md](Docs.md) › *Built in forge 35e*): the docs app's `createDatabase` tool (a database with its properties and views in one call), `docs.read` giving the page as a citable passage that opens its tab, and *Call graph* with *Catch failures* keeping a callee's own `error` output. Later parts: graphs that call another with *Catch failures* and check its `error` now see the callee's refusals; reading a document in a tool should hand back a passage so the reply can cite it.
