@@ -1,0 +1,3 @@
+### Forge 35f-5: the poetry writer
+
+Built 2026-11-30 ([Docs.md](Docs.md) › *Built in forge 35f-5*). `features/text/prosody` (the bundled CMU Pronouncing Dictionary with rules for unknown words: syllables, stresses, a line's best fitting meter with alternate pronunciations, rhyme schemes and kinds, rhymes and stress patterns, 12 fixed forms checked line by line) behind the pure nodes *Scan poem*, *Rhymes* and *Check poem form* and the tools `prosody.scan`, `prosody.rhymes` and `prosody.checkForm`; `docsPage.poemForm`; the rich-text `poem` block; the 🪶 `docsPoetryWriter` mode and its actions. Later parts: never let a model count syllables or judge meter and rhymes; call the prosody package or its tools.

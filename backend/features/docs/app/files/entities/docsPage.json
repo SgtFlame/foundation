@@ -169,6 +169,62 @@
           "name": "Decision record"
         }
       ]
+    },
+    {
+      "id": "poemForm",
+      "name": "Poem form",
+      "type": "enum",
+      "description": "A poem's fixed form (forge 35f-5), which the poetry writer checks it against (prosody.checkForm); none when empty",
+      "options": [
+        {
+          "id": "shakespeareanSonnet",
+          "name": "Shakespearean sonnet"
+        },
+        {
+          "id": "petrarchanSonnet",
+          "name": "Petrarchan sonnet"
+        },
+        {
+          "id": "villanelle",
+          "name": "Villanelle"
+        },
+        {
+          "id": "sestina",
+          "name": "Sestina"
+        },
+        {
+          "id": "ghazal",
+          "name": "Ghazal"
+        },
+        {
+          "id": "haiku",
+          "name": "Haiku"
+        },
+        {
+          "id": "tanka",
+          "name": "Tanka"
+        },
+        {
+          "id": "limerick",
+          "name": "Limerick"
+        },
+        {
+          "id": "balladStanza",
+          "name": "Ballad stanza"
+        },
+        {
+          "id": "terzaRima",
+          "name": "Terza rima"
+        },
+        {
+          "id": "blankVerse",
+          "name": "Blank verse"
+        },
+        {
+          "id": "freeVerse",
+          "name": "Free verse"
+        }
+      ]
     }
   ],
   "indexes": [

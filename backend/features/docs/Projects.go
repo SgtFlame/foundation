@@ -38,8 +38,10 @@ type Project struct {
 	Reference   string      `json:"reference,omitempty"`
 	StyleGuide  string      `json:"styleGuide,omitempty"`
 	// Checks are the continuity checks it runs (forge 35f-3), by graph id;
-	// every built-in when empty
+	// the built-ins for its kind when empty
 	Checks []string `json:"checks,omitempty"`
+	// Hardness is a sci-fi project's (forge 35f-4): soft, medium or hard
+	Hardness string `json:"hardness,omitempty"`
 }
 
 // ReferencePage is one page of a project's reference subpage, as its

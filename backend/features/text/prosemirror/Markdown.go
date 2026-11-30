@@ -149,6 +149,10 @@ func (r *renderer) block(n Node) string {
 		return strings.TrimSpace("<details>\n<summary>" + t + "</summary>\n\n" + b + "\n\n</details>")
 	case "toggleTitle":
 		return r.inline(n.Content)
+	case "poem":
+		// A poem (forge 35f-5): its stanzas apart, each line ending on a
+		// hard break, never reflowed
+		return r.blocks(n.Content, "\n\n")
 	case "callout":
 		body := r.blocks(n.Content, "\n\n")
 		if icon := n.attr("icon"); icon != "" {

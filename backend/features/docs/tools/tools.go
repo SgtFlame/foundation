@@ -67,6 +67,8 @@ var writerJSON []byte
 func Contribute(reg *extensions.Registry, deps func() Deps) {
 	contributeWriting(reg, deps)
 	contributeContinuity(reg, deps)
+	contributeScience(reg) // forge 35f-4
+	contributePoetry(reg)  // forge 35f-5
 	var writer cognition.Graph
 	if err := json.Unmarshal(writerJSON, &writer); err != nil {
 		panic("docstools: writer.json: " + err.Error()) // embedded, so a test catches it
@@ -318,6 +320,9 @@ func Read(args features.ServiceArgs, d Deps, id string) (map[string]any, error) 
 		"markdown": derived.Markdown, "blocks": derived.Blocks}
 	if k, _ := page["docKind"].(string); k != "" { // a technical page's kind (forge 35f-2)
 		out["docKind"] = k
+	}
+	if f, _ := page["poemForm"].(string); f != "" { // a poem's form (forge 35f-5)
+		out["poemForm"] = f
 	}
 	return out, nil
 }

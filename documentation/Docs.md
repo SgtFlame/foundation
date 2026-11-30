@@ -250,3 +250,35 @@ The 🐉 Fantasy writer ([forge plan 035f-3](../../forge/documentation/plans/035
 
 ### Tests
 `go test ./features/docs/app -run TestContinuity`, `go test ./features/text -run TestSimilarNames`, `go test ./features/chronicle/services/chronicleservice/impl -run TestCreateProposed`, and common's `yarn test`: a chapter giving a character grey eyes against a bible's green, and working a blood binding without blood, gets two comments while a quote not in the page gets none; a project's checks narrow it to one model call; a 🐉 round's prompt has the mode's instructions.
+
+## Built in forge 35f-4
+
+The 🚀 Sci-fi writer ([forge plan 035f-4](../../forge/documentation/plans/035f-4-SciFiWriter.md)).
+
+- **Science, without a model** (`features/text/Science.go`): `LightYears` (ly, pc, au, km, mi, ls, lm, lh), a small catalogue of nearby and well-known stars (`Stars`, `StarNamed`, `Between`, which gives a range between two stars other than the Sun, since it keeps no directions), `Cruise` (constant speed) and `Burn` (constant g with a midpoint flip, relativistic) as a `Trip` in outside, ship and light days, `LightDelay`, `Duration`, and `Plausible`: a chapter's claims (`Claim`: a journey or a message, its distance or stars, its days, the drive's top speed and what the bible says of faster-than-light) checked at a hardness (`soft` only the book's own rules, `medium` also light's speed where the book is silent, `hard` everything unless the bible allows faster). The nodes are *Travel time* (`text.travelTime`), *Light delay* (`text.lightDelay`) and *Plausibility* (`text.plausibility`); the tools `science.travelTime` and `science.lightDelay` (`docs/tools/science.go`, effect none) give the model the numbers.
+- **Checks by kind**: a built-in check names the project kinds it runs in (`ContinuityCheck.Kinds`), and `CheckIDs` gives a project without its own `checks` the built-ins for its kind: a sci-fi project runs *Physical traits*, *Who knows what*, *Timeline*, *Dead and absent characters*, *Names and spellings*, *Technology* (`docsCheckTech`, a template copy) and *Physics and distances* (`docsCheckPhysics`, a graph of its own: the model extracts the claims with a JSON schema, *Plausibility* works out the times at the project's hardness, so no arithmetic is the model's); every other kind runs fantasy's, *Magic rules* among them. A check may be a graph of its own (`ContinuityCheck.Own`).
+- **Hardness**: `docsProject.hardness` (`soft`, `medium`, `hard`; soft when empty), set by `docs.project.set` and given to every check in `project`.
+- **The mode**: `docsSciFiWriter` (🚀, kind `scifi`, `modes/scifi.md`), with the fantasy writer's tools and the two science tools. The editor's AI menu adds *Is this plausible?*, *Check the timeline* and *Explain this technology as a character would*.
+
+### Not built
+- Web lookups of real astronomy for the hard setting (built-in constants and the catalogue only); the catalogue has no positions, so distances between two stars other than the Sun are ranges.
+- Bible panels for technology and the star map; the sample *Shatter* project in the user's own tenant.
+
+### Tests
+`go test ./features/docs/app -run TestSciFiWriter`, `go test ./features/text -run TestScience`, and common's `yarn test`: a sci-fi chapter runs seven checks, the physics check comments that a week to Proxima is 4.2 years at light's speed in a setting without faster-than-light travel, a hard project also flags Mars answering at once, and a 🚀 round's prompt has the mode's instructions.
+
+## Built in forge 35f-5
+
+The 🪶 Poetry writer ([forge plan 035f-5](../../forge/documentation/plans/035f-5-PoetryWriter.md)).
+
+- **Prosody, without a model** (`features/text/prosody`): syllables and stresses from the bundled CMU Pronouncing Dictionary (`cmudict.dict.gz`, BSD licence in `CMUDICT-LICENSE`), with rules for words it lacks (`WordOf`, `Syllables`); `ScanLine` picks among a word's pronunciations the ones that fit a meter best and gives the line's best fitting meter (iambic, trochaic, anapestic, dactylic, with its feet and a confidence, allowing headless lines, feminine endings, catalexis and anacrusis); `Scan` gives each stanza's rhyme scheme (identical, perfect and eye rhymes; `RhymeKind` also names slant rhymes); `Rhymes` and `WithStress` find words (acronyms and spellings left out, spellings like the word's first); `Check` checks a poem against one of 12 fixed forms (`Forms`: Shakespearean and Petrarchan sonnets, villanelle, sestina, ghazal, haiku, tanka, limerick, ballad stanza, terza rima, blank verse, free verse) by lines, stanzas, syllables, meter, scheme and refrains, giving each departure with its line. English only.
+- **Nodes and tools**: *Scan poem* (`text.scan`), *Rhymes* (`text.rhymes`) and *Check poem form* (`text.formCheck`); the tools `prosody.scan`, `prosody.rhymes` and `prosody.checkForm` (`docs/tools/poetry.go`, effect none), so the model never counts.
+- **Pages**: `docsPage.poemForm` (one of the forms' ids), read by `docs.read`; the rich-text editor's `poem` block (`blockNodes.ts`, the slash menu's *Poem*) keeps line breaks and stanzas, and the derived Markdown, HTML and Word export keep it as lines.
+- **The mode**: `docsPoetryWriter` (🪶, kind `poetry`, `modes/poetry.md`) with the three prosody tools; the editor's AI menu adds *Scan the meter*, *Check against the form*, *Offer alternative lines* and *Find rhymes*.
+
+### Not built
+- Languages other than English; word frequencies (rhymes are sorted by spelling and length); forms beyond the twelve.
+
+### Tests
+`go test ./features/text/prosody`, `go test ./features/text/prosemirror -run TestPoem`, `go test ./features/docs/app -run TestPoetryWriter` and common's `yarn test`: Sonnet 18 scans as iambic pentameter rhyming abab … gg, a limerick rhymes aabba, a haiku short of syllables on line 2 is a departure there, and a 🪶 round's prompt has the mode's instructions.
+

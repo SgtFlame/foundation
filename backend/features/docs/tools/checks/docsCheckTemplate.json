@@ -28,7 +28,7 @@
             "id": "project",
             "type": "json",
             "optional": true,
-            "description": "The writing project (kind, tense, point of view, style note), when the page is in one"
+            "description": "The writing project (kind, tense, point of view, style note, a sci-fi project's hardness), when the page is in one"
           }
         ]
       }

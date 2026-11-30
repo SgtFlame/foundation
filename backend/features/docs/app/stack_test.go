@@ -55,6 +55,7 @@ import (
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
 	"github.com/SgtFlame/foundation/backend/features/retrieval/services/retrievalservice"
+	textnodes "github.com/SgtFlame/foundation/backend/features/text/nodes"
 	"github.com/SgtFlame/foundation/backend/features/text/services/parseservice"
 	"github.com/SgtFlame/foundation/backend/features/ui"
 	uicomponents "github.com/SgtFlame/foundation/backend/features/ui/components"
@@ -171,6 +172,7 @@ func newStack(t *testing.T) *stack {
 	connectors.ContributeBuiltins(reg, "docs-test", nil, []connectors.Type{drivetest.Type()})
 	s.git = newGitWorld()
 	gitnodes.Contribute(reg, func() gitnodes.Deps { return gitnodes.Deps{Call: s.git.call} })
+	textnodes.Contribute(reg) // Plausibility, for the sci-fi checks (forge 35f-4)
 	// The docs tools and Check continuity (35f-3), which the app's tools use
 	docstools.Contribute(reg, func() docstools.Deps {
 		return docstools.Deps{Root: s.root, Records: s.data, Collab: s.collab, Retrieval: s.retrieval, Bus: func() *bus.Bus { return s.bus }}
