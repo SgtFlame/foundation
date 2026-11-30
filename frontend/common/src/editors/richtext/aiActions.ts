@@ -6,6 +6,7 @@
 
 export type AiAction = 'ask' | 'summarize' | 'rewrite' | 'table' | 'continue' | 'voice' | 'critique' | 'tighten' | 'expand'
   | 'steps' | 'reference' | 'glossary' | 'releaseNotes'
+  | 'continuity' | 'knows' | 'name' | 'bible'
 
 export interface AiRequest {
   action: AiAction
@@ -17,6 +18,9 @@ export const writerMode = 'docsWriter'
 
 // The 📘 Technical writer (forge 35f-2), which its actions ask
 export const technicalMode = 'docsTechWriter'
+
+// The 🐉 Fantasy writer (forge 35f-3), which its actions ask
+export const fantasyMode = 'docsFantasyWriter'
 
 export const aiActions: { action: AiAction; title: string; needsText: boolean; mode?: string }[] = [
   { action: 'ask', title: 'Ask AI…', needsText: false },
@@ -32,6 +36,10 @@ export const aiActions: { action: AiAction; title: string; needsText: boolean; m
   { action: 'reference', title: 'Write the reference from this code', needsText: true, mode: technicalMode },
   { action: 'glossary', title: 'Check against the glossary', needsText: false, mode: technicalMode },
   { action: 'releaseNotes', title: 'Summarize for release notes', needsText: true, mode: technicalMode },
+  { action: 'continuity', title: 'Check continuity', needsText: false, mode: fantasyMode },
+  { action: 'knows', title: 'What does this character know here?', needsText: true, mode: fantasyMode },
+  { action: 'name', title: 'Name a place or person', needsText: true, mode: fantasyMode },
+  { action: 'bible', title: 'Summarize the chapter for the bible', needsText: false, mode: fantasyMode },
 ]
 
 // The chat mode an action asks: the Technical writer for its own, else
@@ -82,6 +90,16 @@ export function aiMessage(r: AiRequest, page?: string): string {
         : `Check ${doc} against the project's glossary (docs.check), and suggest the preferred terms.`
     case 'releaseNotes':
       return `Summarize this passage of ${doc} for release notes, one line per change under New, Changed and Fixed, added after it:${passage}`
+    case 'continuity':
+      return `Check the continuity of ${doc} against its story bible (run docs.checkContinuity), and sum up what it found.`
+    case 'knows':
+      return `What does the character in this passage of ${doc} know at this point, from the chapters and story events before it? Say what they do not know yet.${passage}`
+    case 'name':
+      return `Offer names that fit the story bible's cultures for what this passage of ${doc} needs named, none too like a name already in the bible:${passage}`
+    case 'bible':
+      return passage
+        ? `Summarize this passage of ${doc} for the story bible: what it adds or changes for each entry it touches, proposing new entries with chronicle.proposeEntry:${passage}`
+        : `Summarize ${doc} for the story bible: what it adds or changes for each entry it touches, proposing new entries with chronicle.proposeEntry.`
     default:
       return passage ? `${r.instruction ?? ''}\n\nThis is about this passage of ${doc}:${passage}` : `${r.instruction ?? ''}\n\n(About ${doc}.)`
   }

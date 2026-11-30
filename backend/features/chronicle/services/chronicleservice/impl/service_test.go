@@ -194,3 +194,15 @@ func TestProposedEntriesAreIndexedOnceAccepted(t *testing.T) {
 		t.Errorf("accepted %+v, rows %+v", resp.Entry, store.rows)
 	}
 }
+
+// A proposed entry made by Create (chronicle.proposeEntry, forge 35f-3)
+// waits unindexed until it is accepted.
+func TestCreateProposed(t *testing.T) {
+	s, store, _ := newTestService(t)
+	resp := s.Create(chronicleservice.CreateArgs{ServiceArgs: me(), Proposed: true,
+		EntryInput: chronicleservice.EntryInput{Type: "note", Title: "Sela"}})
+	s.indexing.Wait()
+	if resp.Common.Code >= 300 || resp.Entry.Status != chronicle.StatusProposed || len(store.rows) != 0 {
+		t.Fatalf("proposed %+v %+v, rows %+v", resp.Common, resp.Entry, store.rows)
+	}
+}

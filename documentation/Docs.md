@@ -217,3 +217,20 @@ The 📘 Technical writer ([forge plan 035f-2](../../forge/documentation/plans/0
 
 ### Tests
 `go test ./features/docs/app -run 'TestTechnicalWriter|TestPublishFolder|TestTemplates'`, `go test ./features/text -run 'TestTechnical|TestKind'`, and common's `yarn test` (`aiActions.test.ts`): a how-to in a technical project checked for its missing steps, tense and person in a 📘 round reading the house style, a page made from the how-to template having its kind, and a manual with nested subpages committed as folders to the Git test server.
+
+## Built in forge 35f-3
+
+The 🐉 Fantasy writer ([forge plan 035f-3](../../forge/documentation/plans/035f-3-FantasyWriter.md)).
+
+- **Continuity checks as blueprints** (`docs/tools/continuity.go`): a graph kind `docs.check` (from On call with `chapter`, the page's Markdown, `bible`, the story bible entries it touches, and `project`; returning `findings` `[{quote, entry, message, severity}]`). The editable built-in `docsCheckTemplate` asks the model once with a JSON schema; the built-ins *Physical traits* (`docsCheckTraits`), *Who knows what* (`docsCheckKnowledge`), *Timeline* (`docsCheckTimeline`), *Magic rules* (`docsCheckMagic`), *Dead and absent characters* (`docsCheckAbsent`) and *Names and spellings* (`docsCheckNames`) are copies with their own instructions (`docstools.ContinuityChecks`). Copy one to make a check of your own and name it in `docsProject.checks` (every built-in when empty; `docs.project.set` takes `checks`).
+- ***Check continuity*** (`docs.checkContinuity {page, checks?, comment?}`, a model node in function, agent, action, trigger and handler graphs): reads the page as the run's principal, finds the bible with a `chronicle` retrieval over the chapter's text (`docstools.Bible`: the caller's entries, the tenant's shared ones and the project's), runs each check with *Call graph* in turn, marks whether each quote is in the page, and with `comment` adds a `docs.comment.add` comment on each found quote (**Continuity (*check*)**: message, and the bible entry). The docs app's tool `checkContinuity` (`fn-docs-checkContinuity`) runs it with comments on.
+- **Bible proposals**: the `chronicle.proposeEntry` tool (`chronicleservice.CreateArgs.Proposed`, Go only) makes a proposed entry, in a project's bible with `scope: project:<page>`, which waits unindexed in the person's Proposed list until accepted; it never asks first.
+- ***Similar names*** (`text.similarNames`, over `text.SimilarNames`): names a letter apart (two from seven letters), or one beginning the other, ignoring case and accents.
+- **The mode**: `docsFantasyWriter` (🐉, kind `fantasy`, `modes/fantasy.md`), adding `chronicle.search`, `chronicle.getEntry`, `chronicle.proposeEntry` and `docs.checkContinuity` to the template's tools. The editor's AI menu adds *Check continuity*, *What does this character know here?*, *Name a place or person* and *Summarize the chapter for the bible*, which ask it, and the chat's `/continuity` sends *Check continuity* in it (`ChatCommandContext.send`, a message in a mode).
+
+### Not built
+- The checks run one after another, not in parallel, and only when asked: nothing runs them when a chapter is marked *draft done*.
+- The name generator is the mode's instructions over the bible, not a per-culture phonology; the sample *Two Moons* project, the manuscript view and the Shunn manuscript DOCX template are not built.
+
+### Tests
+`go test ./features/docs/app -run TestContinuity`, `go test ./features/text -run TestSimilarNames`, `go test ./features/chronicle/services/chronicleservice/impl -run TestCreateProposed`, and common's `yarn test`: a chapter giving a character grey eyes against a bible's green, and working a blood binding without blood, gets two comments while a quote not in the page gets none; a project's checks narrow it to one model call; a 🐉 round's prompt has the mode's instructions.

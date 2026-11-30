@@ -37,6 +37,9 @@ type Project struct {
 	Glossary    []text.Term `json:"glossary,omitempty"`
 	Reference   string      `json:"reference,omitempty"`
 	StyleGuide  string      `json:"styleGuide,omitempty"`
+	// Checks are the continuity checks it runs (forge 35f-3), by graph id;
+	// every built-in when empty
+	Checks []string `json:"checks,omitempty"`
 }
 
 // ReferencePage is one page of a project's reference subpage, as its

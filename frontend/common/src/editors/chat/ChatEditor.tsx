@@ -214,6 +214,11 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
         return true
       },
       kindName: (kind) => editorKinds.find((e) => e.id === kind)?.name,
+      send: (text, m) => {
+        const chosen = m && modes.some((x) => x.id === m) ? m : undefined
+        if (chosen) chooseMode(chosen)
+        sendWith(text, chosen ?? modeId, chosen ? { modeChosen: true } : {})
+      },
     }
     command.run(arg, ctx)
   }

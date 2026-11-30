@@ -31,6 +31,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/cognition/traces"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/docs"
+	docstools "github.com/SgtFlame/foundation/backend/features/docs/tools"
 	docsapp "github.com/SgtFlame/foundation/backend/features/docs/app"
 	docsnodes "github.com/SgtFlame/foundation/backend/features/docs/nodes"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
@@ -44,6 +45,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live/project"
 	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
 	"github.com/SgtFlame/foundation/backend/features/records"
+	"github.com/SgtFlame/foundation/backend/features/retrieval/services/retrievalservice"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
@@ -77,6 +79,8 @@ type stack struct {
 	files  *recordsfiles.Store   // versions' documents (35b-4)
 	collab collabservice.Service // the page rooms, once rooms() made them
 	parse  parseservice.Service  // Word imports (35d-1), when a test sets it
+	// the story bible Check continuity reads (35f-3), when a test sets it
+	retrieval retrievalservice.Service
 	git    *gitWorld             // the Git test server, for Hugo publishing (35f-1)
 	n      atomic.Int64
 }
@@ -150,6 +154,10 @@ func newStack(t *testing.T) *stack {
 	})
 	s.git = newGitWorld()
 	gitnodes.Contribute(reg, func() gitnodes.Deps { return gitnodes.Deps{Call: s.git.call} })
+	// The docs tools and Check continuity (35f-3), which the app's tools use
+	docstools.Contribute(reg, func() docstools.Deps {
+		return docstools.Deps{Root: s.root, Records: s.data, Collab: s.collab, Retrieval: s.retrieval, Bus: func() *bus.Bus { return s.bus }}
+	})
 	gdb, err := db.Open(db.WithPath(filepath.Join(t.TempDir(), "test.db")))
 	if err != nil {
 		t.Fatal(err)

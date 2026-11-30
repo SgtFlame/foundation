@@ -53,6 +53,9 @@ export interface ChatCommandContext {
   newMode: () => boolean // switch to the mode that makes modes (forge 15h: /mode new); false when there is none
   pickMode: () => boolean
   kindName: (kind: string) => string | undefined
+  // Sends text as the person's message, in mode when given and configured
+  // (forge 35f-3: /continuity)
+  send: (text: string, mode?: string) => void
 }
 
 // A /command typed in the composer; the id is the command's name

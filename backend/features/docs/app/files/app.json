@@ -223,6 +223,13 @@
       "title": "Publish pages to a repository's docs",
       "effect": "external",
       "description": "Commits a page and its subpages as Markdown files (docs as code: <slug>/index.md, subpages in folders, pictures beside them) under root (such as docs) in a git repository, on its own branch, and opens a draft pull request into base; gives the pull request's url"
+    },
+    {
+      "name": "checkContinuity",
+      "graph": "fn-docs-checkContinuity",
+      "title": "Check continuity",
+      "effect": "write",
+      "description": "Checks a chapter (a Docs page) against its story bible (forge 35f-3): runs the writing project's continuity checks (physical traits, who knows what, timeline, magic rules, dead and absent characters, names and spellings) and adds a comment on each contradiction's quote. Gives the comments' count and the findings; checks names which continuity check graphs to run in place of the project's."
     }
   ],
   "roles": [
