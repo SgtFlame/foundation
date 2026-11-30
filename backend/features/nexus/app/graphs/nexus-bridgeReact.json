@@ -1,0 +1,754 @@
+{
+  "id": "nexus-bridgeReact",
+  "name": "Send reactions through a bridge",
+  "description": "The job keeping the bridge connection's reactions on a bridged message in step with the reactions made here (forge 26f-2), as the app, one at a time per message. Each emoji someone here reacted with is added as the connection's account (by its short name, chat.messaging's), each one no one here holds any more is taken back, and the names sent are kept (reactionsSent). Skipped when the message has no outside id yet (its post enqueues nothing, but the next reaction catches up), is deleted, or nothing changed.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "message",
+            "name": "message",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "(message ?? \"\") == \"\" ? \"none\" : message"
+      }
+    },
+    {
+      "id": "m",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "cidOf",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "m == nil || string(m.channel ?? \"\") == \"\" ? \"none\" : string(m.channel)"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {message: mid}, limit: 2000}"
+      }
+    },
+    {
+      "id": "rs",
+      "type": "records.query",
+      "title": "Everyone's reactions here",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusReaction"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let names = {\"👍\": \"thumbsup\", \"👎\": \"thumbsdown\", \"❤️\": \"heart\", \"😄\": \"smile\", \"😆\": \"laughing\", \"😂\": \"joy\", \"🎉\": \"tada\", \"👀\": \"eyes\", \"🚀\": \"rocket\", \"🔥\": \"fire\", \"🙏\": \"pray\", \"👌\": \"ok_hand\", \"🙌\": \"raised_hands\", \"👏\": \"clap\", \"✅\": \"white_check_mark\", \"✔️\": \"heavy_check_mark\", \"❌\": \"x\", \"🤔\": \"thinking_face\", \"👋\": \"wave\", \"💯\": \"100\", \"⭐\": \"star\", \"😮\": \"open_mouth\", \"😢\": \"cry\", \"😠\": \"angry\"};\nlet linked = m != nil \u0026\u0026 chan != nil \u0026\u0026 string(chan.bridgeConnection ?? \"\") != \"\" \u0026\u0026 string(chan.bridgeChannel ?? \"\") != \"\";\nlet oid = string(m?.outsideId ?? \"\");\nlet want = uniq(map(flatten(map(rs ?? [], #.emoji ?? [])), names[#] ?? #));\nlet sent = m?.reactionsSent ?? [];\nlet ops = !linked || oid == \"\" || (m?.deleted ?? false) ? [] : concat(map(filter(want, !(# in sent)), ({op: \"add\", emoji: #})), map(filter(sent, !(# in want)), ({op: \"remove\", emoji: #})));\n{ops: ops, connection: string(chan?.bridgeConnection ?? \"\"), channel: string(chan?.bridgeChannel ?? \"\"), id: oid,\n args: {entity: \"nexusMessage\", set: {reactionsSent: want}}}\n"
+      }
+    },
+    {
+      "id": "isSkip",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(plan.ops) == 0"
+      }
+    },
+    {
+      "id": "ifSkip",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "ops",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.ops"
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.connection"
+      }
+    },
+    {
+      "id": "outChan",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.channel"
+      }
+    },
+    {
+      "id": "oid",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each reaction to add or take back",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "isAdd",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "item.op == \"add\""
+      }
+    },
+    {
+      "id": "emoji",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.emoji)"
+      }
+    },
+    {
+      "id": "ifAdd",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "add",
+      "type": "connector.call",
+      "title": "React outside",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "contract": "chat.messaging@1",
+        "operation": "reaction.add",
+        "connection": true,
+        "inputs": [
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "id": "emoji",
+            "name": "emoji",
+            "type": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "ok",
+            "name": "ok",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "remove",
+      "type": "connector.call",
+      "title": "Take the reaction back outside",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "contract": "chat.messaging@1",
+        "operation": "reaction.remove",
+        "connection": true,
+        "inputs": [
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "id": "emoji",
+            "name": "emoji",
+            "type": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "ok",
+            "name": "ok",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Keep what was sent",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the reactions sent could not be kept: \" + string(message ?? \"\")"
+      }
+    },
+    {
+      "id": "saveFail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "retryable": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "mid",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "m",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "m",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cidOf",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "cidOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "m",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "rs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rs"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isSkip",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifSkip",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isSkip",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifSkip",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSkip",
+        "pin": "true"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ops",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outChan",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "oid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSkip",
+        "pin": "false"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ops",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "isAdd",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "emoji",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "ifAdd",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isAdd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifAdd",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifAdd",
+        "pin": "true"
+      },
+      "to": {
+        "node": "add",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "outChan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "oid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "emoji",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "emoji"
+      }
+    },
+    {
+      "from": {
+        "node": "ifAdd",
+        "pin": "false"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "outChan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "oid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "emoji",
+        "pin": "value"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "emoji"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "saveFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "why",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveFail",
+        "pin": "message"
+      }
+    }
+  ]
+}

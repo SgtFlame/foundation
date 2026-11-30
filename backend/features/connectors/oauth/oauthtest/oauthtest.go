@@ -196,3 +196,10 @@ func ChoosingType(contract string) connectors.Type {
 		OAuth:    &connectors.OAuth{Field: "signIn", Choices: []connectors.OAuthChoice{{Provider: ProviderID, Scopes: []string{"write"}}}},
 		Meta:     connectors.Meta{Title: "Test OAuth choice", Description: "Signs in with a password or the test OAuth provider, as each connection chooses. For tests only.", Tags: []string{"test"}}}
 }
+
+// RevokedTokens are the tokens revoked so far.
+func (s *Server) RevokedTokens() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.Revoked...)
+}

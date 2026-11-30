@@ -762,3 +762,17 @@ Slack, Discord and Teams implement the bot's parts of `chat.messaging@1` (forge'
 
 ### Verification
 `go test ./features/messaging/...` (`TestBot` in `slack`, `discord` and `teams`, `TestBotFrameworkJWT` in `teams`: valid, expired, wrong audience, unpublished key, another service URL, not a token); `go test ./features/connectors/connections -run TestHookRegistration` (the resolved `hookUrl`); `scripts/build.sh --test ./features/apps/tools -run TestMetadata`. Golden files are rewritten with `-golden`.
+
+## Changed in forge 26a and 26b: a deleted connection is cleaned up at its service
+
+Deleting a connection now removes what it left at its service before its secrets are forgotten (`connections/Deleted.go`). The connections follower reads the connection's last state from its events (`Projections.History`), marks it deleting in its secrets bucket so that `cx.resolve` still answers for it, then:
+
+1. asks its type's registrar to unregister a hook it registered;
+2. revokes its OAuth sign-in at the provider (`connections.TokenRevoker`, implemented by `oauth.Tokens.Revoke`: RFC 7009, the refresh token else the access token, with the registration's client credentials; a provider with no `RevokeURL` is left alone);
+3. purges the secrets, the mark with them.
+
+Each step is tried once, and a service that cannot be reached is logged. Tested by `TestDeletedConnectionUnregistersItsHook` and `TestDeletedConnectionRevokesItsSignIn`. `TestRenewDue` no longer depends on the day it runs.
+
+## Changed in forge 26b-2: correlated callbacks
+
+*On connector event* takes `correlate {entity, field}` for an event that is an operation's declared callback. Normalizing finds the payload field that holds the correlation key (`CallbackDef.Correlate.Event`, saved as `correlateKey`), and refuses an event that is no operation's callback. The trigger then starts only when a record of `entity` whose `field` equals the key exists, read as the trigger's principal (`connections.Deps.Correlate`, which `serve.go` sets to `recordsdata.FindBy`), and it gives that record as its `record` output: the invoice whose Checkout session the payment names. Without `correlate` nothing changes. Tested by `TestCorrelatedCallbacks`.

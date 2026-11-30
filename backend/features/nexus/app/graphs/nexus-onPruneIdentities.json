@@ -1,0 +1,183 @@
+{
+  "id": "nexus-onPruneIdentities",
+  "name": "Links of people who left are removed",
+  "description": "Every hour, as the app, deletes the outside chat accounts (nexusIdentity) linked to a person who is no longer a member or guest of the tenant (forge 26j-4): their user no longer expands, since identity names only the tenant's people. Such a link already counts for nothing (the bot treats the account as an outsider); this removes it, so a person who comes back links again. At most 500 an hour; the next run takes the rest.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onSchedule",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "every": "1h"
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "{expand: [\"user\"], fields: [\"user\"], limit: 500}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "links",
+      "type": "records.query",
+      "title": "Linked chat accounts",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusIdentity"
+      }
+    },
+    {
+      "id": "gone",
+      "type": "data.expression",
+      "title": "Those whose person left",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "filter(records ?? [], string(#.user ?? \"\") != \"\" \u0026\u0026 #._expanded?.user == nil)",
+        "type": "json"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "id",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(item._id)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "delArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "expr": "{entity: \"nexusIdentity\"}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "del",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "record.delete"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "links",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "links",
+        "pin": "records"
+      },
+      "to": {
+        "node": "gone",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "gone",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "del",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "del",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "delArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "del",
+        "pin": "args"
+      }
+    }
+  ]
+}

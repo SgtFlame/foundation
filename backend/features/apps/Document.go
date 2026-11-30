@@ -218,8 +218,8 @@ func (c *docCheck) index() {
 			c.add(path+".owner", fmt.Sprintf("a tenant part has the owner %q", owner), "move it to parts or appParts")
 		case group == "appParts":
 			app, _ := strings.CutPrefix(owner, "app:")
-			if !strings.HasPrefix(owner, "app:") || app == c.d.App || !slices.Contains(c.d.Manifest.Requires.Apps, app) {
-				c.add(path+".owner", fmt.Sprintf("the part's owner %q is not an app this one requires", owner), "add the app to the manifest's requires.apps, or move the part")
+			if !strings.HasPrefix(owner, "app:") || app == c.d.App || !c.d.Manifest.Requires.Uses(app) {
+				c.add(path+".owner", fmt.Sprintf("the part's owner %q is not an app this one requires", owner), "add the app to the manifest's requires.apps (or optionalApps), or move the part")
 			}
 		}
 	}
@@ -336,7 +336,7 @@ func (c *docCheck) prefab(path string, p ui.Prefab, other bool) {
 			// A required app's query, <appId>.<name> (forge 30e: tasks.myDay),
 			// whose graph is that app's and checked when it was published
 			app, _, scoped := strings.Cut(name, ".")
-			return scoped && slices.Contains(c.d.Manifest.Requires.Apps, app)
+			return scoped && c.d.Manifest.Requires.Uses(app)
 		},
 		Graph: func(id string) (string, bool) {
 			g, ok := c.graphOf(id)

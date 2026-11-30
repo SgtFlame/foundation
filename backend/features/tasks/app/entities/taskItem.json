@@ -235,6 +235,12 @@
           "description": "The card's list last seen"
         },
         {
+          "id": "extra",
+          "name": "Other assignees",
+          "type": "json",
+          "description": "The tracker members assigned to the card that no one here is mapped to, kept so a push does not take them off"
+        },
+        {
           "id": "synced",
           "name": "Synced",
           "type": "json",

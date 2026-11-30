@@ -1,7 +1,7 @@
 {
   "id": "nexus-onMessage",
   "name": "A message was posted",
-  "description": "Notifies the people a new message mentions, as the app, once per message and person (key nexus:\u003cmessage\u003e:mention): in a private channel only its members, and never its author; agents it mentions are run by nexus-onMention instead (forge 28m). The notification links to the message.",
+  "description": "Notifies the people a new message mentions, as the app, once per message and person (key nexus:\u003cmessage\u003e:mention): in a private channel only its members, and never its author; agents it mentions are run by nexus-onMention instead (forge 28m). The notification links to the message. The app's own messages count too (forge 26f-2: a bridged message mentioning a person whose outside account is linked).",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -17,7 +17,8 @@
         "entity": "nexusMessage",
         "events": [
           "created"
-        ]
+        ],
+        "ownChanges": true
       }
     },
     {

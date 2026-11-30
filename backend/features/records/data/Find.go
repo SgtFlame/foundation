@@ -817,3 +817,23 @@ func (p *planned) fields(r Record) Record {
 	}
 	return out
 }
+
+// FindBy is the first record of entity whose field equals value, as args'
+// principal sees it (forge 26b-2: the record a callback event correlates
+// with); ok is false when there is none.
+func FindBy(args features.ServiceArgs, d Deps, entity, field string, value any) (map[string]any, bool, error) {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, false, err
+	}
+	res, err := Find(args, d, Query{Entity: entity, Where: map[string]json.RawMessage{field: raw}, Limit: 1})
+	if err != nil || len(res.Records) == 0 {
+		return nil, false, err
+	}
+	b, _ := json.Marshal(res.Records[0])
+	var out map[string]any
+	if err := json.Unmarshal(b, &out); err != nil {
+		return nil, false, err
+	}
+	return out, true, nil
+}

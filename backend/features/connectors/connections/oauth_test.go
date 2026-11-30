@@ -3,6 +3,7 @@ package connections_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -213,4 +214,20 @@ func TestOAuthRefresh(t *testing.T) {
 	if now.Status != connections.StatusOK {
 		t.Fatalf("after signing in again: %s %s", now.Status, now.LastError)
 	}
+}
+
+// A deleted OAuth connection's refresh token is revoked at its provider
+// (forge 26a-1's leftover).
+func TestDeletedConnectionRevokesItsSignIn(t *testing.T) {
+	f, prov, od := oauthSetup(t)
+	f.keep()
+	c := f.create(map[string]any{"type": "test.oauth", "name": "Ann's", "settings": map[string]any{"label": "a"}})
+	signIn(t, prov, od, c.ID)
+	now, _, _ := connections.Get(context.Background(), f.p, 1, c.ID)
+	tok, _, ok, err := connections.ReadTokens(context.Background(), f.deps, 1, now)
+	if err != nil || !ok || tok.RefreshToken == "" {
+		t.Fatalf("tokens: %+v %v %v", tok, ok, err)
+	}
+	f.ok("connection.delete", c.ID, map[string]any{})
+	eventually(t, "the refresh token revoked", 10*time.Second, func() bool { return slices.Contains(prov.RevokedTokens(), tok.RefreshToken) })
 }

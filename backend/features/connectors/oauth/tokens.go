@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"net/http"
 	"net/url"
 	"strconv"
 	"time"
@@ -92,4 +93,39 @@ func (s Tokens) refresh(ctx context.Context, cd connections.Deps, tenant uint64,
 		return connections.Tokens{}, connectors.Errorf(connectors.CodeUnavailable, "the refreshed sign-in could not be kept; try again")
 	}
 	return next, nil
+}
+
+// Revoke revokes a deleted connection's tokens at their provider (RFC
+// 7009, forge 26a-1's leftover): the refresh token, which takes the access
+// token with it at most providers, else the access token, posted with the
+// registration's client credentials. A provider with no revoke URL is
+// left alone.
+func (s Tokens) Revoke(ctx context.Context, cd connections.Deps, tenant uint64, c connections.Connection, t connections.Tokens) error {
+	p, ok := connectors.OAuthProviderOf(cd.Extensions, t.Provider)
+	if !ok || p.RevokeURL == "" {
+		return nil
+	}
+	reg, err := registration(features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipal(tenant)}, cd, p)
+	if err != nil {
+		return err
+	}
+	token := t.RefreshToken
+	if token == "" {
+		token = t.AccessToken
+	}
+	req := TokenRequest(ctx, p, reg, url.Values{"token": {token}})
+	revoke, err := http.NewRequestWithContext(ctx, http.MethodPost, p.Endpoint(p.RevokeURL, reg.Tenant), req.Body)
+	if err != nil {
+		return err
+	}
+	revoke.Header = req.Header
+	res, err := s.Deps.client().Do(revoke)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		return connectors.Errorf(connectors.CodeUnavailable, "%s answered %d", p.Title, res.StatusCode)
+	}
+	return nil
 }

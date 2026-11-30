@@ -1,0 +1,460 @@
+{
+  "id": "nexus-onMessageShape",
+  "name": "A message's place in its conversation",
+  "description": "Keeps what a message list draws without reading other rows (forge 26d-4), as the app: a new message's startsDay (the first of its day in its channel or thread) and continues (the same author as the message before, within five minutes, so the list groups them), and, for a reply, its parent's replies count and lastReplyAt for the thread summary.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage",
+        "events": [
+          "created"
+        ],
+        "ownChanges": true
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: string(record?.channel ?? \"none\"), parent: string(record?.parent ?? \"\")}, sort: [{field: \"createdAt\", desc: true}], limit: 5}\n"
+      }
+    },
+    {
+      "id": "recent",
+      "type": "records.query",
+      "title": "The latest messages beside it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "parentId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.parent ?? \"\") == \"\" ? \"none\" : string(record.parent)"
+      }
+    },
+    {
+      "id": "parent",
+      "type": "records.get",
+      "title": "The message it replies to",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: string(record?.channel ?? \"none\"), parent: string(record?.parent ?? \"\") == \"\" ? \"none\" : string(record.parent)}, limit: 2000}\n"
+      }
+    },
+    {
+      "id": "replies",
+      "type": "records.query",
+      "title": "The thread's replies",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let at = string(record?.createdAt ?? \"\");\nlet prev = first(filter(recent ?? [], string(#._id) != id \u0026\u0026 string(#.createdAt ?? \"\") \u003c= at));\nlet pat = string(prev?.createdAt ?? \"\");\nlet startsDay = prev == nil || len(pat) \u003c 10 || len(at) \u003c 10 || pat[:10] != at[:10];\nlet near = !startsDay \u0026\u0026 len(pat) \u003e= 19 \u0026\u0026 len(at) \u003e= 19 \u0026\u0026 date(at).Unix() - date(pat).Unix() \u003c 300;\nlet same = prev != nil \u0026\u0026 string(prev.author ?? \"\") == string(record?.author ?? \"\") \u0026\u0026 string(prev.agent ?? \"\") == string(record?.agent ?? \"\") \u0026\u0026 string(prev.outsideAuthor ?? \"\") == string(record?.outsideAuthor ?? \"\") \u0026\u0026 !(prev.deleted ?? false);\n{self: {entity: \"nexusMessage\", set: {startsDay: startsDay, continues: near \u0026\u0026 same}},\n reply: parent != nil,\n parent: {entity: \"nexusMessage\", set: {replies: max(len(replies ?? []), int(parent?.replies ?? 0)), lastReplyAt: at}}}\n"
+      }
+    },
+    {
+      "id": "selfArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.self",
+        "type": "json"
+      }
+    },
+    {
+      "id": "shape",
+      "type": "live.sendCommand",
+      "title": "Mark its place",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "isReply",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.reply",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifReply",
+      "type": "flow.branch",
+      "title": "A reply?",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "parentArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.parent",
+        "type": "json"
+      }
+    },
+    {
+      "id": "count",
+      "type": "live.sendCommand",
+      "title": "Count the thread's replies",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"cannot mark the message: \" + (message ?? \"\")"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recent",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "parentId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "parentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "parent",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "replies",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "recent",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "recent"
+      }
+    },
+    {
+      "from": {
+        "node": "parent",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "replies",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "replies"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "selfArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "selfArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "shape",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shape",
+        "pin": "message"
+      },
+      "to": {
+        "node": "why",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isReply",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "shape",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ifReply",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isReply",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifReply",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "parentArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifReply",
+        "pin": "true"
+      },
+      "to": {
+        "node": "count",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "parentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "parentArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    }
+  ]
+}

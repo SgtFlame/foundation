@@ -8,10 +8,15 @@
   "spec": {
     "command": "task.accept",
     "title": "Accept a proposed task",
-    "description": "Accepts a task an agent proposed (the target): it becomes an active task in its project.",
+    "description": "Accepts a task an agent proposed (the target): it becomes an active task in its project, or in the project given (its first to-do status, last).",
     "args": {
       "type": "object",
-      "properties": {}
+      "properties": {
+        "project": {
+          "type": "string",
+          "description": "The project to put it in (its first to-do status, last), when not the one it was proposed in"
+        }
+      }
     },
     "area": "rec",
     "targetType": "taskItem",
@@ -36,22 +41,103 @@
       }
     },
     {
-      "id": "plan",
+      "id": "pid",
       "type": "data.expression",
       "position": {
         "x": 340,
         "y": 0
       },
       "config": {
-        "expr": "{problem: state == nil ? \"there is no task \" + target : state.state != \"proposed\" ? \"the task is not a proposal\" : \"\",\n tasks: [{id: target, set: {state: \"active\"}, expect: state._seq}]}",
+        "expr": "trim(string(args.project ?? \"\")) == \"\" ? string(state?.project ?? \"none\") : trim(string(args.project))",
+        "type": "string"
+      }
+    },
+    {
+      "id": "project",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "tasksProject"
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {project: pid}, sort: [{field: \"rank\"}], limit: 100}",
         "type": "json"
+      }
+    },
+    {
+      "id": "statuses",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "tasksStatus"
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let st = find(statuses ?? [], #.category == \"todo\") ?? first(statuses ?? []);\nst == nil ? \"\" : st._id"
+      }
+    },
+    {
+      "id": "lq",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {status: sid == \"\" ? \"0\" : sid}, sort: [{field: \"rank\", desc: true}], limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "last",
+      "type": "records.query",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let moving = state != nil \u0026\u0026 pid != string(state.project ?? \"\");\nlet tail = first(rows ?? []);\n{problem: state == nil ? \"there is no task \" + target : state.state != \"proposed\" ? \"the task is not a proposal\"\n   : moving \u0026\u0026 project == nil ? \"there is no project \" + pid + \" you may see\"\n   : moving \u0026\u0026 sid == \"\" ? \"the project has no statuses yet\" : \"\",\n moving: moving, after: tail == nil ? \"\" : tail._id,\n set: moving ? {state: \"active\", project: pid, status: sid, labels: []} : {state: \"active\"}, expect: state?._seq}"
       }
     },
     {
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -63,7 +149,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1020,
+        "x": 3060,
         "y": 0
       }
     },
@@ -71,7 +157,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 2720,
         "y": 200
       },
       "config": {
@@ -83,76 +169,100 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 1360,
+        "x": 3400,
         "y": 0
       }
     },
     {
-      "id": "w0list",
+      "id": "moving",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 2720,
         "y": 400
       },
       "config": {
-        "expr": "plan.tasks ?? []",
-        "type": "json"
+        "expr": "plan.moving",
+        "type": "bool"
       }
     },
     {
-      "id": "w0",
-      "type": "flow.forEach",
-      "title": "update taskItem (tasks)",
+      "id": "ifMove",
+      "type": "flow.branch",
+      "title": "Into another project?",
       "position": {
-        "x": 1360,
+        "x": 3400,
         "y": 200
       }
     },
     {
-      "id": "w0id",
+      "id": "after",
       "type": "data.expression",
       "position": {
-        "x": 1700,
-        "y": 0
+        "x": 2720,
+        "y": 600
       },
       "config": {
-        "expr": "item.id",
+        "expr": "plan.after",
         "type": "string"
       }
     },
     {
-      "id": "w0w",
-      "type": "records.update",
-      "position": {
-        "x": 2040,
-        "y": 0
-      },
-      "config": {
-        "entity": "taskItem"
-      }
-    },
-    {
-      "id": "w0s",
+      "id": "before",
       "type": "data.expression",
       "position": {
-        "x": 1700,
+        "x": 0,
         "y": 200
       },
       "config": {
-        "expr": "item.set",
+        "expr": "\"\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 800
+      },
+      "config": {
+        "expr": "plan.set",
         "type": "json"
       }
     },
     {
-      "id": "w0x",
-      "type": "data.expression",
+      "id": "move",
+      "type": "records.move",
       "position": {
-        "x": 1700,
-        "y": 400
+        "x": 3740,
+        "y": 0
       },
       "config": {
-        "expr": "item.expect",
+        "entity": "taskItem",
+        "field": "rank"
+      }
+    },
+    {
+      "id": "expect",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 1000
+      },
+      "config": {
+        "expr": "int(plan.expect ?? 0)",
         "type": "number"
+      }
+    },
+    {
+      "id": "update",
+      "type": "records.update",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "entity": "taskItem"
       }
     }
   ],
@@ -160,6 +270,86 @@
     {
       "from": {
         "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "project",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "statuses",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "statuses",
+        "pin": "records"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "statuses"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lq",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "lq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "last",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
         "pin": "state"
       },
       "to": {
@@ -175,6 +365,46 @@
       "to": {
         "node": "plan",
         "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "project",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "project"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "last",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rows"
       }
     },
     {
@@ -243,7 +473,7 @@
         "pin": "value"
       },
       "to": {
-        "node": "w0list",
+        "node": "moving",
         "pin": "plan"
       }
     },
@@ -253,87 +483,137 @@
         "pin": "false"
       },
       "to": {
-        "node": "w0",
+        "node": "ifMove",
         "pin": "then"
       }
     },
     {
       "from": {
-        "node": "w0list",
+        "node": "moving",
         "pin": "value"
       },
       "to": {
-        "node": "w0",
-        "pin": "list"
+        "node": "ifMove",
+        "pin": "condition"
       }
     },
     {
       "from": {
-        "node": "w0",
-        "pin": "item"
+        "node": "plan",
+        "pin": "value"
       },
       "to": {
-        "node": "w0id",
-        "pin": "item"
+        "node": "after",
+        "pin": "plan"
       }
     },
     {
       "from": {
-        "node": "w0",
-        "pin": "body"
+        "node": "plan",
+        "pin": "value"
       },
       "to": {
-        "node": "w0w",
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMove",
+        "pin": "true"
+      },
+      "to": {
+        "node": "move",
         "pin": "then"
       }
     },
     {
       "from": {
-        "node": "w0id",
-        "pin": "value"
+        "node": "event",
+        "pin": "target"
       },
       "to": {
-        "node": "w0w",
+        "node": "move",
         "pin": "id"
       }
     },
     {
       "from": {
-        "node": "w0",
-        "pin": "item"
+        "node": "after",
+        "pin": "value"
       },
       "to": {
-        "node": "w0s",
-        "pin": "item"
+        "node": "move",
+        "pin": "after"
       }
     },
     {
       "from": {
-        "node": "w0s",
+        "node": "before",
         "pin": "value"
       },
       "to": {
-        "node": "w0w",
+        "node": "move",
+        "pin": "before"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "move",
         "pin": "set"
       }
     },
     {
       "from": {
-        "node": "w0",
-        "pin": "item"
+        "node": "plan",
+        "pin": "value"
       },
       "to": {
-        "node": "w0x",
-        "pin": "item"
+        "node": "expect",
+        "pin": "plan"
       }
     },
     {
       "from": {
-        "node": "w0x",
+        "node": "ifMove",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "update",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
         "pin": "value"
       },
       "to": {
-        "node": "w0w",
+        "node": "update",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "expect",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
         "pin": "expect"
       }
     }

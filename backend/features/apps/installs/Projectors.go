@@ -55,6 +55,7 @@ func ProjectorResolver(deps func() Deps) project.Resolver {
 		if err != nil {
 			return live.Projector{}, false, log.Code("projector_key").Wrapf(err, "the key of %s", id)
 		}
+		noteGeneration(ctx, d, tenant, app, id+"."+p.Generation(g))
 		f := &folder{deps: deps, tenant: tenant, app: app, id: id, graph: g, key: key}
 		return live.Projector{
 			Descriptor:  extensions.Descriptor{ID: id + "." + p.Generation(g)},

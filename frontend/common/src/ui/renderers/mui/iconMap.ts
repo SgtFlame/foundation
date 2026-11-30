@@ -1,5 +1,7 @@
 // The Material icons server-described trees may name, by name
 import AddIcon from '@mui/icons-material/Add'
+import CircleIcon from '@mui/icons-material/Circle'
+import LinkOffIcon from '@mui/icons-material/LinkOff'
 // Block mode's slash menu (forge 35c-2)
 import NotesIcon from '@mui/icons-material/Notes'
 import TitleIcon from '@mui/icons-material/Title'
@@ -32,6 +34,8 @@ import FlagIcon from '@mui/icons-material/Flag'
 import CategoryIcon from '@mui/icons-material/Category'
 import SyncIcon from '@mui/icons-material/Sync'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
+// Messages (forge 26d-4)
+import PushPinIcon from '@mui/icons-material/PushPin'
 // Branches and merges (forge 18d)
 import MergeIcon from '@mui/icons-material/Merge'
 import CallSplitIcon from '@mui/icons-material/CallSplit'
@@ -116,12 +120,17 @@ import TaskAltIcon from '@mui/icons-material/TaskAlt'
 import BusinessIcon from '@mui/icons-material/Business'
 import HandshakeIcon from '@mui/icons-material/Handshake'
 import StickyNote2Icon from '@mui/icons-material/StickyNote2'
+// The CRM timeline's activity types (forge 40h: a call, a Nexus message, a meeting)
+import CallIcon from '@mui/icons-material/Call'
+import ChatIcon from '@mui/icons-material/Chat'
+import GroupsIcon from '@mui/icons-material/Groups'
 import ViewKanbanIcon from '@mui/icons-material/ViewKanban'
 import type { SvgIconProps } from '@mui/material'
 import { createElement, type ComponentType } from 'react'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
+  circle: CircleIcon,
   check: CheckIcon,
   close: CloseIcon,
   delete: DeleteIcon,
@@ -191,6 +200,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   category: CategoryIcon,
   sync: SyncIcon,
   person_add: PersonAddIcon,
+  push_pin: PushPinIcon,
   merge: MergeIcon,
   call_split: CallSplitIcon,
   compare_arrows: CompareArrowsIcon,
@@ -202,6 +212,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   report: ReportIcon,
   group: GroupIcon,
   link: LinkIcon,
+  link_off: LinkOffIcon,
   undo: UndoIcon,
   record_voice_over: RecordVoiceOverIcon,
   upload_file: UploadFileIcon,
@@ -231,6 +242,9 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   business: BusinessIcon,
   handshake: HandshakeIcon,
   sticky_note_2: StickyNote2Icon,
+  call: CallIcon,
+  chat: ChatIcon,
+  groups: GroupsIcon,
   view_kanban: ViewKanbanIcon,
 }
 

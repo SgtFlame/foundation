@@ -31,6 +31,7 @@ func (f *fixture) people() {
 		map[string]any{"name": "owner", "type": "relation", "relation": map[string]any{"entity": "person"}},
 		map[string]any{"name": "helpers", "type": "relation", "relation": map[string]any{"entity": "person", "many": true}},
 		map[string]any{"name": "assignee", "type": "relation", "relation": map[string]any{"entity": "user"}},
+		map[string]any{"name": "lead", "type": "user"},
 	}})
 	f.publish("job", 1)
 	f.deps.Users = func(tenant uint64, ids []uint64) map[uint64]data.User {
@@ -55,6 +56,32 @@ func nameOf(v any) string {
 	m, _ := v.(map[string]any)
 	s, _ := m["name"].(string)
 	return s
+}
+
+// A user field expands as a relation to user does, so a view can name the
+// person (forge 40h follow-up: the CRM's owners)
+func TestExpandUserField(t *testing.T) {
+	f := setup(t)
+	f.people()
+	f.ok("record.create", "", map[string]any{"entity": "job", "values": map[string]any{"title": "one", "lead": "1"}})
+	f.ok("record.create", "", map[string]any{"entity": "job", "values": map[string]any{"title": "two"}})
+	f.settle()
+	res, err := data.Find(args(), *f.deps, data.Query{Entity: "job", Sort: []data.Sort{{Field: "title"}}, Expand: []string{"lead"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recs []any
+	raw, _ := json.Marshal(res.Records)
+	_ = json.Unmarshal(raw, &recs)
+	if u, _ := expanded(recs[0], "lead").(map[string]any); len(recs) != 2 || u[data.MetaTitle] != "Ada" {
+		t.Fatalf("lead: %s", raw)
+	}
+	if expanded(recs[1], "lead") != nil {
+		t.Fatalf("no lead expands to null: %s", raw)
+	}
+	if _, err := data.Find(args(), *f.deps, data.Query{Entity: "job", Expand: []string{"title"}}); err == nil {
+		t.Fatal("a text field expanded")
+	}
 }
 
 func TestExpansionsFollowChanges(t *testing.T) {
