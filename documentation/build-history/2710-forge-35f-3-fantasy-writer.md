@@ -1,0 +1,3 @@
+### Forge 35f-3: the fantasy writer
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-3*). Continuity checks as `docs.check` graphs (the template and six built-ins, `docsProject.checks`), *Check continuity* (`docs.checkContinuity`, the `checkContinuity` tool) commenting on findings, `chronicle.proposeEntry` for story bible proposals, *Similar names*, the 🐉 `docsFantasyWriter` mode with its actions and `/continuity`. Later parts: the sci-fi writer (35f-4) reuses the checks (its own copies for technologies and physical rules) and `chronicle.proposeEntry`; a chat command that sends a message uses `ChatCommandContext.send`.

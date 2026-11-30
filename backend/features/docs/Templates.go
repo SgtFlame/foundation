@@ -25,7 +25,9 @@ type Template struct {
 	Title       string `json:"title"`
 	Icon        string `json:"icon"`
 	Description string `json:"description"`
-	file        string
+	// Kind is the page kind a page made from it has (forge 35f-2)
+	Kind string `json:"kind,omitempty"`
+	file string
 }
 
 // Templates are the built-in templates, in the order the gallery shows.
@@ -34,6 +36,21 @@ var Templates = []Template{
 	{ID: BuiltinPrefix + "meeting-notes", Title: "Meeting notes", Icon: "🗓️", Description: "Agenda, notes, decisions and action items", file: "meeting-notes.md"},
 	{ID: BuiltinPrefix + "project-brief", Title: "Project brief", Icon: "🚀", Description: "Summary, goals, scope, stakeholders, milestones and risks", file: "project-brief.md"},
 	{ID: BuiltinPrefix + "policy", Title: "Policy", Icon: "📜", Description: "Purpose, who it applies to, the rules, responsibilities, exceptions and review", file: "policy.md"},
+	// Technical page kinds (forge 35f-2), each with the sections its kind check expects
+	{ID: BuiltinPrefix + "tutorial", Title: "Tutorial", Icon: "🎓", Description: "Learning by doing: before you begin, steps with results, next steps", file: "tutorial.md", Kind: "tutorial"},
+	{ID: BuiltinPrefix + "how-to", Title: "How-to guide", Icon: "🛠️", Description: "One task: numbered steps and how to check it worked", file: "how-to.md", Kind: "howto"},
+	{ID: BuiltinPrefix + "reference", Title: "Reference", Icon: "📖", Description: "Facts to look up: an overview table and each item in full", file: "reference.md", Kind: "reference"},
+	{ID: BuiltinPrefix + "explanation", Title: "Explanation", Icon: "💡", Description: "Understanding: background, how it works and its trade-offs", file: "explanation.md", Kind: "explanation"},
+	{ID: BuiltinPrefix + "release-notes", Title: "Release notes", Icon: "🏷️", Description: "A release: what is new, changed and fixed", file: "release-notes.md", Kind: "releaseNotes"},
+	{ID: BuiltinPrefix + "adr", Title: "Decision record", Icon: "⚖️", Description: "An architecture decision: status, context, decision and consequences", file: "adr.md", Kind: "adr"},
+	{ID: BuiltinPrefix + "house-style", Title: "House style", Icon: "🖋️", Description: "A short style guide the technical writer follows: voice, structure, words and accuracy", file: "house-style.md"},
+}
+
+// HouseStyle is the built-in house style's Markdown (forge 35f-2), which
+// a technical project without a style guide page follows.
+func HouseStyle() string {
+	md, _ := templateFiles.ReadFile("templates/house-style.md")
+	return string(md)
 }
 
 // BuiltinTemplate is a built-in template by its id (builtin:<name>) with

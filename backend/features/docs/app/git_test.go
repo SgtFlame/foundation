@@ -98,3 +98,34 @@ func TestPublishHugo(t *testing.T) {
 		t.Fatalf("a stranger published: %v", out)
 	}
 }
+
+// Docs as code (35f-2): a page and its subpages committed as Markdown
+// files in folders under docs/, with a draft pull request.
+func TestPublishFolder(t *testing.T) {
+	s := newStack(t)
+	manual := s.create("", "User Manual")
+	install := s.create(manual, "Install")
+	s.write(install, "Run the installer.")
+	s.create(install, "On Linux")
+	s.create(manual, "Configure")
+	if s.page(manual) == nil {
+		t.Fatal("no page")
+	}
+	out := s.call("fn-docs-publishFolder", cognition.Values{"page": manual, "connection": "docs", "root": "docs"})
+	if e, _ := out["error"].(string); e != "" {
+		t.Fatalf("publish: %s", e)
+	}
+	if out["folder"] != "user-manual" || out["branch"] != "docs/user-manual" {
+		t.Fatalf("out = %v", out)
+	}
+	for path, want := range map[string]string{
+		"docs/user-manual/index.md":            "# User Manual",
+		"docs/user-manual/install/index.md":    "Run the installer.",
+		"docs/user-manual/install/on-linux.md": "# On Linux",
+		"docs/user-manual/configure.md":        "# Configure",
+	} {
+		if got := s.git.read(t, s.args(), "docs", "docs/user-manual", path); !strings.Contains(got, want) {
+			t.Errorf("%s: %q, want %q", path, got, want)
+		}
+	}
+}

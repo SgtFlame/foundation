@@ -560,6 +560,17 @@ Forge's starter library builds on them: *Stat tile* (`statTile`, a live aggregat
 - *Open link* (`ui.openLink`) also takes an `https://` link, which the browser opens in a new tab (`window.open` with `noopener`), so a page can send a person to an outside install page (Messaging's *Chat bots*). Any other scheme is refused.
 - *Download* (`ui.download`) takes an optional `url` (a `data:` or `https:` URL of the file, saved in place of the text, such as `data:application/zip;base64,…` for a Teams app package) and `fileName` as inputs. The browser saves a download without a URL from its text (a `Blob`); before, it read only the URL, so the text was never saved.
 
+## Changed in forge 26j-1: scrolling a windowed list to a record
+
+`mui.virtualList` and `mui.virtualGrid` take `scrollTo`, a record id (usually bound, such as `props.message`). The window (`ui/Window.go` › `locate`) finds its index by walking a `records.find` of ids from the top, 5000 at a time (`#locate`), moves itself so the record is in its middle, and sends `scrollIndex` and `scrollKey`; the browser scrolls there once per id, centres the row and focuses it, leaving a reverse list's bottom. A record the query does not hold is ignored. The window also keeps the rows on screen at its state's `shown` (`{first, last, firstRow, lastRow}`, each row its `_id` and sort fields), which the page's subject details may read (`{state._window_<key>.shown.lastRow.createdAt}`), so the chat knows what is on screen. Tested by `TestAVirtualListScrollsToARecord`.
+
+`scrollToIndex` does the same for an index (once per value; below 0 nothing), and a `mui.virtualList`'s `indexAs` names the row's index in the query's order in its row template, beside `as` (forge 26d-4: Messaging's *New messages* line above the oldest unread message). Tested by `TestAVirtualListScrollsToAnIndex`.
+
+**50 000 records** (forge 26d-4's acceptance): opening a page no longer waits for a windowed list's count (`heldQuery.lazy`), which reads every matching record (about 2.6 s for 50 000); the window opens with the rows and a provisional count, and the count follows. `TestAReverseListOpensFiftyThousandAtTheLatest` (run with `FOUNDATION_LARGE=1`) seeds 50 000 records behind an index as Messaging's are and opens at the latest in about 15 ms. A count kept by the index alone is not built.
+
+
+A reversed list measures its rows, so the first scroll to `scrollIndex` may land on estimated heights; the browser scrolls again as the list's height changes for 1.5 seconds after (forge 26d-4's walk opened at the oldest message about one time in three).
+
 ## Changed after forge 40h: times, people and funnels in the browser
 - **`mui.text` takes a `time`** (RFC 3339) shown before its `text` in the viewer's own zone and language, `timeFormat` `relative` (*3 hours ago*, *in 2 days*), `dateTime` (the default), `date` or `time`, with the exact time on hover. The formatting is `renderers/mui/timeText.ts`, tested by `yarn test`. The server cannot know the viewer's zone, so show a time this way rather than formatting it in an `=` expression.
 - **A `user` field** is picked among the tenant's members by name in `record.fieldEditor` and `record.form` (it was a text box of ids), and `record.fieldValue` names the person when the value is not expanded.

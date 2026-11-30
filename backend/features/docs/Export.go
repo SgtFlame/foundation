@@ -34,6 +34,9 @@ const (
 	// FormatHugo is a Hugo page bundle (forge 35f-1): a zip of the folder
 	// YYYYMMDD-slug with index.md, always a draft, and its pictures
 	FormatHugo = "hugo"
+	// FormatFolder is docs as code (forge 35f-2): the page and its readable
+	// subpages as Markdown files in folders, zipped, for a repository's docs/
+	FormatFolder = "folder"
 )
 
 // Exported is a page written as a file.
@@ -126,8 +129,19 @@ func (d Deps) ExportWith(args features.ServiceArgs, pageID, format string, subpa
 			return Exported{}, fmt.Errorf("the page cannot be written as a Hugo page bundle")
 		}
 		out = Exported{Name: b.Dir + ".zip", ContentType: "application/zip", Bytes: z, Warnings: b.Warnings, Bundle: &b}
+	case FormatFolder:
+		doc, err := prosemirror.Parse(raw)
+		if err != nil {
+			return Exported{}, fmt.Errorf("the page's document cannot be read")
+		}
+		b, warnings := d.folder(args, page, title, doc)
+		z, err := b.Zip()
+		if err != nil {
+			return Exported{}, fmt.Errorf("the page cannot be written as a folder")
+		}
+		out = Exported{Name: b.Dir + ".zip", ContentType: "application/zip", Bytes: z, Warnings: warnings, Bundle: &b}
 	default:
-		return Exported{}, fmt.Errorf("export as docx, markdown, epub or hugo, not %q", format)
+		return Exported{}, fmt.Errorf("export as docx, markdown, epub, hugo or folder, not %q", format)
 	}
 	if len(out.Bytes) > MaxExportBytes {
 		return Exported{}, fmt.Errorf("the export is more than %d MB", MaxExportBytes>>20)
@@ -135,15 +149,87 @@ func (d Deps) ExportWith(args features.ServiceArgs, pageID, format string, subpa
 	return out, nil
 }
 
+// folder is docs as code (forge 35f-2): the page as <slug>/index.md (or
+// <slug>.md with no readable subpages) and each subpage the same way in
+// its parent's folder, depth first in rank order, suggestions rejected;
+// pictures held in a page become files beside it, as a Hugo bundle's do.
+func (d Deps) folder(args features.ServiceArgs, page map[string]any, title string, doc prosemirror.Node) (hugo.Bundle, []string) {
+	kids, warnings := d.subpageTree(args, page)
+	out := hugo.Bundle{Dir: hugo.Slug(title)}
+	var place func(dir, title string, doc prosemirror.Node, children []treePage)
+	place = func(dir, title string, doc prosemirror.Node, children []treePage) {
+		md, files, w := hugo.Markdown(doc, dir)
+		warnings = append(warnings, w...)
+		if !strings.HasPrefix(strings.TrimSpace(md), "# ") {
+			md = "# " + title + "\n\n" + md
+		}
+		path := dir + ".md"
+		if len(children) > 0 || len(files) > 0 {
+			path = dir + "/index.md"
+		}
+		out.Files = append(out.Files, hugo.File{Path: path, Data: []byte(strings.TrimSpace(md) + "\n")})
+		out.Files = append(out.Files, files...)
+		used := map[string]int{}
+		for _, k := range children {
+			slug := hugo.Slug(k.Title)
+			used[slug]++
+			if used[slug] > 1 {
+				slug = fmt.Sprintf("%s-%d", slug, used[slug])
+			}
+			place(dir+"/"+slug, k.Title, k.Doc, k.Kids)
+		}
+	}
+	place(out.Dir, title, doc, kids)
+	return out, warnings
+}
+
+// treePage is a subpage with its own subpages.
+type treePage struct {
+	Title string
+	Doc   prosemirror.Node
+	Kids  []treePage
+}
+
+// subpageTree is the page's readable subpages out of the trash, as a tree
+// in rank order.
+func (d Deps) subpageTree(args features.ServiceArgs, page map[string]any) ([]treePage, []string) {
+	var warnings []string
+	chapters, depths, w := d.subpages(args, page)
+	warnings = append(warnings, w...)
+	// depth-first chapters with their depths become a tree
+	var build func(i, depth int) ([]treePage, int)
+	build = func(i, depth int) ([]treePage, int) {
+		var out []treePage
+		for i < len(chapters) && depths[i] == depth {
+			item := treePage{Title: chapters[i].Title, Doc: chapters[i].Doc}
+			i++
+			if i < len(chapters) && depths[i] > depth {
+				item.Kids, i = build(i, depth+1)
+			}
+			out = append(out, item)
+		}
+		return out, i
+	}
+	tree, _ := build(0, 1)
+	return tree, warnings
+}
+
 // subpageChapters are the page's subpages the caller may read, out of the
 // trash, depth first in rank order, each a chapter.
 func (d Deps) subpageChapters(args features.ServiceArgs, page map[string]any) ([]epub.Chapter, []string) {
+	chapters, _, warnings := d.subpages(args, page)
+	return chapters, warnings
+}
+
+// subpages are the page's readable subpages out of the trash, depth first
+// in rank order, with each one's depth (1 for a child of the page).
+func (d Deps) subpages(args features.ServiceArgs, page map[string]any) ([]epub.Chapter, []int, []string) {
 	id := fmt.Sprint(page["_id"])
 	value, _ := json.Marshal(id)
 	svc := features.ServiceArgs{Ctx: args.Context(), Principal: features.ServicePrincipalFor(args.Principal.TenantID, "docs")}
 	res, err := data.Find(svc, d.Records, data.Query{Entity: EntityPage, Filter: &data.Filter{Field: "ancestors", Op: "contains", Value: value}})
 	if err != nil {
-		return nil, []string{"the subpages could not be read"}
+		return nil, nil, []string{"the subpages could not be read"}
 	}
 	byParent := map[string][]map[string]any{}
 	for _, r := range res.Records {
@@ -163,9 +249,10 @@ func (d Deps) subpageChapters(args features.ServiceArgs, page map[string]any) ([
 		sort.SliceStable(kids, func(i, j int) bool { return fmt.Sprint(kids[i]["rank"]) < fmt.Sprint(kids[j]["rank"]) })
 	}
 	var chapters []epub.Chapter
+	var depths []int
 	var warnings []string
-	var walk func(parent string)
-	walk = func(parent string) {
+	var walk func(parent string, depth int)
+	walk = func(parent string, depth int) {
 		for _, p := range byParent[parent] {
 			pid := fmt.Sprint(p["_id"])
 			volume := fmt.Sprint(p["volume"])
@@ -191,11 +278,12 @@ func (d Deps) subpageChapters(args features.ServiceArgs, page map[string]any) ([
 				t = "Untitled"
 			}
 			chapters = append(chapters, epub.Chapter{Title: t, Doc: doc})
-			walk(pid)
+			depths = append(depths, depth)
+			walk(pid, depth+1)
 		}
 	}
-	walk(id)
-	return chapters, warnings
+	walk(id, 1)
+	return chapters, depths, warnings
 }
 
 // wordComments are the page's open comment threads as Word comments, each

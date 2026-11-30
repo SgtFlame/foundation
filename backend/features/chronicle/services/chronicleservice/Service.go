@@ -191,6 +191,10 @@ type EntryInput struct {
 type CreateArgs struct {
 	features.ServiceArgs
 	EntryInput
+	// Proposed makes it a proposed entry, not used until the person
+	// accepts it (forge 35f-3: chronicle.proposeEntry, a writer mode's
+	// story bible proposal); Go only
+	Proposed bool
 }
 
 // UpdateArgs replaces what the user edits of an entry. Accept makes a

@@ -36,6 +36,10 @@ type Project struct {
 	Examples    []string    `json:"examples,omitempty"`
 	Glossary    []text.Term `json:"glossary,omitempty"`
 	Reference   string      `json:"reference,omitempty"`
+	StyleGuide  string      `json:"styleGuide,omitempty"`
+	// Checks are the continuity checks it runs (forge 35f-3), by graph id;
+	// every built-in when empty
+	Checks []string `json:"checks,omitempty"`
 }
 
 // ReferencePage is one page of a project's reference subpage, as its
@@ -201,4 +205,20 @@ func (p Project) Profile() string {
 		}
 	}
 	return b.String()
+}
+
+// StyleGuide is the house style a technical project follows (forge
+// 35f-2): its styleGuide page's text when the caller may read it, else the
+// built-in house style; nothing for a project of another kind without a
+// style guide page.
+func (d Deps) StyleGuide(args features.ServiceArgs, p Project) (string, string) {
+	if p.StyleGuide != "" {
+		if pages := d.referencePages(args, p.StyleGuide); len(pages) > 0 {
+			return pages[0].Title, pages[0].Markdown
+		}
+	}
+	if p.Kind == "technical" {
+		return "House style", HouseStyle()
+	}
+	return "", ""
 }

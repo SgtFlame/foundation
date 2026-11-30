@@ -1,0 +1,267 @@
+{
+  "id": "docsCheckTemplate",
+  "name": "Continuity check",
+  "description": "A continuity check of the Fantasy and Science fiction writers (forge 35f-3), a docs.check graph: given one chapter, the story bible entries it touches and the writing project, it asks the model for the places the chapter contradicts the bible or itself on one kind of fact, each with a quote copied exactly from the chapter. Check continuity runs a project's chosen checks and turns their findings into comments. Copy it, change the instructions, and choose the copy in the project's checks to make a check of your own.",
+  "kind": "docs.check",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "chapter",
+            "type": "string",
+            "description": "The chapter's text, as Markdown"
+          },
+          {
+            "id": "bible",
+            "type": "string",
+            "description": "The story bible entries the chapter touches, one per paragraph with its type, title, facts and summary"
+          },
+          {
+            "id": "project",
+            "type": "json",
+            "optional": true,
+            "description": "The writing project (kind, tense, point of view, style note), when the page is in one"
+          }
+        ]
+      }
+    },
+    {
+      "id": "instructions",
+      "type": "text.template",
+      "title": "What this check looks for",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "template": "Look for contradictions of one kind."
+      }
+    },
+    {
+      "id": "system",
+      "type": "text.template",
+      "title": "The system prompt",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "template": "You check one chapter of a novel against its story bible, for one kind of continuity error only.\n\n{{.instructions}}\n\nReport only real contradictions: between the chapter and a bible entry, or between two places in the chapter. Never report style, taste or things the bible does not settle. Copy each quote exactly from the chapter, a short phrase of at most fifteen words. Name the bible entry by its title in entry when the finding is about one. Say what is wrong and what the bible says in message, in one or two sentences. severity is error for a plain contradiction, warning for a likely one. Give no findings when there are none."
+      }
+    },
+    {
+      "id": "prompt",
+      "type": "text.template",
+      "title": "The bible, the project and the chapter",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "template": "# The story bible\n{{if .bible}}{{clip 16000 .bible}}{{else}}(No entries yet.){{end}}\n\n{{if .project}}# The project\n{{clip 1500 (json .project)}}\n\n{{end}}# The chapter\n{{clip 40000 .chapter}}"
+      }
+    },
+    {
+      "id": "ask",
+      "type": "llm.complete",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "feature": "docs-continuity",
+        "temperature": 0,
+        "maxOutputTokens": 2048,
+        "jsonSchema": "{\"type\":\"object\",\"properties\":{\"findings\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"quote\":{\"type\":\"string\"},\"entry\":{\"type\":\"string\"},\"message\":{\"type\":\"string\"},\"severity\":{\"type\":\"string\",\"enum\":[\"error\",\"warning\"]}},\"required\":[\"quote\",\"message\"]}}},\"required\":[\"findings\"]}"
+      }
+    },
+    {
+      "id": "findings",
+      "type": "data.expression",
+      "title": "The findings with a quote and a message",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "filter(value?.findings ?? [], type(#) == \"map\" \u0026\u0026 trim(string(#?.quote ?? \"\")) != \"\" \u0026\u0026 trim(string(#?.message ?? \"\")) != \"\")",
+        "type": "json"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "expr": "[]",
+        "type": "json"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "findings",
+            "type": "json",
+            "description": "[{quote, entry, message, severity}], quotes copied from the chapter"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "findings",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "instructions",
+        "pin": "text"
+      },
+      "to": {
+        "node": "system",
+        "pin": "instructions"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "bible"
+      },
+      "to": {
+        "node": "prompt",
+        "pin": "bible"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "project"
+      },
+      "to": {
+        "node": "prompt",
+        "pin": "project"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "chapter"
+      },
+      "to": {
+        "node": "prompt",
+        "pin": "chapter"
+      }
+    },
+    {
+      "from": {
+        "node": "system",
+        "pin": "text"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "system"
+      }
+    },
+    {
+      "from": {
+        "node": "prompt",
+        "pin": "text"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "prompt"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "value"
+      },
+      "to": {
+        "node": "findings",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "findings",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "findings"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "findings"
+      }
+    }
+  ]
+}

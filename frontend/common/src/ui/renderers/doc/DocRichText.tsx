@@ -22,7 +22,7 @@ import { useUiHost } from '../../UiHostContext.ts'
 import type { RendererProps } from '../../points.ts'
 import type { Person } from '../../../editors/richtext/CommentsPanel.tsx'
 import type { ChipChoice } from '../../../editors/richtext/chips.ts'
-import { aiMessage, writerMode, type AiRequest } from '../../../editors/richtext/aiActions.ts'
+import { aiMessage, modeOf, type AiRequest } from '../../../editors/richtext/aiActions.ts'
 import { askChat } from '../../../editors/chat/requests.ts'
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
@@ -80,7 +80,7 @@ export default function DocRichText(p: RendererProps) {
       onSelection={(s) => handles.current('selection') && emit.current('selection', { ...s })}
       items={Array.isArray(p.props.items) ? (p.props.items as SlashItem[]) : undefined}
       onCommand={(c) => emit.current('command', { ...c })}
-      onAsk={str(p.props.page) && host.registry ? (r) => askChat(host.registry!, { text: aiMessage(r, str(p.props.page)), mode: writerMode }) : undefined}
+      onAsk={str(p.props.page) && host.registry ? (r) => askChat(host.registry!, { text: aiMessage(r, str(p.props.page)), mode: modeOf(r.action) }) : undefined}
       onLink={async (href, text) => {
         if (href.startsWith('workbench:') && host.registry) return openWorkbenchLink(host.registry, href)
         if (!handles.current('linkClicked')) return false

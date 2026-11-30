@@ -21,7 +21,9 @@ func TestRenewDue(t *gotesting.T) {
 	if renewDue(&HookState{Registered: true}, now) {
 		t.Fatal("a registration that never expires is never renewed")
 	}
-	if !done(hour, &HookState{URL: hour.URL, Events: hour.Events}) || done(hour, &HookState{URL: "x"}) {
+	// done reads the real time: a registration renewing an hour from now
+	later := &HookState{Registered: true, Expires: time.Now().Add(2 * time.Hour), Renew: time.Now().Add(time.Hour)}
+	if !done(later, &HookState{URL: later.URL, Events: later.Events}) || done(later, &HookState{URL: "x"}) {
 		t.Fatal("done")
 	}
 }

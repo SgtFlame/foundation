@@ -150,6 +150,23 @@
       "name": "Reference",
       "type": "text",
       "description": "A subpage whose pages every round reads first"
+    },
+    {
+      "id": "styleGuide",
+      "name": "Style guide",
+      "type": "text",
+      "description": "The id of a page holding the house style the technical writer follows (forge 35f-2); the built-in house style when empty"
+    },
+    {
+      "id": "checks",
+      "name": "Continuity checks",
+      "type": "list",
+      "description": "The continuity check graphs (kind docs.check) the fiction writers run on a chapter (forge 35f-3), by id; every built-in when empty",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      }
     }
   ],
   "indexes": [

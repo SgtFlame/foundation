@@ -39,6 +39,10 @@ type Deps struct {
 	// PublicBase is serve's --public-url, the hooks' base URL when the
 	// connectors.hooks section names none (forge 26b-2).
 	PublicBase string
+	// Correlate finds the record of entity whose field holds a callback's
+	// correlation key, as args' principal, for On connector event's
+	// correlate (forge 26b-2); without it such triggers never start.
+	Correlate func(args features.ServiceArgs, entity, field string, key any) (map[string]any, bool, error)
 }
 
 // Events.

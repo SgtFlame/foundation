@@ -1234,6 +1234,10 @@ A Nexus administrator links a guest's outside chat account with `nexus.identity.
 
 Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35b-4*, [MarkdownEditor.md](MarkdownEditor.md) › *Changed in forge 35b-4*). `docsVersion` records with snapshots in the file bucket, kept by the `onSaved` trigger at most every `versionMinutes` and thinned by age; who edited a save (`FileEvent.By`, the page's `editors`); *Version diff* and *Restore version* through `collabservice.RestoreDoc`; the `chip` node with the `@` menu and `doc.richText`'s `chips`, and `docs.pages`. Later parts: a new kind of chip is a `kind` in `chips.ts`, `chipNode.tsx` and `prosemirror/Chips.go` together; a change that puts a whole document back into an open room goes through `RestoreDoc`, never the file.
 
+## Forge 26d-4 (rest): what the message list draws (2026-11-29)
+
+The Nexus keeps each message's `startsDay`, `continues`, `replies`, `lastReplyAt` and `reactions` by triggers, so a virtual list row draws dividers, grouping, thread summaries and reaction chips from itself, and adds pins (`nexus.message.pin`, `nexusPin`) (`Nexus.md` › *Changed in forge 26d-4*). Later parts: a new message field a list needs is kept by a trigger as the app, never computed from other rows at render.
+
 ## Forge 30h: label sync (2026-11-29)
 
 A board's labels become the project's `taskLabel`s (each keeping the tracker's id in `outsideId`), and a card's labels and its task's follow each other through the import, pull and push graphs, with labels part of the conflict check and the `synced` snapshot (`Tasks.md` › *Built in forge 30h*). Later parts: a tracker type must give label ids that stay the same, and a new synced field goes in the three sync graphs together, as labels did.
@@ -1241,6 +1245,10 @@ A board's labels become the project's `taskLabel`s (each keeping the tracker's i
 ### Forge 35d-1: Word in and out, Markdown and EPUB out
 
 Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35d-1*, [MarkdownEditor.md](MarkdownEditor.md) › *Changed in forge 35d-1*). `features/text/docx` (reader in a child process, writer in process, a corpus from pandoc, python-docx and LibreOffice), `parseservice.ParseDocx`, `prosemirror.HTML`, `features/text/epub` with its `Check`, *Read Word document*, *Export page*, the `importFile` tool and *Print or save as PDF* in every editor mode. Later parts: a new parser of strangers' files is a `parseservice` operation with its own child (as `docx.ChildReader`), its env switch checked first in both `cli/main.go`; an export reads pages through `docs.Deps.Export`, so access and rejected suggestions hold.
+
+## Forge 26e, finished: notification settings, subjects and retention (2026-11-29)
+
+`notifications` gains its section (`keepDays`, `muted`, read through `notifications.SetSettings` set in `serve.go`), skips recipients who muted a kind or may not read the notification's `Subject`, purges read notifications past `keepDays` when their recipient is notified again, and makes `Ensure` retry a racing first use. Later parts: pass a subject to *Notify* whenever a notification is about a record; mark a new notifying source's kind so people can mute it.
 
 ## Forge 30h: member mapping by hand (2026-11-29)
 
@@ -1250,6 +1258,12 @@ The import lists a board's members as `tasksOutsider` records for a project admi
 
 Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35c-3*). The docs app's `docsDatabase` and `docsView` types, their commands and the `docs.databases` query, rows as records of a user-defined type each with a row page, and the `server.action` graphs that make a database and change its properties with 35c-1's definition nodes. Later parts: a database's type is changed only through `docs-addProperty`/`docs-updateProperty`/`docs-removeProperty`, and its rows made only by `docs-addRow`, so a row always has its page; a Call graph node's inputs are a copy of the called graph's signature, so a new input on a shared function graph (as `fn-docs-createPage`'s `database` and `document`) means regenerating its callers or the seeder republishes them.
 
+## Forge 26f-2, finished: reactions and files across a bridge (2026-11-29)
+
+Nexus bridges reactions both ways (`nexus-bridgeReact`, `nexus-bridgeReactIn`, the channel's `bridgeAccount` keeping the bridge's own echo out) and files out (`file.upload` with Records' new *File content* node) and in (by name, `outsideFiles`). *Message*'s `files` became a list of `file` fields, so files are checked as the sender's and served to the message's readers. Later parts: read a record's file for a connector with *File content*, not a new node; a chat adapter's `file.upload` keeps taking base64 `data`.
+
+Also: mentions of people whose outside accounts are linked cross both ways (`@<member id>` outside, `@<name>` and a notifying mention here; `onMessage` now counts the app's own messages), and an outside delete taken before its post keeps the message deleted.
+
 ## Forge 30f: accepting a proposal into another project (2026-11-30)
 
 `tasks.task.accept` takes an optional `project` and moves the task to that project's first to-do status, last (`Tasks.md` › *Changed in forge 30f (accept into another project)*). Later parts: use it from the proposal cards that let a person choose where it goes.
@@ -1257,3 +1271,49 @@ Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35c-3*). The docs app's
 ### Forge 35f-1: the writer modes' common pieces
 
 Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-1*). Writing projects (`docsProject`) with their style profile, glossary and reference pages, the `docsProject` context provider, `docs.comment` and `docs.check`, the style checks in `features/text` and their nodes, `writerModeTemplate`, `chat.mode.copy`, Hugo page bundles (`features/text/hugo`, *Export page* `hugo`, the `publishHugo` tool committing a draft and opening a draft pull request) and the editor's writing actions. Later parts: a genre writer mode (35f-2 to 35f-5) is a copy of `writerModeTemplate` with its own instructions and checks; the docs app now uses the git nodes, so a test stack that seeds it contributes `gitnodes`; a headless round reads the workbench through `CallHost.Workbench`.
+
+## Forge 26j-2, more: `tools.list` and approved proposals bridged (2026-11-29)
+
+`toolsnodes` registers the live query `tools.list` (the tools an agent may be given), and Nexus's `onApproval` sends an approved proposed reply through the channel's bridge. Later parts: pick tools from `tools.list`, not a hand-typed list.
+
+### Forge 35f-2: the technical writer
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-2*). `GenreModes` and the 📘 `docsTechWriter` mode, page kinds (`docsPage.docKind`, the technical templates), the technical style and page kind checks with their nodes, the house style (`docsProject.styleGuide`, `docs.HouseStyle`), docs as code (*Export page* `folder`, `publishFolder`), Mermaid diagrams in the editor and the technical actions. Later parts: a genre mode (35f-3 to 35f-5) is one `GenreModes` entry and its `modes/<kind>.md`; a check a genre needs goes in `features/text` with its node, and `docs.check` runs it for that project kind.
+
+## Forge 26j-1, more: windowed lists scroll to a record (2026-11-29)
+
+`mui.virtualList`/`mui.virtualGrid` take `scrollTo` (a record id): the window walks to it and the browser scrolls there once per id; the window's state keeps the rows on screen at `shown` for subject details. Later parts: open a list at a record with `scrollTo`, not by paging.
+`scrollToIndex` and `indexAs` (forge 26d-4) do the same by index and give a row its index.
+Opening a page no longer waits for a windowed list's count (forge 26d-4's 50 000 message check, `FOUNDATION_LARGE=1`).
+
+### Forge 35f-3: the fantasy writer
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-3*). Continuity checks as `docs.check` graphs (the template and six built-ins, `docsProject.checks`), *Check continuity* (`docs.checkContinuity`, the `checkContinuity` tool) commenting on findings, `chronicle.proposeEntry` for story bible proposals, *Similar names*, the 🐉 `docsFantasyWriter` mode with its actions and `/continuity`. Later parts: the sci-fi writer (35f-4) reuses the checks (its own copies for technologies and physical rules) and `chronicle.proposeEntry`; a chat command that sends a message uses `ChatCommandContext.send`.
+
+## Forge 26a/26b leftovers: a deleted connection is cleaned up at its service (2026-11-29)
+
+The connections follower unregisters a deleted connection's hook and revokes its OAuth tokens (`connections.TokenRevoker`, `oauth.Tokens.Revoke`) before purging its secrets, with `cx.resolve` answering from the connection's last state meanwhile. Later parts: a new kind of state a connection leaves at a service is removed in `cleanUp`.
+
+## Forge 26d-1, more: superseded app projector generations dropped (2026-11-29)
+
+`project.Projections` gains `DropProjector`, `NoteResolved` and `DropResolved`; the `apps.projectors` follower drops an app's generations its install no longer runs. Later parts: a resolver that makes per-version projectors notes them under a family and drops by it.
+
+## Forge 26b-2, more: correlated callbacks (2026-11-29)
+
+*On connector event*'s `correlate {entity, field}` starts a trigger only on a callback whose correlation key a record holds, given as `record` (`connections.Deps.Correlate` = `recordsdata.FindBy` in `serve.go`; forge's `serve.go` too). Later parts: listen for an operation's callback with `correlate`, not by filtering in the graph.
+
+## Forge 26f-2, more: outside avatars (2026-11-29)
+
+The messaging contract's author gains `avatar` (Slack, Discord, the test server); a bridged message keeps it as `authorAvatar`.
+
+## Forge 26d-4, more: a projector's first read settles (2026-11-29)
+
+*Read projection* waits once per projector generation for its first fold (`Projections.SettleOnce`), so a query never answers from a projector part way through its stream; `applyPatch` never doubles a child on insert; the `circle` icon. Code that reads a projection once and acts on it should read through *Read projection* or call `SettleOnce` first (`Live.md` › *Changed in forge 26d-4*).
+
+## Forge 26j-4, later: links of people who left are removed (2026-11-29)
+
+Nexus's hourly `onPruneIdentities` trigger deletes outside chat links whose person is no longer in the tenant. Nexus's test stack can tick a schedule trigger (`stack.tick`, through `installs.Running` and `jobs.Runner.Enqueue`), a pattern for testing other `live.onSchedule` triggers.
+
+## Forge 26j-2, later: agents with Volumes run; reversed lists land where scrolled (2026-11-29)
+
+`nexus-agentRun` takes an agent's `volumes` as ids or `{id}` objects (ids as text failed every run). A reversed `mui.virtualList` scrolls to `scrollIndex` again while its measured height settles.

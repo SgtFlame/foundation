@@ -33,7 +33,7 @@ Both delegate to the records queries with their params fixed to the caller, so t
 - *Mark all read* touches only the caller's;
 - an anonymous principal cannot notify.
 
-**Not built yet.** The sources that turn Requirements mentions and Mail's review queue into notifications (Forge graphs, with 26e-2). Retention (purging read notifications after the `notifications` section's `keepDays`). The check that an app notifies only people who may read the subject.
+**Not built yet.** The sources that turn Requirements mentions and Mail's review queue into notifications (Forge graphs, with 26e-2). Retention (purging read notifications after the `notifications` section's `keepDays`). The check that an app notifies only people who may read the subject. (All three built since: see *Changed in forge 26e* below.)
 
 ## Built in forge 26e-2
 
@@ -43,3 +43,12 @@ The notification centre, in `frontend/common/src/notifications/`:
 - The logic (`notificationText.ts`: what is new, how long ago, reading the count) is tested by `yarn test`.
 
 Not built yet: a per-person setting for which kinds notify, the Requirements and Mail sources, and Forge's *Notification list* and *Inbox view* prefabs.
+
+## Changed in forge 26e: settings, subjects and retention
+
+- **The `notifications` section** (`notifications.ContributeSettings`, Settings › Applications › Notifications): `keepDays` (30) is how long a read notification is kept, and `muted` lists the kinds a person is not notified of, as a kind (`mention`) or an app's kind (`nexus:mention`). `serve.go` sets how it is read with `notifications.SetSettings` (`config.Read` as the principal); without it the defaults hold.
+- **Muted kinds**: `Notify` reads each recipient's section as that person and skips them when the notification's kind is muted.
+- **Subjects**: `Notification.Subject {entity, id}` (the *Notify* node's `subject` input) names the record a notification is about. A recipient who may not read it (`record.read` on its type, then its read rule, as that person, guests marked with `authz.MarkGuest`) is not notified. Give a subject whenever there is one, so an app never tells someone of what they may not see.
+- **Retention**: when a recipient is notified, their read notifications older than `keepDays` are deleted, up to 50 at a time and at most once an hour per process (`notifications.Purge`, as the service principal; deleting twice changes nothing, so every process may purge). There is no timer: someone notified again is purged then.
+- **`Ensure`** retries: a first use racing another (seen as *the draft changed since rev 1*) reads the draft again and publishes the rev it finds, one at a time per process.
+- `TestMutedSubjectsAndRetention` covers them. Forge sources call *Notify* with subjects: Requirements' mentions of people (`requirements-onPersonMention`) and Mail's drafts waiting for review (`mail-onDraftToReview`).

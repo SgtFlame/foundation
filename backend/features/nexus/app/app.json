@@ -14,7 +14,8 @@
     "nexusIdentity",
     "nexusLinkCode",
     "nexusLinkClaim",
-    "nexusBotRun"
+    "nexusBotRun",
+    "nexusPin"
   ],
   "commands": [
     {
@@ -128,6 +129,13 @@
       "action": "entity:nexusIdentity.create",
       "title": "Link a guest's chat account",
       "description": "Links an outside chat account to a person on an administrator's word (forge 26j-4b), for a guest who never signs in to claim a link: the target is <connection>-<outside id>, the args the connection, outside id, person and nickname. Makes the person's personal agent too when they have none; grant it roles to let the bot act for them."
+    },
+    {
+      "type": "message.pin",
+      "graph": "cmd-nexus-message-pin",
+      "action": "entity:nexusMessage.read",
+      "title": "Pin a message",
+      "description": "Pins the target message to its channel (args.pinned true, the default) or unpins it (false), for the channel's Pinned tab (forge 26d-4): anyone who can read the message may."
     }
   ],
   "queries": [
@@ -176,7 +184,8 @@
         "entity:nexusIdentity.*",
         "entity:nexusLinkCode.*",
         "entity:nexusLinkClaim.*",
-        "entity:nexusBotRun.*"
+        "entity:nexusBotRun.*",
+        "entity:nexusPin.*"
       ]
     },
     {
@@ -212,7 +221,10 @@
         "entity:nexusIdentity.delete",
         "entity:nexusLinkClaim.read",
         "entity:nexusLinkClaim.create",
-        "entity:nexusBotRun.read"
+        "entity:nexusBotRun.read",
+        "entity:nexusPin.read",
+        "entity:nexusPin.create",
+        "entity:nexusPin.delete"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -223,7 +235,8 @@
         "nexusApproval": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusIdentity": "string(record.user ?? '') == principal.user",
         "nexusLinkClaim": "string(record.user ?? '') == principal.user",
-        "nexusBotRun": "string(record.user ?? '') == principal.user"
+        "nexusBotRun": "string(record.user ?? '') == principal.user",
+        "nexusPin": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -236,7 +249,8 @@
         "entity:nexusMessage.read",
         "entity:nexusReaction.read",
         "entity:nexusVote.read",
-        "entity:nexusApproval.read"
+        "entity:nexusApproval.read",
+        "entity:nexusPin.read"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
@@ -244,7 +258,8 @@
         "nexusMessage": "principal.hasRole('member', record.channel)",
         "nexusReaction": "principal.hasRole('member', record.channel)",
         "nexusVote": "principal.hasRole('member', record.channel)",
-        "nexusApproval": "principal.hasRole('member', record.channel)"
+        "nexusApproval": "principal.hasRole('member', record.channel)",
+        "nexusPin": "principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -305,6 +320,18 @@
       "graph": "nexus-onBridgedDeleted"
     },
     {
+      "id": "onBridgeReact",
+      "title": "A reaction to send through a bridge",
+      "description": "Sends the reactions people here make on a bridged message out to its outside channel (forge 26f-2), as the connection's account, by emoji name: enqueues nexus-bridgeReact on the message's bridge key, so it follows the message's own post.",
+      "graph": "nexus-onBridgeReact"
+    },
+    {
+      "id": "onBridgedReaction",
+      "title": "A bridged reaction changed",
+      "description": "Takes a reaction added or taken back on an outside chat service a channel is bridged to (forge 26f-2): enqueues nexus-bridgeReactIn, which keeps the outside member under the emoji and counts it in the message's reactions, leaving out the bridge's own echo.",
+      "graph": "nexus-onBridgedReaction"
+    },
+    {
       "id": "onMention",
       "title": "An agent was mentioned",
       "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent, which runs the agent as itself, confined to the channel, and posts its answer in the thread. Messages agents write run no agent.",
@@ -341,6 +368,12 @@
       "graph": "nexus-onLinkClaim"
     },
     {
+      "id": "onPruneIdentities",
+      "title": "Links of people who left are removed",
+      "description": "Every hour, as the app, deletes the outside chat accounts linked to a person who is no longer a member or guest of the tenant (forge 26j-4), so one who comes back links again.",
+      "graph": "nexus-onPruneIdentities"
+    },
+    {
       "id": "onBotMentioned",
       "title": "Someone asked the bot for something",
       "description": "Takes a message on an outside chat service that mentions the bot, from a person, other than link me (forge 26j-3b): enqueues nexus-botMention once per message, which answers in the bound channel's thread as the person's personal agent, or plans and waits for them to confirm.",
@@ -351,6 +384,18 @@
       "title": "Someone pressed a bot button",
       "description": "Takes a press of a bot plan's Confirm or Cancel button on an outside chat service (forge 26j-3b): enqueues nexus-botConfirm once per press, which runs the plan as the asker's personal agent only when they pressed Confirm on the newest plan within a day.",
       "graph": "nexus-onBotAction"
+    },
+    {
+      "id": "onMessageShape",
+      "graph": "nexus-onMessageShape",
+      "title": "A message's place in its conversation",
+      "description": "Marks a new message's day divider and grouping, and counts its parent's replies (forge 26d-4)"
+    },
+    {
+      "id": "onReactionCount",
+      "graph": "nexus-onReactionCount",
+      "title": "Count a message's reactions",
+      "description": "Keeps a message's reaction counts when someone's reactions to it change (forge 26d-4)"
     }
   ],
   "tools": [

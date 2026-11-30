@@ -51,8 +51,36 @@ type OnConfig struct {
 	Contract   string `json:"contract"`
 	Event      string `json:"event"`
 	Connection string `json:"connection,omitempty"` // only this connection's events
+	// Correlate (forge 26b-2) starts the trigger only on a callback event
+	// whose correlation key a record holds: the record of Entity whose
+	// Field equals it, given as the record output.
+	Correlate *OnCorrelate `json:"correlate,omitempty"`
 	// Filled by Normalize:
 	Outputs []cognition.Pin `json:"outputs,omitempty"`
+	// CorrelateKey is the payload's dotted field holding the correlation
+	// key, from the operation whose callback the event is.
+	CorrelateKey string `json:"correlateKey,omitempty"`
+}
+
+// OnCorrelate names the records an event's correlation key is matched
+// against.
+type OnCorrelate struct {
+	Entity string `json:"entity"`
+	Field  string `json:"field"`
+}
+
+// CorrelationKey is the value at a dotted path of a payload; nil when any
+// step is missing.
+func CorrelationKey(payload map[string]any, path string) any {
+	var v any = payload
+	for _, step := range strings.Split(path, ".") {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return nil
+		}
+		v = m[step]
+	}
+	return v
 }
 
 // Field is one top-level field of an object schema, in the schema's order.
@@ -275,7 +303,8 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Config: json.RawMessage(`{"type":"object","properties":{
 			"contract":{"type":"string","title":"Contract","description":"The contract, id@version"},
 			"event":{"type":"string","title":"Event","description":"The event's id"},
-			"connection":{"type":"string","title":"Connection","description":"Only this connection's events; every connection's when empty"}},"required":["contract","event"]}`),
+			"connection":{"type":"string","title":"Connection","description":"Only this connection's events; every connection's when empty"},
+			"correlate":{"type":"object","title":"Correlate","description":"For an operation's callback event: start only when a record of entity holds the event's correlation key in field (the invoice whose checkoutSession the payment names), given as the record output","properties":{"entity":{"type":"string","description":"The entity type"},"field":{"type":"string","description":"The field holding the key"}},"required":["entity","field"]}},"required":["contract","event"]}`),
 		PinsFor: func(config json.RawMessage) (cognition.Pins, error) {
 			var c OnConfig
 			if len(config) > 0 {
@@ -290,6 +319,9 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				p.Exec, p.Optional = false, false
 				out = append(out, p)
 			}
+			if c.Correlate != nil {
+				out = append(out, cognition.DataPin("record", "Record", "json", "The record whose field holds the event's correlation key"))
+			}
 			return cognition.Pins{Out: out}, nil
 		},
 		Normalize: func(n cognition.Normalizing) (json.RawMessage, error) {
@@ -299,7 +331,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 					return nil, err
 				}
 			}
-			c.Outputs = nil
+			c.Outputs, c.CorrelateKey = nil, ""
 			if c.Contract == "" || c.Event == "" {
 				return json.Marshal(c)
 			}
@@ -322,6 +354,21 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			fields, err := Fields(e.Payload)
 			if err != nil {
 				return nil, fmt.Errorf("the payload of %s cannot be read: %v", e.ID, err)
+			}
+			if c.Correlate != nil {
+				if c.Correlate.Entity == "" || c.Correlate.Field == "" {
+					return nil, fmt.Errorf("correlate needs an entity and a field")
+				}
+				for _, op := range info.Contract.Operations {
+					for _, cb := range op.Callbacks {
+						if cb.Event == c.Event && c.CorrelateKey == "" {
+							c.CorrelateKey = cb.Correlate.Event
+						}
+					}
+				}
+				if c.CorrelateKey == "" {
+					return nil, fmt.Errorf("event %s is no operation's callback in %s, so it has no correlation key", c.Event, info.Ref)
+				}
 			}
 			for _, f := range fields {
 				if f.Name == "connection" || f.Name == "event" {

@@ -27,6 +27,7 @@ import { Chip } from './chipNode.tsx'
 import { Indent, PageBreak, PageNumber, SectionBreak, TableOfContents } from './pageNodes.ts'
 import { blockNodes } from './blockNodes.ts'
 import { Deletion, Insertion } from './suggestMarks.ts'
+import { Mermaid } from './mermaid.ts'
 
 // Every extension but collaboration's, which needs the room
 export function baseExtensions(): AnyExtension[] {
@@ -64,6 +65,8 @@ export function baseExtensions(): AnyExtension[] {
     // Suggesting mode's marks (forge 35b-3)
     Insertion,
     Deletion,
+    // Mermaid diagrams under mermaid code blocks (forge 35f-2): a decoration, no schema
+    Mermaid,
   ]
 }
 

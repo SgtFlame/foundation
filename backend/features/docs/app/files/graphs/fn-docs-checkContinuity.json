@@ -1,0 +1,198 @@
+{
+  "id": "fn-docs-checkContinuity",
+  "name": "Check continuity",
+  "description": "Checks a chapter against its story bible (forge 35f-3): runs the writing project's continuity checks (Physical traits, Who knows what, Timeline, Magic rules, Dead and absent characters, Names and spellings, or the project's own) over the page, as the caller reads it, and adds a comment on each finding's quote. Returns how many comments it added and the findings.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "type": "string",
+            "description": "The chapter's page id"
+          },
+          {
+            "id": "checks",
+            "type": "json",
+            "optional": true,
+            "description": "The continuity check graphs to run, by id, in place of the project's"
+          }
+        ]
+      }
+    },
+    {
+      "id": "check",
+      "type": "docs.checkContinuity",
+      "position": {
+        "x": 340,
+        "y": 0
+      }
+    },
+    {
+      "id": "always",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "true",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "comments",
+            "type": "number",
+            "description": "How many comments it added"
+          },
+          {
+            "id": "findings",
+            "type": "json",
+            "description": "[{check, quote, entry, message, severity, found, comment}]"
+          },
+          {
+            "id": "skipped",
+            "type": "json",
+            "description": "The checks that failed, by id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "check",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "page"
+      },
+      "to": {
+        "node": "check",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "checks"
+      },
+      "to": {
+        "node": "check",
+        "pin": "checks"
+      }
+    },
+    {
+      "from": {
+        "node": "always",
+        "pin": "value"
+      },
+      "to": {
+        "node": "check",
+        "pin": "comment"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "comments"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "comments"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "findings"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "findings"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "skipped"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "skipped"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "error"
+      }
+    }
+  ]
+}

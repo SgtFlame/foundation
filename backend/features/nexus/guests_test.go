@@ -84,4 +84,19 @@ func TestVouchedGuests(t *testing.T) {
 	if got := s.waitBot(conn, g3, 1, "the link hint"); !strings.Contains(got[0].Text, "Link your Axiom account") {
 		t.Fatalf("after leaving: %q", got[0].Text)
 	}
+	// The hourly prune deletes his link; Ana's, whose person is still here,
+	// stays
+	s.ok(ana, "identity.vouch", conn+"-u-ana", map[string]any{"connection": conn, "outsideId": "u-ana", "user": fmt.Sprint(ana), "nickname": "Ana"})
+	if len(s.find(ana, nexus.EntityIdentity, map[string]any{"outsideId": "u-gus"})) != 1 {
+		t.Fatal("Gus's link is not there to prune")
+	}
+	s.tick("onPruneIdentities")
+	for end := time.Now().Add(10 * time.Second); len(s.find(ana, nexus.EntityIdentity, map[string]any{"outsideId": "u-gus"})) > 0; time.Sleep(100 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("Gus's link was not pruned")
+		}
+	}
+	if len(s.find(ana, nexus.EntityIdentity, map[string]any{"outsideId": "u-ana"})) != 1 {
+		t.Fatal("a present person's link was pruned")
+	}
 }

@@ -1,10 +1,12 @@
 package livenodes
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
@@ -235,6 +237,10 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			get := d.Store.Get
 			if dry := bus.DryOf(x.Context()); dry != nil {
 				get = dry.Get // a sandboxed run's own events over the projection (forge 06f)
+			} else if st, ok := d.Store.(settlesOnce); ok {
+				// A projector's first read in this process waits for it to
+				// fold its stream (forge 26d-4)
+				st.SettleOnce(x.Context(), x.Principal.TenantID, c.Projector, 5*time.Second)
 			}
 			v, ok, err := get(x.Context(), x.Principal.TenantID, c.Projector, key)
 			if err != nil {
@@ -384,4 +390,10 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Pins: cognition.Pins{Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""), cognition.DataPin("event", "Event", "json", "What started it")}},
 	})
 	contributeTriggers(reg)
+}
+
+// settlesOnce is a projection store that can wait for a projector's first
+// fold (project.Projections).
+type settlesOnce interface {
+	SettleOnce(ctx context.Context, tenant uint64, projector string, wait time.Duration)
 }

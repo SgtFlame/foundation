@@ -41,6 +41,7 @@ import (
 	liveproxy "github.com/SgtFlame/foundation/backend/features/live/services/liveservice/proxy"
 	"github.com/SgtFlame/foundation/backend/features/logs/services/logsservice"
 	logsproxy "github.com/SgtFlame/foundation/backend/features/logs/services/logsservice/proxy"
+	"github.com/SgtFlame/foundation/backend/features/notifications"
 	"github.com/SgtFlame/foundation/backend/features/records/services/entityservice"
 	entityproxy "github.com/SgtFlame/foundation/backend/features/records/services/entityservice/proxy"
 	"github.com/SgtFlame/foundation/backend/features/records/services/filesservice"
@@ -891,6 +892,13 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				configimpl.WithEnv(aisettings.ProvidersID, "gemini.apiKey", geminiKey),                         // flags and env win for secrets
 			)
 		})
+		notifications.SetSettings(func(args features.ServiceArgs) notifications.Settings { // keepDays and muted kinds (forge 26e)
+			s, err := config.Read[notifications.Settings](configService, args, notifications.SectionID)
+			if err != nil {
+				return notifications.Defaults
+			}
+			return s
+		})
 		userName := func(id uint64) string {
 			var u identity.User
 			if appDB.Select("username", "display_name").First(&u, id).Error != nil {
@@ -1110,6 +1118,9 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		oauthDeps = oauth.Deps{Connections: func() connections.Deps { return connectionDeps }, PublicBase: publicURL()}
 		connectionDeps.Tokens = oauth.Tokens{Deps: oauthDeps} // forge 26a-1
 		connectionDeps.PublicBase = publicURL()               // hooks' base URL (forge 26b-2)
+		connectionDeps.Correlate = func(args features.ServiceArgs, entity, field string, key any) (map[string]any, bool, error) {
+			return recordsdata.FindBy(args, recordDeps, entity, field, key) // correlated callbacks (forge 26b-2)
+		}
 		scriptedDeps = scripted.Deps{Store: projections, Engine: cognitionEngine, Books: connectors.InJetStream(connectorRegistry.JetStream()), Reg: registry}
 		// The connectors' data service (forge 21e-1), served over NATS for
 		// adapters without a JetStream handle by serve --services (21g-1)

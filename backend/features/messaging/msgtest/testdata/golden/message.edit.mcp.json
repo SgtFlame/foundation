@@ -59,6 +59,10 @@
           "bot": {
             "type": "boolean",
             "description": "Whether a bot posted it"
+          },
+          "avatar": {
+            "type": "string",
+            "description": "An https URL (or a data: image) of their picture, when the service gives one"
           }
         },
         "required": [

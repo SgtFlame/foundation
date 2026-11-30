@@ -198,3 +198,39 @@ The writer modes' common pieces ([forge plan 035f-1](../../forge/documentation/p
 
 ### Tests
 `go test ./features/docs/app -run 'TestWritingProject|TestPublishHugo|TestWordImportAndExport'`, `go test ./features/text/... ./features/conversation/made`: a project set, refused and read, its writing context, a template round reading the profile and the reference and commenting through `docs.check`; a page committed to the Git test server as a draft bundle with a draft pull request; the checks over fixed texts; a copied mode.
+
+## Built in forge 35f-2
+
+The 📘 Technical writer ([forge plan 035f-2](../../forge/documentation/plans/035f-2-TechnicalWriter.md)).
+
+- **Genre writer modes** (`docs/tools/genres.go`): `GenreModes` lists the writer modes made from `writerModeTemplate`, each an editable built-in graph with the template's instructions followed by its own (`docs/tools/modes/<kind>.md`), the template's tools plus its own, and a `chat.mode` offered wherever the Writer is (`OfferOnly`, chosen by its purpose); `ModeForKind(kind)` is the mode a project kind uses. The first is `docsTechWriter` (📘, kind `technical`, adding `kb.search`).
+- **Page kinds**: `docsPage.docKind` (`tutorial`, `howto`, `reference`, `explanation`, `sop`, `releaseNotes`, `adr`), set by `record.update` or by `createPage` from a built-in template's `Kind`; the built-in templates add *Tutorial*, *How-to guide*, *Reference*, *Explanation*, *Release notes*, *Decision record* and *House style*, and *Templates* gives each one's `kind`. `docs.read` gives a page's `docKind`.
+- **Checks** (`features/text/Technical.go`, pure): `TechnicalStyle` (headings in sentence case, the reader as you, the present tense, one idea per numbered step; fenced code skipped) and `KindCheck` (the sections a kind expects, a how-to's and an SOP's numbered steps, no long background before a how-to's steps), with the nodes *Technical style* (`text.technicalStyle`) and *Page kind check* (`text.kindCheck`). `docs.check` runs them in a technical project or when asked (`technical`), and for a page with a kind (`kind`).
+- **House style**: `docsProject.styleGuide` names a page holding the house style; a technical project without one follows the built-in `docs.HouseStyle()`. `docs.Deps.StyleGuide` gives it, and the `docsProject` context provider adds it after the profile.
+- **Docs as code**: *Export page* takes `folder` (the page as `<slug>/index.md`, or `<slug>.md` with no subpages or pictures, each readable subpage the same in its parent's folder, depth first in rank order; `hugo.Markdown` writes each page with its pictures beside it), and the docs app's `publishFolder` tool (`fn-docs-publishFolder`) commits them under `root` to `docs/<slug>` and opens a draft pull request.
+- **Mermaid**: a code block whose language is `mermaid` shows its diagram below it in the rich-text editor (`editors/richtext/mermaid.ts`, a decoration drawn by mermaid 11, MIT, loaded on first use, `securityLevel: strict`); nothing about the diagram is saved.
+- **Actions**: *Turn into steps*, *Write the reference from this code*, *Check against the glossary* and *Summarize for release notes* in the editor's AI menu ask the Technical writer (`modeOf`).
+
+### Not built
+- The mode cites its sources in comments by instruction only: nothing refuses a claim without a citation. Repository sources are the git mirror's Volumes (24e), searched with `kb.search` as any Volume.
+- Generated images for technical pages are 35f-7's *Generate image*, not offered by the mode's tools yet.
+
+### Tests
+`go test ./features/docs/app -run 'TestTechnicalWriter|TestPublishFolder|TestTemplates'`, `go test ./features/text -run 'TestTechnical|TestKind'`, and common's `yarn test` (`aiActions.test.ts`): a how-to in a technical project checked for its missing steps, tense and person in a 📘 round reading the house style, a page made from the how-to template having its kind, and a manual with nested subpages committed as folders to the Git test server.
+
+## Built in forge 35f-3
+
+The 🐉 Fantasy writer ([forge plan 035f-3](../../forge/documentation/plans/035f-3-FantasyWriter.md)).
+
+- **Continuity checks as blueprints** (`docs/tools/continuity.go`): a graph kind `docs.check` (from On call with `chapter`, the page's Markdown, `bible`, the story bible entries it touches, and `project`; returning `findings` `[{quote, entry, message, severity}]`). The editable built-in `docsCheckTemplate` asks the model once with a JSON schema; the built-ins *Physical traits* (`docsCheckTraits`), *Who knows what* (`docsCheckKnowledge`), *Timeline* (`docsCheckTimeline`), *Magic rules* (`docsCheckMagic`), *Dead and absent characters* (`docsCheckAbsent`) and *Names and spellings* (`docsCheckNames`) are copies with their own instructions (`docstools.ContinuityChecks`). Copy one to make a check of your own and name it in `docsProject.checks` (every built-in when empty; `docs.project.set` takes `checks`).
+- ***Check continuity*** (`docs.checkContinuity {page, checks?, comment?}`, a model node in function, agent, action, trigger and handler graphs): reads the page as the run's principal, finds the bible with a `chronicle` retrieval over the chapter's text (`docstools.Bible`: the caller's entries, the tenant's shared ones and the project's), runs each check with *Call graph* in turn, marks whether each quote is in the page, and with `comment` adds a `docs.comment.add` comment on each found quote (**Continuity (*check*)**: message, and the bible entry). The docs app's tool `checkContinuity` (`fn-docs-checkContinuity`) runs it with comments on.
+- **Bible proposals**: the `chronicle.proposeEntry` tool (`chronicleservice.CreateArgs.Proposed`, Go only) makes a proposed entry, in a project's bible with `scope: project:<page>`, which waits unindexed in the person's Proposed list until accepted; it never asks first.
+- ***Similar names*** (`text.similarNames`, over `text.SimilarNames`): names a letter apart (two from seven letters), or one beginning the other, ignoring case and accents.
+- **The mode**: `docsFantasyWriter` (🐉, kind `fantasy`, `modes/fantasy.md`), adding `chronicle.search`, `chronicle.getEntry`, `chronicle.proposeEntry` and `docs.checkContinuity` to the template's tools. The editor's AI menu adds *Check continuity*, *What does this character know here?*, *Name a place or person* and *Summarize the chapter for the bible*, which ask it, and the chat's `/continuity` sends *Check continuity* in it (`ChatCommandContext.send`, a message in a mode).
+
+### Not built
+- The checks run one after another, not in parallel, and only when asked: nothing runs them when a chapter is marked *draft done*.
+- The name generator is the mode's instructions over the bible, not a per-culture phonology; the sample *Two Moons* project, the manuscript view and the Shunn manuscript DOCX template are not built.
+
+### Tests
+`go test ./features/docs/app -run TestContinuity`, `go test ./features/text -run TestSimilarNames`, `go test ./features/chronicle/services/chronicleservice/impl -run TestCreateProposed`, and common's `yarn test`: a chapter giving a character grey eyes against a bible's green, and working a blood binding without blood, gets two comments while a quote not in the page gets none; a project's checks narrow it to one model call; a 🐉 round's prompt has the mode's instructions.

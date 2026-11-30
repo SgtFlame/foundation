@@ -152,3 +152,73 @@ func TestNotify(t *testing.T) {
 		t.Error("an anonymous principal notified")
 	}
 }
+
+func TestMutedSubjectsAndRetention(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	local := features.ServiceArgs{Ctx: ctx, Principal: features.LocalPrincipal()}
+	// A type only user 7 reads
+	raw, _ := json.Marshal(map[string]any{"entity": map[string]any{"id": "secret", "owner": "tenant", "name": "Secret", "titleField": "name",
+		"fields": []any{map[string]any{"id": "name", "name": "Name", "type": "text"}}, "access": map[string]any{"read": "principal.user == '7'"}}})
+	if res := f.b.Execute(bus.Request{ServiceArgs: local, ID: "s1", Type: "entity.import", Target: "secret", Args: raw}); res.Common.Code >= 300 {
+		t.Fatal(res.Common.Message)
+	}
+	raw, _ = json.Marshal(map[string]any{"rev": 1})
+	if res := f.b.Execute(bus.Request{ServiceArgs: local, ID: "s2", Type: "entity.publish", Target: "secret", Args: raw}); res.Common.Code >= 300 {
+		t.Fatal(res.Common.Message)
+	}
+	raw, _ = json.Marshal(map[string]any{"entity": "secret", "values": map[string]any{"name": "plans"}})
+	if res := f.b.Execute(bus.Request{ServiceArgs: local, ID: "s3", Type: "record.create", Target: "r1", Args: raw}); res.Common.Code >= 300 {
+		t.Fatal(res.Common.Message)
+	}
+	_ = f.deps.Projections.Settle(ctx, features.LocalTenantID, data.Projector)
+
+	// 8 muted mentions; 9 muted nexus's mentions only
+	notifications.SetSettings(func(args features.ServiceArgs) notifications.Settings {
+		s := notifications.Defaults
+		switch args.Principal.UserID {
+		case 8:
+			s.Muted = []string{"mention"}
+		case 9:
+			s.Muted = []string{"nexus:mention"}
+		}
+		return s
+	})
+	t.Cleanup(func() { notifications.SetSettings(nil) })
+	app := features.ServiceArgs{Ctx: ctx, Principal: features.AppPrincipal(features.LocalTenantID, "nexus")}
+	ids, fail := notifications.Notify(app, f.deps, notifications.Notification{Recipients: []string{"7", "8", "9"}, Kind: "mention", Title: "mentioned", Key: "k1"})
+	if fail != nil || len(ids) != 1 {
+		t.Fatalf("muted kinds were notified: %v %v", ids, fail)
+	}
+	ids, fail = notifications.Notify(app, f.deps, notifications.Notification{Recipients: []string{"8", "9"}, App: "mail", Kind: "mention", Title: "mail mention", Key: "k2"})
+	if fail != nil || len(ids) != 1 {
+		t.Fatalf("9 muted only nexus's mentions: %v %v", ids, fail)
+	}
+	// Only who may read the subject is told of it
+	ids, fail = notifications.Notify(app, f.deps, notifications.Notification{Recipients: []string{"7", "8"}, Kind: "review", Title: "secret plans", Key: "k3",
+		Subject: &notifications.Subject{Entity: "secret", ID: "r1"}})
+	if fail != nil || len(ids) != 1 {
+		t.Fatalf("someone who may not read the subject was notified: %v %v", ids, fail)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got := f.mine(7, false); len(got) != 2 {
+		t.Errorf("7's notifications: %v", got)
+	}
+
+	// Read ones older than keepDays are purged; unread ones stay
+	if n, fail := notifications.MarkAllRead(user(7), f.deps); fail != nil || n != 2 {
+		t.Fatalf("mark all read: %d %v", n, fail)
+	}
+	if _, fail := notifications.Notify(app, f.deps, notifications.Notification{Recipients: []string{"7"}, Kind: "review", Title: "still unread", Key: "k4"}); fail != nil {
+		t.Fatal(fail.Message)
+	}
+	notifications.SetNow(func() time.Time { return time.Now().Add(31 * 24 * time.Hour) })
+	t.Cleanup(func() { notifications.SetNow(time.Now) })
+	if n := notifications.Purge(app, f.deps, "7", 30); n != 2 {
+		t.Fatalf("purged %d, not the two read ones", n)
+	}
+	_ = f.deps.Projections.Settle(ctx, features.LocalTenantID, data.Projector)
+	if got := f.mine(7, false); len(got) != 1 || got[0] != "still unread" {
+		t.Errorf("after purging: %v", got)
+	}
+}
