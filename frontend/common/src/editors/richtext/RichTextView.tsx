@@ -331,6 +331,8 @@ export function RichTextView(p: RichTextViewProps) {
               '& .ProseMirror table': { borderCollapse: 'collapse', tableLayout: 'fixed', width: '100%', my: 1, overflow: 'hidden' },
               '& .ProseMirror td, & .ProseMirror th': { border: 1, borderColor: 'divider', p: 0.75, verticalAlign: 'top', position: 'relative', minWidth: 40 },
               '& .ProseMirror th': { bgcolor: 'action.hover', fontWeight: 600, textAlign: 'left' },
+              '& .ProseMirror .rt-poem': { my: 1.5, pl: 3 },
+              '& .ProseMirror .rt-poem p': { whiteSpace: 'pre-wrap', textAlign: 'left !important', hyphens: 'none', mb: 1.5 },
               '& .ProseMirror .selectedCell::after': { content: '""', position: 'absolute', inset: 0, bgcolor: 'primary.main', opacity: 0.15, pointerEvents: 'none' },
               '& .ProseMirror .column-resize-handle': { position: 'absolute', right: -2, top: 0, bottom: 0, width: 4, bgcolor: 'primary.main', pointerEvents: 'none' },
               '& .ProseMirror.resize-cursor': { cursor: 'col-resize' },
