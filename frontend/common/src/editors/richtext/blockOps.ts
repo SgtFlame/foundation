@@ -102,6 +102,7 @@ export const defaultSlashItems: SlashItem[] = [
   { id: 'callout', title: 'Callout', icon: 'lightbulb', keywords: ['note', 'tip', 'warning'], content: { type: 'callout', attrs: { icon: '💡', color: 'info' }, content: [para()] } },
   { id: 'columns', title: 'Two columns', icon: 'view_column', content: { type: 'columns', content: [{ type: 'column', content: [para()] }, { type: 'column', content: [para()] }] } },
   { id: 'columns3', title: 'Three columns', icon: 'view_column', content: { type: 'columns', content: [0, 1, 2].map(() => ({ type: 'column', content: [para()] })) } },
+  { id: 'poem', title: 'Poem', icon: 'format_quote', keywords: ['verse', 'stanza', 'poetry'], content: { type: 'poem', content: [para()] } },
   { id: 'quote', title: 'Quote', icon: 'format_quote', content: { type: 'blockquote', content: [para()] } },
   { id: 'divider', title: 'Divider', icon: 'horizontal_rule', keywords: ['rule', 'line'], content: { type: 'horizontalRule' } },
   { id: 'code', title: 'Code', icon: 'code', content: { type: 'codeBlock' } },

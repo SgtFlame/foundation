@@ -257,7 +257,7 @@ func (w *writer) block(b *strings.Builder, n prosemirror.Node, c blockCtx) {
 		w.paragraph(b, []prosemirror.Node{{Type: "text", Text: attrString(n, "latex")}}, "Code", "", blockCtx{})
 	case "tableOfContents":
 		w.warn("the table of contents was left out")
-	case "callout", "toggle", "toggleTitle", "columns", "column":
+	case "callout", "toggle", "toggleTitle", "columns", "column", "poem":
 		for _, k := range n.Content {
 			w.block(b, k, c)
 		}

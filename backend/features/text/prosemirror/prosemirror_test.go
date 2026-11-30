@@ -175,3 +175,17 @@ func TestChips(t *testing.T) {
 		t.Errorf("PlainText = %q, want %q", got, want)
 	}
 }
+
+// A poem (forge 35f-5) keeps its lines and stanzas in Markdown, and the
+// prosody scan reads them back.
+func TestPoem(t *testing.T) {
+	doc, err := Parse([]byte(`{"type":"doc","content":[{"type":"poem","content":[
+		{"type":"paragraph","content":[{"type":"text","text":"one line"},{"type":"hardBreak"},{"type":"text","text":"  two line"}]},
+		{"type":"paragraph","content":[{"type":"text","text":"three"}]}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := Markdown(doc), "one line\\\n  two line\n\nthree\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

@@ -195,4 +195,16 @@ export const PageLink = card('pageLink', { page: { default: '' }, title: { defau
 export const FileBlock = card('fileBlock', { url: { default: '' }, name: { default: '' }, size: { default: 0 } }, '📎', (a) => String(a.name || 'File'))
 export const Embed = card('embed', { href: { default: '' }, title: { default: '' } }, '🔗', (a) => String(a.title || a.href || 'Embed'))
 
-export const blockNodes = [ToggleTitle, Toggle, Callout, Column, Columns, PageLink, FileBlock, Embed]
+// A poem (forge 35f-5): stanzas as paragraphs, lines as hard breaks,
+// spaces kept and never justified or reflowed; text/prosemirror derives it
+// as its lines with Markdown hard breaks.
+export const Poem = Node.create({
+  name: 'poem',
+  group: 'block',
+  content: 'paragraph+',
+  defining: true,
+  parseHTML: () => [{ tag: 'div[data-poem]' }],
+  renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-poem': '', class: 'rt-poem' }), 0],
+})
+
+export const blockNodes = [ToggleTitle, Toggle, Callout, Column, Columns, PageLink, FileBlock, Embed, Poem]

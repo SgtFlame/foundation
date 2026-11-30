@@ -64,6 +64,10 @@ func (h *htmlRenderer) block(b *strings.Builder, n Node) {
 	case "heading", "title":
 		level := min(max(n.intAttr("level", 1), 1), 6)
 		fmt.Fprintf(b, "<h%d%s>%s</h%d>", level, align(n), h.inline(n.Content), level)
+	case "poem":
+		b.WriteString(`<div class="poem" style="white-space: pre-wrap; text-align: left">`)
+		h.blocks(b, n.Content)
+		b.WriteString("</div>")
 	case "blockquote", "callout":
 		b.WriteString("<blockquote>")
 		h.blocks(b, n.Content)

@@ -251,3 +251,18 @@ The 🚀 Sci-fi writer ([forge plan 035f-4](../../forge/documentation/plans/035f
 ### Tests
 `go test ./features/docs/app -run TestSciFiWriter`, `go test ./features/text -run TestScience`, and common's `yarn test`: a sci-fi chapter runs seven checks, the physics check comments that a week to Proxima is 4.2 years at light's speed in a setting without faster-than-light travel, a hard project also flags Mars answering at once, and a 🚀 round's prompt has the mode's instructions.
 
+## Built in forge 35f-5
+
+The 🪶 Poetry writer ([forge plan 035f-5](../../forge/documentation/plans/035f-5-PoetryWriter.md)).
+
+- **Prosody, without a model** (`features/text/prosody`): syllables and stresses from the bundled CMU Pronouncing Dictionary (`cmudict.dict.gz`, BSD licence in `CMUDICT-LICENSE`), with rules for words it lacks (`WordOf`, `Syllables`); `ScanLine` picks among a word's pronunciations the ones that fit a meter best and gives the line's best fitting meter (iambic, trochaic, anapestic, dactylic, with its feet and a confidence, allowing headless lines, feminine endings, catalexis and anacrusis); `Scan` gives each stanza's rhyme scheme (identical, perfect and eye rhymes; `RhymeKind` also names slant rhymes); `Rhymes` and `WithStress` find words (acronyms and spellings left out, spellings like the word's first); `Check` checks a poem against one of 12 fixed forms (`Forms`: Shakespearean and Petrarchan sonnets, villanelle, sestina, ghazal, haiku, tanka, limerick, ballad stanza, terza rima, blank verse, free verse) by lines, stanzas, syllables, meter, scheme and refrains, giving each departure with its line. English only.
+- **Nodes and tools**: *Scan poem* (`text.scan`), *Rhymes* (`text.rhymes`) and *Check poem form* (`text.formCheck`); the tools `prosody.scan`, `prosody.rhymes` and `prosody.checkForm` (`docs/tools/poetry.go`, effect none), so the model never counts.
+- **Pages**: `docsPage.poemForm` (one of the forms' ids), read by `docs.read`; the rich-text editor's `poem` block (`blockNodes.ts`, the slash menu's *Poem*) keeps line breaks and stanzas, and the derived Markdown, HTML and Word export keep it as lines.
+- **The mode**: `docsPoetryWriter` (🪶, kind `poetry`, `modes/poetry.md`) with the three prosody tools; the editor's AI menu adds *Scan the meter*, *Check against the form*, *Offer alternative lines* and *Find rhymes*.
+
+### Not built
+- Languages other than English; word frequencies (rhymes are sorted by spelling and length); forms beyond the twelve.
+
+### Tests
+`go test ./features/text/prosody`, `go test ./features/text/prosemirror -run TestPoem`, `go test ./features/docs/app -run TestPoetryWriter` and common's `yarn test`: Sonnet 18 scans as iambic pentameter rhyming abab … gg, a limerick rhymes aabba, a haiku short of syllables on line 2 is a departure there, and a 🪶 round's prompt has the mode's instructions.
+

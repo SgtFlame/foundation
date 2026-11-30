@@ -39,3 +39,10 @@ test('the sci-fi actions (35f-4) ask the Sci-fi writer', () => {
   assert.match(aiMessage({ action: 'plausible', text: 'A week to Proxima.' }, '3'), /science\.travelTime.*\n\n> A week to Proxima\.$/s)
   assert.match(aiMessage({ action: 'timeline', text: '' }, '3'), /^Check the timeline of page 3/)
 })
+
+test('the poetry actions (35f-5) ask the Poetry writer', () => {
+  assert.equal(modeOf('scan'), 'docsPoetryWriter')
+  assert.match(aiMessage({ action: 'scan', text: '' }, '5'), /^Scan page 5 with prosody\.scan/)
+  assert.match(aiMessage({ action: 'checkForm', text: '' }, '5'), /prosody\.checkForm/)
+  assert.match(aiMessage({ action: 'alternatives', text: 'A line.' }), /keep its meter and rhyme.*\n\n> A line\.$/s)
+})

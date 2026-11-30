@@ -39,6 +39,9 @@ var GenreModes = []GenreMode{
 	{ID: "docsSciFiWriter", Label: "Sci-fi writer", Icon: "🚀", Kind: "scifi", file: "scifi.md",
 		Tools:   []string{"chronicle.search", "chronicle.getEntry", "chronicle.proposeEntry", "docs.checkContinuity", TravelTimeID, LightDelayID},
 		Purpose: "Helps write a science fiction novel in the author's voice, against its story bible and the setting's science: plausibility of travel times and light delay, technology limits, the timeline, and bible proposals."},
+	{ID: "docsPoetryWriter", Label: "Poetry writer", Icon: "🪶", Kind: "poetry", file: "poetry.md",
+		Tools:   []string{ScanID, RhymesID, CheckFormID},
+		Purpose: "Helps write poems in fixed forms and free verse in the poet's voice: scansion, rhyme schemes and form checks counted by a dictionary, and alternatives per line that keep the meter and rhyme."},
 }
 
 // ModeForKind is the genre mode a project kind uses; empty for the Writer.

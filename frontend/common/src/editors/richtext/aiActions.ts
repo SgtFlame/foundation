@@ -8,6 +8,7 @@ export type AiAction = 'ask' | 'summarize' | 'rewrite' | 'table' | 'continue' | 
   | 'steps' | 'reference' | 'glossary' | 'releaseNotes'
   | 'continuity' | 'knows' | 'name' | 'bible'
   | 'plausible' | 'timeline' | 'explainTech'
+  | 'scan' | 'checkForm' | 'alternatives' | 'rhymes'
 
 export interface AiRequest {
   action: AiAction
@@ -25,6 +26,9 @@ export const fantasyMode = 'docsFantasyWriter'
 
 // The 🚀 Sci-fi writer (forge 35f-4), which its actions ask
 export const sciFiMode = 'docsSciFiWriter'
+
+// The 🪶 Poetry writer (forge 35f-5), which its actions ask
+export const poetryMode = 'docsPoetryWriter'
 
 export const aiActions: { action: AiAction; title: string; needsText: boolean; mode?: string }[] = [
   { action: 'ask', title: 'Ask AI…', needsText: false },
@@ -47,6 +51,10 @@ export const aiActions: { action: AiAction; title: string; needsText: boolean; m
   { action: 'plausible', title: 'Is this plausible?', needsText: true, mode: sciFiMode },
   { action: 'timeline', title: 'Check the timeline', needsText: false, mode: sciFiMode },
   { action: 'explainTech', title: 'Explain this technology as a character would', needsText: true, mode: sciFiMode },
+  { action: 'scan', title: 'Scan the meter', needsText: false, mode: poetryMode },
+  { action: 'checkForm', title: 'Check against the form', needsText: false, mode: poetryMode },
+  { action: 'alternatives', title: 'Offer alternative lines', needsText: true, mode: poetryMode },
+  { action: 'rhymes', title: 'Find rhymes', needsText: true, mode: poetryMode },
 ]
 
 // The chat mode an action asks: the Technical writer for its own, else
@@ -113,6 +121,16 @@ export function aiMessage(r: AiRequest, page?: string): string {
       return `Check the timeline of ${doc} against the story bible's events, working journeys out with science.travelTime, and comment on what does not fit.`
     case 'explainTech':
       return `Explain the technology in this passage of ${doc} the way the viewpoint character would, from its bible entry and never beyond its limits:${passage}`
+    case 'scan':
+      return passage
+        ? `Scan this passage of ${doc} with prosody.scan: each line's syllables, stresses and meter, and the rhyme scheme, then say where the meter breaks:${passage}`
+        : `Scan ${doc} with prosody.scan: each line's syllables, stresses and meter, and the rhyme scheme, then say where the meter breaks.`
+    case 'checkForm':
+      return `Check ${doc} against its poem form with prosody.checkForm, and comment on each departure without changing the poem; a departure may be deliberate.${passage}`
+    case 'alternatives':
+      return `Offer alternative lines for this passage of ${doc} that keep its meter and rhyme (check each with prosody.scan before offering it), as suggestions:${passage}`
+    case 'rhymes':
+      return `Find rhymes with prosody.rhymes for the last word of each line in this passage of ${doc}, keeping the line's stress where it matters:${passage}`
     default:
       return passage ? `${r.instruction ?? ''}\n\nThis is about this passage of ${doc}:${passage}` : `${r.instruction ?? ''}\n\n(About ${doc}.)`
   }
