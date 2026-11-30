@@ -1276,6 +1276,10 @@ Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-1*). Writing projec
 
 `toolsnodes` registers the live query `tools.list` (the tools an agent may be given), and Nexus's `onApproval` sends an approved proposed reply through the channel's bridge. Later parts: pick tools from `tools.list`, not a hand-typed list.
 
+### Forge 35f-2: the technical writer
+
+Built 2026-11-29 ([Docs.md](Docs.md) › *Built in forge 35f-2*). `GenreModes` and the 📘 `docsTechWriter` mode, page kinds (`docsPage.docKind`, the technical templates), the technical style and page kind checks with their nodes, the house style (`docsProject.styleGuide`, `docs.HouseStyle`), docs as code (*Export page* `folder`, `publishFolder`), Mermaid diagrams in the editor and the technical actions. Later parts: a genre mode (35f-3 to 35f-5) is one `GenreModes` entry and its `modes/<kind>.md`; a check a genre needs goes in `features/text` with its node, and `docs.check` runs it for that project kind.
+
 ## Forge 26j-1, more: windowed lists scroll to a record (2026-11-29)
 
 `mui.virtualList`/`mui.virtualGrid` take `scrollTo` (a record id): the window walks to it and the browser scrolls there once per id; the window's state keeps the rows on screen at `shown` for subject details. Later parts: open a list at a record with `scrollTo`, not by paging.
