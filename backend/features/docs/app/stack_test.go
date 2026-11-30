@@ -4,7 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/SgtFlame/foundation/backend/features/connectors"
+	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
 	gitnodes "github.com/SgtFlame/foundation/backend/features/connectors/git/nodes"
+	connectorsnodes "github.com/SgtFlame/foundation/backend/features/connectors/nodes"
+	"github.com/SgtFlame/foundation/backend/features/docs/drive"
+	"github.com/SgtFlame/foundation/backend/features/docs/drive/drivetest"
 	"github.com/SgtFlame/foundation/backend/features/jobs"
 	jobsnodes "github.com/SgtFlame/foundation/backend/features/jobs/nodes"
 	"github.com/SgtFlame/foundation/backend/features/notifications"
@@ -31,9 +36,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/cognition/traces"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/docs"
-	docstools "github.com/SgtFlame/foundation/backend/features/docs/tools"
 	docsapp "github.com/SgtFlame/foundation/backend/features/docs/app"
 	docsnodes "github.com/SgtFlame/foundation/backend/features/docs/nodes"
+	docstools "github.com/SgtFlame/foundation/backend/features/docs/tools"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
@@ -45,11 +50,11 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live/project"
 	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
 	"github.com/SgtFlame/foundation/backend/features/records"
-	"github.com/SgtFlame/foundation/backend/features/retrieval/services/retrievalservice"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
+	"github.com/SgtFlame/foundation/backend/features/retrieval/services/retrievalservice"
 	"github.com/SgtFlame/foundation/backend/features/text/services/parseservice"
 	"github.com/SgtFlame/foundation/backend/features/ui"
 	uicomponents "github.com/SgtFlame/foundation/backend/features/ui/components"
@@ -81,8 +86,13 @@ type stack struct {
 	parse  parseservice.Service  // Word imports (35d-1), when a test sets it
 	// the story bible Check continuity reads (35f-3), when a test sets it
 	retrieval retrievalservice.Service
-	git    *gitWorld             // the Git test server, for Hugo publishing (35f-1)
-	n      atomic.Int64
+	git       *gitWorld // the Git test server, for Hugo publishing (35f-1)
+	// connectors (35d-2): the dispatcher, connections and NATS, for the
+	// Google Docs import against the drive test server
+	nats       *natsd.Server
+	dispatcher *connectors.Dispatcher
+	connDeps   func() connections.Deps
+	n          atomic.Int64
 }
 
 type jobSettings struct{ s jobs.Settings }
@@ -122,6 +132,8 @@ func newStack(t *testing.T) *stack {
 		branchDeps branches.Deps
 		jobDeps    jobs.Deps
 		jobNodes   jobsnodes.Deps
+		cxDeps     connectors.Deps
+		connDeps   connections.Deps
 	)
 	s := &stack{t: t, reg: reg, root: t.TempDir(), events: volumeservice.NewFileEvents()}
 	s.volume = filepath.Join(s.root, "handbook")
@@ -152,6 +164,11 @@ func newStack(t *testing.T) *stack {
 		}
 		return d
 	})
+	connectors.Contribute(reg, func() connectors.Deps { return cxDeps })
+	connectorsnodes.Contribute(reg, func() connectors.Deps { return cxDeps })
+	connections.Contribute(reg, func() connections.Deps { return connDeps })
+	drive.Contribute(reg)
+	connectors.ContributeBuiltins(reg, "docs-test", nil, []connectors.Type{drivetest.Type()})
 	s.git = newGitWorld()
 	gitnodes.Contribute(reg, func() gitnodes.Deps { return gitnodes.Deps{Call: s.git.call} })
 	// The docs tools and Check continuity (35f-3), which the app's tools use
@@ -194,6 +211,14 @@ func newStack(t *testing.T) *stack {
 	t.Cleanup(nodesRunner.Close)
 	jobNodes = jobsnodes.Deps{Runner: nodesRunner, Store: p}
 	s.jobs = jobDeps
+	registry := connectors.NewRegistry(reg, srv.JS())
+	registry.SetCheckEvery(50 * time.Millisecond)
+	t.Cleanup(registry.Close)
+	cx := connections.Connections{Deps: func() connections.Deps { return connDeps }}
+	s.dispatcher = &connectors.Dispatcher{NC: srv.Conn(), Registry: registry, Connections: cx, Failed: cx.Failed, Timeout: 10 * time.Second}
+	cxDeps = connectors.Deps{Registry: registry, Dispatcher: s.dispatcher}
+	connDeps = connections.Deps{Projections: p, Bus: b, Registry: registry, Secrets: memSecrets{}, Dispatcher: s.dispatcher}
+	s.nats, s.connDeps = srv, func() connections.Deps { return connDeps }
 
 	// Access (forge 35a-3), before the app installs, so its roles are made:
 	// the local user is the tenant's Owner
@@ -213,6 +238,8 @@ func newStack(t *testing.T) *stack {
 	kbservice.ContributeAccess(reg)
 	notifications.ContributeAccess(reg)
 	jobs.ContributeAccess(reg)
+	connectors.ContributeAccess(reg)
+	connections.ContributeAccess(reg)
 	pol := authz.NewPolicy(appDB, reg)
 	authz.Install(pol)
 	t.Cleanup(func() { authz.Install(nil) })

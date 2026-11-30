@@ -1,0 +1,779 @@
+{
+  "id": "docs-importGoogleDoc",
+  "name": "Import a Google Doc",
+  "description": "Imports one Google Doc as a page, as a job (forge 35d-2): exports it from Drive as a Word file into the file store (a retryable failure, such as a rate limit, runs the job again), makes the page with importFile, and notifies the person who asked with what the page could not keep, or why it failed.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The Google Docs connection (connections.list with contract docs.drive@1)"
+          },
+          {
+            "id": "fileId",
+            "type": "string",
+            "description": "The document's id in Drive (listGoogleDocs)"
+          },
+          {
+            "id": "volume",
+            "type": "string",
+            "description": "The Volume's id the page goes in (kb.volumes)"
+          },
+          {
+            "id": "parent",
+            "type": "string",
+            "optional": true,
+            "description": "The page it goes under; the Volume's top level when left out"
+          },
+          {
+            "id": "key",
+            "type": "string",
+            "optional": true,
+            "description": "What the notification is keyed by, so a retried job notifies once"
+          }
+        ]
+      }
+    },
+    {
+      "id": "export",
+      "type": "connector.call",
+      "title": "Export it as Word",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "contract": "docs.drive@1",
+        "operation": "exportDocx",
+        "connection": true,
+        "inputs": [
+          {
+            "id": "fileId",
+            "name": "fileId",
+            "type": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "file",
+            "name": "file",
+            "type": "json"
+          },
+          {
+            "id": "name",
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "id": "modified",
+            "name": "modified",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "importIt",
+      "type": "flow.callGraph",
+      "title": "Make the page",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-docs-importFile",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "volume",
+            "name": "volume",
+            "type": "string",
+            "description": "The Volume's id (kb.volumes)"
+          },
+          {
+            "id": "file",
+            "name": "file",
+            "type": "json",
+            "description": "The uploaded Word file as a file field holds it, {id, name, size, contentType}, or its id"
+          },
+          {
+            "id": "parent",
+            "name": "parent",
+            "type": "string",
+            "optional": true,
+            "description": "The page it goes under; the Volume's top level when left out"
+          },
+          {
+            "id": "title",
+            "name": "title",
+            "type": "string",
+            "optional": true,
+            "description": "The title; the document's own, else the file's name, when left out"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "warnings",
+            "name": "warnings",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "produced",
+            "name": "produced",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "made",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "(error ?? \"\") == \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifMade",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "okTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "\"Imported \" + name + \" from Google Docs\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "okBody",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "len(warnings ?? []) == 0 ? \"Everything in it was kept.\" : \"Not kept: \" + join(map(warnings, string(#)), \"; \")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "\"workbench:docsPage/\" + id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "okKey",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "expr": "\"docs:gdoc:\" + ((key ?? \"\") != \"\" ? key : fileId) + \":imported\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "notifyOk",
+      "type": "notify.send",
+      "title": "Tell them it is in",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "kind": "import",
+        "app": "docs"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "type": "string"
+          },
+          {
+            "id": "warnings",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "whyExport",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "expr": "string(err?.message ?? \"Google Docs could not export it\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "failKey",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "expr": "\"docs:gdoc:\" + ((key ?? \"\") != \"\" ? key : fileId) + \":failed\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "failTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "\"A Google Doc could not be imported\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "notifyExport",
+      "type": "notify.send",
+      "title": "Tell them the export failed",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "kind": "import",
+        "app": "docs"
+      }
+    },
+    {
+      "id": "exportFailed",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "notifyRefused",
+      "type": "notify.send",
+      "title": "Tell them the import failed",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "kind": "import",
+        "app": "docs"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "export",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "export",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "fileId"
+      },
+      "to": {
+        "node": "export",
+        "pin": "fileId"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "then"
+      },
+      "to": {
+        "node": "importIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "importIt",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "file"
+      },
+      "to": {
+        "node": "importIt",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "parent"
+      },
+      "to": {
+        "node": "importIt",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "name"
+      },
+      "to": {
+        "node": "importIt",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "importIt",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifMade",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "importIt",
+        "pin": "error"
+      },
+      "to": {
+        "node": "made",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "made",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifMade",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMade",
+        "pin": "true"
+      },
+      "to": {
+        "node": "notifyOk",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "notifyOk",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "name"
+      },
+      "to": {
+        "node": "okTitle",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "okTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyOk",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "importIt",
+        "pin": "warnings"
+      },
+      "to": {
+        "node": "okBody",
+        "pin": "warnings"
+      }
+    },
+    {
+      "from": {
+        "node": "okBody",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyOk",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "importIt",
+        "pin": "id"
+      },
+      "to": {
+        "node": "link",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyOk",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "key"
+      },
+      "to": {
+        "node": "okKey",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "fileId"
+      },
+      "to": {
+        "node": "okKey",
+        "pin": "fileId"
+      }
+    },
+    {
+      "from": {
+        "node": "okKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyOk",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "notifyOk",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "importIt",
+        "pin": "id"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "importIt",
+        "pin": "warnings"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "warnings"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "notifyExport",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "export",
+        "pin": "error"
+      },
+      "to": {
+        "node": "whyExport",
+        "pin": "err"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "notifyExport",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "failTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyExport",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "whyExport",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyExport",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "key"
+      },
+      "to": {
+        "node": "failKey",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "fileId"
+      },
+      "to": {
+        "node": "failKey",
+        "pin": "fileId"
+      }
+    },
+    {
+      "from": {
+        "node": "failKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyExport",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "notifyExport",
+        "pin": "then"
+      },
+      "to": {
+        "node": "exportFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "whyExport",
+        "pin": "value"
+      },
+      "to": {
+        "node": "exportFailed",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMade",
+        "pin": "false"
+      },
+      "to": {
+        "node": "notifyRefused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "notifyRefused",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "failTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyRefused",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "importIt",
+        "pin": "error"
+      },
+      "to": {
+        "node": "notifyRefused",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "failKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyRefused",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "notifyRefused",
+        "pin": "then"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "importIt",
+        "pin": "error"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

@@ -16,10 +16,11 @@ const (
 	Slack     = "slack"
 )
 
-// Scopes the mail, calendar and chat types ask for.
+// Scopes the mail, calendar, chat and docs types ask for.
 const (
 	GoogleMail          = "https://mail.google.com/"
 	GoogleCalendar      = "https://www.googleapis.com/auth/calendar"
+	GoogleDriveReadonly = "https://www.googleapis.com/auth/drive.readonly"
 	MicrosoftIMAP       = "https://outlook.office.com/IMAP.AccessAsUser.All"
 	MicrosoftPOP        = "https://outlook.office.com/POP.AccessAsUser.All"
 	MicrosoftSMTP       = "https://outlook.office.com/SMTP.Send"
@@ -39,11 +40,12 @@ func GoogleProvider() connectors.OAuthProvider {
 		Extra:         map[string]string{"access_type": "offline", "prompt": "consent", "include_granted_scopes": "true"},
 		DefaultScopes: []string{"openid", "email"},
 		Scopes: map[string]string{
-			"openid":       "Signs in with OpenID Connect (the id_token)",
-			"email":        "Reads the account's email address",
-			"profile":      "Reads the account's name and picture",
-			GoogleMail:     "Reads, sends and deletes the account's Gmail over IMAP, POP and SMTP",
-			GoogleCalendar: "Reads and changes every calendar the account can reach",
+			"openid":            "Signs in with OpenID Connect (the id_token)",
+			"email":             "Reads the account's email address",
+			"profile":           "Reads the account's name and picture",
+			GoogleMail:          "Reads, sends and deletes the account's Gmail over IMAP, POP and SMTP",
+			GoogleCalendar:      "Reads and changes every calendar the account can reach",
+			GoogleDriveReadonly: "Reads the files in the account's Drive, such as its Google Docs",
 			"https://www.googleapis.com/auth/calendar.events":   "Reads and changes events on the account's calendars",
 			"https://www.googleapis.com/auth/calendar.readonly": "Reads the account's calendars",
 		},

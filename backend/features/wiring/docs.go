@@ -3,8 +3,10 @@ package wiring
 import (
 	"context"
 
+	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
 	"github.com/SgtFlame/foundation/backend/features/docs"
+	"github.com/SgtFlame/foundation/backend/features/docs/drive"
 	docsnodes "github.com/SgtFlame/foundation/backend/features/docs/nodes"
 	docstools "github.com/SgtFlame/foundation/backend/features/docs/tools"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
@@ -13,11 +15,14 @@ import (
 
 // Docs (forge 35a-2): the nodes the docs library app's graphs reach a
 // Volume with, and page.saved whenever a page's document file is written;
-// since 35a-3 also the tools docs.search and docs.read.
+// since 35a-3 also the tools docs.search and docs.read; since 35d-2 the
+// docs.drive@1 contract and the docs.google type (Google Docs import).
 func init() {
 	Register(Feature{
 		Name: "docs",
 		Contribute: func(reg *extensions.Registry, env *Env) error {
+			docsEnv = env
+			drive.Contribute(reg)
 			docsnodes.Contribute(reg, func() docs.Deps {
 				kb := env.Knowledge()
 				return docs.Deps{Root: kb.Root, Volumes: kb.Volumes, Records: env.RecordDeps(), Files: env.RecordFiles(), Collab: kb.Collab, Parse: parseService(env)}
@@ -32,6 +37,19 @@ func init() {
 			})
 			return nil
 		},
+		Adapter: func(o *adapter.Options) {
+			o.Types = append(o.Types, drive.Type())
+			o.Contracts = append(o.Contracts, drive.Contract())
+			o.Impls = append(o.Impls, drive.Impl(drive.Options{Files: func() drive.Store {
+				if docsEnv == nil {
+					return nil
+				}
+				if f := docsEnv.RecordFiles(); f != nil {
+					return f
+				}
+				return nil
+			}}))
+		},
 		Start: func(ctx context.Context, env *Env) error {
 			stop := docs.FollowSaves(ctx, env.Knowledge().Root, env.VolumeFiles(), func() *bus.Bus { return busOf(env.Connections()) })
 			go func() { <-ctx.Done(); stop() }()
@@ -39,5 +57,9 @@ func init() {
 		},
 	})
 }
+
+// docsEnv is the env docs was contributed with, read by docs.google when
+// an export comes.
+var docsEnv *Env
 
 func busOf(d connections.Deps) *bus.Bus { return d.Bus }

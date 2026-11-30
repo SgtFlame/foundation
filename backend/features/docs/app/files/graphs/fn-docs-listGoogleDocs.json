@@ -1,0 +1,237 @@
+{
+  "id": "fn-docs-listGoogleDocs",
+  "name": "List Google Docs",
+  "description": "Lists the Google Docs a docs.drive@1 connection reaches, the most recently changed first, a page at a time (forge 35d-2), for picking which to import with importGoogleDocs. Gives the documents {id, name, modified} and the next page's cursor, or why the drive could not be read.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The Google Docs connection (connections.list with contract docs.drive@1)"
+          },
+          {
+            "id": "query",
+            "type": "string",
+            "optional": true,
+            "description": "Words the title must contain; every document when left out"
+          },
+          {
+            "id": "cursor",
+            "type": "string",
+            "optional": true,
+            "description": "The cursor a previous page gave, for the next page"
+          }
+        ]
+      }
+    },
+    {
+      "id": "list",
+      "type": "connector.call",
+      "title": "List the drive's documents",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "contract": "docs.drive@1",
+        "operation": "list",
+        "connection": true,
+        "catchRetryable": true,
+        "inputs": [
+          {
+            "id": "query",
+            "name": "query",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "cursor",
+            "name": "cursor",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "limit",
+            "name": "limit",
+            "type": "number",
+            "optional": true
+          }
+        ],
+        "outputs": [
+          {
+            "id": "files",
+            "name": "files",
+            "type": "json"
+          },
+          {
+            "id": "cursor",
+            "name": "cursor",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "files",
+            "type": "json"
+          },
+          {
+            "id": "cursor",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "title": "Why it failed",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(err?.message ?? \"the drive could not be read\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "list",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "list",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "query"
+      },
+      "to": {
+        "node": "list",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "cursor"
+      },
+      "to": {
+        "node": "list",
+        "pin": "cursor"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "files"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "files"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "cursor"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "cursor"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "error"
+      },
+      "to": {
+        "node": "why",
+        "pin": "err"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "error"
+      }
+    }
+  ]
+}

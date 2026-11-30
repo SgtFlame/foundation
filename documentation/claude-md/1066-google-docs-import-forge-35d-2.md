@@ -1,0 +1,1 @@
+**Google Docs import** (forge 35d-2, `documentation/Docs.md` › *Built in forge 35d-2*): outside documents come in only through `docs.drive@1` (`features/docs/drive`, the `docs.google` type, tested against `drive/drivetest`), exported as Word into the file store and imported by `importFile` in one job per document version (`importGoogleDocs`).
