@@ -1333,3 +1333,7 @@ Nexus's hourly `onPruneIdentities` trigger deletes outside chat links whose pers
 ## Forge 26f-1, later: the test server's live state (2026-11-30)
 
 `msgtest.state {connection}` is a live query of the Messaging test server's workspace as the caller's connection sees it (Connectors.md › *Built in forge 26f-1*), which forge's *Messaging test server* page follows. Test with `go test ./features/nexus -run TestTestServerState`.
+
+### Forge 35d-2: Google Docs import
+
+Built 2026-11-30 ([Docs.md](Docs.md) › *Built in forge 35d-2*). The `docs.drive@1` contract (list, exportDocx, check) and the `docs.google` type on the Drive API, signed in with Google for `drive.readonly`; the docs app's `listGoogleDocs` and `importGoogleDocs` tools, one job per document version exporting it as Word and importing it with `importFile`, notifying the importer; `drivetest`, an in-memory Drive with the test type `docs.drivetest`. Later parts: import from another outside document service by implementing `docs.drive@1`; the docs stack test now has a connector dispatcher and connections (`s.dispatcher`, `s.connDeps`, `s.nats`). Real-account recording waits for Dec 15.

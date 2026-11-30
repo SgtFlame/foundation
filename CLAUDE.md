@@ -207,6 +207,8 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 **Git connector** (`features/connectors/git`, forge 24, `documentation/GitConnector.md`): `git.repo@1` (refs, trees, files, compare, keyed commits to a branch, the `pushed` event) and `git.review@1` (pull requests); every type passes `git/contracttest.Run`, adds the commit key as an `Axiom-Key` trailer (`git.WithKey`/`HasKey`), and reads change files only through `git.Decode`; test against the Git test server `gittest.repo` (`gittest.control@1`: push, fail, protect, merge, log).
 
+**Google Docs import** (forge 35d-2, `documentation/Docs.md` › *Built in forge 35d-2*): outside documents come in only through `docs.drive@1` (`features/docs/drive`, the `docs.google` type, tested against `drive/drivetest`), exported as Word into the file store and imported by `importFile` in one job per document version (`importGoogleDocs`).
+
 **Chat primitives** (forge 26d-2, `documentation/ServerUI.md` › *Built in forge 26d-2*): `mui.virtualList` with `reverse` is a message list (newest at the bottom, measured rows, following new records at the bottom), and `chat.composer` a message box emitting `send {text, mentions, files}` and a throttled `typing`; keep its text logic in `composerText.ts`, tested by `yarn test`.
 
 **CRM** (`features/crm/app`, forge 40d, `documentation/CRM.md`): the `crm` library app, laid out as Calendar's; owner-based writes are the types' own `create|update|delete` rules (`principal.hasRole('manager', 'tenant')` or `record.owner == principal.user`), and a deal moves only through `deal.moveStage`, which uses *Move record* (`records.move`) to move and log in one commit.
