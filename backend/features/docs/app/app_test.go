@@ -57,6 +57,12 @@ func TestDocument(t *testing.T) {
 			}
 		}
 	}
+	// and the actions apps requiring it call (forge 35c-3)
+	for _, g := range d.Parts.Graphs {
+		if g.Graph.Kind == "server.action" {
+			need = append(need, g.ID)
+		}
+	}
 	for _, g := range graphs {
 		if !slices.Contains(need, g) {
 			t.Errorf("graph %s is not used", g)

@@ -8,7 +8,7 @@
   "spec": {
     "command": "page.add",
     "title": "Add a page",
-    "description": "Adds the target page (its id, from createPage) for its new document file: args {volume, file {volumeId, path: pages/\u003ctarget\u003e.doc.json}, parent?, title?, template?}. Use the createPage tool, which makes the file first; this alone makes no file.",
+    "description": "Adds the target page (its id, from createPage) for its new document file: args {volume, file {volumeId, path: pages/\u003ctarget\u003e.doc.json}, parent?, title?, template?, database? (a database row's page, under the database's page)}. Use the createPage tool, which makes the file first; this alone makes no file.",
     "args": {
       "type": "object",
       "properties": {
@@ -31,6 +31,10 @@
         "template": {
           "type": "boolean",
           "description": "Make it a template"
+        },
+        "database": {
+          "type": "string",
+          "description": "A database's id (35c-3): the page is that database's row page, under the database's page, out of the tree and not counted on its parent"
         }
       },
       "required": [
@@ -173,6 +177,30 @@
       }
     },
     {
+      "id": "dbId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "expr": "(args.database ?? \"\") == \"\" ? \"none\" : string(args.database)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "db",
+      "type": "records.get",
+      "title": "The database it is a row of",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "docsDatabase"
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -180,7 +208,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let v = string(args.volume ?? \"\");\nlet p = (args.parent ?? \"\") == \"\" ? nil : string(args.parent);\nlet f = args.file ?? {};\n{problem: state != nil ? \"there is already a page \" + target\n  : !may ? (p == nil ? \"you may not add pages to Volume \" + v : \"you may not add pages under page \" + p)\n  : string(f.volumeId ?? \"\") != v || string(f.path ?? \"\") != \"pages/\" + target + \".doc.json\" ? \"the page's file is pages/\" + target + \".doc.json in its Volume: make pages with createPage\"\n  : p != nil \u0026\u0026 parent == nil ? \"there is no page \" + p\n  : p != nil \u0026\u0026 string(parent.volume ?? \"\") != v ? \"the parent page is in another Volume\"\n  : p != nil \u0026\u0026 parent.trashedAt != nil ? \"the parent page is in the trash\" : \"\",\n values: {title: string(args.title ?? \"\"), volume: v, file: {volumeId: v, path: \"pages/\" + target + \".doc.json\"}, parent: p,\n   ancestors: p == nil ? [] : concat(map(parent.ancestors ?? [], string(#)), [p]), childCount: 0, rank: rank, template: args.template ?? false},\n parentUpdate: p == nil ? [] : [{id: p, set: {childCount: int(parent.childCount ?? 0) + 1}, expect: parent._seq}]}",
+        "expr": "let v = string(args.volume ?? \"\");\nlet p = (args.parent ?? \"\") == \"\" ? nil : string(args.parent);\nlet f = args.file ?? {};\nlet d = (args.database ?? \"\") == \"\" ? nil : string(args.database);\n{problem: state != nil ? \"there is already a page \" + target\n  : !may ? (p == nil ? \"you may not add pages to Volume \" + v : \"you may not add pages under page \" + p)\n  : string(f.volumeId ?? \"\") != v || string(f.path ?? \"\") != \"pages/\" + target + \".doc.json\" ? \"the page's file is pages/\" + target + \".doc.json in its Volume: make pages with createPage\"\n  : p != nil \u0026\u0026 parent == nil ? \"there is no page \" + p\n  : p != nil \u0026\u0026 string(parent.volume ?? \"\") != v ? \"the parent page is in another Volume\"\n  : p != nil \u0026\u0026 parent.trashedAt != nil ? \"the parent page is in the trash\"\n  : d != nil \u0026\u0026 (db == nil || string(db.page ?? \"\") != (p ?? \"\")) ? \"a database's row page goes under the database's page\" : \"\",\n values: {title: string(args.title ?? \"\"), volume: v, file: {volumeId: v, path: \"pages/\" + target + \".doc.json\"}, parent: p,\n   ancestors: p == nil ? [] : concat(map(parent.ancestors ?? [], string(#)), [p]), childCount: 0, rank: rank, template: args.template ?? false, database: d},\n parentUpdate: p == nil || d != nil ? [] : [{id: p, set: {childCount: int(parent.childCount ?? 0) + 1}, expect: parent._seq}]}",
         "type": "json"
       }
     },
@@ -485,6 +513,36 @@
       "to": {
         "node": "plan",
         "pin": "rank"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "dbId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "dbId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "db",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "db",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "db"
       }
     },
     {

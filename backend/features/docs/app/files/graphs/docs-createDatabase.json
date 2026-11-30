@@ -1,0 +1,481 @@
+{
+  "id": "docs-createDatabase",
+  "name": "Create a database",
+  "description": "Makes a database in a page as the caller (forge 35c-3): its rows' user-defined entity type (Create entity type, held by the new database record, with a Name property and the hidden Page link to each row's page), the database record (docs.database.add) and a first Table view (docs.view.add). The caller needs to change the page and to define the docs app's databases (a Docs role's entity:docsDatabase.define). Gives the database's and its entity type's ids.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "type": "string",
+            "description": "The page that holds it"
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "optional": true,
+            "description": "Its name; Untitled database when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "dbId",
+      "type": "data.expression",
+      "title": "The database's id, read once",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(fresh)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "newView",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "viewId",
+      "type": "data.expression",
+      "title": "The first view's id, read once",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "string(fresh)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "parent",
+      "type": "data.expression",
+      "title": "Held by the database record",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "{entity: \"docsDatabase\", id: db}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "expr": "trim(name ?? \"\") == \"\" ? \"Untitled database\" : trim(name)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "fields",
+      "type": "data.expression",
+      "title": "Name, and the link to each row's page",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "expr": "[{id: \"name\", name: \"Name\", type: \"text\", description: \"The row's title, also its page's\"}, {id: \"page\", name: \"Page\", type: \"text\", description: \"The id of the row's page (docsPage), made with the row\"}]",
+        "type": "json"
+      }
+    },
+    {
+      "id": "define",
+      "type": "records.createEntityType",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "{page: page, name: title, entity: entity, titleField: \"name\"}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "add",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "docs.database.add"
+      }
+    },
+    {
+      "id": "viewArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "{database: db, type: \"table\", visible: [\"name\"]}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "view",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "docs.view.add"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "database",
+            "type": "string"
+          },
+          {
+            "id": "entity",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "undefined",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "dbId",
+        "pin": "fresh"
+      }
+    },
+    {
+      "from": {
+        "node": "newView",
+        "pin": "id"
+      },
+      "to": {
+        "node": "viewId",
+        "pin": "fresh"
+      }
+    },
+    {
+      "from": {
+        "node": "dbId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "parent",
+        "pin": "db"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "title",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "define",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "define",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "parent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "define",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "fields",
+        "pin": "value"
+      },
+      "to": {
+        "node": "define",
+        "pin": "fields"
+      }
+    },
+    {
+      "from": {
+        "node": "define",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "undefined",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "define",
+        "pin": "message"
+      },
+      "to": {
+        "node": "undefined",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "define",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "add",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "dbId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "page"
+      },
+      "to": {
+        "node": "args",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "define",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "args",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "view",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "viewId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "view",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "dbId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "viewArgs",
+        "pin": "db"
+      }
+    },
+    {
+      "from": {
+        "node": "viewArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "view",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "view",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "view",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "dbId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "database"
+      }
+    },
+    {
+      "from": {
+        "node": "define",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "entity"
+      }
+    }
+  ]
+}

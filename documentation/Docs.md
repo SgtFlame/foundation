@@ -159,3 +159,19 @@ Word documents in and out, Markdown and EPUB out, PDF through print ([forge plan
 
 ### Tests
 `go test ./features/text/docx/ ./features/text/epub/ ./features/text/services/parseservice/... ./features/docs/...`: the corpus round trip, reading details, writing details, refusals (a zip bomb, too many elements), the child reader; an EPUB that passes `Check` and broken ones that do not; `TestParseDocx` in process and over NATS; `app`'s `TestWordImportAndExport` (an import with suggestions and comments, Word export reading back with the comments, Markdown, an EPUB with a subpage, no export without access).
+
+## Built in forge 35c-3
+
+Databases in pages, their rows pages ([forge plan 035c-3](../../forge/documentation/plans/035c-3-Databases.md)).
+
+- ***Database*** (`docsDatabase {page, volume, scope, name, entity, titleField}`, index `by_page`) and ***View*** (`docsView {database, scope, name, type (table, board, list, gallery, calendar), filter, sort, group, visible, rank}`, index `by_database`, ranked within its database) are the docs app's own types; `scope` is the page's ancestors with the page, so the page roles' row rules reach them as they reach pages.
+- A database's rows are records of its own **user-defined type** (35c-1, `entity.createUserDefined` with the database record as `Parent`, owned by the docs app) with a `name` (its title field) and a `page` property; each row's page is a `docsPage` with `database` set, under the database's page, not counted in its `childCount` and left out of `docs.tree` (`database: nil`).
+- Commands: `docs.database.add {page, name, entity, titleField}`, `docs.database.rename {name}`, `docs.view.add {database, name?, type, group?, filter?, sort?, visible?}` (ranked last), `docs.view.update` (only the fields given; `filter: null` clears), `docs.view.remove` (the last view is kept); `docs.page.add` takes `database` (a row page must be under the database's page). The live query `docs.databases {page}` gives `{access, databases: [{_id, name, entity, titleField, views}]}` for whoever may read the page.
+- `server.action` graphs over 35c-1's definition nodes, each checking the caller may write the page: `docs-createDatabase {page, name}` (the type with *Name* and *Page*, the record, a Table view showing Name), `docs-addRow {database, title, values}` (`createPage` with the database, then `record.create` on its type; gives `id` and `page`), `docs-addProperty {database, property}`, `docs-updateProperty {database, field, changes}`, `docs-removeProperty {database, field}` (Name and Page cannot be removed). `fn-docs-createPage` takes `database`.
+- Roles: Administrator and User hold `docsDatabase.*`, `docsView.*` and `docsDatabase.define`; *Page member* reads, creates, updates and defines them under its page, *Page commenter* and *Page guest* read them.
+
+### Not built
+- A row is a record at the tenant's records path (a user-defined type is not an installed version's), so the tenant's members reach rows by their tenant role and page guests do not see rows yet. A database whose `docs.database.add` is refused leaves its new type behind. Changing a property's type is not offered (only its name and a Select's options).
+
+### Tests
+`go test ./features/docs/app -run 'TestDatabases|TestDocument'`: a database made on a page with its Table view, a Select property, a row with its page, views added, changed and the last one kept, a person without write refused, and the server actions counted as used by the app's document.

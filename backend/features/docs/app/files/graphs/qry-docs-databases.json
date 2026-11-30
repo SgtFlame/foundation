@@ -1,0 +1,273 @@
+{
+  "id": "qry-docs-databases",
+  "name": "databases",
+  "description": "A page's databases with their views (forge 35c-3), for whoever may read the page: nothing when the caller may not.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "query": "databases",
+    "title": "A page's databases",
+    "description": "The databases of page, oldest first, each with its views in order: {access (write, comment, read or empty), databases: [{_id, name, entity, titleField, views: [{_id, name, type, group, filter, sort, visible}]}]}. params {page}",
+    "params": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "string",
+          "description": "The page that holds them"
+        }
+      },
+      "required": [
+        "page"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "name": "page",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pageQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{filter: {field: \"_id\", value: string(page ?? \"\")}, fields: [\"title\", \"volume\", \"parent\", \"ancestors\"], limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "pages",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "visible",
+      "type": "docs.visiblePages",
+      "title": "The page, when the caller may read it",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "dbQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {page: string(page ?? \"\")}, sort: [{field: \"_createdAt\"}], fields: [\"name\", \"entity\", \"titleField\"], limit: 50}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "dbs",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsDatabase"
+      }
+    },
+    {
+      "id": "viewsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "expr": "{filter: {field: \"database\", op: \"in\", value: map(dbs ?? [], string(#._id))}, sort: [{field: \"rank\"}], fields: [\"database\", \"name\", \"type\", \"group\", \"filter\", \"sort\", \"visible\", \"rank\"], limit: 500}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "views",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsView"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "let access = len(visible ?? []) == 0 ? \"\" : string(visible[0].access ?? \"\"); let byDb = groupBy(views ?? [], string(.database)); {access: access, databases: access == \"\" ? [] : map(dbs ?? [], ({_id: #._id, name: #.name, entity: #.entity, titleField: #.titleField ?? \"name\", views: byDb[string(#._id)] ?? []}))}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "pageQ",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "pageQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pages",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "pages",
+        "pin": "records"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "dbQ",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "dbQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dbs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "dbs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "viewsQ",
+        "pin": "dbs"
+      }
+    },
+    {
+      "from": {
+        "node": "viewsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "views",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "visible",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "visible"
+      }
+    },
+    {
+      "from": {
+        "node": "dbs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "dbs"
+      }
+    },
+    {
+      "from": {
+        "node": "views",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "views"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

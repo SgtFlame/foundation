@@ -1,0 +1,59 @@
+{
+  "id": "docsDatabase",
+  "name": "Database",
+  "owner": "app:docs",
+  "description": "A database in a page (forge 35c-3): its rows are records of its own user-defined entity type (entity), whose fields are the database's properties, each row with a row page (a docsPage with database set, under the database's page). scope (the page and its ancestors) is what page roles reach it by. Change databases only through docs.database.* and the docs app's database actions.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "text",
+      "description": "The id of the page that holds it",
+      "required": true
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "type": "text",
+      "description": "The page's Volume's id"
+    },
+    {
+      "id": "scope",
+      "name": "Scope",
+      "type": "list",
+      "description": "The page's id and its ancestors' ids, which page roles reach it by",
+      "items": {
+        "id": "item",
+        "name": "Id",
+        "type": "text"
+      }
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "Its name"
+    },
+    {
+      "id": "entity",
+      "name": "Entity type",
+      "type": "text",
+      "description": "Its rows' user-defined entity type (ud_<tsid>)"
+    },
+    {
+      "id": "titleField",
+      "name": "Title field",
+      "type": "text",
+      "description": "The rows' title property, name when left out"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_page",
+      "fields": [
+        "page"
+      ]
+    }
+  ]
+}

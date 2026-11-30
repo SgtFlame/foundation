@@ -1,0 +1,106 @@
+{
+  "id": "docsView",
+  "name": "Database view",
+  "owner": "app:docs",
+  "description": "A view of a database (forge 35c-3): how its rows are shown (type), which (filter), in what order (sort), grouped how (group: a board's column property, a list's groups) and which properties show (visible), in the database's order of views (rank). Change views only through docs.view.*.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "database",
+      "name": "Database",
+      "type": "text",
+      "description": "The database's id",
+      "required": true
+    },
+    {
+      "id": "scope",
+      "name": "Scope",
+      "type": "list",
+      "description": "The database page's id and its ancestors' ids, which page roles reach it by",
+      "items": {
+        "id": "item",
+        "name": "Id",
+        "type": "text"
+      }
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "Its name, shown on its tab"
+    },
+    {
+      "id": "type",
+      "name": "Type",
+      "type": "enum",
+      "description": "How the rows are shown",
+      "options": [
+        {
+          "id": "table",
+          "name": "Table"
+        },
+        {
+          "id": "board",
+          "name": "Board"
+        },
+        {
+          "id": "list",
+          "name": "List"
+        },
+        {
+          "id": "gallery",
+          "name": "Gallery"
+        },
+        {
+          "id": "calendar",
+          "name": "Calendar"
+        }
+      ]
+    },
+    {
+      "id": "filter",
+      "name": "Filter",
+      "type": "json",
+      "description": "The rows shown, as a records filter: {field, op, value} or {and|or: [...]}, over the properties' ids"
+    },
+    {
+      "id": "sort",
+      "name": "Sort",
+      "type": "json",
+      "description": "The rows' order, as records sorts: [{field, desc?}]"
+    },
+    {
+      "id": "group",
+      "name": "Group by",
+      "type": "text",
+      "description": "A board's column property (an enum), a list's groups, a calendar's date property"
+    },
+    {
+      "id": "visible",
+      "name": "Visible properties",
+      "type": "list",
+      "description": "The properties' ids shown, in order; every property when empty",
+      "items": {
+        "id": "item",
+        "name": "Id",
+        "type": "text"
+      }
+    },
+    {
+      "id": "rank",
+      "name": "Order",
+      "type": "rank",
+      "description": "Its place among the database's views",
+      "scope": "database"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_database",
+      "fields": [
+        "database",
+        "rank"
+      ]
+    }
+  ]
+}

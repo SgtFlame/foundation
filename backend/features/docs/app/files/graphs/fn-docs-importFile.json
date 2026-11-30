@@ -116,6 +116,13 @@
             "description": "The page's first content as Markdown (headings, lists, checklists, quotes, code, links), read into its document; used when there is no template or document"
           },
           {
+            "id": "database",
+            "name": "database",
+            "type": "string",
+            "optional": true,
+            "description": "A database's id (35c-3): the page is a row page of that database, under its page (parent)"
+          },
+          {
             "id": "document",
             "name": "document",
             "type": "json",

@@ -1,0 +1,585 @@
+{
+  "id": "cmd-docs-view-add",
+  "name": "docs.view.add",
+  "description": "Adds a view to a database (forge 35c-3), after its other views. Refused unless the sender may change the database's page.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "command": "view.add",
+    "title": "Add a database view",
+    "description": "Adds the target view to database: args {database, name?, type (table, board, list, gallery or calendar), group?, filter?, sort?, visible?}",
+    "args": {
+      "type": "object",
+      "properties": {
+        "database": {
+          "type": "string",
+          "description": "The database's id"
+        },
+        "name": {
+          "type": "string",
+          "description": "The view's name; its type's when left out"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "table",
+            "board",
+            "list",
+            "gallery",
+            "calendar"
+          ],
+          "description": "How the rows are shown"
+        },
+        "group": {
+          "type": "string",
+          "description": "A board's column property (an enum), a list's groups, a calendar's date property"
+        },
+        "filter": {
+          "type": "object",
+          "description": "The rows shown, as a records filter: {field, op, value} or {and|or: [...]}"
+        },
+        "sort": {
+          "type": "array",
+          "description": "The rows' order: [{field, desc?}]",
+          "items": {
+            "type": "object"
+          }
+        },
+        "visible": {
+          "type": "array",
+          "description": "The properties' ids shown, in order; every property when empty",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "database",
+        "type"
+      ]
+    },
+    "area": "rec",
+    "targetType": "docsView",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "dbId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(args.database ?? \"\") == \"\" ? \"none\" : string(args.database)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "db",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsDatabase"
+      }
+    },
+    {
+      "id": "pageId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(db?.page ?? \"\") == \"\" ? \"none\" : string(db.page)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "page",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "volumeId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(page?.volume ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "write",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "\"write\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "may",
+      "type": "docs.mayUseVolume",
+      "title": "May change the page",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "lastQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {database: string(args.database ?? \"\")}, sort: [{field: \"rank\", desc: true}], limit: 1, fields: [\"rank\"]}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "lastOnes",
+      "type": "records.query",
+      "title": "The last view",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsView"
+      }
+    },
+    {
+      "id": "after",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "expr": "len(tail ?? []) == 0 ? \"\" : string(tail[0].rank ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "endOf",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "expr": "\"\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "rank",
+      "type": "records.rankBetween",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "let d = string(args.database ?? \"\");\nlet t = string(args.type ?? \"\");\nlet names = {table: \"Table\", board: \"Board\", list: \"List\", gallery: \"Gallery\", calendar: \"Calendar\"};\nlet name = trim(string(args.name ?? \"\"));\n{problem: state != nil ? \"there is already a view \" + target\n  : db == nil ? \"there is no database \" + d\n  : !may ? \"you may not change page \" + string(db.page ?? \"\")\n  : !(t in keys(names)) ? \"a view is a table, board, list, gallery or calendar\" : \"\",\n values: {database: d, scope: db?.scope ?? [], name: name == \"\" ? (names[t] ?? \"View\") : name, type: t,\n   group: string(args.group ?? \"\"), filter: args.filter, sort: args.sort ?? [], visible: map(args.visible ?? [], string(#)), rank: rank}}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "create",
+      "type": "records.create",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsView"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "dbId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "dbId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "db",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "db",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pageId",
+        "pin": "db"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "page",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "volumeId",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "volumeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "may",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "value"
+      },
+      "to": {
+        "node": "may",
+        "pin": "access"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "may",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "lastQ",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "lastQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lastOnes",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "lastOnes",
+        "pin": "records"
+      },
+      "to": {
+        "node": "after",
+        "pin": "tail"
+      }
+    },
+    {
+      "from": {
+        "node": "endOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rank",
+        "pin": "before"
+      }
+    },
+    {
+      "from": {
+        "node": "after",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rank",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "db",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "db"
+      }
+    },
+    {
+      "from": {
+        "node": "may",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "may"
+      }
+    },
+    {
+      "from": {
+        "node": "rank",
+        "pin": "rank"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rank"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "create",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "values"
+      }
+    }
+  ]
+}
