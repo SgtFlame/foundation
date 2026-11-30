@@ -231,3 +231,7 @@ The fixture is the stack serve wires, with access control and a job runner for t
 - Retention settings and channel export.
 - Bridges: a mention of an outside member whose account is not linked stays as written (`@<member id>`). An outside file's content stays outside (the contract has no download).
 - A record command sent directly (`record.create` on `nexusMessage`) skips the command's checks: entity and row rules still hold, but such a message may claim `private: false` in a private channel.
+
+## Changed in forge 30m: a message's link in the facts
+
+A run's `facts` also carry `link`, the message's workbench link (`workbench:nexusChannel/<channel>?message=<message>`), so an agent with `tasks.create` can name it as the task's `source` (Tasks proposals from channel messages, forge 30m).
