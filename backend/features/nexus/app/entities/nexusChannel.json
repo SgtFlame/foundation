@@ -78,6 +78,12 @@
       "description": "The outside channel's id (channels.list on the bridge connection) whose messages appear here and to which messages here go (forge 26f-2)"
     },
     {
+      "id": "bridgeAccount",
+      "name": "Bridge account",
+      "type": "text",
+      "description": "The bridge connection's own member id on the outside service, kept by the app from its first post (or the echo of its first reaction), so its own reactions coming back are not counted as someone else's (forge 26f-2)"
+    },
+    {
       "id": "botModes",
       "name": "Bot modes",
       "type": "list",

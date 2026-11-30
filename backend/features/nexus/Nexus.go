@@ -46,6 +46,7 @@ const (
 	EntityAgent     = "nexusAgent"     // forge 28m: agents as channel members
 	EntityApproval  = "nexusApproval"  // forge 26j-2: a member's answer to a proposed reply
 	EntityIdentity  = "nexusIdentity"  // forge 26j-3a: an outside chat account linked to a person
+	EntityPin       = "nexusPin"       // forge 26d-4: a message pinned to its channel
 	EntityLinkClaim = "nexusLinkClaim" // forge 26j-3a: a person opening a one-time link
 	EntityBotRun    = "nexusBotRun"    // forge 26j-3b: a bot mention's plan, waiting for its confirmation
 )

@@ -30,11 +30,16 @@ type expansion struct {
 }
 
 // expansions checks a query's expand: visible relation fields, each once,
-// whose target is published (or user).
+// whose target is published (or user, also for user fields).
 func expansions(args features.ServiceArgs, d Deps, e records.EntityType, ids []string) ([]expansion, error) {
 	var out []expansion
 	for _, id := range ids {
 		f, _, ok := e.FieldByID(id)
+		// A user field (and createdBy, updatedBy) expands as a relation to
+		// user, giving the person's name (forge 40h follow-up)
+		if ok && records.ValueField(f).Type == "user" {
+			f.Type, f.Relation = "relation", &records.Relation{Entity: records.UserEntity}
+		}
 		if !ok || f.Hidden || f.Type != "relation" || f.Relation == nil {
 			return nil, log.Code("bad_expand").Errorf("%s has no relation field %q to expand", e.Name, id)
 		}

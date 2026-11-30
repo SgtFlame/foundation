@@ -337,7 +337,7 @@ func report(args features.ServiceArgs, deps Deps, id string, seq uint64) any {
 	return Report{Rev: d.Rev, Published: d.Published, Problems: []live.Problem{}, Keys: keys}
 }
 
-const requiresSchema = `"requires":{"type":"object","description":"{primitives: [component ids or families such as mui], apps: [app ids]}: what a tenant needs before the app installs","properties":{"primitives":{"type":"array","items":{"type":"string"}},"apps":{"type":"array","items":{"type":"string"}}}}`
+const requiresSchema = `"requires":{"type":"object","description":"{primitives: [component ids or families such as mui], apps: [app ids], optionalApps: [app ids]}: what a tenant needs before the app installs, and the apps it uses only when they are installed","properties":{"primitives":{"type":"array","items":{"type":"string"}},"apps":{"type":"array","items":{"type":"string"}},"optionalApps":{"type":"array","items":{"type":"string"},"description":"Apps whose parts it names but installs without; a trigger that needs one runs only while it is installed"}}}`
 
 func commandSpecs() []spec {
 	specs := []spec{

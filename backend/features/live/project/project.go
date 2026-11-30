@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,6 +37,8 @@ type Projections struct {
 	making   sync.Map // stream name → *sync.Mutex, one maker per name (forge 20a-1)
 	buckets  map[string]jetstream.KeyValue
 	running  map[string]jetstream.ConsumeContext
+	noted    sync.Map // resolved projectors written down (NoteResolved)
+	settled  sync.Map // "<tenant>/<resolved id>" a read waited for once (SettleOnce)
 	ctx      context.Context
 	cancel   context.CancelFunc
 	stopping bool
@@ -729,6 +732,29 @@ func (p *Projections) Settle(ctx context.Context, tenant uint64, projector strin
 			return ctx.Err()
 		case <-time.After(20 * time.Millisecond):
 		}
+	}
+}
+
+// SettleOnce waits, the first time this process reads a projector's
+// generation for a tenant, until it has folded what its stream held then,
+// at most wait; later calls return at once. A projector no one had read
+// yet starts folding on its first read, so that read would otherwise see
+// a part of its stream (a channel's message count short by the messages
+// not yet folded, forge 26d-4). Failing to settle is not an error: the
+// read goes ahead, and a query still runs again as the value changes.
+func (p *Projections) SettleOnce(ctx context.Context, tenant uint64, projector string, wait time.Duration) {
+	pr, err := p.resolve(ctx, tenant, projector)
+	if err != nil {
+		return
+	}
+	key := strconv.FormatUint(tenant, 10) + "/" + pr.ID
+	if _, done := p.settled.Load(key); done {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	if p.Settle(ctx, tenant, projector) == nil {
+		p.settled.Store(key, true)
 	}
 }
 

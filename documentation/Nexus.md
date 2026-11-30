@@ -121,6 +121,7 @@ The Messaging app's channel agents (forge plan `026j-2-AgentsInChannels.md`) ans
 - **Proposed replies.** *Agent* gained `autonomy` (`post`, the default, or `propose`). A proposing agent's reply is posted with `proposed: true`; the bridge does not send it outward. `message.approve {approve}` (target the message) lets a member of its channel (a person) approve or dismiss it once: it records a *Approval* (`nexusApproval`, id the message's: `message`, `channel`, `user`, `approve`, `private`), and the `onApproval` trigger, as the app, clears `proposed` and sets `approvedBy`, or deletes the message's text. A person cannot change an agent's message, hence the separate record and trigger. Members and channel agents read approvals.
 - **Tested** by `TestAgentCitesAndProposes` (a scripted `kb.search` over a Volume: sources on the reply, a proposal, a refused approval from outside the channel, approve and dismiss), with the fixture's scripted model now able to call tools.
 - **Not built.** An approved reply is not bridged outward afterwards (the bridge skips the app's own changes).
+- **Fixed later (2026-11-29)**: an agent whose `volumes` held ids as text (as the Channel agents page keeps them) failed every run at `nexus-agentRun`'s plan; ids and `{id}` objects are both taken now, and `TestAgentCitesAndProposes` gives its agent Volumes as ids.
 
 ## Changed in forge 26j-3a: chat identities
 
@@ -131,7 +132,7 @@ A bot obeys only people of the tenant, so an outside chat account is linked to o
 - **Heard only where held.** The app hears a connection's events only once a record of its own holds the connection (a bridged channel today, a bot binding in 26j-3b).
 - **Settings.** The manifest's first settings: `publicUrl` and `linkPage`.
 - **Tested** by `TestChatIdentities`: one direct message per *link me* (none for a message that does not mention the bot), a claimed link linking the account, a second claim refused, a made-up token refused with its reason, identities private to their person and removable by them alone.
-- **Not built.** Prefilling the email the service verified, removing identities when a membership is revoked, and a tenant administrator's view of every identity (the admin role reads them).
+- **Not built.** Prefilling the email the service verified and a tenant administrator's view of every identity (the admin role reads them).
 
 ## Changed in forge 26j-3b: bot mentions, plans and personal agents
 
@@ -180,7 +181,39 @@ A channel agent can listen: it reads every message people write in its channels,
 - a two-message burst read once and answered on its last message;
 - a mention that runs the agent the usual way and is not also heard.
 
+## Changed in forge 26j-4b: guests on outside chat
+
+A guest (`MultiTenant.md` › *Changed in forge 26j-4a*) never signs in, so they cannot claim the bot's one-time link or make a personal agent. A Nexus administrator (the *Nexus administrator* role on the tenant, or the tenant's Owner) vouches for them instead:
+
+- **`nexus.identity.vouch`** (`cmd-nexus-identity-vouch`, action `entity:nexusIdentity.create`; target `<connection>-<outside id>`, args `{connection, outsideId, user, nickname?, agentName?}`) links the outside account to the person with `verifiedBy: "admin:<administrator id>"`, and makes the person's personal agent (`personal`, `person` theirs, made by the administrator) when they have none, in one batch. It refuses a mismatched target and an account already linked. `nexusIdentity`'s create and update rules allow a user only for such a record, and only when they are the Owner or hold `admin` on the tenant; `nexusAgent`'s create rule lets them make a personal agent for someone else.
+- The administrator grants that agent roles as for any agent (the Share dialog on its record); it holds nothing until then.
+- **`nexus-botMention`** now finds a person's personal agent by `person` rather than its creator, so an agent an administrator made works for its guest.
+- **A guest's requests an hour**: an account whose `verifiedBy` starts with `admin:` counts the requests the bot runs for it on its identity (`runsHour`, `runs`, written as the app) and, at the app setting `guestRunsPerHour` (20; 0 for no limit), is told to ask again next hour, once per hour, without a run.
+- **Leaving the tenant unlinks**: `nexus-botMention`, `nexus-botConfirm` and `nexus-bridgePull` read an identity with its `user` expanded and take it only while that person is still a member or guest (the expansion names the tenant's people alone), so a removed guest's mention gets the link hint, their plan cannot be confirmed, and their outside messages are an outsider's.
+- **The links go too** (forge 26j-4, later): the hourly `onPruneIdentities` trigger (`nexus-onPruneIdentities`, as the app) deletes every `nexusIdentity` whose `user` no longer expands, at most 500 a run, so a person who comes back links again. Their personal agent and its grants stay. `TestVouchedGuests` runs the tick (`stack.tick`).
+
+## Changed in forge 26d-4: what the message list draws
+
+So the Messaging app's list draws each row from the row alone, the app keeps on every message:
+- `startsDay` (the first message of its day in its channel or thread, for a day divider) and `continues` (the same author, agent and outside author as the message before, within five minutes, for grouping), set by the `onMessageShape` trigger (`nexus-onMessageShape`, as the app, on every new message, the app's own too);
+- for a reply, its parent's `replies` count and `lastReplyAt`, set by the same trigger;
+- `reactions`, `[{emoji, count, users}]` from the `nexusReaction` records, kept by `onReactionCount` (`nexus-onReactionCount`) whenever someone's reactions change.
+
+A person cannot create a message carrying `reactions` or `replies`. **Pins**: `nexus.message.pin {pinned?}` (`cmd-nexus-message-pin`, on the message, `record.read`) makes or removes `nexusPin` `pin-<message>` (`channel`, `message`, `by`, `author` (an agent's or outsider's name), `authorUser` (the person, a `user` relation), `text` cut at 280 characters, `private`); anyone who reads the message may pin or unpin it, and a private channel's pins are its members' alone (row rules as messages'). `TestMessageShape` covers it.
+
+## Changed in forge 26f-2: reactions and files across a bridge
+
+**Reactions** cross both ways. *Message* gained `reactionsSent` (the emoji names the bridge connection's account holds on the outside message) and `outsideReactions` (`{<emoji>: [outside member ids]}`), *Channel* `bridgeAccount` (the connection's own member id, kept from the first post's author by `nexus-bridgePush`, or learned from the echo of its first reaction). Out: `onBridgeReact` (`nexus-onBridgeReact`, on a person's `nexusReaction` change in a bridged channel) enqueues `nexus-bridgeReact` on the message's bridge key (`bridge-<message>`, so it follows the message's own post), which adds as the connection's account each emoji someone here holds and takes back each no one does, by its chat.messaging name, then keeps `reactionsSent`. In: `onBridgedReaction` (`nexus-onBridgedReaction`, on `reactionChanged`) enqueues `nexus-bridgeReactIn` on the outside message's key, which keeps the outside member under the emoji and counts the message's `reactions` again with them; `onReactionCount` counts `outsideReactions` too. The bridge's own echo is left out. Emoji map to names with literals in the graphs, which `TestBridgeEmojiMaps` checks against `messaging.EmojiOf`/`NameOf`.
+
+**Files**: *Message*'s `files` is a list of `file` fields (it was `json`), so a message's files are checked as its sender's uploads and served to its readers. `nexus-bridgePush` uploads each with `file.upload` (its content read by Records' *File content*, at most 700 KB; a larger one is named in the text) and attaches them to the post. A message that came in keeps its files' names in `outsideFiles` (`[{name, size, contentType}]`); their content stays outside. A person cannot create a message carrying `outsideFiles` or `outsideReactions`. **Mentions**: a mention of an outside member whose account is linked to a person (`nexusIdentity` on the bridge's connection) comes in as a mention of that person, written `@<their name>` as the composer writes it (`nexus-bridgePull`), and `onMessage` now also notifies on the app's own messages, so they are told; a mention here of a person with a linked account goes out as `@<member id>` (`nexus-bridgePush`). What the bridge holds (`outsideSynced.text`) is the text as written here, so neither side edits the other back. **An outside delete before its post** (each has its own trigger) makes the message already deleted, under the id the post would make, so the late post finds it and adds nothing. **An approved proposal goes out**: `onApproval`, having made an agent's proposed reply a plain one as the app, enqueues `nexus-bridgePush` for it (the bridge never takes the app's own changes; a reply holding an outsider's plan stays, its agent's own message going out instead). `TestBridgeReactions`, `TestBridgeFiles`, `TestBridgeMentions`, `TestBridgeDeleteBeforePost` and `TestBridgeApprovedProposal` cover them.
+
+## Changed in forge 26f-2: outside avatars
+
+The `chat.messaging@1` contract's message author has an optional `avatar`: an https URL, or a data: image, of their picture when the service gives one. Slack gives the profile's `image_72` and Discord the avatar on its CDN; Teams gives none, since Graph's photos need a token. The Messaging test server draws an initial on a colour as an SVG data image. A bridged message keeps it as `authorAvatar`, which Messaging shows beside the outside author's name. `TestBridge` checks it.
+
 ## Tests
+
+- `TestVouchedGuests` (26j-4b): only an administrator vouches; the guest's agent is made, answers a mention, and the request is counted; at the limit the guest is told to wait; once he leaves the tenant his mention gets the link hint.
 
 `go test ./features/nexus`:
 - `TestReadChannelTool` runs `nexus.readChannel` as the chat does: passages with their links, deleted messages left out, `since` and `until`, and a private channel refused.
@@ -196,5 +229,5 @@ The fixture is the stack serve wires, with access control and a job runner for t
 - Mention counts per channel: mentions reach people as notifications instead.
 - Removing someone else from a channel.
 - Retention settings and channel export.
-- Bridges: reactions and files do not cross yet. An outside delete that arrives before its post (each event has its own trigger) leaves the post. The contract's authors carry no avatar yet. Mentions of outside members stay as written (`@<member id>`).
+- Bridges: a mention of an outside member whose account is not linked stays as written (`@<member id>`). An outside file's content stays outside (the contract has no download).
 - A record command sent directly (`record.create` on `nexusMessage`) skips the command's checks: entity and row rules still hold, but such a message may claim `private: false` in a private channel.

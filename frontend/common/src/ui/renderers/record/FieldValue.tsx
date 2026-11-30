@@ -6,6 +6,7 @@ import { fileUrl, plainText, type FileRef, type RichTextDoc } from '../../../ser
 import type { RendererProps } from '../../points.ts'
 import { shownAs, type Field } from './fields.ts'
 import MarkdownText from '../../../components/markdown/MarkdownText.tsx'
+import { useUserNames } from '../../../components/undo/UndoButtons.tsx'
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
 
@@ -122,6 +123,9 @@ export function FieldDisplay({ field, value, expanded, entity, record }: FieldDi
     case 'longText':
     case 'richText':
       return <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{valueText(field, value)}</Typography>
+    case 'user':
+      if (!expanded) return <UserName id={str(value)} />
+      break
     case 'json':
     case 'list':
     case 'object':
@@ -133,6 +137,13 @@ export function FieldDisplay({ field, value, expanded, entity, record }: FieldDi
       )
   }
   return <Typography variant="body2">{valueText(field, value, expanded)}</Typography>
+}
+
+// A user field's person by name, from the tenant's members (forge 40h
+// follow-up), else by id
+function UserName({ id }: { id: string }) {
+  const users = useUserNames()
+  return <Typography variant="body2">{users.get(id) ?? `User ${id}`}</Typography>
 }
 
 export function RecordFieldValue(p: RendererProps) {

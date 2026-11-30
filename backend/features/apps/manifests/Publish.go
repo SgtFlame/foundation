@@ -301,7 +301,7 @@ func (c *decision) pin(m apps.Manifest) (apps.Version, []live.Problem) {
 		v.Entities[e] = et.Version
 		if et.Owner == apps.Owner(m.ID) {
 			v.Owned = append(v.Owned, e)
-		} else if app, ok := strings.CutPrefix(et.Owner, "app:"); ok && slices.Contains(m.Requires.Apps, app) {
+		} else if app, ok := strings.CutPrefix(et.Owner, "app:"); ok && m.Requires.Uses(app) {
 			if v.Required == nil {
 				v.Required = map[string]string{}
 			}

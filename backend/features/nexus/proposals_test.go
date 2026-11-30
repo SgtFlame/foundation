@@ -18,7 +18,8 @@ func TestAgentCitesAndProposes(t *testing.T) {
 	s.ok(bo, "channel.join", "help", nil)
 	s.ok(ana, "message.post", "m0", map[string]any{"channel": "help", "text": "The mockups are up for review"})
 	res := s.record(ana, "record.create", "", map[string]any{"entity": nexus.EntityAgent, "values": map[string]any{
-		"name": "Helper", "instructions": "Answer from the channel.", "level": "fast", "autonomy": "propose", "tools": []string{"nexus.readChannel"}}})
+		"name": "Helper", "instructions": "Answer from the channel.", "level": "fast", "autonomy": "propose", "tools": []string{"nexus.readChannel"},
+		"volumes": []string{"110000000000000002"}}}) // volumes as ids, as the Channel agents page keeps them
 	if res.Common.Code >= 300 {
 		t.Fatalf("making the agent: %s %+v", res.Common.Message, res.Problems)
 	}

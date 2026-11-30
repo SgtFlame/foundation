@@ -417,6 +417,15 @@ type dUser struct {
 	Username   string `json:"username"`
 	GlobalName string `json:"global_name"`
 	Bot        bool   `json:"bot"`
+	Avatar     string `json:"avatar"`
+}
+
+// picture is the user's avatar on Discord's CDN, none when they have none.
+func (u dUser) picture() string {
+	if u.Avatar == "" || u.ID == "" {
+		return ""
+	}
+	return "https://cdn.discordapp.com/avatars/" + u.ID + "/" + u.Avatar + ".png?size=64"
 }
 
 func (u dUser) name() string {
@@ -615,7 +624,7 @@ func (x *Session) convertIn(m dMessage, ch, thread string) messaging.Message {
 	if m.EditedTimestamp != nil {
 		out.Edited = *m.EditedTimestamp
 	}
-	out.Author = messaging.Author{ID: m.Author.ID, Name: m.Author.name(), Bot: m.Author.Bot}
+	out.Author = messaging.Author{ID: m.Author.ID, Name: m.Author.name(), Bot: m.Author.Bot, Avatar: m.Author.picture()}
 	if m.Member != nil && m.Member.Nick != nil && *m.Member.Nick != "" {
 		out.Author.Name = *m.Member.Nick
 	}

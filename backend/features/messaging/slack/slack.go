@@ -379,6 +379,7 @@ type sUser struct {
 		Email       string `json:"email"`
 		DisplayName string `json:"display_name"`
 		RealName    string `json:"real_name"`
+		Image72     string `json:"image_72"`
 	} `json:"profile"`
 }
 
@@ -593,6 +594,9 @@ func convert(m sMessage, channel string, dir map[string]sUser) messaging.Message
 	out.Author = messaging.Author{ID: m.User}
 	if u, ok := dir[m.User]; ok {
 		out.Author.Name, out.Author.Bot = u.display(), u.IsBot
+		if strings.HasPrefix(u.Profile.Image72, "https://") {
+			out.Author.Avatar = u.Profile.Image72
+		}
 	}
 	if m.User == "" {
 		out.Author.ID, out.Author.Bot = m.BotID, true

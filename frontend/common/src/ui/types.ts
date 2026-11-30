@@ -89,8 +89,11 @@ export function applyPatch(root: UiNode, patch: UiPatch): UiNode {
       }))
     case 'insert':
       return updateAt(root, path, (parent) => {
-        const children = [...(parent.children ?? [])]
-        children.splice(patch.index ?? children.length, 0, patch.node!)
+        // A child already there under the key is replaced, never doubled:
+        // a patch the tree already holds (a session resumed while its
+        // patches were on their way) drew two of one node (forge 26d-4)
+        const children = (parent.children ?? []).filter((c) => c.key !== patch.node!.key)
+        children.splice(Math.min(patch.index ?? children.length, children.length), 0, patch.node!)
         return { ...parent, children }
       })
     case 'move':

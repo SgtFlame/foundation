@@ -70,6 +70,7 @@ type AgentConfig struct {
 
 // Contribute registers the nodes and the ToolSet type.
 func Contribute(reg *extensions.Registry, deps func() Deps) {
+	contributeListQuery(reg)
 	cognition.Types.Register(reg, cognition.DataType{Descriptor: extensions.Descriptor{ID: TypeToolSet, Order: 300, Source: "tools"},
 		Color: "#26a69a", Description: "Tools a model may call: server and client tools by name, maybe re-described, and graph tools"})
 	cognition.Nodes.Register(reg, cognition.NodeType{

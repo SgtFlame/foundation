@@ -376,7 +376,7 @@ func TestDocumentChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Parts.Entities) != 7 || len(d.Parts.Graphs) < 15 {
+	if len(d.Parts.Entities) != 8 || len(d.Parts.Graphs) < 15 {
 		t.Fatalf("%d entity types and %d graphs", len(d.Parts.Entities), len(d.Parts.Graphs))
 	}
 }
@@ -543,6 +543,15 @@ func TestTaskModel(t *testing.T) {
 	f.okOn(alice, "tasks.task.accept", tasks.EntityTask, proposal, map[string]any{})
 	if p := f.get(tasks.EntityTask, proposal); p["state"] != "active" {
 		t.Errorf("accepted: %v", p)
+	}
+	// Forge 30f: accepting may choose another project: first to-do status, last
+	other := f.newProject(owner, "Other board", []string{strconv.FormatUint(alice, 10)}, nil)
+	out = f.tool(f.asAgent(triage, ""), "tasks.create", map[string]any{"project": web, "title": "Elsewhere", "source": map[string]any{"link": "workbench:mailThread/8"}})
+	moved, _ := out["task"].(string)
+	eventually(t, "the second proposal", 5*time.Second, func() bool { return f.get(tasks.EntityTask, moved)["_id"] != nil })
+	f.okOn(alice, "tasks.task.accept", tasks.EntityTask, moved, map[string]any{"project": other})
+	if p := f.get(tasks.EntityTask, moved); p["state"] != "active" || fmt.Sprint(p["project"]) != other || !strings.HasPrefix(fmt.Sprint(p["status"]), other) {
+		t.Errorf("accepted into another project: %v", p)
 	}
 	// A run confined to one task changes only that one
 	confined := f.asAgent(planner, "taskItem:"+drafted)
