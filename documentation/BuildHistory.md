@@ -1329,3 +1329,7 @@ Nexus's hourly `onPruneIdentities` trigger deletes outside chat links whose pers
 ## Forge 26j-2, later: agents with Volumes run; reversed lists land where scrolled (2026-11-29)
 
 `nexus-agentRun` takes an agent's `volumes` as ids or `{id}` objects (ids as text failed every run). A reversed `mui.virtualList` scrolls to `scrollIndex` again while its measured height settles.
+
+## Forge 26f-1, later: the test server's live state (2026-11-30)
+
+`msgtest.state {connection}` is a live query of the Messaging test server's workspace as the caller's connection sees it (Connectors.md › *Built in forge 26f-1*), which forge's *Messaging test server* page follows. Test with `go test ./features/nexus -run TestTestServerState`.
