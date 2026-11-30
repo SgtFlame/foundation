@@ -2,14 +2,15 @@
   "id": "docs",
   "name": "Docs",
   "icon": "description",
-  "description": "The docs library app (forge 35a-2): pages, each a document file in a Volume, in a tree per Volume held in the page records, with icons, covers, templates, favourites and a trash purged after trashDays. A Volume's grants are the floor of who may read and change its pages. A page may also be shared with someone by a page role (Member, Commenter, Guest) that reaches its subpages (forge 35a-3), links between pages are kept as backlinks, and pages take comments with threads, mentions and assignment (forge 35b-3), and a page's versions are kept as it is saved, named and restored (forge 35b-4). A page may hold databases whose rows are pages, with their views (forge 35c-3). Forge's Docs app requires it for its pages.",
+  "description": "The docs library app (forge 35a-2): pages, each a document file in a Volume, in a tree per Volume held in the page records, with icons, covers, templates, favourites and a trash purged after trashDays. A Volume's grants are the floor of who may read and change its pages. A page may also be shared with someone by a page role (Member, Commenter, Guest) that reaches its subpages (forge 35a-3), links between pages are kept as backlinks, and pages take comments with threads, mentions and assignment (forge 35b-3), and a page's versions are kept as it is saved, named and restored (forge 35b-4). A page may hold databases whose rows are pages, with their views (forge 35c-3). Forge's Docs app requires it for its pages; writing projects (forge 35f-1): a page subtree with its kind, style profile, glossary and reference pages, which the writer modes read.",
   "entities": [
     "docsPage",
     "docsFavourite",
     "docsComment",
     "docsVersion",
     "docsDatabase",
-    "docsView"
+    "docsView",
+    "docsProject"
   ],
   "commands": [
     {
@@ -109,6 +110,20 @@
       "action": "entity:docsView.delete",
       "title": "Remove a database view",
       "description": "Removes the target view; a database keeps at least one"
+    },
+    {
+      "type": "project.set",
+      "graph": "cmd-docs-project-set",
+      "action": "entity:docsProject.update",
+      "title": "Set a page's writing project",
+      "description": "Makes the target project on a page, or changes only the fields given: kind, mode, draft, the style profile (audience, voice, tense, pointOfView, spelling, avoid, prefer, styleNote, examples), the glossary and the reference subpage"
+    },
+    {
+      "type": "project.remove",
+      "graph": "cmd-docs-project-remove",
+      "action": "entity:docsProject.delete",
+      "title": "Stop a writing project",
+      "description": "Removes the target project; its pages are kept and use the general Writer"
     }
   ],
   "queries": [
@@ -166,6 +181,11 @@
       "name": "databases",
       "graph": "qry-docs-databases",
       "description": "A page's databases with their views in order, for whoever may read the page: {access, databases: [{_id, name, entity, titleField, views}]}; params {page}"
+    },
+    {
+      "name": "project",
+      "graph": "qry-docs-project",
+      "description": "The writing project a page is in, nearest first, for whoever may read the page: {access, project, own}; params {page}"
     }
   ],
   "tools": [
@@ -189,6 +209,13 @@
       "title": "Delete a page forever",
       "effect": "write",
       "description": "Deletes a page in the trash for good, with the subpages trashed with it: their document files and records"
+    },
+    {
+      "name": "publishHugo",
+      "graph": "fn-docs-publishHugo",
+      "title": "Publish a page to a Hugo site",
+      "effect": "external",
+      "description": "Commits a page as a Hugo page bundle (YYYYMMDD-slug/index.md, always draft: true, with its pictures) under root in a site's git repository, on its own branch, and opens a draft pull request into base; gives the pull request's url. The person takes the post out of draft by hand after previewing it"
     }
   ],
   "roles": [
@@ -204,7 +231,8 @@
         "entity:docsVersion.*",
         "entity:docsDatabase.*",
         "entity:docsView.*",
-        "entity:docsDatabase.define"
+        "entity:docsDatabase.define",
+        "entity:docsProject.*"
       ]
     },
     {
@@ -218,7 +246,8 @@
         "entity:docsVersion.*",
         "entity:docsDatabase.*",
         "entity:docsView.*",
-        "entity:docsDatabase.define"
+        "entity:docsDatabase.define",
+        "entity:docsProject.*"
       ]
     },
     {
@@ -237,14 +266,19 @@
         "entity:docsDatabase.create",
         "entity:docsDatabase.update",
         "entity:docsDatabase.define",
-        "entity:docsView.*"
+        "entity:docsView.*",
+        "entity:docsProject.read",
+        "entity:docsProject.create",
+        "entity:docsProject.update",
+        "entity:docsProject.delete"
       ],
       "rowRules": {
         "docsPage": "principal.hasRole('pageMember', concat([record._id ?? \"\"], record.ancestors ?? []))",
         "docsComment": "principal.hasRole('pageMember', record.scope ?? [])",
         "docsVersion": "principal.hasRole('pageMember', record.scope ?? [])",
         "docsDatabase": "principal.hasRole('pageMember', record.scope ?? [])",
-        "docsView": "principal.hasRole('pageMember', record.scope ?? [])"
+        "docsView": "principal.hasRole('pageMember', record.scope ?? [])",
+        "docsProject": "principal.hasRole('pageMember', record.scope ?? [])"
       },
       "agentWarning": "An agent that is a member may change the page and every page under it"
     },
@@ -256,13 +290,15 @@
         "entity:docsPage.read",
         "entity:docsComment.*",
         "entity:docsDatabase.read",
-        "entity:docsView.read"
+        "entity:docsView.read",
+        "entity:docsProject.read"
       ],
       "rowRules": {
         "docsPage": "principal.hasRole('pageCommenter', concat([record._id ?? \"\"], record.ancestors ?? []))",
         "docsComment": "principal.hasRole('pageCommenter', record.scope ?? [])",
         "docsDatabase": "principal.hasRole('pageCommenter', record.scope ?? [])",
-        "docsView": "principal.hasRole('pageCommenter', record.scope ?? [])"
+        "docsView": "principal.hasRole('pageCommenter', record.scope ?? [])",
+        "docsProject": "principal.hasRole('pageCommenter', record.scope ?? [])"
       }
     },
     {
@@ -273,13 +309,15 @@
         "entity:docsPage.read",
         "entity:docsComment.read",
         "entity:docsDatabase.read",
-        "entity:docsView.read"
+        "entity:docsView.read",
+        "entity:docsProject.read"
       ],
       "rowRules": {
         "docsPage": "principal.hasRole('pageGuest', concat([record._id ?? \"\"], record.ancestors ?? []))",
         "docsComment": "principal.hasRole('pageGuest', record.scope ?? [])",
         "docsDatabase": "principal.hasRole('pageGuest', record.scope ?? [])",
-        "docsView": "principal.hasRole('pageGuest', record.scope ?? [])"
+        "docsView": "principal.hasRole('pageGuest', record.scope ?? [])",
+        "docsProject": "principal.hasRole('pageGuest', record.scope ?? [])"
       }
     }
   ],

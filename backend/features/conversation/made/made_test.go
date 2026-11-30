@@ -341,3 +341,38 @@ func (h *host) Reply(args conversation.ReplyArgs) (conversation.ReplyOutcome, er
 	h.replied = args
 	return conversation.ReplyOutcome{OK: true, Round: conversation.Round{Reply: "Use the reset link."}}, nil
 }
+
+// chat.mode.copy copies a mode Ana sees, its graph whole and its focus,
+// under a new label (forge 35f-1), and refuses a mode she does not see.
+func TestCopy(t *testing.T) {
+	f := setup(t)
+	res, err := f.tool(ana, "chat.mode.create", support)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := res.Content["mode"].(string)
+	seq, _ := res.Content["seq"].(uint64)
+	f.modes(ana, seq)
+	cp, err := f.tool(ana, "chat.mode.copy", map[string]any{"mode": id, "label": "Support, brief"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied, _ := cp.Content["mode"].(string)
+	seq, _ = cp.Content["seq"].(uint64)
+	mine := f.modes(ana, seq)
+	m, ok := mine.Find(copied)
+	if !ok || copied == id || m.Icon != "🎧" || m.Purpose == "" || m.Focus == nil || m.Focus.Kinds[0] != "app:mail:*" {
+		t.Fatalf("copy = %+v %v", m, ok)
+	}
+	g, ok := f.engine.Graph(ana, copied)
+	if !ok || g.Name != "Support, brief" {
+		t.Fatalf("graph %+v %v", g, ok)
+	}
+	n, _ := g.NodeByID("toolList")
+	if !strings.Contains(string(n.Config), `[\"kb.search\"]`) {
+		t.Fatalf("the copy's tools: %s", n.Config)
+	}
+	if _, err := f.tool(ana, "chat.mode.copy", map[string]any{"mode": "nope", "label": "X"}); err == nil {
+		t.Fatal("copied a mode that does not exist")
+	}
+}

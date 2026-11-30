@@ -1,0 +1,163 @@
+{
+  "id": "docsProject",
+  "name": "Writing project",
+  "owner": "app:docs",
+  "description": "A writing project (forge 35f-1): a page and its subpages written as one work, its kind picking the writer mode, with a style profile, a glossary and a reference subpage every round in it reads first. scope (the page and its ancestors) is what page roles reach it by. Change projects only through docs.project.*.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "text",
+      "description": "The project's root page",
+      "required": true
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "type": "text",
+      "description": "The page's Volume's id"
+    },
+    {
+      "id": "scope",
+      "name": "Scope",
+      "type": "list",
+      "description": "The page's id and its ancestors' ids, which page roles reach it by",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      }
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "Its name"
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What is written, which picks the writer mode",
+      "options": [
+        {
+          "id": "general",
+          "name": "General"
+        },
+        {
+          "id": "technical",
+          "name": "Technical"
+        },
+        {
+          "id": "fantasy",
+          "name": "Fantasy"
+        },
+        {
+          "id": "scifi",
+          "name": "Science fiction"
+        },
+        {
+          "id": "poetry",
+          "name": "Poetry"
+        }
+      ]
+    },
+    {
+      "id": "mode",
+      "name": "Mode",
+      "type": "text",
+      "description": "A chat mode the project's pages use in place of its kind's"
+    },
+    {
+      "id": "draft",
+      "name": "Draft new text",
+      "type": "bool",
+      "description": "Whether the writer may draft new text, as suggestions; else it critiques and edits only"
+    },
+    {
+      "id": "audience",
+      "name": "Audience",
+      "type": "text",
+      "description": "Who reads it"
+    },
+    {
+      "id": "voice",
+      "name": "Voice",
+      "type": "text",
+      "description": "The voice, e.g. warm and direct"
+    },
+    {
+      "id": "tense",
+      "name": "Tense",
+      "type": "text",
+      "description": "The tense"
+    },
+    {
+      "id": "pointOfView",
+      "name": "Point of view",
+      "type": "text",
+      "description": "The point of view"
+    },
+    {
+      "id": "spelling",
+      "name": "Spelling",
+      "type": "text",
+      "description": "us or uk; none when empty"
+    },
+    {
+      "id": "avoid",
+      "name": "Avoid",
+      "type": "list",
+      "description": "Words and phrases to avoid",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      }
+    },
+    {
+      "id": "prefer",
+      "name": "Prefer",
+      "type": "list",
+      "description": "Words and phrases to prefer",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      }
+    },
+    {
+      "id": "styleNote",
+      "name": "Style note",
+      "type": "longText",
+      "description": "Anything else about the style"
+    },
+    {
+      "id": "examples",
+      "name": "Examples",
+      "type": "json",
+      "description": "Passages the person marked as their voice, a list of text"
+    },
+    {
+      "id": "glossary",
+      "name": "Glossary",
+      "type": "json",
+      "description": "Terms as they must be written: [{term, avoid?: [forms]}]"
+    },
+    {
+      "id": "reference",
+      "name": "Reference",
+      "type": "text",
+      "description": "A subpage whose pages every round reads first"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_page",
+      "fields": [
+        "page"
+      ]
+    }
+  ]
+}

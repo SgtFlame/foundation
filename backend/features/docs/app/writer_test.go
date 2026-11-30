@@ -25,6 +25,7 @@ import (
 	docstools "github.com/SgtFlame/foundation/backend/features/docs/tools"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
 	collabimpl "github.com/SgtFlame/foundation/backend/features/kb/services/collabservice/impl"
+	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 	"github.com/SgtFlame/foundation/backend/features/tools"
@@ -34,8 +35,9 @@ import (
 // scriptedChat answers each streamed call with the next message of its
 // script, as a model would, streamed or not.
 type scriptedChat struct {
-	mu     sync.Mutex
-	script []chatservice.Message
+	mu      sync.Mutex
+	script  []chatservice.Message
+	systems []string // each call's system prompt
 }
 
 func (c *scriptedChat) next() chatservice.Message {
@@ -48,11 +50,17 @@ func (c *scriptedChat) next() chatservice.Message {
 	return msg
 }
 
-func (c *scriptedChat) Complete(chatservice.CompleteArgs) chatservice.CompleteResponse {
+func (c *scriptedChat) Complete(a chatservice.CompleteArgs) chatservice.CompleteResponse {
+	c.mu.Lock()
+	c.systems = append(c.systems, a.System)
+	c.mu.Unlock()
 	return chatservice.CompleteResponse{Common: features.OK(), Message: c.next(), Model: "m", FinishReason: "stop"}
 }
 
-func (c *scriptedChat) Stream(chatservice.StreamArgs) *chatservice.StreamRequest {
+func (c *scriptedChat) Stream(a chatservice.StreamArgs) *chatservice.StreamRequest {
+	c.mu.Lock()
+	c.systems = append(c.systems, a.System)
+	c.mu.Unlock()
 	msg := c.next()
 	deltas := make(chan chatservice.Delta, 1)
 	if msg.Content != "" {
@@ -118,7 +126,9 @@ func (s *stack) writer() *engine.Engine {
 	collab := s.rooms()
 	conversationnodes.Contribute(s.reg)
 	toolsnodes.Contribute(s.reg, func() toolsnodes.Deps { return toolsnodes.Deps{Calls: noCalls{}, Registry: s.reg} })
-	docstools.Contribute(s.reg, func() docstools.Deps { return docstools.Deps{Root: s.root, Records: s.data, Collab: collab} })
+	docstools.Contribute(s.reg, func() docstools.Deps {
+		return docstools.Deps{Root: s.root, Records: s.data, Collab: collab, Bus: func() *bus.Bus { return s.bus }}
+	})
 	gdb, err := db.Open(db.WithPath(filepath.Join(s.t.TempDir(), "writer.db")))
 	if err != nil {
 		s.t.Fatal(err)
@@ -135,19 +145,32 @@ func (s *stack) writer() *engine.Engine {
 // answering with script.
 func (s *stack) runWriter(eng *engine.Engine, p features.Principal, message string, script ...chatservice.Message) conversation.CallOutcome {
 	s.t.Helper()
+	out, _ := s.runMode(eng, docstools.WriterID, p, message, nil, script...)
+	return out
+}
+
+// runMode runs a writer mode's graph for a message as p with a workbench
+// snapshot, the model answering with script; it gives the outcome and the
+// system prompts the model was sent.
+func (s *stack) runMode(eng *engine.Engine, graph string, p features.Principal, message string, workbench json.RawMessage, script ...chatservice.Message) (conversation.CallOutcome, []string) {
+	s.t.Helper()
+	if workbench == nil {
+		workbench = json.RawMessage(`{}`)
+	}
 	args := features.ServiceArgs{Ctx: s.args().Context(), Principal: p}
-	host := &conversation.CallHost{Args: args, Registry: s.reg, Calls: noCalls{}, Chat: &scriptedChat{script: script},
-		ModeID: docstools.WriterID, ModeLabel: "Writer", Message: message,
+	chat := &scriptedChat{script: script}
+	host := &conversation.CallHost{Args: args, Registry: s.reg, Calls: noCalls{}, Chat: chat,
+		ModeID: graph, ModeLabel: "Writer", Message: message, Workbench: workbench,
 		ProviderSettings: map[string]json.RawMessage{"workbench": json.RawMessage(`{"enabled":false}`), "rag": json.RawMessage(`{"enabled":false}`), "tools": json.RawMessage(`{"enabled":true}`)}}
 	inputs := cognition.Values{
 		conversationnodes.PinText: message, conversationnodes.PinWindow: []conversation.Round{}, conversationnodes.PinSettings: host.ProviderSettings,
-		conversationnodes.PinWorkbench: json.RawMessage(`{}`), conversationnodes.PinConversation: host.Turn().Conversation, conversationnodes.PinTitle: "Writer",
+		conversationnodes.PinWorkbench: workbench, conversationnodes.PinConversation: host.Turn().Conversation, conversationnodes.PinTitle: "Writer",
 		conversationnodes.PinLevel: "", conversationnodes.PinRound: host.Turn().Round, conversationnodes.PinActivity: []conversation.Gesture{},
 	}
-	if _, err := eng.Run(engine.RunArgs{ServiceArgs: args, GraphID: docstools.WriterID, Event: conversationnodes.EventUserMessage, Inputs: inputs, Host: host}); err != nil {
-		s.t.Fatalf("the Writer's run: %v", err)
+	if _, err := eng.Run(engine.RunArgs{ServiceArgs: args, GraphID: graph, Event: conversationnodes.EventUserMessage, Inputs: inputs, Host: host}); err != nil {
+		s.t.Fatalf("the %s run: %v", graph, err)
 	}
-	return host.Outcome()
+	return host.Outcome(), chat.systems
 }
 
 // A scripted round in Writer mode suggests a rewrite of one paragraph: the

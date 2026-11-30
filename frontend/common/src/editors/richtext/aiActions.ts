@@ -1,8 +1,10 @@
 // The rich-text editor's AI actions (forge 35b-5): each sends the chat a
 // message about the selection, in the ✍️ Writer mode, which answers with
-// suggestions (docs.suggest) the person accepts or rejects in place.
+// suggestions (docs.suggest) the person accepts or rejects in place. The
+// writing actions (forge 35f-1) continue, rewrite in the project's voice,
+// critique (as comments), tighten and expand.
 
-export type AiAction = 'ask' | 'summarize' | 'rewrite' | 'table'
+export type AiAction = 'ask' | 'summarize' | 'rewrite' | 'table' | 'continue' | 'voice' | 'critique' | 'tighten' | 'expand'
 
 export interface AiRequest {
   action: AiAction
@@ -17,6 +19,11 @@ export const aiActions: { action: AiAction; title: string; needsText: boolean }[
   { action: 'summarize', title: 'Summarize', needsText: true },
   { action: 'rewrite', title: 'Rewrite', needsText: true },
   { action: 'table', title: 'Make a table', needsText: true },
+  { action: 'continue', title: 'Continue', needsText: true },
+  { action: 'voice', title: 'Rewrite in my voice', needsText: true },
+  { action: 'critique', title: 'Critique', needsText: true },
+  { action: 'tighten', title: 'Tighten', needsText: true },
+  { action: 'expand', title: 'Expand', needsText: true },
 ]
 
 const maxQuote = 4000
@@ -41,6 +48,16 @@ export function aiMessage(r: AiRequest, page?: string): string {
       return `Rewrite this passage of ${doc} so it reads better, keeping its meaning:${passage}`
     case 'table':
       return `Turn this passage of ${doc} into a table, added after it:${passage}`
+    case 'continue':
+      return `Continue ${doc} after this passage, in the same voice, as a suggestion added after it:${passage}`
+    case 'voice':
+      return `Rewrite this passage of ${doc} in my voice, as the writing project's style profile and examples describe it:${passage}`
+    case 'critique':
+      return `Critique this passage of ${doc} as comments on the lines they are about (run docs.check first), without changing the text:${passage}`
+    case 'tighten':
+      return `Tighten this passage of ${doc}: the same meaning in fewer words, cutting repetition and filler:${passage}`
+    case 'expand':
+      return `Expand this passage of ${doc} with more detail and examples, keeping its voice:${passage}`
     default:
       return passage ? `${r.instruction ?? ''}\n\nThis is about this passage of ${doc}:${passage}` : `${r.instruction ?? ''}\n\n(About ${doc}.)`
   }

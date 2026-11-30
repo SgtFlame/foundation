@@ -104,6 +104,15 @@ func TestWordImportAndExport(t *testing.T) {
 	if !bytes.Contains(book.Bytes, []byte("chapter2.xhtml")) {
 		t.Errorf("the book does not hold the subpage")
 	}
+	// A Hugo page bundle (35f-1): a draft index.md in YYYYMMDD-slug
+	h, err := d.ExportWith(s.args(), page, docs.FormatHugo, false, docs.HugoOptions{Description: "Notes"})
+	if err != nil || h.Bundle == nil || !strings.HasSuffix(h.Name, ".zip") || h.ContentType != "application/zip" {
+		t.Fatalf("hugo: %v %+v", err, h.Name)
+	}
+	index := string(h.Bundle.Files[0].Data)
+	if !strings.HasSuffix(h.Bundle.Files[0].Path, "/index.md") || !strings.Contains(index, "draft: true") || !strings.Contains(index, `description: "Notes"`) {
+		t.Fatalf("index.md %s:\n%s", h.Bundle.Files[0].Path, index)
+	}
 	if _, err := d.Export(person(99), page, docs.FormatMarkdown, false); err == nil {
 		t.Errorf("someone without access exported the page")
 	}

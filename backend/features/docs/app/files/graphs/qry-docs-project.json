@@ -1,0 +1,250 @@
+{
+  "id": "qry-docs-project",
+  "name": "project",
+  "description": "The writing project a page is in (forge 35f-1): the nearest project whose page is the page or one of its ancestors, for whoever may read the page.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "query": "project",
+    "title": "A page's writing project",
+    "description": "The project page is in, nearest first: {access (write, comment, read or empty), project: {_id, page, name, kind, mode, draft, audience, voice, tense, pointOfView, spelling, avoid, prefer, styleNote, examples, glossary, reference} or null, own (whether page is the project's page)}. params {page}",
+    "params": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "string",
+          "description": "The page"
+        }
+      },
+      "required": [
+        "page"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "name": "page",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pageQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{filter: {field: \"_id\", value: string(page ?? \"\")}, fields: [\"title\", \"volume\", \"parent\", \"ancestors\"], limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "pages",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "visible",
+      "type": "docs.visiblePages",
+      "title": "The page, when the caller may read it",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "projQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "expr": "let p = len(pages ?? []) == 0 ? nil : pages[0]; {filter: {field: \"page\", op: \"in\", value: concat([string(page ?? \"\")], map(p?.ancestors ?? [], string(#)))}, limit: 50}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "projects",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsProject"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "let access = len(visible ?? []) == 0 ? \"\" : string(visible[0].access ?? \"\"); let p = len(pages ?? []) == 0 ? nil : pages[0]; let chain = concat([string(page ?? \"\")], reverse(map(p?.ancestors ?? [], string(#)))); let found = filter(chain, let c = #; any(projects ?? [], string(.page) == c)); let near = len(found) == 0 ? \"\" : found[0]; let proj = near == \"\" ? nil : first(filter(projects ?? [], string(.page) == near)); {access: access, project: access == \"\" ? nil : proj, own: proj != nil \u0026\u0026 near == string(page ?? \"\")}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "pageQ",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "pageQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pages",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "pages",
+        "pin": "records"
+      },
+      "to": {
+        "node": "visible",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "projQ",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "pages",
+        "pin": "records"
+      },
+      "to": {
+        "node": "projQ",
+        "pin": "pages"
+      }
+    },
+    {
+      "from": {
+        "node": "projQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "projects",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "visible",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "visible"
+      }
+    },
+    {
+      "from": {
+        "node": "pages",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "pages"
+      }
+    },
+    {
+      "from": {
+        "node": "projects",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "projects"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "result",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

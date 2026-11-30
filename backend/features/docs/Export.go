@@ -15,6 +15,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/text/docx"
 	"github.com/SgtFlame/foundation/backend/features/text/epub"
+	"github.com/SgtFlame/foundation/backend/features/text/hugo"
 	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 )
 
@@ -30,6 +31,9 @@ const (
 	FormatDocx     = "docx"
 	FormatMarkdown = "markdown"
 	FormatEPUB     = "epub"
+	// FormatHugo is a Hugo page bundle (forge 35f-1): a zip of the folder
+	// YYYYMMDD-slug with index.md, always a draft, and its pictures
+	FormatHugo = "hugo"
 )
 
 // Exported is a page written as a file.
@@ -38,6 +42,15 @@ type Exported struct {
 	ContentType string
 	Bytes       []byte
 	Warnings    []string
+	// Bundle is a Hugo export's bundle, for Commit files
+	Bundle *hugo.Bundle
+}
+
+// HugoOptions are a Hugo export's front matter beyond the page's title.
+type HugoOptions struct {
+	Description string
+	Tags        []string
+	Slug        string
 }
 
 // DataURL is the file as a data URL, for ui.download.
@@ -51,6 +64,11 @@ func (e Exported) DataURL() string {
 // tree's order. Suggestions are rejected in every format, as the derived
 // text reads them.
 func (d Deps) Export(args features.ServiceArgs, pageID, format string, subpages bool) (Exported, error) {
+	return d.ExportWith(args, pageID, format, subpages, HugoOptions{})
+}
+
+// ExportWith is Export with a Hugo bundle's front matter.
+func (d Deps) ExportWith(args features.ServiceArgs, pageID, format string, subpages bool, h HugoOptions) (Exported, error) {
 	page, file, err := d.pageAndFile(args, pageID, "read")
 	if err != nil {
 		return Exported{}, err
@@ -97,8 +115,19 @@ func (d Deps) Export(args features.ServiceArgs, pageID, format string, subpages 
 			return Exported{}, fmt.Errorf("the page cannot be written as a book: %v", err)
 		}
 		out = Exported{Name: name + ".epub", ContentType: "application/epub+zip", Bytes: w.Bytes, Warnings: append(warnings, w.Warnings...)}
+	case FormatHugo:
+		doc, err := prosemirror.Parse(raw)
+		if err != nil {
+			return Exported{}, fmt.Errorf("the page's document cannot be read")
+		}
+		b := hugo.Write(doc, hugo.Meta{Title: title, Author: d.userName(args, args.Principal.UserID), Description: h.Description, Tags: h.Tags, Slug: h.Slug})
+		z, err := b.Zip()
+		if err != nil {
+			return Exported{}, fmt.Errorf("the page cannot be written as a Hugo page bundle")
+		}
+		out = Exported{Name: b.Dir + ".zip", ContentType: "application/zip", Bytes: z, Warnings: b.Warnings, Bundle: &b}
 	default:
-		return Exported{}, fmt.Errorf("export as docx, markdown or epub, not %q", format)
+		return Exported{}, fmt.Errorf("export as docx, markdown, epub or hugo, not %q", format)
 	}
 	if len(out.Bytes) > MaxExportBytes {
 		return Exported{}, fmt.Errorf("the export is more than %d MB", MaxExportBytes>>20)

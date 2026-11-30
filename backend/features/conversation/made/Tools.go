@@ -146,6 +146,7 @@ func offerable(reg *extensions.Registry, args features.ServiceArgs) map[string]t
 }
 
 func contributeTools(reg *extensions.Registry, deps func() Deps) {
+	create := creating(reg, deps)
 	tools.Tools.Register(reg, tools.Tool{
 		Descriptor: extensions.Descriptor{ID: "chat.mode.options", Source: source}, Title: "Chat mode options", Effect: tools.EffectRead,
 		Description: "What a new chat mode may be made of (forge 15h): the modes you see now (yours marked mine; a label must differ from theirs), the context a mode may look at, the places it may be offered (focus), the tools you may give it grouped by app (each \"name: title\", marked (asks) when it asks the person each time; give group to see one group's tools with their descriptions), the graphs it may start from, and whether you may share a mode with the tenant. Call it before chat.mode.create or chat.mode.update.",
@@ -258,85 +259,138 @@ func contributeTools(reg *extensions.Registry, deps func() Deps) {
 			if err != nil {
 				return tools.Result{}, err
 			}
-			d := deps()
-			if d.Bus == nil || d.Engine == nil {
-				return tools.Result{}, fmt.Errorf("chat modes cannot be made here")
-			}
-			args := call.ServiceArgs
-			may := offerable(reg, args)
-			for _, name := range a.Tools {
-				if _, ok := may[name]; !ok {
-					return tools.Result{}, fmt.Errorf("the tool %q is not one you may give a mode: choose from chat.mode.options' toolGroups", name)
-				}
-			}
-			for _, id := range a.Context {
-				if !slices.ContainsFunc(gathering(reg), func(p conversation.ContextProvider) bool { return p.ID == id }) {
-					return tools.Result{}, fmt.Errorf("there is no context %q: choose from chat.mode.options' context", id)
-				}
-			}
-			var base cognition.Graph
-			switch {
-			case a.Graph != nil:
-				base = *a.Graph
-				if base.Name == "" {
-					base.Name = a.Label
-				}
-			default:
-				from := a.From
-				if from == "" {
-					from = TemplateID
-				}
-				g, ok := d.Engine.Graph(args, from)
-				if !ok {
-					return tools.Result{}, fmt.Errorf("there is no mode graph %q to start from", from)
-				}
-				base = g
-			}
-			id := NewID()
-			g, err := Build(base, id, a)
+			return create(call, a)
+		},
+	})
+
+	tools.Tools.Register(reg, tools.Tool{
+		Descriptor: extensions.Descriptor{ID: "chat.mode.copy", Source: source}, Title: "Copy a chat mode", Effect: tools.EffectWrite,
+		Description: "Makes a chat mode of yours as a copy of one you see (a built-in such as Writer, or a shared one), in one change the person approves and can undo: its graph copied whole, offered where the original is, under a new label. Change the copy's instructions, context or tools later with chat.mode.update, or its graph with bp.* or in the Cognition editor (forge 35f-1).",
+		Input: json.RawMessage(`{"type":"object","properties":{
+  "mode":{"type":"string","description":"The mode to copy, by id from chat.mode.options' modes"},
+  "label":{"type":"string","description":"What the mode menu calls the copy; it must differ from the other modes' labels"},
+  "icon":{"type":"string","description":"One emoji; the original's when left out"},
+  "purpose":{"type":"string","description":"What the copy is for, in a sentence; the original's when left out"}},
+ "required":["mode","label"]}`),
+		Run: func(call tools.Call) (tools.Result, error) {
+			a, err := tools.Decode[struct{ Mode, Label, Icon, Purpose string }](call)
 			if err != nil {
 				return tools.Result{}, err
 			}
-			var errs []string
-			for _, p := range d.Engine.Resolve(g).Problems {
-				if p.Severity == cognition.SeverityError {
-					where := p.NodeID
-					if p.Pin != "" {
-						where += "." + p.Pin
-					}
-					errs = append(errs, strings.TrimPrefix(where+": "+p.Message, ": "))
-				}
+			d := deps()
+			if d.Config == nil {
+				return tools.Result{}, fmt.Errorf("chat modes cannot be copied here")
 			}
-			if len(errs) > 0 {
-				return tools.Result{Content: map[string]any{"status": "refused", "problems": errs}}, fmt.Errorf("the mode's graph has problems, so nothing was made: %s", strings.Join(errs, "; "))
+			all, err := conversationsettings.ReadModes(d.Config, call.ServiceArgs)
+			if err != nil {
+				return tools.Result{}, fmt.Errorf("the chat modes cannot be read")
 			}
-			entry := map[string]any{"label": a.Label, "icon": a.Icon, "purpose": a.Purpose, "graphRef": id}
-			if a.Focus != nil {
-				entry["focus"] = a.Focus
+			i := slices.IndexFunc(all.Modes, func(m conversationsettings.Mode) bool { return m.ID == a.Mode })
+			if i < 0 {
+				return tools.Result{}, fmt.Errorf("there is no mode %q you see: choose from chat.mode.options' modes", a.Mode)
 			}
-			ops := []live.Op{
-				live.OpOf("bp.import", id, map[string]any{"graph": g}),
-				live.OpOf("bp.publish", id, map[string]any{"rev": 1}),
-				live.OpOf("chat.mode.add", id, entry),
+			m := all.Modes[i]
+			if m.GraphRef == "" {
+				return tools.Result{}, fmt.Errorf("the mode %q has no graph to copy", a.Mode)
 			}
-			t := d.Bus.Transact(bus.Request{ServiceArgs: args, ID: fmt.Sprintf("tool-%d", features.NewTSID()), RequestID: livetools.RequestOf(call),
-				Actor: livetools.ActorOf(call)}, ops, false)
-			if t.Common.Code >= 300 {
-				if len(t.Problems) == 0 {
-					return tools.Result{}, fmt.Errorf("%s", t.Common.Message)
-				}
-				p := t.Problems[0]
-				msg := "the mode was not made: " + p.Message
-				if p.Fix != "" {
-					msg += "; fix: " + p.Fix
-				}
-				return tools.Result{Content: map[string]any{"status": "refused", "problems": t.Problems}}, fmt.Errorf("%s", msg)
+			c := CreateArgs{Label: a.Label, Icon: a.Icon, Purpose: a.Purpose, From: m.GraphRef}
+			if c.Icon == "" {
+				c.Icon = m.Icon
 			}
-			title := strings.TrimSpace(a.Icon + " " + a.Label)
-			return tools.Result{
-				Content: map[string]any{"status": "made", "mode": id, "graph": id, "label": a.Label, "icon": a.Icon, "request": t.RequestID, "seq": t.Seq},
-				Summary: fmt.Sprintf("Made %s, now in your mode menu", title), // no ids: the person reads it (15h)
-			}, nil
+			if c.Purpose == "" {
+				c.Purpose = m.Purpose
+			}
+			if m.Focus != nil {
+				f := *m.Focus
+				c.Focus = &f
+			}
+			return create(call, c)
 		},
 	})
+}
+
+// creating is chat.mode.create's work once its arguments are decoded,
+// shared with chat.mode.copy.
+func creating(reg *extensions.Registry, deps func() Deps) func(call tools.Call, a CreateArgs) (tools.Result, error) {
+	return func(call tools.Call, a CreateArgs) (tools.Result, error) {
+		d := deps()
+		if d.Bus == nil || d.Engine == nil {
+			return tools.Result{}, fmt.Errorf("chat modes cannot be made here")
+		}
+		args := call.ServiceArgs
+		may := offerable(reg, args)
+		for _, name := range a.Tools {
+			if _, ok := may[name]; !ok {
+				return tools.Result{}, fmt.Errorf("the tool %q is not one you may give a mode: choose from chat.mode.options' toolGroups", name)
+			}
+		}
+		for _, id := range a.Context {
+			if !slices.ContainsFunc(gathering(reg), func(p conversation.ContextProvider) bool { return p.ID == id }) {
+				return tools.Result{}, fmt.Errorf("there is no context %q: choose from chat.mode.options' context", id)
+			}
+		}
+		var base cognition.Graph
+		switch {
+		case a.Graph != nil:
+			base = *a.Graph
+			if base.Name == "" {
+				base.Name = a.Label
+			}
+		default:
+			from := a.From
+			if from == "" {
+				from = TemplateID
+			}
+			g, ok := d.Engine.Graph(args, from)
+			if !ok {
+				return tools.Result{}, fmt.Errorf("there is no mode graph %q to start from", from)
+			}
+			base = g
+		}
+		id := NewID()
+		g, err := Build(base, id, a)
+		if err != nil {
+			return tools.Result{}, err
+		}
+		var errs []string
+		for _, p := range d.Engine.Resolve(g).Problems {
+			if p.Severity == cognition.SeverityError {
+				where := p.NodeID
+				if p.Pin != "" {
+					where += "." + p.Pin
+				}
+				errs = append(errs, strings.TrimPrefix(where+": "+p.Message, ": "))
+			}
+		}
+		if len(errs) > 0 {
+			return tools.Result{Content: map[string]any{"status": "refused", "problems": errs}}, fmt.Errorf("the mode's graph has problems, so nothing was made: %s", strings.Join(errs, "; "))
+		}
+		entry := map[string]any{"label": a.Label, "icon": a.Icon, "purpose": a.Purpose, "graphRef": id}
+		if a.Focus != nil {
+			entry["focus"] = a.Focus
+		}
+		ops := []live.Op{
+			live.OpOf("bp.import", id, map[string]any{"graph": g}),
+			live.OpOf("bp.publish", id, map[string]any{"rev": 1}),
+			live.OpOf("chat.mode.add", id, entry),
+		}
+		t := d.Bus.Transact(bus.Request{ServiceArgs: args, ID: fmt.Sprintf("tool-%d", features.NewTSID()), RequestID: livetools.RequestOf(call),
+			Actor: livetools.ActorOf(call)}, ops, false)
+		if t.Common.Code >= 300 {
+			if len(t.Problems) == 0 {
+				return tools.Result{}, fmt.Errorf("%s", t.Common.Message)
+			}
+			p := t.Problems[0]
+			msg := "the mode was not made: " + p.Message
+			if p.Fix != "" {
+				msg += "; fix: " + p.Fix
+			}
+			return tools.Result{Content: map[string]any{"status": "refused", "problems": t.Problems}}, fmt.Errorf("%s", msg)
+		}
+		title := strings.TrimSpace(a.Icon + " " + a.Label)
+		return tools.Result{
+			Content: map[string]any{"status": "made", "mode": id, "graph": id, "label": a.Label, "icon": a.Icon, "request": t.RequestID, "seq": t.Seq},
+			Summary: fmt.Sprintf("Made %s, now in your mode menu", title), // no ids: the person reads it (15h)
+		}, nil
+	}
 }

@@ -25,6 +25,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/docs"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
+	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/retrieval"
 	"github.com/SgtFlame/foundation/backend/features/retrieval/services/retrievalservice"
@@ -47,6 +48,8 @@ type Deps struct {
 	Retrieval retrievalservice.Service
 	Records   data.Deps
 	Collab    collabservice.Service
+	// Since forge 35f-1, for docs.comment: the bus it sends comments on
+	Bus func() *bus.Bus
 }
 
 // WriterID is the ✍️ Writer chat mode's id and its graph's (forge 35b-5).
@@ -62,6 +65,7 @@ var writerJSON []byte
 // Contribute registers docs.search, docs.read and docs.suggest, and the
 // ✍️ Writer mode, an editable built-in graph answering with docs.suggest.
 func Contribute(reg *extensions.Registry, deps func() Deps) {
+	contributeWriting(reg, deps)
 	var writer cognition.Graph
 	if err := json.Unmarshal(writerJSON, &writer); err != nil {
 		panic("docstools: writer.json: " + err.Error()) // embedded, so a test catches it
