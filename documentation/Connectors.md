@@ -556,6 +556,7 @@ Record commands do not take `heldBy` yet: setting a file someone else uploaded o
     - `state`.
   - `Watch` raises every change in the workspace on each connection's session, with notice ids `<connection>-<seq>`.
   - The `msgtest.call` live call runs one operation as the caller, which `forge msgtest` uses.
+  - The live `msgtest.state {connection}` query (`msgtest.StateQuery`, `connection.read`) is the control `state` of the caller's connection's workspace, sent again when it changes (polled each second), for forge's *Messaging test server* page.
   - Wired in `features/wiring/messaging.go`. Give the type one adapter instance, since its state lives in that process.
 - **The suite** (`messaging/contracttest.Run`) is what every `chat.messaging@1` type passes. It checks that:
   - a post is keyed;

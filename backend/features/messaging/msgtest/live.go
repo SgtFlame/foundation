@@ -1,8 +1,10 @@
 package msgtest
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
@@ -56,9 +58,14 @@ func Call(args features.ServiceArgs, d connections.Deps, a CallArgs) (json.RawMe
 	return out, nil
 }
 
+// StateQuery is the live query of a test server workspace's state.
+const StateQuery = "msgtest.state"
+
 // ContributeLive registers msgtest.call, for `forge msgtest` and the test
 // server's page: one operation on a test server connection, ending with
-// one result event (the operation's result) or the connector's error.
+// one result event (the operation's result) or the connector's error; and
+// msgtest.state, the workspace's state kept current, for the page
+// (forge 26f-1).
 func ContributeLive(reg *extensions.Registry, deps func() connections.Deps) {
 	live.Calls.Register(reg, live.Call{
 		Descriptor: extensions.Descriptor{ID: CallID, Source: TypeID}, Title: "Drive the Messaging test server",
@@ -77,6 +84,43 @@ func ContributeLive(reg *extensions.Registry, deps func() connections.Deps) {
 			}
 			c.Emit("result", out)
 			return nil
+		},
+	})
+	live.Queries.Register(reg, live.Query{
+		Descriptor: extensions.Descriptor{ID: StateQuery, Source: TypeID}, Title: "Messaging test server workspace",
+		Description: "A Messaging test server connection's workspace as msgtest.control's state gives it, kept current: {channels: [{id, name, messages}], members, cursor, faults, drop}. For the test server's page in Forge (forge 26f-1).",
+		Params: json.RawMessage(`{"type":"object","properties":{
+  "connection":{"type":"string","description":"The msgtest.chat connection's id"}},"required":["connection"]}`),
+		Examples: []json.RawMessage{json.RawMessage(`{"connection":"120500000000000001"}`)},
+		Action:   "connection.read",
+		Run: func(f live.Feed) error {
+			var p struct {
+				Connection string `json:"connection"`
+			}
+			_ = json.Unmarshal(f.Params(), &p)
+			read := func() (json.RawMessage, error) {
+				return Call(f.Args(), deps(), CallArgs{Connection: p.Connection, Control: true, Operation: "state"})
+			}
+			last, err := read()
+			if err != nil {
+				return err
+			}
+			f.Snapshot(last, live.Position{})
+			tick := time.NewTicker(time.Second)
+			defer tick.Stop()
+			for {
+				select {
+				case <-f.Context().Done():
+					return nil
+				case <-tick.C:
+				}
+				raw, err := read()
+				if err != nil || bytes.Equal(raw, last) {
+					continue
+				}
+				last = raw
+				f.Change(live.Delta{Op: "replace", Value: raw}, live.Position{})
+			}
 		},
 	})
 }
