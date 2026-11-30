@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { aiMessage, pageOfPath } from './aiActions.ts'
+import { aiMessage, modeOf, pageOfPath } from './aiActions.ts'
 
 test('an action names the page and quotes the selection', () => {
   assert.equal(aiMessage({ action: 'rewrite', text: 'One.\nTwo.' }, '42'), 'Rewrite this passage of page 42 so it reads better, keeping its meaning:\n\n> One.\n> Two.')
@@ -19,4 +19,11 @@ test('the writing actions (35f-1) say what they do with the passage', () => {
 test('a page is known by its file\'s place', () => {
   assert.equal(pageOfPath(['handbook', 'pages', '120332870357660047']), '120332870357660047')
   assert.equal(pageOfPath(['handbook', 'notes', 'x']), undefined)
+})
+
+test('the technical actions (35f-2) ask the Technical writer', () => {
+  assert.equal(modeOf('steps'), 'docsTechWriter')
+  assert.equal(modeOf('rewrite'), 'docsWriter')
+  assert.match(aiMessage({ action: 'glossary', text: '' }, '7'), /^Check page 7 against the project's glossary/)
+  assert.match(aiMessage({ action: 'releaseNotes', text: 'x' }), /New, Changed and Fixed/)
 })

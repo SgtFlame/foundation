@@ -133,6 +133,42 @@
         "type": "text"
       },
       "description": "The ids of the users whose edits were saved since the page's last version, as text (forge 35b-4); the next version names them as its authors"
+    },
+    {
+      "id": "docKind",
+      "name": "Page kind",
+      "type": "enum",
+      "description": "A technical page's kind (forge 35f-2), whose sections the technical writer checks; none when empty",
+      "options": [
+        {
+          "id": "tutorial",
+          "name": "Tutorial"
+        },
+        {
+          "id": "howto",
+          "name": "How-to"
+        },
+        {
+          "id": "reference",
+          "name": "Reference"
+        },
+        {
+          "id": "explanation",
+          "name": "Explanation"
+        },
+        {
+          "id": "sop",
+          "name": "Standard operating procedure"
+        },
+        {
+          "id": "releaseNotes",
+          "name": "Release notes"
+        },
+        {
+          "id": "adr",
+          "name": "Decision record"
+        }
+      ]
     }
   ],
   "indexes": [

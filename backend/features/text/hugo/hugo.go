@@ -64,46 +64,8 @@ func Write(doc prosemirror.Node, m Meta) Bundle {
 		slug = Slug(slug)
 	}
 	b := Bundle{Dir: date.Format("20060102") + "-" + slug}
-	warned := map[string]bool{}
-	warn := func(s string) {
-		if !warned[s] {
-			warned[s] = true
-			b.Warnings = append(b.Warnings, s)
-		}
-	}
-	images := 0
-	var walk func(n prosemirror.Node) prosemirror.Node
-	walk = func(n prosemirror.Node) prosemirror.Node {
-		if n.Type == "image" {
-			src, _ := n.Attrs["src"].(string)
-			attrs := map[string]any{}
-			for k, v := range n.Attrs {
-				attrs[k] = v
-			}
-			switch ct, data, ok := dataURL(src); {
-			case ok && imageExt[ct] != "":
-				images++
-				name := fmt.Sprintf("image-%d.%s", images, imageExt[ct])
-				b.Files = append(b.Files, File{Path: b.Dir + "/" + name, Data: data})
-				attrs["src"] = name
-			case strings.HasPrefix(src, "https://") || strings.HasPrefix(src, "http://"):
-			default:
-				warn("left out a picture that only this server serves")
-				return prosemirror.Node{Type: "text", Text: " "}
-			}
-			n.Attrs = attrs
-			return n
-		}
-		if len(n.Content) > 0 {
-			kids := make([]prosemirror.Node, len(n.Content))
-			for i, k := range n.Content {
-				kids[i] = walk(k)
-			}
-			n.Content = kids
-		}
-		return n
-	}
-	body := prosemirror.Markdown(walk(prosemirror.RejectSuggestions(doc)))
+	body, files, warnings := Markdown(doc, b.Dir)
+	b.Files, b.Warnings = files, warnings
 	var fm strings.Builder
 	fm.WriteString("---\n")
 	fm.WriteString("title: " + quote(m.Title) + "\n")
@@ -125,6 +87,55 @@ func Write(doc prosemirror.Node, m Meta) Bundle {
 	index := File{Path: b.Dir + "/index.md", Data: []byte(fm.String() + strings.TrimSpace(body) + "\n")}
 	b.Files = append([]File{index}, b.Files...)
 	return b
+}
+
+// Markdown is doc as Markdown with suggestions rejected, its pictures
+// held in the document (data URLs) as files image-<n>.<ext> in dir (linked
+// by their names), other sites' pictures kept as links, and any other
+// picture (one only the server serves) left out with a warning.
+func Markdown(doc prosemirror.Node, dir string) (string, []File, []string) {
+	var files []File
+	var warnings []string
+	warned := map[string]bool{}
+	warn := func(s string) {
+		if !warned[s] {
+			warned[s] = true
+			warnings = append(warnings, s)
+		}
+	}
+	images := 0
+	var walk func(n prosemirror.Node) prosemirror.Node
+	walk = func(n prosemirror.Node) prosemirror.Node {
+		if n.Type == "image" {
+			src, _ := n.Attrs["src"].(string)
+			attrs := map[string]any{}
+			for k, v := range n.Attrs {
+				attrs[k] = v
+			}
+			switch ct, data, ok := dataURL(src); {
+			case ok && imageExt[ct] != "":
+				images++
+				name := fmt.Sprintf("image-%d.%s", images, imageExt[ct])
+				files = append(files, File{Path: dir + "/" + name, Data: data})
+				attrs["src"] = name
+			case strings.HasPrefix(src, "https://") || strings.HasPrefix(src, "http://"):
+			default:
+				warn("left out a picture that only this server serves")
+				return prosemirror.Node{Type: "text", Text: " "}
+			}
+			n.Attrs = attrs
+			return n
+		}
+		if len(n.Content) > 0 {
+			kids := make([]prosemirror.Node, len(n.Content))
+			for i, k := range n.Content {
+				kids[i] = walk(k)
+			}
+			n.Content = kids
+		}
+		return n
+	}
+	return prosemirror.Markdown(walk(prosemirror.RejectSuggestions(doc))), files, warnings
 }
 
 // Zip is the bundle as a zip of its folder.

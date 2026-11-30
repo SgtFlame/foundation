@@ -13,7 +13,7 @@ import { richTextContent, fragmentOf, setPageSetup } from './content.ts'
 import { usePageSetup } from './PageView.tsx'
 import type { RichTextObject } from './RichTextObject.ts'
 import { RichTextView, type RichTextSelection } from './RichTextView.tsx'
-import { aiMessage, pageOfPath, writerMode } from './aiActions.ts'
+import { aiMessage, modeOf, pageOfPath } from './aiActions.ts'
 import { askChat } from '../chat/requests.ts'
 
 function RichTextEditor({ object, tabId, registry }: EditorProps<RichTextObject>) {
@@ -49,7 +49,7 @@ function RichTextEditor({ object, tabId, registry }: EditorProps<RichTextObject>
     <RichTextView session={session} readOnly={object.readOnly} mode={setup.blocks ? 'blocks' : 'page'} label={object.name} onSelection={setSelection}
       onMode={(mode) => setPageSetup(session.doc, { ...setup, blocks: mode === 'blocks' })}
       onLink={(href) => (href.startsWith('workbench:') ? openWorkbenchLink(registry, href) : false)}
-      onAsk={(r) => askChat(registry, { text: aiMessage(r, page), mode: writerMode })} />
+      onAsk={(r) => askChat(registry, { text: aiMessage(r, page), mode: modeOf(r.action) })} />
   )
 }
 

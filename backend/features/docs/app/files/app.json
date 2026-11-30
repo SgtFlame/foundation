@@ -216,6 +216,13 @@
       "title": "Publish a page to a Hugo site",
       "effect": "external",
       "description": "Commits a page as a Hugo page bundle (YYYYMMDD-slug/index.md, always draft: true, with its pictures) under root in a site's git repository, on its own branch, and opens a draft pull request into base; gives the pull request's url. The person takes the post out of draft by hand after previewing it"
+    },
+    {
+      "name": "publishFolder",
+      "graph": "fn-docs-publishFolder",
+      "title": "Publish pages to a repository's docs",
+      "effect": "external",
+      "description": "Commits a page and its subpages as Markdown files (docs as code: <slug>/index.md, subpages in folders, pictures beside them) under root (such as docs) in a git repository, on its own branch, and opens a draft pull request into base; gives the pull request's url"
     }
   ],
   "roles": [

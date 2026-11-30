@@ -13,6 +13,9 @@ const (
 	ReadabilityID = "text.readability"
 	RepetitionID  = "text.repetition"
 	GlossaryID    = "text.glossary"
+	// TechnicalID and KindCheckID are the technical writer's (forge 35f-2)
+	TechnicalID = "text.technicalStyle"
+	KindCheckID = "text.kindCheck"
 )
 
 const findingsDescription = "What it found, in the text's order: [{kind, quote, start, end, message}], quote exactly as the text has it (for a comment anchored to it), start and end character offsets (end exclusive)"
@@ -100,6 +103,52 @@ func contributeStyle(reg *extensions.Registry) {
 				_ = json.Unmarshal(raw, &terms)
 			}
 			findings, err := plain(text.GlossaryCheck(s, terms))
+			if err != nil {
+				return nil, "", err
+			}
+			return cognition.Values{"findings": findings}, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: TechnicalID, Source: source, Order: 479}, Title: "Technical style", Category: "Text",
+		Description: "Checks a technical page's Markdown against a plain house style without a model (forge 35f-2): headings in sentence case, the reader spoken to as you (not the user, not we), the present tense, and one idea per numbered step. Fenced code is skipped. For the technical writer's checks, turned into comments on their quotes.",
+		Example:     "Technical style of the page's Markdown, then a comment on each finding",
+		Tags:        []string{"writing", "style", "check", "technical", "documentation", "house style"},
+		Sample:      cognition.Values{"findings": []any{}},
+		Pins: cognition.Pins{
+			In:  []cognition.Pin{textPin},
+			Out: []cognition.Pin{cognition.DataPin("findings", "Findings", "json", findingsDescription+"; kind heading, person, tense or step")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			s, _ := cognition.Get[string](in, "text")
+			findings, err := plain(text.TechnicalStyle(s))
+			if err != nil {
+				return nil, "", err
+			}
+			return cognition.Values{"findings": findings}, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: KindCheckID, Source: source, Order: 480}, Title: "Page kind check", Category: "Text",
+		Description: "Checks a page's Markdown against its kind without a model (forge 35f-2): the sections the kind expects (a tutorial's Before you begin and Next steps, a how-to's and an SOP's numbered Steps, an SOP's Purpose and Scope, release notes' New and Fixed, a decision record's Status, Context, Decision and Consequences) and no long background before a how-to's steps. Kinds: tutorial, howto, reference, explanation, sop, releaseNotes, adr; any other checks nothing.",
+		Example:     "Page kind check of the page's Markdown with Kind howto, then a comment on each finding",
+		Tags:        []string{"writing", "check", "technical", "documentation", "diataxis", "structure"},
+		Config:      json.RawMessage(`{"type":"object","properties":{"kind":{"type":"string","enum":["tutorial","howto","reference","explanation","sop","releaseNotes","adr"],"description":"The page's kind when the kind input is unconnected"}}}`),
+		Sample:      cognition.Values{"findings": []any{}},
+		Pins: cognition.Pins{
+			In:  []cognition.Pin{textPin, {ID: "kind", Name: "Kind", Type: "string", Optional: true, Description: "The page's kind, in place of its config's"}},
+			Out: []cognition.Pin{cognition.DataPin("findings", "Findings", "json", findingsDescription+"; kind section, quoting the page's first line")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var c struct{ Kind string }
+			if err := x.Config(&c); err != nil {
+				return nil, "", err
+			}
+			s, _ := cognition.Get[string](in, "text")
+			if k, _ := cognition.Get[string](in, "kind"); k != "" {
+				c.Kind = k
+			}
+			findings, err := plain(text.KindCheck(s, c.Kind))
 			if err != nil {
 				return nil, "", err
 			}
