@@ -138,3 +138,45 @@ func TestDatabases(t *testing.T) {
 		t.Errorf("a stranger made a database: %v", out)
 	}
 }
+
+// The createDatabase tool makes a database with its properties and views
+// in one call, as chat and agents make one (forge 35e), and says what it
+// could not add.
+func TestCreateDatabaseTool(t *testing.T) {
+	s := newStack(t)
+	page := s.create("", "Team wiki")
+	props := []any{
+		map[string]any{"id": "status", "name": "Status", "type": "enum", "options": []any{map[string]any{"id": "planned", "name": "Planned"}, map[string]any{"id": "active", "name": "Active"}, map[string]any{"id": "done", "name": "Done"}}},
+		map[string]any{"id": "owner", "name": "Owner", "type": "relation", "relation": map[string]any{"entity": "user"}},
+		map[string]any{"id": "due", "name": "Due date", "type": "date"},
+	}
+	out := s.call("fn-docs-createDatabase", cognition.Values{"page": page, "name": "Projects", "properties": props, "views": []any{map[string]any{"type": "board", "group": "status"}}})
+	db, _ := out["database"].(string)
+	entity, _ := out["entity"].(string)
+	if db == "" || entity == "" || fmt.Sprint(out["problems"]) != "[]" {
+		t.Fatalf("createDatabase: %v", out)
+	}
+	_, dbs := s.databases(page)
+	if len(dbs) != 1 || dbs[0]["name"] != "Projects" || fmt.Sprint(viewsOf(dbs[0])) != "[Table:table Board:board]" {
+		t.Fatalf("databases: %v", dbs)
+	}
+	views, _ := dbs[0]["views"].([]any)
+	if g := views[1].(map[string]any)["group"]; g != "status" {
+		t.Errorf("the board groups by %v", g)
+	}
+	row := s.call("docs-addRow", cognition.Values{"database": db, "title": "Launch", "values": map[string]any{"status": "active", "due": "2026-12-15", "owner": fmt.Sprint(person(1).Principal.UserID)}})
+	r := s.record(entity, fmt.Sprint(row["id"]))
+	if r == nil || r["status"] != "active" || r["due"] != "2026-12-15" || r["owner"] == nil {
+		t.Fatalf("a row with the properties: %v %v", row, r)
+	}
+
+	// A property it cannot add is named, and the rest still made
+	out = s.call("fn-docs-createDatabase", cognition.Values{"page": page, "name": "Odd", "properties": []any{map[string]any{"name": "Weird", "type": "nosuchtype"}}, "views": []any{map[string]any{"type": "chart"}}})
+	if out["database"] == nil || !strings.Contains(fmt.Sprint(out["problems"]), "property Weird") || !strings.Contains(fmt.Sprint(out["problems"]), "view chart") {
+		t.Errorf("the problems: %v", out)
+	}
+	// Someone who may not change the page makes nothing
+	if out := s.callAs(person(42), "fn-docs-createDatabase", cognition.Values{"page": page, "name": "Nope"}); out["error"] == nil {
+		t.Errorf("a stranger made a database: %v", out)
+	}
+}

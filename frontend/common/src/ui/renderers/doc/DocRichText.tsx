@@ -24,6 +24,7 @@ import type { Person } from '../../../editors/richtext/CommentsPanel.tsx'
 import type { ChipChoice } from '../../../editors/richtext/chips.ts'
 import { aiMessage, modeOf, type AiRequest } from '../../../editors/richtext/aiActions.ts'
 import { askChat } from '../../../editors/chat/requests.ts'
+import { useUserNames } from '../../../components/undo/UndoButtons.tsx'
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
 
@@ -67,12 +68,19 @@ export default function DocRichText(p: RendererProps) {
   const mode = (['page', 'pageless', 'compact', 'blocks'].includes(str(p.props.mode)) ? str(p.props.mode) : 'pageless') as RichTextMode
   const minHeight = p.props.minHeight as number | undefined
   const maxHeight = p.props.maxHeight as number | undefined
+  // A page's comments are assigned and its @ chips name people: without a
+  // people prop they are the tenant's members, when the person may list them
+  // (forge 35e: the Docs app's walk found only Me to assign to)
+  const members = useUserNames()
+  const people = Array.isArray(p.props.people)
+    ? (p.props.people as Person[])
+    : [...members].map(([id, name]) => ({ id, name })).sort((x, y) => x.name.localeCompare(y.name))
   if (!str(p.props.page) && !str(p.props.entity) && !str(p.props.id) && p.props.value && typeof p.props.value === 'object') {
     return <StaticRichText value={p.props.value as Record<string, unknown>} minHeight={minHeight} maxHeight={maxHeight} />
   }
   return (
     <RichTextField entity={str(p.props.entity)} id={str(p.props.id)} field={str(p.props.field)} mode={mode}
-      page={str(p.props.page) || undefined} people={Array.isArray(p.props.people) ? (p.props.people as Person[]) : undefined}
+      page={str(p.props.page) || undefined} people={people}
       chips={Array.isArray(p.props.chips) ? (p.props.chips as ChipChoice[]) : undefined}
       toolbar={p.props.toolbar !== false} outline={!!p.props.outline} placeholder={str(p.props.placeholder) || undefined}
       minHeight={minHeight} maxHeight={maxHeight} disabled={!!p.props.disabled}
