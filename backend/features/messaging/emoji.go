@@ -36,3 +36,12 @@ func NameOf(emoji string) string {
 	}
 	return best
 }
+
+// EmojiNames is every short name EmojiOf knows.
+func EmojiNames() []string {
+	out := make([]string, 0, len(emojis))
+	for n := range emojis {
+		out = append(out, n)
+	}
+	return out
+}

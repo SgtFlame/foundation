@@ -1,7 +1,7 @@
 {
   "id": "nexus-onApproval",
   "name": "A proposed reply was answered",
-  "description": "Applies a member's answer to an agent's proposed reply, as the app (forge 26j-2): approved, the message stops being proposed and names who approved it; dismissed, it is deleted. A message no longer proposed changes nothing, so a redelivered answer settles it once. Approving a reply that holds writes an outsider prompted (forge 26j-3c: planned) enqueues nexus-agentRun with agreed, once per reply, which makes them as the agent.",
+  "description": "Applies a member's answer to an agent's proposed reply, as the app (forge 26j-2): approved, the message stops being proposed and names who approved it; dismissed, it is deleted. A message no longer proposed changes nothing, so a redelivered answer settles it once. Approving a reply that holds writes an outsider prompted (forge 26j-3c: planned) enqueues nexus-agentRun with agreed, once per reply, which makes them as the agent. An approved reply that holds no plan is sent through the channel's bridge (nexus-bridgePush, which skips a channel with none; forge 26f-2), since the bridge never takes the app's own changes.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -52,7 +52,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let approve = answer?.approve ?? true;\n{ok: msg != nil \u0026\u0026 (msg.proposed ?? false) \u0026\u0026 !(msg.deleted ?? false),\n set: approve ? {proposed: false, approvedBy: string(answer?.user ?? \"\")} : {proposed: false, deleted: true, text: \"\"},\n seq: msg?._seq,\n run: approve \u0026\u0026 string(msg?.agent ?? \"\") != \"\" \u0026\u0026 len(msg?.planned ?? []) \u003e 0 \u0026\u0026 string(msg?.planFor ?? \"\") != \"\",\n jobId: \"agreed-\" + string(msg?._id ?? \"\"),\n inputs: {message: string(msg?.planFor ?? \"\"), agent: string(msg?.agent ?? \"\"), agreed: string(msg?._id ?? \"\")}}"
+        "expr": "let approve = answer?.approve ?? true;\n{ok: msg != nil \u0026\u0026 (msg.proposed ?? false) \u0026\u0026 !(msg.deleted ?? false),\n set: approve ? {proposed: false, approvedBy: string(answer?.user ?? \"\")} : {proposed: false, deleted: true, text: \"\"},\n seq: msg?._seq,\n run: approve \u0026\u0026 string(msg?.agent ?? \"\") != \"\" \u0026\u0026 len(msg?.planned ?? []) \u003e 0 \u0026\u0026 string(msg?.planFor ?? \"\") != \"\",\n out: approve \u0026\u0026 !(string(msg?.agent ?? \"\") != \"\" \u0026\u0026 len(msg?.planned ?? []) \u003e 0 \u0026\u0026 string(msg?.planFor ?? \"\") != \"\"),\n jobId: \"agreed-\" + string(msg?._id ?? \"\"),\n inputs: {message: string(msg?.planFor ?? \"\"), agent: string(msg?.agent ?? \"\"), agreed: string(msg?._id ?? \"\")}}"
       }
     },
     {
@@ -165,6 +165,75 @@
       },
       "config": {
         "retryable": true
+      }
+    },
+    {
+      "id": "out?",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.out"
+      }
+    },
+    {
+      "id": "ifOut",
+      "type": "flow.branch",
+      "title": "Send it through a bridge?",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "outKey",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"bridge-\" + mid"
+      }
+    },
+    {
+      "id": "outId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"bridge-approved-\" + mid"
+      }
+    },
+    {
+      "id": "outInputs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{message: mid}"
+      }
+    },
+    {
+      "id": "push",
+      "type": "jobs.enqueue",
+      "title": "Send it through the channel's bridge",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-bridgePush"
       }
     }
   ],
@@ -376,6 +445,116 @@
       },
       "to": {
         "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifRun",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "enqueue",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifOut",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outKey",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outId",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outInputs",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "ifOut",
+        "pin": "true"
+      },
+      "to": {
+        "node": "push",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "outKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "push",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "outId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "push",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "outInputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "push",
         "pin": "inputs"
       }
     }

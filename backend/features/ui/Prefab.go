@@ -513,7 +513,12 @@ func (c *prefabCheck) node(n *Node, parent []string) {
 			}
 		}
 		c.rows = append(c.rows, as)
-		defer func() { c.rows = c.rows[:len(c.rows)-1] }()
+		pushed := 1
+		if ia, _ := n.Props["indexAs"].(string); ia != "" && Windowed(n.Type) {
+			c.rows = append(c.rows, ia) // its index (forge 26d-4)
+			pushed++
+		}
+		defer func() { c.rows = c.rows[:len(c.rows)-pushed] }()
 	}
 	seen := map[string]bool{}
 	visit := func(ch *Node) {

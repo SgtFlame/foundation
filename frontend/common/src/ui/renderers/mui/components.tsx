@@ -74,7 +74,12 @@ const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
 const sxOf = (p: P) => p.props.sx as object | undefined
 
 // grow: the rest of the row or column it is in, scrolling what does not fit
-const growOf = (p: P) => (p.props.grow ? { flex: '1 1 0', minWidth: 0, minHeight: 0, overflow: 'auto' } : undefined)
+const growOf = (p: P) =>
+  p.props.grow
+    ? { flex: '1 1 0', minWidth: 0, minHeight: 0, overflow: 'auto' }
+    : typeof p.props.width === 'number'
+      ? { width: p.props.width, flex: '0 0 auto', minHeight: 0, overflow: 'auto' } // a side panel (forge 26d-4)
+      : undefined
 
 export function MuiStack(p: P) {
   const { direction, spacing, alignItems, justifyContent, wrap } = p.props

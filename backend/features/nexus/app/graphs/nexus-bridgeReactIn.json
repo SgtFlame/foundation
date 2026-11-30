@@ -1,0 +1,665 @@
+{
+  "id": "nexus-bridgeReactIn",
+  "name": "Take a reaction from a bridge",
+  "description": "The job taking a reaction added or taken back on an outside chat service into the bridged message it was made on (forge 26f-2), as the app. The outside member is kept under the emoji in outsideReactions and the message's reactions are counted again with them, so the chips show both sides. The bridge connection's own reactions (the echo of nexus-bridgeReact) are left out; while the channel does not know the connection's account, the first added echo of an emoji someone here holds teaches it (bridgeAccount). Skipped for a message the channel does not hold.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string"
+          },
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "message",
+            "name": "message",
+            "type": "string"
+          },
+          {
+            "id": "emoji",
+            "name": "emoji",
+            "type": "string"
+          },
+          {
+            "id": "user",
+            "name": "user",
+            "type": "string"
+          },
+          {
+            "id": "added",
+            "name": "added",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"bridgeConnection\", op: \"eq\", value: connection}, limit: 200}"
+      }
+    },
+    {
+      "id": "chans",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "find(chans ?? [], string(#.bridgeChannel ?? \"\") == (channel ?? \"\"))"
+      }
+    },
+    {
+      "id": "mq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: string(chan?._id ?? \"none\"), outsideId: (message ?? \"\") == \"\" ? \"none\" : message}, limit: 1}"
+      }
+    },
+    {
+      "id": "found",
+      "type": "records.query",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "midOf",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(first(found ?? [])?._id ?? \"none\")"
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {message: mid}, limit: 2000}"
+      }
+    },
+    {
+      "id": "rs",
+      "type": "records.query",
+      "title": "Everyone's reactions here",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusReaction"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let names = {\"👍\": \"thumbsup\", \"👎\": \"thumbsdown\", \"❤️\": \"heart\", \"😄\": \"smile\", \"😆\": \"laughing\", \"😂\": \"joy\", \"🎉\": \"tada\", \"👀\": \"eyes\", \"🚀\": \"rocket\", \"🔥\": \"fire\", \"🙏\": \"pray\", \"👌\": \"ok_hand\", \"🙌\": \"raised_hands\", \"👏\": \"clap\", \"✅\": \"white_check_mark\", \"✔️\": \"heavy_check_mark\", \"❌\": \"x\", \"🤔\": \"thinking_face\", \"👋\": \"wave\", \"💯\": \"100\", \"⭐\": \"star\", \"😮\": \"open_mouth\", \"😢\": \"cry\", \"😠\": \"angry\"};\nlet chars = {\"thumbsup\": \"👍\", \"+1\": \"👍\", \"thumbsdown\": \"👎\", \"-1\": \"👎\", \"heart\": \"❤️\", \"smile\": \"😄\", \"laughing\": \"😆\", \"joy\": \"😂\", \"tada\": \"🎉\", \"eyes\": \"👀\", \"rocket\": \"🚀\", \"fire\": \"🔥\", \"pray\": \"🙏\", \"ok_hand\": \"👌\", \"raised_hands\": \"🙌\", \"clap\": \"👏\", \"white_check_mark\": \"✅\", \"heavy_check_mark\": \"✔️\", \"x\": \"❌\", \"thinking_face\": \"🤔\", \"wave\": \"👋\", \"100\": \"💯\", \"star\": \"⭐\", \"open_mouth\": \"😮\", \"cry\": \"😢\", \"angry\": \"😠\"};\nlet m = first(found ?? []);\nlet rs2 = rs ?? [];\nlet e = chars[emoji] ?? emoji;\nlet acct = string(chan?.bridgeAccount ?? \"\");\nlet out = m?.outsideReactions ?? {};\nlet had = out[e] ?? [];\nlet held = map(flatten(map(rs2, #.emoji ?? [])), names[#] ?? #);\nlet echo = acct != \"\" ? user == acct : added \u0026\u0026 emoji in held \u0026\u0026 len(had) == 0;\nlet after = added ? (user in had ? had : concat(had, [user])) : filter(had, # != user);\nlet out2 = fromPairs(concat(filter(toPairs(out), #[0] != e), len(after) \u003e 0 ? [[e, after]] : []));\nlet native = uniq(flatten(map(rs2, #.emoji ?? [])));\nlet shown = uniq(concat(native, sort(keys(out2))));\n{mode: m == nil || user == \"\" || emoji == \"\" ? \"skip\" : echo ? (acct == \"\" ? \"learn\" : \"skip\") : after == had ? \"skip\" : \"save\",\n target: string(m?._id ?? \"\"), channel: string(chan?._id ?? \"\"),\n learn: {entity: \"nexusChannel\", set: {bridgeAccount: user}},\n save: {entity: \"nexusMessage\", set: {outsideReactions: out2, reactions: map(shown, let x = #; let us = concat(map(filter(rs2, x in (#.emoji ?? [])), string(#.user ?? \"\")), out2[x] ?? []); {emoji: x, count: len(us), users: us})}}}\n"
+      }
+    },
+    {
+      "id": "isSave",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.mode == \"save\""
+      }
+    },
+    {
+      "id": "ifSave",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 0
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.target"
+      }
+    },
+    {
+      "id": "saveArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.save"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Keep the outside reaction",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "isLearn",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.mode == \"learn\""
+      }
+    },
+    {
+      "id": "ifLearn",
+      "type": "flow.branch",
+      "position": {
+        "x": 4080,
+        "y": 200
+      }
+    },
+    {
+      "id": "chanId",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.channel"
+      }
+    },
+    {
+      "id": "learnArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.learn"
+      }
+    },
+    {
+      "id": "learn",
+      "type": "live.sendCommand",
+      "title": "Keep the bridge's own account",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the outside reaction could not be kept: \" + string(m1 ?? m2 ?? \"\")"
+      }
+    },
+    {
+      "id": "saveFail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "cq",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chans",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "chans",
+        "pin": "records"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "chans"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mq",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "mq",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "mq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "records"
+      },
+      "to": {
+        "node": "midOf",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "midOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "rs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rs"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "emoji"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "emoji"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "added"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "added"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isSave",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifSave",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isSave",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifSave",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSave",
+        "pin": "true"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "saveArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isLearn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSave",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifLearn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isLearn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifLearn",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chanId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "learnArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifLearn",
+        "pin": "true"
+      },
+      "to": {
+        "node": "learn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "learn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "learnArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "learn",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "saveFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "learn",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "saveFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "why",
+        "pin": "m1"
+      }
+    },
+    {
+      "from": {
+        "node": "learn",
+        "pin": "message"
+      },
+      "to": {
+        "node": "why",
+        "pin": "m2"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveFail",
+        "pin": "message"
+      }
+    }
+  ]
+}

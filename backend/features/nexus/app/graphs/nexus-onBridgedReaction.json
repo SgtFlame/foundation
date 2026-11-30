@@ -1,0 +1,254 @@
+{
+  "id": "nexus-onBridgedReaction",
+  "name": "A bridged reaction changed",
+  "description": "Takes a reaction added or taken back on an outside chat service a channel is bridged to (forge 26f-2), each reactionChanged event of a connection a bridged channel holds, by enqueueing nexus-bridgeReactIn on the outside message's bridge key (so it runs after the message came in), once per event.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "connector.on",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "contract": "chat.messaging@1",
+        "event": "reactionChanged",
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "message",
+            "name": "message",
+            "type": "string"
+          },
+          {
+            "id": "emoji",
+            "name": "emoji",
+            "type": "string"
+          },
+          {
+            "id": "user",
+            "name": "user",
+            "type": "string"
+          },
+          {
+            "id": "added",
+            "name": "added",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{connection: connection, channel: channel, message: message, emoji: emoji, user: user, added: added}"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"bridge-\" + connection + \"-\" + channel + \"-\" + message"
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"bridge-in-\" + connection + \"-\" + id"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Take the reaction",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-bridgeReactIn"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "message"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "emoji"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "emoji"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "user"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "added"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "added"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "key",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "key",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "message"
+      },
+      "to": {
+        "node": "key",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    }
+  ]
+}

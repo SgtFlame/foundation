@@ -12,6 +12,7 @@ func init() {
 		Name: "notifications",
 		Contribute: func(reg *extensions.Registry, env *Env) error {
 			notifications.ContributeAccess(reg)
+			notifications.ContributeSettings(reg)
 			notifications.Contribute(reg, func() notifications.Deps { return env.RecordDeps() })
 			return nil
 		},

@@ -131,7 +131,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: "notify.send", Source: source, Order: 600}, Title: "Notify", Category: "Commands", Effects: true,
 		Kinds:       []string{"server.action", "app.trigger", "ui.handler", "function"},
-		Description: "Sends people a notification they see in the workbench's notification centre: one per recipient, made once per key, so a retried run notifies once. Use a key naming the app, the subject and the kind (nexus:<message>:mention).",
+		Description: "Sends people a notification they see in the workbench's notification centre: one per recipient, made once per key, so a retried run notifies once. A recipient who turned off its kind (the notifications section's muted) is skipped, and so is one who may not read its subject record when one is given. Use a key naming the app, the subject and the kind (nexus:<message>:mention).",
 		Example:     "Notify the mentioned users \"Ana mentioned you in #design\" with link workbench:app:nexus:channel/<id> and key nexus:<message>:mention",
 		Examples:    cognition.ConfigExample("notify.send", `{"kind":"mention"}`),
 		Config:      json.RawMessage(`{"type":"object","properties":{"kind":{"type":"string","title":"Kind","description":"What it is, such as mention, review or question"},"app":{"type":"string","title":"App","description":"The app it is from; the graph's own app when empty"}}}`),
@@ -141,7 +141,8 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				cognition.DataPin("title", "Title", "string", "One line saying what happened"),
 				{ID: "body", Name: "Body", Type: "string", Optional: true, Description: "A short excerpt, plain text"},
 				{ID: "link", Name: "Link", Type: "string", Optional: true, Description: "A workbench: link to what it is about"},
-				{ID: "key", Name: "Key", Type: "string", Optional: true, Description: "Makes it unique per recipient: the same key notifies once"}},
+				{ID: "key", Name: "Key", Type: "string", Optional: true, Description: "Makes it unique per recipient: the same key notifies once"},
+				{ID: "subject", Name: "Subject", Type: "json", Optional: true, Description: "The record it is about, {entity, id}: a recipient who may not read it is not notified"}},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""), cognition.DataPin("ids", "Ids", "json", "The notifications' record ids, one per recipient")},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
@@ -154,6 +155,12 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			n.Body, _ = in["body"].(string)
 			n.Link, _ = in["link"].(string)
 			n.Key, _ = in["key"].(string)
+			if raw, err := json.Marshal(in["subject"]); err == nil && in["subject"] != nil {
+				var sub Subject
+				if json.Unmarshal(raw, &sub) == nil && sub.Entity != "" {
+					n.Subject = &sub
+				}
+			}
 			if n.App == "" {
 				if app, ok := cutApp(x.Owner); ok {
 					n.App = app

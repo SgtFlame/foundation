@@ -91,6 +91,7 @@ type heldQuery struct {
 	into   string                    // a subscription's: the state path its data is kept at
 	def    *Prefab                   // a prefab definition's, read once per change
 	quiet  bool                      // a window's page: its changes run no On query changed
+	lazy   bool                      // opening does not wait for it: a window's count (forge 26d-4)
 }
 
 // Session is one viewer's open page.
@@ -231,6 +232,9 @@ func Open(args features.ServiceArgs, id string, page Page, params json.RawMessag
 	deadline := time.After(ready)
 	wait := func(qs []*heldQuery) {
 		for _, q := range qs {
+			if q.lazy {
+				continue
+			}
 			select {
 			case <-q.ready:
 			case <-deadline:

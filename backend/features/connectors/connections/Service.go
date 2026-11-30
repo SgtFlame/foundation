@@ -125,6 +125,9 @@ func resolveReply(ctx context.Context, d Deps, m *nats.Msg) connectors.ResolveRe
 		return connectors.ResolveReply{Error: connectors.Errorf(connectors.CodeInvalid, "a resolve request names a tenant, a connection and a type")}
 	}
 	c, found, err := Get(ctx, d.Projections, tenant, connection)
+	if err == nil && !found {
+		c, found = deleting(ctx, d, tenant, connection) // being cleaned up
+	}
 	switch {
 	case err != nil:
 		return connectors.ResolveReply{Error: connectors.Errorf(connectors.CodeUnavailable, "connection %s cannot be read now", connection)}

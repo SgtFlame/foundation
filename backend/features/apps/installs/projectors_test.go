@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -118,6 +119,27 @@ func TestAppProjector(t *testing.T) {
 	}
 	if got := f.count(p3, "cy"); got != 60 {
 		t.Errorf("after the upgrade cy's tasks count %d", got)
+	}
+	// and the superseded generation's bucket is dropped (forge 26d-1)
+	buckets := func() []string {
+		var out []string
+		names := f.p.JetStream().KeyValueStoreNames(context.Background())
+		for n := range names.Name() {
+			if strings.HasPrefix(n, "PRJ_1_app_tasks_byAssignee_") {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for len(buckets()) != 1 && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if b := buckets(); len(b) != 1 {
+		t.Errorf("generation buckets after the upgrade: %v", b)
+	}
+	if got := f.count(p3, "ann"); got != 20 {
+		t.Errorf("after the drop ann's tasks count %d", got)
 	}
 }
 

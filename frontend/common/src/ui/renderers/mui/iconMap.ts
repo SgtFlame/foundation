@@ -1,5 +1,7 @@
 // The Material icons server-described trees may name, by name
 import AddIcon from '@mui/icons-material/Add'
+import CircleIcon from '@mui/icons-material/Circle'
+import LinkOffIcon from '@mui/icons-material/LinkOff'
 // Block mode's slash menu (forge 35c-2)
 import NotesIcon from '@mui/icons-material/Notes'
 import TitleIcon from '@mui/icons-material/Title'
@@ -32,6 +34,8 @@ import FlagIcon from '@mui/icons-material/Flag'
 import CategoryIcon from '@mui/icons-material/Category'
 import SyncIcon from '@mui/icons-material/Sync'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
+// Messages (forge 26d-4)
+import PushPinIcon from '@mui/icons-material/PushPin'
 // Branches and merges (forge 18d)
 import MergeIcon from '@mui/icons-material/Merge'
 import CallSplitIcon from '@mui/icons-material/CallSplit'
@@ -126,6 +130,7 @@ import { createElement, type ComponentType } from 'react'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
+  circle: CircleIcon,
   check: CheckIcon,
   close: CloseIcon,
   delete: DeleteIcon,
@@ -195,6 +200,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   category: CategoryIcon,
   sync: SyncIcon,
   person_add: PersonAddIcon,
+  push_pin: PushPinIcon,
   merge: MergeIcon,
   call_split: CallSplitIcon,
   compare_arrows: CompareArrowsIcon,
@@ -206,6 +212,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   report: ReportIcon,
   group: GroupIcon,
   link: LinkIcon,
+  link_off: LinkOffIcon,
   undo: UndoIcon,
   record_voice_over: RecordVoiceOverIcon,
   upload_file: UploadFileIcon,

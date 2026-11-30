@@ -814,3 +814,7 @@ Forge's Tasks app (`taskboard`, part 30e) shows another app's records: it requir
 Every other output is the content as before. `nexus.readChannel` is the first to use it (`Nexus.md` › *Changed in forge 26j-1*).
 
 **An editor kind's extra params reach its templates.** The params an editor kind takes beside its route's (`EditorKind.Params`) were given to its page prefab but not to its title and subject `details` templates; now `{params.<name>}` reads them there too (`kindPage`'s heading). Forge's Messaging tabs give `openedAt` from `params.message`.
+
+## Changed in forge 26d-1: superseded projector generations are dropped
+
+Each app projector generation a process resolves is written down under the family `app.<appId>` (`project.Projections.NoteResolved`, KV `resolved_projectors_<tenant>`). After each install event the `apps.projectors` follower drops every generation the install no longer runs: all of them once it is uninstalled. Dropping removes the generation's consumer and bucket (`DropResolved`, `DropProjector`), and it is idempotent, so every process may do it. `TestAppProjector` checks that an upgrade leaves one bucket. Projections reached only through a services proxy do not drop generations yet.
