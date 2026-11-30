@@ -35,12 +35,21 @@ const (
 //go:embed checks/docsCheckTemplate.json
 var checkTemplateJSON []byte
 
+//go:embed checks/docsCheckPhysics.json
+var checkPhysicsJSON []byte
+
 // ContinuityCheck is a built-in continuity check: the template with its
 // own instructions.
 type ContinuityCheck struct {
 	ID           string
 	Name         string
 	Instructions string
+	// Kinds are the project kinds it runs in by default (forge 35f-4);
+	// every fiction kind when empty
+	Kinds []string
+	// Own is a graph of its own in place of the template's copy (forge
+	// 35f-4: Physics and distances)
+	Own []byte
 }
 
 // ContinuityChecks are the built-in checks, in the order they run.
@@ -51,17 +60,27 @@ var ContinuityChecks = []ContinuityCheck{
 		Instructions: "Look only at knowledge: a character acting on, or saying, something they cannot know yet by this point (a secret told them only later, an event they did not see and nobody told them), and a character forgetting what they already learnt."},
 	{ID: "docsCheckTimeline", Name: "Timeline",
 		Instructions: "Look only at time: the order of events against the bible's story events and dates in the story's calendar, seasons, moons and days of the week, a character's age against the years that passed, and a day that has two mornings."},
-	{ID: "docsCheckMagic", Name: "Magic rules",
+	{ID: "docsCheckMagic", Name: "Magic rules", Kinds: []string{"fantasy"},
 		Instructions: "Look only at the rules of the world: magic, technology or physics used in a way a magic rule, technology or physical rule entry forbids, without paying its cost, or beyond its limits. A spell the bible says needs blood worked without any is a finding."},
 	{ID: "docsCheckAbsent", Name: "Dead and absent characters",
 		Instructions: "Look only at who is present: a character whose Status is Dead or Missing speaking or acting (other than in a memory, a dream or a flashback the text marks), and a character the chapter placed elsewhere appearing in a scene without getting there."},
 	{ID: "docsCheckNames", Name: "Names and spellings",
 		Instructions: "Look only at names: a character, place, faction or object spelled differently from its bible entry or from elsewhere in the chapter (Wenlan and Wenlen), an alias used before the character earned it, and a title or rank that changes without cause."},
+	{ID: "docsCheckTech", Name: "Technology", Kinds: []string{"scifi"},
+		Instructions: "Look only at technology and the setting's rules of physics: a technology used beyond what its bible entry says it can do, without its cost or limits, by someone the bible says does not have it, or before it exists on the timeline; and a physical rule entry broken (no faster-than-light messages, jump drives that need a gravity well) without cause. A ship jumping from deep space when jumps need a gravity well is a finding. Leave travel times and light delay to the Physics and distances check."},
+	{ID: "docsCheckPhysics", Name: "Physics and distances", Kinds: []string{"scifi"}, Own: checkPhysicsJSON},
 }
 
 // Graph is the check's graph made from the template.
 func (c ContinuityCheck) Graph(template cognition.Graph) (cognition.Graph, error) {
 	var g cognition.Graph
+	if c.Own != nil {
+		if err := json.Unmarshal(c.Own, &g); err != nil {
+			return g, err
+		}
+		g.ID, g.Name, g.Version = c.ID, c.Name, 0
+		return g, nil
+	}
 	raw, _ := json.Marshal(template)
 	if err := json.Unmarshal(raw, &g); err != nil {
 		return g, err
@@ -84,15 +103,22 @@ func (c ContinuityCheck) Graph(template cognition.Graph) (cognition.Graph, error
 	return g, nil
 }
 
-// CheckIDs are the checks a project runs: its own choice, else every
-// built-in.
+// CheckIDs are the checks a project runs: its own choice, else the
+// built-ins for its kind (a sci-fi project's, forge 35f-4, else a
+// fantasy one's).
 func CheckIDs(p docs.Project) []string {
 	if len(p.Checks) > 0 {
 		return p.Checks
 	}
-	ids := make([]string, len(ContinuityChecks))
-	for i, c := range ContinuityChecks {
-		ids[i] = c.ID
+	kind := p.Kind
+	if kind != "scifi" {
+		kind = "fantasy"
+	}
+	var ids []string
+	for _, c := range ContinuityChecks {
+		if len(c.Kinds) == 0 || slices.Contains(c.Kinds, kind) {
+			ids = append(ids, c.ID)
+		}
 	}
 	return ids
 }
@@ -163,7 +189,7 @@ func contributeContinuity(reg *extensions.Registry, deps func() Deps) {
 
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: ContinuityID, Source: source, Order: 485}, Title: "Check continuity", Category: "Docs",
-		Description: "Checks a Docs page (a chapter) against its story bible (forge 35f-3): reads the page as the run's principal, finds the Chronicle entries it touches, runs each continuity check (the writing project's checks, else every built-in; or Checks when given) one after another, and with Comment on adds a comment on each finding's quote that is in the page. " +
+		Description: "Checks a Docs page (a chapter) against its story bible (forge 35f-3): reads the page as the run's principal, finds the Chronicle entries it touches, runs each continuity check (the writing project's checks, else the built-ins for its kind, sci-fi's or fantasy's; or Checks when given) one after another, and with Comment on adds a comment on each finding's quote that is in the page. " +
 			"Gives the findings [{check, quote, entry, message, severity, found, comment}] and how many comments it added; a check that fails is skipped and named in skipped.",
 		Example: "Check continuity of the open chapter with Comment on, then a toast saying how many comments it added",
 		Tags:    []string{"docs", "writing", "fiction", "continuity", "story bible", "check", "comments"},
@@ -208,7 +234,7 @@ func contributeContinuity(reg *extensions.Registry, deps func() Deps) {
 			}
 			var projectValue any
 			if inProject {
-				projectValue = map[string]any{"name": project.Name, "kind": project.Kind, "tense": project.Tense, "pointOfView": project.PointOfView, "styleNote": project.StyleNote}
+				projectValue = map[string]any{"name": project.Name, "kind": project.Kind, "tense": project.Tense, "pointOfView": project.PointOfView, "styleNote": project.StyleNote, "hardness": project.Hardness}
 			}
 			bible := Bible(x.ServiceArgs, d.Retrieval, chapter)
 			findings := []Finding{}

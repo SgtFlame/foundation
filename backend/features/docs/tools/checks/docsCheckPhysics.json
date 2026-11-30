@@ -1,0 +1,297 @@
+{
+  "id": "docsCheckPhysics",
+  "name": "Physics and distances",
+  "description": "A sci-fi continuity check (forge 35f-4), Physics and distances: the model only extracts the chapter's journeys and messages across distances, with what the story bible says of its drives, and Plausibility (text.plausibility) works out the times against light's speed at the project's hardness, so no arithmetic is the model's. Copy it to make a check of your own.",
+  "kind": "docs.check",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "chapter",
+            "type": "string",
+            "description": "The chapter's text, as Markdown"
+          },
+          {
+            "id": "bible",
+            "type": "string",
+            "description": "The story bible entries the chapter touches, one per paragraph with its type, title, facts and summary"
+          },
+          {
+            "id": "project",
+            "type": "json",
+            "optional": true,
+            "description": "The writing project (kind, tense, point of view, style note, a sci-fi project's hardness), when the page is in one"
+          }
+        ]
+      }
+    },
+    {
+      "id": "system",
+      "type": "text.template",
+      "title": "The system prompt",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "template": "You read one chapter of a science fiction novel and list what it says happens across a distance, for a program that checks the times against physics. You never judge or compute anything yourself.\n\nList every journey (kind journey: a ship or person going from one place to another, with how long the chapter says it took) and every message answered across a distance (kind message: a call, signal or reply, with how long the answer took; 0 for at once). Give in each claim:\n- quote: the passage, copied exactly from the chapter, at most fifteen words;\n- days: how long it took, in days (an hour is 0.0417, at once is 0);\n- distance and unit (ly, pc, au, km, mi, ls, lm or lh) when the chapter or the story bible gives the distance, else from and to: the real stars it goes between (Sun for the solar system), when they are real stars;\n- speedC: the top speed the story bible gives the drive used, as a fraction of light's speed, when it says;\n- fasterThanLight: yes when the story bible allows travel (for a journey) or messages (for a message) faster than light, no when it forbids them, unknown when it does not say.\n\nLeave out a claim with no time, or with neither a distance nor real stars. Give no claims when there are none."
+      }
+    },
+    {
+      "id": "prompt",
+      "type": "text.template",
+      "title": "The bible, the project and the chapter",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "template": "# The story bible\n{{if .bible}}{{clip 16000 .bible}}{{else}}(No entries yet.){{end}}\n\n{{if .project}}# The project\n{{clip 1500 (json .project)}}\n\n{{end}}# The chapter\n{{clip 40000 .chapter}}"
+      }
+    },
+    {
+      "id": "ask",
+      "type": "llm.complete",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "feature": "docs-continuity",
+        "temperature": 0,
+        "maxOutputTokens": 2048,
+        "jsonSchema": "{\"type\":\"object\",\"properties\":{\"claims\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"journey\",\"message\"]},\"quote\":{\"type\":\"string\"},\"days\":{\"type\":\"number\"},\"distance\":{\"type\":\"number\"},\"unit\":{\"type\":\"string\"},\"from\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"},\"speedC\":{\"type\":\"number\"},\"fasterThanLight\":{\"type\":\"string\",\"enum\":[\"yes\",\"no\",\"unknown\"]}},\"required\":[\"kind\",\"quote\",\"days\"]}}},\"required\":[\"claims\"]}"
+      }
+    },
+    {
+      "id": "claims",
+      "type": "data.expression",
+      "title": "The claims",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "filter(value?.claims ?? [], type(#) == \"map\" && trim(string(#?.quote ?? \"\")) != \"\")",
+        "type": "json"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "expr": "[]",
+        "type": "json"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "findings",
+            "type": "json",
+            "description": "[{quote, entry, message, severity}], quotes copied from the chapter"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "findings",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hardness",
+      "type": "data.expression",
+      "title": "The project's hardness",
+      "position": {
+        "x": 1020,
+        "y": 300
+      },
+      "config": {
+        "expr": "string(project?.hardness ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "plausible",
+      "type": "text.plausibility",
+      "position": {
+        "x": 1360,
+        "y": 150
+      },
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "bible"
+      },
+      "to": {
+        "node": "prompt",
+        "pin": "bible"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "project"
+      },
+      "to": {
+        "node": "prompt",
+        "pin": "project"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "chapter"
+      },
+      "to": {
+        "node": "prompt",
+        "pin": "chapter"
+      }
+    },
+    {
+      "from": {
+        "node": "system",
+        "pin": "text"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "system"
+      }
+    },
+    {
+      "from": {
+        "node": "prompt",
+        "pin": "text"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "prompt"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "value"
+      },
+      "to": {
+        "node": "claims",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "findings"
+      }
+    },
+    {
+      "from": {
+        "node": "claims",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plausible",
+        "pin": "claims"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "project"
+      },
+      "to": {
+        "node": "hardness",
+        "pin": "project"
+      }
+    },
+    {
+      "from": {
+        "node": "hardness",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plausible",
+        "pin": "hardness"
+      }
+    },
+    {
+      "from": {
+        "node": "plausible",
+        "pin": "findings"
+      },
+      "to": {
+        "node": "done",
+        "pin": "findings"
+      }
+    }
+  ]
+}

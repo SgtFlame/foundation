@@ -161,12 +161,18 @@
       "id": "checks",
       "name": "Continuity checks",
       "type": "list",
-      "description": "The continuity check graphs (kind docs.check) the fiction writers run on a chapter (forge 35f-3), by id; every built-in when empty",
+      "description": "The continuity check graphs (kind docs.check) the fiction writers run on a chapter (forge 35f-3), by id; the built-ins for the project's kind when empty",
       "items": {
         "id": "item",
         "name": "Item",
         "type": "text"
       }
+    },
+    {
+      "id": "hardness",
+      "name": "Hardness",
+      "type": "text",
+      "description": "A sci-fi project's hardness (forge 35f-4): soft checks only the book's own rules, medium also light's speed where the book is silent, hard real physics throughout; soft when empty"
     }
   ],
   "indexes": [
