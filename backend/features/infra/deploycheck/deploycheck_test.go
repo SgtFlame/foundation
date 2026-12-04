@@ -16,7 +16,7 @@ func script(t *testing.T) string {
 }
 
 func TestBootstrapTwice(t *testing.T) {
-	rep, err := Check(context.Background(), script(t))
+	rep, err := Check(context.Background(), script(t), "--dns-zone", "trafnoai.com")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,14 +26,22 @@ func TestBootstrapTwice(t *testing.T) {
 	first := strings.Join(rep.Runs[0].Changes, "\n")
 	for _, want := range []string{"az login", "provider register Microsoft.KeyVault", "group create axiom-core-westus2", "keyvault create axiom-00000000",
 		"role assignment create Key Vault Crypto Officer", "keyvault key create", "identity create", "role assignment create Key Vault Crypto User",
-		"rest put budget", "ssh-keygen", "ad sp create-for-rbac", "connect create"} {
+		"rest put budget", "ssh-keygen", "ad sp create-for-rbac", "connect create", "network dns zone create trafnoai.com"} {
 		if !strings.Contains(first, want) {
 			t.Errorf("the first run did not %q:\n%s", want, first)
 		}
 	}
-	for _, want := range []string{"AZURE_KEY_VAULT=axiom-00000000", "AZURE_UNSEAL_IDENTITY=/identities/axiom-vault-unseal", "AXIOM_CONNECTION=conn-1"} {
+	for _, want := range []string{"AZURE_KEY_VAULT=axiom-00000000", "AZURE_UNSEAL_IDENTITY=/identities/axiom-vault-unseal", "AXIOM_CONNECTION=conn-1", `AZURE_DNS_ZONES="trafnoai.com"`} {
 		if !strings.Contains(rep.State, want) {
 			t.Errorf("azure.env lacks %q:\n%s", want, rep.State)
+		}
+	}
+	if !strings.Contains(rep.Runs[0].Output, "ns1-01.azure-dns.com") {
+		t.Errorf("the name servers were not printed:\n%s", rep.Runs[0].Output)
+	}
+	for _, want := range []string{"inboundPorts=22/tcp,80/tcp,443/tcp,51820/udp", "osDiskType=StandardSSD_LRS", "osDiskSizeGB=128", "identityId=/identities/axiom-vault-unseal", "clientId=app-1"} {
+		if !strings.Contains(rep.Connection, want) {
+			t.Errorf("the connection lacks %q:\n%s", want, rep.Connection)
 		}
 	}
 }

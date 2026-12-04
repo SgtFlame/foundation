@@ -41,6 +41,12 @@ case "$1 $2" in
       get) [[ -e $s/budget ]] || exit 1; cat "$s/budget" ;;
       put) jq -r '[.properties.amount, .properties.notifications.actual80.contactEmails[0]] | @tsv' <<<"$(arg --body "$@")" >"$s/budget"; changed rest put budget ;;
     esac ;;
+  "network dns")
+    z=$(arg --name "$@")
+    case "$4" in
+      show) [[ -e $s/zone-$z ]] || exit 1; [[ -n "$q" ]] && echo "ns1-01.azure-dns.com, ns2-01.azure-dns.net" || echo '{}' ;;
+      create) touch "$s/zone-$z"; changed network dns zone create "$z" ;;
+    esac ;;
   "ad sp")
     case "$3" in
       list) [[ -e $s/sp ]] && echo app-1 || echo "" ;;

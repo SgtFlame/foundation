@@ -43,6 +43,14 @@ ensure_role() {
   fi
 }
 
+# ensure_dns_zone NAME GROUP: makes a public Azure DNS zone unless it exists.
+ensure_dns_zone() {
+  if ! az network dns zone show --resource-group "$2" --name "$1" >/dev/null 2>&1; then
+    log "making the DNS zone $1"
+    az network dns zone create --resource-group "$2" --name "$1" --tags axiom=core >/dev/null
+  fi
+}
+
 # ensure_key VAULT NAME: makes an RSA key unless it exists. A new grant
 # can take minutes to reach Key Vault, so the first try is repeated.
 ensure_key() {

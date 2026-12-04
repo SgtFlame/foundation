@@ -10,17 +10,20 @@ exists="" settings=()
 while [[ $# -gt 0 ]]; do case "$1" in --exists) exists=1; shift ;; --setting) settings+=("$2"); shift 2 ;; *) shift ;; esac; done
 s=$FAKE_STATE
 if [[ -n "$exists" ]]; then [[ -e $s/conn ]] && echo conn-1; exit 0; fi
+secret=""
 if [[ -n "$rest" ]]; then
   secret=$(jq -r '.secrets.clientSecret // empty' <<<"$rest")
-  [[ "$secret" == SP-SECRET-1 ]] || { echo "fake connect: no secret" >&2; exit 1; }
-  settings+=("clientId=$(jq -r '.settings.clientId' <<<"$rest")")
+  [[ -z "$secret" || "$secret" == SP-SECRET-1 ]] || { echo "fake connect: a wrong secret" >&2; exit 1; }
+  mapfile -t more < <(jq -r '(.settings // {}) | to_entries[] | "\(.key)=\(.value)"' <<<"$rest")
+  settings+=("${more[@]}")
 fi
 want=$(printf '%s\n' "${settings[@]}" | sort)
 if [[ ! -e $s/conn ]]; then
-  [[ -n "$rest" ]] || { echo "fake connect: making a connection needs its secrets" >&2; exit 1; }
+  [[ -n "$secret" ]] || { echo "fake connect: making a connection needs its secrets" >&2; exit 1; }
   echo "+ connect create" >>"$FAKE_LOG"
-elif [[ -n "$rest" || "$(cat "$s/conn")" != "$want" ]]; then
+elif [[ -n "$secret" || "$(cat "$s/conn")" != "$want" ]]; then
   echo "+ connect update" >>"$FAKE_LOG"
 fi
 printf '%s\n' "$want" >"$s/conn"
+printf '%s\n' "$want" >"$s/conn-settings"
 echo "connection conn-1"

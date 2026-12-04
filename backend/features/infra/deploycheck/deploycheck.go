@@ -41,6 +41,9 @@ type Report struct {
 	Runs   []Run  `json:"runs"`
 	Leaked bool   `json:"leaked"` // a secret was on a command line or in the output
 	State  string `json:"state"`  // the azure.env the first run wrote
+	// Connection is the fake connection's settings after the last run, a
+	// key=value a line.
+	Connection string `json:"connection"`
 }
 
 // OK tells whether both runs succeeded, the first changed something, the
@@ -126,6 +129,8 @@ func Check(ctx context.Context, dir string, extra ...string) (Report, error) {
 		}
 		rep.Runs = append(rep.Runs, run)
 	}
+	conn, _ := os.ReadFile(filepath.Join(tmp, "state", "conn-settings"))
+	rep.Connection = string(conn)
 	if raw, _ := os.ReadFile(argsLog); bytes.Contains(raw, []byte(Password)) || bytes.Contains(raw, []byte(Secret)) {
 		rep.Leaked = true
 	}
