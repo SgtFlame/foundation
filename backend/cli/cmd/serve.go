@@ -454,14 +454,21 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 
 		// The application database spans tenants (tenants, users, sessions);
 		// the tenant database holds every tenant's rows, by TenantID
-		appDB, err := db.Open(db.WithPath(appDBPath))
+		// PostgreSQL (forge 23d-5): --db and --app-db may be postgres:// URLs
+		// without a password, which comes from Vault's bootstrap bundle
+		// (server/postgres-password), else $FOUNDATION_DB_PASSWORD
+		dbPassword := bundle["postgres-password"]
+		if dbPassword == "" {
+			dbPassword = os.Getenv("FOUNDATION_DB_PASSWORD")
+		}
+		appDB, err := db.Open(db.WithPath(appDBPath), db.WithPassword(dbPassword))
 		if err != nil {
 			return err
 		}
 		if err := db.Migrate(appDB, slices.Concat(identity.Models(), logs.Models(), authz.Models(), secrets.Models())...); err != nil {
 			return err
 		}
-		gdb, err := db.Open(db.WithPath(dbPath))
+		gdb, err := db.Open(db.WithPath(dbPath), db.WithPassword(dbPassword))
 		if err != nil {
 			return err
 		}
@@ -1510,8 +1517,8 @@ func init() {
 	serveCmd.Flags().StringVar(&servePublicURL, "public-url", "", "the server's public URL, such as https://axiom.example.com, where OAuth providers send people back (default $FOUNDATION_PUBLIC_URL; an OAuth app registration's redirect base wins)")
 	serveCmd.Flags().StringVar(&serveKBRoot, "kb-root", "", "absolute knowledge base root directory (default ~/.foundation/kb)")
 	serveCmd.Flags().StringVar(&serveDataDir, "data-dir", "", "directory of the database, the LanceDB index and (without Vault) secret.key (default ~/.foundation)")
-	serveCmd.Flags().StringVar(&serveDB, "db", "", "SQLite tenant database file (default <data-dir>/foundation.db)")
-	serveCmd.Flags().StringVar(&serveAppDB, "app-db", "", "SQLite application database file: tenants, users and sessions (default <data-dir>/app.db)")
+	serveCmd.Flags().StringVar(&serveDB, "db", "", "the tenant database: a SQLite file (default <data-dir>/foundation.db), or a postgres:// URL whose password is Vault's server/postgres-password or $FOUNDATION_DB_PASSWORD")
+	serveCmd.Flags().StringVar(&serveAppDB, "app-db", "", "the application database (tenants, users and sessions): a SQLite file (default <data-dir>/app.db), or a postgres:// URL as for --db")
 	serveCmd.Flags().StringVar(&serveGeminiKey, "gemini-api-key", "", "Gemini API key (default $GEMINI_API_KEY); wins over the key stored in Settings")
 	serveCmd.Flags().StringVar(&serveEmbedModel, "embed-model", gemini.DefaultEmbedModel, "Gemini embedding model")
 	serveCmd.Flags().IntVar(&serveEmbedDims, "embed-dims", gemini.DefaultEmbedDimensions, "embedding dimensions; changing it reindexes everything")

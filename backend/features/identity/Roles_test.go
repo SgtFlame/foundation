@@ -21,7 +21,11 @@ func TestMigrateRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Slice 10's table, with its administrator flag
-	if err := gdb.Exec("ALTER TABLE users ADD COLUMN admin numeric").Error; err != nil {
+	column := "numeric" // what SQLite made of a bool
+	if db.Dialect(gdb) == "postgres" {
+		column = "boolean"
+	}
+	if err := gdb.Exec("ALTER TABLE users ADD COLUMN admin " + column).Error; err != nil {
 		t.Fatal(err)
 	}
 	for _, u := range []struct {

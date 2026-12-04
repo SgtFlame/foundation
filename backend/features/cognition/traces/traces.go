@@ -63,7 +63,7 @@ func (s *Store) Purge(ctx context.Context, keepRuns, keepDays int) error {
 	cutoff := time.Now().AddDate(0, 0, -keepDays)
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec(`DELETE FROM cognition_runs WHERE started_at < ? AND id NOT IN (
-			SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY tenant_id, graph_id ORDER BY started_at DESC, id DESC) AS n FROM cognition_runs) WHERE n <= ?)`,
+			SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY tenant_id, graph_id ORDER BY started_at DESC, id DESC) AS n FROM cognition_runs) AS ranked WHERE n <= ?)`,
 			cutoff, keepRuns).Error; err != nil {
 			return err
 		}
