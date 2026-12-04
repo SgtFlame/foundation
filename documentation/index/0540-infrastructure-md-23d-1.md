@@ -1,0 +1,1 @@
+| [Infrastructure.md](Infrastructure.md) › *23d-1* | Also the Azure bootstrap (`scripts/deploy/azure-bootstrap.sh`): the core group with the Key Vault holding Vault's unseal key, the hosts' identity, a budget, a passphrase SSH key and the service principal handed to a running serve by `cli infra connect` |

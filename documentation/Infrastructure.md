@@ -87,6 +87,72 @@ Forge iteration 22 (`../forge/documentation/plans/archive/022-InfrastructureAsCo
 - Iteration question 7 (Tony, 2026-11-27): separate switches. Two more on an override's `spec` (`infra.OverrideShape`): `cluster {site}` makes a site's cluster the tenant's alone (the site must have a cluster and no other tenant's; the tenant's `runners` must then all be at it), and the plan refuses any shared placement's instance, or another tenant's, on it (*site acme's cluster is tenant 42's own*, through the new `Resource.Refuse`); `streams {site}` places the tenant's JetStream streams in that site's NATS cluster: a new kind `tenantStreams` (order 26, `streams:<tenant>`, after the site's NATS nodes, comparing `cluster`). Its step (`infranodes.EnsureStreams`) sets `placement` on the tenant's `infraNatsAccount` record (the one the operator made, else `natsAccount_<tenant>`), which `controlplane.ApplyNatsAccounts` already moves the streams to one at a time; removing the switch clears the placement and leaves the streams where they are. `RecordsActual` and `infra.topology` read placements from the account records (`infraapply.StreamsActual`). Tested by `TestTenantCluster`, `TestTenantStreams` and `infra/apply` `TestTenantStreamsApplied`.
 - Not built: the **database** switch (the tenant's own data services in a `serve` unit for its routes' suffix, `services/routes` entries, and the migration copying its data there and back, 22k question 1 as proposed: writes pause with `tenant_moving` while it runs); `serve` cannot yet serve only a suffix (`services.ForSuffix` exists, no flag uses it); the tenant's own NATS cluster beyond its streams' placement; the units' NATS users holding only the tenant's account; the override pages.
 
+## Built in forge 23d-1: the Azure bootstrap
+
+The first deployment ([forge plan 23d](https://github.com/SgtFlame/forge/blob/main/documentation/plans/023d-FirstDeployment.md)) starts from a bootstrap Axiom on the operator's machine, a Codespace. `backend/scripts/deploy/azure-bootstrap.sh` (with `lib.sh`, shellcheck clean) is run from there once and makes what must exist before that Axiom can make hosts in an Azure subscription. Each step checks before it acts, so a second run changes nothing.
+
+- **Sign-in and providers.** It signs in with the Azure CLI (`az login --use-device-code`), chooses the only enabled subscription unless given `--subscription`, and registers Compute, Network, KeyVault, ManagedIdentity and Storage.
+- **The core group.** It makes `<prefix>-core-<location>`, a new kind in the naming standard (`azure.GroupCore`). It holds:
+  - the Key Vault (`--key-vault`, default `<prefix>-<first 8 hex of the subscription>`), with RBAC and purge protection, since losing its key loses Vault;
+  - the RSA key `vault-unseal` that Vault auto-unseals with. The operator gets *Key Vault Crypto Officer* to make it, and a new grant is retried until it reaches Key Vault;
+  - the user-assigned identity `<prefix>-vault-unseal` that hosts reach the key with (*Key Vault Crypto User* on the vault).
+- **The budget.** A monthly cost budget `<prefix>-monthly` (`--budget`, default $100) alerts `--alert-email` at 80% spent and at 100% forecast.
+- **The SSH key.** `<prefix>_ed25519` in the state folder (`/workspaces/.axiom-bootstrap` in a Codespace, else `~/.axiom-bootstrap`). `ssh-keygen` asks for the passphrase itself, and a key without one is refused.
+- **The service principal and the connection.** It makes the service principal `<prefix>-bootstrap` with Contributor on the subscription. Its secret goes straight from `az ad sp create-for-rbac` through `jq` to `cli infra connect`, a pipe that never touches a command line, a file or the terminal. A second run sends only changed settings; `--rotate` makes a new secret.
+- **`azure.env`.** The state folder's `azure.env` holds what later steps read and no secret: the subscription, tenant, location, prefix, core group, Key Vault, unseal key, the identity's resource id, the connection's id and the SSH key's path.
+
+`cli infra connect` (`infracli.ConnectCommand`, Forge's `forge infra-connect`) signs in to a running serve and switches to the root tenant. It then makes the tenant-owned connection of `--type` (default `infra.azure`) named `--name`, or updates it (`infra.Connect`): only changed settings, and secrets only when given. Stdin holds the password on its first line, then optionally `{"settings": {...}, "secrets": {...}}`. With `--exists` it only prints the connection's id. `infra.FindConnection` is the lookup.
+
+`infra/deploycheck` runs the bootstrap twice against a fake `az`, `ssh-keygen` and connect command that keep their world in files. It checks that the first run makes everything, the second changes nothing, and neither the password nor the service principal's secret reaches a command line, the output or `azure.env`. `go test ./features/infra/deploycheck` runs it, and so does Forge's `forge deploy-check`. The seed (22o) now gives the administrator's password to `jq` on stdin too.
+
+Since 23d-4 the operator also gets *Key Vault Secrets Officer* on the Key Vault, which keeps Vault's recovery keys.
+
+## Built in forge 23d-2 to 23d-4: the release, the VM and the host seed
+
+Built 2026-12-04, tested against fakes and the test provider but not yet run on Azure.
+
+**Packages (23d-2).** `scripts/package.sh --ui DIR [--ui-name NAME]` packages a built web UI (vite's `dist`, which must hold `index.html`) as `axiom-ui`, its files under `/usr/share/axiom/ui` for the front door; `--only ui` builds only that. A package's root directory is now `0755` (it was `mktemp`'s `0700`). Forge's `release` workflow builds the server, `axiomd` and the UI with these scripts and publishes the packages and `SHA256SUMS` as a GitHub release.
+
+**The VM (23d-3).** `infra.azure` takes four more connection settings, each left out as before:
+- `inboundPorts` (`22/tcp,80/tcp,443/tcp,51820/udp`): a network security group `<host>-nsg` letting those ports in from anywhere (`azure.ParsePorts`, `azure.SecurityRules`, priorities from 100), attached to the host's interface. A Standard public address lets nothing in without one. Creating a host again applies a change.
+- `osDiskType` (default `Premium_LRS`) and `osDiskSizeGB`.
+- `identityId`: a user-assigned identity the VMs run as.
+
+`azure-bootstrap.sh` sets them for the hosts it hands over (`--ports`, `--disk-type StandardSSD_LRS`, `--disk-size 128`, the unseal identity), sending the number on stdin as JSON. `--dns-zone NAME` (repeatable) makes an Azure DNS zone in the core group and prints its name servers.
+
+`cli infra deploy` (`infracli.DeployCommand`, Forge's `forge infra-deploy`) signs in to a running serve, finds the provider connection by name and calls `infracli.Deploy`. That puts an account, a site and a host pool into the configuration's draft, changing only what differs. It commits when the draft changed, plans the head version (`infra.plan`) and prints the plan. With `--apply` it applies (`infra.apply`) and follows `infra.applyOf` until the apply ends. A plan with refusals is never applied. `cli infra connect --no-secrets` makes a connection of a type that takes no secrets (`infratest`).
+
+**The host (23d-4).** `scripts/deploy/host-seed.sh` runs on the bootstrap machine, reading `azure.env`:
+1. It finds the VM's address, points the domain's A record at it in the Azure DNS zone and downloads the release's packages with `gh`, checking `SHA256SUMS`.
+2. It starts an `ssh-agent` of its own, which asks the key's passphrase once, and copies `host/` and the packages to `/var/lib/axiom-seed`.
+3. It runs `host/host.sh vault-init` there, as root. The recovery keys it prints once go straight into Key Vault as `vault-recovery-keys`.
+4. It runs `host.sh setup`, with the recovery keys and the administrator's password as JSON on stdin. Arguments reach the VM quoted (`printf %q`), since ssh joins them into one line.
+
+`host.sh` (with `lib.sh`) does each step only when something differs:
+- **LXD.** A bridge `lxdbr0` at `10.10.0.1/24` and four containers at fixed addresses:
+  - `vault` (`.10`): HashiCorp Vault from HashiCorp's repository, file storage, auto-unsealed by the Key Vault key through the VM's identity (`AZURE_CLIENT_ID` in a drop-in, no client secret);
+  - `nats` (`.11`): `nats-server` with JetStream, listening on the bridge only;
+  - `postgres` (`.12`): the databases `axiom` and `axiom_app` with `C` collation, and the role `axiom`, whose password is set from Vault through `psql`'s stdin;
+  - `axiom` (`.20`): the server package and `axiom-serve.service`, `serve --control-plane --vault-addr … --nats-url … --db postgres://… --app-db postgres://…`.
+- **Vault.** It initializes Vault once (`vault-init`) and revokes the first root token at once. Every later run makes a root token from the recovery keys (`sys/generate-root`, decoded from the one-time password), uses it, and revokes it when the script ends. With that token it:
+  - runs `scripts/secrets/init.sh` (the mount, the server's policy and AppRole, `server/db-key`);
+  - makes `server/postgres-password` and `host/wireguard-key`;
+  - sets up the host's login: Vault's azure auth method, its role `host` bound to the identity's object id, and the policy `axiom-host`.
+- **The front door.** nginx with the UI package. The HTTP site answers Let's Encrypt's challenges and sends everything else to HTTPS. The HTTPS site (`/run/axiom/nginx/axiom.conf`) serves the UI's files and proxies `/api` (with the live connection's WebSocket) and `/hooks` to the server.
+- **WireGuard.** `wg0` at `10.99.0.1/24` on UDP 51820, with peers from `--wg-peer KEY=10.99.0.N` (public keys only, in `/etc/axiom/wg-peers`).
+- **The first administrator.** The hosted Axiom's first administrator is made through `/identity/setup`, after which serve restarts.
+
+`axiom-unlock` (a oneshot unit, and a timer at boot and every five minutes) runs on the host and keeps no credential. It logs in to Vault as the VM's identity, with a token from the instance metadata service, and then:
+- sets WireGuard's private key with `wg set wg0 private-key /dev/stdin` and syncs the peers;
+- writes the TLS certificate and key from `host/tls/<domain>` onto `/run`, and reloads nginx. When Vault has no certificate, or it ends within 30 days, it asks Let's Encrypt (`certbot --webroot`, its state on `/run`), at most once an hour, and keeps the result in Vault;
+- when the server is sealed, gives it a wrapped single-use SecretID.
+
+So no secret is written to a persistent disk.
+
+`deploycheck.CheckHostSeed` runs `host-seed.sh` twice against a fake `ssh`, `gh` and `az`. It checks that the second run changes nothing and that the password and the recovery keys never reach a command line or the output (`TestHostSeedTwice`). `host.sh` itself runs only on a real VM.
+
+Not built yet: NATS credentials (it is reached only on the bridge), TLS on Vault's listener, `axiomd` on the host (23d-6, which also closes port 22) and backups (23d-7).
+
 ## Not built yet
 
 Parts 22g to 22q (the HTTP request node and LXD, cluster formation, service units and credentials, stacks, tenant overrides, the Azure, DigitalOcean and Fly types, the seed, the topology view, the chat), the drift job on a schedule, *Run script*, *Mint join token* and *Ensure NATS account*, the Infrastructure app's pages for configurations, plans and applies, the test server's page and `forge infratest`, and comparing an instance's profile with what is applied (an existing instance is taken as matching). See the part plans in Forge.

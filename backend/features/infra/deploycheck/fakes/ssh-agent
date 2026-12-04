@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+echo "ssh-agent $*" >>"$FAKE_ARGS"
+[[ "${1:-}" == -k ]] && exit 0
+echo "SSH_AUTH_SOCK=/tmp/fake-agent; export SSH_AUTH_SOCK; SSH_AGENT_PID=1; export SSH_AGENT_PID;"

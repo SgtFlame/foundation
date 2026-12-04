@@ -1,7 +1,9 @@
 package db
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -38,5 +40,44 @@ func TestMigrateAssignsTSID(t *testing.T) {
 	keep := note{Model: Model{ID: 42}, Title: "fixed"}
 	if err := gdb.Create(&keep).Error; err != nil || keep.ID != 42 {
 		t.Fatalf("preset ID became %d, %v", keep.ID, err)
+	}
+}
+
+// TestPostgres opens the PostgreSQL server FOUNDATION_TEST_POSTGRES names
+// (forge 23d-5): a fresh schema per Open, and a database that does not sort
+// in the C collation refused.
+func TestPostgres(t *testing.T) {
+	url := os.Getenv(TestPostgresEnv)
+	if url == "" {
+		t.Skip("set " + TestPostgresEnv + " to a PostgreSQL URL to run")
+	}
+	a, err := Open(WithPath(":memory:"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Open(WithPath(":memory:"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if Dialect(a) != "postgres" {
+		t.Fatalf("dialect %q", Dialect(a))
+	}
+	type thing struct {
+		Model
+		Name string
+	}
+	if err := a.AutoMigrate(&thing{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Create(&thing{Name: "x"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if b.Migrator().HasTable(&thing{}) {
+		t.Fatal("two Opens share a schema")
+	}
+	if u, ok := strings.CutSuffix(url, "/ftest"); ok {
+		if _, err := Open(WithPath(u + "/wrong")); err == nil || !strings.Contains(err.Error(), "collation") {
+			t.Fatalf("a database in another collation: %v", err)
+		}
 	}
 }

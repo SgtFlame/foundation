@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# axiom-unlock (forge 23d-4): run by systemd at boot and every five minutes
+# on the first deployment's host. It logs in to Vault as the VM's
+# user-assigned identity (Vault's azure login; the identity's token comes
+# from the instance metadata service, so the host keeps no credential) and
+# hands out what is kept only in Vault:
+#   - WireGuard: wg0 at 10.99.0.1/24, its private key through stdin
+#     (wg set … private-key /dev/stdin), the peers in /etc/axiom/wg-peers;
+#   - TLS: the certificate and key for $DOMAIN onto tmpfs (/run/axiom/tls),
+#     asking Let's Encrypt (its state on tmpfs too) when Vault has none or
+#     it ends within 30 days, and the HTTPS site for nginx;
+#   - the server: a single-use, wrapped SecretID when it is sealed.
+# Settings (no secret) are in /etc/axiom/unlock.env: DOMAIN, ACME_EMAIL,
+# CLIENT_ID.
+set -euo pipefail
+# shellcheck source=lib.sh
+source /usr/local/lib/axiom/lib.sh
+# shellcheck disable=SC1091 # written by host.sh: DOMAIN, ACME_EMAIL, CLIENT_ID
+source /etc/axiom/unlock.env
+export VAULT_ADDR=http://$VAULT_IP:8200
+umask 077
+
+wait_vault 200
+
+# The identity's token from the metadata service, then Vault's.
+# shellcheck disable=SC2153 # CLIENT_ID is unlock.env's
+imds="http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https%3A%2F%2Fmanagement.azure.com%2F&client_id=$CLIENT_ID"
+login=$(curl -fsS -H Metadata:true "$imds" | jq -c '{role: "host", jwt: .access_token}')
+VAULT_TOKEN=$(vapi POST auth/azure/login "$login" | jq -r '.auth.client_token')
+unset login
+export VAULT_TOKEN
+trap 'revoke_token' EXIT
+
+# WireGuard.
+if ! ip link show wg0 >/dev/null 2>&1; then
+  log "making wg0"
+  ip link add wg0 type wireguard
+  ip address add "$WG_IP/24" dev wg0
+fi
+kv_get host/wireguard-key | wg set wg0 listen-port "$WG_PORT" private-key /dev/stdin
+declare -A want=()
+while read -r key address; do
+  [[ -n "$key" ]] || continue
+  want[$key]=1
+  wg set wg0 peer "$key" allowed-ips "$address/32"
+done </etc/axiom/wg-peers
+for key in $(wg show wg0 peers); do
+  [[ -n "${want[$key]:-}" ]] || wg set wg0 peer "$key" remove
+done
+ip link set wg0 up
+sysctl -qw net.ipv4.ip_forward=1
+
+# TLS: the certificate in Vault, asked for when missing or ending soon (at
+# most once an hour, to stay within Let's Encrypt's limits on failures).
+tls=$(kv_get "host/tls/$DOMAIN" 2>/dev/null) || tls=""
+if [[ -z "$tls" ]] || ! jq -r '.cert' <<<"$tls" | openssl x509 -noout -checkend $((30 * 86400)) >/dev/null 2>&1; then
+  marker=/run/axiom/acme-tried
+  if [[ ! -e $marker || $(( $(date +%s) - $(stat -c %Y $marker) )) -gt 3600 ]]; then
+    mkdir -p /run/axiom && touch $marker
+    le=/run/axiom/letsencrypt
+    email=(--register-unsafely-without-email)
+    [[ -n "${ACME_EMAIL:-}" ]] && email=(-m "$ACME_EMAIL")
+    log "asking Let's Encrypt for $DOMAIN"
+    if certbot certonly --webroot -w /var/www/acme -d "$DOMAIN" --non-interactive --agree-tos "${email[@]}" \
+      --key-type ecdsa --config-dir "$le" --work-dir "$le/work" --logs-dir "$le/logs" >/dev/null 2>&1; then
+      jq -n --rawfile cert "$le/live/$DOMAIN/fullchain.pem" --rawfile key "$le/live/$DOMAIN/privkey.pem" '{cert: $cert, key: $key}' |
+        kv_set "host/tls/$DOMAIN"
+      rm -rf "$le"
+      tls=$(kv_get "host/tls/$DOMAIN")
+      log "kept the new certificate in Vault"
+    else
+      log "Let's Encrypt refused $DOMAIN (does it point here yet?); trying again in an hour"
+    fi
+  fi
+fi
+if [[ -n "$tls" ]]; then
+  dir=/run/axiom/tls/$DOMAIN
+  mkdir -p "$dir" /run/axiom/nginx
+  changed=0
+  if ! cmp -s <(jq -r '.cert' <<<"$tls") "$dir/fullchain.pem"; then
+    jq -r '.cert' <<<"$tls" >"$dir/fullchain.pem"
+    changed=1
+  fi
+  if ! cmp -s <(jq -r '.key' <<<"$tls") "$dir/privkey.pem"; then
+    jq -r '.key' <<<"$tls" >"$dir/privkey.pem"
+    changed=1
+  fi
+  if ! cmp -s <(nginx_https "$DOMAIN") /run/axiom/nginx/axiom.conf; then
+    nginx_https "$DOMAIN" >/run/axiom/nginx/axiom.conf
+    chmod 0644 /run/axiom/nginx/axiom.conf
+    changed=1
+  fi
+  if (( changed )); then
+    nginx -t >/dev/null 2>&1 && systemctl reload nginx && log "nginx serves https://$DOMAIN"
+  fi
+fi
+unset tls
+
+# The server: a wrapped single-use SecretID when it waits for one.
+url=http://$AXIOM_IP:8080
+state=$(curl -fsS "$url/api/v1/bootstrap/status" 2>/dev/null | jq -r '.state // empty') || state=""
+if [[ "$state" == sealed || "$state" == degraded ]]; then
+  role_id=$(vapi GET auth/approle/role/foundation/role-id | jq -r '.data.role_id')
+  wrapped=$(VAULT_WRAP_TTL=120s vapi POST auth/approle/role/foundation/secret-id '{}' | jq -r '.wrap_info.token')
+  WRAPPED=$wrapped ROLE_ID=$role_id jq -n '{token: env.WRAPPED, roleId: env.ROLE_ID}' |
+    curl -fsS -o /dev/null -X POST -H 'Content-Type: application/json' --data-binary @- "$url/api/v1/bootstrap/unseal"
+  unset wrapped
+  log "unsealed the server"
+fi
