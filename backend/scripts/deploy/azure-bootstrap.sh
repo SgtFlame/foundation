@@ -86,7 +86,10 @@ chmod 700 "$state"
 # 1. Signed in to Azure, on the subscription.
 if ! az account show >/dev/null 2>&1; then
   log "signing in to Azure (a device code)"
-  az login --use-device-code >/dev/null
+  # Its device code and messages go to the terminal; the subscription
+  # picker newer CLIs show after signing in is turned off (the script
+  # chooses the subscription itself).
+  AZURE_CORE_LOGIN_EXPERIENCE_V2=off az login --use-device-code --output none >&2
 fi
 if [[ -z "$subscription" ]]; then
   # shellcheck disable=SC2016 # the backticks are JMESPath's
