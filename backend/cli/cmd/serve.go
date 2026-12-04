@@ -1025,7 +1025,20 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		imageProvider = usage.ImageProvider(provider, "gemini", recorder)
 		usageService := usageproxy.Use(loc, func() usageservice.Service { return usageimpl.CreateService(usageimpl.WithDB(gdb)) })
 		embedService := embedproxy.Use(loc, func() embedservice.Service {
-			return embedimpl.CreateService(embedimpl.WithProvider(usage.EmbedProvider(provider, "gemini", recorder)), embedimpl.WithConfig(configService, aisettings.ProviderGemini))
+			// The embedding model is ai.embedding's from the catalog, of any
+			// provider with embeddings (forge 64f-3), else Gemini's default
+			embedders := airoute.Embedders(provider, readProviders, airoute.Chosen(func(ctx context.Context) (aisettings.Embedding, aisettings.Models, error) {
+				args := features.BackgroundArgs(ctx)
+				e, err := config.Read[aisettings.Embedding](configService, args, aisettings.EmbeddingID)
+				if err != nil || e.Model == "" {
+					return e, aisettings.Models{}, err
+				}
+				models, err := config.Read[aisettings.Models](configService, args, aisettings.ModelsID)
+				return e, models, err
+			}), serveEmbedDims, func(p embedservice.Provider, name string) embedservice.Provider {
+				return usage.EmbedProvider(p, name, recorder)
+			})
+			return embedimpl.CreateService(embedimpl.WithProvider(embedders), embedimpl.WithConfig(configService, aisettings.ProviderGemini))
 		})
 		chatService := chatproxy.Use(loc, func() chatservice.Service {
 			// Each call goes to the provider the model catalog names for its
@@ -1082,7 +1095,9 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		}
 		go reindexEntries()
 		configChanges.Subscribe(func(c config.Changed) {
-			if c.Section == aisettings.ProvidersID {
+			// ...and when the embedding model or the policy changes (forge 64f-3)
+			switch c.Section {
+			case aisettings.ProvidersID, aisettings.EmbeddingID, aisettings.PolicyID:
 				go reindexEntries()
 			}
 		})
@@ -1344,6 +1359,13 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 
 		indexOpts = append(indexOpts, indeximpl.WithEmbedder(embedService), indeximpl.WithStore(store))
 		indexService := indexproxy.Use(loc, func() indexservice.Service { return indeximpl.CreateService(indexOpts...) })
+		// A new embedding model, or a policy that may now allow a keyword-only
+		// Volume's class, reindexes the Volumes (forge 64f-3)
+		configChanges.Subscribe(func(c config.Changed) {
+			if c.Section == aisettings.EmbeddingID || c.Section == aisettings.PolicyID {
+				go indexService.Reindex(indexservice.ReindexArgs{ServiceArgs: features.BackgroundArgs(ctx)})
+			}
+		})
 
 		// rest.Middleware finds each request's principal and logs it in place
 		// of gin's logger. Only the identity routes work signed out; Volumes

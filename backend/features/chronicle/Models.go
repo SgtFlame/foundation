@@ -88,6 +88,21 @@ func (e Entry) Hash() string {
 	return hex.EncodeToString(sum[:16])
 }
 
+// HashWith is the hash an entry is stored under when embedded by model
+// (forge 64f-3), so a new embedding model embeds every entry again; with
+// no model it is Hash.
+func (e Entry) HashWith(model string) string {
+	if model == "" {
+		return e.Hash()
+	}
+	return e.Hash() + "@" + model
+}
+
+// Indexed reports whether the entries table holds the entry as it now is.
+func (e Entry) Indexed() bool {
+	return e.IndexedHash == e.Hash() || strings.HasPrefix(e.IndexedHash, e.Hash()+"@")
+}
+
 // Link kinds. A parent is Entry.ParentID, not a link.
 const LinkRelated = "related"
 

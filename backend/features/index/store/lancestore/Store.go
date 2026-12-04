@@ -48,7 +48,9 @@ type Store struct {
 // Open opens (or creates) the chunk table in the LanceDB database at dir. A
 // table of another dimension is dropped, since its embeddings came from
 // another model; the sidecars then no longer match and every file is
-// embedded again.
+// embedded again. A chunk without a vector (its class is kept from the
+// embedding model, forge 64f-3) has a zero vector and embedded = false, so
+// only keyword search finds it.
 func Open(ctx context.Context, dir string, dimensions int) (*Store, error) {
 	conn, err := lancedb.Connect(ctx, dir, nil)
 	if err != nil {
@@ -60,6 +62,7 @@ func Open(ctx context.Context, dir string, dimensions int) (*Store, error) {
 		{Name: "ordinal", Type: arrow.PrimitiveTypes.Int32},
 		{Name: "hash", Type: arrow.BinaryTypes.String},
 		{Name: "text", Type: arrow.BinaryTypes.String},
+		{Name: "embedded", Type: arrow.FixedWidthTypes.Boolean},
 		{Name: "vector", Type: arrow.FixedSizeListOf(int32(dimensions), arrow.PrimitiveTypes.Float32)},
 	}, nil)}
 	if err := s.openTable(ctx); err != nil {
@@ -193,10 +196,11 @@ func (s *Store) Replace(ctx context.Context, path string, chunks []indexservice.
 func (s *Store) record(chunks []indexservice.Chunk) (arrow.Record, error) {
 	b := array.NewRecordBuilder(memory.NewGoAllocator(), s.schema)
 	defer b.Release()
-	vectors := b.Field(5).(*array.FixedSizeListBuilder)
+	vectors := b.Field(6).(*array.FixedSizeListBuilder)
 	values := vectors.ValueBuilder().(*array.Float32Builder)
+	zero := make([]float32, s.dimensions)
 	for _, c := range chunks {
-		if len(c.Vector) != s.dimensions {
+		if c.Vector != nil && len(c.Vector) != s.dimensions {
 			return nil, fmt.Errorf("lancestore: chunk %d of %s has %d dimensions, not %d", c.Ordinal, c.Path, len(c.Vector), s.dimensions)
 		}
 		b.Field(0).(*array.StringBuilder).Append(strconv.FormatUint(c.VolumeID, 10))
@@ -204,14 +208,19 @@ func (s *Store) record(chunks []indexservice.Chunk) (arrow.Record, error) {
 		b.Field(2).(*array.Int32Builder).Append(int32(c.Ordinal))
 		b.Field(3).(*array.StringBuilder).Append(c.Hash)
 		b.Field(4).(*array.StringBuilder).Append(c.Text)
+		b.Field(5).(*array.BooleanBuilder).Append(c.Vector != nil)
 		vectors.Append(true)
-		values.AppendValues(c.Vector, nil)
+		if c.Vector == nil {
+			values.AppendValues(zero, nil)
+		} else {
+			values.AppendValues(c.Vector, nil)
+		}
 	}
 	return b.NewRecord(), nil
 }
 
 func (s *Store) Vectors(ctx context.Context, path string) (map[string][]float32, error) {
-	rows, err := s.table.Select(ctx, contracts.QueryConfig{Columns: []string{"hash", "vector"}, Where: "path = " + quote(path)})
+	rows, err := s.table.Select(ctx, contracts.QueryConfig{Columns: []string{"hash", "vector"}, Where: "path = " + quote(path) + " AND embedded = true"})
 	if err != nil {
 		return nil, fmt.Errorf("lancestore: vectors of %s: %w", path, err)
 	}
@@ -261,7 +270,7 @@ func (s *Store) VectorSearch(ctx context.Context, vector []float32, k int, filte
 	rows, err := s.table.Select(ctx, contracts.QueryConfig{
 		Columns:      []string{"volume_id", "path", "ordinal", "hash", "text"},
 		VectorSearch: &contracts.VectorSearch{Column: "vector", Vector: vector, K: k},
-		Where:        where(filter),
+		Where:        embedded(where(filter)),
 		Limit:        &k,
 	})
 	if err != nil {
@@ -308,6 +317,14 @@ func where(filter indexservice.Filter) string {
 		conds = append(conds, "volume_id NOT IN ("+quotedIDs(filter.ExceptVolumeIDs)+")")
 	}
 	return strings.Join(conds, " AND ")
+}
+
+// embedded adds to cond that a row has a vector.
+func embedded(cond string) string {
+	if cond == "" {
+		return "embedded = true"
+	}
+	return cond + " AND embedded = true"
 }
 
 func quotedIDs(in []uint64) string {

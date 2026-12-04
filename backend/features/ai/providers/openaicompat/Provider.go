@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -153,8 +154,12 @@ func (p *Provider) Stream(ctx context.Context, in chatservice.ChatInput, onDelta
 
 func (p *Provider) Embed(ctx context.Context, in embedservice.EmbedInput) (embedservice.EmbedOutput, error) {
 	req := map[string]any{"model": in.Model, "input": in.Texts}
-	if p.dimensions > 0 {
-		req["dimensions"] = p.dimensions
+	dims := in.Dimensions
+	if dims == 0 {
+		dims = p.dimensions
+	}
+	if dims > 0 {
+		req["dimensions"] = dims
 	}
 	body, _ := json.Marshal(req)
 	resp, err := p.post(ctx, in.Model, "/embeddings", body)
@@ -181,7 +186,7 @@ func (p *Provider) Embed(ctx context.Context, in embedservice.EmbedInput) (embed
 		if at < 0 || at >= len(out.Vectors) || out.Vectors[at] != nil {
 			at = i
 		}
-		out.Vectors[at] = d.Embedding
+		out.Vectors[at] = unit(d.Embedding)
 	}
 	out.Usage.InputTokens = r.Usage.PromptTokens
 	return out, nil
@@ -256,3 +261,21 @@ func errorMessage(raw []byte) string {
 }
 
 var log = providers.Log.Tags("openaicompat")
+
+// unit scales v to length 1, as the stores' L2 search assumes; OpenAI's
+// vectors already are, a firm's server's may not be.
+func unit(v []float32) []float32 {
+	var sum float64
+	for _, x := range v {
+		sum += float64(x) * float64(x)
+	}
+	if sum == 0 || math.Abs(sum-1) < 1e-6 {
+		return v
+	}
+	n := float32(math.Sqrt(sum))
+	out := make([]float32, len(v))
+	for i, x := range v {
+		out[i] = x / n
+	}
+	return out
+}

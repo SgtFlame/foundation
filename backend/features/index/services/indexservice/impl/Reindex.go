@@ -61,10 +61,11 @@ func (s *service) Reindex(args indexservice.ReindexArgs) indexservice.ReindexRes
 }
 
 // stale reports whether file's sidecar does not describe its current content
-// embedded by the current model.
+// embedded by the current model. A keyword-only file is always stale: the
+// policy or its Volume's class may since allow the model.
 func stale(file string, desc embedservice.DescribeResponse) bool {
 	meta, err := indexservice.ReadMeta(file)
-	if err != nil || meta.Version != indexservice.MetaVersion || meta.Model != desc.Model || meta.Dimensions != desc.Dimensions {
+	if err != nil || meta.Version != indexservice.MetaVersion || meta.Model != desc.Model || meta.Dimensions != desc.Dimensions || meta.KeywordOnly {
 		return true
 	}
 	content, err := os.ReadFile(file)

@@ -10,7 +10,7 @@ type Chunk struct {
 	Ordinal  int // position in the file, from 0
 	Hash     string
 	Text     string
-	Vector   []float32
+	Vector   []float32 // nil: not embedded, found by keywords alone (forge 64f-3)
 }
 
 // Match is a search result, best first.

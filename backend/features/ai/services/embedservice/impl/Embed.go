@@ -40,7 +40,11 @@ func (s *service) Embed(args embedservice.EmbedArgs) embedservice.EmbedResponse 
 	if model == "" {
 		model = info.Model
 	}
-	if failed := s.checkModel(&args, model); failed != nil {
+	provider := info.Provider
+	if provider == "" {
+		provider = s.providerName
+	}
+	if failed := s.checkModel(&args, provider, model); failed != nil {
 		return embedservice.EmbedResponse{Common: *failed}
 	}
 	ctx = args.CallContext() // with the classes the check added
@@ -48,7 +52,7 @@ func (s *service) Embed(args embedservice.EmbedArgs) embedservice.EmbedResponse 
 	n := s.batch()
 	for start := 0; start < len(args.Texts); start += n {
 		texts := args.Texts[start:min(start+n, len(args.Texts))]
-		out, err := s.provider.Embed(ctx, embedservice.EmbedInput{Model: model, Texts: texts, Purpose: args.Purpose, Title: args.Title})
+		out, err := s.provider.Embed(ctx, embedservice.EmbedInput{Provider: provider, Model: model, Texts: texts, Purpose: args.Purpose, Title: args.Title})
 		if err != nil {
 			return embedFail(args, providers.Code(err), providers.Wrap(err))
 		}
@@ -72,7 +76,7 @@ func embedFail(args embedservice.EmbedArgs, code uint16, err error) embedservice
 // reach the embedding model, else the call is refused with 403
 // model_not_allowed. There is no fallback: another model's vectors would
 // not match the index's.
-func (s *service) checkModel(args *embedservice.EmbedArgs, model string) *features.ServiceResponse {
+func (s *service) checkModel(args *embedservice.EmbedArgs, provider, model string) *features.ServiceResponse {
 	args.Meta.Classes |= dataclass.Held(args.Context())
 	if s.config == nil {
 		return nil
@@ -88,7 +92,6 @@ func (s *service) checkModel(args *embedservice.EmbedArgs, model string) *featur
 	if err != nil {
 		return args.Fail(http.StatusInternalServerError, log.Wrap(err))
 	}
-	provider := s.providerName
 	if provider == "" {
 		provider = aisettings.ProviderGemini
 	}

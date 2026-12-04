@@ -17,6 +17,7 @@ const (
 	ModelsID    = "ai.models"
 	LevelsID    = "ai.chat.levels"
 	StagesID    = "ai.chat.stages"
+	EmbeddingID = "ai.embedding"
 )
 
 // The data classes as a schema's enum options, least sensitive first.
@@ -69,6 +70,16 @@ func Contribute(reg *extensions.Registry) {
 		Version:     1,
 	})
 	config.Sections.Register(reg, config.Section{
+		Descriptor:  extensions.Descriptor{ID: EmbeddingID, Order: 112, Source: "ai"},
+		Title:       "Embedding model",
+		Description: "The model that embeds the Volumes' chunks, Chronicle entries and searchable records, and every search query, from the catalog's embedding models of any provider with embeddings (Gemini, OpenAI, Azure OpenAI or the firm's server). Changing it embeds everything again. Empty is the server's default.",
+		Category:    []string{"AI"},
+		Scopes:      []string{"app"},
+		Schema:      json.RawMessage(embeddingSchema),
+		Defaults:    json.RawMessage(`{}`),
+		Version:     1,
+	})
+	config.Sections.Register(reg, config.Section{
 		Descriptor:  extensions.Descriptor{ID: PolicyID, Order: 115, Source: "ai"},
 		Title:       "Model policy",
 		Description: "Which models may read which data. Every Volume has a data class; a chat round or run that has read a class may only call the models that class's rule allows, or is moved to the rule's fallback model. Empty allows every model.",
@@ -114,6 +125,13 @@ func endpoint(title, about, keyAbout, urlAbout string, version bool) string {
       }
     }`
 }
+
+var embeddingSchema = `{
+  "type": "object",
+  "properties": {
+    "model": {"type": "string", "title": "Model", "ref": "ai.models#models", "description": "A catalog model of kind Embedding; empty for the server's default (--embed-model)"}
+  }
+}`
 
 var providersSchema = `{
   "type": "object",
@@ -163,6 +181,7 @@ var modelsSchema = `{
           "model": {"type": "string", "title": "Provider model", "description": "The provider's own model ID"},
           "kind": {"type": "enum", "title": "Kind", "options": [{"value": "chat", "label": "Chat"}, {"value": "embed", "label": "Embedding"}, {"value": "image", "label": "Image"}]},
           "contextWindow": {"type": "integer", "title": "Context window", "min": 0, "unit": "tokens"},
+          "dimensions": {"type": "integer", "title": "Dimensions", "min": 0, "description": "An embedding model's vector size when it makes only one (most models a firm runs); leave 0 for a model that makes the size it is asked"},
           "terms": {
             "type": "object",
             "title": "Terms",

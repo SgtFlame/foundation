@@ -3,6 +3,7 @@ package impl
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
@@ -66,7 +67,9 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 		return 0, 0, f
 	}
 	if desc.Dimensions != s.store.Dimensions() {
-		return 0, 0, args.Fail(http.StatusInternalServerError, log.Code("dimension_mismatch").Errorf("the embedding model makes %d dimensions but the vector store holds %d", desc.Dimensions, s.store.Dimensions()))
+		return 0, 0, args.Fail(http.StatusInternalServerError, log.Code("dimension_mismatch").
+			Public(fmt.Sprintf("The embedding model %s makes %d dimensions but the index holds %d: start the server with --embed-dims %d.", desc.Model, desc.Dimensions, s.store.Dimensions(), desc.Dimensions)).
+			Errorf("the embedding model makes %d dimensions but the vector store holds %d", desc.Dimensions, s.store.Dimensions()))
 	}
 
 	// A document is chunked by its derived Markdown (forge 35a-1), whose
@@ -78,7 +81,7 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 	}
 	meta, metaErr := indexservice.ReadMeta(file)
 	sameModel := metaErr == nil && meta.Version == indexservice.MetaVersion && meta.Model == desc.Model && meta.Dimensions == desc.Dimensions
-	if !force && sameModel && meta.FileHash == fileHash {
+	if !force && sameModel && meta.FileHash == fileHash && !meta.KeywordOnly {
 		return len(meta.Chunks), 0, nil
 	}
 
@@ -90,6 +93,7 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 			return 0, 0, args.Fail(http.StatusInternalServerError, log.Wrap(err))
 		}
 	}
+	keywordOnly := false
 	var missing []string
 	for _, c := range cut {
 		if _, ok := vectors[c.Hash]; !ok {
@@ -108,11 +112,20 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 			Purpose:     embedservice.PurposeDocument,
 			Title:       title(file),
 		})
-		if f := failed(resp.Common); f != nil {
-			return 0, 0, f
-		}
-		for i, v := range resp.Vectors {
-			vectors[hashText(missing[i])] = v
+		switch {
+		case refused(resp.Common):
+			// The policy keeps this Volume's class from the embedding
+			// model (forge 64f-3): its chunks are kept without vectors,
+			// found by keywords alone, and no vector of it is kept
+			keywordOnly = true
+			vectors = map[string][]float32{}
+			log.With("path", s.rel(file)).Info(ctx, "%s: %s; its chunks are found by keywords only", s.rel(file), resp.Common.Message)
+		case failed(resp.Common) != nil:
+			return 0, 0, failed(resp.Common)
+		default:
+			for i, v := range resp.Vectors {
+				vectors[hashText(missing[i])] = v
+			}
 		}
 	}
 
@@ -130,12 +143,20 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 	}
 	meta = indexservice.Meta{
 		Version: indexservice.MetaVersion, Model: desc.Model, Dimensions: desc.Dimensions,
-		FileHash: fileHash, IndexedAt: time.Now().UTC(), Chunks: metaChunks,
+		FileHash: fileHash, KeywordOnly: keywordOnly, IndexedAt: time.Now().UTC(), Chunks: metaChunks,
 	}
 	if err := indexservice.WriteMeta(file, meta); err != nil {
 		return 0, 0, args.Fail(http.StatusInternalServerError, log.Wrapf(err, "cannot write the index of %q", rel))
 	}
+	if keywordOnly {
+		return len(cut), 0, nil
+	}
 	return len(cut), len(missing), nil
+}
+
+// refused reports a call the model policy refused (forge 64f-2).
+func refused(r features.ServiceResponse) bool {
+	return r.Code == http.StatusForbidden && r.ErrorCode == "model_not_allowed"
 }
 
 // removeFile forgets a file that no longer exists.

@@ -48,6 +48,12 @@ func CreateService(opts ...Option) embedservice.Service {
 	return instance
 }
 
+// New returns a service that is not the singleton, for tests that need
+// several.
+func New(opts ...Option) embedservice.Service {
+	return newService(opts...)
+}
+
 func newService(opts ...Option) *service {
 	s := &service{batchSize: 100}
 	for _, opt := range opts {

@@ -74,6 +74,11 @@ type Model struct {
 	// it is sent
 	NoTools      bool `json:"noTools"`
 	NoJSONSchema bool `json:"noJSONSchema"`
+	// Dimensions is the size of an embed model's vectors when it makes only
+	// one size (most models a firm runs); 0 when it makes the size it is
+	// asked (Gemini, OpenAI's text-embedding-3), which is the stores' size
+	// (forge 64f-3)
+	Dimensions int `json:"dimensions"`
 }
 
 // Terms are a model's terms of use as the firm reads them.
@@ -199,4 +204,10 @@ func (l Levels) Find(id string) (Level, bool) {
 		return Level{}, false
 	}
 	return l.Levels[i], true
+}
+
+// Embedding is the ai.embedding section (forge 64f-3): the catalog ID of
+// the embedding model, empty for the server's default.
+type Embedding struct {
+	Model string `json:"model"`
 }
