@@ -135,6 +135,7 @@ ensure_key_vault "$key_vault" "$core" "$location"
 vault_id=$(az keyvault show --name "$key_vault" --query id -o tsv)
 me=$(az ad signed-in-user show --query id -o tsv)
 ensure_role "$me" User "Key Vault Crypto Officer" "$vault_id" # to make the key
+ensure_role "$me" User "Key Vault Secrets Officer" "$vault_id" # to keep Vault's recovery keys (host-seed.sh)
 ensure_key "$key_vault" vault-unseal
 identity=$prefix-vault-unseal
 ensure_identity "$identity" "$core" "$location"

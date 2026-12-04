@@ -34,7 +34,6 @@ case "$1 $2" in
       list) [[ -e $s/role-$k ]] && echo 1 || echo 0 ;;
       create) touch "$s/role-$k"; changed role assignment create "$(arg --role "$@")" ;;
     esac ;;
-  "identity show") [[ -e $s/identity-$(arg --name "$@") ]] || exit 1; case "$q" in id) echo "/identities/$(arg --name "$@")" ;; principalId) echo identity-oid ;; esac ;;
   "identity create") touch "$s/identity-$(arg --name "$@")"; changed identity create ;;
   "rest --method")
     case "$3" in
@@ -42,10 +41,29 @@ case "$1 $2" in
       put) jq -r '[.properties.amount, .properties.notifications.actual80.contactEmails[0]] | @tsv' <<<"$(arg --body "$@")" >"$s/budget"; changed rest put budget ;;
     esac ;;
   "network dns")
-    z=$(arg --name "$@")
-    case "$4" in
-      show) [[ -e $s/zone-$z ]] || exit 1; [[ -n "$q" ]] && echo "ns1-01.azure-dns.com, ns2-01.azure-dns.net" || echo '{}' ;;
-      create) touch "$s/zone-$z"; changed network dns zone create "$z" ;;
+    case "$3 $4" in
+      "zone show") z=$(arg --name "$@"); [[ -e $s/zone-$z ]] || exit 1; [[ -n "$q" ]] && echo "ns1-01.azure-dns.com, ns2-01.azure-dns.net" || echo '{}' ;;
+      "zone create") z=$(arg --name "$@"); touch "$s/zone-$z"; changed network dns zone create "$z" ;;
+      "record-set a")
+        r=$s/a-$(arg --zone-name "$@")-$(arg --name "$@")$(arg --record-set-name "$@")
+        case "$5" in
+          show) [[ -e $r ]] || exit 1; cat "$r" ;;
+          add-record) arg --ipv4-address "$@" >"$r"; changed dns add-record "$(arg --ipv4-address "$@")" ;;
+          remove-record) rm -f "$r"; changed dns remove-record ;;
+        esac ;;
+    esac ;;
+  "network public-ip") echo 20.1.2.3 ;;
+  "identity show")
+    if [[ -n "$(arg --ids "$@")" ]]; then
+      case "$q" in clientId) echo 11111111-2222-3333-4444-555555555555 ;; principalId) echo 66666666-7777-8888-9999-000000000000 ;; esac
+    else
+      [[ -e $s/identity-$(arg --name "$@") ]] || exit 1; case "$q" in id) echo "/identities/$(arg --name "$@")" ;; principalId) echo identity-oid ;; esac
+    fi ;;
+  "keyvault secret")
+    n=$(arg --name "$@")
+    case "$3" in
+      show) [[ -e $s/kvsecret-$n ]] || exit 1; cat "$s/kvsecret-$n" ;;
+      set) cat >"$s/kvsecret-$n"; changed keyvault secret set "$n" ;;
     esac ;;
   "ad sp")
     case "$3" in

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# A fake gh for deploycheck: release download makes two packages and their sums.
+set -euo pipefail
+echo "gh $*" >>"$FAKE_ARGS"
+dir=$(while [[ $# -gt 0 ]]; do [[ "$1" == --dir ]] && { echo "$2"; break; }; shift; done)
+mkdir -p "$dir"
+echo server >"$dir/forge-server_0.1.0_amd64.deb"; echo ui >"$dir/axiom-ui_0.1.0_amd64.deb"
+(cd "$dir" && sha256sum ./*.deb >SHA256SUMS)
+echo "+ gh release download" >>"$FAKE_LOG"

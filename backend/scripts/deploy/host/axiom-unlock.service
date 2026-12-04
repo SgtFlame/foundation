@@ -1,0 +1,9 @@
+[Unit]
+Description=Axiom unlock (forge 23d-4): WireGuard, TLS and the server's SecretID from Vault
+After=network-online.target snap.lxd.daemon.service nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/axiom-unlock
+TimeoutStartSec=10min

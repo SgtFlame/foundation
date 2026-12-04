@@ -70,3 +70,22 @@ func TestRefusals(t *testing.T) {
 		t.Fatalf("a bad prefix was not refused: %+v", rep.Runs[0])
 	}
 }
+
+func TestHostSeedTwice(t *testing.T) {
+	rep, err := CheckHostSeed(context.Background(), script(t), "--acme-email", "", "--wg-peer", "abc=10.99.0.2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.OK() {
+		t.Fatalf("%s", strings.Join(rep.Problems(), "\n"))
+	}
+	first := strings.Join(rep.Runs[0].Changes, "\n")
+	for _, want := range []string{"dns add-record 20.1.2.3", "gh release download", "ssh vault-init", "keyvault secret set vault-recovery-keys", "ssh setup"} {
+		if !strings.Contains(first, want) {
+			t.Errorf("the first run did not %q:\n%s", want, first)
+		}
+	}
+	if !strings.Contains(rep.Runs[0].Output, "HOSTWGKEY=") || !strings.Contains(rep.Runs[0].Output, "Endpoint = 20.1.2.3:51820") {
+		t.Errorf("no WireGuard settings were printed:\n%s", rep.Runs[0].Output)
+	}
+}
