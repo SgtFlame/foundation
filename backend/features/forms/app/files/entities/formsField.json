@@ -1,0 +1,94 @@
+{
+  "id": "formsField",
+  "name": "Form field",
+  "owner": "app:forms",
+  "description": "One field of a form (forge 45a), a record of its own so that people edit different fields at once: its kind, label, help, validation, options, condition and the target field its answer fills.",
+  "titleField": "label",
+  "fields": [
+    {
+      "id": "form",
+      "name": "Form",
+      "type": "relation",
+      "description": "The form it belongs to",
+      "required": true,
+      "relation": {
+        "entity": "formsForm"
+      }
+    },
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "text",
+      "description": "The id of the page it is on"
+    },
+    {
+      "id": "rank",
+      "name": "Order",
+      "type": "rank",
+      "description": "Its place among the form's fields",
+      "scope": "form"
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "text",
+      "description": "A record field type (text, number, enum \u2026) or a layout kind: heading, paragraph, pageBreak, hidden",
+      "required": true
+    },
+    {
+      "id": "label",
+      "name": "Label",
+      "type": "text",
+      "description": "The question or heading shown"
+    },
+    {
+      "id": "help",
+      "name": "Help",
+      "type": "text",
+      "description": "A hint shown under the field"
+    },
+    {
+      "id": "required",
+      "name": "Required",
+      "type": "bool",
+      "description": "Whether an answer is needed",
+      "default": false
+    },
+    {
+      "id": "validation",
+      "name": "Validation",
+      "type": "json",
+      "description": "{minLength, maxLength, min, max, pattern}"
+    },
+    {
+      "id": "options",
+      "name": "Choices",
+      "type": "json",
+      "description": "[{id, name}] for a choice field"
+    },
+    {
+      "id": "condition",
+      "name": "Shown when",
+      "type": "json",
+      "description": "{all|any: [{field, op, value}]} over earlier fields; always shown when empty"
+    },
+    {
+      "id": "target",
+      "name": "Fills",
+      "type": "json",
+      "description": "{record: \"primary\" or an extra target's id, field}: where the answer goes"
+    },
+    {
+      "id": "default",
+      "name": "Default",
+      "type": "json",
+      "description": "The value used when no answer is given"
+    },
+    {
+      "id": "fromQuery",
+      "name": "From the link",
+      "type": "text",
+      "description": "A hidden field's value comes from this query parameter of the form's link (such as utm_campaign)"
+    }
+  ]
+}

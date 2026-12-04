@@ -1,0 +1,54 @@
+{
+  "id": "formsSubmission",
+  "name": "Submission",
+  "owner": "app:forms",
+  "description": "One submission of a form (forge 45a): the answers kept, the records it made or updated, who sent it and from where.",
+  "storage": {
+    "projection": "sql"
+  },
+  "fields": [
+    {
+      "id": "form",
+      "name": "Form",
+      "type": "relation",
+      "description": "The form submitted",
+      "required": true,
+      "relation": {
+        "entity": "formsForm"
+      }
+    },
+    {
+      "id": "answers",
+      "name": "Answers",
+      "type": "json",
+      "description": "The answers kept, by form field id"
+    },
+    {
+      "id": "records",
+      "name": "Records",
+      "type": "json",
+      "description": "[{entity, id}] made or updated by the submission"
+    },
+    {
+      "id": "submitter",
+      "name": "Submitter",
+      "type": "relation",
+      "description": "The signed-in person who sent it; none for a public submission",
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "source",
+      "name": "Source",
+      "type": "json",
+      "description": "{referrer, query, ipHash}"
+    },
+    {
+      "id": "at",
+      "name": "Submitted",
+      "type": "createdAt",
+      "description": "When it was submitted"
+    }
+  ]
+}
