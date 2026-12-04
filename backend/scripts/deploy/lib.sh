@@ -10,7 +10,7 @@ die() { log "$*"; exit 1; }
 # ensure_provider NAMESPACE: registers a resource provider unless it is.
 ensure_provider() {
   if [[ $(az provider show --namespace "$1" --query registrationState -o tsv 2>/dev/null) != Registered ]]; then
-    log "registering $1"
+    log "registering $1 (can take minutes on a new subscription)"
     az provider register --namespace "$1" --wait >/dev/null
   fi
 }
@@ -55,6 +55,7 @@ ensure_key() {
     if az keyvault key create --vault-name "$1" --name "$2" --kty RSA --size 2048 >/dev/null 2>&1; then
       return 0
     fi
+    (( i % 3 == 2 )) && log "waiting for the Key Vault grant to reach $1 (Azure can take minutes)"
     sleep "${BOOTSTRAP_WAIT_SECONDS:-10}"
   done
   die "could not make the key $2 in $1"
