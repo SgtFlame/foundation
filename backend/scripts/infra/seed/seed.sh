@@ -144,7 +144,8 @@ wait_ready "$server" "$url"
 # starts again with the control plane.
 if [[ $(on "$server" curl -fsS "$url/api/v1/identity/status" | jq -r '.singleUser') == true ]]; then
   log "making the administrator $admin"
-  jq -n --arg u "$admin" --arg p "$password" '{tenantName: "Default", username: $u, displayName: $u, password: $p}' |
+  # The password reaches jq on stdin, never as an argument.
+  printf '%s' "$password" | jq -Rs --arg u "$admin" '{tenantName: "Default", username: $u, displayName: $u, password: .}' |
     on "$server" curl -fsS -o /dev/null -X POST -H 'Content-Type: application/json' --data-binary @- "$url/api/v1/identity/setup"
   on "$server" systemctl restart axiom-seed-serve
   wait_ready "$server" "$url"

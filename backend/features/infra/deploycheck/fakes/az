@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# A fake Azure CLI for deploycheck: its world in $FAKE_STATE, every call in
+# $FAKE_ARGS, every changing call in $FAKE_LOG.
+set -euo pipefail
+echo "az $*" >>"$FAKE_ARGS"
+mkdir -p "$FAKE_STATE"
+s=$FAKE_STATE
+arg() { local want=$1; shift; while [[ $# -gt 0 ]]; do if [[ "$1" == "$want" ]]; then echo "$2"; return; fi; shift; done; }
+changed() { echo "+ az $*" >>"$FAKE_LOG"; }
+sub=00000000-1111-2222-3333-444444444444
+q=$(arg --query "$@")
+case "$1 $2" in
+  "account show")
+    [[ -e $s/login ]] || exit 1
+    case "$q" in id) echo $sub ;; tenantId) echo tenant-1 ;; *) echo '{}' ;; esac ;;
+  "login --use-device-code") touch "$s/login"; changed login ;;
+  "account list") echo $sub ;;
+  "account set") changed account set ;;
+  "provider show") [[ -e $s/provider-$(arg --namespace "$@") ]] && echo Registered || echo NotRegistered ;;
+  "provider register") touch "$s/provider-$(arg --namespace "$@")"; changed provider register "$(arg --namespace "$@")" ;;
+  "group show") [[ -e $s/group-$(arg --name "$@") ]] ;;
+  "group create") touch "$s/group-$(arg --name "$@")"; changed group create "$(arg --name "$@")" ;;
+  "keyvault show") [[ -e $s/kv-$(arg --name "$@") ]] || exit 1; [[ "$q" == id ]] && echo "/kv/$(arg --name "$@")" || echo '{}' ;;
+  "keyvault create") touch "$s/kv-$(arg --name "$@")"; changed keyvault create "$(arg --name "$@")" ;;
+  "keyvault key")
+    case "$3" in
+      show) [[ -e $s/key-$(arg --name "$@") ]] ;;
+      create) touch "$s/key-$(arg --name "$@")"; changed keyvault key create ;;
+    esac ;;
+  "ad signed-in-user") echo me-oid ;;
+  "role assignment")
+    k=$(printf '%s' "$(arg --assignee "$@")$(arg --assignee-object-id "$@")-$(arg --role "$@")" | tr -c 'A-Za-z0-9' _)
+    case "$3" in
+      list) [[ -e $s/role-$k ]] && echo 1 || echo 0 ;;
+      create) touch "$s/role-$k"; changed role assignment create "$(arg --role "$@")" ;;
+    esac ;;
+  "identity show") [[ -e $s/identity-$(arg --name "$@") ]] || exit 1; case "$q" in id) echo "/identities/$(arg --name "$@")" ;; principalId) echo identity-oid ;; esac ;;
+  "identity create") touch "$s/identity-$(arg --name "$@")"; changed identity create ;;
+  "rest --method")
+    case "$3" in
+      get) [[ -e $s/budget ]] || exit 1; cat "$s/budget" ;;
+      put) jq -r '[.properties.amount, .properties.notifications.actual80.contactEmails[0]] | @tsv' <<<"$(arg --body "$@")" >"$s/budget"; changed rest put budget ;;
+    esac ;;
+  "ad sp")
+    case "$3" in
+      list) [[ -e $s/sp ]] && echo app-1 || echo "" ;;
+      create-for-rbac) touch "$s/sp"; changed ad sp create-for-rbac; echo '{"appId":"app-1","displayName":"axiom-bootstrap","password":"SP-SECRET-1","tenant":"tenant-1"}' ;;
+    esac ;;
+  *) echo "fake az: unknown call: $*" >&2; exit 2 ;;
+esac

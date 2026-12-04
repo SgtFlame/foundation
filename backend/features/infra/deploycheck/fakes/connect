@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# A fake connect command (infra connect) for deploycheck: checks the
+# password on stdin's first line and keeps the connection in $FAKE_STATE.
+set -euo pipefail
+echo "connect $*" >>"$FAKE_ARGS"
+IFS= read -r password
+[[ "$password" == "$FAKE_PASSWORD" ]] || { echo "fake connect: wrong password" >&2; exit 1; }
+rest=$(cat)
+exists="" settings=()
+while [[ $# -gt 0 ]]; do case "$1" in --exists) exists=1; shift ;; --setting) settings+=("$2"); shift 2 ;; *) shift ;; esac; done
+s=$FAKE_STATE
+if [[ -n "$exists" ]]; then [[ -e $s/conn ]] && echo conn-1; exit 0; fi
+if [[ -n "$rest" ]]; then
+  secret=$(jq -r '.secrets.clientSecret // empty' <<<"$rest")
+  [[ "$secret" == SP-SECRET-1 ]] || { echo "fake connect: no secret" >&2; exit 1; }
+  settings+=("clientId=$(jq -r '.settings.clientId' <<<"$rest")")
+fi
+want=$(printf '%s\n' "${settings[@]}" | sort)
+if [[ ! -e $s/conn ]]; then
+  [[ -n "$rest" ]] || { echo "fake connect: making a connection needs its secrets" >&2; exit 1; }
+  echo "+ connect create" >>"$FAKE_LOG"
+elif [[ -n "$rest" || "$(cat "$s/conn")" != "$want" ]]; then
+  echo "+ connect update" >>"$FAKE_LOG"
+fi
+printf '%s\n' "$want" >"$s/conn"
+echo "connection conn-1"
