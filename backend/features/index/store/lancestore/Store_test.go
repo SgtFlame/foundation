@@ -98,3 +98,36 @@ func TestStore(t *testing.T) {
 		t.Fatalf("paths after a dimension change %v", paths)
 	}
 }
+
+// A chunk without a vector is found by keywords, never by vectors, and
+// keeps no vector to reuse (forge 64f-3).
+func TestKeywordOnlyChunks(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, t.TempDir(), 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Replace(ctx, "v/a.md", []indexservice.Chunk{
+		{VolumeID: 1, Path: "v/a.md", Ordinal: 0, Hash: "h0", Text: "secret merger terms"},
+		{VolumeID: 1, Path: "v/a.md", Ordinal: 1, Hash: "h1", Text: "public notes", Vector: []float32{1, 0, 0}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.VectorSearch(ctx, []float32{0, 1, 0}, 5, indexservice.Filter{})
+	if err != nil || len(got) != 1 || got[0].Hash != "h1" {
+		t.Fatalf("vector search: %+v, %v", got, err)
+	}
+	got, _ = s.VectorSearch(ctx, []float32{0, 1, 0}, 5, indexservice.Filter{VolumeIDs: []uint64{1}})
+	if len(got) != 1 {
+		t.Fatalf("filtered vector search: %+v", got)
+	}
+	got, err = s.KeywordSearch(ctx, "merger", 5, indexservice.Filter{})
+	if err != nil || len(got) != 1 || got[0].Hash != "h0" {
+		t.Fatalf("keyword search: %+v, %v", got, err)
+	}
+	vectors, err := s.Vectors(ctx, "v/a.md")
+	if err != nil || len(vectors) != 1 || vectors["h1"] == nil {
+		t.Fatalf("vectors: %v, %v", vectors, err)
+	}
+}

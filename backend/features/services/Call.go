@@ -9,6 +9,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 	"github.com/SgtFlame/foundation/backend/features/logging"
 	"github.com/nats-io/nats.go"
 )
@@ -213,7 +214,7 @@ func (c *Client) request(ctx context.Context, service, op string, args any, opts
 		CallID:      strconv.FormatUint(features.NewTSID(), 10),
 		Trace:       logging.TraceFrom(ctx),
 		Deadline:    deadline,
-		Meta:        a.Meta,
+		Meta:        withClasses(ctx, a.Meta),
 		Idempotency: o.key,
 		Caller:      c.Caller,
 		Tenant:      a.Principal.TenantID,
@@ -248,4 +249,11 @@ func (c *Client) request(ctx context.Context, service, op string, args any, opts
 	h.Set(msg.Header)
 	msg.Data = body
 	return msg, nil
+}
+
+// withClasses is m with the data classes the caller's run holds (forge
+// 64f-2), so the process serving the call checks the policy against them.
+func withClasses(ctx context.Context, m features.Meta) features.Meta {
+	m.Classes |= dataclass.Held(ctx)
+	return m
 }

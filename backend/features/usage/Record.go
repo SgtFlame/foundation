@@ -40,6 +40,10 @@ type Record struct {
 	LatencyMs      int64
 	Status         uint16 // the call's HTTP status, so failed calls that still billed are visible
 	Captured       bool   // a Capture holds the call's text, until it expires
+	// Classes are the data classes the call held (forge 64f-2), by name
+	// with commas, and Fallback the model the policy moved it from
+	Classes  string
+	Fallback string
 }
 
 // TableName keeps the plan's name for the table.

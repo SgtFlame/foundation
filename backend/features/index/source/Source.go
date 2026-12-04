@@ -11,9 +11,11 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/index/services/indexservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 	"github.com/SgtFlame/foundation/backend/features/retrieval"
 )
 
@@ -82,6 +84,7 @@ type source struct {
 // file's sidecar; positions are best effort.
 func (s source) segments(matches []indexservice.Match) []retrieval.Segment {
 	metas := map[string]indexservice.Meta{}
+	classes := map[uint64]dataclass.Class{}
 	out := make([]retrieval.Segment, 0, len(matches))
 	for _, m := range matches {
 		meta, ok := metas[m.Path]
@@ -101,6 +104,7 @@ func (s source) segments(matches []indexservice.Match) []retrieval.Segment {
 			Title:    title(m.Path, loc.Heading),
 			Text:     m.Text,
 			Location: loc,
+			Class:    s.classOf(m.VolumeID, m.Path, classes),
 		})
 	}
 	return out
@@ -120,4 +124,15 @@ func title(path, heading string) string {
 		return dir + base
 	}
 	return dir + base + " › " + strings.ReplaceAll(heading, " > ", " › ")
+}
+
+// classOf is the data class of the Volume holding path (forge 64f-2),
+// read once per Volume.
+func (s source) classOf(volumeID uint64, path string, classes map[uint64]dataclass.Class) dataclass.Class {
+	if c, ok := classes[volumeID]; ok {
+		return c
+	}
+	c := volumeservice.ClassOf(s.root, filepath.Dir(filepath.Join(s.root, filepath.FromSlash(path))))
+	classes[volumeID] = c
+	return c
 }

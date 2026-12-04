@@ -35,7 +35,7 @@ type Entry struct {
 func EntryFrom(e chronicle.Entry, full bool) Entry {
 	out := Entry{
 		ID: e.ID, Created: e.CreatedAt, Updated: e.UpdatedAt, Type: e.Type, Title: e.Title, ShortSummary: e.ShortSummary,
-		Fields: json.RawMessage(e.Fields), ParentID: e.ParentID, Status: e.Status, Review: e.Review, Indexed: e.IndexedHash != "" && e.IndexedHash == e.Hash(),
+		Fields: json.RawMessage(e.Fields), ParentID: e.ParentID, Status: e.Status, Review: e.Review, Indexed: e.IndexedHash != "" && e.Indexed(),
 		TenantID: e.TenantID, OwnerID: e.OwnerID, Shared: e.Shared, SourceID: e.SourceID, Scope: e.Scope, Facts: e.Facts,
 	}
 	if !json.Valid(out.Fields) {

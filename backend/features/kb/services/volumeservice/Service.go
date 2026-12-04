@@ -2,6 +2,7 @@ package volumeservice
 
 import (
 	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 )
 
@@ -12,6 +13,9 @@ type Service interface {
 	RemoveFolder(args RemoveFolderArgs) RemoveFolderResponse
 	CreateVolume(args CreateVolumeArgs) CreateVolumeResponse
 	CreateFile(args CreateFileArgs) CreateFileResponse
+	// SetClass sets a Volume's data class (forge 64f-2), which the model
+	// policy reads; it needs volume.classify.
+	SetClass(args SetClassArgs) SetClassResponse
 }
 
 // FileTypes are the content types CreateFile accepts: markdown (.md)
@@ -27,6 +31,7 @@ type ListFolderArgs struct {
 type FolderEntry struct {
 	Name     string
 	IsVolume bool
+	Class    dataclass.Class // a Volume's data class; empty for a folder
 }
 
 type FileEntry struct {
@@ -37,8 +42,10 @@ type FileEntry struct {
 type ListFolderResponse struct {
 	Common   features.ServiceResponse
 	IsVolume bool // whether the listed folder itself is a volume
-	Folders  []FolderEntry
-	Files    []FileEntry
+	// Class is the data class of the Volume holding the listed folder
+	Class   dataclass.Class
+	Folders []FolderEntry
+	Files   []FileEntry
 }
 
 type MakeFolderArgs struct {
@@ -80,5 +87,15 @@ type CreateFileArgs struct {
 }
 
 type CreateFileResponse struct {
+	Common features.ServiceResponse
+}
+
+type SetClassArgs struct {
+	features.ServiceArgs
+	Path  kbservice.VolumePath // the Volume's folder
+	Class dataclass.Class
+}
+
+type SetClassResponse struct {
 	Common features.ServiceResponse
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/conversation/nodes"
 	"github.com/SgtFlame/foundation/backend/features/conversation/services/conversationservice"
 	"github.com/SgtFlame/foundation/backend/features/conversation/settings"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/retrieval"
 	"gorm.io/gorm"
@@ -224,6 +225,8 @@ func (s *service) run(args conversationservice.SendArgs, r *round, events chan<-
 		args.Ctx = retrieval.WithScope(args.Context(), retrieval.Scope{ExceptVolumeIDs: r.workspace.ExceptVolumeIDs})
 	}
 	r.debug = debugging(s.settingsOf(args, r, conversation.DebugID, nil))
+	// The round holds the data classes of what it reads (forge 64f-2)
+	args.Ctx = dataclass.Ensure(args.Context())
 	h := newHost(s, args, r, events)
 	conv, started := r.conversation, r.round
 	h.emit(conversationservice.SendEvent{Kind: conversationservice.EventStarted, Conversation: &conv, Round: &started})

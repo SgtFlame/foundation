@@ -7,18 +7,24 @@ import (
 	"time"
 )
 
-// MetaVersion changes when chunking changes, so every file is chunked again.
-const MetaVersion = 1
+// MetaVersion changes when chunking or the store changes, so every file is
+// chunked again: 2 since the store keeps chunks without vectors (forge
+// 64f-3).
+const MetaVersion = 2
 
 // Meta is the sidecar index record of one volume file, kept next to it in
 // MetaFile(file). A chunk whose Hash is unchanged keeps its embedding.
 type Meta struct {
-	Version    int         `json:"version"`
-	Model      string      `json:"model"`
-	Dimensions int         `json:"dimensions"`
-	FileHash   string      `json:"fileHash"`
-	IndexedAt  time.Time   `json:"indexedAt"`
-	Chunks     []MetaChunk `json:"chunks"`
+	Version    int    `json:"version"`
+	Model      string `json:"model"`
+	Dimensions int    `json:"dimensions"`
+	FileHash   string `json:"fileHash"`
+	// KeywordOnly: the model policy kept the file's class from the
+	// embedding model, so its chunks have no vectors and are found by
+	// keywords alone (forge 64f-3); every reindex tries again
+	KeywordOnly bool        `json:"keywordOnly,omitempty"`
+	IndexedAt   time.Time   `json:"indexedAt"`
+	Chunks      []MetaChunk `json:"chunks"`
 }
 
 type MetaChunk struct {

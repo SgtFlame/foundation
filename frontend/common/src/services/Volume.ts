@@ -12,6 +12,26 @@ export type { VolumePath } from './KnowledgeBase.ts'
 export interface FolderEntry {
   name: string
   isVolume: boolean
+  class?: DataClass // a Volume's data class
+}
+
+// How sensitive a Volume's files are (forge 64f-2): the model policy
+// (ai.policy) keeps a class from the models its rule leaves out.
+export type DataClass = 'public' | 'internal' | 'confidential' | 'mnpi'
+
+export const dataClasses: { value: DataClass; label: string }[] = [
+  { value: 'public', label: 'Public' },
+  { value: 'internal', label: 'Internal' },
+  { value: 'confidential', label: 'Confidential' },
+  { value: 'mnpi', label: 'MNPI' },
+]
+
+export interface SetClassRequest {
+  path: VolumePath // the Volume's folder
+  class: DataClass
+}
+
+export interface SetClassResponse extends ResponseStatus {
 }
 
 export interface FileEntry {
@@ -33,6 +53,7 @@ export interface ListFolderRequest {
 
 export interface ListFolderResponse extends ResponseStatus {
   isVolume: boolean
+  class: DataClass // the data class of the Volume holding the folder
   folders: FolderEntry[]
   files: FileEntry[]
 }
@@ -91,6 +112,11 @@ export const Volume = {
 
   async createFile(request: CreateFileRequest): Promise<CreateFileResponse> {
     const response = await http.post<CreateFileResponse>('/kb/volumes/files/create', request)
+    return response.data
+  },
+
+  async setClass(request: SetClassRequest): Promise<SetClassResponse> {
+    const response = await http.post<SetClassResponse>('/kb/volumes/class', request)
     return response.data
   },
 }

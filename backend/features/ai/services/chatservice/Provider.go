@@ -14,6 +14,10 @@ type Provider interface {
 
 // ChatInput is CompleteArgs after validation, with the model resolved.
 type ChatInput struct {
+	// Provider is the catalog's provider of the model (forge 64f-1:
+	// gemini, anthropic, openai, azure, local), which picks the API the
+	// call goes to; empty is the default provider's
+	Provider    string
 	Model       string
 	System      string
 	Messages    []Message

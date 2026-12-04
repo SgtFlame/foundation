@@ -1,6 +1,10 @@
 package features
 
-import "context"
+import (
+	"context"
+
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
+)
 
 // Meta says what a piece of work is for, so the usage it causes can be
 // attributed (documentation/Usage.md). Callers set what they know and
@@ -16,6 +20,13 @@ type Meta struct {
 	// Debug logs the work's AI calls in detail: a conversation's Debug
 	// setting, for finding why a provider refuses a request.
 	Debug bool
+	// Classes are the data classes the work has read (forge 64f-2), which
+	// the model policy checks each model call against. A call made in a
+	// run adds what the run's dataclass.Holder holds when it is sent.
+	Classes dataclass.Set
+	// Fallback names the model the policy replaced on this call, and why:
+	// "<model> (<class>)"; empty when the call went where it was asked.
+	Fallback string
 }
 
 // WithFeature is m with Feature set, unless it already has one.

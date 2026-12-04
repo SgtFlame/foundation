@@ -10,6 +10,47 @@ type Providers struct {
 	Gemini struct {
 		APIKey string `json:"apiKey"`
 	} `json:"gemini"`
+	// The providers beside Gemini (forge 64f-1): Anthropic's Messages API,
+	// and three Chat Completions endpoints: OpenAI's, an Azure OpenAI
+	// resource and one the firm runs (vLLM, Ollama or any compatible server)
+	Anthropic Endpoint `json:"anthropic"`
+	OpenAI    Endpoint `json:"openai"`
+	Azure     Endpoint `json:"azure"`
+	Local     Endpoint `json:"local"`
+}
+
+// Endpoint is where one provider is called and with which key.
+type Endpoint struct {
+	APIKey  string `json:"apiKey"`
+	BaseURL string `json:"baseURL"`
+	// APIVersion is Azure OpenAI's api-version query parameter
+	APIVersion string `json:"apiVersion"`
+}
+
+// Provider IDs, as a catalog model's Provider names them.
+const (
+	ProviderGemini    = "gemini"
+	ProviderAnthropic = "anthropic"
+	ProviderOpenAI    = "openai"
+	ProviderAzure     = "azure"
+	ProviderLocal     = "local"
+)
+
+// Endpoint is the settings of the provider with id; Gemini's has only its key.
+func (p Providers) Endpoint(id string) Endpoint {
+	switch id {
+	case ProviderGemini:
+		return Endpoint{APIKey: p.Gemini.APIKey}
+	case ProviderAnthropic:
+		return p.Anthropic
+	case ProviderOpenAI:
+		return p.OpenAI
+	case ProviderAzure:
+		return p.Azure
+	case ProviderLocal:
+		return p.Local
+	}
+	return Endpoint{}
 }
 
 // Models is the ai.models section: the model catalog.
@@ -25,6 +66,47 @@ type Model struct {
 	Kind          string  `json:"kind"`  // chat, embed or image (an image bills as output tokens)
 	ContextWindow int     `json:"contextWindow"`
 	Pricing       Pricing `json:"pricing"`
+	// Terms are where the model runs and what its vendor may do with what
+	// it is sent (forge 64f-2), which the model policy reads
+	Terms Terms `json:"terms"`
+	// NoTools and NoJSONSchema: the model cannot call tools, or cannot be
+	// held to a JSON Schema, so a call needing either is refused before
+	// it is sent
+	NoTools      bool `json:"noTools"`
+	NoJSONSchema bool `json:"noJSONSchema"`
+	// Dimensions is the size of an embed model's vectors when it makes only
+	// one size (most models a firm runs); 0 when it makes the size it is
+	// asked (Gemini, OpenAI's text-embedding-3), which is the stores' size
+	// (forge 64f-3)
+	Dimensions int `json:"dimensions"`
+}
+
+// Terms are a model's terms of use as the firm reads them.
+type Terms struct {
+	RunsIn  string `json:"runsIn"`  // vendorCloud (the default), firmCloud or firmNetwork
+	Retains bool   `json:"retains"` // the vendor keeps prompts, for any time
+	Trains  bool   `json:"trains"`  // the vendor may train on prompts
+	Region  string `json:"region"`  // where it runs, such as eu or us; empty is unknown
+}
+
+// Where a model runs, from the firm's view: in its vendor's cloud, in the
+// firm's own cloud tenancy (Azure OpenAI in its subscription), or inside
+// the firm's network.
+const (
+	RunsInVendorCloud = "vendorCloud"
+	RunsInFirmCloud   = "firmCloud"
+	RunsInFirmNetwork = "firmNetwork"
+)
+
+// runsInRank orders where a model runs, from least to most contained.
+func runsInRank(where string) int {
+	switch where {
+	case RunsInFirmNetwork:
+		return 2
+	case RunsInFirmCloud:
+		return 1
+	}
+	return 0
 }
 
 // Pricing is per million tokens in Currency. Thinking tokens bill as output.
@@ -122,4 +204,10 @@ func (l Levels) Find(id string) (Level, bool) {
 		return Level{}, false
 	}
 	return l.Levels[i], true
+}
+
+// Embedding is the ai.embedding section (forge 64f-3): the catalog ID of
+// the embedding model, empty for the server's default.
+type Embedding struct {
+	Model string `json:"model"`
 }

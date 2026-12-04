@@ -55,7 +55,8 @@ func (m *memStore) KeywordSearch(context.Context, chronicle.Owner, string, int) 
 
 // fakeEmbedder embeds every text as (1, 0), or fails while off.
 type fakeEmbedder struct {
-	off bool
+	off   bool
+	model string
 }
 
 func (f *fakeEmbedder) Embed(args embedservice.EmbedArgs) embedservice.EmbedResponse {
@@ -70,7 +71,31 @@ func (f *fakeEmbedder) Embed(args embedservice.EmbedArgs) embedservice.EmbedResp
 }
 
 func (f *fakeEmbedder) Describe(embedservice.DescribeArgs) embedservice.DescribeResponse {
-	return embedservice.DescribeResponse{Common: features.OK()}
+	return embedservice.DescribeResponse{Common: features.OK(), Model: f.model}
+}
+
+// A new embedding model embeds every entry again (forge 64f-3).
+func TestNewEmbeddingModelReindexes(t *testing.T) {
+	s, store, embedder := newTestService(t)
+	embedder.model = "model-a"
+	ada := create(t, s, chronicleservice.EntryInput{Type: "note", Title: "Ada"})
+	s.indexing.Wait()
+	if got := store.rows[ada.ID].Hash; got != ada.Hash()+"@model-a" {
+		t.Fatalf("stored hash %q", got)
+	}
+	svc := features.BackgroundArgs(context.Background())
+	if n := s.Reindex(chronicleservice.ReindexArgs{ServiceArgs: svc}).Indexed; n != 0 {
+		t.Fatalf("same model reindexed %d", n)
+	}
+	embedder.model = "model-b"
+	if n := s.Reindex(chronicleservice.ReindexArgs{ServiceArgs: svc}).Indexed; n != 1 {
+		t.Fatalf("new model reindexed %d", n)
+	}
+	var stored chronicle.Entry
+	s.db.First(&stored, ada.ID)
+	if stored.IndexedHash != ada.Hash()+"@model-b" || !stored.Indexed() {
+		t.Fatalf("indexed hash %q", stored.IndexedHash)
+	}
 }
 
 func newTestService(t *testing.T) (*service, *memStore, *fakeEmbedder) {

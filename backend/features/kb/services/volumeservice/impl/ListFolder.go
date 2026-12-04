@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 
 	"github.com/SgtFlame/foundation/backend/features"
-
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 )
@@ -43,6 +42,7 @@ func (s *service) ListFolder(args volumeservice.ListFolderArgs) volumeservice.Li
 			folders = append(folders, volumeservice.FolderEntry{
 				Name:     entry.Name(),
 				IsVolume: isVolume(filepath.Join(dir, entry.Name())),
+				Class:    classOf(filepath.Join(dir, entry.Name())),
 			})
 		case entry.Type().IsRegular():
 			if base, fileType, ok := kbservice.SplitFile(entry.Name()); ok {
@@ -54,6 +54,7 @@ func (s *service) ListFolder(args volumeservice.ListFolderArgs) volumeservice.Li
 	return volumeservice.ListFolderResponse{
 		Common:   features.OK(),
 		IsVolume: isVolume(dir),
+		Class:    volumeservice.ClassOf(s.root, dir),
 		Folders:  folders,
 		Files:    files,
 	}

@@ -81,6 +81,7 @@ import (
 	activitycontext "github.com/SgtFlame/foundation/backend/features/activity/context"
 	"github.com/SgtFlame/foundation/backend/features/ai/providers"
 	"github.com/SgtFlame/foundation/backend/features/ai/providers/gemini"
+	airoute "github.com/SgtFlame/foundation/backend/features/ai/providers/route"
 	"github.com/SgtFlame/foundation/backend/features/ai/rest/chathandlers"
 	"github.com/SgtFlame/foundation/backend/features/ai/rest/embedhandlers"
 	"github.com/SgtFlame/foundation/backend/features/ai/services/chatservice"
@@ -890,6 +891,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				configimpl.WithDB(gdb), configimpl.WithRegistry(registry), configimpl.WithSecrets(secretStore), configimpl.WithChanges(configChanges),
 				configimpl.WithServerSecret(aisettings.ProvidersID, "gemini.apiKey", bundle["gemini-api-key"]), // under every stored key
 				configimpl.WithEnv(aisettings.ProvidersID, "gemini.apiKey", geminiKey),                         // flags and env win for secrets
+				configimpl.WithEnv(aisettings.ProvidersID, "anthropic.apiKey", os.Getenv("ANTHROPIC_API_KEY")), // forge 64f-1
+				configimpl.WithEnv(aisettings.ProvidersID, "openai.apiKey", os.Getenv("OPENAI_API_KEY")),
 			)
 		})
 		notifications.SetSettings(func(args features.ServiceArgs) notifications.Settings { // keepDays and muted kinds (forge 26e)
@@ -985,7 +988,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// it: their own, their tenant's, the server's (or the flag and env
 		// var, which win). Calls with no principal, such as indexing, use
 		// the default tenant's
-		geminiOpts = append(geminiOpts, gemini.WithKeyFor(func(ctx context.Context) string {
+		readProviders := func(ctx context.Context) aisettings.Providers {
 			args := features.BackgroundArgs(ctx)
 			if p, _, ok := features.CallFrom(ctx); ok {
 				args.Principal = p
@@ -994,7 +997,10 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			if err != nil {
 				log.Error(ctx, err, "cannot read the AI provider settings")
 			}
-			return providers.Gemini.APIKey
+			return providers
+		}
+		geminiOpts = append(geminiOpts, gemini.WithKeyFor(func(ctx context.Context) string {
+			return readProviders(ctx).Gemini.APIKey
 		}))
 		provider := gemini.New(geminiOpts...)
 		if !provider.Configured() {
@@ -1019,10 +1025,28 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		imageProvider = usage.ImageProvider(provider, "gemini", recorder)
 		usageService := usageproxy.Use(loc, func() usageservice.Service { return usageimpl.CreateService(usageimpl.WithDB(gdb)) })
 		embedService := embedproxy.Use(loc, func() embedservice.Service {
-			return embedimpl.CreateService(embedimpl.WithProvider(usage.EmbedProvider(provider, "gemini", recorder)))
+			// The embedding model is ai.embedding's from the catalog, of any
+			// provider with embeddings (forge 64f-3), else Gemini's default
+			embedders := airoute.Embedders(provider, readProviders, airoute.Chosen(func(ctx context.Context) (aisettings.Embedding, aisettings.Models, error) {
+				args := features.BackgroundArgs(ctx)
+				e, err := config.Read[aisettings.Embedding](configService, args, aisettings.EmbeddingID)
+				if err != nil || e.Model == "" {
+					return e, aisettings.Models{}, err
+				}
+				models, err := config.Read[aisettings.Models](configService, args, aisettings.ModelsID)
+				return e, models, err
+			}), serveEmbedDims, func(p embedservice.Provider, name string) embedservice.Provider {
+				return usage.EmbedProvider(p, name, recorder)
+			})
+			return embedimpl.CreateService(embedimpl.WithProvider(embedders), embedimpl.WithConfig(configService, aisettings.ProviderGemini))
 		})
 		chatService := chatproxy.Use(loc, func() chatservice.Service {
-			return chatimpl.CreateService(chatimpl.WithProvider(usage.ChatProvider(provider, "gemini", recorder)), chatimpl.WithConfig(configService))
+			// Each call goes to the provider the model catalog names for its
+			// model (forge 64f-1), recorded under that provider
+			chatProviders := airoute.Providers(provider, readProviders, func(p chatservice.Provider, name string) chatservice.Provider {
+				return usage.ChatProvider(p, name, recorder)
+			})
+			return chatimpl.CreateService(chatimpl.WithProvider(chatProviders), chatimpl.WithConfig(configService))
 		})
 		// The Cognition Engine runs the graphs, such as each chat round's
 		// mode graph (Personal, by default)
@@ -1071,7 +1095,9 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		}
 		go reindexEntries()
 		configChanges.Subscribe(func(c config.Changed) {
-			if c.Section == aisettings.ProvidersID {
+			// ...and when the embedding model or the policy changes (forge 64f-3)
+			switch c.Section {
+			case aisettings.ProvidersID, aisettings.EmbeddingID, aisettings.PolicyID:
 				go reindexEntries()
 			}
 		})
@@ -1333,6 +1359,13 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 
 		indexOpts = append(indexOpts, indeximpl.WithEmbedder(embedService), indeximpl.WithStore(store))
 		indexService := indexproxy.Use(loc, func() indexservice.Service { return indeximpl.CreateService(indexOpts...) })
+		// A new embedding model, or a policy that may now allow a keyword-only
+		// Volume's class, reindexes the Volumes (forge 64f-3)
+		configChanges.Subscribe(func(c config.Changed) {
+			if c.Section == aisettings.EmbeddingID || c.Section == aisettings.PolicyID {
+				go indexService.Reindex(indexservice.ReindexArgs{ServiceArgs: features.BackgroundArgs(ctx)})
+			}
+		})
 
 		// rest.Middleware finds each request's principal and logs it in place
 		// of gin's logger. Only the identity routes work signed out; Volumes

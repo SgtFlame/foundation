@@ -14,6 +14,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/ai/services/embedservice"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 	"github.com/SgtFlame/foundation/backend/features/index/services/indexservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
@@ -25,6 +26,8 @@ type fakeEmbedder struct {
 	mu       sync.Mutex
 	model    string
 	embedded []string
+	// refuse is the class the model policy keeps from the model
+	refuse dataclass.Class
 }
 
 var fakeWords = []string{"apple", "banana", "cherry", "date"}
@@ -32,6 +35,9 @@ var fakeWords = []string{"apple", "banana", "cherry", "date"}
 func (f *fakeEmbedder) Embed(args embedservice.EmbedArgs) embedservice.EmbedResponse {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.refuse != "" && args.Meta.Classes.Has(f.refuse) {
+		return embedservice.EmbedResponse{Common: features.ServiceResponse{Code: http.StatusForbidden, ErrorCode: "model_not_allowed", Message: "the model policy keeps " + string(f.refuse) + " data from fake"}}
+	}
 	resp := embedservice.EmbedResponse{Common: features.ServiceResponse{Code: http.StatusOK}, Model: f.model, Dimensions: len(fakeWords)}
 	for _, text := range args.Texts {
 		if args.Purpose == embedservice.PurposeDocument {
@@ -79,7 +85,9 @@ func (m *memStore) Vectors(_ context.Context, path string) (map[string][]float32
 	defer m.mu.Unlock()
 	out := map[string][]float32{}
 	for _, c := range m.chunks[path] {
-		out[c.Hash] = c.Vector
+		if c.Vector != nil {
+			out[c.Hash] = c.Vector
+		}
 	}
 	return out, nil
 }
@@ -137,6 +145,9 @@ func (m *memStore) rank(score func(indexservice.Chunk) float64, k int, filter in
 
 func (v *memStore) VectorSearch(_ context.Context, vector []float32, k int, filter indexservice.Filter) ([]indexservice.Match, error) {
 	return v.rank(func(c indexservice.Chunk) float64 {
+		if c.Vector == nil {
+			return 0 // keyword only
+		}
 		var dot float64
 		for i := range vector {
 			dot += float64(vector[i] * c.Vector[i])
@@ -238,6 +249,50 @@ func TestIndexFileReusesUnchangedChunks(t *testing.T) {
 	f.embedder.model = "fake-2"
 	if third := f.index(t, "vol", "fruit"); third.Embedded != 3 {
 		t.Fatalf("after a model change: %+v", third)
+	}
+}
+
+// A Volume whose class the policy keeps from the embedding model is found
+// by keywords alone, and embedded once the policy allows it (forge 64f-3).
+func TestRefusedClassIsKeywordOnly(t *testing.T) {
+	f := newFixture(t)
+	marker, _ := json.Marshal(volumeservice.Marker{ID: 7, Class: dataclass.MNPI})
+	if err := os.WriteFile(filepath.Join(f.root, "vol", volumeservice.MarkerFile), marker, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.embedder.refuse = dataclass.MNPI
+	file := f.write(t, "vol/fruit.md", fruitDoc)
+
+	resp := f.index(t, "vol", "fruit")
+	if resp.Chunks != 3 || resp.Embedded != 0 || f.embedder.count() != 0 {
+		t.Fatalf("refused: %+v, %d embedded", resp, f.embedder.count())
+	}
+	meta, _ := indexservice.ReadMeta(file)
+	if !meta.KeywordOnly {
+		t.Fatalf("meta %+v", meta)
+	}
+	ctx := context.Background()
+	for _, c := range f.store.chunks["vol/fruit.md"] {
+		if c.Vector != nil {
+			t.Fatalf("chunk %d kept a vector", c.Ordinal)
+		}
+	}
+	if ks, _ := f.store.KeywordSearch(ctx, "cherry", 5, indexservice.Filter{}); len(ks) == 0 || !strings.Contains(ks[0].Text, "cherry") {
+		t.Fatalf("keyword search: %+v", ks)
+	}
+	if !stale(file, f.embedder.Describe(embedservice.DescribeArgs{})) {
+		t.Fatal("a keyword-only file is stale, so every reindex tries again")
+	}
+
+	// Once the policy allows it, the next index embeds every chunk
+	f.embedder.refuse = ""
+	svc := f.svc
+	_, embedded, failure := svc.indexFile(features.ServiceArgs{}, file, false)
+	if failure != nil || embedded != 3 {
+		t.Fatalf("allowed: %d embedded, %+v", embedded, failure)
+	}
+	if meta, _ := indexservice.ReadMeta(file); meta.KeywordOnly {
+		t.Fatal("still keyword only")
 	}
 }
 

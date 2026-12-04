@@ -29,6 +29,8 @@ type UsageRecord struct {
 	LatencyMs      int64     `json:"latencyMs"`
 	Status         uint16    `json:"status"`
 	Captured       bool      `json:"captured,omitempty"` // POST /usage/capture has its text, until it expires
+	Classes        string    `json:"classes,omitempty"`  // the data classes the call held, comma separated
+	Fallback       string    `json:"fallback,omitempty"` // the model the policy moved the call from
 }
 
 func UsageRecordFrom(r usage.Record) UsageRecord {
@@ -37,6 +39,6 @@ func UsageRecordFrom(r usage.Record) UsageRecord {
 		ConversationID: r.ConversationID, RoundID: r.RoundID, FileID: r.FileID,
 		InputTokens: r.InputTokens, CachedTokens: r.CachedTokens, OutputTokens: r.OutputTokens, ThinkingTokens: r.ThinkingTokens,
 		EmbedTokens: r.EmbedTokens, Estimated: r.Estimated, CostMicros: r.CostMicros, Currency: r.Currency,
-		LatencyMs: r.LatencyMs, Status: r.Status, Captured: r.Captured,
+		LatencyMs: r.LatencyMs, Status: r.Status, Captured: r.Captured, Classes: r.Classes, Fallback: r.Fallback,
 	}
 }

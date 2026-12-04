@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"github.com/SgtFlame/foundation/backend/features/ai/services/embedservice"
+	"github.com/SgtFlame/foundation/backend/features/config"
 )
 
 // Option configures the service created by CreateService.
@@ -13,6 +14,15 @@ type Option func(*service)
 func WithProvider(provider embedservice.Provider) Option {
 	return func(s *service) {
 		s.provider = provider
+	}
+}
+
+// WithConfig gives the service the model catalog and the model policy
+// (forge 64f-2), which every call is checked against, and provider the
+// catalog's provider of the embedding model ("gemini" when empty).
+func WithConfig(reader config.Reader, provider string) Option {
+	return func(s *service) {
+		s.config, s.providerName = reader, provider
 	}
 }
 
@@ -36,6 +46,12 @@ func CreateService(opts ...Option) embedservice.Service {
 		instance = newService(opts...)
 	})
 	return instance
+}
+
+// New returns a service that is not the singleton, for tests that need
+// several.
+func New(opts ...Option) embedservice.Service {
+	return newService(opts...)
 }
 
 func newService(opts ...Option) *service {

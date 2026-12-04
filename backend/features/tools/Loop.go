@@ -365,6 +365,8 @@ func (l Loop) call(args RunArgs, step, n int, c chatservice.ToolCall, byWire map
 	content := res.Content
 	if len(res.Segments) > 0 {
 		segments := res.Segments
+		// What a tool brings back is held by the run (forge 64f-2)
+		retrieval.Hold(ctx, segments)
 		if args.Cite != nil {
 			segments = args.Cite(segments)
 			numbers := make([]int, 0, len(segments))

@@ -49,8 +49,10 @@ func (s *service) Reindex(args chronicleservice.ReindexArgs) chronicleservice.Re
 		if err != nil {
 			return fail(err)
 		}
+		// An entry embedded by another model is stale too (forge 64f-3)
+		model := s.embedModel(args.ServiceArgs)
 		for _, e := range entries {
-			if e.Status == chronicle.StatusActive && stored[e.ID] != e.Hash() {
+			if e.Status == chronicle.StatusActive && stored[e.ID] != e.HashWith(model) {
 				stale = append(stale, e.ID)
 			}
 		}

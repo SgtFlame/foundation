@@ -42,7 +42,7 @@ func (s *service) indexNow(args features.ServiceArgs, id uint64) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	hash := e.Hash()
+	hash := e.HashWith(s.embedModel(args))
 	if hash == e.IndexedHash {
 		return false, nil
 	}
@@ -69,6 +69,19 @@ func (s *service) embed(args features.ServiceArgs, e chronicle.Entry) []float32 
 		return nil
 	}
 	return resp.Vectors[0]
+}
+
+// embedModel is the embedding model's name, which the stored hash
+// carries (forge 64f-3); "" when there is none.
+func (s *service) embedModel(args features.ServiceArgs) string {
+	if s.embedder == nil {
+		return ""
+	}
+	d := s.embedder.Describe(embedservice.DescribeArgs{ServiceArgs: args})
+	if d.Common.Code >= 300 {
+		return ""
+	}
+	return d.Model
 }
 
 // clip cuts s to at most n bytes, on a rune boundary.
