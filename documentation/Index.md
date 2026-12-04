@@ -8,7 +8,7 @@ What is built. Each document describes a feature as it works now, with what was 
 |---|---|
 | [DevTools.md](DevTools.md) | The DevTools border tab: the axios capture with its Network viewer, the browser's structured `log` and its Log viewer |
 | [MarkdownEditor.md](MarkdownEditor.md) | Collaborative editing of a Volume's markdown file in three views (Live Preview, Source, WYSIWYG) over one Yjs document, with `collabservice`, whose rooms also edit documents of other kinds (a record's markdown field) |
-| [AIChatEmbed.md](AIChatEmbed.md) | Provider-neutral `embedservice` and `chatservice` with the Gemini provider, and the hybrid (vector and BM25) search index over Volumes in LanceDB |
+| [AIChatEmbed.md](AIChatEmbed.md) | Provider-neutral `embedservice` and `chatservice` with the Gemini, Anthropic and OpenAI-compatible providers (forge 64f-1), data classes and the model policy (forge 64f-2), the embedding model from the catalog with keyword-only chunks (forge 64f-3), and the hybrid (vector and BM25) search index over Volumes in LanceDB |
 | [Contributors.md](Contributors.md) | The extension registry, frontend and backend, and every extension point features contribute to |
 | [Logging.md](Logging.md) | One builder for errors and logs, the request trace, storage in VictoriaLogs, browser log forwarding, the Log Explorer and full logging for one user |
 | [Configuration.md](Configuration.md) | Settings sections declared by features, stored per app, tenant and user scope with secrets, and the generic Settings tab |

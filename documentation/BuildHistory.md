@@ -1341,3 +1341,15 @@ Built 2026-11-30 ([Docs.md](Docs.md) › *Built in forge 35d-2*). The `docs.driv
 ### Forge 35e: what the Docs golden test needs
 
 Built 2026-11-30 ([Docs.md](Docs.md) › *Built in forge 35e*): the docs app's `createDatabase` tool (a database with its properties and views in one call), `docs.read` giving the page as a citable passage that opens its tab, and *Call graph* with *Catch failures* keeping a callee's own `error` output. Later parts: graphs that call another with *Catch failures* and check its `error` now see the callee's refusals; reading a document in a tool should hand back a passage so the reply can cite it.
+
+### Forge 64f-1: model providers
+
+Built 2026-12-04 ([AIChatEmbed.md](AIChatEmbed.md) › *Built in forge 64f-1*): the Anthropic and Chat Completions providers (OpenAI, Azure OpenAI, local servers), routing each chat call by the catalog's provider, per-provider keys and addresses in `ai.providers`, Claude models in the default catalog, and one provider contract test with stand-in servers for Gemini, Anthropic and Chat Completions. Later parts: a model node or level may now name any catalog model, whatever its provider; code that builds a `ChatInput` itself sets `Provider` or leaves it to the default (Gemini); a mode graph should not depend on one provider's quirks (64f-4 runs the golden prompts on each); 64f-2 adds model terms and the tenant policy on top of this routing.
+
+### Forge 64f-2: data classes and the model policy
+
+Built 2026-12-04 ([AIChatEmbed.md](AIChatEmbed.md) › *Built in forge 64f-2*): a data class per Volume (`volume.classify`, the Volumes editor), the classes a round or run has read held on its context and carried in `Meta.Classes`, model terms and limits in `ai.models`, and the `ai.policy` section checked on every chat and embedding call, refusing with `model_not_allowed` or falling back. Later parts: 64f-3 keeps chunks the policy keeps from the embedding model keyword-only; 64j's walls, entity types and connections name their own classes and must note them on the run (`dataclass.Note`) where their text reaches a model.
+
+### Forge 64f-3: the embedding model
+
+Built 2026-12-04 ([AIChatEmbed.md](AIChatEmbed.md) › *Built in forge 64f-3*): the `ai.embedding` setting naming a catalog embedding model of Gemini or any Chat Completions endpoint, the embedding router asking it for the stores' size, Volumes and Chronicle embedded again when the model changes, and chunks of a class the policy keeps from the model stored without vectors and found by keywords. Later parts: a per-tenant embedding model needs per-tenant store sizes; searchable records do not yet record their model.
