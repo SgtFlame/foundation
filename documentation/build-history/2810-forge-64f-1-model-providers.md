@@ -1,0 +1,3 @@
+### Forge 64f-1: model providers
+
+Built 2026-12-04 ([AIChatEmbed.md](AIChatEmbed.md) › *Built in forge 64f-1*): the Anthropic and Chat Completions providers (OpenAI, Azure OpenAI, local servers), routing each chat call by the catalog's provider, per-provider keys and addresses in `ai.providers`, Claude models in the default catalog, and one provider contract test with stand-in servers for Gemini, Anthropic and Chat Completions. Later parts: a model node or level may now name any catalog model, whatever its provider; code that builds a `ChatInput` itself sets `Provider` or leaves it to the default (Gemini); a mode graph should not depend on one provider's quirks (64f-4 runs the golden prompts on each); 64f-2 adds model terms and the tenant policy on top of this routing.

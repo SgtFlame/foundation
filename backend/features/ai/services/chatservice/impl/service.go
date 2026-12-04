@@ -74,6 +74,17 @@ func (s *service) input(args *chatservice.CompleteArgs) (context.Context, chatse
 	}
 	if in.Model == "" {
 		in.Model = s.provider.ChatModel()
+	} else if in.Provider == "" && s.config != nil {
+		// A model named by its own ID goes to the provider the catalog
+		// has it under (forge 64f-1); one not in the catalog, to the default
+		if models, err := config.Read[aisettings.Models](s.config, args.ServiceArgs, aisettings.ModelsID); err == nil {
+			for _, m := range models.Models {
+				if m.Model == in.Model && m.Kind != "embed" {
+					in.Provider = m.Provider
+					break
+				}
+			}
+		}
 	}
 	return args.CallContext(), in, nil
 }
@@ -102,7 +113,7 @@ func (s *service) applyLevel(args *chatservice.CompleteArgs, in *chatservice.Cha
 			Errorf("level %q uses %q, which is not in the model catalog", level.ID, level.ModelRef))
 	}
 	if in.Model == "" {
-		in.Model = model.Model
+		in.Model, in.Provider = model.Model, model.Provider
 	}
 	if in.Temperature == nil && level.Temperature != nil {
 		t := float32(*level.Temperature)
@@ -132,7 +143,7 @@ func (s *service) applyModelRef(args *chatservice.CompleteArgs, in *chatservice.
 		return args.Fail(http.StatusBadRequest, log.Code("unknown_model").With("model", args.ModelRef).
 			Errorf("%q is not a chat model in the model catalog", args.ModelRef))
 	}
-	in.Model = model.Model
+	in.Model, in.Provider = model.Model, model.Provider
 	return nil
 }
 

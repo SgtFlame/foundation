@@ -81,6 +81,7 @@ import (
 	activitycontext "github.com/SgtFlame/foundation/backend/features/activity/context"
 	"github.com/SgtFlame/foundation/backend/features/ai/providers"
 	"github.com/SgtFlame/foundation/backend/features/ai/providers/gemini"
+	airoute "github.com/SgtFlame/foundation/backend/features/ai/providers/route"
 	"github.com/SgtFlame/foundation/backend/features/ai/rest/chathandlers"
 	"github.com/SgtFlame/foundation/backend/features/ai/rest/embedhandlers"
 	"github.com/SgtFlame/foundation/backend/features/ai/services/chatservice"
@@ -890,6 +891,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				configimpl.WithDB(gdb), configimpl.WithRegistry(registry), configimpl.WithSecrets(secretStore), configimpl.WithChanges(configChanges),
 				configimpl.WithServerSecret(aisettings.ProvidersID, "gemini.apiKey", bundle["gemini-api-key"]), // under every stored key
 				configimpl.WithEnv(aisettings.ProvidersID, "gemini.apiKey", geminiKey),                         // flags and env win for secrets
+				configimpl.WithEnv(aisettings.ProvidersID, "anthropic.apiKey", os.Getenv("ANTHROPIC_API_KEY")), // forge 64f-1
+				configimpl.WithEnv(aisettings.ProvidersID, "openai.apiKey", os.Getenv("OPENAI_API_KEY")),
 			)
 		})
 		notifications.SetSettings(func(args features.ServiceArgs) notifications.Settings { // keepDays and muted kinds (forge 26e)
@@ -985,7 +988,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// it: their own, their tenant's, the server's (or the flag and env
 		// var, which win). Calls with no principal, such as indexing, use
 		// the default tenant's
-		geminiOpts = append(geminiOpts, gemini.WithKeyFor(func(ctx context.Context) string {
+		readProviders := func(ctx context.Context) aisettings.Providers {
 			args := features.BackgroundArgs(ctx)
 			if p, _, ok := features.CallFrom(ctx); ok {
 				args.Principal = p
@@ -994,7 +997,10 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			if err != nil {
 				log.Error(ctx, err, "cannot read the AI provider settings")
 			}
-			return providers.Gemini.APIKey
+			return providers
+		}
+		geminiOpts = append(geminiOpts, gemini.WithKeyFor(func(ctx context.Context) string {
+			return readProviders(ctx).Gemini.APIKey
 		}))
 		provider := gemini.New(geminiOpts...)
 		if !provider.Configured() {
@@ -1022,7 +1028,12 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			return embedimpl.CreateService(embedimpl.WithProvider(usage.EmbedProvider(provider, "gemini", recorder)))
 		})
 		chatService := chatproxy.Use(loc, func() chatservice.Service {
-			return chatimpl.CreateService(chatimpl.WithProvider(usage.ChatProvider(provider, "gemini", recorder)), chatimpl.WithConfig(configService))
+			// Each call goes to the provider the model catalog names for its
+			// model (forge 64f-1), recorded under that provider
+			chatProviders := airoute.Providers(provider, readProviders, func(p chatservice.Provider, name string) chatservice.Provider {
+				return usage.ChatProvider(p, name, recorder)
+			})
+			return chatimpl.CreateService(chatimpl.WithProvider(chatProviders), chatimpl.WithConfig(configService))
 		})
 		// The Cognition Engine runs the graphs, such as each chat round's
 		// mode graph (Personal, by default)

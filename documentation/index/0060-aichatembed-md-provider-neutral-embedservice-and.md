@@ -1,1 +1,1 @@
-| [AIChatEmbed.md](AIChatEmbed.md) | Provider-neutral `embedservice` and `chatservice` with the Gemini provider, and the hybrid (vector and BM25) search index over Volumes in LanceDB |
+| [AIChatEmbed.md](AIChatEmbed.md) | Provider-neutral `embedservice` and `chatservice` with the Gemini, Anthropic and OpenAI-compatible providers (forge 64f-1), and the hybrid (vector and BM25) search index over Volumes in LanceDB |

@@ -10,6 +10,47 @@ type Providers struct {
 	Gemini struct {
 		APIKey string `json:"apiKey"`
 	} `json:"gemini"`
+	// The providers beside Gemini (forge 64f-1): Anthropic's Messages API,
+	// and three Chat Completions endpoints: OpenAI's, an Azure OpenAI
+	// resource and one the firm runs (vLLM, Ollama or any compatible server)
+	Anthropic Endpoint `json:"anthropic"`
+	OpenAI    Endpoint `json:"openai"`
+	Azure     Endpoint `json:"azure"`
+	Local     Endpoint `json:"local"`
+}
+
+// Endpoint is where one provider is called and with which key.
+type Endpoint struct {
+	APIKey  string `json:"apiKey"`
+	BaseURL string `json:"baseURL"`
+	// APIVersion is Azure OpenAI's api-version query parameter
+	APIVersion string `json:"apiVersion"`
+}
+
+// Provider IDs, as a catalog model's Provider names them.
+const (
+	ProviderGemini    = "gemini"
+	ProviderAnthropic = "anthropic"
+	ProviderOpenAI    = "openai"
+	ProviderAzure     = "azure"
+	ProviderLocal     = "local"
+)
+
+// Endpoint is the settings of the provider with id; Gemini's has only its key.
+func (p Providers) Endpoint(id string) Endpoint {
+	switch id {
+	case ProviderGemini:
+		return Endpoint{APIKey: p.Gemini.APIKey}
+	case ProviderAnthropic:
+		return p.Anthropic
+	case ProviderOpenAI:
+		return p.OpenAI
+	case ProviderAzure:
+		return p.Azure
+	case ProviderLocal:
+		return p.Local
+	}
+	return Endpoint{}
 }
 
 // Models is the ai.models section: the model catalog.

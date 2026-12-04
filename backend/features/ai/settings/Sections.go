@@ -79,7 +79,27 @@ func checkLevels(value map[string]any) []config.FieldError {
 	return nil
 }
 
-const providersSchema = `{
+// endpoint is the schema of one HTTP provider's settings: its address is
+// the tenant's or the server's to choose, never a user's, so a user cannot
+// send the server's calls elsewhere.
+func endpoint(title, about, keyAbout, urlAbout string, version bool) string {
+	props := `"apiKey": {"type": "secret", "title": "API key", "description": "` + keyAbout + `"},
+        "baseURL": {"type": "string", "title": "Base URL", "format": "url", "scopes": ["app", "tenant"], "description": "` + urlAbout + `"}`
+	if version {
+		props += `,
+        "apiVersion": {"type": "string", "title": "API version", "scopes": ["app", "tenant"], "description": "The api-version query parameter, such as 2024-10-21; leave empty for the v1 API"}`
+	}
+	return `{
+      "type": "object",
+      "title": "` + title + `",
+      "description": "` + about + `",
+      "properties": {
+        ` + props + `
+      }
+    }`
+}
+
+var providersSchema = `{
   "type": "object",
   "properties": {
     "gemini": {
@@ -92,7 +112,19 @@ const providersSchema = `{
           "description": "From Google AI Studio. --gemini-api-key or $GEMINI_API_KEY wins over this."
         }
       }
-    }
+    },
+    "anthropic": ` + endpoint("Anthropic", "Claude models through Anthropic's Messages API.",
+	"From the Claude Console. $ANTHROPIC_API_KEY wins over this.",
+	"Leave empty for https://api.anthropic.com; set it for a gateway that speaks the Messages API.", false) + `,
+    "openai": ` + endpoint("OpenAI", "OpenAI's models through the Chat Completions API.",
+	"From the OpenAI platform. $OPENAI_API_KEY wins over this.",
+	"Leave empty for https://api.openai.com/v1.", false) + `,
+    "azure": ` + endpoint("Azure OpenAI", "Models deployed in the firm's own Azure OpenAI resource; a catalog model's provider model is the deployment's name.",
+	"The resource's key.",
+	"Such as https://<resource>.openai.azure.com/openai/v1, or https://<resource>.openai.azure.com/openai/deployments/{model} with an API version.", true) + `,
+    "local": ` + endpoint("Firm's server", "A server inside the firm's network speaking the Chat Completions API: vLLM, Ollama, LM Studio or any compatible server, which is how fine-tuned open models are used.",
+	"Only if the server asks for one.",
+	"Such as http://localhost:11434/v1 for Ollama or http://gpu-1:8000/v1 for vLLM.", false) + `
   }
 }`
 
@@ -111,7 +143,7 @@ var modelsSchema = `{
         "properties": {
           "id": {"type": "string", "title": "ID", "description": "The local name levels refer to", "pattern": "^[a-z0-9][a-z0-9.-]*$"},
           "title": {"type": "string", "title": "Title"},
-          "provider": {"type": "enum", "title": "Provider", "options": [{"value": "gemini", "label": "Google Gemini"}]},
+          "provider": {"type": "enum", "title": "Provider", "options": [{"value": "gemini", "label": "Google Gemini"}, {"value": "anthropic", "label": "Anthropic"}, {"value": "openai", "label": "OpenAI"}, {"value": "azure", "label": "Azure OpenAI"}, {"value": "local", "label": "Firm's server"}]},
           "model": {"type": "string", "title": "Provider model", "description": "The provider's own model ID"},
           "kind": {"type": "enum", "title": "Kind", "options": [{"value": "chat", "label": "Chat"}, {"value": "embed", "label": "Embedding"}, {"value": "image", "label": "Image"}]},
           "contextWindow": {"type": "integer", "title": "Context window", "min": 0, "unit": "tokens"},
@@ -150,7 +182,8 @@ var modelsSchema = `{
 }`
 
 // Paid-tier text prices in USD from ai.google.dev/gemini-api/docs/pricing,
-// checked 2026-10-22.
+// checked 2026-10-22; Claude's from Anthropic's model table of 2026-11-03
+// (forge 64f-1; cache writes are priced as input).
 const modelsDefaults = `{
   "models": [
     {"id": "gemini-3.5-flash-lite", "title": "Gemini 3.5 Flash-Lite", "provider": "gemini", "model": "gemini-3.5-flash-lite", "kind": "chat", "contextWindow": 1048576,
@@ -163,7 +196,14 @@ const modelsDefaults = `{
     {"id": "gemini-embedding-001", "title": "Gemini Embedding", "provider": "gemini", "model": "gemini-embedding-001", "kind": "embed", "contextWindow": 2048,
      "pricing": {"currency": "USD", "embedPerMTok": 0.15}},
     {"id": "gemini-2.5-flash-image", "title": "Gemini 2.5 Flash Image", "provider": "gemini", "model": "gemini-2.5-flash-image", "kind": "image", "contextWindow": 32768,
-     "pricing": {"currency": "USD", "inputPerMTok": 0.30, "outputPerMTok": 30.00}}
+     "pricing": {"currency": "USD", "inputPerMTok": 0.30, "outputPerMTok": 30.00}},
+    {"id": "claude-haiku-5.5", "title": "Claude Haiku 5.5", "provider": "anthropic", "model": "claude-haiku-5-5", "kind": "chat", "contextWindow": 1000000,
+     "pricing": {"currency": "USD", "inputPerMTok": 0.10, "cachedInputPerMTok": 0.01, "outputPerMTok": 0.50,
+       "tiers": [{"aboveInputTokens": 100000, "inputPerMTok": 0.50, "cachedInputPerMTok": 0.05, "outputPerMTok": 2.50}]}},
+    {"id": "claude-sonnet-5.5", "title": "Claude Sonnet 5.5", "provider": "anthropic", "model": "claude-sonnet-5-5", "kind": "chat", "contextWindow": 1000000,
+     "pricing": {"currency": "USD", "inputPerMTok": 2.00, "cachedInputPerMTok": 0.10, "outputPerMTok": 10.00}},
+    {"id": "claude-opus-5.5", "title": "Claude Opus 5.5", "provider": "anthropic", "model": "claude-opus-5-5", "kind": "chat", "contextWindow": 1000000,
+     "pricing": {"currency": "USD", "inputPerMTok": 4.00, "cachedInputPerMTok": 0.20, "outputPerMTok": 20.00}}
   ]
 }`
 
