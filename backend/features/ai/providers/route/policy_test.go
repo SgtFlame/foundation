@@ -53,7 +53,9 @@ func TestPolicyKeepsClassesFromModels(t *testing.T) {
 		return p
 	}
 	router := Providers(gemini.New(gemini.WithAPIKey("g-key"), gemini.WithBaseURL(geminitest.New().URL)), settings,
-		func(p chatservice.Provider, name string) chatservice.Provider { return usage.ChatProvider(p, name, rec) })
+		func(p chatservice.Provider, name string) chatservice.Provider {
+			return usage.ChatProvider(p, name, rec)
+		})
 	cfg := sections{
 		aisettings.ModelsID: termsCatalog,
 		aisettings.PolicyID: `{"rules": [{"class": "mnpi", "runsIn": "firmNetwork"}, {"class": "confidential", "noRetention": true, "fallback": "llama"}]}`,
