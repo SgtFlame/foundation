@@ -1,4 +1,4 @@
-36. **Draft runs** (Forge iteration 5, part 5f, [forge 005f-ApplicationsEditor.md](../../forge/documentation/plans/005f-ApplicationsEditor.md)), with Forge's Applications editor ([forge ApplicationsEditor.md](../../forge/documentation/ApplicationsEditor.md)). *Built* ([Apps.md](Apps.md#built-in-slice-36)).
+36. **Draft runs** (Forge iteration 5, part 5f, [forge 005f-ApplicationsEditor.md](../../forge/documentation/plans/archive/005f-ApplicationsEditor.md)), with Forge's Applications editor ([forge ApplicationsEditor.md](../../forge/documentation/ApplicationsEditor.md)). *Built* ([Apps.md](Apps.md#built-in-slice-36)).
     - **Built**:
       - `ui.Page.Drafts` (prefabs rendered and graphs run in their drafts, commands sent) and `Handle.Drafts`;
       - `<appId>/draft` in the `apps` app source, following the draft manifest live through its own `app.describe`; `mainPage` over a manifest source, shared with installed apps;

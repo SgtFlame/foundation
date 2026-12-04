@@ -16,7 +16,7 @@
       - In headless Chromium, Ada's published change to *On increment* reached Bob's open Hello tab.
       - To review: handler latency, how another author's edits read on the canvas, and the Blueprint Editor beside the Cognition Editor.
     - **Decisions to review after seeing it**: in [Blueprints.md](Blueprints.md#decisions-to-review-after-seeing-it).
-    - **Pending, carried forward** ([forge 002-Blueprints.md](../../forge/documentation/plans/002-Blueprints.md#todo)):
+    - **Pending, carried forward** ([forge 002-Blueprints.md](../../forge/documentation/plans/archive/002-Blueprints.md#todo)):
       - the layout and graph nodes;
       - Navigate and Focus;
       - Subscribe;

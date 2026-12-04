@@ -1,4 +1,4 @@
-24. **Richer fields and search** (Forge iteration 3, part 3j, [forge 003j-RicherFields.md](../../forge/documentation/plans/003j-RicherFields.md)). *Built.* ★ the Data Designer's new settings, rollups and search on real data ([Records.md](Records.md#built-in-slice-24)).
+24. **Richer fields and search** (Forge iteration 3, part 3j, [forge 003j-RicherFields.md](../../forge/documentation/plans/archive/003j-RicherFields.md)). *Built.* ★ the Data Designer's new settings, rollups and search on real data ([Records.md](Records.md#built-in-slice-24)).
     - **Built**:
       - rich text as ProseMirror JSON, checked, with `record.setRichText` and plain text for search;
       - `file` fields over a JetStream object store per tenant (upload, served only to the record's readers), and checked `volumeFile` references;

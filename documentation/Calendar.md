@@ -1,6 +1,6 @@
 # Calendar
 
-Calendars and scheduling (forge iteration 28, `forge/documentation/plans/028-Calendar.md`). Foundation holds the backend: the time arithmetic, the iCalendar codec, the `calendar.events@1` contract with its test server and suite, and (in later parts) the connector types and the `calendar` library app. Forge holds the Calendar app's pages, Mail's changes, the prefabs and `forge caltest`.
+Calendars and scheduling (forge iteration 28, `forge/documentation/plans/archive/028-Calendar.md`). Foundation holds the backend: the time arithmetic, the iCalendar codec, the `calendar.events@1` contract with its test server and suite, and (in later parts) the connector types and the `calendar` library app. Forge holds the Calendar app's pages, Mail's changes, the prefabs and `forge caltest`.
 
 ## Built in forge 28a: time zones, recurrence and free time
 

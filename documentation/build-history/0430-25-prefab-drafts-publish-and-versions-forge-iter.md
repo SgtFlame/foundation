@@ -1,4 +1,4 @@
-25. **Prefab drafts, publish and versions** (Forge iteration 4, part 4a, [forge 004-Prefabs.md](../../forge/documentation/plans/004-Prefabs.md)). *Built* ([ServerUI.md](ServerUI.md#built-in-slice-25)).
+25. **Prefab drafts, publish and versions** (Forge iteration 4, part 4a, [forge 004-Prefabs.md](../../forge/documentation/plans/archive/004-Prefabs.md)). *Built* ([ServerUI.md](ServerUI.md#built-in-slice-25)).
     - **Built**:
       - `ui.Prefab` (props, state, events, slots, queries, a template of `ui.Node`s with `slot` and `prefab.<id>` nodes, graphs, preview) and `ui.CheckPrefab`, every problem at a path with a fix;
       - `ui/prefabs`: drafts on the `def` stream (`ui.prefab`, `ui.prefabPublished`), the `prefab.*` commands (tree edits by key paths, `updateNode` merging per prop), each checking the whole definition, `prefab.describe` and `prefab.list`, publishing with the breaking-change check, and the versions follower into `ui_prefabs` and `ui_prefab_versions`;

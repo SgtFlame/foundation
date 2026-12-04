@@ -1,4 +1,4 @@
-28. **The Task list demo** (Forge iteration 4, part 4d, [forge 004d-TaskListPrefabs.md](../../forge/documentation/plans/004d-TaskListPrefabs.md)). *Built* ([ServerUI.md](ServerUI.md#built-in-slice-28)).
+28. **The Task list demo** (Forge iteration 4, part 4d, [forge 004d-TaskListPrefabs.md](../../forge/documentation/plans/archive/004d-TaskListPrefabs.md)). *Built* ([ServerUI.md](ServerUI.md#built-in-slice-28)).
     - **Built**:
       - Hello's task page as `ui.PrefabPage("taskList")`: *Task row* (checkbox, title to rename, due chip, assignee, `actions` slot; raises `toggled` and `renamed`) and *Task list* (heading and count, add form, *Show*, *Sort by* and direction, *Clear done*, a repeat of *Task row* over `records.find`, an empty state), seeded by `prefab.*` commands on first open (`hello/prefabs.go`); the Go render function and the table are gone;
       - Hello's graphs `taskRow-onToggle`, `taskRow-onRename`, `hello-onTaskToggled` and `hello-onTaskRenamed`; `hello-onEditTask` removed;

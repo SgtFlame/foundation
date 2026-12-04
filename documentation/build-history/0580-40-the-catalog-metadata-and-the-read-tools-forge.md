@@ -1,4 +1,4 @@
-40. **The catalog, metadata and the read tools** (Forge iteration 6, part 6d, [forge 006d-CatalogMetadata.md](../../forge/documentation/plans/006d-CatalogMetadata.md)). *Built* ([Apps.md](Apps.md#built-in-slice-40), [Cognition.md](Cognition.md#changed-in-slice-40), [Records.md](Records.md#changed-in-slice-40), [ServerUI.md](ServerUI.md#changed-in-slice-40)).
+40. **The catalog, metadata and the read tools** (Forge iteration 6, part 6d, [forge 006d-CatalogMetadata.md](../../forge/documentation/plans/archive/006d-CatalogMetadata.md)). *Built* ([Apps.md](Apps.md#built-in-slice-40), [Cognition.md](Cognition.md#changed-in-slice-40), [Records.md](Records.md#changed-in-slice-40), [ServerUI.md](ServerUI.md#changed-in-slice-40)).
     - **Built**:
       - metadata on every catalog item: node types' JSON examples and tags, field types' titles, tags and examples, prefab tags, every primitive tagged; every command's fields described, with an example; pages' and parts' descriptions;
       - in `apps/tools`: `forge.catalog`, `forge.describe`, `forge.app` (with problems, presence and position) and `forge.read`, beside the existing read tools;

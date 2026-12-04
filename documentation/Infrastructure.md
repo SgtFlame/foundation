@@ -1,6 +1,6 @@
 # Infrastructure as Code
 
-Forge iteration 22 (`../forge/documentation/plans/022-InfrastructureAsCode.md`): the deployment as versioned configurations in the root tenant, planned against what exists and applied by durable jobs through the Control Plane ([ControlPlane.md](ControlPlane.md)). The backend is here, in `features/infra`; the Infrastructure app's pages are Forge's.
+Forge iteration 22 (`../forge/documentation/plans/archive/022-InfrastructureAsCode.md`): the deployment as versioned configurations in the root tenant, planned against what exists and applied by durable jobs through the Control Plane ([ControlPlane.md](ControlPlane.md)). The backend is here, in `features/infra`; the Infrastructure app's pages are Forge's.
 
 ## Built in forge 22a to 22f
 

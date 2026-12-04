@@ -1,4 +1,4 @@
-32. **Publish, install, upgrade and uninstall** (Forge iteration 5, part 5b, [forge 005b-PublishInstall.md](../../forge/documentation/plans/005b-PublishInstall.md)). *Built* ([Apps.md](Apps.md#built-in-slice-32)).
+32. **Publish, install, upgrade and uninstall** (Forge iteration 5, part 5b, [forge 005b-PublishInstall.md](../../forge/documentation/plans/archive/005b-PublishInstall.md)). *Built* ([Apps.md](Apps.md#built-in-slice-32)).
     - **Built**:
       - `app.publish {rev}`: the manifest at the rev its publisher saw (`Projections.History`), checked against published parts only (with `ui.CheckPrefab` on every prefab it renders), frozen as an `apps.Version` pinning prefab and entity type versions and copying its graphs; the `apps.version` projection, `apps_versions`, `app.versions`;
       - `apps/installs`: `app.install`, `app.upgrade`, `app.uninstall` on the `appInstall` target, `requires` checked, the `apps.install` projection holding the whole version, `apps_installs`, `app.installs`;

@@ -1,4 +1,4 @@
-16. **Entity types** (Forge iteration 3, part 3a, [forge 003a-EntityTypes.md](../../forge/documentation/plans/003a-EntityTypes.md)). *Built.* No ★ of its own: the rename demo is seen in the Data Designer (3c) ([Records.md](Records.md)).
+16. **Entity types** (Forge iteration 3, part 3a, [forge 003a-EntityTypes.md](../../forge/documentation/plans/archive/003a-EntityTypes.md)). *Built.* No ★ of its own: the rename demo is seen in the Data Designer (3c) ([Records.md](Records.md)).
     - **Built**:
       - `features/records`: entity types, field types and `records.Check`;
       - `records/entities`: the `entity.*` commands on the `def` stream, the `records.entity` and `records.entityPublished` projections, the `entity.describe` and `entity.list` queries, and the follower that copies published versions into `records_entity_versions`;

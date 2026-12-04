@@ -3,7 +3,7 @@
 What a person does by hand, kept briefly and readable only by them: the tabs they focus, their clicks on app pages, the record and app commands they send and their definition changes, grouped by request into **gestures** with plain-language summaries. The chat shows it and makes agents from it ([Built in forge 15d](#built-in-forge-15d)). Forge's Activity tabs, an object's operation log, are a different thing ([forge Activity.md](../../forge/documentation/Activity.md)).
 
 ## Built in forge 15c
-Forge's part 15c ([plans/015c-ActivityHistory.md](../../forge/documentation/plans/015c-ActivityHistory.md)). The package is `features/activity`.
+Forge's part 15c ([plans/archive/015c-ActivityHistory.md](../../forge/documentation/plans/archive/015c-ActivityHistory.md)). The package is `features/activity`.
 
 ### Where it is kept
 - A **per-tenant JetStream stream** `ACT_<tenant>`, one subject per person, `act.<tenant>.<userId>` (`activity.Store`). The stream's own limits are the settings' maximums: a day (`MaxAge`) and 1000 entries per person (`MaxMsgsPerSubject`).
@@ -101,7 +101,7 @@ Only **people's** gestures. `activity.Person` takes users only, and events count
 - Field values copied by type (decision 7).
 
 ## Built in forge 15d
-Forge's part 15d ([plans/015d-AutomateWhatIDid.md](../../forge/documentation/plans/015d-AutomateWhatIDid.md)): the history in the chat. What the modes do with it (the Agent Builder's *Automate what I just did*) is in [forge ChatModes.md › Automate what I just did](../../forge/documentation/ChatModes.md#automate-what-i-just-did).
+Forge's part 15d ([plans/archive/015d-AutomateWhatIDid.md](../../forge/documentation/plans/archive/015d-AutomateWhatIDid.md)): the history in the chat. What the modes do with it (the Agent Builder's *Automate what I just did*) is in [forge ChatModes.md › Automate what I just did](../../forge/documentation/ChatModes.md#automate-what-i-just-did).
 
 ### Read once per round
 - **`conversationimpl.WithActivity(read)`** gives Send a `conversation.ActivityReader` (`Activity.go`). `serve.go` passes `activitycontext.Reader(deps)`, which reads `activity.Read` as the sender alone, with `sendable` and no limit beyond the settings' keep (question 13: no cap on how many).
@@ -151,7 +151,7 @@ Forge's part 15d ([plans/015d-AutomateWhatIDid.md](../../forge/documentation/pla
 - Forge: the Mail fixture's `TestAutomateWhatAnaDid` and the 15d browser walk ([forge ChatModes.md › Verification of part 15d](../../forge/documentation/ChatModes.md#verification-of-part-15d)).
 
 ## Built in forge 15g
-Forge's part 15g ([plans/015g-RunInputs.md](../../forge/documentation/plans/015g-RunInputs.md)): a value the person entered can be **asked for each run** when what they did is automated. How the Agent Builder and Forge's agent hosts use it is in [forge ChatModes.md › Automate what I just did](../../forge/documentation/ChatModes.md#automate-what-i-just-did) and [AgentsApp.md › Built in part 15g](../../forge/documentation/AgentsApp.md#built-in-part-15g).
+Forge's part 15g ([plans/archive/015g-RunInputs.md](../../forge/documentation/plans/archive/015g-RunInputs.md)): a value the person entered can be **asked for each run** when what they did is automated. How the Agent Builder and Forge's agent hosts use it is in [forge ChatModes.md › Automate what I just did](../../forge/documentation/ChatModes.md#automate-what-i-just-did) and [AgentsApp.md › Built in part 15g](../../forge/documentation/AgentsApp.md#built-in-part-15g).
 
 ### Marks
 - **`activity.ask {gesture, entry, field, question?, default?, remove?}`** is a call like `activity.dismiss`. It writes an `ask` entry (`Entry.Ask`, an `activity.Mark`) to the person's subject.

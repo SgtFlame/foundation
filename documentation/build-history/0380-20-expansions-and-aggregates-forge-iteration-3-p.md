@@ -1,4 +1,4 @@
-20. **Expansions and aggregates** (Forge iteration 3, part 3f, [forge 003f-ExpansionsAggregates.md](../../forge/documentation/plans/003f-ExpansionsAggregates.md)). *Built.* ★ the decisions, once a page shows them ([Records.md](Records.md#built-in-slice-20)).
+20. **Expansions and aggregates** (Forge iteration 3, part 3f, [forge 003f-ExpansionsAggregates.md](../../forge/documentation/plans/archive/003f-ExpansionsAggregates.md)). *Built.* ★ the decisions, once a page shows them ([Records.md](Records.md#built-in-slice-20)).
     - **Built**:
       - in `records/data`, `Query.Expand` (related records under `_expanded.<field>`, users read from identity), aggregations (`Summarize`) and the `records.aggregate` query;
       - queries with expansions and aggregates run again, debounced (the `records` section's `debounceMs`), and send the differences as list changes;

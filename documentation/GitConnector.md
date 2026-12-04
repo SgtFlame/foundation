@@ -1,6 +1,6 @@
 # Git connector
 
-Repositories as connector contracts (forge iteration 24, planned in Forge's `documentation/plans/024-GitConnector.md`): reading a repository's refs, trees and files, committing changes to a branch, opening pull requests, and noticing pushes. Docs publishes to Hugo sites and `docs/` folders through it, and agents read and change code through it. Everything at runtime is in `backend/features/connectors/git`; Forge holds the Git test server's page and `forge gittest`.
+Repositories as connector contracts (forge iteration 24, planned in Forge's `documentation/plans/archive/024-GitConnector.md`): reading a repository's refs, trees and files, committing changes to a branch, opening pull requests, and noticing pushes. Docs publishes to Hugo sites and `docs/` folders through it, and agents read and change code through it. Everything at runtime is in `backend/features/connectors/git`; Forge holds the Git test server's page and `forge gittest`.
 
 ## Built in forge 24a: the contracts and the Git test server
 
@@ -116,7 +116,7 @@ A **mirrored Volume** is a Volume under `<kb root>/mirrors/<name>` whose marker 
 
 ## Built in forge 24f: `git.ssh` and keys that are never stored
 
-Tony's G4 (2026-11-27): SSH keys as an option, protected by a passphrase the app remembers only briefly in memory and never stores. Plan: forge `documentation/plans/024f-GitSSH.md`.
+Tony's G4 (2026-11-27): SSH keys as an option, protected by a passphrase the app remembers only briefly in memory and never stores. Plan: forge `documentation/plans/archive/024f-GitSSH.md`.
 
 - **`git.ssh`** (`features/connectors/git/ssh`) implements `git.repo@1` and `git.key@1` over go-git's SSH transport. It shares `git.https`' in-memory fetch, commit and watch code: `https.NewWith(settings, https.Transport{TypeID, Auth, CanWrite}, options)`, where `Auth` gives the sign-in per request and its error fails the call. Settings: `url` (`ssh://user@host[:port]/path` or `user@host:path`), `privateKey` (a secret, the OpenSSH key as `ssh-keygen` writes it, encrypted or not), `knownHosts` (lines as `ssh-keyscan` prints them, or bare `type key` lines trusted for the URL's host; hashed names and markers are refused, and nothing is trusted on first use), `pollSeconds`, `allowDefaultBranch`.
 - **`git.key@1`** (`git.KeyContract`, registered by `git.Contribute`): `unlock {passphrase, minutes?}` (15 by default, at most 60), `lock {}`, `keyStatus {}`, each giving `{unlocked, expiresAt?, encrypted}`. A key without a passphrase is always unlocked.

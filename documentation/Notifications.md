@@ -1,6 +1,6 @@
 # Notifications
 
-One place where every app sends what a person must see, such as a mention, a review waiting, new mail or an agent's question (forge `plans/026e-1-Notifications.md`). This part is the data and the `notify` path. The surface (the workbench bell, its panel, toasts and browser notifications) is 26e-2.
+One place where every app sends what a person must see, such as a mention, a review waiting, new mail or an agent's question (forge `plans/archive/026e-1-Notifications.md`). This part is the data and the `notify` path. The surface (the workbench bell, its panel, toasts and browser notifications) is 26e-2.
 
 ## Built in forge 26e-1
 

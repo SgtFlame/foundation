@@ -1,6 +1,6 @@
 # Nexus
 
-The **Nexus library app** (forge 26d-3, [forge plan](../../forge/documentation/plans/026d-3-NexusLibrary.md)) is native channels' data and logic: entity types, roles and row rules, command and query graphs, the unread projector, two triggers and the tools agents use. It has no pages. Forge's Messaging app (26d-4) draws it, and the bridges (26f-2) and agents in channels (26j) build on it.
+The **Nexus library app** (forge 26d-3, [forge plan](../../forge/documentation/plans/archive/026d-3-NexusLibrary.md)) is native channels' data and logic: entity types, roles and row rules, command and query graphs, the unread projector, two triggers and the tools agents use. It has no pages. Forge's Messaging app (26d-4) draws it, and the bridges (26f-2) and agents in channels (26j) build on it.
 
 ## Where it lives
 

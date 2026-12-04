@@ -1,4 +1,4 @@
-29. **The starter library's primitives** (Forge iteration 4, part 4e, [forge 004e-StarterLibrary.md](../../forge/documentation/plans/004e-StarterLibrary.md)). *Built* ([ServerUI.md](ServerUI.md#built-in-slice-29); the prefabs themselves are Forge's, [forge StarterLibrary.md](../../forge/documentation/StarterLibrary.md)).
+29. **The starter library's primitives** (Forge iteration 4, part 4e, [forge 004e-StarterLibrary.md](../../forge/documentation/plans/archive/004e-StarterLibrary.md)). *Built* ([ServerUI.md](ServerUI.md#built-in-slice-29); the prefabs themselves are Forge's, [forge StarterLibrary.md](../../forge/documentation/StarterLibrary.md)).
     - **Built**:
       - `prefab.import` (a whole definition replaces the draft);
       - the `presence:<binding>` binding source, and `=` expressions over props in query params;

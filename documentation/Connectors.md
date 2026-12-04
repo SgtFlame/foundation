@@ -1,6 +1,6 @@
 # Connectors
 
-Services outside the tenant (a mail server, an HTTP API, a SaaS), described by metadata and called from blueprints. A **contract** is a named, versioned API of operations and events. A **connector type** implements contracts. Every call is a NATS request/reply message on the **connector bus**, answered by a **connector adapter** that may run in the server's process or in another process on another machine. Built as Forge's part 7b ([forge 007b-ConnectorRegistry.md](../../forge/documentation/plans/007b-ConnectorRegistry.md)), slice 46. Connections (settings and secrets, sessions, event sources) come with 7c, and scripted connectors with 7d.
+Services outside the tenant (a mail server, an HTTP API, a SaaS), described by metadata and called from blueprints. A **contract** is a named, versioned API of operations and events. A **connector type** implements contracts. Every call is a NATS request/reply message on the **connector bus**, answered by a **connector adapter** that may run in the server's process or in another process on another machine. Built as Forge's part 7b ([forge 007b-ConnectorRegistry.md](../../forge/documentation/plans/archive/007b-ConnectorRegistry.md)), slice 46. Connections (settings and secrets, sessions, event sources) come with 7c, and scripted connectors with 7d.
 
 ## Built in slice 46
 
@@ -223,7 +223,7 @@ In Forge, the Blueprint Editor was checked in headless Chromium. The setup was a
 
 ## Built in slice 47
 
-Forge's part [7c](../../forge/documentation/plans/007c-Connections.md): connections, sessions and event sources. Packages: `features/connectors/connections` (the connections themselves, Foundation's side of the bus and of event sources), additions to `features/connectors` (`State.go`: subjects, buckets, the ledger, locks, the event stream) and `connectors/adapter` (`sources.go`: leases and `Watch`), the `connection` field type in `records`, the `connection.form` primitive, and in the live core the commands' `Seal` and `NoTool` and the trigger events' `Stream` and `Accept`.
+Forge's part [7c](../../forge/documentation/plans/archive/007c-Connections.md): connections, sessions and event sources. Packages: `features/connectors/connections` (the connections themselves, Foundation's side of the bus and of event sources), additions to `features/connectors` (`State.go`: subjects, buckets, the ledger, locks, the event stream) and `connectors/adapter` (`sources.go`: leases and `Watch`), the `connection` field type in `records`, the `connection.form` primitive, and in the live core the commands' `Seal` and `NoTool` and the trigger events' `Stream` and `Accept`.
 
 ### Connections
 
@@ -317,7 +317,7 @@ In Forge, in headless Chromium, with a scratch NATS server running the test adap
 
 ## Built in slice 48
 
-Forge's part [7d](../../forge/documentation/plans/007d-ScriptedConnectors.md): scripted connectors, connector types an app declares in its manifest and implements in blueprints. Packages: `features/connectors/scripted` (the `connector.op` kind, its nodes, *Emit connector event* and the scripted adapter), additions to `apps` (the manifest's `connectors`, their check, the version's pinned graphs), `apps/manifests` (the keyed list, publishing their graphs, lint), `apps/installs` (`app.installs` lists them), `connectors` (`EventID`, `PublishEvent`, the registry's `scripted` source) and `connectors/connections` (disabling the connections of removed types).
+Forge's part [7d](../../forge/documentation/plans/archive/007d-ScriptedConnectors.md): scripted connectors, connector types an app declares in its manifest and implements in blueprints. Packages: `features/connectors/scripted` (the `connector.op` kind, its nodes, *Emit connector event* and the scripted adapter), additions to `apps` (the manifest's `connectors`, their check, the version's pinned graphs), `apps/manifests` (the keyed list, publishing their graphs, lint), `apps/installs` (`app.installs` lists them), `connectors` (`EventID`, `PublishEvent`, the registry's `scripted` source) and `connectors/connections` (disabling the connections of removed types).
 
 ### The manifest's `connectors`
 
@@ -534,7 +534,7 @@ Record commands do not take `heldBy` yet: setting a file someone else uploaded o
 
 ## Built in forge 26f-1
 
-`chat.messaging@1` is the one contract for outside chat services (Slack, Discord, Teams), and `msgtest.chat` is the Messaging test server that implements it with no outside service (forge's part 26f-1, [026f-1-MessagingContract.md](../../forge/documentation/plans/026f-1-MessagingContract.md)).
+`chat.messaging@1` is the one contract for outside chat services (Slack, Discord, Teams), and `msgtest.chat` is the Messaging test server that implements it with no outside service (forge's part 26f-1, [026f-1-MessagingContract.md](../../forge/documentation/plans/archive/026f-1-MessagingContract.md)).
 
 - **The contract** (`features/messaging`, `messaging.Contract()`, a builtin that passes `CheckContract`). Its shapes are `messaging.Channel` (`kind`: `channel`, `private`, `direct` or `group`), `Member` and `Message`. A message has its `thread`, its `key` when it was posted through the contract, `author`, Markdown `text` with mentions as `@<member id>`, `mentions`, `files`, `reactions` per emoji, `replies`, `posted` and `edited`.
   - Operations:
@@ -594,7 +594,7 @@ The first OAuth providers (forge's plan `026a-2-OAuthProviders.md`).
 - Signing in to the real providers waits for app registrations (deferred until Dec 15).
 
 ## Built in forge 35f-7
-AI image generation as a connector (forge [035f-7](../../forge/documentation/plans/035f-7-ImageGeneration.md)), in `features/ai/images`, wired from `features/wiring/images.go`.
+AI image generation as a connector (forge [035f-7](../../forge/documentation/plans/archive/035f-7-ImageGeneration.md)), in `features/ai/images`, wired from `features/wiring/images.go`.
 - **A new error code, `refused`** (`connectors.CodeRefused`, not retryable): the service declined on its own policy, such as an image model's safety refusal, shown to the user as such.
 - **`image.generate@1`** (`images.Contract`): `generate {prompt, aspectRatio?, count? (1 to 4), style?, reference? ([file refs])}` returns `{images: [{file, prompt, model}], model, text?}`, each image a file in the tenant's file store uploaded by the caller (so a record command accepts it on a file field); `check`. Errors `invalid`, `rateLimited`, `refused`, `auth`, `unavailable`. A reference must be a file the caller uploaded or one the dispatcher vouches for.
 - **`image.google`** (`images.Type`, `NoConnection`, in-process through `images.Impl`): Gemini's native image model (`gemini.DefaultImageModel`, `gemini-2.5-flash-image`) through the new `providers.Images` interface (`gemini.Provider.GenerateImages`: one `generateContent` call per image with image output, references inline; a blocked prompt or a safety finish without an image is a refusal). It uses chat's key selection, since the provider is the same one, wrapped by `usage.ImageProvider` so each call is a usage record of feature `image`, priced by its tokens (an image bills as output) from the `ai.models` entry of kind `image` added to the defaults. `serve` sets `wiring.Env.Images`.
@@ -622,7 +622,7 @@ What Microsoft Graph's change notifications (`Calendar.md` › *Built in forge 2
 
 ## Built in forge 26g
 
-`chat.slack` is the first outside chat service behind `chat.messaging@1` (forge's part 26g, [026g-Slack.md](../../forge/documentation/plans/026g-Slack.md)), in `features/messaging/slack`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
+`chat.slack` is the first outside chat service behind `chat.messaging@1` (forge's part 26g, [026g-Slack.md](../../forge/documentation/plans/archive/026g-Slack.md)), in `features/messaging/slack`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
 
 - **The type**: signed in with Slack (`OAuth: slack`, a bot token with the chat scopes of 26a-2), one setting, the Slack app's `signingSecret` (a secret), and `Receives: slack`. Every call is a Web API method posted form-encoded with the bot token.
   - `channels.list` is `conversations.list` (public, private, group and direct conversations; a direct one named after the other person). `members.list` is `conversations.members` named from `users.list`, read once per session.
@@ -656,7 +656,7 @@ What Microsoft Graph's change notifications (`Calendar.md` › *Built in forge 2
 
 ## Built in forge 26h
 
-`chat.discord` is the Discord bot behind `chat.messaging@1` (forge's part 26h, [026h-Discord.md](../../forge/documentation/plans/026h-Discord.md)), in `features/messaging/discord`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
+`chat.discord` is the Discord bot behind `chat.messaging@1` (forge's part 26h, [026h-Discord.md](../../forge/documentation/plans/archive/026h-Discord.md)), in `features/messaging/discord`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
 
 - **The type**: settings `botToken` (a secret) and `guild` (the server's id). There is no OAuth and no hook: events come over the Gateway, which the leased event source of 07c holds in one process at a time. Calls use REST v10 with `Authorization: Bot <token>`.
   - `channels.list`: the guild's text and announcement channels; one that `@everyone` may not view is `private`. A bot sees no direct messages here.
@@ -692,7 +692,7 @@ What Microsoft Graph's change notifications (`Calendar.md` › *Built in forge 2
 
 ## Built in forge 26i
 
-`chat.teams` is Microsoft Teams behind `chat.messaging@1` (forge's part 26i, [026i-Teams.md](../../forge/documentation/plans/026i-Teams.md)), in `features/messaging/teams`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
+`chat.teams` is Microsoft Teams behind `chat.messaging@1` (forge's part 26i, [026i-Teams.md](../../forge/documentation/plans/archive/026i-Teams.md)), in `features/messaging/teams`, wired from `features/wiring/messaging.go`. The Nexus bridge of 26f-2 runs over it unchanged.
 
 - **The type**: signed in with Microsoft (`OAuth {microsoft, Scopes}`, delegated Graph permissions: User.Read, Team.ReadBasic.All, Channel.ReadBasic.All, ChannelMember.Read.All, ChannelMessage.Read.All, ChannelMessage.Send, ChannelMessage.ReadWrite, Chat.ReadWrite, Files.ReadWrite.All, added to the Microsoft provider's scopes), so it posts as the person who signed in. The setting `team` names the team whose channels it sees; empty means chats only. `Receives` is `graph-client-state`, with a Registrar.
   - `channels.list`: the team's channels (standard ones `channel`, private and shared ones `private`) and the person's chats (`/me/chats?$expand=members`: one on one `direct`, named after the other person; group and meeting chats `group`). A channel id is Graph's own. A team channel's ends in `@thread.tacv2` (or `@thread.skype`), which is how the type tells it from a chat (`teams.TeamChannel`).
@@ -738,7 +738,7 @@ What Microsoft Graph's change notifications (`Calendar.md` › *Built in forge 2
 
 ## Changed in forge 26j-3a
 
-`chat.messaging@1` gained a bot's parts, still version 1 (forge's part 26j-3a, [026j-3-BotsInOutsideChannels.md](../../forge/documentation/plans/026j-3-BotsInOutsideChannels.md)):
+`chat.messaging@1` gained a bot's parts, still version 1 (forge's part 26j-3a, [026j-3-BotsInOutsideChannels.md](../../forge/documentation/plans/archive/026j-3-BotsInOutsideChannels.md)):
 - `bot.install` gives how an administrator installs the connection's bot: `{kind: link|package|none, url?, fileName?, data? (base64), instructions}` (`messaging.Install`).
 - `channel.join {channel}` joins a public channel; a private one is refused as `invalid` (someone there invites the bot).
 - `dm.send {member, key, text}` sends a keyed direct message.
@@ -749,7 +749,7 @@ The Messaging test server implements them all (its control contract's `press` pr
 
 ## Built in forge 26j-3d
 
-Slack, Discord and Teams implement the bot's parts of `chat.messaging@1` (forge's part 26j-3d, [026j-3-BotsInOutsideChannels.md](../../forge/documentation/plans/026j-3-BotsInOutsideChannels.md)), each against its fake service (`slacksim`, `discordsim`, `teamssim` with the new `botsim`), each passing `contracttest.RunBot` (install kind and instructions, joining a public channel twice and refusing a private one, a keyed direct message, buttons read back) and its own press and mention checks.
+Slack, Discord and Teams implement the bot's parts of `chat.messaging@1` (forge's part 26j-3d, [026j-3-BotsInOutsideChannels.md](../../forge/documentation/plans/archive/026j-3-BotsInOutsideChannels.md)), each against its fake service (`slacksim`, `discordsim`, `teamssim` with the new `botsim`), each passing `contracttest.RunBot` (install kind and instructions, joining a public channel twice and refusing a private one, a keyed direct message, buttons read back) and its own press and mention checks.
 
 - **Resolved settings carry the hook**: a connection with a hook reaches its adapter with `hookUrl` beside `hookSecret` (`connections.Settings`), so a bot's install link or package can name it. A connection has a hook once a trigger listens to it (a bridge); before that, Slack's and Teams' `bot.install` answer `invalid` saying so.
 - **Slack** (`slack/bot.go`): `bot.install` is a link making the Axiom Slack app from its manifest (`slack.Manifest(hook)`: the bot scopes, the events `app_mention`, `message.channels|groups|im|mpim`, reactions and channel changes, and the hook as both the event and the interactivity request URL; golden file `slack/testdata/manifest.json`), with the manifest also as `data`. The sign-in asks four more scopes (`app_mentions:read`, `channels:join`, `im:write`, `chat:write.customize`, declared on the Slack OAuth provider). `channel.join` is `conversations.join` (`method_not_supported_for_channel_type` is `invalid`); `dm.send` is `conversations.open` and the keyed post; `actions` are a Block Kit `actions` block (`block_id` `axiom_actions`, each button's `action_id` our id), read back from a message's blocks. A press is Slack's form-encoded `block_actions` interaction, signed like an event and sent to the same hook: `actionChosen` with id `a-<message ts>-<user>-<action ts>` (one subject token), so a redelivery is one event. `botMentioned` comes from the event's `authorizations[0].user_id` (the bot), and from `auth.test` in a list; `app_mention` stays ignored, since the manifest's `message.*` events carry every mention once.

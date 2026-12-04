@@ -2,12 +2,12 @@
 
 An application's handlers, commands, actions and queries are **blueprints**: Cognition graphs of the kinds below, drawn rather than coded, edited by several people at once and published to take effect at once. They run on the Cognition Engine ([Cognition.md](Cognition.md)), the live core ([Live.md](Live.md)) and server-driven UI ([ServerUI.md](ServerUI.md)). Forge edits them in its Blueprint Editor (forge `documentation/BlueprintEditor.md`).
 
-It was designed in [forge 002-Blueprints.md](../../forge/documentation/plans/002-Blueprints.md) and built as Forge's iteration 2, in two slices: Cognition's editing pass (slice 14, in [Cognition.md](Cognition.md#built-in-slice-14)) and the blueprints themselves (slice 15, here).
+It was designed in [forge 002-Blueprints.md](../../forge/documentation/plans/archive/002-Blueprints.md) and built as Forge's iteration 2, in two slices: Cognition's editing pass (slice 14, in [Cognition.md](Cognition.md#built-in-slice-14)) and the blueprints themselves (slice 15, here).
 
 ## Built in slice 15
 
 ### Decisions
-Answered before building, in [forge 002-Blueprints.md › TODO](../../forge/documentation/plans/002-Blueprints.md#todo):
+Answered before building, in [forge 002-Blueprints.md › TODO](../../forge/documentation/plans/archive/002-Blueprints.md#todo):
 - **The expression language** (question 2): `expr-lang/expr`.
 - **Hot swapping** (question 3): a republished handler runs from each open session's next event.
 - **Tracing** (question 4): a blueprint's run is traced in full while its graph is open in an editor, and otherwise only when it fails. The other runs are counted.

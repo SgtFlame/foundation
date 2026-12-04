@@ -1,6 +1,6 @@
 # Docs
 
-The docs library app: pages, each a document file in a Volume, in a tree per Volume. Forge's iteration 35 builds it in parts; the editor itself is the rich-text editor of [MarkdownEditor.md](MarkdownEditor.md) (35b), and the plans are forge's `documentation/plans/035-Docs.md` and its parts.
+The docs library app: pages, each a document file in a Volume, in a tree per Volume. Forge's iteration 35 builds it in parts; the editor itself is the rich-text editor of [MarkdownEditor.md](MarkdownEditor.md) (35b), and the plans are forge's `documentation/plans/archive/035-Docs.md` and its parts.
 
 ## Built in forge 35a-2
 
@@ -135,7 +135,7 @@ Version history and smart chips. **Where**: `backend/features/docs` (`Versions.g
 
 ## Built in forge 35d-1
 
-Word documents in and out, Markdown and EPUB out, PDF through print ([forge plan 035d-1](../../forge/documentation/plans/035d-1-DocxPdfMarkdown.md)).
+Word documents in and out, Markdown and EPUB out, PDF through print ([forge plan 035d-1](../../forge/documentation/plans/archive/035d-1-DocxPdfMarkdown.md)).
 
 ### The Word codec (`features/text/docx`)
 - **`docx.Read(raw)`** reads WordprocessingML over `archive/zip` and `encoding/xml` (no dependency, question 2) into a document file `{format: 1, doc}`, the title from `docProps/core.xml`, the comments `[{id, author, date, text, quote, thread}]` and warnings (what was dropped, each once). It maps styles (by name, outline level and `basedOn`) to headings, quotes and code blocks; numbering (paragraph or style `numPr`, `numbering.xml`'s formats) to nested bullet and ordered lists, ☐/☑ prefixes to task lists; run properties to marks (bold, italic, underline, strike, sub/superscript, colour, highlight, monospace as code); hyperlinks (`http`, `https`, `mailto` only); `w:ins`/`w:del` to `insertion`/`deletion` marks whose author is `docx:<name>`; footnotes to `footnote` nodes; drawings to image blocks with data URLs (at most 4 MB each, 16 MB in all); tables with `gridSpan`/`vMerge` to colspan/rowspan and header rows to `tableHeader` cells; the section's page size and margins, headers and footers to the doc's `page`, `header`/`footer`/`firstHeader`/`firstFooter` attrs. Limits: 32 MB in, 128 MB unzipped, 2 000 000 elements, depth 512 (`ErrTooLarge`, `ErrNotDocx`).
@@ -162,7 +162,7 @@ Word documents in and out, Markdown and EPUB out, PDF through print ([forge plan
 
 ## Built in forge 35d-2
 
-Google Docs import ([forge plan 035d-2](../../forge/documentation/plans/035d-2-GoogleDocsImport.md)).
+Google Docs import ([forge plan 035d-2](../../forge/documentation/plans/archive/035d-2-GoogleDocsImport.md)).
 
 - **`docs.drive@1`** (`features/docs/drive`): `list {query?, cursor?, limit?}` gives the account's documents `{id, name, modified}`, the most recently changed first, a page at a time; `exportDocx {fileId}` exports one as a Word file into the tenant's file store as a file the caller uploaded (at most 10 MB, Drive's limit), with its title and when it changed; `check` names the account.
 - **`docs.google`**: the type on the Drive API v3 (`files.list` limited to Google documents not in the trash, `files.get`, `files.export` as DOCX, `about.get`), signed in with Google's provider for the scope `drive.readonly` (`oauthproviders.GoogleDriveReadonly`). Errors map to the contract's: 401 `auth`, 404 `notFound`, rate limits `rateLimited` (retryable), a file that is not a Google document or exports too large `invalid`, 5xx `unavailable`. Wired in `wiring/docs.go`, its exports kept in the records' file store.
@@ -178,7 +178,7 @@ Google Docs import ([forge plan 035d-2](../../forge/documentation/plans/035d-2-G
 
 ## Built in forge 35c-3
 
-Databases in pages, their rows pages ([forge plan 035c-3](../../forge/documentation/plans/035c-3-Databases.md)).
+Databases in pages, their rows pages ([forge plan 035c-3](../../forge/documentation/plans/archive/035c-3-Databases.md)).
 
 - ***Database*** (`docsDatabase {page, volume, scope, name, entity, titleField}`, index `by_page`) and ***View*** (`docsView {database, scope, name, type (table, board, list, gallery, calendar), filter, sort, group, visible, rank}`, index `by_database`, ranked within its database) are the docs app's own types; `scope` is the page's ancestors with the page, so the page roles' row rules reach them as they reach pages.
 - A database's rows are records of its own **user-defined type** (35c-1, `entity.createUserDefined` with the database record as `Parent`, owned by the docs app) with a `name` (its title field) and a `page` property; each row's page is a `docsPage` with `database` set, under the database's page, not counted in its `childCount` and left out of `docs.tree` (`database: nil`).
@@ -194,7 +194,7 @@ Databases in pages, their rows pages ([forge plan 035c-3](../../forge/documentat
 
 ## Built in forge 35f-1
 
-The writer modes' common pieces ([forge plan 035f-1](../../forge/documentation/plans/035f-1-WriterModesCommon.md)).
+The writer modes' common pieces ([forge plan 035f-1](../../forge/documentation/plans/archive/035f-1-WriterModesCommon.md)).
 
 - **Writing projects** (`docsProject {page, volume, scope, name, kind (technical, fantasy, scifi, poetry, general), mode, draft, audience, voice, tense, pointOfView, spelling (us, uk), avoid, prefer, styleNote, examples, glossary [{term, avoid}], reference}`, index `by_page`): a page and its subpages. `docs.project.set` makes one on a page or changes only the fields given (refused unless the sender may change the page, in the trash, or with a `reference` outside the project), `docs.project.remove` stops it, and the live query `docs.project {page}` gives `{access, project, own}`, the nearest project up the page's ancestors. Page roles reach projects as they reach pages (`scope`).
 - `docs.Deps.WritingContext(args, page)` gives the nearest project and its reference pages (the `reference` subpage and its subpages, depth first, each checked with `MayPage`, at most `MaxReferenceBytes`); `Project.Profile()` is the style profile as prompt text, saying not to draft new prose when `draft` is false.
@@ -217,7 +217,7 @@ The writer modes' common pieces ([forge plan 035f-1](../../forge/documentation/p
 
 ## Built in forge 35f-2
 
-The 📘 Technical writer ([forge plan 035f-2](../../forge/documentation/plans/035f-2-TechnicalWriter.md)).
+The 📘 Technical writer ([forge plan 035f-2](../../forge/documentation/plans/archive/035f-2-TechnicalWriter.md)).
 
 - **Genre writer modes** (`docs/tools/genres.go`): `GenreModes` lists the writer modes made from `writerModeTemplate`, each an editable built-in graph with the template's instructions followed by its own (`docs/tools/modes/<kind>.md`), the template's tools plus its own, and a `chat.mode` offered wherever the Writer is (`OfferOnly`, chosen by its purpose); `ModeForKind(kind)` is the mode a project kind uses. The first is `docsTechWriter` (📘, kind `technical`, adding `kb.search`).
 - **Page kinds**: `docsPage.docKind` (`tutorial`, `howto`, `reference`, `explanation`, `sop`, `releaseNotes`, `adr`), set by `record.update` or by `createPage` from a built-in template's `Kind`; the built-in templates add *Tutorial*, *How-to guide*, *Reference*, *Explanation*, *Release notes*, *Decision record* and *House style*, and *Templates* gives each one's `kind`. `docs.read` gives a page's `docKind`.
@@ -236,7 +236,7 @@ The 📘 Technical writer ([forge plan 035f-2](../../forge/documentation/plans/0
 
 ## Built in forge 35f-3
 
-The 🐉 Fantasy writer ([forge plan 035f-3](../../forge/documentation/plans/035f-3-FantasyWriter.md)).
+The 🐉 Fantasy writer ([forge plan 035f-3](../../forge/documentation/plans/archive/035f-3-FantasyWriter.md)).
 
 - **Continuity checks as blueprints** (`docs/tools/continuity.go`): a graph kind `docs.check` (from On call with `chapter`, the page's Markdown, `bible`, the story bible entries it touches, and `project`; returning `findings` `[{quote, entry, message, severity}]`). The editable built-in `docsCheckTemplate` asks the model once with a JSON schema; the built-ins *Physical traits* (`docsCheckTraits`), *Who knows what* (`docsCheckKnowledge`), *Timeline* (`docsCheckTimeline`), *Magic rules* (`docsCheckMagic`), *Dead and absent characters* (`docsCheckAbsent`) and *Names and spellings* (`docsCheckNames`) are copies with their own instructions (`docstools.ContinuityChecks`). Copy one to make a check of your own and name it in `docsProject.checks` (every built-in when empty; `docs.project.set` takes `checks`).
 - ***Check continuity*** (`docs.checkContinuity {page, checks?, comment?}`, a model node in function, agent, action, trigger and handler graphs): reads the page as the run's principal, finds the bible with a `chronicle` retrieval over the chapter's text (`docstools.Bible`: the caller's entries, the tenant's shared ones and the project's), runs each check with *Call graph* in turn, marks whether each quote is in the page, and with `comment` adds a `docs.comment.add` comment on each found quote (**Continuity (*check*)**: message, and the bible entry). The docs app's tool `checkContinuity` (`fn-docs-checkContinuity`) runs it with comments on.
@@ -253,7 +253,7 @@ The 🐉 Fantasy writer ([forge plan 035f-3](../../forge/documentation/plans/035
 
 ## Built in forge 35f-4
 
-The 🚀 Sci-fi writer ([forge plan 035f-4](../../forge/documentation/plans/035f-4-SciFiWriter.md)).
+The 🚀 Sci-fi writer ([forge plan 035f-4](../../forge/documentation/plans/archive/035f-4-SciFiWriter.md)).
 
 - **Science, without a model** (`features/text/Science.go`): `LightYears` (ly, pc, au, km, mi, ls, lm, lh), a small catalogue of nearby and well-known stars (`Stars`, `StarNamed`, `Between`, which gives a range between two stars other than the Sun, since it keeps no directions), `Cruise` (constant speed) and `Burn` (constant g with a midpoint flip, relativistic) as a `Trip` in outside, ship and light days, `LightDelay`, `Duration`, and `Plausible`: a chapter's claims (`Claim`: a journey or a message, its distance or stars, its days, the drive's top speed and what the bible says of faster-than-light) checked at a hardness (`soft` only the book's own rules, `medium` also light's speed where the book is silent, `hard` everything unless the bible allows faster). The nodes are *Travel time* (`text.travelTime`), *Light delay* (`text.lightDelay`) and *Plausibility* (`text.plausibility`); the tools `science.travelTime` and `science.lightDelay` (`docs/tools/science.go`, effect none) give the model the numbers.
 - **Checks by kind**: a built-in check names the project kinds it runs in (`ContinuityCheck.Kinds`), and `CheckIDs` gives a project without its own `checks` the built-ins for its kind: a sci-fi project runs *Physical traits*, *Who knows what*, *Timeline*, *Dead and absent characters*, *Names and spellings*, *Technology* (`docsCheckTech`, a template copy) and *Physics and distances* (`docsCheckPhysics`, a graph of its own: the model extracts the claims with a JSON schema, *Plausibility* works out the times at the project's hardness, so no arithmetic is the model's); every other kind runs fantasy's, *Magic rules* among them. A check may be a graph of its own (`ContinuityCheck.Own`).
@@ -269,7 +269,7 @@ The 🚀 Sci-fi writer ([forge plan 035f-4](../../forge/documentation/plans/035f
 
 ## Built in forge 35f-5
 
-The 🪶 Poetry writer ([forge plan 035f-5](../../forge/documentation/plans/035f-5-PoetryWriter.md)).
+The 🪶 Poetry writer ([forge plan 035f-5](../../forge/documentation/plans/archive/035f-5-PoetryWriter.md)).
 
 - **Prosody, without a model** (`features/text/prosody`): syllables and stresses from the bundled CMU Pronouncing Dictionary (`cmudict.dict.gz`, BSD licence in `CMUDICT-LICENSE`), with rules for words it lacks (`WordOf`, `Syllables`); `ScanLine` picks among a word's pronunciations the ones that fit a meter best and gives the line's best fitting meter (iambic, trochaic, anapestic, dactylic, with its feet and a confidence, allowing headless lines, feminine endings, catalexis and anacrusis); `Scan` gives each stanza's rhyme scheme (identical, perfect and eye rhymes; `RhymeKind` also names slant rhymes); `Rhymes` and `WithStress` find words (acronyms and spellings left out, spellings like the word's first); `Check` checks a poem against one of 12 fixed forms (`Forms`: Shakespearean and Petrarchan sonnets, villanelle, sestina, ghazal, haiku, tanka, limerick, ballad stanza, terza rima, blank verse, free verse) by lines, stanzas, syllables, meter, scheme and refrains, giving each departure with its line. English only.
 - **Nodes and tools**: *Scan poem* (`text.scan`), *Rhymes* (`text.rhymes`) and *Check poem form* (`text.formCheck`); the tools `prosody.scan`, `prosody.rhymes` and `prosody.checkForm` (`docs/tools/poetry.go`, effect none), so the model never counts.
@@ -285,7 +285,7 @@ The 🪶 Poetry writer ([forge plan 035f-5](../../forge/documentation/plans/035f
 
 ## Built in forge 35e
 
-The golden test's needs (forge's `docs-wiki` golden test, `plans/035e-GoldenTest.md`): chat and agents can make a whole database, and a page they read is a passage they can cite.
+The golden test's needs (forge's `docs-wiki` golden test, `plans/archive/035e-GoldenTest.md`): chat and agents can make a whole database, and a page they read is a passage they can cite.
 
 - **`createDatabase`** (a docs app tool, `fn-docs-createDatabase`, write): a database in a page in one call: `docs-createDatabase` (the Name property and the first Table view), each property of `properties` through `docs-addProperty` (as `entity.addField` takes a field, so an `id` makes a board's `group` predictable: an `enum` with options, a `relation` to `user` for a person, a `date`), then each view of `views` (`{type, group?}`, through `docs.view.add`). It gives `{database, entity, problems}`, a property or view it could not add named in `problems` while the rest is made; a caller who may not change the page gets an `error` and nothing is made.
 - **`docs.read` cites the page**: its result carries the page as one segment (`docstools.PageSegment`: the derived Markdown at its document file's lines, `entity` `docsPage`, `recordId`, and `link` `workbench:docsPage/<id>`, so the citation opens the page's tab), numbered `[n]` with the round's other passages.
