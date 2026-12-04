@@ -80,7 +80,7 @@ func ConnectCommand(use string) *cobra.Command {
 	var (
 		server, username, typ, name string
 		settings                    map[string]string
-		exists                      bool
+		exists, noSecrets           bool
 	)
 	c := &cobra.Command{
 		Use:   use,
@@ -104,7 +104,7 @@ none.`,
 			if err != nil && password == "" {
 				return fmt.Errorf("reading the password from stdin: %w", err)
 			}
-			a := infra.ConnectArgs{Type: typ, Name: name, Settings: map[string]any{}}
+			a := infra.ConnectArgs{Type: typ, Name: name, Settings: map[string]any{}, NoSecrets: noSecrets}
 			for k, v := range settings {
 				a.Settings[k] = v
 			}
@@ -162,6 +162,7 @@ none.`,
 	c.Flags().StringVar(&name, "name", "", "the connection's name, what makes it the same connection on a second run")
 	c.Flags().StringToStringVar(&settings, "setting", nil, "a setting that is not secret, key=value (repeatable)")
 	c.Flags().BoolVar(&exists, "exists", false, "only print the connection's id, nothing when there is none")
+	c.Flags().BoolVar(&noSecrets, "no-secrets", false, "make the connection without secrets, for a type that takes none (infratest)")
 	_ = c.MarkFlagRequired("name")
 	return c
 }

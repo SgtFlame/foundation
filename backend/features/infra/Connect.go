@@ -19,6 +19,9 @@ type ConnectArgs struct {
 	Name     string            `json:"name"`
 	Settings map[string]any    `json:"settings,omitempty"`
 	Secrets  map[string]string `json:"secrets,omitempty"`
+	// NoSecrets makes a connection without secrets, for a type that takes
+	// none (infratest); otherwise making one needs its secrets.
+	NoSecrets bool `json:"noSecrets,omitempty"`
 }
 
 // ConnectResult is the connection's id and what Connect did to it.
@@ -106,10 +109,14 @@ func Connect(ctx context.Context, c *liveclient.Client, a ConnectArgs) (ConnectR
 		return r, nil
 	}
 	if v == nil {
-		if len(a.Secrets) == 0 {
+		if len(a.Secrets) == 0 && !a.NoSecrets {
 			return ConnectResult{}, fmt.Errorf("there is no %s connection %q yet, and making one needs its secrets", a.Type, a.Name)
 		}
-		r, err := send("connection.create", "", map[string]any{"type": a.Type, "name": a.Name, "owner": "tenant", "settings": a.Settings, "secrets": a.Secrets})
+		create := map[string]any{"type": a.Type, "name": a.Name, "owner": "tenant", "settings": a.Settings}
+		if len(a.Secrets) > 0 {
+			create["secrets"] = a.Secrets
+		}
+		r, err := send("connection.create", "", create)
 		if err != nil {
 			return ConnectResult{}, err
 		}

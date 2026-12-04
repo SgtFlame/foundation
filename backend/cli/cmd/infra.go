@@ -15,5 +15,6 @@ var infraCmd = &cobra.Command{
 func init() {
 	infraCmd.AddCommand(infracli.ImportCommand("import <dir>"))
 	infraCmd.AddCommand(infracli.ConnectCommand("connect"))
+	infraCmd.AddCommand(infracli.DeployCommand("deploy"))
 	rootCmd.AddCommand(infraCmd)
 }
