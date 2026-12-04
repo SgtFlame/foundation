@@ -30,6 +30,7 @@ type Definition struct {
 	ID      string   `json:"id"`
 	Title   string   `json:"title"`
 	Entity  string   `json:"entity"`
+	Match   string   `json:"match,omitempty"`
 	Pages   []Page   `json:"pages,omitempty"`
 	Fields  []Field  `json:"fields"`
 	Targets []Target `json:"targets,omitempty"`
