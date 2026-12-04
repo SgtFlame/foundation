@@ -1,6 +1,6 @@
 # Workspaces
 
-A **workspace** is a context a person switches to: the editors they have open and how they are laid out, the Volumes and Chronicle entries that are active, and the chats that belong to it. It is planned in forge's [016-Workspaces.md](../../forge/documentation/plans/016-Workspaces.md) and built in parts. Parts 16a (the records and the menu), 16b (the editors and layout), 16c (the active Volumes and Chronicle entries) and 16d (the chats) are built.
+A **workspace** is a context a person switches to: the editors they have open and how they are laid out, the Volumes and Chronicle entries that are active, and the chats that belong to it. It is planned in forge's [016-Workspaces.md](../../forge/documentation/plans/archive/016-Workspaces.md) and built in parts. Parts 16a (the records and the menu), 16b (the editors and layout), 16c (the active Volumes and Chronicle entries) and 16d (the chats) are built.
 
 ## Built in forge 16a
 
@@ -63,13 +63,13 @@ A **workspace** is a context a person switches to: the editors they have open an
   - the tools.
 - `go test ./features/workbench/context` checks that the name is read on the server.
 - `yarn test` in `frontend/common` runs `src/workspace/current.test.ts`.
-- Forge's walk `documentation/walks/16a.json` and its `forge workspaces` tool cover the rest ([forge plans/016a-WorkspaceRecords.md › Test](../../forge/documentation/plans/016a-WorkspaceRecords.md#test)).
+- Forge's walk `documentation/walks/16a.json` and its `forge workspaces` tool cover the rest ([forge plans/archive/016a-WorkspaceRecords.md › Test](../../forge/documentation/plans/archive/016a-WorkspaceRecords.md#test)).
 
 ![The Workspaces menu](../../forge/documentation/images/workspaces-menu.png)
 
 ## Built in forge 16b
 
-A workspace now holds its **open editors and their layout**: switching shows the other workspace's editors and splits, and a reload or another browser shows what was saved. Planned in forge's [016b-WorkspaceLayout.md](../../forge/documentation/plans/016b-WorkspaceLayout.md).
+A workspace now holds its **open editors and their layout**: switching shows the other workspace's editors and splits, and a reload or another browser shows what was saved. Planned in forge's [016b-WorkspaceLayout.md](../../forge/documentation/plans/archive/016b-WorkspaceLayout.md).
 
 ### Decisions
 - **Editors that cannot be restored** (question 8, 2026-11-25): a switch closes them, as a reload does. A tab with unsaved changes asks first, *Switch anyway* or *Stay*.
@@ -118,7 +118,7 @@ Decided while building:
   - a stale save is sent again on the newer version;
   - a retired saver sends the layout it had, not the next workspace's;
   - a window that does not save sends nothing.
-- Forge's walk `documentation/walks/16b.json` and its `forge workspaces` tool (now printing each layout's editors) cover the rest ([forge plans/016b-WorkspaceLayout.md › Test](../../forge/documentation/plans/016b-WorkspaceLayout.md#test)).
+- Forge's walk `documentation/walks/16b.json` and its `forge workspaces` tool (now printing each layout's editors) cover the rest ([forge plans/archive/016b-WorkspaceLayout.md › Test](../../forge/documentation/plans/archive/016b-WorkspaceLayout.md#test)).
 
 ![Default: Data Designer and Hello side by side](../../forge/documentation/images/workspace-layout-default.png)
 ![A second window opening Support, which the first window shows](../../forge/documentation/images/workspace-windows-ask.png)
@@ -126,7 +126,7 @@ Decided while building:
 
 ## Built in forge 16c
 
-A workspace now holds its **active knowledge**: which Volumes chat searches there and which Chronicle entries it always uses. Planned in forge's [016c-ActiveKnowledge.md](../../forge/documentation/plans/016c-ActiveKnowledge.md).
+A workspace now holds its **active knowledge**: which Volumes chat searches there and which Chronicle entries it always uses. Planned in forge's [016c-ActiveKnowledge.md](../../forge/documentation/plans/archive/016c-ActiveKnowledge.md).
 
 ### Decisions (2026-11-25, all four on their proposals)
 - **Agents are unchanged** (question 1). A run has no workspace, so an agent searches its own Volumes, or every Volume its maker may read.
@@ -187,14 +187,14 @@ Decided while building:
   - a toggle undone while being written;
   - a failed write.
 - Agents' existing retrieval tests (Forge `starter/agents`, `starter/mail`) pass unchanged.
-- Forge's walk `documentation/walks/16c.json` (53 steps) and `forge workspaces --context` cover the rest ([forge plans/016c-ActiveKnowledge.md › Test](../../forge/documentation/plans/016c-ActiveKnowledge.md#test)).
+- Forge's walk `documentation/walks/16c.json` (53 steps) and `forge workspaces --context` cover the rest ([forge plans/archive/016c-ActiveKnowledge.md › Test](../../forge/documentation/plans/archive/016c-ActiveKnowledge.md#test)).
 
 ![Support: HR unchecked, Refund tone checked, and the replies in Default and Support](../../forge/documentation/images/workspace-context.png)
 ![RAG Search: Volumes and memory from the workspace](../../forge/documentation/images/workspace-context-rag.png)
 
 ## Built in forge 16d
 
-A workspace now has its **chats**: the Chat tab lists only the conversations of the tab's workspace, a conversation can be shown in other workspaces or moved to one, and deleting a workspace keeps its chats in *Default*. Planned in forge's [016d-WorkspaceChats.md](../../forge/documentation/plans/016d-WorkspaceChats.md).
+A workspace now has its **chats**: the Chat tab lists only the conversations of the tab's workspace, a conversation can be shown in other workspaces or moved to one, and deleting a workspace keeps its chats in *Default*. Planned in forge's [016d-WorkspaceChats.md](../../forge/documentation/plans/archive/016d-WorkspaceChats.md).
 
 ### Decisions (2026-11-25, both on their proposals)
 - **A chat in several workspaces** (question 4). A conversation belongs to the workspace its first message was sent from. *Show in…* lists it in others too, *Move to…* changes where it belongs, and deleting a workspace moves its chats to *Default*.
@@ -233,7 +233,7 @@ Decided while building:
   - *Move to* leaves the old workspace, keeps it shown elsewhere, and moving to a workspace it was shown in drops that row;
   - a deleted workspace's chats are Default's at once, written down only once older than `settleAfter`, its rows deleted, others' chats untouched;
   - a table from before workspaces is migrated, and its conversations are Default's.
-- Forge's walk `documentation/walks/16d.json` (64 steps) and its `forge conversations` and `forge workspaces --chats` tools cover the rest ([forge plans/016d-WorkspaceChats.md › Test](../../forge/documentation/plans/016d-WorkspaceChats.md#test)).
+- Forge's walk `documentation/walks/16d.json` (64 steps) and its `forge conversations` and `forge workspaces --chats` tools cover the rest ([forge plans/archive/016d-WorkspaceChats.md › Test](../../forge/documentation/plans/archive/016d-WorkspaceChats.md#test)).
 
 ![Show in… on a Support chat, Default ticked](../../forge/documentation/images/workspace-chats-show-in.png)
 ![Default's Chat tab: its own chat and one shown from Support](../../forge/documentation/images/workspace-chats-default.png)

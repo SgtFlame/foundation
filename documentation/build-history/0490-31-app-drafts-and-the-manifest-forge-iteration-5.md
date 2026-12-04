@@ -1,4 +1,4 @@
-31. **App drafts and the manifest** (Forge iteration 5, part 5a, [forge 005a-AppDrafts.md](../../forge/documentation/plans/005a-AppDrafts.md)). *Built* ([Apps.md](Apps.md#built-in-slice-31)).
+31. **App drafts and the manifest** (Forge iteration 5, part 5a, [forge 005a-AppDrafts.md](../../forge/documentation/plans/archive/005a-AppDrafts.md)). *Built* ([Apps.md](Apps.md#built-in-slice-31)).
     - **Built**:
       - `apps.Manifest` and `apps.CheckManifest` (routes and their params against the prefab's props, nav, home, frame, editor kinds, entities, command and query graphs defining their names, roles' actions and row rules, settings, triggers, requires, and the owner of every part);
       - drafts on the `def` stream (`apps/manifests`, the `apps.app` projection) changed by `app.create`, `app.setInfo`, `app.setNav`, `app.setSettingsSchema` and `app.add|update|remove<Item>` per keyed list, an update a merge patch on the item; a renamed route followed in home, nav and editor kinds;

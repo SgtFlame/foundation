@@ -1,6 +1,6 @@
 # Tasks
 
-Tasks and boards, forge's iteration 30 (`forge/documentation/plans/030-Tasks.md`). Foundation holds the backend: `features/tasks` (the `tasks` library app, from part 30c), the `tasks.tracker@1` contract, its suite, the Tasks test server and the tracker connector types. Ordered positions (part 30a, the `rank` field type and `record.move`) are the records' own: [Records.md](Records.md) › *Built in forge 30a*.
+Tasks and boards, forge's iteration 30 (`forge/documentation/plans/archive/030-Tasks.md`). Foundation holds the backend: `features/tasks` (the `tasks` library app, from part 30c), the `tasks.tracker@1` contract, its suite, the Tasks test server and the tracker connector types. Ordered positions (part 30a, the `rank` field type and `record.move`) are the records' own: [Records.md](Records.md) › *Built in forge 30a*.
 
 ## Built in forge 30c
 

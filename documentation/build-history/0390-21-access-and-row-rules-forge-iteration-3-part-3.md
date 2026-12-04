@@ -1,4 +1,4 @@
-21. **Access and row rules** (Forge iteration 3, part 3g, [forge 003g-Access.md](../../forge/documentation/plans/003g-Access.md)). *Built.* ★ the decisions, once apps have roles ([Records.md](Records.md#built-in-slice-21)).
+21. **Access and row rules** (Forge iteration 3, part 3g, [forge 003g-Access.md](../../forge/documentation/plans/archive/003g-Access.md)). *Built.* ★ the decisions, once apps have roles ([Records.md](Records.md#built-in-slice-21)).
     - **Built**:
       - in `features/records`, row rules on `expr-lang/expr` (`CompileRule`, `Allows`, `EntityType.Rule`), checked by `records.Check`;
       - in `records/data`, the read rule in every query (`records.get`, `records.list`, `records.find`, `records.aggregate`, `Find`, expansions), and the create, update and delete rules in the record commands;

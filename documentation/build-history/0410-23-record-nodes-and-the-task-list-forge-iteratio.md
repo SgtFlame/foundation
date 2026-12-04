@@ -1,4 +1,4 @@
-23. **Record nodes and the task list** (Forge iteration 3, part 3i, [forge 003i-TaskList.md](../../forge/documentation/plans/003i-TaskList.md)). *Built.* ★ the task list with two users and the chat acceptance ([Records.md](Records.md#built-in-slice-23)).
+23. **Record nodes and the task list** (Forge iteration 3, part 3i, [forge 003i-TaskList.md](../../forge/documentation/plans/archive/003i-TaskList.md)). *Built.* ★ the task list with two users and the chat acceptance ([Records.md](Records.md#built-in-slice-23)).
     - **Built**:
       - `records/nodes`: the write nodes for command graphs (*Create record*, *Update record*, *Delete record*, *Add to*, *Remove from*), committing with the command as one batch; *Get record*, *Query* and *Aggregate* in every kind; *On record changed* (an `app.trigger` event);
       - in `records/data`, `Write` (a record command decided for another target) and `Get`;

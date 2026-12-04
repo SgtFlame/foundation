@@ -1,4 +1,4 @@
-14. **Cognition's editing pass** (for Forge iteration 2, [forge 002-Blueprints.md](../../forge/documentation/plans/002-Blueprints.md)). *Built.* ★ two people editing one graph ([Cognition.md](Cognition.md#built-in-slice-14)).
+14. **Cognition's editing pass** (for Forge iteration 2, [forge 002-Blueprints.md](../../forge/documentation/plans/archive/002-Blueprints.md)). *Built.* ★ two people editing one graph ([Cognition.md](Cognition.md#built-in-slice-14)).
     - **The model and engine**. *Built*:
       - graph kinds (`cognition.kind`);
       - node metadata required (an example, pin descriptions);

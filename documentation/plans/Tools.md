@@ -28,7 +28,7 @@ Fetch and search, with an `external` effect and stricter policy.
 ## TODO
 ### Open questions
 3. **Should tool results be cited inline like retrieval segments?** *Proposal*, built in slice 8: yes. The passages `kb.search`, `kb.read`, `chronicle.search` and `chronicle.getEntry` return become the round's next citations, after its context. *Decision*: (after seeing) built on the proposal in slice 8.
-4. **When is MCP support needed?** *Decision*: in Forge's iteration 75, after iteration 7's connector bus, in both directions (the user's direction, 2026-11-11); [7b](../../../forge/documentation/plans/007b-ConnectorRegistry.md) shapes the bus for it.
+4. **When is MCP support needed?** *Decision*: in Forge's iteration 75, after iteration 7's connector bus, in both directions (the user's direction, 2026-11-11); [7b](../../../forge/documentation/plans/archive/007b-ConnectorRegistry.md) shapes the bus for it.
 
 (Questions 1 and 2 are decided; see [Tools.md › Decisions](../Tools.md#decisions).)
 

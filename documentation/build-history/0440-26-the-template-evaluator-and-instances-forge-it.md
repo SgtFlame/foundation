@@ -1,4 +1,4 @@
-26. **The template evaluator and instances** (Forge iteration 4, part 4b, [forge 004-Prefabs.md](../../forge/documentation/plans/004-Prefabs.md)). *Built* ([ServerUI.md](ServerUI.md#built-in-slice-26)).
+26. **The template evaluator and instances** (Forge iteration 4, part 4b, [forge 004-Prefabs.md](../../forge/documentation/plans/archive/004-Prefabs.md)). *Built* ([ServerUI.md](ServerUI.md#built-in-slice-26)).
     - **Built**:
       - the evaluator in `ui` (`Evaluate.go`, `Template.go`): `repeat` and `when` nodes, slots, nested and pinned (`@n`) instances as regions, bindings scoped to the instance (state, queries and local state at `instances.<key path>`), `=` expressions, `app.*` and `user.*`, problems as `ui.error` in place, definitions and instance queries held by the session (200 at most), `ui.PrefabPage`;
       - instance handlers (`prefab:<key path>#<name>`), `Handle.Raise`, `Prop`, `Held` and `Subscribe`, lifecycle runs after the tree is sent (`ui.LogicRunner`), unmounting;

@@ -1,4 +1,4 @@
-18. **Indexes and the query planner** (Forge iteration 3, part 3d, [forge 003d-Indexes.md](../../forge/documentation/plans/003d-Indexes.md)). *Built.* ★ query speed with 100 000 records ([Records.md](Records.md#built-in-slice-18)).
+18. **Indexes and the query planner** (Forge iteration 3, part 3d, [forge 003d-Indexes.md](../../forge/documentation/plans/archive/003d-Indexes.md)). *Built.* ★ query speed with 100 000 records ([Records.md](Records.md#built-in-slice-18)).
     - **Built**:
       - order-preserving sort tokens in `features/records`, and index checks in `records.Check`;
       - in `records/data`, the index entries kept by the record projector in the same fold, the in-memory trees, the indexer, and the query planner (`Find`), which `records.list` uses for its snapshot;

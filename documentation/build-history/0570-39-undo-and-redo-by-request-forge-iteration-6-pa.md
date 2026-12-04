@@ -1,4 +1,4 @@
-39. **Undo and redo by request** (Forge iteration 6, part 6b, [forge 006b-UndoByRequest.md](../../forge/documentation/plans/006b-UndoByRequest.md)). *Built* ([Apps.md](Apps.md#built-in-slice-39), [Live.md](Live.md#changed-in-slice-39), [Cognition.md](Cognition.md#changed-in-slice-39)).
+39. **Undo and redo by request** (Forge iteration 6, part 6b, [forge 006b-UndoByRequest.md](../../forge/documentation/plans/archive/006b-UndoByRequest.md)). *Built* ([Apps.md](Apps.md#built-in-slice-39), [Live.md](Live.md#changed-in-slice-39), [Cognition.md](Cognition.md#changed-in-slice-39)).
     - **Built**:
       - in `live`: `bus.Transact`, several commands decided in turn over an overlay of the projections and committed as one atomic batch; `LoggedOp.Undoes` and `Events`;
       - in `apps/ops`: `ops.undo` and `ops.redo` (calls and tools, with conflicts, `force` and `dryRun`), the `ops.stack` and `ops.status` queries, items and conflicts;

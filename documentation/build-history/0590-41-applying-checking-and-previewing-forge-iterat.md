@@ -1,4 +1,4 @@
-41. **Applying, checking and previewing** (Forge iteration 6, part 6e, [forge 006e-ApplyCheckPreview.md](../../forge/documentation/plans/006e-ApplyCheckPreview.md)). *Built* ([Apps.md](Apps.md#built-in-slice-41)).
+41. **Applying, checking and previewing** (Forge iteration 6, part 6e, [forge 006e-ApplyCheckPreview.md](../../forge/documentation/plans/archive/006e-ApplyCheckPreview.md)). *Built* ([Apps.md](Apps.md#built-in-slice-41)).
     - **Built**:
       - `bus.Transact` makes new targets; `tools.Tool.Asks` decides per call whether a tool asks; `authz.WithAs` decides checks by a role in the context;
       - `manifests.DraftDocument`, `CheckDraft` and `Lint`: a draft checked as it would be exported, with warnings;

@@ -1,4 +1,4 @@
-35. **Export and import** (Forge iteration 5, part 5e, [forge 005e-ExportImport.md](../../forge/documentation/plans/005e-ExportImport.md)). *Built* ([Apps.md](Apps.md#built-in-slice-35)).
+35. **Export and import** (Forge iteration 5, part 5e, [forge 005e-ExportImport.md](../../forge/documentation/plans/archive/005e-ExportImport.md)). *Built* ([Apps.md](Apps.md#built-in-slice-35)).
     - **Built**:
       - the export document (`apps.Document`: manifest, own parts, tenant parts, required apps' parts, primitives, opt-in sample records) and its check, `apps.CheckDocument`, the blueprints-only check;
       - `appservice` (`POST /apps/export|check|import`) and the `app.export`, `app.check` and `app.import` tools; import plans each part (`new`, `same`, `duplicate` with both sides' versions and dates), refuses until every duplicate is decided (`overwrite`, `keep`), and sends the author's commands;

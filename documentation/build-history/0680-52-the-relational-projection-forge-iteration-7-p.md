@@ -1,4 +1,4 @@
-52. **The relational projection** (Forge iteration 7, part 7k, [forge 007k-RelationalProjection.md](../../forge/documentation/plans/007k-RelationalProjection.md)). *Built* ([Records.md](Records.md#built-in-slice-52)).
+52. **The relational projection** (Forge iteration 7, part 7k, [forge 007k-RelationalProjection.md](../../forge/documentation/plans/archive/007k-RelationalProjection.md)). *Built* ([Records.md](Records.md#built-in-slice-52)).
     - **Built**:
       - `records`: `EntityType.Storage` and `entity.setStorage`; `records_tables` and `records_db_instance`;
       - `records/data`: `Tables` (a table per large type in the tenant database, followed from the `rec` stream by a consumer per database, migrated or rebuilt from the stream as versions change), the planner reading it (filters, rules, sorts and keyset pages in SQL, every row checked in Go), aggregates in SQL, `records.find` over it run again on changes;

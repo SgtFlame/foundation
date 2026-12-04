@@ -4,7 +4,7 @@
       - Not seen: the dark theme beyond the known app-wide issue, a user's own flexlayout arrangement saved by dragging, an external NATS server, and several servers sharing one NATS.
       - To review: run `serve` and `frontend/example`'s `yarn dev`. Set up two accounts, open Apps › Hello in two browsers signed in as each, increment, select and connect nodes, and open an item. Reload, and stop and restart `serve`. Watch DevTools › Live.
     - **Decisions to review after seeing it**: in [Live.md](Live.md#decisions-to-review-after-seeing-it) and [ServerUI.md](ServerUI.md#decisions-to-review-after-seeing-it). Among them: fresh snapshots on resume, presence as a query, serialized commands per target, stale events judged by node, and restorable tabs kept in browser storage.
-    - **Pending, carried forward** (the rest of the plan's TODO, in [forge 001-ServerUI.md](../../forge/documentation/plans/001-ServerUI.md#todo)):
+    - **Pending, carried forward** (the rest of the plan's TODO, in [forge 001-ServerUI.md](../../forge/documentation/plans/archive/001-ServerUI.md#todo)):
       - re-checking open subscriptions when grants change, and closing a connection whose session is revoked;
       - atomic multi-event commits;
       - the `navigate` and `focus` actions;

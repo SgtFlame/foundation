@@ -1,6 +1,6 @@
 # Control Plane
 
-The runtime of forge iteration 20 (forge `documentation/plans/020-ControlPlane.md`). It takes Foundation from one process with embedded NATS to clustered NATS with accounts, daemons on LXD hosts and in instances, and the credentials those daemons and the services they start run with. It is built part by part. Each part below says what it built; the plans hold what remains.
+The runtime of forge iteration 20 (forge `documentation/plans/archive/020-ControlPlane.md`). It takes Foundation from one process with embedded NATS to clustered NATS with accounts, daemons on LXD hosts and in instances, and the credentials those daemons and the services they start run with. It is built part by part. Each part below says what it built; the plans hold what remains.
 
 Deployed NATS itself (cluster URLs, credentials, TLS, replicas for every stream) is forge 20a-1, documented in [Live.md › Built in forge 20a-1](Live.md#built-in-forge-20a-1-deployed-nats).
 

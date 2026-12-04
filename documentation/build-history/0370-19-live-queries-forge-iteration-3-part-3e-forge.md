@@ -1,4 +1,4 @@
-19. **Live queries** (Forge iteration 3, part 3e, [forge 003e-LiveQueries.md](../../forge/documentation/plans/003e-LiveQueries.md)). *Built.* ★ the changes a page sends, once a page binds to them in 3i ([Records.md](Records.md#built-in-slice-19)).
+19. **Live queries** (Forge iteration 3, part 3e, [forge 003e-LiveQueries.md](../../forge/documentation/plans/archive/003e-LiveQueries.md)). *Built.* ★ the changes a page sends, once a page binds to them in 3i ([Records.md](Records.md#built-in-slice-19)).
     - **Built**:
       - in `records/data`, the `records.find` query: a sorted page that follows the records with insert, update, move and remove, from an ordered window or every match in memory;
       - `reached` changes, and snapshots at the projector's position, for `records.find` and `records.list`;

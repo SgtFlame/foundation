@@ -1,4 +1,4 @@
-47. **Connections, sessions and event sources** (Forge iteration 7, part 7c, [forge 007c-Connections.md](../../forge/documentation/plans/007c-Connections.md)). *Built* ([Connectors.md](Connectors.md#built-in-slice-47)).
+47. **Connections, sessions and event sources** (Forge iteration 7, part 7c, [forge 007c-Connections.md](../../forge/documentation/plans/archive/007c-Connections.md)). *Built* ([Connectors.md](Connectors.md#built-in-slice-47)).
     - **Built**:
       - `connectors/connections`: connections as definitions (`connection.*` commands with inverses, `connectors.connection`), secrets sealed into the SecretStore by the bus (`live.Command.Seal`, `NoTool`), the `connection` resource type, `connections.list|describe`, `connection.test`, `cx.resolve` and `cx.status` served in a queue group, status from call errors, `cx_sources` kept by every process, *On connector event* as a trigger event on `CX_<tenant>`;
       - `connectors`: the ledger, exclusive locks, `Type.Exclusive`, the event stream and buckets, `Dispatcher.Failed`;

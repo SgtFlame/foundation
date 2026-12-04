@@ -1,6 +1,6 @@
 # Services over NATS
 
-Every service is a Go interface (`<s>service.Service`) with a real implementation (`impl`). Forge's iteration 21 (`../../forge/documentation/plans/021-ProxyServerServices.md`) lets any service run in any process: a **proxy** implements the interface by sending each call over NATS, and a **server** receives it and calls the real implementation. Callers cannot tell a proxy from the real one. The code is `backend/features/services`.
+Every service is a Go interface (`<s>service.Service`) with a real implementation (`impl`). Forge's iteration 21 (`../../forge/documentation/plans/archive/021-ProxyServerServices.md`) lets any service run in any process: a **proxy** implements the interface by sending each call over NATS, and a **server** receives it and calls the real implementation. Callers cannot tell a proxy from the real one. The code is `backend/features/services`.
 
 ## Built in forge 21a-1: the wire
 

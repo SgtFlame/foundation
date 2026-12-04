@@ -2,12 +2,12 @@
 
 Applications get their own data. An **entity type** is a schema for records, such as *Task* or *Customer*: its fields, title field, indexes and row rules. Entity types are definitions on the live core ([Live.md](Live.md)). They change only by `entity.*` commands, so several people can edit one at once and each sees the others' changes as they commit, and they are read by queries that are subscriptions. **Records** of those types are aggregates on the live core too: the generic `record.*` commands change them, one projector keeps them in KV with their **index entries**, and the `records.get`, `records.list` and `records.find` queries read them, through a query planner that uses an index when one fits. `records.find` is a sorted page that stays current without running again. A query can expand relations, and `records.aggregate` keeps counts and sums current; both run again, debounced, when what they read changes. An entity type's row rules hide records from every query and check every command. Blueprints read and write records with the record nodes, and a page binds a record query to a component prop. Fields can also hold rich text, uploaded files and Volume files; computed fields (formulas, rollups, auto numbers and the record's own times and author) are written by the records' own events; and fields marked searchable are searched by keyword and meaning, by `records.search` and, when switched on, by chat's RAG Search.
 
-It was designed in [forge 003-DataModel.md](../../forge/documentation/plans/003-DataModel.md) and is built as Forge's iteration 3, in parts. Part 3a, entity types, is slice 16. Part 3b, records, is slice 17; Forge's Data Designer (part 3c, [forge DataDesigner.md](../../forge/documentation/DataDesigner.md)) was built with it. Part 3d, indexes and the query planner, is slice 18. Part 3e, live queries, is slice 19. Part 3f, expansions and aggregates, is slice 20. Part 3g, access and row rules, is slice 21. Part 3i, record nodes and the Hello task list, is slice 23 (part 3h, atomic batches, was slice 22 in [Live.md](Live.md#built-in-slice-22)). Part 3j, richer fields and search, is slice 24.
+It was designed in [forge 003-DataModel.md](../../forge/documentation/plans/archive/003-DataModel.md) and is built as Forge's iteration 3, in parts. Part 3a, entity types, is slice 16. Part 3b, records, is slice 17; Forge's Data Designer (part 3c, [forge DataDesigner.md](../../forge/documentation/DataDesigner.md)) was built with it. Part 3d, indexes and the query planner, is slice 18. Part 3e, live queries, is slice 19. Part 3f, expansions and aggregates, is slice 20. Part 3g, access and row rules, is slice 21. Part 3i, record nodes and the Hello task list, is slice 23 (part 3h, atomic batches, was slice 22 in [Live.md](Live.md#built-in-slice-22)). Part 3j, richer fields and search, is slice 24.
 
 ## Built in slice 16
 
 ### Decisions
-Answered before building, in [forge 003-DataModel.md › Open questions](../../forge/documentation/plans/003-DataModel.md#open-questions):
+Answered before building, in [forge 003-DataModel.md › Open questions](../../forge/documentation/plans/archive/003-DataModel.md#open-questions):
 - **Where definitions live** (question 5): drafts in KV, published versions in SQLite. An entity type's draft is the `records.entity` projection. `entity.publish` commits a version, and a follower copies each version into the tenant database (`records_entity_versions`), so definitions are exported and imported with the tenant's other tables.
 - **How the iteration is recorded** (question 8): one Foundation slice per Foundation part, from slice 16.
 
@@ -83,8 +83,8 @@ Decided while building:
 
 ### Decisions
 Answered before building:
-- **One bucket per tenant** ([forge 003-DataModel](../../forge/documentation/plans/003-DataModel.md#open-questions) question 7). The `records.record` projector folds the whole `rec` area into `PRJ_<tenant>_records_record`, keyed `<entityId>.<recordId>`, so a type's records are the keys `<entityId>.*`. It fits the live core as built: no projector per entity type.
-- **A field's type can change** ([forge 003b-Records](../../forge/documentation/plans/003b-Records.md#todo) question 1). When the change is published, the records' values are converted. A value that cannot be converted is cleared, with a problem on its record.
+- **One bucket per tenant** ([forge 003-DataModel](../../forge/documentation/plans/archive/003-DataModel.md#open-questions) question 7). The `records.record` projector folds the whole `rec` area into `PRJ_<tenant>_records_record`, keyed `<entityId>.<recordId>`, so a type's records are the keys `<entityId>.*`. It fits the live core as built: no projector per entity type.
+- **A field's type can change** ([forge 003b-Records](../../forge/documentation/plans/archive/003b-Records.md#todo) question 1). When the change is published, the records' values are converted. A value that cannot be converted is cleared, with a problem on its record.
 - **Deleting an entity type hides it** (03b question 2). `entity.delete` and `entity.restore` take effect at once, without publishing. The records are kept, and record commands on a deleted type are refused.
 
 Decided while building:
@@ -156,7 +156,7 @@ Decided while building:
 ## Built in slice 18
 
 ### Decisions
-Answered before building, in [forge 003-DataModel.md](../../forge/documentation/plans/003-DataModel.md#open-questions) and [forge 003d-Indexes.md](../../forge/documentation/plans/003d-Indexes.md#todo):
+Answered before building, in [forge 003-DataModel.md](../../forge/documentation/plans/archive/003-DataModel.md#open-questions) and [forge 003d-Indexes.md](../../forge/documentation/plans/archive/003d-Indexes.md#todo):
 - **Records and their index entries change in the same fold** (003-DataModel question 2). The `records.record` projector's `Keep` (Live.md › Changed in slice 18) writes a record's index entries before the record is written and the event acknowledged. An index is never behind the records, and both are rebuilt together. The planner checks every record it reads against the query, so a query never returns a record that does not match; at worst a record is missing for the moment between its entry and its value.
 - **An index's order lives in memory** (03d question 1). NATS KV lists keys in write order and filters only whole tokens, so it cannot walk a range in order. The entries stay a KV projection, and each index a query uses is loaded into a B-tree (`google/btree`) on first use and kept current by watching its keys.
 
@@ -241,7 +241,7 @@ Decided while building:
 ## Built in slice 19
 
 ### Decisions
-Forge's [003e-LiveQueries.md](../../forge/documentation/plans/003e-LiveQueries.md) had no open questions. Decided while building:
+Forge's [003e-LiveQueries.md](../../forge/documentation/plans/archive/003e-LiveQueries.md) had no open questions. Decided while building:
 - **A new query, `records.find`**, is `Find` as a subscription. It takes the same parameters (`entity`, `where`, `filter`, `sort`, `limit`, `cursor`, `fields`) and gives the same `{records, next, plan}`. `records.list` stays the unsorted list keyed by record, which the Data Designer reads.
 - **Ordered lists in the live core.** `live.Delta` has `list`, `index` and `from`. On the list `records`, the ops are:
   - `insert` (the value at `index`);
@@ -311,7 +311,7 @@ Forge's [003e-LiveQueries.md](../../forge/documentation/plans/003e-LiveQueries.m
 ## Built in slice 20
 
 ### Decisions
-Forge's [003f-ExpansionsAggregates.md](../../forge/documentation/plans/003f-ExpansionsAggregates.md) had no open questions. Two gaps found while reading it were asked before building (03f questions 1 and 2):
+Forge's [003f-ExpansionsAggregates.md](../../forge/documentation/plans/archive/003f-ExpansionsAggregates.md) had no open questions. Two gaps found while reading it were asked before building (03f questions 1 and 2):
 - **A relation to `user` expands from identity.** Users are rows in the application database and commit no events, so an expansion reads `{_id, username, displayName}` each time the query runs, and only for members of the principal's tenant. A change to a user does not run the query again.
 - **Expansions are `expand` on a query, and aggregates are their own query.** `records.find`, `records.query` and `Find` take `expand: [fieldId]`. `records.aggregate` is a new live query, with `recordservice.Aggregate` and a tool beside it.
 
@@ -373,7 +373,7 @@ Decided while building:
 ## Built in slice 21
 
 ### Decisions
-Forge's [003g-Access.md](../../forge/documentation/plans/003g-Access.md) had no open questions. One gap was asked before building (03g question 1):
+Forge's [003g-Access.md](../../forge/documentation/plans/archive/003g-Access.md) had no open questions. One gap was asked before building (03g question 1):
 - **Row rules are `expr-lang/expr` expressions, and they apply to every user**, administrators included. Only service principals (the converter, background work) skip them. Create checks the new record, update checks the record before and after the change, and delete checks it before. An expanded record follows its own type's read rule.
 
 Decided while building:
@@ -422,10 +422,10 @@ Decided while building:
 
 ## Built in slice 23
 
-Forge's part 3i ([forge 003i-TaskList.md](../../forge/documentation/plans/003i-TaskList.md)): the Blueprint record nodes, page queries bound to view state, and the Hello app's task list, the iteration's demo. The binding and the page are in [ServerUI.md](ServerUI.md#changed-in-slice-23) and [Blueprints.md](Blueprints.md#changed-in-slice-23).
+Forge's part 3i ([forge 003i-TaskList.md](../../forge/documentation/plans/archive/003i-TaskList.md)): the Blueprint record nodes, page queries bound to view state, and the Hello app's task list, the iteration's demo. The binding and the page are in [ServerUI.md](ServerUI.md#changed-in-slice-23) and [Blueprints.md](Blueprints.md#changed-in-slice-23).
 
 ### Decisions
-Gaps found while reading the plan, asked before building ([forge 03i › TODO](../../forge/documentation/plans/003i-TaskList.md#todo), questions 1-4):
+Gaps found while reading the plan, asked before building ([forge 03i › TODO](../../forge/documentation/plans/archive/003i-TaskList.md#todo), questions 1-4):
 - **Hello seeds *Task*.** The first time a tenant opens the task list, Hello defines and publishes *Task* (owner `app:hello`, fields `title`, `done`, `due`, `assignee`; indexes `by_due` and `by_done_due`) as the tenant's service principal. The Data Designer edits it like any other type afterwards.
 - **The list is its own top-level tab**, `app:hello:tasks`, opened from *Open task list* on Hello's main page. Since slice 28 its page is the *Task list* prefab rather than a Go render function with a table ([ServerUI.md › Built in slice 28](ServerUI.md#built-in-slice-28)).
 - **Rows bind `records.find` directly**, with `where` and `sort` bound to view state, so rows arrive as list changes. The "N open" count is a `data.query` graph over the *Aggregate* node.
@@ -469,7 +469,7 @@ Decided while building:
 
 ## Built in slice 24
 
-Forge's part 3j ([forge 003j-RicherFields.md](../../forge/documentation/plans/003j-RicherFields.md)): rich text, files, computed fields and search, the last part of iteration 3. Forge's Data Designer gained their settings ([forge DataDesigner.md](../../forge/documentation/DataDesigner.md#changed-in-slice-24)).
+Forge's part 3j ([forge 003j-RicherFields.md](../../forge/documentation/plans/archive/003j-RicherFields.md)): rich text, files, computed fields and search, the last part of iteration 3. Forge's Data Designer gained their settings ([forge DataDesigner.md](../../forge/documentation/DataDesigner.md#changed-in-slice-24)).
 
 ### Decisions
 Asked before building:
@@ -547,7 +547,7 @@ For forge 07j ([RBAC.md › Built in slice 51](RBAC.md#built-in-slice-51)):
 
 ## Built in slice 52
 
-Forge's part 7k ([forge 007k-RelationalProjection.md](../../forge/documentation/plans/007k-RelationalProjection.md)): an entity type can keep its records in a table of the tenant database too, which the query planner reads, so a type of tens of thousands of records (a mailbox) lists, counts and sorts within budget. Forge's Data Designer shows it as *Large table* ([forge DataDesigner.md](../../forge/documentation/DataDesigner.md#changed-in-slice-52)).
+Forge's part 7k ([forge 007k-RelationalProjection.md](../../forge/documentation/plans/archive/007k-RelationalProjection.md)): an entity type can keep its records in a table of the tenant database too, which the query planner reads, so a type of tens of thousands of records (a mailbox) lists, counts and sorts within budget. Forge's Data Designer shows it as *Large table* ([forge DataDesigner.md](../../forge/documentation/DataDesigner.md#changed-in-slice-52)).
 
 ### Decisions
 Asked before building:
@@ -605,7 +605,7 @@ Forge 7o: **`records.search` takes `filter`** (`data.SearchQuery.Filter`, the sa
 
 ## Built in forge 30a
 
-Ordered positions (forge's `documentation/plans/030a-Ranks.md`): a card's place in a board column, a task's in a list, a checklist item's in a checklist.
+Ordered positions (forge's `documentation/plans/archive/030a-Ranks.md`): a card's place in a board column, a task's in a list, a checklist item's in a checklist.
 
 - **Field type `rank`** (*Position*, `records/Rank.go`): a base62 fraction written with the digits `0-9A-Za-z` (in ASCII order, so ranks compare as text), never empty and never ending in `0`, at most `records.MaxRank` (256) characters; `Field.Scope` optionally names the field it orders within (a task's `status`), which `records.Check` requires to be another sortable field. Sortable and indexable everywhere: its sort token is its text, so KV indexes, scans and large tables agree (`TestRankOrderAgrees`). `records.RankBetween(after, before)` draws a rank at random from the middle half of the gap, written at a length where the gap holds at least 62² values, so two ranks computed between the same neighbours at once differ but about one time in two thousand (ties sort by record id); `records.RankAmong` forgives neighbours that moved since they were shown (swapped: still between them; equal: just after); `records.EvenRanks(n)` are n short ranks spread evenly. A `number` field converts to `rank` in its order.
 - **`record.move {entity, field, after?, before?, set?, expect?}`** (action `record.update`, `records/data/Ranks.go`): `after` and `before` are the ids of the records it goes between (left out: the start or the end); the decision reads them (no expectation on them, so a neighbour moving meanwhile is no conflict) and sets the rank and the other values in `set` in one `updated` event, so a board drop changes `status` and position together. Two moves of one card end in the later commit's place; two cards dropped in one gap both stay there.
@@ -616,7 +616,7 @@ Ordered positions (forge's `documentation/plans/030a-Ranks.md`): a card's place 
 
 ## Built in forge 40c: CSV import and `record.upsert`
 
-Forge's part 40c (plan `../forge/documentation/plans/040c-CSVImport.md`) added importing rows from a CSV file into any entity type:
+Forge's part 40c (plan `../forge/documentation/plans/archive/040c-CSVImport.md`) added importing rows from a CSV file into any entity type:
 
 - **`record.upsert {entity, match?, rows | values}`** (`records/data/Upsert.go`): at most 500 rows (`data.MaxUpsertRows`) as **one command**, so the batch commits whole or not at all and a retried command id commits nothing twice. Without `match` every row is created; with `match` (a field id holding one value, not computed) a row whose normalized match value a record already holds updates that record with only the fields the row gives (the oldest record when several hold it; records the read rule hides are not matched), and rows with one match value are merged, the later winning. Each row is decided by `data.Write` as `record.create` or `record.update`, over an overlay holding the rows before it (so autoNumber counters advance; `Holds` the counter), and a refusal names every failing row as `args.rows.<n>.<field>` so a caller drops those and sends the rest. `values` alone is one row (form submissions, 45b). Match values are compared exactly as stored: normalize them first.
 - ***Parse CSV*** (`records.parseCsv`, `records/nodes/csv.go`, every kind that is not a command): a file the run's principal uploaded (a file field's value or its id) or pasted text, delimiter and header detected unless given, `sample` rows returned while `total` counts them all; outputs `columns [{name, type, examples}]`, `rows` keyed by column name and typed, `delimiter`, `header`, `encoding`, `name`, `ok`, `error`. It never fails the run. It reaches the parse service only through `ParseDeps.Parse` (wired from `features/wiring/parse.go` with `parseproxy.Use`), and the records section's new **`importMaxRows`** (50 000) caps a file.
@@ -626,7 +626,7 @@ Forge's part 40c (plan `../forge/documentation/plans/040c-CSVImport.md`) added i
 Forge's starter **CSV import** prefab (`csvImport`) is the wizard over them: upload, map, check, import in batches of 500, report. Not built: offering the failed rows as a CSV download (no download primitive exists yet; the report lists them in a table).
 
 ## Built in forge 35c-1
-Forge's part 35c-1 ([forge 035c-1-RuntimeEntityTypes.md](../../forge/documentation/plans/035c-1-RuntimeEntityTypes.md)): a running app defines entity types for its users, so a Docs database's properties are real fields with real indexes (iteration 35's question 2).
+Forge's part 35c-1 ([forge 035c-1-RuntimeEntityTypes.md](../../forge/documentation/plans/archive/035c-1-RuntimeEntityTypes.md)): a running app defines entity types for its users, so a Docs database's properties are real fields with real indexes (iteration 35's question 2).
 - **User-defined types**: `EntityType.UserDefined` and `Parent {entity, id}`, the record that holds the type (a Docs *Database*). Such a type is owned by the app (`app:<appId>`) but made after install and **part of no app version**: `manifests.partOf` skips it, so `app.describe`, `forge.check`'s lint and `app.export` never list it and an upgrade leaves it alone (question 1: exports carry such types only as seed data, when that is asked; not built yet). It sits at the tenant's records path (`records.Resource`); 35c-3 decides where a database's rows are reached from.
 - **`entity.createUserDefined {name, description?, owner, parent, titleField?, fields?}`** (`records/entities`, logged, undone by `entity.delete`, `NoBranch`): sent without a target, it makes `ud_<tsid>`. `owner` must be an app and `parent` given.
 - **Access**: the `record` resource type gains `define` (class write): who may change the entity types a record holds, checked on that record (`records.ParentResource`, `…/entity:<parent type>/record:<id>`). A manifest role names it as `entity:<type>.define` (`apps.EntityDefine`, not part of `entity:<type>.*`, never a command's action), which an install turns into `record.define` on the app's own type, so a Docs *Member* role with `entity:database.define` may change a database's properties. Every `entity.*` command on a user-defined type checks `record.define` on its parent besides its own action (`decision.mayDefine`); `entity.import` neither makes one nor turns one into an app's own type, and `entity.setInfo` cannot move one to another owner.

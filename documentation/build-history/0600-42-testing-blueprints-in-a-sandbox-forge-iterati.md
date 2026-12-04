@@ -1,4 +1,4 @@
-42. **Testing blueprints in a sandbox** (Forge iteration 6, part 6f, [forge 006f-SandboxTests.md](../../forge/documentation/plans/006f-SandboxTests.md)). *Built* ([Apps.md](Apps.md#built-in-slice-42)).
+42. **Testing blueprints in a sandbox** (Forge iteration 6, part 6f, [forge 006f-SandboxTests.md](../../forge/documentation/plans/archive/006f-SandboxTests.md)). *Built* ([Apps.md](Apps.md#built-in-slice-42)).
     - **Built**:
       - in `live/bus`: `Overlay` and `Dry`, a dry run that decides commands over the projections with its own events folded in and commits nothing, carried by the context (`WithDry`); a target's expected sequence checked on its first event in a batch;
       - command graphs read their own writes (`livenodes.DecideObserved`), and the records' sandbox (`data.Deps.For`) is behind the record nodes;

@@ -1,4 +1,4 @@
-38. **The operation log** (Forge iteration 6, part 6a, [forge 006a-OperationLog.md](../../forge/documentation/plans/006a-OperationLog.md)). *Built* ([Apps.md](Apps.md#built-in-slice-38), [Live.md](Live.md#changed-in-slice-38)).
+38. **The operation log** (Forge iteration 6, part 6a, [forge 006a-OperationLog.md](../../forge/documentation/plans/archive/006a-OperationLog.md)). *Built* ([Apps.md](Apps.md#built-in-slice-38), [Live.md](Live.md#changed-in-slice-38)).
     - **Built**:
       - in `live`: every definition command an op (`Command.Logged`), its inverse or why it has none filled by `Decide` (`Decision.Op`, `Undo`, `NoUndo`) and carried on its first event (`Event.Op`), `Event.Actor`, `Projector.KeyOf`; the bus's `request` (defaulting to the command id), `app` and `actor`, on the command frame and in the ack; command tools logged per chat round or Cognition run;
       - inverses for every `bp.*` (by difference), `prefab.*`, `entity.*` and `app.*` command and the page overlays, installs and publishing marked irreversible;

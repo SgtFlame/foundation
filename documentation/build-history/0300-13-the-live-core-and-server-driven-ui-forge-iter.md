@@ -1,4 +1,4 @@
-13. **The live core and server-driven UI** (Forge iteration 1, [forge 001-ServerUI.md](../../forge/documentation/plans/001-ServerUI.md)). *Built.* ★ the Hello app with two users ([Live.md](Live.md), [ServerUI.md](ServerUI.md)).
+13. **The live core and server-driven UI** (Forge iteration 1, [forge 001-ServerUI.md](../../forge/documentation/plans/archive/001-ServerUI.md)). *Built.* ★ the Hello app with two users ([Live.md](Live.md), [ServerUI.md](ServerUI.md)).
     - **The live core**. *Built* (`features/live`):
       - embedded NATS JetStream;
       - commands committing events to a stream per tenant and area, with expected last subject sequences and duplicates dropped by id;

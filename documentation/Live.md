@@ -7,7 +7,7 @@ It was designed in Forge's plans ([forge/documentation/plans/Architecture.md ›
 ## Built in slice 13
 
 ### Decisions
-Answered before building, in [forge 001-ServerUI.md](../../forge/documentation/plans/001-ServerUI.md#todo):
+Answered before building, in [forge 001-ServerUI.md](../../forge/documentation/plans/archive/001-ServerUI.md#todo):
 - **A stream per area** (question 5). The streams are `EVT_<tenant>_def` (definitions), `EVT_<tenant>_rec` (records) and `EVT_<tenant>_app_<appId>` (an app's own aggregates). Each is made the first time its area is used.
 - **Events are kept forever**, on every stream (question 6). Retention comes once real volumes are known.
 - **Yjs rooms ride the live connection** (question 8): a room is a channel on it, and its own WebSocket route is gone.
@@ -148,7 +148,7 @@ For live record queries ([Records.md](Records.md#built-in-slice-19)):
 - In the browser, `Delta` has the same ops and fields, `applyDelta` applies list changes, and `useQuery` moves its `pos` on `reached` without changing its data.
 
 ## Built in slice 22
-Forge's part 3h ([forge 003h-Transactions.md](../../forge/documentation/plans/003h-Transactions.md)): a command's several events commit as one **atomic batch**, on its own target and on other targets it read, so a command can change several records together or not at all.
+Forge's part 3h ([forge 003h-Transactions.md](../../forge/documentation/plans/archive/003h-Transactions.md)): a command's several events commit as one **atomic batch**, on its own target and on other targets it read, so a command can change several records together or not at all.
 
 ### Decisions
 The plan had no open questions before building (its question 4, whether a batch is enough for a ledger, waits for forge's QuickBooks iteration). Decided while building:
@@ -232,7 +232,7 @@ Every committed event carries **`command`**, the command type that committed it 
 
 ## Built in forge 20a-1: Deployed NATS
 
-The first part of the Control Plane (forge `documentation/plans/020a-1-DeployedNATS.md`): `serve` runs against an external, clustered JetStream as its deployed mode. Embedded NATS stays the default for development (forge 20, question 10).
+The first part of the Control Plane (forge `documentation/plans/archive/020a-1-DeployedNATS.md`): `serve` runs against an external, clustered JetStream as its deployed mode. Embedded NATS stays the default for development (forge 20, question 10).
 
 - **Connecting**: `--nats-url` takes a cluster's URLs comma separated; `--nats-creds` (a credentials file) and `--nats-ca` (the deployment's CA for TLS) join it, each defaulting to `$FOUNDATION_NATS_URL`, `$FOUNDATION_NATS_CREDS`, `$FOUNDATION_NATS_CA` (`natsd.Options{URL, Creds, CA}.WithEnv()`). `Server.Connect` opens further connections with the same options.
 - **Replicas in one place**: `natsd.Placement{Replicas, Cluster, Tags}` is the process's placement (`natsd.SetDefault`, from `--nats-replicas` or `$FOUNDATION_NATS_REPLICAS`, else 1). Every stream, KV bucket and object store config passes through `natsd.Stream`, `natsd.KV` or `natsd.Object`, which fill replicas and placement the config leaves unset; `TestNoRawStreamConfig` fails on a config made without them. An existing event stream keeps its replica count on first use; `cli nats replicas --set 3` (`natsd.SetReplicas`) raises every stream, bucket and object store when a deployment grows into a cluster.
