@@ -23,6 +23,8 @@ func assemble(candidates []retrieval.Scored, topK, budget int) []retrieval.Score
 				if c.Location.Path != "" && c.Location.Path != same.Location.Path && !slices.Contains(same.Also, c.Location.Path) {
 					same.Also = append(same.Also, c.Location.Path)
 				}
+				// The same text in a more sensitive Volume makes it so
+				same.Class = retrieval.Higher(same.Class, c.Class)
 				continue
 			}
 		}

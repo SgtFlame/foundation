@@ -7,6 +7,7 @@ package retrieval
 import (
 	"context"
 
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 )
 
@@ -64,6 +65,10 @@ type Segment struct {
 	Title    string // how a citation names it, e.g. "veritas/notes › Install"
 	Text     string
 	Location Location
+	// Class is how sensitive the text is (forge 64f-2): a library chunk's
+	// Volume's class; empty counts as dataclass.Default. A run that puts
+	// the segment before a model holds it (dataclass.Note).
+	Class dataclass.Class
 }
 
 // Location is where a citation opens: a Volume file's lines, or a Chronicle
@@ -104,4 +109,21 @@ type Scored struct {
 	Pinned      bool
 	Reason      string // why a pinned segment is in, e.g. "checked" or "stage 1"; empty for retrieval's own choice
 	Tokens      int    // estimated
+}
+
+// Hold notes the classes of segments a run puts before a model on ctx's
+// dataclass.Holder (forge 64f-2).
+func Hold(ctx context.Context, segments []Scored) {
+	for _, s := range segments {
+		dataclass.Note(ctx, s.Class)
+	}
+}
+
+// Higher is the more sensitive of two classes, empty counting as
+// dataclass.Default: what a segment merged from both holds.
+func Higher(a, b dataclass.Class) dataclass.Class {
+	if a.Or(dataclass.Default).Rank() >= b.Or(dataclass.Default).Rank() {
+		return a
+	}
+	return b
 }

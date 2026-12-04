@@ -54,3 +54,7 @@ func (p *Proxy) CreateVolume(args volumeservice.CreateVolumeArgs) volumeservice.
 func (p *Proxy) CreateFile(args volumeservice.CreateFileArgs) volumeservice.CreateFileResponse {
 	return services.Call[volumeservice.CreateFileResponse](p.C, Service, "CreateFile", args)
 }
+
+func (p *Proxy) SetClass(args volumeservice.SetClassArgs) volumeservice.SetClassResponse {
+	return services.Call[volumeservice.SetClassResponse](p.C, Service, "SetClass", args)
+}

@@ -22,6 +22,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/cognition/settings"
 	"github.com/SgtFlame/foundation/backend/features/config"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/logging"
@@ -309,7 +310,7 @@ func (e *Engine) Run(args RunArgs) (Result, error) {
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(cognition.WithScope(args.Context()), wall)
+	ctx, cancel := context.WithTimeout(cognition.WithScope(dataclass.Ensure(args.Context())), wall)
 	defer cancel()
 	r.args.Ctx = ctx
 	err := r.from(event)

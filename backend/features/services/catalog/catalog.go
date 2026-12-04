@@ -599,6 +599,7 @@ var Services = []services.Spec{
 			{Name: "RemoveFolder"},
 			{Name: "CreateVolume"},
 			{Name: "CreateFile"},
+			{Name: "SetClass"},
 		},
 		Proxy: func(c *services.Client) any { return volumeproxy.New(c) },
 		Serve: func(nc *nats.Conn, svc any, opts ...services.ServerOption) (*services.Server, error) {

@@ -1,0 +1,181 @@
+// Package dataclass is how sensitive the data a piece of work has read is
+// (forge 64f-2): every Volume has a class, a retrieval segment carries its
+// Volume's, and a run's Holder collects the classes of what it put before
+// a model, so the model policy (ai.policy) can keep, say, material
+// non-public information away from a model in a vendor's cloud.
+//
+// The classes are ordered: public < internal < confidential < mnpi. A run
+// holds a Set of them; a model call is checked against each it holds.
+package dataclass
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"sync"
+)
+
+// Class is one data class, by name.
+type Class string
+
+const (
+	Public       Class = "public"
+	Internal     Class = "internal"
+	Confidential Class = "confidential"
+	MNPI         Class = "mnpi" // material non-public information
+)
+
+// Default is the class of a Volume that names none.
+const Default = Internal
+
+// All are the classes, least sensitive first.
+var All = []Class{Public, Internal, Confidential, MNPI}
+
+// Valid is whether c is a class.
+func (c Class) Valid() bool { return slices.Contains(All, c) }
+
+// Rank is c's place in the order (0 for public), -1 for no class.
+func (c Class) Rank() int { return slices.Index(All, c) }
+
+// Or is c, or def when c is empty.
+func (c Class) Or(def Class) Class {
+	if c == "" {
+		return def
+	}
+	return c
+}
+
+// Set is a set of classes, as bits by rank, so a features.Meta holding one
+// stays comparable. Its JSON is the list of names.
+type Set uint8
+
+// Of is the set of classes; empty and unknown names are left out.
+func Of(classes ...Class) Set {
+	var s Set
+	for _, c := range classes {
+		if r := c.Rank(); r >= 0 {
+			s |= 1 << r
+		}
+	}
+	return s
+}
+
+// Has is whether s holds c.
+func (s Set) Has(c Class) bool { r := c.Rank(); return r >= 0 && s&(1<<r) != 0 }
+
+// Classes are s's classes, least sensitive first.
+func (s Set) Classes() []Class {
+	var out []Class
+	for _, c := range All {
+		if s.Has(c) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// Highest is s's most sensitive class, empty for none.
+func (s Set) Highest() Class {
+	cs := s.Classes()
+	if len(cs) == 0 {
+		return ""
+	}
+	return cs[len(cs)-1]
+}
+
+// String is the names joined by commas.
+func (s Set) String() string {
+	names := make([]string, 0, 4)
+	for _, c := range s.Classes() {
+		names = append(names, string(c))
+	}
+	return strings.Join(names, ",")
+}
+
+func (s Set) MarshalJSON() ([]byte, error) {
+	cs := s.Classes()
+	if cs == nil {
+		cs = []Class{}
+	}
+	return json.Marshal(cs)
+}
+
+func (s *Set) UnmarshalJSON(b []byte) error {
+	var cs []Class
+	if err := json.Unmarshal(b, &cs); err != nil {
+		return err
+	}
+	*s = Of(cs...)
+	return nil
+}
+
+// Holder collects the classes of what a run has read. It is shared by
+// everything the run does, so a tool's result raises what later model
+// calls of the run hold.
+type Holder struct {
+	mu  sync.Mutex
+	set Set
+}
+
+// Add adds classes to h; a nil Holder ignores them.
+func (h *Holder) Add(s Set) {
+	if h == nil || s == 0 {
+		return
+	}
+	h.mu.Lock()
+	h.set |= s
+	h.mu.Unlock()
+}
+
+// Set is what h holds.
+func (h *Holder) Set() Set {
+	if h == nil {
+		return 0
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.set
+}
+
+type holderKey struct{}
+
+// With is ctx carrying a new, empty Holder.
+func With(ctx context.Context) (context.Context, *Holder) {
+	h := &Holder{}
+	return context.WithValue(ctx, holderKey{}, h), h
+}
+
+// Ensure is ctx carrying a Holder: its own if it has one, else a new one.
+// A run (a chat round, a graph run) ensures one when it starts.
+func Ensure(ctx context.Context) context.Context {
+	if From(ctx) != nil {
+		return ctx
+	}
+	ctx, _ = With(ctx)
+	return ctx
+}
+
+// From is ctx's Holder, nil when it has none.
+func From(ctx context.Context) *Holder {
+	if ctx == nil {
+		return nil
+	}
+	h, _ := ctx.Value(holderKey{}).(*Holder)
+	return h
+}
+
+// Held is what ctx's Holder holds.
+func Held(ctx context.Context) Set { return From(ctx).Set() }
+
+// Note adds classes to ctx's Holder, if it has one. An empty class counts
+// as Default: what names no class is internal.
+func Note(ctx context.Context, classes ...Class) {
+	h := From(ctx)
+	if h == nil {
+		return
+	}
+	for _, c := range classes {
+		h.Add(Of(c.Or(Default)))
+	}
+}

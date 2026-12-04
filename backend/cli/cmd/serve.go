@@ -1025,7 +1025,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		imageProvider = usage.ImageProvider(provider, "gemini", recorder)
 		usageService := usageproxy.Use(loc, func() usageservice.Service { return usageimpl.CreateService(usageimpl.WithDB(gdb)) })
 		embedService := embedproxy.Use(loc, func() embedservice.Service {
-			return embedimpl.CreateService(embedimpl.WithProvider(usage.EmbedProvider(provider, "gemini", recorder)))
+			return embedimpl.CreateService(embedimpl.WithProvider(usage.EmbedProvider(provider, "gemini", recorder)), embedimpl.WithConfig(configService, aisettings.ProviderGemini))
 		})
 		chatService := chatproxy.Use(loc, func() chatservice.Service {
 			// Each call goes to the provider the model catalog names for its

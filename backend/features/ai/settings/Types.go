@@ -66,6 +66,42 @@ type Model struct {
 	Kind          string  `json:"kind"`  // chat, embed or image (an image bills as output tokens)
 	ContextWindow int     `json:"contextWindow"`
 	Pricing       Pricing `json:"pricing"`
+	// Terms are where the model runs and what its vendor may do with what
+	// it is sent (forge 64f-2), which the model policy reads
+	Terms Terms `json:"terms"`
+	// NoTools and NoJSONSchema: the model cannot call tools, or cannot be
+	// held to a JSON Schema, so a call needing either is refused before
+	// it is sent
+	NoTools      bool `json:"noTools"`
+	NoJSONSchema bool `json:"noJSONSchema"`
+}
+
+// Terms are a model's terms of use as the firm reads them.
+type Terms struct {
+	RunsIn  string `json:"runsIn"`  // vendorCloud (the default), firmCloud or firmNetwork
+	Retains bool   `json:"retains"` // the vendor keeps prompts, for any time
+	Trains  bool   `json:"trains"`  // the vendor may train on prompts
+	Region  string `json:"region"`  // where it runs, such as eu or us; empty is unknown
+}
+
+// Where a model runs, from the firm's view: in its vendor's cloud, in the
+// firm's own cloud tenancy (Azure OpenAI in its subscription), or inside
+// the firm's network.
+const (
+	RunsInVendorCloud = "vendorCloud"
+	RunsInFirmCloud   = "firmCloud"
+	RunsInFirmNetwork = "firmNetwork"
+)
+
+// runsInRank orders where a model runs, from least to most contained.
+func runsInRank(where string) int {
+	switch where {
+	case RunsInFirmNetwork:
+		return 2
+	case RunsInFirmCloud:
+		return 1
+	}
+	return 0
 }
 
 // Pricing is per million tokens in Currency. Thinking tokens bill as output.

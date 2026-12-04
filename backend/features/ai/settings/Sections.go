@@ -19,6 +19,12 @@ const (
 	StagesID    = "ai.chat.stages"
 )
 
+// The data classes as a schema's enum options, least sensitive first.
+const classOptions = `[{"value": "public", "label": "Public"}, {"value": "internal", "label": "Internal"}, {"value": "confidential", "label": "Confidential"}, {"value": "mnpi", "label": "Material non-public (MNPI)"}]`
+
+// Where a model runs, as a schema's enum options.
+const runsInOptions = `[{"value": "vendorCloud", "label": "Vendor's cloud"}, {"value": "firmCloud", "label": "Firm's cloud tenancy"}, {"value": "firmNetwork", "label": "Firm's network"}]`
+
 // Contribute registers the ai sections on config.Sections.
 func Contribute(reg *extensions.Registry) {
 	config.Sections.Register(reg, config.Section{
@@ -60,6 +66,16 @@ func Contribute(reg *extensions.Registry) {
 		Scopes:      []string{"app", "tenant", "user"},
 		Schema:      json.RawMessage(stagesSchema),
 		Defaults:    json.RawMessage(`{"match": "fast", "memory": "fast", "premode": "fast"}`),
+		Version:     1,
+	})
+	config.Sections.Register(reg, config.Section{
+		Descriptor:  extensions.Descriptor{ID: PolicyID, Order: 115, Source: "ai"},
+		Title:       "Model policy",
+		Description: "Which models may read which data. Every Volume has a data class; a chat round or run that has read a class may only call the models that class's rule allows, or is moved to the rule's fallback model. Empty allows every model.",
+		Category:    []string{"AI"},
+		Scopes:      []string{"app", "tenant"},
+		Schema:      json.RawMessage(policySchema),
+		Defaults:    json.RawMessage(`{}`),
 		Version:     1,
 	})
 }
@@ -147,6 +163,19 @@ var modelsSchema = `{
           "model": {"type": "string", "title": "Provider model", "description": "The provider's own model ID"},
           "kind": {"type": "enum", "title": "Kind", "options": [{"value": "chat", "label": "Chat"}, {"value": "embed", "label": "Embedding"}, {"value": "image", "label": "Image"}]},
           "contextWindow": {"type": "integer", "title": "Context window", "min": 0, "unit": "tokens"},
+          "terms": {
+            "type": "object",
+            "title": "Terms",
+            "description": "Where the model runs and what its vendor may do with what it is sent, which the model policy reads",
+            "properties": {
+              "runsIn": {"type": "enum", "title": "Runs in", "options": ` + runsInOptions + `},
+              "retains": {"type": "boolean", "title": "Vendor keeps prompts", "description": "For any time, such as for abuse monitoring"},
+              "trains": {"type": "boolean", "title": "Vendor may train on prompts"},
+              "region": {"type": "string", "title": "Region", "description": "Where it runs, such as eu or us"}
+            }
+          },
+          "noTools": {"type": "boolean", "title": "Cannot call tools", "description": "A call with tools is refused for this model"},
+          "noJSONSchema": {"type": "boolean", "title": "Cannot follow a JSON Schema", "description": "A call asking for JSON output is refused for this model"},
           "pricing": {
             "type": "object",
             "title": "Pricing",
@@ -183,28 +212,60 @@ var modelsSchema = `{
 
 // Paid-tier text prices in USD from ai.google.dev/gemini-api/docs/pricing,
 // checked 2026-10-22; Claude's from Anthropic's model table of 2026-11-03
-// (forge 64f-1; cache writes are priced as input).
+// (forge 64f-1; cache writes are priced as input). Every default model
+// runs in its vendor's cloud, whose paid APIs keep prompts for a while for
+// abuse monitoring and train on none (forge 64f-2).
 const modelsDefaults = `{
   "models": [
-    {"id": "gemini-3.5-flash-lite", "title": "Gemini 3.5 Flash-Lite", "provider": "gemini", "model": "gemini-3.5-flash-lite", "kind": "chat", "contextWindow": 1048576,
+    {"id": "gemini-3.5-flash-lite", "title": "Gemini 3.5 Flash-Lite", "provider": "gemini", "model": "gemini-3.5-flash-lite", "kind": "chat", "terms": {"runsIn": "vendorCloud", "retains": true}, "contextWindow": 1048576,
      "pricing": {"currency": "USD", "inputPerMTok": 0.10, "cachedInputPerMTok": 0.01, "outputPerMTok": 0.40}},
-    {"id": "gemini-3.8-flash", "title": "Gemini 3.8 Flash", "provider": "gemini", "model": "gemini-3.8-flash", "kind": "chat", "contextWindow": 1048576,
+    {"id": "gemini-3.8-flash", "title": "Gemini 3.8 Flash", "provider": "gemini", "model": "gemini-3.8-flash", "kind": "chat", "terms": {"runsIn": "vendorCloud", "retains": true}, "contextWindow": 1048576,
      "pricing": {"currency": "USD", "inputPerMTok": 0.30, "cachedInputPerMTok": 0.03, "outputPerMTok": 2.50}},
-    {"id": "gemini-2.5-pro", "title": "Gemini 2.5 Pro", "provider": "gemini", "model": "gemini-2.5-pro", "kind": "chat", "contextWindow": 1048576,
+    {"id": "gemini-2.5-pro", "title": "Gemini 2.5 Pro", "provider": "gemini", "model": "gemini-2.5-pro", "kind": "chat", "terms": {"runsIn": "vendorCloud", "retains": true}, "contextWindow": 1048576,
      "pricing": {"currency": "USD", "inputPerMTok": 1.25, "cachedInputPerMTok": 0.125, "outputPerMTok": 10.00,
        "tiers": [{"aboveInputTokens": 200000, "inputPerMTok": 2.50, "cachedInputPerMTok": 0.25, "outputPerMTok": 15.00}]}},
-    {"id": "gemini-embedding-001", "title": "Gemini Embedding", "provider": "gemini", "model": "gemini-embedding-001", "kind": "embed", "contextWindow": 2048,
+    {"id": "gemini-embedding-001", "title": "Gemini Embedding", "provider": "gemini", "model": "gemini-embedding-001", "kind": "embed", "terms": {"runsIn": "vendorCloud", "retains": true}, "contextWindow": 2048,
      "pricing": {"currency": "USD", "embedPerMTok": 0.15}},
-    {"id": "gemini-2.5-flash-image", "title": "Gemini 2.5 Flash Image", "provider": "gemini", "model": "gemini-2.5-flash-image", "kind": "image", "contextWindow": 32768,
+    {"id": "gemini-2.5-flash-image", "title": "Gemini 2.5 Flash Image", "provider": "gemini", "model": "gemini-2.5-flash-image", "kind": "image", "terms": {"runsIn": "vendorCloud", "retains": true}, "contextWindow": 32768,
      "pricing": {"currency": "USD", "inputPerMTok": 0.30, "outputPerMTok": 30.00}},
-    {"id": "claude-haiku-5.5", "title": "Claude Haiku 5.5", "provider": "anthropic", "model": "claude-haiku-5-5", "kind": "chat", "contextWindow": 1000000,
+    {"id": "claude-haiku-5.5", "title": "Claude Haiku 5.5", "provider": "anthropic", "model": "claude-haiku-5-5", "kind": "chat", "terms": {"runsIn": "vendorCloud", "retains": true}, "contextWindow": 1000000,
      "pricing": {"currency": "USD", "inputPerMTok": 0.10, "cachedInputPerMTok": 0.01, "outputPerMTok": 0.50,
        "tiers": [{"aboveInputTokens": 100000, "inputPerMTok": 0.50, "cachedInputPerMTok": 0.05, "outputPerMTok": 2.50}]}},
-    {"id": "claude-sonnet-5.5", "title": "Claude Sonnet 5.5", "provider": "anthropic", "model": "claude-sonnet-5-5", "kind": "chat", "contextWindow": 1000000,
+    {"id": "claude-sonnet-5.5", "title": "Claude Sonnet 5.5", "provider": "anthropic", "model": "claude-sonnet-5-5", "kind": "chat", "terms": {"runsIn": "vendorCloud", "retains": true}, "contextWindow": 1000000,
      "pricing": {"currency": "USD", "inputPerMTok": 2.00, "cachedInputPerMTok": 0.10, "outputPerMTok": 10.00}},
-    {"id": "claude-opus-5.5", "title": "Claude Opus 5.5", "provider": "anthropic", "model": "claude-opus-5-5", "kind": "chat", "contextWindow": 1000000,
+    {"id": "claude-opus-5.5", "title": "Claude Opus 5.5", "provider": "anthropic", "model": "claude-opus-5-5", "kind": "chat", "terms": {"runsIn": "vendorCloud", "retains": true}, "contextWindow": 1000000,
      "pricing": {"currency": "USD", "inputPerMTok": 4.00, "cachedInputPerMTok": 0.20, "outputPerMTok": 20.00}}
   ]
+}`
+
+var policySchema = `{
+  "type": "object",
+  "properties": {
+    "allowedModels": {
+      "type": "array",
+      "title": "Allowed models",
+      "description": "The models any call may use; empty allows every model in the catalog",
+      "items": {"type": "string", "ref": "ai.models#models"}
+    },
+    "rules": {
+      "type": "array",
+      "title": "Rules by data class",
+      "description": "What a call that has read data of a class may reach. A call is checked against the rule of every class it has read.",
+      "key": "class",
+      "items": {
+        "type": "object",
+        "required": ["class"],
+        "properties": {
+          "class": {"type": "enum", "title": "Data class", "options": ` + classOptions + `},
+          "models": {"type": "array", "title": "Only these models", "description": "Empty allows any model meeting the terms below", "items": {"type": "string", "ref": "ai.models#models"}},
+          "runsIn": {"type": "enum", "title": "Runs at least in", "options": ` + runsInOptions + `, "description": "Firm's network allows only models inside it; firm's cloud also allows the firm's cloud tenancy"},
+          "noRetention": {"type": "boolean", "title": "Vendor keeps nothing"},
+          "noTraining": {"type": "boolean", "title": "Vendor trains on nothing"},
+          "fallback": {"type": "string", "title": "Fallback model", "ref": "ai.models#models", "description": "Where a refused call goes instead; empty refuses it"}
+        }
+      }
+    }
+  }
 }`
 
 const levelsSchema = `{

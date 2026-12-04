@@ -2,6 +2,7 @@ package impl
 
 import (
 	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 )
@@ -33,3 +34,13 @@ var (
 	log      = volumeservice.Log.Tags("volume")
 	isVolume = volumeservice.IsVolume
 )
+
+// classOf is the data class of the Volume at dir; empty when dir is no
+// Volume.
+func classOf(dir string) dataclass.Class {
+	marker, err := volumeservice.ReadMarker(dir)
+	if err != nil {
+		return ""
+	}
+	return marker.Class.Or(dataclass.Default)
+}

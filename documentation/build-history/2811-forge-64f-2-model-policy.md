@@ -1,0 +1,3 @@
+### Forge 64f-2: data classes and the model policy
+
+Built 2026-12-04 ([AIChatEmbed.md](AIChatEmbed.md) › *Built in forge 64f-2*): a data class per Volume (`volume.classify`, the Volumes editor), the classes a round or run has read held on its context and carried in `Meta.Classes`, model terms and limits in `ai.models`, and the `ai.policy` section checked on every chat and embedding call, refusing with `model_not_allowed` or falling back. Later parts: 64f-3 keeps chunks the policy keeps from the embedding model keyword-only; 64j's walls, entity types and connections name their own classes and must note them on the run (`dataclass.Note`) where their text reaches a model.

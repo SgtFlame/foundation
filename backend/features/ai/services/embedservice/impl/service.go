@@ -3,11 +3,16 @@ package impl
 import (
 	"github.com/SgtFlame/foundation/backend/features/ai/providers"
 	"github.com/SgtFlame/foundation/backend/features/ai/services/embedservice"
+	"github.com/SgtFlame/foundation/backend/features/config"
 )
 
 type service struct {
 	provider  embedservice.Provider
 	batchSize int
+	// config reads the catalog and the policy; providerName is the
+	// catalog's provider of the embedding model
+	config       config.Reader
+	providerName string
 }
 
 // batch is the number of texts per provider call.

@@ -175,6 +175,7 @@ func (h *CallHost) AddContext(system string, items []ContextItem, header, cite s
 	out, cited := Prompt(system, items, header, cite, func(s retrieval.Scored) int {
 		return h.Passages.Cite([]retrieval.Scored{s})[0].Number
 	})
+	retrieval.Hold(h.Args.Context(), cited) // forge 64f-2
 	segments := h.keep(cited)
 	return out, segments
 }

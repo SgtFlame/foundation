@@ -124,6 +124,8 @@ func (s *service) Retrieve(args retrievalservice.RetrieveArgs) retrievalservice.
 	}
 	resp.Candidates = len(candidates)
 	resp.Segments = assemble(candidates, topK, budget)
+	// A run that retrieves holds what it found (forge 64f-2)
+	retrieval.Hold(args.Context(), resp.Segments)
 	return resp
 }
 

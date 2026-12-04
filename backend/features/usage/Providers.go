@@ -135,7 +135,7 @@ func newRecord(ctx context.Context, feature, provider, model string, err error, 
 	rec := Record{
 		Feature: meta.Feature, Provider: provider, ModelName: model, Level: meta.Level,
 		ConversationID: meta.ConversationID, RoundID: meta.RoundID, FileID: meta.FileID,
-		RunID: meta.RunID, NodeID: meta.NodeID,
+		RunID: meta.RunID, NodeID: meta.NodeID, Classes: meta.Classes.String(), Fallback: meta.Fallback,
 		LatencyMs: time.Since(start).Milliseconds(), Status: http.StatusOK, UserID: p.UserID,
 	}
 	rec.TenantID = p.TenantID

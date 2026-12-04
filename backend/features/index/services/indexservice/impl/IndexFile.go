@@ -6,10 +6,12 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/ai/services/embedservice"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 	"github.com/SgtFlame/foundation/backend/features/index/services/indexservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 )
@@ -98,6 +100,8 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 	if len(missing) > 0 {
 		embedArgs := args
 		embedArgs.Meta = args.Meta.WithFeature("embed-index")
+		// The texts are their Volume's class (forge 64f-2)
+		embedArgs.Meta.Classes |= dataclass.Of(volumeservice.ClassOf(s.root, filepath.Dir(file)))
 		resp := s.embedder.Embed(embedservice.EmbedArgs{
 			ServiceArgs: embedArgs,
 			Texts:       missing,

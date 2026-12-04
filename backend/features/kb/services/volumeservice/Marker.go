@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 )
 
 // MarkerFile is the file that makes a folder a volume. Folder names cannot
@@ -18,6 +20,9 @@ type Marker struct {
 	// Mirror makes the Volume a read-only copy of a git repository's
 	// folder (forge 24e): only the mirror's sync writes it, never a person.
 	Mirror *Mirror `json:"mirror,omitempty"`
+	// Class is how sensitive the Volume's files are (forge 64f-2), which
+	// the model policy reads: empty is dataclass.Default (internal).
+	Class dataclass.Class `json:"class,omitempty"`
 }
 
 // Mirror names what a mirrored Volume copies.

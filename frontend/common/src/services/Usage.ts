@@ -30,6 +30,8 @@ export interface UsageRecord {
   latencyMs: number
   status: number
   captured?: boolean // Usage.capture has its text, until it expires
+  classes?: string // the data classes the call held, comma separated (forge 64f-2)
+  fallback?: string // the model the policy moved the call from
 }
 
 export interface RecordsRequest {

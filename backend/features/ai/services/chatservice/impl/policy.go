@@ -1,0 +1,79 @@
+package impl
+
+import (
+	"net/http"
+
+	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/ai/services/chatservice"
+	"github.com/SgtFlame/foundation/backend/features/ai/settings"
+	"github.com/SgtFlame/foundation/backend/features/config"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
+)
+
+// checkModel applies the model policy and the model's limits to a call
+// whose model is resolved (forge 64f-2): the call holds the data classes
+// its run has read; a model the policy keeps them from refuses the call
+// with 403 model_not_allowed, unless the refusing rule's fallback is
+// allowed, where the call goes instead (and says so in Meta.Fallback).
+// A model that cannot call tools or follow a JSON Schema refuses a call
+// needing them before it is sent.
+func (s *service) checkModel(args *chatservice.CompleteArgs, in *chatservice.ChatInput) *features.ServiceResponse {
+	args.Meta.Classes |= dataclass.Held(args.Context())
+	if s.config == nil {
+		return nil
+	}
+	policy, err := aisettings.ReadPolicy(s.config, args.ServiceArgs)
+	if err != nil {
+		return args.Fail(http.StatusInternalServerError, log.Wrap(err))
+	}
+	models, err := config.Read[aisettings.Models](s.config, args.ServiceArgs, aisettings.ModelsID)
+	if err != nil {
+		if !policy.Restricts() {
+			return nil // no catalog to read limits from, and nothing to enforce
+		}
+		return args.Fail(http.StatusInternalServerError, log.Wrap(err))
+	}
+	provider := in.Provider
+	if provider == "" {
+		provider = aisettings.ProviderGemini
+	}
+	model, _ := models.Find(provider, in.Model)
+	if model.ID == "" {
+		model = aisettings.Model{Provider: provider, Model: in.Model, Kind: "chat"}
+	}
+	if policy.Restricts() {
+		to, fellBack, refused := policy.Decide(models, model, args.Meta.Classes)
+		if refused != nil {
+			return args.Fail(http.StatusForbidden, log.Code("model_not_allowed").
+				With("model", refused.Model, "class", refused.Class, "classes", args.Meta.Classes.String()).
+				Public(refused.Error()+".").New(refused.Error()))
+		}
+		if fellBack {
+			args.Meta.Fallback = model.ID + " (" + string(args.Meta.Classes.Highest()) + ")"
+			if model.ID == "" {
+				args.Meta.Fallback = in.Model + " (" + string(args.Meta.Classes.Highest()) + ")"
+			}
+			log.With("from", in.Model, "to", to.Model, "classes", args.Meta.Classes.String(), "feature", args.Meta.Feature).
+				Info(args.Context(), "the model policy moved a %s call from %s to %s", args.Meta.Feature, in.Model, to.Model)
+			in.Model, in.Provider, model = to.Model, to.Provider, to
+		}
+	}
+	switch {
+	case model.NoTools && len(in.Tools) > 0:
+		return args.Fail(http.StatusBadRequest, log.Code("model_lacks_tools").With("model", model.ID).
+			Errorf("%s cannot call tools: choose another model for this step", model.Title+orID(model)))
+	case model.NoJSONSchema && len(in.JSONSchema) > 0:
+		return args.Fail(http.StatusBadRequest, log.Code("model_lacks_json").With("model", model.ID).
+			Errorf("%s cannot answer in a JSON Schema: choose another model for this step", model.Title+orID(model)))
+	}
+	return nil
+}
+
+// orID is the model's catalog ID in parentheses when it has a title, else
+// its ID alone.
+func orID(m aisettings.Model) string {
+	if m.Title == "" {
+		return m.ID
+	}
+	return " (" + m.ID + ")"
+}

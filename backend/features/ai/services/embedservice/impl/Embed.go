@@ -7,6 +7,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/ai/providers"
 	"github.com/SgtFlame/foundation/backend/features/ai/services/embedservice"
+	"github.com/SgtFlame/foundation/backend/features/ai/settings"
+	"github.com/SgtFlame/foundation/backend/features/config"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 )
 
 // Embed embeds args.Texts, splitting them into as many provider calls as the
@@ -37,6 +40,10 @@ func (s *service) Embed(args embedservice.EmbedArgs) embedservice.EmbedResponse 
 	if model == "" {
 		model = info.Model
 	}
+	if failed := s.checkModel(&args, model); failed != nil {
+		return embedservice.EmbedResponse{Common: *failed}
+	}
+	ctx = args.CallContext() // with the classes the check added
 	resp := embedservice.EmbedResponse{Model: model, Vectors: make([][]float32, 0, len(args.Texts))}
 	n := s.batch()
 	for start := 0; start < len(args.Texts); start += n {
@@ -58,4 +65,41 @@ func (s *service) Embed(args embedservice.EmbedArgs) embedservice.EmbedResponse 
 
 func embedFail(args embedservice.EmbedArgs, code uint16, err error) embedservice.EmbedResponse {
 	return embedservice.EmbedResponse{Common: *args.Fail(code, err)}
+}
+
+// checkModel applies the model policy to an embedding call (forge 64f-2):
+// the texts' data classes (the caller's Meta and run) must be allowed to
+// reach the embedding model, else the call is refused with 403
+// model_not_allowed. There is no fallback: another model's vectors would
+// not match the index's.
+func (s *service) checkModel(args *embedservice.EmbedArgs, model string) *features.ServiceResponse {
+	args.Meta.Classes |= dataclass.Held(args.Context())
+	if s.config == nil {
+		return nil
+	}
+	policy, err := aisettings.ReadPolicy(s.config, args.ServiceArgs)
+	if err != nil {
+		return args.Fail(http.StatusInternalServerError, log.Wrap(err))
+	}
+	if !policy.Restricts() {
+		return nil
+	}
+	models, err := config.Read[aisettings.Models](s.config, args.ServiceArgs, aisettings.ModelsID)
+	if err != nil {
+		return args.Fail(http.StatusInternalServerError, log.Wrap(err))
+	}
+	provider := s.providerName
+	if provider == "" {
+		provider = aisettings.ProviderGemini
+	}
+	entry, ok := models.Find(provider, model)
+	if !ok {
+		entry = aisettings.Model{Provider: provider, Model: model, Kind: "embed"}
+	}
+	if refused := policy.Check(entry, args.Meta.Classes); refused != nil {
+		return args.Fail(http.StatusForbidden, log.Code("model_not_allowed").
+			With("model", refused.Model, "class", refused.Class, "classes", args.Meta.Classes.String()).
+			Public(refused.Error()+".").New(refused.Error()))
+	}
+	return nil
 }

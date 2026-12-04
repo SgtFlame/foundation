@@ -5,6 +5,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
 )
 
 // Resource is the access path of dir: the Volume holding it
@@ -50,6 +51,19 @@ func May(args features.ServiceArgs, root, dir, access string) bool {
 		action = "volume." + access
 	}
 	return authz.Check(args.Context(), args.Principal, action, res).Allowed
+}
+
+// ClassOf is the data class of dir's Volume (forge 64f-2); a folder
+// outside every Volume is dataclass.Default.
+func ClassOf(root, dir string) dataclass.Class {
+	for ; ; dir = filepath.Dir(dir) {
+		if marker, err := ReadMarker(dir); err == nil {
+			return marker.Class.Or(dataclass.Default)
+		}
+		if dir == root || dir == filepath.Dir(dir) {
+			return dataclass.Default
+		}
+	}
 }
 
 // Mirrored tells whether dir lies in a Volume that mirrors a git

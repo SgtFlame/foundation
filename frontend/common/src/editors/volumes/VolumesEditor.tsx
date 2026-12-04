@@ -8,6 +8,8 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
+  MenuItem,
+  Select,
   Stack,
   Typography,
 } from '@mui/material'
@@ -29,7 +31,7 @@ import { useFolderListing } from '../../components/folders/useFolderListing.ts'
 import { log } from '../../logging/index.ts'
 import { useWorkbenchSubject } from '../../workbench/context/WorkbenchContext.ts'
 import type { EditorProps } from '../../workbench/points.ts'
-import { Volume } from '../../services/Volume.ts'
+import { dataClasses, Volume, type DataClass } from '../../services/Volume.ts'
 import { openVolume } from '../volume/openVolume.ts'
 import type { VolumesObject } from './VolumesObject.ts'
 import { useVolumes } from '../../workspace/volumes.ts'
@@ -40,7 +42,8 @@ import { useActiveKnowledge } from '../../workspace/contextStore.ts'
 // convert a folder into a volume, and share a volume (the Share dialog, for
 // whoever may grant there). Double-clicking a volume opens it in a
 // VolumeEditor. Each Volume has *Active in this workspace*, the Context
-// view's checkbox for it (forge 16c).
+// view's checkbox for it (forge 16c), and its data class (forge 64f-2),
+// which whoever may classify it changes in place.
 function VolumesEditor({ registry, tabId }: EditorProps<VolumesObject>) {
   const [folders, setFolders] = useState<string[]>([])
   const [selected, setSelected] = useState<string>()
@@ -75,6 +78,13 @@ function VolumesEditor({ registry, tabId }: EditorProps<VolumesObject>) {
   const removeFolder = () => {
     if (!selectedPath) return
     void listing.run(() => Volume.removeFolder({ path: selectedPath }))
+  }
+
+  const setClass = (name: string, value: DataClass) =>
+    void listing.run(() => Volume.setClass({ path: { folders: [...folders, name] }, class: value }))
+  const mayClassify = (name: string) => {
+    const v = volumeAt(name)
+    return !!v && can('volume.classify', `${tenantOf(session)}/volume:${v.id}`)
   }
 
   const createVolume = () => {
@@ -166,6 +176,25 @@ function VolumesEditor({ registry, tabId }: EditorProps<VolumesObject>) {
                   primary={entry.name}
                   secondary={entry.isVolume ? 'Volume' : undefined}
                 />
+                {entry.isVolume && (
+                  <Select
+                    size="small"
+                    variant="standard"
+                    value={entry.class ?? 'internal'}
+                    disabled={!mayClassify(entry.name)}
+                    title="Data class: the model policy keeps it from the models its rule leaves out"
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                    onChange={(e) => setClass(entry.name, e.target.value as DataClass)}
+                    sx={{ mr: 2, minWidth: 110, typography: 'caption' }}
+                  >
+                    {dataClasses.map((c) => (
+                      <MenuItem key={c.value} value={c.value} dense>
+                        {c.label}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                )}
                 {entry.isVolume && volumeAt(entry.name) && (
                   <FormControlLabel
                     onClick={(e) => e.stopPropagation()}

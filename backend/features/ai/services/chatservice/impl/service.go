@@ -86,6 +86,9 @@ func (s *service) input(args *chatservice.CompleteArgs) (context.Context, chatse
 			}
 		}
 	}
+	if failed := s.checkModel(args, &in); failed != nil {
+		return nil, chatservice.ChatInput{}, failed
+	}
 	return args.CallContext(), in, nil
 }
 

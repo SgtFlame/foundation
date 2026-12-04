@@ -68,7 +68,9 @@ func TestCallsFollowTheCatalog(t *testing.T) {
 		return p
 	}
 	router := Providers(gemini.New(gemini.WithAPIKey("g-key"), gemini.WithBaseURL(g.URL)), settings,
-		func(p chatservice.Provider, name string) chatservice.Provider { return usage.ChatProvider(p, name, rec) })
+		func(p chatservice.Provider, name string) chatservice.Provider {
+			return usage.ChatProvider(p, name, rec)
+		})
 	s := chatimpl.New(chatimpl.WithProvider(router), chatimpl.WithConfig(cfg))
 	args := features.ServiceArgs{Principal: features.LocalPrincipal()}
 	msgs := []chatservice.Message{{Role: chatservice.RoleUser, Content: "hi"}}
