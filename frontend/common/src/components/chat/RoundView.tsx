@@ -11,6 +11,14 @@ import ToolCallCard, { type ToolAnswer } from './ToolCallCard.tsx'
 import type { ChatRound } from './useChatStream.ts'
 import type { ChatClientToolContribution } from '../../editors/chat/points.ts'
 import { ActivityLines } from '../../activity/ActivityLines.tsx'
+import { TimeStamp } from '../../time/TimeStamp.tsx'
+
+// When the reply finished (forge 26l-1): the round's time and its latency
+function answeredAt(round: ChatRound): string | undefined {
+  const t = Date.parse(round.time)
+  if (Number.isNaN(t)) return undefined
+  return new Date(t + (round.latencyMs ?? 0)).toISOString()
+}
 
 // The footer shown on hover: level, model, tokens, cost and latency
 function footer(round: ChatRound, levels: readonly ChatLevel[]): string {
@@ -100,6 +108,11 @@ function RoundView({
       >
         <Typography variant="body2">{round.text}</Typography>
       </Paper>
+      {!round.id.startsWith('local-') && (
+        <Box sx={{ alignSelf: 'flex-end', mt: '2px !important' }} aria-label="Sent">
+          <TimeStamp value={round.time} />
+        </Box>
+      )}
       {round.mode && (
         <Chip size="small" variant="outlined" color="primary" label={modeName} sx={{ alignSelf: 'flex-start' }} aria-label="Mode" />
       )}
@@ -168,6 +181,11 @@ function RoundView({
           {failure}
         </Alert>
       )}
+      {streaming && (
+        <Typography variant="caption" color="text.secondary" aria-label="Answering">
+          now
+        </Typography>
+      )}
       {!streaming && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           {round.reply && (
@@ -185,6 +203,7 @@ function RoundView({
             </Stack>
           )}
           {changedSomething(round) && <RoundUndo round={round} />}
+          {round.reply && <TimeStamp value={answeredAt(round)} more={round.latencyMs ? `Answered in ${(round.latencyMs / 1000).toFixed(1)} s` : undefined} />}
           <Typography className="round-footer" variant="caption" color="text.secondary" sx={{ opacity: 0, transition: 'opacity 120ms' }}>
             {footer(round, levels)}
           </Typography>

@@ -211,6 +211,20 @@ A person cannot create a message carrying `reactions` or `replies`. **Pins**: `n
 
 The `chat.messaging@1` contract's message author has an optional `avatar`: an https URL, or a data: image, of their picture when the service gives one. Slack gives the profile's `image_72` and Discord the avatar on its CDN; Teams gives none, since Graph's photos need a token. The Messaging test server draws an initial on a colour as an SVG data image. A bridged message keeps it as `authorAvatar`, which Messaging shows beside the outside author's name. `TestBridge` checks it.
 
+## Changed in forge 26k-1: spaces and channel styles
+
+**Styles**: *Channel* gained `style` (`chat`, the default and every older channel's, `posts` or `forum`), `space`, `spaceOpen` and `announcements` (only the space's owner, its moderators and the channel's admins start posts there; 26k-2 holds it). `nexus.channel.create` takes `style`, `space` and `announcements`; in a space only its owner or a moderator makes channels, and a channel of a private space is private (`private: true`) with `spaceOpen` set unless it is private to itself. `nexus.channel.setStyle {style}` (`cmd-nexus-channel-setStyle`) lets the channel's owner turn a chat into posts and refuses every other change with the code `style`. Direct conversations stay `chat`. The `channels` query gives each row's `style`, `space` and `announcements`.
+
+**Spaces**: `nexusSpace` (name, description, icon, owner, private, `subject` `{type, id, label}` for an app's space per course or section, template, archived) holds channels; `nexusSpaceMember` (`<space>-<user>`, `role` member, moderator or owner, `private` and the space's `owner` copied for the row rule, so the owner reaches a new private space's memberships before the app's grants arrive) is one membership; `nexusSpaceTemplate` (name, description, `channels` `[{name, style, announcements, topic, private}]`) is a tenant's own template. Commands, each on the space: `nexus.space.create {name, description?, icon?, private?, template?, subject?}` makes the space, its owner's membership, its channels (ids `<space>-<name>`) and their admin memberships in one batch, from the built-in templates `team` (general, announcements), `class` (discussion, questions as a forum, announcements) and `community` (welcome, forum, off-topic) or a template record; `nexus.space.join` (not a private space), `nexus.space.addMember {user, role?}` (its owner or a moderator; only the owner makes moderators), `nexus.space.leave` (not its owner) and `nexus.space.removeMember {user}` (its owner or a moderator; only the owner removes a moderator; nobody removes the owner). The `channels` query also gives `spaces` (the caller's, with their `role`) and `others` (spaces not private that they may join).
+
+**Access**: two app roles granted per space by the app, *Space member* (`spaceMember`: reads a private space and its members) and *Space moderator* (`spaceModerator`: also adds and removes its members). The `onSpaceMember` trigger (`nexus-onSpaceMember`), on a membership made or deleted, grants them when the membership is vouched for (made by the space's owner, a moderator, or the person themselves in a space that is not private), makes the person a member of the space's shared channels (not archived, and not private or `spaceOpen`) and gives them the channel `member` role on its `spaceOpen` ones; on leaving it deletes those channel memberships and revokes all of it. `onSpaceChannel` (`nexus-onSpaceChannel`) does the same for a channel the space's owner or a moderator makes later, for everyone holding *Space member*. Since a trigger does not see its own app's changes, these triggers grant and revoke the channel roles themselves rather than leave it to `onMember`. Messages, reactions and pins of a private space's channels are read by the channel `member` role as before.
+
+**Deviation from the plan**: space members are their own entity type (`nexusSpaceMember`), not `nexusMember` rows with a `space`, so a channel's members list stays one per channel and leaving a space is one delete.
+
+**Trigger records keep user ids**: *On record changed* (`records/nodes`) now decodes `record` and `old` keeping whole numbers past 2^53 as text, so `string(record._createdBy)` is the person's id; before, real (TSID) user ids lost their last digits, and a trigger comparing who made a record with a user id (`onSpaceMember`, `onMember`) never matched (`TestExactRecord`).
+
+`TestChannelStyles`, `TestSpaces` and `TestPrivateSpaces` cover it.
+
 ## Tests
 
 - `TestVouchedGuests` (26j-4b): only an administrator vouches; the guest's agent is made, answers a mention, and the request is counted; at the limit the guest is told to wait; once he leaves the tenant his mention gets the link hint.
@@ -218,6 +232,7 @@ The `chat.messaging@1` contract's message author has an optional `avatar`: an ht
 `go test ./features/nexus`:
 - `TestReadChannelTool` runs `nexus.readChannel` as the chat does: passages with their links, deleted messages left out, `since` and `until`, and a private channel refused.
 - `TestChannels` covers posting, a live `unread` subscription, joining, retries, unread counts, mark read, editing, deleting, reactions, mentions and archiving.
+- `TestChannelStyles`, `TestSpaces` and `TestPrivateSpaces` (forge 26k-1) cover styles, the Class template, joining, leaving and private spaces.
 - `TestPrivateChannels` covers hiding, adding, a forged membership, leaving and direct conversations.
 - `TestDocument` checks the blueprints-only document.
 - `TestAgents` covers agent members (forge 28m), and `TestAgentCitesAndProposes` citations and proposed replies (forge 26j-2). `TestChatIdentities` covers linking chat accounts (forge 26j-3a), `TestBotMentions` bot mentions with plans and confirmation (forge 26j-3b), and `TestAgentsHearOutsiders` outsiders' requests waiting for a member (forge 26j-3c). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).
@@ -227,7 +242,8 @@ The fixture is the stack serve wires, with access control and a job runner for t
 ## Not built yet
 
 - Mention counts per channel: mentions reach people as notifications instead.
-- Removing someone else from a channel.
+- Removing someone else from a channel (a space's owner or moderator removes people from a space, forge 26k-1).
+- A space's role changes after joining, archiving a space, and editing a space template from the app.
 - Retention settings and channel export.
 - Bridges: a mention of an outside member whose account is not linked stays as written (`@<member id>`). An outside file's content stays outside (the contract has no download).
 - A record command sent directly (`record.create` on `nexusMessage`) skips the command's checks: entity and row rules still hold, but such a message may claim `private: false` in a private channel.

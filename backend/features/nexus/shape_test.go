@@ -69,6 +69,9 @@ func TestMessageShape(t *testing.T) {
 	if str(pin, "channel") != "c1" || str(pin, "text") != "second" || str(pin, "by") != fmt.Sprint(bo) {
 		t.Fatalf("pin: %s", pin)
 	}
+	if str(pin, "sentAt") == "" || str(pin, "sentAt") != str(s.get(ana, nexus.EntityMessage, "m2"), "createdAt") {
+		t.Errorf("a pin keeps when its message was sent (forge 26l-1): %v", pin["sentAt"])
+	}
 	s.ok(ana, "message.pin", "m2", map[string]any{"pinned": false})
 	if s.get(ana, nexus.EntityPin, "pin-m2") != nil {
 		t.Fatal("still pinned")

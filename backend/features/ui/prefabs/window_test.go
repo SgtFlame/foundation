@@ -221,3 +221,36 @@ func TestAVirtualListScrollsToAnIndex(t *testing.T) {
 		return false
 	})
 }
+
+// dayDivider (forge 26l-1): the list sends each row's value of the field,
+// so the browser draws day dividers at the viewer's own midnight
+func TestAVirtualListSendsItsRowsDays(t *testing.T) {
+	st := newRender(t)
+	st.do("entity.create", "note", map[string]any{"name": "Note", "fields": []map[string]any{{"name": "title", "type": "text"}, {"name": "at", "type": "text"}}})
+	st.do("entity.publish", "note", map[string]int{"rev": st.rev(entities.DraftProjector, "entity.note", "note")})
+	if _, err := st.p.WaitFor(context.Background(), 1, entities.PublishedProjector, "entity.note", st.seq["note"], 2*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		st.do("record.create", "", map[string]any{"entity": "note", "values": map[string]any{"title": fmt.Sprintf("Note %d", i), "at": fmt.Sprintf("2026-12-0%dT23:30:00Z", i+1)}})
+	}
+	st.do("prefab.create", "notes", map[string]any{"name": "Notes"})
+	st.insert("notes", "", map[string]any{"type": "mui.virtualList", "key": "list", "props": map[string]any{"entity": "note", "as": "note", "reverse": true,
+		"sort": []any{map[string]any{"field": "at", "desc": true}}, "dayDivider": map[string]any{"field": "at"}}})
+	st.insert("notes", "list", map[string]any{"type": "mui.text", "key": "title", "bind": map[string]any{"text": "note.title"}})
+	st.publish("notes")
+	p := ui.PrefabPage("notes", "", nil)
+	p.ID, p.App, p.Title = "test/notes", "test", "Notes"
+	ss := st.open(p)
+	tree := ss.follow(ss.tree(), "the notes' days", func(n *ui.Node) bool {
+		days, _ := n.Props["days"].([]any)
+		return len(days) == 3
+	})
+	days := tree.Props["days"].([]any)
+	if days[0] != "2026-12-03T23:30:00Z" || days[2] != "2026-12-01T23:30:00Z" {
+		t.Errorf("days in the list's order: %v", days)
+	}
+	if _, ok := tree.Props["dayDivider"]; ok {
+		t.Errorf("dayDivider is the server's")
+	}
+}

@@ -1,0 +1,1 @@
+**Times a person reads** (forge 26l-1, `documentation/ServerUI.md` › *Changed in forge 26l-1*): show them with `time.stamp` (or `TimeStamp` in React) and day dividers with `mui.virtualList`'s `dayDivider`, in the viewer's zone (`useViewerZone`); never cut or compare the stored UTC text in an `=` expression.

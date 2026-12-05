@@ -1,0 +1,80 @@
+{
+  "name": "Space member",
+  "description": "One membership of a space (forge 26k-1), with its role there. Its id is <space>-<user>. Made by space.create, space.join and space.addMember; the app then makes the person a member of the space's channels that are not private themselves, and takes them out when the membership goes",
+  "owner": "app:nexus",
+  "titleField": "user",
+  "fields": [
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "required": true,
+      "description": "The space's id"
+    },
+    {
+      "id": "user",
+      "name": "Person",
+      "type": "relation",
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "role",
+      "name": "Role",
+      "type": "enum",
+      "options": [
+        {
+          "id": "member",
+          "name": "Member"
+        },
+        {
+          "id": "moderator",
+          "name": "Moderator"
+        },
+        {
+          "id": "owner",
+          "name": "Owner"
+        }
+      ],
+      "default": "member",
+      "description": "Owners and moderators add and remove members, make channels in it and post in its announcements-only channels"
+    },
+    {
+      "id": "private",
+      "name": "Private",
+      "type": "bool",
+      "default": false,
+      "description": "Its space's, copied so the row rule needs no lookup"
+    },
+    {
+      "id": "owner",
+      "name": "Space owner",
+      "type": "text",
+      "description": "Its space's owner (a user id), copied so the row rule lets them reach the space's memberships before the app's grants arrive"
+    },
+    {
+      "id": "createdAt",
+      "name": "Joined",
+      "type": "createdAt"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_space",
+      "fields": [
+        "space"
+      ]
+    },
+    {
+      "id": "by_user",
+      "fields": [
+        "user"
+      ]
+    }
+  ],
+  "access": {
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.user ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)))"
+  }
+}

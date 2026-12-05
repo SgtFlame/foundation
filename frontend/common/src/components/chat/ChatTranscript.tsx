@@ -8,6 +8,9 @@ import type { ChatMode } from '../../services/Conversation.ts'
 import type { ChatLevel } from './levels.ts'
 import RoundView, { type RoundActions } from './RoundView.tsx'
 import type { ChatRound, ChatThread, WorkspacesChange } from './useChatStream.ts'
+import { dayKey } from '../../time/format.ts'
+import { DayDivider, TimeStamp } from '../../time/TimeStamp.tsx'
+import { useViewerZone } from '../../time/zone.ts'
 
 // The person's workspaces, for a conversation's Show in… and Move to…
 // (forge 16d)
@@ -22,14 +25,19 @@ type Row =
   | { kind: 'divider'; key: string; thread: ChatThread; current: boolean }
   | { kind: 'round'; key: string; round: ChatRound; switched: boolean } // switched: its mode differs from the round before (forge 15e), or the pre-mode switched it (15f)
   | { kind: 'tail'; key: string }
+  | { kind: 'day'; key: string; time: string } // the viewer's local date changes between two rounds of a conversation (forge 26l-1)
 
-function rowsOf(threads: readonly ChatThread[], more: boolean, tail: boolean): Row[] {
+function rowsOf(threads: readonly ChatThread[], more: boolean, tail: boolean, zone: string): Row[] {
   const rows: Row[] = more ? [{ kind: 'more', key: 'more' }] : []
   threads.forEach((thread, i) => {
     const current = i === threads.length - 1
     if (thread.rounds.length > 0 || i > 0) rows.push({ kind: 'divider', key: `divider-${thread.key}`, thread, current })
     let mode: string | undefined
+    let day = thread.conversation ? dayKey(thread.conversation.created, zone) : ''
     for (const round of thread.rounds) {
+      const k = round.note ? '' : dayKey(round.time, zone)
+      if (k && day && k !== day) rows.push({ kind: 'day', key: `day-${round.id}`, time: round.time })
+      if (k) day = k
       // A round the pre-mode switched is marked even as a conversation's first (forge 15f)
       const preSwitched = round.preMode?.outcome === 'switched' || round.preMode?.outcome === 'asked-switched'
       const switched = !round.note && !!round.mode && ((!!mode && round.mode !== mode) || (preSwitched && round.preMode?.from !== round.mode))
@@ -118,13 +126,13 @@ function PlacesMenu({ thread, places, title }: { thread: ChatThread; places: Cha
 function ConversationDivider({ thread, current, onEnd, places }: { thread: ChatThread; current: boolean; onEnd: () => void; places?: ChatPlaces }) {
   const c = thread.conversation
   const title = c?.title || (c ? 'Untitled conversation' : 'New conversation')
-  const when = c ? new Date(c.created).toLocaleString() : undefined
   // A conversation of another workspace, shown here (or moved away)
   const from = places && c?.workspace && places.current && c.workspace !== places.current ? places.workspaces.find((w) => w.id === c.workspace)?.name : undefined
   return (
     <Divider sx={{ px: 2, pt: 2, pb: 1 }}>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-        <Chip size="small" label={title} title={when} variant={current ? 'filled' : 'outlined'} />
+        <Chip size="small" label={title} variant={current ? 'filled' : 'outlined'} />
+        {c && <TimeStamp value={c.created} format="auto" prefix="started " />}
         {from && (
           <Typography variant="caption" color="text.secondary">
             From your {from} workspace
@@ -180,7 +188,8 @@ function ChatTranscript({
   const scroller = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
   const fromBottom = useRef<number | undefined>(undefined) // set while earlier conversations load
-  const rows = rowsOf(threads, more, !!tail)
+  const zone = useViewerZone()
+  const rows = rowsOf(threads, more, !!tail, zone)
   // The project does not use the React Compiler, which is what this warns about
   // oxlint-disable-next-line react/incompatible-library
   const virtualizer = useVirtualizer({
@@ -260,6 +269,7 @@ function ChatTranscript({
                 )}
                 {row.kind === 'divider' && <ConversationDivider thread={row.thread} current={row.current} onEnd={onNewConversation} places={places} />}
                 {row.kind === 'tail' && tail}
+                {row.kind === 'day' && <Box sx={{ px: 2 }}><DayDivider value={row.time} /></Box>}
                 {row.kind === 'round' && <RoundView round={row.round} levels={levels} modes={modes} switched={row.switched} onOpenSegment={onOpenSegment} onFeedback={onFeedback} onAnswerTool={onAnswerTool} onUndoSwitch={onUndoSwitch} clientTools={clientTools} onOpenLink={onOpenLink} />}
               </Box>
             )

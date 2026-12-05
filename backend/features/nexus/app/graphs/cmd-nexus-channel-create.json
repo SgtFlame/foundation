@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-channel-create",
   "name": "nexus.channel.create",
-  "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, and whether it is private (seen only by its members; fixed once made). Its maker becomes its owner and first member, an admin.",
+  "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) and whether only the space's owner and moderators start posts there (announcements). Its maker becomes its owner and first member, an admin.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "channel.create",
     "title": "New channel",
-    "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, and whether it is private (seen only by its members; fixed once made). Its maker becomes its owner and first member, an admin.",
+    "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) and whether only the space's owner and moderators start posts there (announcements). Its maker becomes its owner and first member, an admin.",
     "args": {
       "type": "object",
       "properties": {
@@ -23,6 +23,18 @@
         "private": {
           "type": "boolean",
           "description": "Seen only by its members"
+        },
+        "style": {
+          "type": "string",
+          "description": "chat (quick conversation), posts (articles with discussions) or forum (topics in boards); chat when left out"
+        },
+        "space": {
+          "type": "string",
+          "description": "The space's id, when the channel belongs to one"
+        },
+        "announcements": {
+          "type": "boolean",
+          "description": "Only the space's owner, its moderators and the channel's admins start posts"
         }
       },
       "required": [
@@ -60,14 +72,62 @@
       }
     },
     {
-      "id": "plan",
+      "id": "spid",
       "type": "data.expression",
       "position": {
         "x": 340,
         "y": 0
       },
       "config": {
-        "expr": "let a = args;\nlet name = lower(trim(a.name ?? \"\"));\nlet priv = a.private ?? false;\n{problem: state != nil ? \"there is already a channel \" + target : me == \"\" ? \"only a person makes a channel\" : name == \"\" ? \"give the channel a name, such as design\" : \"\",\n channels: [{id: target, values: {name: name, topic: trim(a.topic ?? \"\"), kind: \"channel\", private: priv, owner: me}}],\n members: [{id: target + \"-\" + me, values: {channel: target, user: me, role: \"admin\", private: priv, owner: me, seen: 0}}]}\n",
+        "type": "string",
+        "expr": "string(args.space ?? \"\") == \"\" ? \"none\" : string(args.space)"
+      }
+    },
+    {
+      "id": "space",
+      "type": "records.get",
+      "title": "The space as the caller may see it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "smineId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.space ?? \"\") + \"-\" + me"
+      }
+    },
+    {
+      "id": "smine",
+      "type": "records.get",
+      "title": "The caller's membership of the space",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "let a = args;\nlet name = lower(trim(a.name ?? \"\"));\nlet own = a.private ?? false;\nlet sp = string(a.space ?? \"\");\nlet style = string(a.style ?? \"\") == \"\" ? \"chat\" : string(a.style);\nlet spPriv = space?.private ?? false;\nlet role = smine != nil ? string(smine.role ?? \"member\") : string(space?.owner ?? \"\") == me ? \"owner\" : \"\";\n{problem: state != nil ? \"there is already a channel \" + target : me == \"\" ? \"only a person makes a channel\" : name == \"\" ? \"give the channel a name, such as design\" : !(style in [\"chat\", \"posts\", \"forum\"]) ? \"a channel's style is chat, posts or forum\" : sp != \"\" \u0026\u0026 space == nil ? \"there is no space \" + sp : sp != \"\" \u0026\u0026 (space.archived ?? false) ? \"the space is archived\" : sp != \"\" \u0026\u0026 !(role in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator makes channels in it\" : \"\",\n channels: [{id: target, values: {name: name, topic: trim(a.topic ?? \"\"), kind: \"channel\", private: own || spPriv, owner: me, style: style, space: sp == \"\" ? nil : sp, spaceOpen: spPriv \u0026\u0026 !own, announcements: a.announcements ?? false}}],\n members: [{id: target + \"-\" + me, values: {channel: target, user: me, role: \"admin\", private: own || spPriv, owner: me, seen: 0}}]}\n",
         "type": "json"
       }
     },
@@ -75,7 +135,7 @@
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 0
       },
       "config": {
@@ -87,7 +147,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1020,
+        "x": 1700,
         "y": 0
       }
     },
@@ -95,7 +155,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 200
       },
       "config": {
@@ -107,7 +167,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 0
       }
     },
@@ -115,7 +175,7 @@
       "id": "w0list",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 400
       },
       "config": {
@@ -128,7 +188,7 @@
       "type": "flow.forEach",
       "title": "create nexusChannel (channels)",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 200
       }
     },
@@ -136,7 +196,7 @@
       "id": "w0id",
       "type": "data.expression",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 0
       },
       "config": {
@@ -148,7 +208,7 @@
       "id": "w0w",
       "type": "records.create",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -159,7 +219,7 @@
       "id": "w0v",
       "type": "data.expression",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 200
       },
       "config": {
@@ -171,7 +231,7 @@
       "id": "w1list",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 600
       },
       "config": {
@@ -184,7 +244,7 @@
       "type": "flow.forEach",
       "title": "create nexusMember (members)",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 400
       }
     },
@@ -192,7 +252,7 @@
       "id": "w1id",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 200
       },
       "config": {
@@ -204,7 +264,7 @@
       "id": "w1w",
       "type": "records.create",
       "position": {
-        "x": 2380,
+        "x": 3060,
         "y": 0
       },
       "config": {
@@ -215,7 +275,7 @@
       "id": "w1v",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 400
       },
       "config": {
@@ -225,6 +285,76 @@
     }
   ],
   "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "spid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "spid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "space",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "smineId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "smineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "smineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "smine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "space",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "smine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "smine"
+      }
+    },
     {
       "from": {
         "node": "event",

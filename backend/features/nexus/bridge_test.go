@@ -161,6 +161,12 @@ func TestBridge(t *testing.T) {
 		t.Errorf("Dana's avatar: %q", a)
 	}
 	danaHere := fmt.Sprint(m["_id"])
+	// It keeps the time it was sent outside (forge 26l-1)
+	if at, _ := m["outsideAt"].(string); at == "" {
+		t.Errorf("Dana's message has no outsideAt: %v", m)
+	} else if _, err := time.Parse(time.RFC3339, at); err != nil {
+		t.Errorf("Dana's outsideAt %q: %v", at, err)
+	}
 
 	// Ana posts here: it goes out once, keyed by its id, and is not taken back
 	s.ok(ana, "message.post", "m-ana-1", map[string]any{"channel": chanID, "text": "On my way"})
@@ -208,6 +214,9 @@ func TestBridge(t *testing.T) {
 		r := byOutside(dana)
 		return r != nil && r["text"] == "Standup moved to 10:45" && r["edited"] == true
 	})
+	if at, _ := byOutside(dana)["editedAt"].(string); at == "" {
+		t.Errorf("Dana's edit has no editedAt")
+	}
 	s.ok(ana, "message.edit", "m-ana-1", map[string]any{"text": "On my way, five minutes"})
 	until(t, "Ana's edit outside", func() bool {
 		for _, o := range s.outside(conn) {
@@ -259,9 +268,14 @@ func TestBridgeReactions(t *testing.T) {
 
 	// Ana posts here; it goes out and teaches the channel the bridge's account
 	s.ok(ana, "message.post", "m-ana-1", map[string]any{"channel": chanID, "text": "Ship it?"})
-	until(t, "Ana's message outside", func() bool { o := str(s.get(ana, nexus.EntityMessage, "m-ana-1"), "outsideId"); return o != "" && o != "<nil>" })
+	until(t, "Ana's message outside", func() bool {
+		o := str(s.get(ana, nexus.EntityMessage, "m-ana-1"), "outsideId")
+		return o != "" && o != "<nil>"
+	})
 	out := str(s.get(ana, nexus.EntityMessage, "m-ana-1"), "outsideId")
-	until(t, "the bridge's account", func() bool { return str(s.get(features.LocalUserID, nexus.EntityChannel, chanID), "bridgeAccount") == "u-axiom" })
+	until(t, "the bridge's account", func() bool {
+		return str(s.get(features.LocalUserID, nexus.EntityChannel, chanID), "bridgeAccount") == "u-axiom"
+	})
 	outsideReactions := func() map[string][]string {
 		got := map[string][]string{}
 		for _, o := range s.outside(conn) {
