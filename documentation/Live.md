@@ -258,3 +258,5 @@ A projector folds an atomic batch from its first event, reading the rest from th
 ## Changed in forge 26l-2b
 
 *Rerun at* (`live.rerunAt`, `data.query` graphs only) passes its `value` through and names instants (`at`, one RFC 3339 string or a list; empty and past ones but the earliest are ignored) when the query's answer changes with the clock alone. `livenodes.RunQuery` keeps the earliest on `QueryHost.RerunAt` and runs the graph again then (at least a second later), as it does when a record it read changes. Use it for any answer that reads the time (statuses that end, working hours), never a polling job.
+
+*Run query* (`live.runQuery`) takes `quiet` (forge 26l-2c): a query that is missing or refuses the run's principal gives `data` null and `ok` false instead of failing, for another app's query used only when that app is installed.

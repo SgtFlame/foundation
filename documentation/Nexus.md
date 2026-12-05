@@ -346,3 +346,7 @@ The fixture is the stack serve wires, with access control and a job runner for t
 ## Changed in forge 30m: a message's link in the facts
 
 A run's `facts` also carry `link`, the message's workbench link (`workbench:nexusChannel/<channel>?message=<message>`), so an agent with `tasks.create` can name it as the task's `source` (Tasks proposals from channel messages, forge 30m).
+
+## Changed in forge 26l-2c
+
+`nexus-agentReply` reads `people.availability` for the asker and the channel's members (quietly; nothing without People) and its prompt says who is around: `Who is around now: user:3 Away until Mon Jan 5, 9:00 AM (their time 18:20, Europe/Berlin); …`.

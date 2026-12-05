@@ -9,8 +9,9 @@ import (
 )
 
 // An app role with Members is held by every member of its tenant without a
-// grant (forge 26l-2a), past the app's fence, but not in another tenant,
-// by an agent, or by a guest unless it also takes guests.
+// grant (forge 26l-2a), past the app's fence, and by its agents (forge
+// 26l-2c), but not in another tenant or by a guest unless it also takes
+// guests.
 func TestMemberRoles(t *testing.T) {
 	ctx := context.Background()
 	pol := testPolicy(t)
@@ -50,5 +51,14 @@ func TestMemberRoles(t *testing.T) {
 	pol.Changed()
 	if d := pol.Decide(ctx, user(4, 1, true), "record.read", profile); !d.Allowed {
 		t.Errorf("a guest may not read with a member role that takes guests: %s", d.Reason)
+	}
+	// An agent of the tenant holds it as a member does
+	roles, err := pol.Roles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants, err := pol.grantsFor(features.AgentPrincipal(1, 77, 3), roles)
+	if err != nil || len(grants) != 1 || grants[0].Resource != "tenant:1" {
+		t.Errorf("an agent's grants: %v %v", grants, err)
 	}
 }

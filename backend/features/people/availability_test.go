@@ -249,3 +249,30 @@ func TestAvailabilityFollowsTheClock(t *testing.T) {
 		t.Fatalf("after do not disturb ended: %+v", a)
 	}
 }
+
+// people.hours gives the zones, hours and away periods in a window of
+// those who have a profile or away periods, which Calendar's free time
+// reads first (forge 26l-2c).
+func TestHours(t *testing.T) {
+	f := setup(t)
+	f.okOn(ana, "people.profile.update", people.EntityProfile, fmt.Sprint(ana), map[string]any{"set": map[string]any{"zone": "Europe/Paris", "workingHours": allWeek}})
+	f.okOn(bo, "people.away.add", people.EntityAway, "inWindow", map[string]any{"start": "2027-03-01T00:00:00Z", "end": "2027-03-03T00:00:00Z"})
+	f.okOn(bo, "people.away.add", people.EntityAway, "later", map[string]any{"start": "2027-05-01T00:00:00Z", "end": "2027-05-03T00:00:00Z"})
+	raw, _ := json.Marshal(map[string]any{"users": []string{fmt.Sprint(ana), fmt.Sprint(bo), fmt.Sprint(nobody)}, "from": "2027-02-28T00:00:00Z", "to": "2027-03-10T00:00:00Z"})
+	v, _, fail := f.subs.Once(user(dee), "people.hours", raw)
+	if fail != nil {
+		t.Fatal(fail.Message)
+	}
+	out, _ := json.Marshal(v)
+	var got struct {
+		People []struct {
+			User, Zone   string
+			WorkingHours map[string]any
+			Away         []map[string]any
+		}
+	}
+	_ = json.Unmarshal(out, &got)
+	if len(got.People) != 2 || got.People[0].Zone != "Europe/Paris" || len(got.People[0].WorkingHours) != 7 || got.People[1].Zone != "" || len(got.People[1].Away) != 1 || got.People[1].Away[0]["start"] != "2027-03-01T00:00:00Z" {
+		t.Fatalf("people.hours: %s", out)
+	}
+}

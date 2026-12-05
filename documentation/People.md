@@ -25,8 +25,14 @@ Working hours may end at `24:00` (the midnight after), so `00:00` to `24:00` is 
 - Calendar is in `requires.optionalApps`; the document carries the three calendar types it reads as `appParts`, which an import no longer requires of a tenant when their app is optional (Apps.md › *Changed in forge 26l-2b*).
 - **Tool** `people.availability {users}` (`fn-people-availability`, read): the same answer, for "is Mei around?" or "when is Ken back?".
 
-Not built yet: the calendar reading profiles and agents seeing a person's state (26l-2c), the profile card and status menu, and presence (`online`) (26l-3).
+## Built in forge 26l-2c
+
+- **`people.hours {users, from?, to?}`** (graph `qry-people-hours`): for those of the users (up to 100) with a profile or away periods, `{people: [{user, zone, workingHours, away: [{start, end}]}]}`, the away periods overlapping the window (now for 60 days by default). Calendar's `calendar.findFreeTime` reads it quietly first (Calendar.md › *Changed in forge 26l-2c*).
+- **Hours fall back** in one order everywhere: the profile's zone and hours, else the person's Calendar availability (`calAvailability`, read quietly), else the `calendar` section's defaults. Nothing is copied from `calAvailability` into profiles (the plan's copy would go stale while a tool still writes `calAvailability`); a person moves to their profile by setting hours there.
+- **Agents read people**: the member roles are held by the tenant's agents too (RBAC.md › *Changed in forge 26l-2c*), so a channel agent's prompt says who of the members is around (Nexus.md › *Changed in forge 26l-2c*) and the Scheduler's free time skips someone away.
+
+Not built yet: the profile card, the status menu and presence (`online`) (26l-3).
 
 ## Tests
 
-`go test ./features/people`: `TestProfiles` (everyone, a guest too, reads profiles and away periods without a grant; each person changes only their own, around the commands too; status set, refused and cleared; the zone set once; away periods planned, changed and removed; both tools), `TestAvailability` (each rule in order with relative times in Tokyo and Chicago, a person without a profile, a meeting seen by the Owner with its title, not seen by someone without a share, seen as *In a meeting* through a free/busy share, and the tool), `TestAvailabilityFollowsTheClock` (do not disturb ends on its own in an open subscription) and `TestDocument`.
+`go test ./features/people`: `TestProfiles` (everyone, a guest too, reads profiles and away periods without a grant; each person changes only their own, around the commands too; status set, refused and cleared; the zone set once; away periods planned, changed and removed; both tools), `TestAvailability` (each rule in order with relative times in Tokyo and Chicago, a person without a profile, a meeting seen by the Owner with its title, not seen by someone without a share, seen as *In a meeting* through a free/busy share, and the tool), `TestAvailabilityFollowsTheClock` (do not disturb ends on its own in an open subscription), `TestHours` (profiles and away periods in a window) and `TestDocument`; Forge's `features/starter/calendar` `TestFreeTimeReadsProfiles` (a profile's zone wins over Calendar availability, an away day is busy).

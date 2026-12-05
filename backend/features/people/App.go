@@ -45,7 +45,7 @@ var appFiles embed.FS
 
 // Document is the People app as an export document, which SeedApp imports.
 // calendarTypes are the calendar's entity types availability reads.
-var calendarTypes = []string{calendarapp.EntityCalendar, calendarapp.EntityEvent, calendarapp.EntityOccurrence}
+var calendarTypes = []string{calendarapp.EntityCalendar, calendarapp.EntityEvent, calendarapp.EntityOccurrence, calendarapp.EntityAvailability}
 
 func Document() (apps.Document, error) {
 	d := apps.Document{Format: apps.DocumentFormat, App: AppID, Version: 1, ExportedAt: time.Now().UTC()}

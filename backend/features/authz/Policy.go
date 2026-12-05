@@ -290,7 +290,13 @@ func (pol *Policy) grantsFor(p features.Principal, roles map[uint64]Role) ([]Rol
 	case features.PrincipalApp:
 		return AppGrants(roles, p.TenantID, p.App), nil
 	case features.PrincipalAgent:
-		return pol.GrantsOfAgent(p.AgentID)
+		// An agent holds the member roles as a member does (forge 26l-2c:
+		// a channel agent reads who is around)
+		grants, err := pol.GrantsOfAgent(p.AgentID)
+		if err != nil {
+			return grants, err
+		}
+		return append(slices.Clip(grants), MemberGrants(roles, p.TenantID, p.Guest)...), nil
 	}
 	grants, err := pol.GrantsOf(p.UserID)
 	if err != nil || p.Kind != features.PrincipalUser {
@@ -301,7 +307,8 @@ func (pol *Policy) grantsFor(p features.Principal, roles map[uint64]Role) ([]Rol
 
 // MemberGrants are the app roles every member of the tenant holds without
 // a grant (forge 26l-2a: a manifest role's members), granted on the tenant
-// by the system; a guest holds only those that also take guests.
+// by the system; a guest holds only those that also take guests, and an
+// agent of the tenant holds them too (forge 26l-2c).
 func MemberGrants(roles map[uint64]Role, tenant uint64, guest bool) []RoleGrant {
 	var out []RoleGrant
 	for _, r := range roles {

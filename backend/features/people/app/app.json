@@ -34,7 +34,7 @@
       "graph": "cmd-people-profile-update",
       "action": "entity:peopleProfile.read",
       "title": "Update your profile",
-      "description": "Changes the caller's own profile (forge 26l-2a), its target their user id: any of zone (an IANA time zone), workingHours ({mon: [{start: \"09:00\", end: \"17:00\"}], \u2026} in their zone; a day left out is off), pronouns, title, phone and avatar (an uploaded file) in set; null clears one. Makes the profile on its first change. Nobody changes another's profile."
+      "description": "Changes the caller's own profile (forge 26l-2a), its target their user id: any of zone (an IANA time zone), workingHours ({mon: [{start: \"09:00\", end: \"17:00\"}], …} in their zone; a day left out is off), pronouns, title, phone and avatar (an uploaded file) in set; null clears one. Makes the profile on its first change. Nobody changes another's profile."
     },
     {
       "type": "status.clear",
@@ -48,7 +48,7 @@
       "graph": "cmd-people-status-set",
       "action": "entity:peopleProfile.read",
       "title": "Set your status",
-      "description": "Sets the caller's status (forge 26l-2a) on their own profile, its target their user id: kind available, dnd (do not disturb), busy or custom, an emoji and a text (\"\ud83c\udfa7 Heads down\"), and until (an instant, RFC 3339) after which it reads as cleared. Makes the profile when it has none."
+      "description": "Sets the caller's status (forge 26l-2a) on their own profile, its target their user id: kind available, dnd (do not disturb), busy or custom, an emoji and a text (\"🎧 Heads down\"), and until (an instant, RFC 3339) after which it reads as cleared. Makes the profile when it has none."
     },
     {
       "type": "zone.set",
@@ -123,6 +123,11 @@
       "name": "availability",
       "graph": "qry-people-availability",
       "description": "Whether people are around now, as the viewer may know: each one's state (away, dnd, off, busy, available), label, until, local time and zone. It runs again when the clock changes the answer."
+    },
+    {
+      "name": "hours",
+      "graph": "qry-people-hours",
+      "description": "People's zones, working hours and away periods in a window, for planning around them (Calendar's free time reads it first). params {users, from?, to?}"
     }
   ]
 }

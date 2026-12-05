@@ -1,7 +1,7 @@
 {
   "id": "fn-calendar-findFreeTime",
   "name": "Find free time",
-  "description": "Times when several people are free for a meeting: each person's busy time from the occurrences of the calendars they own that the caller may see (a free/busy share is enough, and gives no titles), inside their working hours (their own Availability, else the calendar section's defaults) and buffers, ranked and spread over days, each slot with its time in every person's zone. Args {people: user ids (the calling person is always included), durationMinutes, from, to, count?}. People with no calendar the caller can see are listed in unknown and treated as free.",
+  "description": "Times when several people are free for a meeting: each person's busy time from the occurrences of the calendars they own that the caller may see (a free/busy share is enough, and gives no titles), inside their working hours (their People profile's zone and hours, forge 26l-2c, else their own Availability, else the calendar section's defaults) and buffers, away periods on their profile counting as busy, ranked and spread over days, each slot with its time in every person's zone. Args {people: user ids (the calling person is always included), durationMinutes, from, to, count?}. People with no calendar the caller can see are listed in unknown and treated as free.",
   "kind": "function",
   "version": 1,
   "owner": "app:calendar",
@@ -151,6 +151,31 @@
       }
     },
     {
+      "id": "hoursQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "{users: ids, from: from, to: to}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "profiles",
+      "type": "live.runQuery",
+      "title": "Their zones, hours and away periods from People (none without it)",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "query": "people.hours",
+        "quiet": true
+      }
+    },
+    {
       "id": "defaults",
       "type": "data.setting",
       "position": {
@@ -172,7 +197,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let owners = fromPairs(map(cals ?? [], [string(#._id), string(#.owner ?? \"\")])); let busy = filter(occ ?? [], (#.status ?? \"confirmed\") != \"cancelled\" \u0026\u0026 (#.transparency ?? \"opaque\") != \"transparent\"); let hoursOf = fromPairs(map(avail ?? [], [string(#.user), ({zone: #.zone ?? \"UTC\", days: #.workingHours ?? {}})])); map(ids, let p = #; ({id: p, busy: map(filter(busy, owners[string(#.calendar)] == p), ({start: #.start, end: #.end})), hours: hoursOf[p] ?? defaults}))",
+        "expr": "let owners = fromPairs(map(cals ?? [], [string(#._id), string(#.owner ?? \"\")])); let busy = filter(occ ?? [], (#.status ?? \"confirmed\") != \"cancelled\" \u0026\u0026 (#.transparency ?? \"opaque\") != \"transparent\"); let availOf = fromPairs(map(avail ?? [], [string(#.user), #])); let profOf = fromPairs(map(profiles?.people ?? [], [string(#.user), #])); map(ids, let p = #; let pr = profOf[p]; let av = availOf[p]; let zone = string(pr?.zone ?? \"\") != \"\" ? pr.zone : av != nil ? (av.zone ?? \"UTC\") : nil; let days = pr?.workingHours != nil ? pr.workingHours : av != nil ? (av.workingHours ?? {}) : nil; ({id: p, busy: concat(map(filter(busy, owners[string(#.calendar)] == p), ({start: #.start, end: #.end})), pr?.away ?? []), hours: zone == nil \u0026\u0026 days == nil ? defaults : {zone: zone ?? defaults?.zone ?? \"UTC\", days: days ?? defaults?.days ?? {}}}))",
         "type": "json"
       }
     },
@@ -420,6 +445,56 @@
       "to": {
         "node": "plan",
         "pin": "avail"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hoursQuery",
+        "pin": "ids"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "hoursQuery",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "to"
+      },
+      "to": {
+        "node": "hoursQuery",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "hoursQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "profiles",
+        "pin": "params"
+      }
+    },
+    {
+      "from": {
+        "node": "profiles",
+        "pin": "data"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "profiles"
       }
     },
     {

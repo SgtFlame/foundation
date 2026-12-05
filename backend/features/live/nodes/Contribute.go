@@ -306,16 +306,20 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 	})
 	node(reg, 550, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: "live.runQuery"}, Title: "Run query", Category: "Data", Volatile: true,
-		Description: "Reads a query's result once, now (live.listQueries). For data a page displays, bind the query instead: bindings stay live.",
+		Description: "Reads a query's result once, now (live.listQueries). For data a page displays, bind the query instead: bindings stay live. Quiet (forge 26l-2c) gives no data and ok false, rather than failing, when the query does not exist or refuses the run's principal: for another app's query used only when it is installed.",
 		Example:     "Run query hello.graph with {id: main} to check a node exists before connecting",
 		Examples:    cognition.ConfigExample("live.runQuery", `{"query":"hello.graph"}`),
-		Config:      json.RawMessage(`{"type":"object","properties":{"query":{"type":"string","title":"Query"}},"required":["query"]}`),
+		Config:      json.RawMessage(`{"type":"object","properties":{"query":{"type":"string","title":"Query"},"quiet":{"type":"boolean","title":"Quiet","description":"Give no data and ok false when the query is missing or refused, instead of failing"}},"required":["query"]}`),
 		Pins: cognition.Pins{
-			In:  []cognition.Pin{{ID: "params", Name: "Params", Type: cognition.Any, Optional: true, Description: "The query's params, an object"}},
-			Out: []cognition.Pin{cognition.DataPin("data", "Data", "json", "The query's result")},
+			In: []cognition.Pin{{ID: "params", Name: "Params", Type: cognition.Any, Optional: true, Description: "The query's params, an object"}},
+			Out: []cognition.Pin{cognition.DataPin("data", "Data", "json", "The query's result"),
+				cognition.DataPin("ok", "OK", "bool", "Whether the query answered; false only when quiet and it did not")},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
-			var c struct{ Query string }
+			var c struct {
+				Query string
+				Quiet bool
+			}
 			if err := x.Config(&c); err != nil {
 				return nil, "", err
 			}
@@ -330,9 +334,12 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			raw, _ := json.Marshal(params)
 			data, _, fail := d.Subscriptions.Once(x.ServiceArgs, c.Query, raw)
 			if fail != nil {
+				if c.Quiet {
+					return cognition.Values{"data": nil, "ok": false}, "", nil
+				}
 				return nil, "", fmt.Errorf("%s", fail.Message)
 			}
-			return cognition.Values{"data": data}, "", nil
+			return cognition.Values{"data": data, "ok": true}, "", nil
 		},
 	})
 	node(reg, 555, cognition.NodeType{
