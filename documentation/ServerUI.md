@@ -593,3 +593,4 @@ A reversed list measures its rows, so the first scroll to `scrollIndex` may land
 
 - **`people.name`** (renderer `renderers/doc/PeopleViews.tsx` over `src/people/PeopleName.tsx`): `user`, `name`, `agent`, `agentEntity`, `variant`, `color`, `bold`, `dot`; a person's name with their status dot that opens their card. **`people.card`** draws the card in place (`src/people/PeopleCard.tsx`). [People.md](People.md) › *Built in forge 26l-3b* has what the card shows and its `people.cardAction` point.
 - **`presence.avatars`** and `PresenceAvatars` open a person's card on a click.
+- **`people.away`** (forge 26l-3c, `src/people/AwayBanner.tsx`): `people` `[{user, name}]`; a line for each who is away or on Do not disturb, nothing otherwise.

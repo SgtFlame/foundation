@@ -48,7 +48,15 @@ A person's card and names that open it:
 - *Active now*: every signed-in window is present in `people.online` (held by `usePeopleSync`), which the card reads with `useOnline()`.
 - `PresenceAvatars` opens a person's card on a click. `useMembers()` (the tenant's members, fetched once per tenant) moved to `usePeople.ts`. A component outside an editor reaches the workbench's editors through `workbench/currentRegistry.ts`.
 
-Not built yet: the card's `people.cardSection` slot (for 65), *View calendar*, and AI chat's own messages opening the person's card; notifications held while on Do not disturb or away, the away banner (26l-3c).
+Not built yet: the card's `people.cardSection` slot (for 65), *View calendar*, and AI chat's own messages opening the person's card.
+
+## Built in forge 26l-3c
+
+Quiet times:
+- The notification centre (`notifications/NotificationBell.tsx`) holds new notifications while the person is on Do not disturb or away (`quiet` in `notificationText.ts`): no toast and no browser notification; the bell shows a paused icon and its panel *Notifications paused until …* with *Resume* (clears a Do not disturb status; while away it stops holding until that time away changes). When the quiet time ends, what it held and is still unread is given once (`deliver`, `released`): the one notification, or one toast saying how many. Held notifications stay in the list and the count throughout. Holding is per browser window: a notification already seen by the panel's list is not given again after a reload.
+- `people.away` (primitive and `AwayBanner`): for each of some people who is away or on Do not disturb, a line with their availability and away message; Messaging puts it over a direct conversation's composer.
+
+Not built yet: the banner when composing a mention of someone away (only direct conversations show it), and *Notify anyway* for urgent messages (the plan's decision).
 
 ## Tests
 

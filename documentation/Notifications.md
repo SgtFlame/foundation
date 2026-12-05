@@ -52,3 +52,7 @@ Not built yet: a per-person setting for which kinds notify, the Requirements and
 - **Retention**: when a recipient is notified, their read notifications older than `keepDays` are deleted, up to 50 at a time and at most once an hour per process (`notifications.Purge`, as the service principal; deleting twice changes nothing, so every process may purge). There is no timer: someone notified again is purged then.
 - **`Ensure`** retries: a first use racing another (seen as *the draft changed since rev 1*) reads the draft again and publishes the rev it finds, one at a time per process.
 - `TestMutedSubjectsAndRetention` covers them. Forge sources call *Notify* with subjects: Requirements' mentions of people (`requirements-onPersonMention`) and Mail's drafts waiting for review (`mail-onDraftToReview`).
+
+## Changed in forge 26l-3c: quiet times
+
+The bell holds new notifications (no toast, no browser notification) while its person is on Do not disturb or away, says *Notifications paused until …* with *Resume*, and gives what it held once when the quiet time ends ([People.md](People.md) › *Built in forge 26l-3c*). Notifications are still made, listed and counted as before; only how the browser tells the person waits.
