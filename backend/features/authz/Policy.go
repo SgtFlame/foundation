@@ -163,6 +163,8 @@ func (pol *Policy) decide(ctx context.Context, p features.Principal, action, res
 		return Decision{Reason: "not signed in"}
 	case features.PrincipalService:
 		return Decision{Allowed: true, Reason: "background work"}
+	case features.PrincipalSubmitter:
+		return submitter(p, action, resource)
 	case features.PrincipalAgent:
 		if strings.HasPrefix(action, "session.") {
 			return Decision{Reason: "an agent cannot sign in"}

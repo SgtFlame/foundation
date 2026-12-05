@@ -24,6 +24,10 @@ const (
 	// unable to sign in. Its runs carry the user who started them as
 	// OnBehalfOf; its access is its own grants, never theirs.
 	PrincipalAgent PrincipalKind = "agent"
+	// PrincipalSubmitter is a visitor to a public form's link (forge 45b):
+	// it may only send form.submit for its own form (Form), never signs
+	// in, holds no grants and reads nothing.
+	PrincipalSubmitter PrincipalKind = "submitter"
 )
 
 // Principal is who a service operation runs for. It is filled from the
@@ -39,6 +43,8 @@ type Principal struct {
 	// principal.guest. Set by authz.MarkGuest.
 	Guest bool
 	App      string // the app of an app principal
+	// Form is a submitter principal's form id (forge 45b).
+	Form string
 	// AgentID is an agent principal's id: the id of the record defining it.
 	AgentID uint64
 	// OnBehalfOf is the user an agent's run acts for (who started it, or
@@ -126,6 +132,12 @@ func AgentPrincipal(tenant, agent, onBehalfOf uint64) Principal {
 	return Principal{Kind: PrincipalAgent, TenantID: tenant, AgentID: agent, OnBehalfOf: onBehalfOf}
 }
 
+// SubmitterPrincipal is a public form's visitor in tenant (forge 45b): it
+// may only submit form.
+func SubmitterPrincipal(tenant uint64, form string) Principal {
+	return Principal{Kind: PrincipalSubmitter, TenantID: tenant, Form: form}
+}
+
 // String names the principal for logs and the Jobs view: user:<id>,
 // app:<id>, agent:<id>, service or anonymous.
 func (p Principal) String() string {
@@ -136,6 +148,8 @@ func (p Principal) String() string {
 		return "app:" + p.App
 	case PrincipalAgent:
 		return "agent:" + strconv.FormatUint(p.AgentID, 10)
+	case PrincipalSubmitter:
+		return "submitter:" + p.Form
 	case PrincipalService:
 		if p.Service != "" {
 			return "service:" + p.Service
@@ -159,14 +173,16 @@ type PrincipalRef struct {
 	MemoryOf uint64 `json:"memoryOf,string,omitempty"`
 	// Service is a service principal's service (forge 21b).
 	Service string `json:"service,omitempty"`
+	// Form is a submitter principal's form (forge 45b).
+	Form string `json:"form,omitempty"`
 }
 
 // Ref is the principal as data.
 func (p Principal) Ref() PrincipalRef {
-	return PrincipalRef{Kind: p.Kind, UserID: p.UserID, App: p.App, AgentID: p.AgentID, OnBehalfOf: p.OnBehalfOf, Reach: p.Reach, MemoryOf: p.MemoryOf, Service: p.Service}
+	return PrincipalRef{Kind: p.Kind, UserID: p.UserID, App: p.App, AgentID: p.AgentID, OnBehalfOf: p.OnBehalfOf, Reach: p.Reach, MemoryOf: p.MemoryOf, Service: p.Service, Form: p.Form}
 }
 
 // In is the principal a reference names in tenant.
 func (r PrincipalRef) In(tenant uint64) Principal {
-	return Principal{Kind: r.Kind, UserID: r.UserID, TenantID: tenant, App: r.App, AgentID: r.AgentID, OnBehalfOf: r.OnBehalfOf, Reach: r.Reach, MemoryOf: r.MemoryOf, Service: r.Service}
+	return Principal{Kind: r.Kind, UserID: r.UserID, TenantID: tenant, App: r.App, AgentID: r.AgentID, OnBehalfOf: r.OnBehalfOf, Reach: r.Reach, MemoryOf: r.MemoryOf, Service: r.Service, Form: r.Form}
 }

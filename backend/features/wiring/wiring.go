@@ -48,6 +48,8 @@ import (
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	"github.com/SgtFlame/foundation/backend/features/services"
+	"github.com/gin-gonic/gin"
+	"github.com/nats-io/nats.go/jetstream"
 )
 
 // Feature is one feature's wiring.
@@ -75,6 +77,10 @@ type Feature struct {
 	// must be idempotent, since every process runs it at every start
 	// (forge 30c; serve calls SeedAll).
 	Seed func(ctx context.Context, s Started) error
+	// Routes adds the feature's public routes, outside /api/v1 and its
+	// session (optional; forge 45b: the public forms at /f/). serve calls
+	// RoutesAll on the root router once the services are made.
+	Routes func(router gin.IRouter, env *Env)
 }
 
 // Started is what a feature's Seed may use.
@@ -111,6 +117,9 @@ type Env struct {
 	// Mirrors writes the mirrored Volumes (forge 24e), set once the file
 	// events exist; nil without a knowledge base.
 	Mirrors *volumeservice.Mirrors
+	// JetStreamFor is a tenant's JetStream (the projections'), set once
+	// the projections are made (forge 45b: public forms' rate limits).
+	JetStreamFor func(ctx context.Context, tenant uint64) (jetstream.JetStream, error)
 }
 
 // Knowledge is the knowledge base's root and services, or empty ones.
@@ -287,4 +296,13 @@ func SeedAll(ctx context.Context, s Started) error {
 		}
 	}
 	return nil
+}
+
+// RoutesAll adds every feature's public routes to router, in name order.
+func RoutesAll(router gin.IRouter, env *Env) {
+	for _, f := range Features() {
+		if f.Routes != nil {
+			f.Routes(router, env)
+		}
+	}
 }

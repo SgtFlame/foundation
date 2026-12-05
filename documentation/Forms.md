@@ -21,3 +21,26 @@ The Forms library app (forge iteration 45, `forge/documentation/plans/045-Forms.
 - **Queries**: `forms.definition {form}` (`DefinitionView`: `form`, `fields` in page and rank order, `targets`, `problems`, including `publisher_lost_access`), run again on any change to forms, fields or targets through `data.RerunKeys` (a result that is an object of keys, each sent whole when it changes); `forms.submissions {form, limit?, cursor?}`, `records.find` over the form's submissions, newest first. `forms.View` is the same view for Go.
 - **Tools** (manifest tools, function graphs): `forms.list {search?}`, `forms.responses {form, since?, limit?}` (answers by field label), `forms.create` (an unpublished form, through `forms.form.create`). `form.publish` is a command tool.
 - **Tests**: `go test ./features/forms/...` (conditions, the check, preparing, submit and publish over embedded NATS, the view); Forge's `starter/crm` `TestFormIntoCRM` makes a form with `forms.create`, publishes it as a Sales manager, submits as a member who holds no CRM grant, reads it back with the tools, and checks that revoking the manager's role shows `publisher_lost_access` and refuses submissions.
+
+## Built in forge 45b-1: public form links
+
+`features/forms/public` serves a published form whose `audience` is `public` at **`/f/<token>`**, outside `/api/v1`: no session is read or set. A feature adds such routes through `wiring.Feature.Routes`, which `serve` calls with `wiring.RoutesAll` on the root router.
+
+- **Tokens** name their tenant: `f<tenant>_<32 hex digits>` (128 random bits, `forms.NewToken`, `forms.TenantOfToken`). The form is found by its `by_token` index as the forms service. An unknown token, an unpublished form or an `internal` form is a 404 page.
+- **The page** is `templates/form.html`, drawn by `html/template`. It works without JavaScript and is dark and light by `prefers-color-scheme`.
+  - Every input has a label. Required fields are marked and carry `aria-required`. Errors are listed in an error summary (`role="alert"`, focused, each linking to its field), and each field also shows its own message with `aria-invalid`.
+  - Field kinds map to inputs: numbers, dates, checkboxes, select, checkboxes for several choices, and textarea for long text. Layout fields (`heading`, `paragraph`) are drawn as text, and hidden fields are not drawn at all.
+  - `static/page.js` shows a field only while its condition holds. Its rules are `static/conditions.js`, the plain-script copy of the conditions. `frontend/common`'s `conditions.test.ts` tests it against the shared table, so change all three together.
+  - The page sends a strict CSP and `no-store`.
+- **Submitting** (`POST /f/<token>`, at most 256 KiB): answers are read by kind (a checkbox is true or false, a `number` a number, several choices a list) and sent as `form.submit` by the **submitter principal** `features.SubmitterPrincipal(tenant, form)` (kind `submitter`, `submitter:<form>`).
+  - `authz.Check` allows it `form.submit` on `authz.SubmitResource` and nothing else, with or without a policy. `form.submit` refuses it for any other form, and for any form that is not public.
+  - Hidden fields come from the link's query string. A refusal re-draws the page (422) with the answers kept. Success shows the form's `confirmation.message`, or redirects to its `confirmation.redirect` (an `https` URL or a path on this site).
+- **Spam**: each page carries a stamp, the render time and a nonce signed with the tenant's key (KV `forms_keys_<tenant>`, made once and shared by every process).
+  - A submission is thanked and dropped when the honeypot field `website` is filled, the stamp is forged, it comes sooner than 3 s or later than 6 h after the render, or the nonce was used before (KV `forms_nonces_<tenant>`, created once, with a TTL).
+  - Rate limits are token buckets by compare-and-set in KV `forms_rates_<tenant>`: 5 a minute per visitor per form, and 50 a second per form. Past them the visitor gets 429 with `Retry-After`.
+  - A visitor is their address hashed with the tenant, which is also what the submission's `source.ipHash` keeps.
+- **Tests**: `go test ./features/forms/public` (httptest over the real routes):
+  - a visitor's answers become a contact, the hidden field coming from the link;
+  - a replayed page, the honeypot, a fast or forged stamp, and the rate limit;
+  - not-found links;
+  - the submitter principal refused for another form, an internal form and `record.create`.

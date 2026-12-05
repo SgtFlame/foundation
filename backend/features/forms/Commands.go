@@ -2,9 +2,10 @@ package forms
 
 import (
 	"crypto/rand"
-	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
@@ -36,7 +37,7 @@ const (
 // signed-in principal holds it (a self action), and the form decides who may
 // submit (its audience: internal forms the tenant's signed-in members;
 // public forms 45b's submitter principal too).
-const SubmitAction = "form.submit"
+const SubmitAction = authz.SubmitAction
 
 // ContributeAccess declares the form resource type.
 func ContributeAccess(reg *extensions.Registry) {
@@ -84,7 +85,7 @@ func Contribute(reg *extensions.Registry, deps func() data.Deps) {
 		Examples: []json.RawMessage{json.RawMessage(`{"form":"7349201","answers":{"email":"dana@example.com","name":"Dana"}}`)},
 		Events:   []string{data.EventCreated, data.EventUpdated},
 		Area:     live.AreaRecords, TargetType: EntitySubmission, Projection: data.Projector, Action: SubmitAction,
-		Resource:  func(p features.Principal, t live.Target) string { return authz.Tenant(p) + "/form:submit" },
+		Resource:  func(p features.Principal, t live.Target) string { return authz.SubmitResource(p) },
 		NewTarget: func() string { return strconv.FormatUint(features.NewTSID(), 10) },
 		Decide:    func(d live.Decision) ([]live.NewEvent, []live.Problem) { return decideSubmit(d, deps()) },
 	})
@@ -186,7 +187,7 @@ func decidePublish(d live.Decision, deps data.Deps) ([]live.NewEvent, []live.Pro
 		set["publishedBy"] = strconv.FormatUint(d.Principal.UserID, 10)
 	}
 	if t, ok := form["token"]; !ok || records.IsNull(t) || string(t) == `""` {
-		set["token"] = newToken()
+		set["token"] = NewToken(d.Principal.TenantID)
 	}
 	return update(d, deps, set)
 }
@@ -210,14 +211,30 @@ func decideRotate(d live.Decision, deps data.Deps) ([]live.NewEvent, []live.Prob
 	if _, ps := formOf(d); ps != nil {
 		return nil, ps
 	}
-	return update(d, deps, map[string]any{"token": newToken()})
+	return update(d, deps, map[string]any{"token": NewToken(d.Principal.TenantID)})
 }
 
-// newToken is 128 random bits, URL-safe.
-func newToken() string {
+// NewToken is a form's link token in tenant (forge 45b): the tenant, then
+// 128 random bits in hex, "f<tenant>_<32 hex digits>", so a public link
+// finds its tenant before its form.
+func NewToken(tenant uint64) string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
-	return base64.RawURLEncoding.EncodeToString(b)
+	return "f" + strconv.FormatUint(tenant, 10) + "_" + hex.EncodeToString(b)
+}
+
+// TenantOfToken is the tenant a link token names, or false for a token
+// that is not one.
+func TenantOfToken(token string) (uint64, bool) {
+	t, r, ok := strings.Cut(token, "_")
+	if !ok || len(t) < 2 || t[0] != 'f' || len(r) != 32 {
+		return 0, false
+	}
+	if _, err := hex.DecodeString(r); err != nil {
+		return 0, false
+	}
+	id, err := strconv.ParseUint(t[1:], 10, 64)
+	return id, err == nil && id != 0
 }
 
 type submitArgs struct {
@@ -231,6 +248,10 @@ func decideSubmit(d live.Decision, deps data.Deps) ([]live.NewEvent, []live.Prob
 	var a submitArgs
 	if err := json.Unmarshal(d.Args, &a); err != nil || !live.ValidToken(a.Form) {
 		return nil, problem("args.form", "a form id is needed", "")
+	}
+	// A form's visitor (45b) submits only its own form, and only a public one
+	if d.Principal.Kind == features.PrincipalSubmitter && d.Principal.Form != a.Form {
+		return nil, []live.Problem{{Path: "args.form", Code: "forbidden", Message: "this link is for another form"}}
 	}
 	// The form, read as the service (the submitter may not read it)
 	service := d

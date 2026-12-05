@@ -110,5 +110,13 @@
       "type": "dateTime",
       "description": "When it was published last"
     }
+  ],
+  "indexes": [
+    {
+      "id": "by_token",
+      "fields": [
+        "token"
+      ]
+    }
   ]
 }
