@@ -162,3 +162,46 @@ export function behind(theirZone: string, viewerZone: string, at: number): strin
   const amount = h === 0 && half === '½' ? '½ hour' : h === 0 ? `${m} minutes` : `${h}${half} hour${h === 1 && !half ? '' : 's'}`
   return `${amount} ${diff < 0 ? 'behind' : 'ahead of'} you`
 }
+
+// zoneCity names a zone by its city: America/Chicago is Chicago,
+// America/Argentina/Buenos_Aires is Buenos Aires
+export function zoneCity(zone: string): string {
+  const last = zone.split('/').pop() ?? zone
+  return last.replace(/_/g, ' ')
+}
+
+// zoneShort is the zone's short name at an instant where the language has
+// one (CST, CET), else its offset (UTC+9)
+export function zoneShort(zone: string, at: number, locale?: string): string {
+  const short = new Intl.DateTimeFormat(locale ?? 'en-US', { timeZone: zone, timeZoneName: 'short' }).formatToParts(new Date(at)).find((p) => p.type === 'timeZoneName')?.value ?? ''
+  if (short && !/^(GMT|UTC)/.test(short)) return short
+  const m = offsetMinutes(new Date(at), zone)
+  if (m === 0) return 'UTC'
+  const h = Math.floor(Math.abs(m) / 60)
+  const rest = Math.abs(m) % 60
+  return `UTC${m < 0 ? '−' : '+'}${h}${rest ? `:${String(rest).padStart(2, '0')}` : ''}`
+}
+
+// localLine is a card's local time: "4:32 PM in Chicago (CST)"
+export function localLine(zone: string, at: number, locale?: string): string {
+  const time = new Date(at).toLocaleTimeString(locale ?? 'en-US', { timeStyle: 'short', timeZone: zone })
+  return `${time} in ${zoneCity(zone)} (${zoneShort(zone, at, locale)})`
+}
+
+// awayRange is an away period's dates as a card shows them: whole days in
+// the person's own zone ("Dec 20 – Jan 2", the end being the midnight after
+// the last day), else the times in the viewer's ("Dec 20, 9:00 AM – 5:00 PM")
+export function awayRange(a: { start: string; end: string; allDay?: boolean }, theirZone: string, viewerZone: string, locale?: string): string {
+  const s = Date.parse(a.start)
+  const e = Date.parse(a.end)
+  if (Number.isNaN(s) || Number.isNaN(e)) return ''
+  const loc = locale ?? 'en-US'
+  if (a.allDay) {
+    const first = new Date(s).toLocaleDateString(loc, { month: 'short', day: 'numeric', timeZone: theirZone })
+    const last = new Date(e - 1).toLocaleDateString(loc, { month: 'short', day: 'numeric', timeZone: theirZone })
+    return first === last ? first : `${first} – ${last}`
+  }
+  const day = (t: number) => new Date(t).toLocaleDateString(loc, { month: 'short', day: 'numeric', timeZone: viewerZone })
+  const time = (t: number) => new Date(t).toLocaleTimeString(loc, { timeStyle: 'short', timeZone: viewerZone })
+  return day(s) === day(e) ? `${day(s)}, ${time(s)} – ${time(e)}` : `${day(s)}, ${time(s)} – ${day(e)}, ${time(e)}`
+}

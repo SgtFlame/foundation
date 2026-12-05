@@ -1,0 +1,27 @@
+// Extension points of a person's card (forge 26l-3b)
+
+import type { ComponentType } from 'react'
+import type { EditorRegistry } from '../pages/workbench/EditorRegistry.ts'
+import { defineExtensionPoint, type Contribution } from '../workbench/extensions/index.ts'
+
+// What a card action and its when() see: whose card it is, who looks at it
+// and the installed apps' ids
+export interface CardContext extends Record<string, unknown> {
+  user: string
+  name: string
+  me: string
+  apps: string[]
+}
+
+// An action on a person's card, such as Messaging's Message or Calendar's
+// Find a time; shown on other people's cards only
+export interface CardActionContribution extends Contribution {
+  title: string
+  icon?: ComponentType<{ fontSize?: 'small' | 'inherit' }>
+  run(ctx: CardContext & { registry?: EditorRegistry }): void | Promise<void>
+}
+
+export const cardActions = defineExtensionPoint<CardActionContribution>(
+  'people.cardAction',
+  "Actions on a person's card (Message, Find a time), given whose card it is",
+)

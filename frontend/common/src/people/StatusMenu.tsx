@@ -2,7 +2,7 @@
 // Available, Do not disturb for a while, a status of their own and an
 // away message, each sent as one of the people app's commands for them.
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, ListItemIcon, ListItemText, ListSubheader,
   MenuItem, Stack, Switch, TextField, Typography, Autocomplete,
@@ -12,13 +12,12 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import EditIcon from '@mui/icons-material/Edit'
 import FlightTakeoffIcon from '@mui/icons-material/FlightTakeoff'
 import { custom, dnd, lastsLabels, away as awayArgs, awayProblem, type Lasts } from './status.ts'
-import { sendPeople, useAvailability, useMe, useMyProfile, type Profile } from './usePeople.ts'
+import { sendPeople, useAvailability, useMe, useMembers, useMyProfile, type Profile } from './usePeople.ts'
 import { StatusDot } from './StatusDot.tsx'
 import { useViewerZone } from '../time/zone.ts'
 import { dayKey } from '../time/format.ts'
-import { Tenants, type Member } from '../services/Tenants.ts'
+import type { Member } from '../services/Tenants.ts'
 import { newRecordId } from '../services/Records.ts'
-import { useSession } from '../session/session.ts'
 import { log } from '../logging/Logger.ts'
 
 const statusLog = log.In('people').Tags('status')
@@ -132,20 +131,6 @@ export function StatusDialog({ profile, zone, onClose }: { profile: Profile | nu
       </DialogActions>
     </Dialog>
   )
-}
-
-// useMembers is the tenant's members, for choosing who covers; empty when
-// the person may not list them
-export function useMembers(): Member[] {
-  const { account } = useSession()
-  const [members, setMembers] = useState<Member[]>([])
-  useEffect(() => {
-    if (!account) return
-    Tenants.members(account.tenantId)
-      .then((r) => setMembers(r.users ?? []))
-      .catch(() => setMembers([]))
-  }, [account])
-  return members
 }
 
 // AwayDialog plans a time away: the days (or times), the message others

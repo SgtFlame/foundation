@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addDays, away, awayProblem, behind, custom, dnd, localToInstant, nextWorkStart, until, weekday } from './status.ts'
+import { addDays, away, awayProblem, awayRange, behind, custom, dnd, localLine, localToInstant, nextWorkStart, until, weekday, zoneCity } from './status.ts'
 
 const tokyo = 'Asia/Tokyo'
 const chicago = 'America/Chicago'
@@ -66,4 +66,22 @@ test('how far another zone is from the viewer', () => {
   assert.equal(behind(berlin, berlin, at), 'same time as you')
   // across Chicago's spring change, Berlin's not yet: 6 hours for two weeks
   assert.equal(behind(chicago, berlin, Date.parse('2027-03-20T12:00:00Z')), '6 hours behind you')
+})
+
+test('a card names the local time and zone', () => {
+  const at = Date.parse('2026-12-01T22:32:00Z')
+  assert.equal(localLine(chicago, at), '4:32 PM in Chicago (CST)')
+  assert.equal(localLine(tokyo, at), '7:32 AM in Tokyo (UTC+9)')
+  assert.equal(zoneCity('America/Argentina/Buenos_Aires'), 'Buenos Aires')
+  // the short name follows daylight saving
+  assert.equal(localLine(chicago, Date.parse('2026-07-01T21:32:00Z')), '4:32 PM in Chicago (CDT)')
+})
+
+test('a card shows an away period: whole days in their zone, times in the viewer', () => {
+  const days = away({ from: '2026-12-20', to: '2027-01-02', allDay: true }, tokyo)
+  assert.equal(awayRange(days, tokyo, chicago), 'Dec 20 – Jan 2')
+  const one = away({ from: '2026-12-21', to: '2026-12-21', allDay: true }, tokyo)
+  assert.equal(awayRange(one, tokyo, chicago), 'Dec 21')
+  const hours = away({ from: '2026-12-21', to: '2026-12-21', allDay: false, fromTime: '09:00', toTime: '12:00' }, berlin)
+  assert.equal(awayRange(hours, berlin, chicago), 'Dec 21, 2:00 AM – 5:00 AM')
 })

@@ -40,7 +40,15 @@ In the browser (`frontend/common/src/people/`):
 - The account button shows the person's picture and dot, and its menu starts with their state, *Available* (clears a status), *Do not disturb* for 30 minutes, an hour or until tomorrow, *Set a status…* (emoji, text, clear after, *Do not disturb: hold notifications*) and *Set an away message…* (days or times in their zone, message, who covers from the tenant's members when they may list them).
 - The Account editor adds *Where and when you work* (zone with *Use this computer's*, working hours per day with any number of spans, `24:00` for midnight, pronouns, title, phone, picture uploaded with `Records.upload`) and *Time away* (their periods to come, removable unless from HR, *Plan time away*).
 
-Not built yet: the profile card, names that open it and presence (`online`) (26l-3b); notifications held while on Do not disturb or away, the away banner (26l-3c).
+## Built in forge 26l-3b
+
+A person's card and names that open it:
+- `people.name` (primitive and `PeopleName`): a name with a small status dot; a click, or Enter or Space, opens the card in a popover. Given `agent` (and `agentEntity`, `nexusAgent` when left out) it opens the agent's card; with neither `user` nor `agent` it is plain text (an outside author). The dots come from `people/availabilityStore.ts` (`useStatusOf`), which follows `people.availability` once for every name on screen, in chunks of 50.
+- `people.card` (primitive and `PeopleCard`): picture with the dot, name, pronouns, title; the availability line and the custom status; *4:32 PM in Chicago (CST) · 7 hours behind you* (`status.ts` `localLine`, `behind`); an away period's dates (`awayRange`: whole days in the person's zone, times in the viewer's), message and who covers; *Active now*; the `people.cardAction` contributions (`people/points.ts`, `{id, title, icon, when(ctx), run(ctx)}` given `{user, name, me, apps, registry}`), shown on other people's cards. An agent's card shows its record's name, description, maker and an *Agent* badge.
+- *Active now*: every signed-in window is present in `people.online` (held by `usePeopleSync`), which the card reads with `useOnline()`.
+- `PresenceAvatars` opens a person's card on a click. `useMembers()` (the tenant's members, fetched once per tenant) moved to `usePeople.ts`. A component outside an editor reaches the workbench's editors through `workbench/currentRegistry.ts`.
+
+Not built yet: the card's `people.cardSection` slot (for 65), *View calendar*, and AI chat's own messages opening the person's card; notifications held while on Do not disturb or away, the away banner (26l-3c).
 
 ## Tests
 
