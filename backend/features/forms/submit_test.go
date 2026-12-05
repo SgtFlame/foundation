@@ -40,6 +40,7 @@ func setup(t *testing.T) *fixture {
 	entities.Contribute(reg, func() entities.Deps { return entityDeps })
 	data.Contribute(reg, func() data.Deps { return deps })
 	forms.Contribute(reg, func() data.Deps { return deps })
+	forms.ContributeQueries(reg, func() data.Deps { return deps })
 	srv := natsd.StartTest(t)
 	p := project.New(srv.JS(), reg)
 	t.Cleanup(p.Close)
@@ -228,5 +229,30 @@ func TestPublishAndUnpublish(t *testing.T) {
 	f.ok(forms.RotateTokenID, form, map[string]any{})
 	if after := tok(); after == before || after == "" {
 		t.Fatalf("token %q → %q", before, after)
+	}
+}
+
+// forms.definition's view: the fields in order with the targets, and the
+// problems form.publish would refuse.
+func TestView(t *testing.T) {
+	f := setup(t)
+	form, ids := f.contactForm()
+	v, err := forms.View(args(), *f.deps, form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Fields) != 4 || v.Fields[0].ID != ids["email"] || len(v.Targets) != 1 || len(v.Problems) != 0 {
+		t.Fatalf("view %+v", v)
+	}
+	// A field naming a field its target lacks is a problem
+	f.ok("record.create", "", map[string]any{"entity": forms.EntityField, "values": map[string]any{
+		"form": form, "kind": "text", "label": "Phone", "target": map[string]any{"record": "primary", "field": "phone"}}})
+	f.settle()
+	v, _ = forms.View(args(), *f.deps, form)
+	if len(v.Problems) != 1 || v.Problems[0].Code != "unknown_field" {
+		t.Fatalf("problems %+v", v.Problems)
+	}
+	if _, err := forms.View(args(), *f.deps, "404"); err == nil {
+		t.Fatal("a missing form has a view")
 	}
 }

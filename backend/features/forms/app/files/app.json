@@ -34,5 +34,37 @@
         "entity:formsSubmission.read"
       ]
     }
+  ],
+  "commands": [
+    {
+      "type": "form.create",
+      "graph": "cmd-forms-form-create",
+      "action": "entity:formsForm.create",
+      "title": "Make a form",
+      "description": "Makes the target form with its fields in order and its extra targets in one commit: args {title, entity, match?, description?, audience?, pages?, fields: [{key, kind, label, \u2026}], targets?: [{id, entity, match?, link?}]}"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list",
+      "graph": "fn-forms-list",
+      "title": "List forms",
+      "effect": "read",
+      "description": "Lists the forms you may read, with whether each is published"
+    },
+    {
+      "name": "responses",
+      "graph": "fn-forms-responses",
+      "title": "Read a form's responses",
+      "effect": "read",
+      "description": "A form's submissions, newest first, with answers by field label: args {form, since?, limit?}"
+    },
+    {
+      "name": "create",
+      "graph": "fn-forms-create",
+      "title": "Make a form",
+      "effect": "write",
+      "description": "Makes an unpublished form with its fields and the records each submission makes (a CRM contact matched on email, a task linked to it); publish it with form.publish"
+    }
   ]
 }

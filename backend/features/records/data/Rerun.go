@@ -317,3 +317,18 @@ func queryReads(args features.ServiceArgs, d Deps, params json.RawMessage) []str
 	}
 	return out
 }
+
+// RerunKeys feeds a query whose result is an object worked out from
+// records of several types (forms' definition: a form, its fields and
+// targets): compute runs again, debounced, after any change to the types
+// entityIDs names, and the subscriber gets each changed key as an upsert
+// (a key that left as a remove), as rerun sends the keys beside a list.
+func RerunKeys(f live.Feed, d Deps, entityIDs []string, compute func() (map[string]json.RawMessage, error)) error {
+	return rerun(f, d, entityIDs, "", func() (computed, error) {
+		keys, err := compute()
+		if err != nil {
+			return computed{}, err
+		}
+		return computed{result: keys, keys: keys}, nil
+	})
+}

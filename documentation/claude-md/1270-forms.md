@@ -1,0 +1,1 @@
+**Forms** (`features/forms`, forge 45a, `documentation/Forms.md`): `form.submit` writes as the form's publisher, confined to the definition's targets, in one batch (`data.Batch`), so a submitter needs no record grants; conditions are evaluated by the same rules in Go and `frontend/common/src/forms/conditions.ts`, both tested by `features/forms/testdata/conditions.json`.

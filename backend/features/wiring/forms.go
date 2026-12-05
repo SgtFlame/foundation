@@ -7,7 +7,8 @@ import (
 )
 
 // Forms (forge 45a): the form resource type and form.publish,
-// form.unpublish, form.rotateToken and form.submit; the forms library app's
+// form.unpublish, form.rotateToken and form.submit, the
+// forms.definition and forms.submissions queries; the forms library app's
 // definitions are features/forms/app, seeded by Forge's starter.
 func init() {
 	Register(Feature{
@@ -15,6 +16,7 @@ func init() {
 		Contribute: func(reg *extensions.Registry, env *Env) error {
 			forms.ContributeAccess(reg)
 			forms.Contribute(reg, func() recordsdata.Deps { return env.RecordDeps() })
+			forms.ContributeQueries(reg, func() recordsdata.Deps { return env.RecordDeps() })
 			return nil
 		},
 	})

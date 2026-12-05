@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"strconv"
 	"time"
 
@@ -178,13 +177,8 @@ func decidePublish(d live.Decision, deps data.Deps) ([]live.NewEvent, []live.Pro
 	}
 	// The publisher must be able to write what submissions will write
 	if p := d.Principal; p.Kind == features.PrincipalUser {
-		for _, e := range append([]string{def.Entity}, targetEntities(def)...) {
-			res := records.Resource(p, e)
-			for _, action := range []string{"record.create", "record.update"} {
-				if err := authz.Check(d.Context(), p, action, res).Err(action, res); err != nil {
-					return nil, problem("entity", fmt.Sprintf("you cannot %s records of %s, which this form writes as you", action, e), "ask for a role that may, or change the form's targets")
-				}
-			}
+		if msg := mayWrite(d.ServiceArgs, p, def); msg != "" {
+			return nil, problem("entity", "you "+msg+", which this form writes as you", "ask for a role that may, or change the form's targets")
 		}
 	}
 	set := map[string]any{"published": def, "publishedAt": time.Now().UTC().Format(time.RFC3339)}

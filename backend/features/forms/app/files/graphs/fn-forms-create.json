@@ -1,0 +1,343 @@
+{
+ "id": "fn-forms-create",
+ "name": "Make a form",
+ "description": "Makes a form with its fields and extra targets through forms.form.create, as the caller, and gives its id; it is not published.",
+ "kind": "function",
+ "version": 1,
+ "owner": "app:forms",
+ "nodes": [
+  {
+   "id": "call",
+   "type": "event.call",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "config": {
+    "outputs": [
+     {
+      "id": "title",
+      "type": "string",
+      "optional": false,
+      "description": "The form's title, such as Book a demo"
+     },
+     {
+      "id": "description",
+      "type": "string",
+      "optional": true,
+      "description": "Shown under the title (Markdown)"
+     },
+     {
+      "id": "entity",
+      "type": "string",
+      "optional": false,
+      "description": "The entity type each submission makes or updates, such as crmContact"
+     },
+     {
+      "id": "match",
+      "type": "string",
+      "optional": true,
+      "description": "A field of it to update a record on when it matches (email), instead of making one"
+     },
+     {
+      "id": "audience",
+      "type": "string",
+      "optional": true,
+      "description": "internal (signed-in members, the default) or public (anyone with the link)"
+     },
+     {
+      "id": "pages",
+      "type": "json",
+      "optional": true,
+      "description": "[{id, title}] for a form of several pages"
+     },
+     {
+      "id": "fields",
+      "type": "json",
+      "optional": true,
+      "description": "Its fields in order"
+     },
+     {
+      "id": "targets",
+      "type": "json",
+      "optional": true,
+      "description": "Other records each submission makes, linked to the primary one"
+     }
+    ]
+   }
+  },
+  {
+   "id": "newId",
+   "type": "data.newId",
+   "position": {
+    "x": 340,
+    "y": 0
+   }
+  },
+  {
+   "id": "formId",
+   "type": "data.expression",
+   "position": {
+    "x": 680,
+    "y": 0
+   },
+   "config": {
+    "expr": "string(fresh)",
+    "type": "string"
+   }
+  },
+  {
+   "id": "args",
+   "type": "data.expression",
+   "position": {
+    "x": 1020,
+    "y": 0
+   },
+   "config": {
+    "expr": "{title: title, description: description ?? \"\", entity: entity, match: match ?? \"\", audience: audience ?? \"internal\", pages: pages ?? [], fields: fields ?? [], targets: targets ?? []}",
+    "type": "json"
+   }
+  },
+  {
+   "id": "send",
+   "type": "live.sendCommand",
+   "position": {
+    "x": 1360,
+    "y": 0
+   },
+   "config": {
+    "command": "forms.form.create"
+   }
+  },
+  {
+   "id": "ok",
+   "type": "flow.return",
+   "position": {
+    "x": 1700,
+    "y": 0
+   },
+   "config": {
+    "outputs": [
+     {
+      "id": "id",
+      "type": "string"
+     },
+     {
+      "id": "produced",
+      "type": "json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "produced",
+   "type": "data.expression",
+   "position": {
+    "x": 2040,
+    "y": 0
+   },
+   "config": {
+    "expr": "{entity: \"formsForm\", id: id}",
+    "type": "json"
+   }
+  },
+  {
+   "id": "refused",
+   "type": "flow.return",
+   "position": {
+    "x": 2380,
+    "y": 0
+   },
+   "config": {
+    "outputs": [
+     {
+      "id": "error",
+      "type": "string"
+     }
+    ]
+   }
+  }
+ ],
+ "edges": [
+  {
+   "from": {
+    "node": "newId",
+    "pin": "id"
+   },
+   "to": {
+    "node": "formId",
+    "pin": "fresh"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "title"
+   },
+   "to": {
+    "node": "args",
+    "pin": "title"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "description"
+   },
+   "to": {
+    "node": "args",
+    "pin": "description"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "entity"
+   },
+   "to": {
+    "node": "args",
+    "pin": "entity"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "match"
+   },
+   "to": {
+    "node": "args",
+    "pin": "match"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "audience"
+   },
+   "to": {
+    "node": "args",
+    "pin": "audience"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "pages"
+   },
+   "to": {
+    "node": "args",
+    "pin": "pages"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "fields"
+   },
+   "to": {
+    "node": "args",
+    "pin": "fields"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "targets"
+   },
+   "to": {
+    "node": "args",
+    "pin": "targets"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "then"
+   },
+   "to": {
+    "node": "send",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "formId",
+    "pin": "value"
+   },
+   "to": {
+    "node": "send",
+    "pin": "target"
+   }
+  },
+  {
+   "from": {
+    "node": "args",
+    "pin": "value"
+   },
+   "to": {
+    "node": "send",
+    "pin": "args"
+   }
+  },
+  {
+   "from": {
+    "node": "send",
+    "pin": "ok"
+   },
+   "to": {
+    "node": "ok",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "formId",
+    "pin": "value"
+   },
+   "to": {
+    "node": "ok",
+    "pin": "id"
+   }
+  },
+  {
+   "from": {
+    "node": "formId",
+    "pin": "value"
+   },
+   "to": {
+    "node": "produced",
+    "pin": "id"
+   }
+  },
+  {
+   "from": {
+    "node": "produced",
+    "pin": "value"
+   },
+   "to": {
+    "node": "ok",
+    "pin": "produced"
+   }
+  },
+  {
+   "from": {
+    "node": "send",
+    "pin": "rejected"
+   },
+   "to": {
+    "node": "refused",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "send",
+    "pin": "message"
+   },
+   "to": {
+    "node": "refused",
+    "pin": "error"
+   }
+  }
+ ]
+}

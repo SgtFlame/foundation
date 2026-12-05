@@ -1,0 +1,608 @@
+{
+ "id": "cmd-forms-form-create",
+ "name": "forms.form.create",
+ "description": "Makes a form at the target id with its fields (in order, each a formsField record whose id is <form>-<key>) and extra targets, in one commit; conditions name fields by key. Publishing is form.publish.",
+ "kind": "command",
+ "version": 1,
+ "owner": "app:forms",
+ "spec": {
+  "command": "form.create",
+  "title": "Make a form",
+  "description": "Makes a form (the target is its new id) with its fields in order and the extra records each submission makes. Field keys (letters, digits, _) name fields in conditions; a field's id becomes <form>-<key>. Publish it with form.publish.",
+  "args": {
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string",
+     "description": "The form's title, such as Book a demo"
+    },
+    "description": {
+     "type": "string",
+     "description": "Shown under the title (Markdown)"
+    },
+    "entity": {
+     "type": "string",
+     "description": "The entity type each submission makes or updates, such as crmContact"
+    },
+    "match": {
+     "type": "string",
+     "description": "A field of it to update a record on when it matches (email), instead of making one"
+    },
+    "audience": {
+     "type": "string",
+     "enum": [
+      "internal",
+      "public"
+     ],
+     "description": "internal (signed-in members, the default) or public (anyone with the link)"
+    },
+    "pages": {
+     "type": "array",
+     "description": "[{id, title}] for a form of several pages"
+    },
+    "fields": {
+     "type": "array",
+     "maxItems": 100,
+     "description": "Its fields in order",
+     "items": {
+      "type": "object",
+      "properties": {
+       "key": {
+        "type": "string",
+        "description": "The field's key within the form (letters, digits and _), which conditions name"
+       },
+       "kind": {
+        "type": "string",
+        "description": "A record field type (text, email, number, enum, date, bool, file\u2026) or a layout kind: heading, paragraph, pageBreak, hidden"
+       },
+       "label": {
+        "type": "string"
+       },
+       "help": {
+        "type": "string"
+       },
+       "page": {
+        "type": "string",
+        "description": "The page's id, when the form has pages"
+       },
+       "required": {
+        "type": "boolean"
+       },
+       "options": {
+        "type": "array",
+        "description": "An enum field's choices"
+       },
+       "condition": {
+        "type": "object",
+        "description": "Shown only when it holds: {all|any: [{field: <key>, op: eq|ne|in|gt|lt|empty|notEmpty, value}]}"
+       },
+       "target": {
+        "type": "object",
+        "description": "Where the answer goes: {record: primary|<target id>, field: <field id of that entity type>}"
+       },
+       "default": {
+        "description": "A hidden field's value when the link gives none"
+       },
+       "fromQuery": {
+        "type": "string",
+        "description": "A hidden field's query-string parameter, such as utm_campaign"
+       },
+       "validation": {
+        "type": "object",
+        "description": "{min, max, pattern}"
+       }
+      },
+      "required": [
+       "key",
+       "kind"
+      ]
+     }
+    },
+    "targets": {
+     "type": "array",
+     "maxItems": 10,
+     "description": "Other records each submission makes, linked to the primary one",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "description": "The target's id, which fields name as target.record"
+       },
+       "entity": {
+        "type": "string",
+        "description": "Its entity type, such as task"
+       },
+       "match": {
+        "type": "string",
+        "description": "A field to update a record on when it matches, instead of making one"
+       },
+       "link": {
+        "type": "string",
+        "description": "A relation field of it set to the primary record"
+       }
+      },
+      "required": [
+       "id",
+       "entity"
+      ]
+     }
+    }
+   },
+   "required": [
+    "title",
+    "entity"
+   ]
+  },
+  "area": "rec",
+  "targetType": "formsForm",
+  "projection": "records.record",
+  "action": "record.create",
+  "events": [
+   "created",
+   "updated"
+  ]
+ },
+ "nodes": [
+  {
+   "id": "event",
+   "type": "live.onCommand",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "config": {
+    "outputs": []
+   }
+  },
+  {
+   "id": "plan",
+   "type": "data.expression",
+   "position": {
+    "x": 340,
+    "y": 0
+   },
+   "config": {
+    "expr": "let fields = args.fields ?? [];\nlet targets = args.targets ?? [];\nlet title = trim(args.title ?? \"\");\nlet entity = trim(args.entity ?? \"\");\nlet digits = \"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\";\nlet badKey = any(fields, !((#.key ?? \"\") matches \"^[A-Za-z0-9_]{1,40}$\"));\nlet rekey = map(fields, target + \"-\" + #.key);\n{problem: form != nil ? \"there is already a form \" + target\n  : title == \"\" ? \"give the form a title\"\n  : entity == \"\" ? \"name the entity type each submission makes\"\n  : len(fields) > 100 ? \"a form has at most 100 fields\"\n  : badKey ? \"each field needs a key of letters, digits and _ (at most 40)\"\n  : len(uniq(rekey)) != len(rekey) ? \"two fields have the same key\" : \"\",\n formValues: {title: title, description: args.description ?? \"\", entity: entity, match: args.match ?? \"\", audience: args.audience ?? \"internal\", pages: args.pages ?? []},\n fieldCreates: map(fields, ({id: target + \"-\" + #.key, values: {\n   form: target, page: #.page ?? \"\", kind: #.kind, label: #.label ?? \"\", help: #.help ?? \"\", required: #.required ?? false,\n   rank: digits[1 + int(#index / 61):2 + int(#index / 61)] + digits[1 + #index % 61:2 + #index % 61],\n   options: #.options, validation: #.validation, default: #.default, fromQuery: #.fromQuery ?? \"\",\n   target: #.target == nil ? nil : {record: #.target.record ?? \"primary\", field: #.target.field},\n   condition: #.condition == nil ? nil : {\n     all: map(#.condition.all ?? [], ({field: target + \"-\" + #.field, op: #.op, value: #.value})),\n     any: map(#.condition.any ?? [], ({field: target + \"-\" + #.field, op: #.op, value: #.value}))}}})),\n targetCreates: map(targets, ({values: {form: target, targetId: #.id, entity: #.entity, match: #.match ?? \"\", link: #.link ?? \"\"}}))}",
+    "type": "json"
+   },
+   "title": "What to make, or why not"
+  },
+  {
+   "id": "refused",
+   "type": "data.expression",
+   "position": {
+    "x": 680,
+    "y": 0
+   },
+   "config": {
+    "expr": "plan.problem != \"\"",
+    "type": "bool"
+   }
+  },
+  {
+   "id": "if",
+   "type": "flow.branch",
+   "position": {
+    "x": 1020,
+    "y": 0
+   }
+  },
+  {
+   "id": "why",
+   "type": "data.expression",
+   "position": {
+    "x": 1360,
+    "y": 0
+   },
+   "config": {
+    "expr": "plan.problem",
+    "type": "string"
+   }
+  },
+  {
+   "id": "no",
+   "type": "live.reject",
+   "position": {
+    "x": 1700,
+    "y": 0
+   }
+  },
+  {
+   "id": "fv",
+   "type": "data.expression",
+   "position": {
+    "x": 2040,
+    "y": 0
+   },
+   "config": {
+    "expr": "plan.formValues",
+    "type": "json"
+   }
+  },
+  {
+   "id": "make",
+   "type": "records.create",
+   "position": {
+    "x": 2380,
+    "y": 0
+   },
+   "config": {
+    "entity": "formsForm"
+   },
+   "title": "Make the form"
+  },
+  {
+   "id": "flist",
+   "type": "data.expression",
+   "position": {
+    "x": 2720,
+    "y": 0
+   },
+   "config": {
+    "expr": "plan.fieldCreates",
+    "type": "json"
+   }
+  },
+  {
+   "id": "each",
+   "type": "flow.forEach",
+   "position": {
+    "x": 3060,
+    "y": 0
+   }
+  },
+  {
+   "id": "fid",
+   "type": "data.expression",
+   "position": {
+    "x": 3400,
+    "y": 0
+   },
+   "config": {
+    "expr": "item.id",
+    "type": "string"
+   }
+  },
+  {
+   "id": "fval",
+   "type": "data.expression",
+   "position": {
+    "x": 3740,
+    "y": 0
+   },
+   "config": {
+    "expr": "item.values",
+    "type": "json"
+   }
+  },
+  {
+   "id": "field",
+   "type": "records.create",
+   "position": {
+    "x": 4080,
+    "y": 0
+   },
+   "config": {
+    "entity": "formsField"
+   },
+   "title": "Make a field"
+  },
+  {
+   "id": "tlist",
+   "type": "data.expression",
+   "position": {
+    "x": 4420,
+    "y": 0
+   },
+   "config": {
+    "expr": "plan.targetCreates",
+    "type": "json"
+   }
+  },
+  {
+   "id": "teach",
+   "type": "flow.forEach",
+   "position": {
+    "x": 4760,
+    "y": 0
+   }
+  },
+  {
+   "id": "tval",
+   "type": "data.expression",
+   "position": {
+    "x": 5100,
+    "y": 0
+   },
+   "config": {
+    "expr": "item.values",
+    "type": "json"
+   }
+  },
+  {
+   "id": "tgt",
+   "type": "records.create",
+   "position": {
+    "x": 5440,
+    "y": 0
+   },
+   "config": {
+    "entity": "formsTarget"
+   },
+   "title": "Make a target"
+  }
+ ],
+ "edges": [
+  {
+   "from": {
+    "node": "event",
+    "pin": "args"
+   },
+   "to": {
+    "node": "plan",
+    "pin": "args"
+   }
+  },
+  {
+   "from": {
+    "node": "event",
+    "pin": "state"
+   },
+   "to": {
+    "node": "plan",
+    "pin": "form"
+   }
+  },
+  {
+   "from": {
+    "node": "event",
+    "pin": "target"
+   },
+   "to": {
+    "node": "plan",
+    "pin": "target"
+   }
+  },
+  {
+   "from": {
+    "node": "plan",
+    "pin": "value"
+   },
+   "to": {
+    "node": "refused",
+    "pin": "plan"
+   }
+  },
+  {
+   "from": {
+    "node": "event",
+    "pin": "then"
+   },
+   "to": {
+    "node": "if",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "refused",
+    "pin": "value"
+   },
+   "to": {
+    "node": "if",
+    "pin": "condition"
+   }
+  },
+  {
+   "from": {
+    "node": "plan",
+    "pin": "value"
+   },
+   "to": {
+    "node": "why",
+    "pin": "plan"
+   }
+  },
+  {
+   "from": {
+    "node": "if",
+    "pin": "true"
+   },
+   "to": {
+    "node": "no",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "why",
+    "pin": "value"
+   },
+   "to": {
+    "node": "no",
+    "pin": "message"
+   }
+  },
+  {
+   "from": {
+    "node": "if",
+    "pin": "false"
+   },
+   "to": {
+    "node": "make",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "event",
+    "pin": "target"
+   },
+   "to": {
+    "node": "make",
+    "pin": "id"
+   }
+  },
+  {
+   "from": {
+    "node": "plan",
+    "pin": "value"
+   },
+   "to": {
+    "node": "fv",
+    "pin": "plan"
+   }
+  },
+  {
+   "from": {
+    "node": "fv",
+    "pin": "value"
+   },
+   "to": {
+    "node": "make",
+    "pin": "values"
+   }
+  },
+  {
+   "from": {
+    "node": "make",
+    "pin": "then"
+   },
+   "to": {
+    "node": "each",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "plan",
+    "pin": "value"
+   },
+   "to": {
+    "node": "flist",
+    "pin": "plan"
+   }
+  },
+  {
+   "from": {
+    "node": "flist",
+    "pin": "value"
+   },
+   "to": {
+    "node": "each",
+    "pin": "list"
+   }
+  },
+  {
+   "from": {
+    "node": "each",
+    "pin": "body"
+   },
+   "to": {
+    "node": "field",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "each",
+    "pin": "item"
+   },
+   "to": {
+    "node": "fid",
+    "pin": "item"
+   }
+  },
+  {
+   "from": {
+    "node": "fid",
+    "pin": "value"
+   },
+   "to": {
+    "node": "field",
+    "pin": "id"
+   }
+  },
+  {
+   "from": {
+    "node": "each",
+    "pin": "item"
+   },
+   "to": {
+    "node": "fval",
+    "pin": "item"
+   }
+  },
+  {
+   "from": {
+    "node": "fval",
+    "pin": "value"
+   },
+   "to": {
+    "node": "field",
+    "pin": "values"
+   }
+  },
+  {
+   "from": {
+    "node": "each",
+    "pin": "completed"
+   },
+   "to": {
+    "node": "teach",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "plan",
+    "pin": "value"
+   },
+   "to": {
+    "node": "tlist",
+    "pin": "plan"
+   }
+  },
+  {
+   "from": {
+    "node": "tlist",
+    "pin": "value"
+   },
+   "to": {
+    "node": "teach",
+    "pin": "list"
+   }
+  },
+  {
+   "from": {
+    "node": "teach",
+    "pin": "body"
+   },
+   "to": {
+    "node": "tgt",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "teach",
+    "pin": "item"
+   },
+   "to": {
+    "node": "tval",
+    "pin": "item"
+   }
+  },
+  {
+   "from": {
+    "node": "tval",
+    "pin": "value"
+   },
+   "to": {
+    "node": "tgt",
+    "pin": "values"
+   }
+  }
+ ]
+}

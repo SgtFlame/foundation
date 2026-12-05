@@ -1,0 +1,1 @@
+| [Forms.md](Forms.md) › *Built in forge 45a* | The `forms` library app (forge 45a): forms, fields, extra targets and submissions; structured conditions shared with the browser; `forms.Check` and `forms.Prepare`; `form.publish`, `form.submit` (as the publisher, one batch via `data.Batch`), `form.create`; `forms.definition`, `forms.submissions`; the `forms.*` tools |
