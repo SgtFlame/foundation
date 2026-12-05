@@ -1,0 +1,114 @@
+{
+  "id": "formsForm",
+  "name": "Form",
+  "owner": "app:forms",
+  "description": "A form (forge 45a): its fields (formsField) and extra targets (formsTarget) are records of their own; form.publish checks it and freezes the definition the form serves, and form.submit maps answers onto its targets as the publisher.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "The form's title, shown above it",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "markdown",
+      "description": "Shown under the title"
+    },
+    {
+      "id": "entity",
+      "name": "Record type",
+      "type": "text",
+      "description": "The entity type a submission makes or updates (the primary target)",
+      "required": true
+    },
+    {
+      "id": "match",
+      "name": "Match on",
+      "type": "text",
+      "description": "A field of the record type: a submission whose answer for it a record already holds updates that record (such as email)"
+    },
+    {
+      "id": "pages",
+      "name": "Pages",
+      "type": "json",
+      "description": "The form's steps in order: [{id, title}]"
+    },
+    {
+      "id": "theme",
+      "name": "Theme",
+      "type": "json",
+      "description": "Theme tokens for the form's look"
+    },
+    {
+      "id": "confirmation",
+      "name": "Confirmation",
+      "type": "json",
+      "description": "After submitting: {message} or {redirect}"
+    },
+    {
+      "id": "audience",
+      "name": "Audience",
+      "type": "enum",
+      "description": "Who may fill it in: anyone with the link (public) or signed-in members (internal)",
+      "options": [
+        {
+          "id": "internal",
+          "name": "Signed-in members"
+        },
+        {
+          "id": "public",
+          "name": "Anyone with the link"
+        }
+      ],
+      "default": "internal"
+    },
+    {
+      "id": "spam",
+      "name": "Spam protection",
+      "type": "json",
+      "description": "{honeypot, captcha, ratePerMinute} for the public page"
+    },
+    {
+      "id": "notify",
+      "name": "Notify",
+      "type": "relation",
+      "description": "People told about each submission",
+      "relation": {
+        "entity": "user",
+        "many": true
+      }
+    },
+    {
+      "id": "token",
+      "name": "Link token",
+      "type": "text",
+      "description": "The public link's token, made by form.publish and replaced by form.rotateToken"
+    },
+    {
+      "id": "published",
+      "name": "Published definition",
+      "type": "json",
+      "description": "The definition as form.publish froze it, which the form serves"
+    },
+    {
+      "id": "publishedBy",
+      "name": "Published by",
+      "type": "relation",
+      "description": "Who published it last: submissions write as this person, limited to the mapping",
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "publishedAt",
+      "name": "Published at",
+      "type": "dateTime",
+      "description": "When it was published last"
+    }
+  ]
+}

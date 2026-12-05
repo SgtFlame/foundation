@@ -1,0 +1,70 @@
+{
+  "id": "forms",
+  "name": "Forms",
+  "icon": "assignment",
+  "description": "The Forms library app (forge 45a): forms with their fields, pages, conditions and targets, and their submissions. form.publish checks a form and freezes what it serves; form.submit maps answers onto the form's records (a CRM contact and a task, say) as the form's publisher. Forge's Forms app (45d) requires it for its pages; public links are 45b's.",
+  "entities": [
+    "formsForm",
+    "formsField",
+    "formsTarget",
+    "formsSubmission"
+  ],
+  "roles": [
+    {
+      "id": "editor",
+      "title": "Form editor",
+      "installer": true,
+      "description": "Makes, changes and publishes forms and reads their submissions",
+      "actions": [
+        "entity:formsForm.*",
+        "entity:formsField.*",
+        "entity:formsTarget.*",
+        "entity:formsSubmission.read",
+        "entity:formsSubmission.delete"
+      ]
+    },
+    {
+      "id": "reader",
+      "title": "Responses reader",
+      "description": "Reads forms and their submissions",
+      "actions": [
+        "entity:formsForm.read",
+        "entity:formsField.read",
+        "entity:formsTarget.read",
+        "entity:formsSubmission.read"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "type": "form.create",
+      "graph": "cmd-forms-form-create",
+      "action": "entity:formsForm.create",
+      "title": "Make a form",
+      "description": "Makes the target form with its fields in order and its extra targets in one commit: args {title, entity, match?, description?, audience?, pages?, fields: [{key, kind, label, \u2026}], targets?: [{id, entity, match?, link?}]}"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list",
+      "graph": "fn-forms-list",
+      "title": "List forms",
+      "effect": "read",
+      "description": "Lists the forms you may read, with whether each is published"
+    },
+    {
+      "name": "responses",
+      "graph": "fn-forms-responses",
+      "title": "Read a form's responses",
+      "effect": "read",
+      "description": "A form's submissions, newest first, with answers by field label: args {form, since?, limit?}"
+    },
+    {
+      "name": "create",
+      "graph": "fn-forms-create",
+      "title": "Make a form",
+      "effect": "write",
+      "description": "Makes an unpublished form with its fields and the records each submission makes (a CRM contact matched on email, a task linked to it); publish it with form.publish"
+    }
+  ]
+}

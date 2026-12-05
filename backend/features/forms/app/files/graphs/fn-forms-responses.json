@@ -1,0 +1,251 @@
+{
+ "id": "fn-forms-responses",
+ "name": "Read a form's responses",
+ "description": "A form's submissions the caller may read, newest first: each with its answers by field label, the records it made and when.",
+ "kind": "function",
+ "version": 1,
+ "owner": "app:forms",
+ "nodes": [
+  {
+   "id": "call",
+   "type": "event.call",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "config": {
+    "outputs": [
+     {
+      "id": "form",
+      "type": "string",
+      "description": "The form's id"
+     },
+     {
+      "id": "since",
+      "type": "string",
+      "optional": true,
+      "description": "Only those after this time (RFC 3339)"
+     },
+     {
+      "id": "limit",
+      "type": "number",
+      "optional": true,
+      "description": "At most this many, 50 when left out (at most 200)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "q",
+   "type": "data.expression",
+   "position": {
+    "x": 340,
+    "y": 0
+   },
+   "config": {
+    "expr": "{where: {form: form}, filter: (since ?? \"\") == \"\" ? nil : {field: \"at\", op: \"gt\", value: since}, sort: [{field: \"at\", desc: true}], limit: min(limit ?? 50, 200)}",
+    "type": "json"
+   }
+  },
+  {
+   "id": "subs",
+   "type": "records.query",
+   "position": {
+    "x": 680,
+    "y": 0
+   },
+   "config": {
+    "entity": "formsSubmission"
+   }
+  },
+  {
+   "id": "fq",
+   "type": "data.expression",
+   "position": {
+    "x": 1020,
+    "y": 0
+   },
+   "config": {
+    "expr": "{where: {form: form}, limit: 200}",
+    "type": "json"
+   }
+  },
+  {
+   "id": "fields",
+   "type": "records.query",
+   "position": {
+    "x": 1360,
+    "y": 0
+   },
+   "config": {
+    "entity": "formsField"
+   }
+  },
+  {
+   "id": "out",
+   "type": "data.expression",
+   "position": {
+    "x": 1700,
+    "y": 0
+   },
+   "config": {
+    "expr": "let labels = fromPairs(map(fields ?? [], [#._id, (#.label ?? \"\") != \"\" ? #.label : #._id]));\nmap(subs ?? [], ({id: #._id, at: #.at, submitter: #.submitter, records: #.records ?? [], answers: fromPairs(map(toPairs(#.answers ?? {}), [labels[#[0]] ?? #[0], #[1]]))}))",
+    "type": "json"
+   }
+  },
+  {
+   "id": "count",
+   "type": "data.expression",
+   "position": {
+    "x": 2040,
+    "y": 0
+   },
+   "config": {
+    "expr": "len(found)",
+    "type": "number"
+   }
+  },
+  {
+   "id": "ret",
+   "type": "flow.return",
+   "position": {
+    "x": 2380,
+    "y": 0
+   },
+   "config": {
+    "outputs": [
+     {
+      "id": "responses",
+      "type": "json"
+     },
+     {
+      "id": "count",
+      "type": "number"
+     }
+    ]
+   }
+  }
+ ],
+ "edges": [
+  {
+   "from": {
+    "node": "call",
+    "pin": "form"
+   },
+   "to": {
+    "node": "q",
+    "pin": "form"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "since"
+   },
+   "to": {
+    "node": "q",
+    "pin": "since"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "limit"
+   },
+   "to": {
+    "node": "q",
+    "pin": "limit"
+   }
+  },
+  {
+   "from": {
+    "node": "q",
+    "pin": "value"
+   },
+   "to": {
+    "node": "subs",
+    "pin": "query"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "form"
+   },
+   "to": {
+    "node": "fq",
+    "pin": "form"
+   }
+  },
+  {
+   "from": {
+    "node": "fq",
+    "pin": "value"
+   },
+   "to": {
+    "node": "fields",
+    "pin": "query"
+   }
+  },
+  {
+   "from": {
+    "node": "subs",
+    "pin": "records"
+   },
+   "to": {
+    "node": "out",
+    "pin": "subs"
+   }
+  },
+  {
+   "from": {
+    "node": "fields",
+    "pin": "records"
+   },
+   "to": {
+    "node": "out",
+    "pin": "fields"
+   }
+  },
+  {
+   "from": {
+    "node": "out",
+    "pin": "value"
+   },
+   "to": {
+    "node": "count",
+    "pin": "found"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "then"
+   },
+   "to": {
+    "node": "ret",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "out",
+    "pin": "value"
+   },
+   "to": {
+    "node": "ret",
+    "pin": "responses"
+   }
+  },
+  {
+   "from": {
+    "node": "count",
+    "pin": "value"
+   },
+   "to": {
+    "node": "ret",
+    "pin": "count"
+   }
+  }
+ ]
+}

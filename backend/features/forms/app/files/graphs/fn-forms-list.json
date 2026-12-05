@@ -1,0 +1,137 @@
+{
+ "id": "fn-forms-list",
+ "name": "List forms",
+ "description": "The forms the caller may read, by title: each with its id, title, entity, audience, whether it is published and when.",
+ "kind": "function",
+ "version": 1,
+ "owner": "app:forms",
+ "nodes": [
+  {
+   "id": "call",
+   "type": "event.call",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "config": {
+    "outputs": [
+     {
+      "id": "search",
+      "type": "string",
+      "optional": true,
+      "description": "Part of the title"
+     }
+    ]
+   }
+  },
+  {
+   "id": "q",
+   "type": "data.expression",
+   "position": {
+    "x": 340,
+    "y": 0
+   },
+   "config": {
+    "expr": "(search ?? \"\") == \"\" ? {} : {filter: {field: \"title\", op: \"contains\", value: search}}",
+    "type": "json"
+   }
+  },
+  {
+   "id": "forms",
+   "type": "records.query",
+   "position": {
+    "x": 680,
+    "y": 0
+   },
+   "config": {
+    "entity": "formsForm",
+    "sort": [
+     {
+      "field": "title"
+     }
+    ],
+    "limit": 200
+   }
+  },
+  {
+   "id": "out",
+   "type": "data.expression",
+   "position": {
+    "x": 1020,
+    "y": 0
+   },
+   "config": {
+    "expr": "map(forms ?? [], ({id: #._id, title: #.title, entity: #.entity, audience: #.audience ?? \"internal\", published: #.published != nil, publishedAt: #.publishedAt}))",
+    "type": "json"
+   }
+  },
+  {
+   "id": "ret",
+   "type": "flow.return",
+   "position": {
+    "x": 1360,
+    "y": 0
+   },
+   "config": {
+    "outputs": [
+     {
+      "id": "forms",
+      "type": "json"
+     }
+    ]
+   }
+  }
+ ],
+ "edges": [
+  {
+   "from": {
+    "node": "call",
+    "pin": "search"
+   },
+   "to": {
+    "node": "q",
+    "pin": "search"
+   }
+  },
+  {
+   "from": {
+    "node": "q",
+    "pin": "value"
+   },
+   "to": {
+    "node": "forms",
+    "pin": "query"
+   }
+  },
+  {
+   "from": {
+    "node": "forms",
+    "pin": "records"
+   },
+   "to": {
+    "node": "out",
+    "pin": "forms"
+   }
+  },
+  {
+   "from": {
+    "node": "call",
+    "pin": "then"
+   },
+   "to": {
+    "node": "ret",
+    "pin": "then"
+   }
+  },
+  {
+   "from": {
+    "node": "out",
+    "pin": "value"
+   },
+   "to": {
+    "node": "ret",
+    "pin": "forms"
+   }
+  }
+ ]
+}

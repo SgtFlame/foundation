@@ -1,0 +1,45 @@
+{
+  "id": "formsTarget",
+  "name": "Form target",
+  "owner": "app:forms",
+  "description": "An extra record a form's submission makes or updates beside the primary one (forge 45a), such as a task for a contact, linked to the primary record through a relation field.",
+  "titleField": "targetId",
+  "fields": [
+    {
+      "id": "form",
+      "name": "Form",
+      "type": "relation",
+      "description": "The form it belongs to",
+      "required": true,
+      "relation": {
+        "entity": "formsForm"
+      }
+    },
+    {
+      "id": "targetId",
+      "name": "Id",
+      "type": "text",
+      "description": "Its id, which form fields name in their target's record",
+      "required": true
+    },
+    {
+      "id": "entity",
+      "name": "Record type",
+      "type": "text",
+      "description": "The entity type of the record it makes or updates",
+      "required": true
+    },
+    {
+      "id": "match",
+      "name": "Match on",
+      "type": "text",
+      "description": "A field: an answer a record already holds updates that record"
+    },
+    {
+      "id": "link",
+      "name": "Link",
+      "type": "text",
+      "description": "A relation field of its type pointing to the primary record, filled by the submission"
+    }
+  ]
+}
