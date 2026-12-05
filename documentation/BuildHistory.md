@@ -1398,6 +1398,10 @@ Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3b*): `nexus.fo
 
 Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3c-1*): board moderators (`nexusBoard.moderators`); `nexus.topic.move`, `nexus.topic.merge`, `nexus.topic.split`, `nexus.message.remove` and `nexus.topic.note` keep a `nexusModAction` that `onModAction` applies through `nexus.mod.apply` as the app in one batch, renumbering replies, moving counts, watches and read marks, and keeping the topic's `modNotes`. Later parts: a command that changes other people's messages keeps a record of what it decided and lets the app apply it in one command (as `nexusTopicMark` and `nexusModAction` do); 26k-3c-2's reports resolve through `nexus.message.remove`.
 
+### Forge 26k-3c-2: forum reports
+
+Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3c-2*): `nexus.message.report` keeps a `nexusReport` read by its reporter and the moderators it copies (`mods`), told by `onReport`; `nexus.report.resolve` removes the post through a `nexusModAction` or dismisses the report, with every open report of the post. Later parts: a record only some people should see can copy their ids into a list field its row rule reads (`mods`), as reports do.
+
 ### Forge 23d-2 to 23d-4: the release, the VM and the host seed
 
 Built 2026-12-04 ([Infrastructure.md](Infrastructure.md) › *Built in forge 23d-2 to 23d-4*), not yet run on Azure:
