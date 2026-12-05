@@ -1387,6 +1387,10 @@ Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-2*): a posts ch
 
 Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3a*): a forum channel's `nexusBoard`s (`nexus.board.create`/`update`, for the channel's admins and the space's owners and moderators) and `tags`; its top-level messages are topics with `board`, `tags`, `sticky`, `locked`, `solved` and `answer`, its replies numbered by `onMessageShape` and quoting one post of their topic (`quote`); `nexus.topic.setFlags` writes a `nexusTopicMark` that the `onTopicMark` trigger applies as the app. Later parts: 26k-3b reads `number` for *Jump to first unread*; 26k-3c's move, merge and split renumber replies and keep the board counts (`topics`, `posts`) as `onMessageShape` does.
 
+### Forge 26k-3b: reading and watching a forum
+
+Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3b*): `nexus.forum.markRead` keeps a person's `nexusTopicRead` per topic (last reply number read, only forward) and board (when seen); `nexus.forum.watch` keeps `nexusWatch` on a forum, board or topic, and `onForumWatch` tells watchers of new topics and replies with `onPostReply`'s keys; `nexusMessage.helpful` counts 👍. Later parts: 26k-3c's move and merge must carry a topic's read marks and watches (ids `<topic>-<user>`) and renumber replies, since read marks hold reply numbers.
+
 ### Forge 23d-2 to 23d-4: the release, the VM and the host seed
 
 Built 2026-12-04 ([Infrastructure.md](Infrastructure.md) › *Built in forge 23d-2 to 23d-4*), not yet run on Azure:
