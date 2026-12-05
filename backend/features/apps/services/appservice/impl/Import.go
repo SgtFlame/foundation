@@ -194,15 +194,24 @@ func (s *service) plan(a appservice.ImportArgs, d Deps, doc apps.Document) (apps
 		}
 		plan.Parts = append(plan.Parts, pp)
 	}
+	// A part of an app it uses only when installed (requires.optionalApps,
+	// forge 26l-2b) may be missing: the app installs without it
+	optional := func(owner string) bool {
+		app, ok := strings.CutPrefix(owner, "app:")
+		return ok && doc.Manifest.Requires.Optional(app)
+	}
 	for _, g := range []struct {
 		typ string
 		ids []string
 	}{
-		{apps.PartPrefab, idsOf(doc.AppParts.Prefabs, func(p apps.PrefabPart) string { return p.ID })},
-		{apps.PartGraph, idsOf(doc.AppParts.Graphs, func(p apps.GraphPart) string { return p.ID })},
-		{apps.PartEntity, idsOf(doc.AppParts.Entities, func(p apps.EntityPart) string { return p.ID })},
+		{apps.PartPrefab, idsOf(doc.AppParts.Prefabs, func(p apps.PrefabPart) string { return keepIf(p.ID, !optional(p.Prefab.Owner)) })},
+		{apps.PartGraph, idsOf(doc.AppParts.Graphs, func(p apps.GraphPart) string { return keepIf(p.ID, !optional(p.Graph.Owner)) })},
+		{apps.PartEntity, idsOf(doc.AppParts.Entities, func(p apps.EntityPart) string { return keepIf(p.ID, !optional(p.Entity.Owner)) })},
 	} {
 		for _, id := range g.ids {
+			if id == "" {
+				continue
+			}
 			if _, ok := published(a.ServiceArgs, d, g.typ, id); !ok {
 				problems = append(problems, live.Problem{Code: "app_requires", Path: "appParts." + g.typ + "[" + id + "]",
 					Message: fmt.Sprintf("the app uses the %s %s of an app it requires, which this tenant does not have", g.typ, id),
@@ -211,6 +220,14 @@ func (s *service) plan(a appservice.ImportArgs, d Deps, doc apps.Document) (apps
 		}
 	}
 	return plan, problems
+}
+
+// keepIf is id when keep holds, else empty.
+func keepIf(id string, keep bool) string {
+	if keep {
+		return id
+	}
+	return ""
 }
 
 func idsOf[T any](parts []T, id func(T) string) []string {

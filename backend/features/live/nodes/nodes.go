@@ -108,7 +108,15 @@ type updater interface {
 type QueryHost struct {
 	Reads []Read        `json:"reads"`
 	Pos   live.Position `json:"-"`
+	// RerunAt is when the answer changes with the clock alone (Rerun at,
+	// forge 26l-2b): the query runs again then, though nothing it read
+	// changed. Zero when it does not.
+	RerunAt time.Time `json:"rerunAt,omitempty"`
 }
+
+// rerunMin keeps a query whose rerun time has already passed from
+// running again in a tight loop.
+var rerunMin = time.Second
 
 // TestSender is a test run's sender: it records commands, never sends them.
 type TestSender struct {
@@ -464,7 +472,21 @@ func RunQuery(f live.Feed, d Deps, q QueryRun) error {
 				}
 			}
 		}
+		// Run again when the answer changes with the clock (Rerun at)
+		var clock <-chan time.Time
+		var timer *time.Timer
+		if !host.RerunAt.IsZero() {
+			timer = time.NewTimer(max(time.Until(host.RerunAt), rerunMin))
+			clock = timer.C
+		}
+		stop := func() {
+			if timer != nil {
+				timer.Stop()
+			}
+		}
 		select {
+		case <-clock:
+			cancel()
 		case <-changed:
 			if debounce {
 				select {
@@ -472,8 +494,10 @@ func RunQuery(f live.Feed, d Deps, q QueryRun) error {
 				case <-f.Context().Done():
 				}
 			}
+			stop()
 			cancel()
 		case <-f.Context().Done():
+			stop()
 			cancel()
 			return nil
 		}

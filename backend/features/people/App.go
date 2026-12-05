@@ -10,6 +10,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	calendarapp "github.com/SgtFlame/foundation/backend/features/calendar/app"
 	"io/fs"
 	"slices"
 	"sort"
@@ -43,6 +44,9 @@ const (
 var appFiles embed.FS
 
 // Document is the People app as an export document, which SeedApp imports.
+// calendarTypes are the calendar's entity types availability reads.
+var calendarTypes = []string{calendarapp.EntityCalendar, calendarapp.EntityEvent, calendarapp.EntityOccurrence}
+
 func Document() (apps.Document, error) {
 	d := apps.Document{Format: apps.DocumentFormat, App: AppID, Version: 1, ExportedAt: time.Now().UTC()}
 	raw, err := appFiles.ReadFile("app/app.json")
@@ -76,6 +80,17 @@ func Document() (apps.Document, error) {
 		return nil
 	}); err != nil {
 		return d, err
+	}
+	// The calendar's types availability reads when Calendar is installed
+	// (requires.optionalApps), as an export carries a required app's parts
+	cal, err := calendarapp.Document()
+	if err != nil {
+		return d, err
+	}
+	for _, e := range cal.Parts.Entities {
+		if slices.Contains(calendarTypes, e.ID) {
+			d.AppParts.Entities = append(d.AppParts.Entities, e)
+		}
 	}
 	for n := range nodes {
 		d.Primitives.Nodes = append(d.Primitives.Nodes, n)

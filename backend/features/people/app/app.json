@@ -1,111 +1,128 @@
 {
- "id": "people",
- "name": "People",
- "icon": "people",
- "description": "Who the tenant's people are and whether they are around (forge 26l): each member's profile (time zone, working hours, pronouns, title, phone, avatar and status, such as Do not disturb until 5 PM) and the times they are away, read by every member and changed only by their person; a library app the Nexus, the Calendar and others read.",
- "entities": [
-  "peopleProfile",
-  "peopleAway"
- ],
- "commands": [
-  {
-   "type": "away.add",
-   "graph": "cmd-people-away-add",
-   "action": "entity:peopleAway.read",
-   "title": "Plan time away",
-   "description": "Plans a time the caller is away (forge 26l-2a), its target the new period's id: start and end (instants, RFC 3339; for whole days, the first day's midnight and the midnight after the last in their zone, with allDay), the message shown to whoever looks at them or writes to them, and cover (the user id of whoever to contact instead). Any number may be planned."
+  "id": "people",
+  "name": "People",
+  "icon": "people",
+  "description": "Who the tenant's people are and whether they are around (forge 26l): each member's profile (time zone, working hours, pronouns, title, phone, avatar and status, such as Do not disturb until 5 PM) and the times they are away, read by every member and changed only by their person; a library app the Nexus, the Calendar and others read.",
+  "entities": [
+    "peopleProfile",
+    "peopleAway"
+  ],
+  "commands": [
+    {
+      "type": "away.add",
+      "graph": "cmd-people-away-add",
+      "action": "entity:peopleAway.read",
+      "title": "Plan time away",
+      "description": "Plans a time the caller is away (forge 26l-2a), its target the new period's id: start and end (instants, RFC 3339; for whole days, the first day's midnight and the midnight after the last in their zone, with allDay), the message shown to whoever looks at them or writes to them, and cover (the user id of whoever to contact instead). Any number may be planned."
+    },
+    {
+      "type": "away.remove",
+      "graph": "cmd-people-away-remove",
+      "action": "entity:peopleAway.read",
+      "title": "Cancel time away",
+      "description": "Removes one of the caller's planned away periods (forge 26l-2a), the target. Time off HR approved is removed only there."
+    },
+    {
+      "type": "away.update",
+      "graph": "cmd-people-away-update",
+      "action": "entity:peopleAway.read",
+      "title": "Change time away",
+      "description": "Changes one of the caller's planned away periods (forge 26l-2a), the target: any of start, end, allDay, message and cover. Time off HR approved is changed only there."
+    },
+    {
+      "type": "profile.update",
+      "graph": "cmd-people-profile-update",
+      "action": "entity:peopleProfile.read",
+      "title": "Update your profile",
+      "description": "Changes the caller's own profile (forge 26l-2a), its target their user id: any of zone (an IANA time zone), workingHours ({mon: [{start: \"09:00\", end: \"17:00\"}], \u2026} in their zone; a day left out is off), pronouns, title, phone and avatar (an uploaded file) in set; null clears one. Makes the profile on its first change. Nobody changes another's profile."
+    },
+    {
+      "type": "status.clear",
+      "graph": "cmd-people-status-clear",
+      "action": "entity:peopleProfile.read",
+      "title": "Clear your status",
+      "description": "Clears the caller's status (forge 26l-2a) on their own profile, its target their user id. Clearing none does nothing."
+    },
+    {
+      "type": "status.set",
+      "graph": "cmd-people-status-set",
+      "action": "entity:peopleProfile.read",
+      "title": "Set your status",
+      "description": "Sets the caller's status (forge 26l-2a) on their own profile, its target their user id: kind available, dnd (do not disturb), busy or custom, an emoji and a text (\"\ud83c\udfa7 Heads down\"), and until (an instant, RFC 3339) after which it reads as cleared. Makes the profile when it has none."
+    },
+    {
+      "type": "zone.set",
+      "graph": "cmd-people-zone-set",
+      "action": "entity:peopleProfile.read",
+      "title": "Set your time zone",
+      "description": "Sets the caller's time zone (forge 26l-2a), its target their user id: the browser's zone on their first sign-in, refused (zone_set) when the profile has one already unless replace is true, so a second computer does not move it unasked."
+    }
+  ],
+  "roles": [
+    {
+      "id": "manager",
+      "title": "People manager",
+      "installer": true,
+      "description": "Sees every profile and away period; given to the tenant's service principal at install",
+      "actions": [
+        "entity:peopleProfile.*",
+        "entity:peopleAway.*"
+      ]
+    },
+    {
+      "id": "member",
+      "title": "Member",
+      "members": true,
+      "guests": true,
+      "description": "Held by every member of the tenant, guests included, without a grant: reads everyone's profile and away periods, and changes their own (the types' access rules keep each to its person)",
+      "actions": [
+        "entity:peopleProfile.read",
+        "entity:peopleProfile.create",
+        "entity:peopleProfile.update",
+        "entity:peopleAway.read",
+        "entity:peopleAway.create",
+        "entity:peopleAway.update",
+        "entity:peopleAway.delete"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "setStatus",
+      "graph": "fn-people-setStatus",
+      "title": "Set my status",
+      "effect": "write",
+      "description": "Sets the caller's status (people.status.set): kind available, dnd (do not disturb), busy or custom, an emoji, a text and until (RFC 3339 with their offset) when it ends; kind clear clears it. For \"set me to do not disturb until 5\"."
+    },
+    {
+      "name": "addAway",
+      "graph": "fn-people-addAway",
+      "title": "Plan time away",
+      "effect": "write",
+      "description": "Plans a time the caller is away (people.away.add): start and end (RFC 3339 with their offset; whole days with allDay, from the first day's midnight to the midnight after the last), the message others are told and cover (the user id of whoever to contact instead). For \"I'm out Dec 22 to Jan 2, ask Mei\"."
+    },
+    {
+      "name": "availability",
+      "graph": "fn-people-availability",
+      "title": "Who is around",
+      "effect": "read",
+      "description": "Whether people are around now (people.availability): for each user id, away (with when they are back and who covers), do not disturb, outside working hours (with when they are back, in their own time), in a meeting (until when), or available, with their local time and zone. For \"is Mei around?\" or \"when is Ken back?\"."
+    }
+  ],
+  "requires": {
+    "primitives": [
+      "mui",
+      "record"
+    ],
+    "optionalApps": [
+      "calendar"
+    ]
   },
-  {
-   "type": "away.remove",
-   "graph": "cmd-people-away-remove",
-   "action": "entity:peopleAway.read",
-   "title": "Cancel time away",
-   "description": "Removes one of the caller's planned away periods (forge 26l-2a), the target. Time off HR approved is removed only there."
-  },
-  {
-   "type": "away.update",
-   "graph": "cmd-people-away-update",
-   "action": "entity:peopleAway.read",
-   "title": "Change time away",
-   "description": "Changes one of the caller's planned away periods (forge 26l-2a), the target: any of start, end, allDay, message and cover. Time off HR approved is changed only there."
-  },
-  {
-   "type": "profile.update",
-   "graph": "cmd-people-profile-update",
-   "action": "entity:peopleProfile.read",
-   "title": "Update your profile",
-   "description": "Changes the caller's own profile (forge 26l-2a), its target their user id: any of zone (an IANA time zone), workingHours ({mon: [{start: \"09:00\", end: \"17:00\"}], …} in their zone; a day left out is off), pronouns, title, phone and avatar (an uploaded file) in set; null clears one. Makes the profile on its first change. Nobody changes another's profile."
-  },
-  {
-   "type": "status.clear",
-   "graph": "cmd-people-status-clear",
-   "action": "entity:peopleProfile.read",
-   "title": "Clear your status",
-   "description": "Clears the caller's status (forge 26l-2a) on their own profile, its target their user id. Clearing none does nothing."
-  },
-  {
-   "type": "status.set",
-   "graph": "cmd-people-status-set",
-   "action": "entity:peopleProfile.read",
-   "title": "Set your status",
-   "description": "Sets the caller's status (forge 26l-2a) on their own profile, its target their user id: kind available, dnd (do not disturb), busy or custom, an emoji and a text (\"🎧 Heads down\"), and until (an instant, RFC 3339) after which it reads as cleared. Makes the profile when it has none."
-  },
-  {
-   "type": "zone.set",
-   "graph": "cmd-people-zone-set",
-   "action": "entity:peopleProfile.read",
-   "title": "Set your time zone",
-   "description": "Sets the caller's time zone (forge 26l-2a), its target their user id: the browser's zone on their first sign-in, refused (zone_set) when the profile has one already unless replace is true, so a second computer does not move it unasked."
-  }
- ],
- "roles": [
-  {
-   "id": "manager",
-   "title": "People manager",
-   "installer": true,
-   "description": "Sees every profile and away period; given to the tenant's service principal at install",
-   "actions": [
-    "entity:peopleProfile.*",
-    "entity:peopleAway.*"
-   ]
-  },
-  {
-   "id": "member",
-   "title": "Member",
-   "members": true,
-   "guests": true,
-   "description": "Held by every member of the tenant, guests included, without a grant: reads everyone's profile and away periods, and changes their own (the types' access rules keep each to its person)",
-   "actions": [
-    "entity:peopleProfile.read",
-    "entity:peopleProfile.create",
-    "entity:peopleProfile.update",
-    "entity:peopleAway.read",
-    "entity:peopleAway.create",
-    "entity:peopleAway.update",
-    "entity:peopleAway.delete"
-   ]
-  }
- ],
- "tools": [
-  {
-   "name": "setStatus",
-   "graph": "fn-people-setStatus",
-   "title": "Set my status",
-   "effect": "write",
-   "description": "Sets the caller's status (people.status.set): kind available, dnd (do not disturb), busy or custom, an emoji, a text and until (RFC 3339 with their offset) when it ends; kind clear clears it. For \"set me to do not disturb until 5\"."
-  },
-  {
-   "name": "addAway",
-   "graph": "fn-people-addAway",
-   "title": "Plan time away",
-   "effect": "write",
-   "description": "Plans a time the caller is away (people.away.add): start and end (RFC 3339 with their offset; whole days with allDay, from the first day's midnight to the midnight after the last), the message others are told and cover (the user id of whoever to contact instead). For \"I'm out Dec 22 to Jan 2, ask Mei\"."
-  }
- ],
- "requires": {
-  "primitives": [
-   "mui",
-   "record"
+  "queries": [
+    {
+      "name": "availability",
+      "graph": "qry-people-availability",
+      "description": "Whether people are around now, as the viewer may know: each one's state (away, dnd, off, busy, available), label, until, local time and zone. It runs again when the clock changes the answer."
+    }
   ]
- }
 }

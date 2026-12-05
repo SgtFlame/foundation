@@ -15,9 +15,12 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/apps"
 	"github.com/SgtFlame/foundation/backend/features/apps/installs"
 	"github.com/SgtFlame/foundation/backend/features/apps/manifests"
+	"github.com/SgtFlame/foundation/backend/features/apps/services/appservice"
 	appimpl "github.com/SgtFlame/foundation/backend/features/apps/services/appservice/impl"
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	authznodes "github.com/SgtFlame/foundation/backend/features/authz/nodes"
+	calendarnodes "github.com/SgtFlame/foundation/backend/features/calendar/nodes"
+	calendarsettings "github.com/SgtFlame/foundation/backend/features/calendar/settings"
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/cognition/drafts"
 	"github.com/SgtFlame/foundation/backend/features/cognition/engine"
@@ -54,19 +57,31 @@ const (
 )
 
 type fixture struct {
-	t       *testing.T
-	reg     *extensions.Registry
-	p       *project.Projections
-	bus     *bus.Bus
-	eng     *engine.Engine
-	subs    *subscribe.Subscriptions
-	data    *data.Deps
-	pol     *authz.Policy
-	runner  *jobs.Runner
-	n       atomic.Int64
+	t      *testing.T
+	reg    *extensions.Registry
+	p      *project.Projections
+	bus    *bus.Bus
+	eng    *engine.Engine
+	subs   *subscribe.Subscriptions
+	data   *data.Deps
+	pol    *authz.Policy
+	runner *jobs.Runner
+	svc    appservice.Service
+	n      atomic.Int64
 }
 
 type jobSettings struct{}
+
+// settings answers the calendar section with its defaults (the default
+// working hours availability reads), and nothing else.
+type settings struct{}
+
+func (settings) Resolved(_ features.ServiceArgs, section string) (json.RawMessage, error) {
+	if section == calendarsettings.SectionID {
+		return json.Marshal(calendarsettings.Defaults)
+	}
+	return nil, fmt.Errorf("no section %s", section)
+}
 
 func (jobSettings) Resolved(features.ServiceArgs, string) (json.RawMessage, error) {
 	return json.Marshal(jobs.Settings{MaxConcurrent: 4, MaxAttempts: 5, BackoffSeconds: 1, MaxBackoffSeconds: 1, DoneHours: 24})
@@ -81,6 +96,7 @@ func setup(t *testing.T) *fixture {
 	reg.Declare(livenodes.TriggerEvents, tools.Tools, tools.Sources)
 	cognitionnodes.Contribute(reg)
 	uinodes.Contribute(reg)
+	calendarnodes.Contribute(reg)
 	if err := uicomponents.Contribute(reg); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +136,7 @@ func setup(t *testing.T) *fixture {
 	srv := natsd.StartTest(t)
 	p := project.New(srv.JS(), reg)
 	t.Cleanup(p.Close)
-	eng := engine.New(traces.In(gdb), reg, nil)
+	eng := engine.New(traces.In(gdb), reg, settings{})
 	eng.SetSource(drafts.Source{Store: p})
 	f := &fixture{t: t, reg: reg, p: p, bus: bus.New(p), eng: eng, data: &dataDeps}
 	f.subs = subscribe.New(p, reg)
@@ -181,6 +197,7 @@ func setup(t *testing.T) *fixture {
 	svc := appimpl.New(appimpl.WithDeps(func() appimpl.Deps {
 		return appimpl.Deps{Projections: p, DB: gdb, Bus: f.bus, Subscriptions: f.subs, Registry: reg}
 	}))
+	f.svc = svc
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	for i := range 2 {
@@ -322,7 +339,6 @@ func (f *fixture) tool(as features.ServiceArgs, name string, args map[string]any
 	return nil
 }
 
-
 func guest(id uint64) features.ServiceArgs {
 	a := user(id)
 	a.Principal.Guest = true
@@ -348,7 +364,7 @@ func TestDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Parts.Entities) != 2 || len(d.Parts.Graphs) != 9 {
+	if len(d.Parts.Entities) != 2 || len(d.Parts.Graphs) != 11 {
 		t.Fatalf("%d entity types and %d graphs", len(d.Parts.Entities), len(d.Parts.Graphs))
 	}
 }

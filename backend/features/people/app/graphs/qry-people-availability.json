@@ -1,0 +1,609 @@
+{
+  "id": "qry-people-availability",
+  "name": "availability",
+  "description": "Whether people are around (forge 26l-2b), as the viewer may know: for each of params.users (user ids, at most 50), {user, state, label, until, localTime, zone, offsetMinutes, away, status, meeting, calendarKnown}. The state is the first of: away (a current away period, with its message and cover), dnd (do not disturb), off (outside their working hours in their zone), busy (a meeting now on a calendar they own that the viewer may see; its title only when the viewer may read the event), else available (until a meeting starts or their day ends). A custom status's text goes with the state. It runs again when the answer changes with the clock.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:people",
+  "spec": {
+    "query": "availability",
+    "title": "Availability",
+    "description": "Whether people are around (forge 26l-2b), as the viewer may know: for each of params.users (user ids, at most 50), {user, state, label, until, localTime, zone, offsetMinutes, away, status, meeting, calendarKnown}. The state is the first of: away (a current away period, with its message and cover), dnd (do not disturb), off (outside their working hours in their zone), busy (a meeting now on a calendar they own that the viewer may see; its title only when the viewer may read the event), else available (until a meeting starts or their day ends). A custom status's text goes with the state. It runs again when the answer changes with the clock.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The people's user ids, at most 50"
+        }
+      },
+      "required": [
+        "users"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "users",
+            "name": "users",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "ids",
+      "type": "data.expression",
+      "title": "The people asked about",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ids0 = uniq(map(users ?? [], string(#))); len(ids0) \u003e 50 ? ids0[:50] : ids0"
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"_id\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, limit: 100}"
+      }
+    },
+    {
+      "id": "profiles",
+      "type": "records.query",
+      "title": "Their profiles",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "peopleProfile"
+      }
+    },
+    {
+      "id": "aq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {\"and\": [{field: \"user\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, {field: \"end\", op: \"gt\", value: clock}]}, sort: [{field: \"start\"}], limit: 1000}"
+      }
+    },
+    {
+      "id": "aways",
+      "type": "records.query",
+      "title": "Their current and coming away periods",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "peopleAway"
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"owner\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, limit: 500}"
+      }
+    },
+    {
+      "id": "cals",
+      "type": "records.query",
+      "title": "The calendars they own that the viewer sees (none without Calendar)",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "calCalendar",
+        "quiet": true
+      }
+    },
+    {
+      "id": "oq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ids = map(cals ?? [], string(#._id)); {filter: {\"and\": [{field: \"calendar\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, {field: \"start\", op: \"lt\", value: date(clock).Add(duration(\"24h\")).UTC().Format(\"2006-01-02T15:04:05Z\")}, {field: \"end\", op: \"gt\", value: clock}]}, limit: 2000}"
+      }
+    },
+    {
+      "id": "occ",
+      "type": "records.query",
+      "title": "Their occurrences over the next day",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "calOccurrence",
+        "quiet": true
+      }
+    },
+    {
+      "id": "eq",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ids = uniq(map(occ ?? [], string(#.event ?? \"\"))); {filter: {field: \"_id\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, limit: 2000}"
+      }
+    },
+    {
+      "id": "events",
+      "type": "records.query",
+      "title": "The events the viewer may read, for their titles",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "calEvent",
+        "quiet": true
+      }
+    },
+    {
+      "id": "defaults",
+      "type": "data.setting",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "section": "calendar",
+        "path": "workingHours",
+        "type": "json"
+      }
+    },
+    {
+      "id": "zones",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "uniq(concat([string(defaults?.zone ?? \"\")], map(profiles ?? [], string(#.zone ?? \"\"))))"
+      }
+    },
+    {
+      "id": "info",
+      "type": "time.zoneInfo",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "title": "Each person's state, by the rules in order",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let fmt = \"2006-01-02T15:04:05Z\";\nlet nowT = date(clock);\nlet nowS = nowT.UTC().Format(fmt);\nlet byId = fromPairs(map(profiles ?? [], [string(#._id), #]));\nlet owners = fromPairs(map(cals ?? [], [string(#._id), string(#.owner ?? \"\")]));\nlet titles = fromPairs(map(events ?? [], [string(#._id), string(#.title ?? \"\")]));\nlet dz = string(defaults?.zone ?? \"\");\nlet defDays = defaults?.days ?? {};\nmap(ids, let u = #;\n  let p = byId[u];\n  let zin = string(p?.zone ?? \"\") != \"\" ? string(p.zone) : dz;\n  let zi = info[zin] ?? info[\"\"] ?? {zone: \"UTC\", offsetMinutes: 0, time: nowT.UTC().Format(\"15:04\")};\n  let zone = string(zi.zone);\n  let loc = timezone(zone);\n  let local = nowT.In(loc);\n  let hours = p?.workingHours ?? defDays;\n  let st0 = p?.status;\n  let st = st0 != nil \u0026\u0026 (string(st0.until ?? \"\") == \"\" || date(string(st0.until)) \u003e nowT) ? st0 : nil;\n  let mine = filter(aways ?? [], string(#.user ?? \"\") == u);\n  let cur = filter(mine, date(string(#.start)) \u003c= nowT);\n  let away = len(cur) \u003e 0 ? cur[0] : nil;\n  let later = filter(mine, date(string(#.start)) \u003e nowT);\n  let today = local.Format(\"2006-01-02\");\n  let hm = local.Format(\"15:04\");\n  let todays = hours[lower(local.Format(\"Mon\"))] ?? [];\n  let span = filter(todays, string(#.start) \u003c= hm \u0026\u0026 hm \u003c string(#.end));\n  let inHours = len(span) \u003e 0;\n  let endS = inHours ? string(span[0].end) : \"\";\n  let dayEnd = !inHours ? nil : endS == \"24:00\" ? date(today, \"2006-01-02\", zone).AddDate(0, 0, 1) : date(today + \" \" + endS, \"2006-01-02 15:04\", zone);\n  let starts = flatten(map(0..7, let d = date(today, \"2006-01-02\", zone).AddDate(0, 0, #); map(hours[lower(d.Format(\"Mon\"))] ?? [], date(d.Format(\"2006-01-02\") + \" \" + string(#.start), \"2006-01-02 15:04\", zone))));\n  let back = sortBy(filter(map(starts, #.UTC().Format(fmt)), # \u003e nowS), #);\n  let occs = filter(occ ?? [], owners[string(#.calendar ?? \"\")] == u \u0026\u0026 string(#.status ?? \"confirmed\") != \"cancelled\" \u0026\u0026 string(#.transparency ?? \"opaque\") != \"transparent\");\n  let nowMeet = sortBy(filter(occs, date(string(#.start)) \u003c= nowT \u0026\u0026 date(string(#.end)) \u003e nowT), date(string(#.end)).UTC().Format(fmt), \"desc\");\n  let meeting = len(nowMeet) \u003e 0 ? nowMeet[0] : nil;\n  let nextMeet = sortBy(filter(occs, date(string(#.start)) \u003e nowT), date(string(#.start)).UTC().Format(fmt));\n  let known = len(filter(cals ?? [], string(#.owner ?? \"\") == u)) \u003e 0;\n  let hasHours = len(keys(hours)) \u003e 0;\n  let state = away != nil ? \"away\" : st != nil \u0026\u0026 st.kind == \"dnd\" ? \"dnd\" : hasHours \u0026\u0026 !inHours ? \"off\" : meeting != nil ? \"busy\" : \"available\";\n  let availUntil = len(nextMeet) \u003e 0 \u0026\u0026 (dayEnd == nil || date(string(nextMeet[0].start)) \u003c dayEnd) ? date(string(nextMeet[0].start)) : dayEnd;\n  let until = state == \"away\" ? string(away.end) : state == \"dnd\" ? string(st.until ?? \"\") : state == \"off\" ? (len(back) \u003e 0 ? back[0] : \"\") : state == \"busy\" ? string(meeting.end) : availUntil == nil ? \"\" : availUntil.UTC().Format(fmt);\n  let untilT = until == \"\" ? nil : date(until).In(loc);\n  let title = meeting == nil ? \"\" : string(titles[string(meeting.event ?? \"\")] ?? \"\");\n  let label = state == \"away\" ? ((away.allDay ?? false) ? \"Away through \" + untilT.AddDate(0, 0, -1).Format(\"Mon Jan 2\") : \"Away until \" + untilT.Format(\"Mon Jan 2, 3:04 PM\")) : state == \"dnd\" ? \"Do not disturb\" + (untilT == nil ? \"\" : \" until \" + untilT.Format(\"3:04 PM\")) : state == \"off\" ? \"Outside working hours\" + (untilT == nil ? \"\" : \" · back \" + untilT.Format(\"Mon 3:04 PM\") + \" (their time)\") : state == \"busy\" ? (title != \"\" ? \"In \" + title : \"In a meeting\") + \" until \" + untilT.Format(\"3:04 PM\") : \"Available\" + (untilT == nil ? \"\" : \" until \" + untilT.Format(\"3:04 PM\"));\n  let custom = st != nil \u0026\u0026 st.kind != \"dnd\" \u0026\u0026 (string(st.text ?? \"\") != \"\" || string(st.emoji ?? \"\") != \"\") ? trim(string(st.emoji ?? \"\") + \" \" + string(st.text ?? \"\")) : \"\";\n  let rerun = filter([string(st?.until ?? \"\"), away == nil ? \"\" : string(away.end), len(later) \u003e 0 ? string(later[0].start) : \"\", dayEnd == nil ? \"\" : dayEnd.UTC().Format(fmt), len(back) \u003e 0 ? back[0] : \"\", meeting == nil ? \"\" : string(meeting.end), len(nextMeet) \u003e 0 ? string(nextMeet[0].start) : \"\"], # != \"\");\n  {user: u, state: state, label: custom != \"\" ? label + \" · \" + custom : label, until: until,\n   localTime: hm, zone: zone, zoneSet: string(p?.zone ?? \"\") != \"\" \u0026\u0026 (zi.valid ?? false), offsetMinutes: zi.offsetMinutes,\n   away: away == nil ? nil : {id: away._id, start: away.start, end: away.end, allDay: away.allDay ?? false, message: string(away.message ?? \"\"), cover: string(away.cover ?? \"\")},\n   status: st == nil ? nil : {kind: st.kind, emoji: string(st.emoji ?? \"\"), text: string(st.text ?? \"\"), until: string(st.until ?? \"\")},\n   meeting: meeting == nil ? nil : {until: string(meeting.end), title: title},\n   calendarKnown: known, rerun: rerun})"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{people: map(people, ({user: #.user, state: #.state, label: #.label, until: #.until, localTime: #.localTime, zone: #.zone, zoneSet: #.zoneSet, offsetMinutes: #.offsetMinutes, away: #.away, status: #.status, meeting: #.meeting, calendarKnown: #.calendarKnown}))}"
+      }
+    },
+    {
+      "id": "times",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten(map(people, #.rerun))"
+      }
+    },
+    {
+      "id": "rerun",
+      "type": "live.rerunAt",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "users"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "users"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "ids"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "profiles",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aq",
+        "pin": "ids"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "aq",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "aq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aways",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cq",
+        "pin": "ids"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cals",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cals",
+        "pin": "records"
+      },
+      "to": {
+        "node": "oq",
+        "pin": "cals"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "oq",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "oq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "occ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "occ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "eq",
+        "pin": "occ"
+      }
+    },
+    {
+      "from": {
+        "node": "eq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "events",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "defaults",
+        "pin": "value"
+      },
+      "to": {
+        "node": "zones",
+        "pin": "defaults"
+      }
+    },
+    {
+      "from": {
+        "node": "profiles",
+        "pin": "records"
+      },
+      "to": {
+        "node": "zones",
+        "pin": "profiles"
+      }
+    },
+    {
+      "from": {
+        "node": "zones",
+        "pin": "value"
+      },
+      "to": {
+        "node": "info",
+        "pin": "zones"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "info",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "out",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "ids"
+      }
+    },
+    {
+      "from": {
+        "node": "profiles",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "profiles"
+      }
+    },
+    {
+      "from": {
+        "node": "aways",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "aways"
+      }
+    },
+    {
+      "from": {
+        "node": "cals",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "cals"
+      }
+    },
+    {
+      "from": {
+        "node": "occ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "occ"
+      }
+    },
+    {
+      "from": {
+        "node": "events",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "events"
+      }
+    },
+    {
+      "from": {
+        "node": "defaults",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "defaults"
+      }
+    },
+    {
+      "from": {
+        "node": "info",
+        "pin": "info"
+      },
+      "to": {
+        "node": "out",
+        "pin": "info"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "times",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rerun",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "times",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rerun",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rerun",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}
