@@ -13,7 +13,7 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.2.2
 	github.com/google/btree v1.1.3
 	github.com/jackc/pgx/v5 v5.10.0
-	github.com/lancedb/lancedb-go v0.1.3-0.20260509194607-fa14ce29c772
+	github.com/lancedb/lancedb-go v0.2.0
 	github.com/nats-io/jwt/v2 v2.8.2
 	github.com/nats-io/nats-server/v2 v2.15.2
 	github.com/nats-io/nats.go v1.55.0
@@ -48,6 +48,7 @@ require (
 	github.com/cloudwego/base64x v0.1.6 // indirect
 	github.com/cyphar/filepath-securejoin v0.6.1 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
+	github.com/ebitengine/purego v0.10.2 // indirect
 	github.com/emirpasic/gods v1.18.1 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.12 // indirect
@@ -106,6 +107,11 @@ require (
 	github.com/ugorji/go/codec v1.3.1 // indirect
 	github.com/xanzy/ssh-agent v0.3.3 // indirect
 	github.com/zeebo/xxh3 v1.0.2 // indirect
+	go.lancedb.io/lancedb-go/artifacts/darwin-arm64 v0.1.0 // indirect
+	go.lancedb.io/lancedb-go/artifacts/linux-amd64 v0.1.0 // indirect
+	go.lancedb.io/lancedb-go/artifacts/linux-arm64 v0.1.0 // indirect
+	go.lancedb.io/lancedb-go/artifacts/windows-amd64 v0.1.0 // indirect
+	go.lancedb.io/lancedb-go/artifacts/windows-arm64 v0.1.0 // indirect
 	go.mongodb.org/mongo-driver/v2 v2.5.0 // indirect
 	go.opencensus.io v0.24.0 // indirect
 	go.opentelemetry.io/otel v1.41.0 // indirect

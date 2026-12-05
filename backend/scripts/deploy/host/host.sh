@@ -174,6 +174,8 @@ ExecStart=/usr/bin/foundation serve --control-plane --addr $AXIOM_IP:8080 --data
 Restart=on-failure
 RestartSec=5
 StateDirectory=axiom
+CacheDirectory=axiom
+Environment=LANCEDB_C_CACHE_DIR=/var/cache/axiom
 
 [Install]
 WantedBy=multi-user.target
