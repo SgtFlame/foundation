@@ -43,6 +43,8 @@ ExecStart=/usr/bin/foundation serve --instance %i --instance-config /etc/axiom/u
 ExecStartPost=+/bin/rm -rf /run/axiomd/units/%i
 DynamicUser=yes
 StateDirectory=axiom/%i
+CacheDirectory=axiom/%i
+Environment=LANCEDB_C_CACHE_DIR=%C/axiom/%i
 Restart=always
 RestartSec=5
 

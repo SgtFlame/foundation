@@ -130,6 +130,8 @@ After=network-online.target
 ExecStart=/usr/bin/$server_bin serve --control-plane --addr :8080 --data-dir /var/lib/axiom --kb-root /var/lib/axiom/kb
 Restart=on-failure
 StateDirectory=axiom
+CacheDirectory=axiom
+Environment=LANCEDB_C_CACHE_DIR=/var/cache/axiom
 
 [Install]
 WantedBy=multi-user.target

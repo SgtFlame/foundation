@@ -24,12 +24,11 @@ playwright install chromium   # only if ~/.cache/ms-playwright has no chromium-1
 
 `backend/scripts/build.sh` installs what it needs on first use, but these can be installed ahead of time:
 
-- **Rust** (rustup) and **protoc**: build LanceDB's native library from lancedb-go's Rust sources (`build.sh` installs rustup into `~/.cargo` and protoc into `backend/third_party/protoc/` if missing). The first build takes 20-40 minutes and several GB; set `CARGO_TARGET_DIR` to a roomy disk.
-- **gcc** (or clang): CGO.
+- **LanceDB**: nothing to install. lancedb-go v0.2.0 is pure Go and brings LanceDB's native library as a Go module (`go.lancedb.io/lancedb-go/artifacts/<target>`), extracted on first use into the user cache directory or `$LANCEDB_C_CACHE_DIR`. It needs glibc 2.35 or newer (Ubuntu 22.04+); Intel macOS is not supported.
 - **inotify-tools** (`inotifywait`): file watching for `scripts/serve.sh`; without it serve.sh polls every second.
 
 ```bash
-sudo apt-get install -y build-essential inotify-tools
+sudo apt-get install -y inotify-tools
 ```
 
 - **Test-only Go module**: `github.com/santhosh-tekuri/jsonschema/v6` validates the connector tool mappings against the MCP and OpenAPI 3.1 JSON Schemas kept in `features/connectors/testdata` (forge 07b); no production code imports it.

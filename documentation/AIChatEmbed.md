@@ -5,7 +5,7 @@ Foundation needs retrieval-augmented generation over the knowledge base, with ch
 - **`ai`**: two provider-neutral services, `embedservice` (vector embeddings) and `chatservice` (chat completion), shaped so the OpenAI, Azure AI and Gemini APIs all fit. Gemini is the first provider.
 - **`index`**: a feature that keeps every volume markdown file chunked, embedded and searchable. Its `Find` fuses vector similarity with BM25 keyword search.
 - **`db`**: the relational database (SQLite through GORM by default) with TSID primary keys, migrated by `serve` at startup.
-- **`scripts/build.sh` and `scripts/serve.sh`**: LanceDB needs CGO and a native library, so builds always go through `build.sh`. `serve.sh` rebuilds and restarts the server on every Go change.
+- **`scripts/build.sh` and `scripts/serve.sh`**: `build.sh` is the one entry point for builds, tests and vets (pure Go, `CGO_ENABLED=0`, since lancedb-go v0.2.0). `serve.sh` rebuilds and restarts the server on every Go change.
 
 Chat in the UI is planned in [ChatCompletion.md](ChatCompletion.md), and its memory system in [Chronicle.md](Chronicle.md).
 
@@ -120,7 +120,7 @@ Why sections: fixed 4 KB windows over the whole file would shift every later chu
 - **BM25 keyword search** uses LanceDB's native FTS index on `text` (English, stemming, no positions).
   - The index is created once the table has rows; LanceDB cannot build one on an empty table.
   - After writes, a debounced (10s) `Optimize` folds new rows into the index. LanceDB also searches rows that are not yet indexed.
-- **lancedb-go version:** FTS exists only on lancedb-go's `main` branch; the last release, v0.1.2, rejects FTS queries. `go.mod` therefore pins a `main` commit (`v0.1.3-0.20260509194607-fa14ce29c772`) with no prebuilt native library, and `build.sh` compiles it from source (see Scripts). When lancedb-go releases a version with FTS and binaries, pin it and drop the source build.
+- **lancedb-go version:** v0.2.0 (2026-11-30), the first official release with FTS, is pure Go: it loads LanceDB's published native library (`lancedb-c`) with purego from a companion module go.mod requires (`go.lancedb.io/lancedb-go/artifacts/<target>`, about 90 MB each in the module cache; only the build's own target is linked). The first `Connect` extracts it into the user cache directory, or `$LANCEDB_C_CACHE_DIR` (the serve units set it under `/var/cache/axiom`); `$LANCEDB_C_LIBRARY_PATH` names a library file instead. It needs glibc 2.35+ and drops Intel macOS. The legacy `ITable.Select` refuses FTS, so the keyword searches call `contracts.ITableQueryV2.SelectV2`; index creation and `Optimize` are on `ITableIndexManagement` and `ITableOptimize`. Predicates use the SDK SQL dialect: single quotes for strings, which `quote` already writes. (Until forge's release fix, go.mod pinned a `main` commit and `build.sh` compiled the library from Rust.)
 
 ### `Find`: weighted Reciprocal Rank Fusion (`impl/Find.go`, `impl/fuse.go`)
 Since slice 5 the fusion itself is `features/retrieval/fuse`, shared with the retrieval engine ([ContextRetrieval.md](ContextRetrieval.md#built-in-slice-5)); `impl/fuse.go` only groups chunks into documents. Search results (`indexservice.Match`) now carry each chunk's `Hash`.
@@ -155,9 +155,7 @@ Frontend clients: `src/services/Index.ts`, `Embed.ts` and `Chat.ts` (`Chat.strea
 - `db.Migrate(gdb, models...)` runs `AutoMigrate`. `serve` calls it at startup before creating any service; each feature adds its models there.
 
 ## Scripts: `backend/scripts/`
-- **`build.sh [-o out/cli] | --test [pkgs] | --vet [pkgs]`** sets the CGO environment (`CGO_CFLAGS` to lancedb-go's headers, `CGO_LDFLAGS` to `liblancedb_go.a` plus `-lm -ldl -lpthread`, or the macOS frameworks) and builds `./cli`, tests or vets.
-  - If `third_party/lancedb/<lancedb-go version>/lib/<os>_<arch>/liblancedb_go.a` is missing, it builds the library from the module's Rust sources. It installs rustup into `~/.cargo` and protoc into `third_party/protoc/` if they are missing.
-  - That first build takes 20–40 minutes and several GB, so set `CARGO_TARGET_DIR` to a roomy disk. Later builds are plain `go build`.
+- **`build.sh [-o out/cli] | --test [pkgs] | --vet [pkgs]`** builds `./cli` (or `./cmd/axiomd` for `-o …/axiomd`), tests or vets with `CGO_ENABLED=0`. Nothing native is compiled.
   - `third_party/` and `out/` are git-ignored.
 - **`serve.sh [serve flags…]`**:
   1. Builds `out/cli` and starts `out/cli serve` in the background.

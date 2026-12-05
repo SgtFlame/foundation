@@ -160,7 +160,7 @@ func (s *Store) ensureFTS(ctx context.Context) error {
 	stem, positions := true, false
 	params := contracts.IndexParams{FtsLanguage: "English", FtsStem: &stem, FtsWithPosition: &positions}
 	opts := &contracts.CreateIndexOptions{Name: ftsIndex, Replace: true, WaitTimeout: time.Minute}
-	if err := s.table.CreateIndexWithParams(ctx, []string{"text"}, contracts.IndexTypeFts, params, opts); err != nil {
+	if err := s.table.(contracts.ITableIndexManagement).CreateIndexWithParams(ctx, []string{"text"}, contracts.IndexTypeFts, params, opts); err != nil {
 		return fmt.Errorf("search: create FTS index: %w", err)
 	}
 	s.hasFTS = true
@@ -179,7 +179,7 @@ func (s *Store) written() {
 		s.mu.Lock()
 		s.optimize = nil
 		s.mu.Unlock()
-		if _, err := s.table.Optimize(context.Background()); err != nil {
+		if _, err := s.table.(contracts.ITableOptimize).Optimize(context.Background()); err != nil {
 			log.Log(context.Background(), slog.LevelWarn, err, "optimize failed")
 		}
 	})
@@ -290,7 +290,7 @@ func (s *Store) KeywordSearch(ctx context.Context, entity, query string, k int) 
 	if !hasFTS || strings.TrimSpace(query) == "" {
 		return nil, nil // nothing stored yet
 	}
-	cfg := contracts.QueryConfig{
+	cfg := contracts.QueryConfigV2{
 		Columns:   append(columns, "title", "text"),
 		FTSSearch: &contracts.FTSSearch{Column: "text", Query: query},
 		Limit:     &k,
@@ -298,7 +298,7 @@ func (s *Store) KeywordSearch(ctx context.Context, entity, query string, k int) 
 	if w := where(entity, false); w != "" {
 		cfg.Where = w
 	}
-	rows, err := s.table.Select(ctx, cfg)
+	rows, err := s.table.(contracts.ITableQueryV2).SelectV2(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("search: keyword search: %w", err)
 	}
