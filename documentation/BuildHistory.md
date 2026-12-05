@@ -1353,3 +1353,11 @@ Built 2026-12-04 ([AIChatEmbed.md](AIChatEmbed.md) › *Built in forge 64f-2*): 
 ### Forge 64f-3: the embedding model
 
 Built 2026-12-04 ([AIChatEmbed.md](AIChatEmbed.md) › *Built in forge 64f-3*): the `ai.embedding` setting naming a catalog embedding model of Gemini or any Chat Completions endpoint, the embedding router asking it for the stores' size, Volumes and Chronicle embedded again when the model changes, and chunks of a class the policy keeps from the model stored without vectors and found by keywords. Later parts: a per-tenant embedding model needs per-tenant store sizes; searchable records do not yet record their model.
+
+### Forge 26l-1: timestamps in the viewer's zone
+
+Built 2026-12-05 ([ServerUI.md](ServerUI.md) › *Changed in forge 26l-1*): the `time.stamp` primitive and `TimeStamp` component, `mui.virtualList`'s `dayDivider`, the viewer's zone (`useViewerZone`), stamps and day dividers in AI chat, and on `nexusMessage` `editedAt` (set by `nexus.message.edit` and by a bridged edit) and `outsideAt` (when a bridged message was sent outside). Later parts: 26l-2 sets the viewer's zone from the profile.
+
+### Forge 26k-1: spaces and channel styles
+
+Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-1*): `nexusChannel.style` (chat, posts, forum) with `nexus.channel.setStyle` (chat to posts only, code `style`), `space`, `spaceOpen` and `announcements`; `nexusSpace`, `nexusSpaceMember` and `nexusSpaceTemplate`; `nexus.space.create|join|addMember|leave|removeMember` with the built-in Team, Class and Community templates; the *Space member* and *Space moderator* roles kept by the `onSpaceMember` and `onSpaceChannel` triggers; spaces in the `channels` query. Later parts: 26k-2 draws posts and holds `announcements`, 26k-3 forums, 26k-4 bridges styles; apps (170, 220) make spaces with `nexus.space.create {subject}`. *On record changed*'s `record` and `old` keep user ids past 2^53 exact, as text: compare them with `string(...)` as before.
