@@ -19,7 +19,9 @@
     "nexusSpace",
     "nexusSpaceMember",
     "nexusSpaceTemplate",
-    "nexusPostVersion"
+    "nexusPostVersion",
+    "nexusBoard",
+    "nexusTopicMark"
   ],
   "commands": [
     {
@@ -48,7 +50,7 @@
       "graph": "cmd-nexus-channel-create",
       "action": "entity:nexusChannel.create",
       "title": "New channel",
-      "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) and whether only the space's owner and moderators start posts there (announcements). Its maker becomes its owner and first member, an admin."
+      "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) and whether only the space's owner and moderators start posts there (announcements) and, for a forum, the tags its topics may carry (forge 26k-3a). Its maker becomes its owner and first member, an admin."
     },
     {
       "type": "channel.join",
@@ -97,7 +99,7 @@
       "graph": "cmd-nexus-message-post",
       "action": "entity:nexusMessage.create",
       "title": "Post a message",
-      "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). In a posts channel (forge 26k-2) a top-level message is a post: it needs a subject and may carry a rich-text body (its text is then the subject when left out), and in an announcements channel only the channel's admins and the space's owner and moderators start one; anyone may reply. Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on."
+      "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). In a posts channel (forge 26k-2) a top-level message is a post: it needs a subject and may carry a rich-text body (its text is then the subject when left out), and in an announcements channel only the channel's admins and the space's owner and moderators start one; anyone may reply. Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on. In a forum channel (forge 26k-3a) a top-level message is a topic: it needs a subject and a board of the channel (args.board; a locked board takes topics only from moderators) and may carry tags from the channel's list; a reply in a locked topic is refused but from moderators, and a reply may quote one post of its topic (args.quote, the quoted message's id)."
     },
     {
       "type": "reaction.toggle",
@@ -182,6 +184,27 @@
       "action": "entity:nexusSpace.read",
       "title": "Remove someone from a space",
       "description": "Takes a person (args.user, a user id) out of the target space (forge 26k-1) and, through the app, out of its channels. Only the space's owner or a moderator removes people, only the owner removes a moderator, and nobody removes the owner."
+    },
+    {
+      "type": "board.create",
+      "graph": "cmd-nexus-board-create",
+      "action": "entity:nexusChannel.read",
+      "title": "Make a board",
+      "description": "Makes a board in a forum channel (forge 26k-3a), its target the new board's id: args.channel, its name, a description and, for a sub-board, the board it goes under (parent). Only the channel's owner and admins and its space's owner and moderators make boards."
+    },
+    {
+      "type": "board.update",
+      "graph": "cmd-nexus-board-update",
+      "action": "entity:nexusBoard.read",
+      "title": "Change a board",
+      "description": "Renames the target board, changes its description or place, or locks it so only moderators start topics there (forge 26k-3a). Only the channel's owner and admins and its space's owner and moderators."
+    },
+    {
+      "type": "topic.setFlags",
+      "graph": "cmd-nexus-topic-setFlags",
+      "action": "entity:nexusMessage.read",
+      "title": "Mark a topic",
+      "description": "Marks the target forum topic (forge 26k-3a): sticky and locked by a moderator (the channel's owner and admins, its space's owner and moderators); solved, with the reply accepted as its answer, by the topic's author or a moderator."
     }
   ],
   "queries": [
@@ -235,7 +258,9 @@
         "entity:nexusSpace.*",
         "entity:nexusSpaceMember.*",
         "entity:nexusSpaceTemplate.*",
-        "entity:nexusPostVersion.*"
+        "entity:nexusPostVersion.*",
+        "entity:nexusBoard.*",
+        "entity:nexusTopicMark.*"
       ]
     },
     {
@@ -282,7 +307,12 @@
         "entity:nexusSpaceMember.delete",
         "entity:nexusSpaceTemplate.read",
         "entity:nexusPostVersion.read",
-        "entity:nexusPostVersion.create"
+        "entity:nexusPostVersion.create",
+        "entity:nexusBoard.read",
+        "entity:nexusBoard.create",
+        "entity:nexusBoard.update",
+        "entity:nexusTopicMark.read",
+        "entity:nexusTopicMark.create"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -297,7 +327,9 @@
         "nexusPin": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusSpace": "!(record.private ?? false) || principal.hasRole('spaceMember', record._id) || string(record.owner ?? '') == principal.user",
         "nexusSpaceMember": "!(record.private ?? false) || principal.hasRole('spaceMember', record.space) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user",
-        "nexusPostVersion": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
+        "nexusPostVersion": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusBoard": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusTopicMark": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -312,7 +344,9 @@
         "entity:nexusVote.read",
         "entity:nexusApproval.read",
         "entity:nexusPin.read",
-        "entity:nexusPostVersion.read"
+        "entity:nexusPostVersion.read",
+        "entity:nexusBoard.read",
+        "entity:nexusTopicMark.read"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
@@ -322,7 +356,9 @@
         "nexusVote": "principal.hasRole('member', record.channel)",
         "nexusApproval": "principal.hasRole('member', record.channel)",
         "nexusPin": "principal.hasRole('member', record.channel)",
-        "nexusPostVersion": "principal.hasRole('member', record.channel)"
+        "nexusPostVersion": "principal.hasRole('member', record.channel)",
+        "nexusBoard": "principal.hasRole('member', record.channel)",
+        "nexusTopicMark": "principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -336,14 +372,16 @@
         "entity:nexusMessage.read",
         "entity:nexusMessage.create",
         "entity:nexusVote.read",
-        "entity:nexusSpaceMember.read"
+        "entity:nexusSpaceMember.read",
+        "entity:nexusBoard.read"
       ],
       "rowRules": {
         "nexusSpaceMember": "false",
         "nexusChannel": "principal.hasRole('channelAgent', record._id)",
         "nexusMember": "principal.hasRole('channelAgent', record.channel)",
         "nexusMessage": "principal.hasRole('channelAgent', record.channel)",
-        "nexusVote": "principal.hasRole('channelAgent', record.channel)"
+        "nexusVote": "principal.hasRole('channelAgent', record.channel)",
+        "nexusBoard": "principal.hasRole('channelAgent', record.channel)"
       }
     },
     {
@@ -507,6 +545,12 @@
       "title": "A post was replied to",
       "description": "Tells a post's followers (its author and everyone who has replied) of each new reply (forge 26k-2), as the app, keyed per reply.",
       "graph": "nexus-onPostReply"
+    },
+    {
+      "id": "onTopicMark",
+      "graph": "nexus-onTopicMark",
+      "title": "Apply a topic's mark",
+      "description": "Sets the flags a nexusTopicMark names (sticky, locked, solved, answer) on its topic, as the app, since a moderator may not change another person's message (forge 26k-3a)."
     }
   ],
   "tools": [

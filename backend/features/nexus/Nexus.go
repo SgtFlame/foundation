@@ -54,6 +54,8 @@ const (
 	EntitySpaceMember   = "nexusSpaceMember"   // forge 26k-1: one membership of a space, <space>-<user>
 	EntitySpaceTemplate = "nexusSpaceTemplate" // forge 26k-1: a tenant's own channels for new spaces
 	EntityPostVersion   = "nexusPostVersion"   // forge 26k-2: a post as it was before an edit
+	EntityBoard         = "nexusBoard"         // forge 26k-3a: a board of a forum channel
+	EntityTopicMark     = "nexusTopicMark"     // forge 26k-3a: a moderator's or author's mark on a forum topic
 )
 
 //go:embed app

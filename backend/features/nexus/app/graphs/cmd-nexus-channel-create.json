@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-channel-create",
   "name": "nexus.channel.create",
-  "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) and whether only the space's owner and moderators start posts there (announcements). Its maker becomes its owner and first member, an admin.",
+  "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) and whether only the space's owner and moderators start posts there (announcements) and, for a forum, the tags its topics may carry (forge 26k-3a). Its maker becomes its owner and first member, an admin.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "channel.create",
     "title": "New channel",
-    "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) and whether only the space's owner and moderators start posts there (announcements). Its maker becomes its owner and first member, an admin.",
+    "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) and whether only the space's owner and moderators start posts there (announcements) and, for a forum, the tags its topics may carry (forge 26k-3a). Its maker becomes its owner and first member, an admin.",
     "args": {
       "type": "object",
       "properties": {
@@ -35,6 +35,13 @@
         "announcements": {
           "type": "boolean",
           "description": "Only the space's owner, its moderators and the channel's admins start posts"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "A forum's tags, which its topics may carry (forge 26k-3a)"
         }
       },
       "required": [
@@ -127,7 +134,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let a = args;\nlet name = lower(trim(a.name ?? \"\"));\nlet own = a.private ?? false;\nlet sp = string(a.space ?? \"\");\nlet style = string(a.style ?? \"\") == \"\" ? \"chat\" : string(a.style);\nlet spPriv = space?.private ?? false;\nlet role = smine != nil ? string(smine.role ?? \"member\") : string(space?.owner ?? \"\") == me ? \"owner\" : \"\";\n{problem: state != nil ? \"there is already a channel \" + target : me == \"\" ? \"only a person makes a channel\" : name == \"\" ? \"give the channel a name, such as design\" : !(style in [\"chat\", \"posts\", \"forum\"]) ? \"a channel's style is chat, posts or forum\" : sp != \"\" \u0026\u0026 space == nil ? \"there is no space \" + sp : sp != \"\" \u0026\u0026 (space.archived ?? false) ? \"the space is archived\" : sp != \"\" \u0026\u0026 !(role in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator makes channels in it\" : \"\",\n channels: [{id: target, values: {name: name, topic: trim(a.topic ?? \"\"), kind: \"channel\", private: own || spPriv, owner: me, style: style, space: sp == \"\" ? nil : sp, spaceOpen: spPriv \u0026\u0026 !own, announcements: a.announcements ?? false}}],\n members: [{id: target + \"-\" + me, values: {channel: target, user: me, role: \"admin\", private: own || spPriv, owner: me, seen: 0}}]}\n",
+        "expr": "let a = args;\n    let name = lower(trim(a.name ?? \"\"));\n    let own = a.private ?? false;\n    let sp = string(a.space ?? \"\");\n    let style = string(a.style ?? \"\") == \"\" ? \"chat\" : string(a.style);\n    let spPriv = space?.private ?? false;\n    let role = smine != nil ? string(smine.role ?? \"member\") : string(space?.owner ?? \"\") == me ? \"owner\" : \"\";\n    {problem: state != nil ? \"there is already a channel \" + target : me == \"\" ? \"only a person makes a channel\" : name == \"\" ? \"give the channel a name, such as design\" : !(style in [\"chat\", \"posts\", \"forum\"]) ? \"a channel's style is chat, posts or forum\" : sp != \"\" \u0026\u0026 space == nil ? \"there is no space \" + sp : sp != \"\" \u0026\u0026 (space.archived ?? false) ? \"the space is archived\" : sp != \"\" \u0026\u0026 !(role in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator makes channels in it\" : \"\",\n     channels: [{id: target, values: {name: name, topic: trim(a.topic ?? \"\"), kind: \"channel\", private: own || spPriv, owner: me, style: style, space: sp == \"\" ? nil : sp, spaceOpen: spPriv \u0026\u0026 !own, announcements: a.announcements ?? false, tags: uniq(filter(map(a.tags ?? [], trim(string(#))), # != \"\"))}}],\n     members: [{id: target + \"-\" + me, values: {channel: target, user: me, role: \"admin\", private: own || spPriv, owner: me, seen: 0}}]}\n",
         "type": "json"
       }
     },

@@ -131,6 +131,12 @@
       "description": "Only the channel's owner and its space's owners and moderators start messages or posts; everyone replies (forge 26k-1, enforced from 26k-2)"
     },
     {
+      "id": "tags",
+      "name": "Tags",
+      "type": "tags",
+      "description": "The tags a forum channel's topics may carry (forge 26k-3a), set by its admins; topics' tags outside the list are dropped"
+    },
+    {
       "id": "createdAt",
       "name": "Made",
       "type": "createdAt"

@@ -12,6 +12,14 @@
     {"id": "subject", "name": "Subject", "type": "text", "searchable": true, "description": "A post's title (forge 26k-2): every top-level message of a posts channel has one; replies and chat messages none"},
     {"id": "body", "name": "Body", "type": "richText", "searchable": true, "description": "A post's article as rich text (forge 26k-2); text then holds its subject, for notifications, mentions and bridges"},
     {"id": "bodyText", "name": "Body text", "type": "formula", "formula": "body", "description": "A post's body as plain text, for its card's first lines"},
+    {"id": "board", "name": "Board", "type": "text", "description": "A forum topic's board (forge 26k-3a): every top-level message of a forum channel has one"},
+    {"id": "tags", "name": "Tags", "type": "tags", "description": "A forum topic's tags, from its channel's tags list"},
+    {"id": "sticky", "name": "Sticky", "type": "bool", "description": "A topic its board lists first, set by a moderator"},
+    {"id": "locked", "name": "Locked", "type": "bool", "description": "A topic only moderators may reply to, set by a moderator"},
+    {"id": "solved", "name": "Solved", "type": "bool", "description": "A topic whose question has an accepted answer"},
+    {"id": "answer", "name": "Accepted answer", "type": "text", "description": "The reply accepted as a topic's answer"},
+    {"id": "number", "name": "Number", "type": "number", "description": "A reply's place in its thread, 1 for the first, kept by the app (forge 26k-3a)"},
+    {"id": "quote", "name": "Quote", "type": "json", "description": "The post a reply quotes: {id, number, author, text}, the text cut to 500 characters"},
     {"id": "parent", "name": "Reply to", "type": "text", "description": "The message whose thread it is in; empty in the channel itself"},
     {"id": "mentions", "name": "Mentions", "type": "tags", "description": "The ids it mentions: users', and agents' (their nexusAgent records'), which runs those that are members of the channel"},
     {"id": "files", "name": "Files", "type": "list", "items": {"id": "item", "name": "File", "type": "file"}, "description": "Its attachments: [{id, name, size, contentType}], files its sender uploaded (a list of file fields since forge 26f-2, so they are served to the message's readers and a bridge may send them)"},
@@ -48,10 +56,11 @@
     {"id": "by_channel", "fields": ["channel", "createdAt"]},
     {"id": "by_parent", "fields": ["parent", "createdAt"]},
     {"id": "by_outside", "fields": ["channel", "outsideId"]},
-    {"id": "by_activity", "fields": ["channel", "activityAt"]}
+    {"id": "by_activity", "fields": ["channel", "activityAt"]},
+    {"id": "by_board", "fields": ["board", "activityAt"]}
   ],
   "access": {
-    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.card == nil && record.sources == nil && record.reactions == nil && record.replies == nil && record.activityAt == nil && record.versions == nil && record.planned == nil && record.standing == nil && record.outsideFiles == nil && record.outsideReactions == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.card == nil && record.sources == nil && record.reactions == nil && record.replies == nil && record.activityAt == nil && record.versions == nil && record.sticky == nil && record.locked == nil && record.solved == nil && record.answer == nil && record.number == nil && record.planned == nil && record.standing == nil && record.outsideFiles == nil && record.outsideReactions == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
     "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.planned == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && record.planned == nil)",
     "delete": "principal.kind == 'app' || principal.kind == 'service'"
   }
