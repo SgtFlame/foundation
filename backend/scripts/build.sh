@@ -54,7 +54,14 @@ case "$(uname -m)" in
 esac
 
 echo "build.sh: resolving lancedb-go (may download Go modules)..." >&2
+# go list -m gives no directory for a module not yet in the module cache
+# (a fresh CI runner), so download it first
+go mod download github.com/lancedb/lancedb-go
 lancedb_dir="$(go list -m -f '{{.Dir}}' github.com/lancedb/lancedb-go)"
+if [[ -z "$lancedb_dir" || ! -d "$lancedb_dir/rust" ]]; then
+  echo "build.sh: lancedb-go's sources are missing from the module cache (dir: '${lancedb_dir}')" >&2
+  exit 1
+fi
 lancedb_version="$(go list -m -f '{{.Version}}' github.com/lancedb/lancedb-go)"
 libdir="$backend/third_party/lancedb/$lancedb_version"
 lib="$libdir/lib/${os}_${arch}/liblancedb_go.a"
