@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	recordsearch "github.com/SgtFlame/foundation/backend/features/records/search"
+	"hash/fnv"
+	"math"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -211,6 +214,11 @@ func newStack(t *testing.T) *stack {
 		}
 		return out
 	}}
+	// Records search, for nexus.search and nexus.similarTopics (forge 26k-4b),
+	// with a hashed bag of words for embeddings
+	index := recordsearch.New(t.TempDir(), 16, wordsEmbed, func() data.Deps { return dataDeps })
+	t.Cleanup(index.Close)
+	dataDeps.Search = index
 	entityDeps = entities.Deps{Projections: p, DB: gdb, OnPublish: func(args features.ServiceArgs) error { return data.Follow(args, dataDeps) }}
 	prefabDeps = prefabs.Deps{Projections: p, DB: gdb}
 	appDeps = manifests.Deps{Projections: p, DB: gdb}
@@ -557,4 +565,26 @@ func (s *stack) tick(trigger string) {
 		Inputs: inputs, As: features.AppPrincipal(features.LocalTenantID, nexus.AppID).Ref()}); err != nil {
 		s.t.Fatal(err)
 	}
+}
+
+// wordsEmbed embeds a text as a hashed bag of its words, for records
+// search in tests.
+func wordsEmbed(_ features.ServiceArgs, text, _ string, _ bool) ([]float32, error) {
+	v := make([]float32, 16)
+	for _, w := range strings.Fields(strings.ToLower(text)) {
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(w))
+		v[h.Sum32()%16]++
+	}
+	var n float64
+	for _, x := range v {
+		n += float64(x * x)
+	}
+	if n == 0 {
+		v[0], n = 1, 1
+	}
+	for i := range v {
+		v[i] /= float32(math.Sqrt(n))
+	}
+	return v, nil
 }

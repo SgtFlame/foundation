@@ -302,8 +302,22 @@ A posts or forum channel bridges to an outside channel of the same style (`chat.
 
 `TestBridgeForum`, `TestBridgePosts` and the forum part of `TestBridgeDiscord` cover it.
 
+## Changed in forge 26k-4b: agents in forums
+
+A listening agent (`nexusAgent.listens`, forge 26j-3e-2a) in a forum channel answers topics, not every post.
+
+- **What it hears** (`nexus-onHeard`): in a forum it hears only a new topic; replies are left to people, or to a mention.
+- **When it answers** (`nexus-agentRun`): after its delay, a topic someone has already answered is skipped. Its reply goes under the topic (proposed when its autonomy says so), and its facts carry `newTopic` and `topic` (`{id, channel, style, subject, tags, solved, link}`); the thread it reads is the topic with its replies.
+- **Duplicates**: the agent is given `nexus.similarTopics {channel, text, exclude?}` (a new tool: top-level messages of the channel with a subject, found by the records' search, the topic named in `exclude` left out) and the `nexus-agentReply` prompt asks it to point to an earlier topic that answers the question, else to answer, else PASS. A duplicate is a link in the reply, never a moderator's merge.
+- **Reading a topic**: `nexus.readChannel` takes `topic` to read one topic with its replies; its messages carry `subject`, `board`, `tags`, `replies` and `solved`, and its title names the topic.
+
+**Decisions** (plan 026k-4 › *Decisions*): agents answer forums by listening, not by a separate setting; a duplicate is a link, not a merge.
+
+`TestForumAgents` covers it.
+
 ## Tests
 
+- `TestForumAgents` (26k-4b): a listening tutor answers a new topic under it, hears no reply, skips a topic answered before it ran; `nexus.similarTopics` finds the earlier topic and leaves out the one named; `readChannel` reads one topic with its replies.
 - `TestBridgeForum` and `TestBridgePosts` (26k-4a): a topic started outside lands on the first board with the forum's tags, its reply in its thread; a topic or post started here goes out with its subject and tags once; a subject changed here changes outside; an outside post without a subject takes its first line. `TestBridgeDiscord` adds a Discord forum, whose keyless echo is not posted twice.
 - `TestForumReports` (26k-3c-2): one open report per person and post, refused outside a forum, for non-members and on one's own post; the moderators are told, not the reporter; resolving removes the post for the report's reason or dismisses it, and a resolved report may be made again.
 - `TestForumModeration` (26k-3c-1): only moderators (a board's own among them) act; a move, a merge and a split leave every post in one topic numbered in order with the boards' counts, watches and read marks following; a removal keeps its reason and tells its author; notes record each action.
