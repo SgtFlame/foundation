@@ -14,12 +14,21 @@
 // records only while it is there (else a New messages button shows), and
 // endReached is sent when the oldest record scrolls into view at the top.
 // window and selection still speak in record indexes.
+//
+// dayDivider (forge 26l-1): the server sends each window row's value of
+// the field it names as days, and the list draws a day chip above a row
+// whose local date, in the viewer's zone, differs from the row above it,
+// and keeps the day of the row at the top of the view pinned there while
+// scrolled, so days split at the viewer's midnight, not UTC's.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { Box, Button, Skeleton, TableSortLabel, Typography } from '@mui/material'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { RendererProps } from '../../points.ts'
 import { TableCellValue, type Column } from '../mui/components.tsx'
+import { dayKey } from '../../../time/format.ts'
+import { DayDivider } from '../../../time/TimeStamp.tsx'
+import { useViewerZone } from '../../../time/zone.ts'
 
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
@@ -37,6 +46,11 @@ interface Windowed {
   loaded(index: number): boolean
   selected: Set<string>
   focus: number
+  // topIndex is the record index of the row at the top of the view, and
+  // topStart how far above the view's top it starts (0 when it starts there)
+  topIndex: number
+  topHidden: number
+  scrolled: boolean
   rowProps(index: number): { onClick(e: MouseEvent): void; onDoubleClick(): void; 'aria-selected': boolean; 'data-row': number; 'data-id'?: string }
   onKeyDown(e: KeyboardEvent): void
 }
@@ -263,8 +277,12 @@ function useWindowed(p: RendererProps, rowHeight: number, reverse = false): Wind
     }
   }
 
+  const topItem = items.find((v) => v.end > top)
   return {
     scroller,
+    topIndex: topItem ? topItem.index : -1,
+    topHidden: topItem ? top - topItem.start : 0,
+    scrolled: top > 0,
     items,
     reverse,
     measure: virtual.measureElement,
@@ -290,10 +308,15 @@ function useWindowed(p: RendererProps, rowHeight: number, reverse = false): Wind
   }
 }
 
-function Frame({ w, height, width, children, label, header }: { w: Windowed; height?: number; width?: number; children: ReactNode; label: string; header?: ReactNode }) {
+function Frame({ w, height, width, children, label, header, pinned }: { w: Windowed; height?: number; width?: number; children: ReactNode; label: string; header?: ReactNode; pinned?: ReactNode }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: height ?? '100%', width: width ?? '100%', minHeight: 120, flexShrink: 0, bgcolor: 'background.paper', color: 'text.primary' }}>
       {header}
+      {pinned && (
+        <Box sx={{ position: 'relative', height: 0, zIndex: 2 }}>
+          <Box sx={{ position: 'absolute', top: 4, left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>{pinned}</Box>
+        </Box>
+      )}
       <Box ref={w.scroller} tabIndex={0} role="listbox" aria-label={label} aria-multiselectable onKeyDown={w.onKeyDown} data-virtual-scroller
         sx={{ flex: 1, overflow: 'auto', position: 'relative', outline: 'none', contain: 'strict', '&:focus-visible': { boxShadow: (t) => `inset 0 0 0 2px ${t.palette.primary.main}` } }}>
         <Box sx={{ height: w.total, position: 'relative', width: '100%' }}>{children}</Box>
@@ -330,15 +353,34 @@ export function MuiVirtualList(p: RendererProps) {
   const reverse = p.props.reverse === true
   const w = useWindowed(p, rowHeight, reverse)
   const count = num(p.props.count, 0)
+  const zone = useViewerZone()
+  const days = Array.isArray(p.props.days) ? (p.props.days as unknown[]) : undefined
+  // A row's local day, '' for none, undefined when the window does not hold it
+  const dayAt = (i: number) => (days && w.loaded(i) ? dayKey(days[i - w.offset], zone) : undefined)
+  const startsDay = (i: number) => {
+    const k = dayAt(i)
+    if (!k) return false
+    const j = reverse ? i + 1 : i - 1
+    if (j < 0 || j >= count) return true
+    const above = dayAt(j)
+    return above !== undefined && above !== k
+  }
+  const top = w.topIndex
+  const pinned = days && w.scrolled && top >= 0 && dayAt(top) && !(startsDay(top) && w.topHidden <= 4)
+    ? <DayDivider value={days[top - w.offset]} sticky />
+    : undefined
   if (p.props.count === undefined) return <Typography variant="body2" color="error">mui.virtualList is drawn only inside a prefab</Typography>
   return (
-    <Frame w={w} height={p.props.height as number | undefined} width={p.props.width as number | undefined} label="list">
+    <Frame w={w} height={p.props.height as number | undefined} width={p.props.width as number | undefined} label="list" pinned={pinned}>
       {count === 0 && !p.props.loading && <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>Nothing here</Typography>}
       {w.items.map((v) => {
         return (
           <Box key={v.key} ref={reverse ? w.measure : undefined} data-index={v.display} role="option" {...w.rowProps(v.index)} data-focused={w.focus === v.index}
             sx={reverse ? { ...rowSx, alignItems: 'stretch', borderBottom: 0, cursor: 'default', minHeight: rowHeight } : rowSx} style={rowStyle(v.start, v.size, reverse)}>
-            <Box sx={{ flex: 1, minWidth: 0, px: 1 }}>{w.loaded(v.index) ? p.children[v.index - w.offset] : placeholder(reverse ? rowHeight : v.size)}</Box>
+            <Box sx={{ flex: 1, minWidth: 0, px: 1 }}>
+              {days && startsDay(v.index) && <DayDivider value={days[v.index - w.offset]} />}
+              {w.loaded(v.index) ? p.children[v.index - w.offset] : placeholder(reverse ? rowHeight : v.size)}
+            </Box>
           </Box>
         )
       })}

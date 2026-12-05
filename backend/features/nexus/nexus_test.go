@@ -47,8 +47,8 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/notifications"
 	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
-	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
+	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
 	toolsnodes "github.com/SgtFlame/foundation/backend/features/tools/nodes"
 	"github.com/SgtFlame/foundation/backend/features/ui"
@@ -154,7 +154,7 @@ func newStack(t *testing.T) *stack {
 	messaging.Contribute(reg)
 	msgtest.Contribute(reg)
 	msgtest.ContributeLive(reg, func() connections.Deps { return connDeps }) // msgtest.state, for the test server page (forge 26f-1)
-	oauthproviders.Contribute(reg) // Slack's sign-in, for chat.slack (forge 26g)
+	oauthproviders.Contribute(reg)                                           // Slack's sign-in, for chat.slack (forge 26g)
 	connectors.ContributeAccess(reg)
 	connections.ContributeAccess(reg)
 	notifications.ContributeAccess(reg)
@@ -408,6 +408,8 @@ func TestChannels(t *testing.T) {
 	s.ok(bo, "message.edit", "m1", map[string]any{"text": "hello @ana"})
 	if r := s.get(ana, nexus.EntityMessage, "m1"); str(r, "text") != "hello @ana" || str(r, "edited") != "true" {
 		t.Fatalf("edited: %v", r)
+	} else if at, err := time.Parse(time.RFC3339, str(r, "editedAt")); err != nil || time.Since(at) > time.Minute {
+		t.Fatalf("editedAt (forge 26l-1): %v %v", r["editedAt"], err)
 	}
 	s.ok(ana, "message.delete", "m2", nil)
 	if r := s.get(bo, nexus.EntityMessage, "m2"); str(r, "deleted") != "true" || str(r, "text") != "" {

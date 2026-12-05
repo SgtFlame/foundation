@@ -259,6 +259,18 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 		ids[i] = getPath(rec, "_id")
 	}
 	out.P("count", count, "offset", offset, "ids", ids, "loading", loading, "pageSize", size)
+	// dayDivider (forge 26l-1): each row's value of the field, so the browser
+	// splits days at the viewer's own midnight
+	if dd, ok := out.Props["dayDivider"].(map[string]any); ok {
+		if field, _ := dd["field"].(string); field != "" {
+			days := make([]any, len(rows))
+			for i, rec := range rows {
+				days[i] = getPath(rec, field)
+			}
+			out.P("days", days)
+		}
+		delete(out.Props, "dayDivider")
+	}
 	for _, p := range []string{"scrollTo", "scrollToIndex", "indexAs"} {
 		delete(out.Props, p)
 		delete(out.Bind, p)

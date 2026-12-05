@@ -59,7 +59,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let text = trim(args.text ?? \"\");\n{problem: state == nil ? \"there is no message \" + target : state.deleted ?? false ? \"the message was deleted\" : string(state.author ?? \"\") != me ? \"only its author edits a message\" : text == \"\" ? \"a message needs text; delete it instead\" : \"\",\n messages: [{id: target, set: {text: text, edited: true}, expect: state?._seq}]}\n",
+        "expr": "let text = trim(args.text ?? \"\");\n{problem: state == nil ? \"there is no message \" + target : state.deleted ?? false ? \"the message was deleted\" : string(state.author ?? \"\") != me ? \"only its author edits a message\" : text == \"\" ? \"a message needs text; delete it instead\" : \"\",\n messages: [{id: target, set: {text: text, edited: true, editedAt: now().UTC().Format(\"2006-01-02T15:04:05Z07:00\")}, expect: state?._seq}]}\n",
         "type": "json"
       }
     },

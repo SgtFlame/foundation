@@ -45,6 +45,12 @@
       "type": "bool"
     },
     {
+      "id": "sentAt",
+      "name": "Sent at",
+      "type": "text",
+      "description": "When the pinned message was sent, RFC 3339 (forge 26l-1); createdAt is when it was pinned"
+    },
+    {
       "id": "createdAt",
       "name": "Pinned at",
       "type": "createdAt"
