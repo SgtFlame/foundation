@@ -1361,3 +1361,7 @@ Built 2026-12-05 ([ServerUI.md](ServerUI.md) › *Changed in forge 26l-1*): the 
 ### Forge 26k-1: spaces and channel styles
 
 Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-1*): `nexusChannel.style` (chat, posts, forum) with `nexus.channel.setStyle` (chat to posts only, code `style`), `space`, `spaceOpen` and `announcements`; `nexusSpace`, `nexusSpaceMember` and `nexusSpaceTemplate`; `nexus.space.create|join|addMember|leave|removeMember` with the built-in Team, Class and Community templates; the *Space member* and *Space moderator* roles kept by the `onSpaceMember` and `onSpaceChannel` triggers; spaces in the `channels` query. Later parts: 26k-2 draws posts and holds `announcements`, 26k-3 forums, 26k-4 bridges styles; apps (170, 220) make spaces with `nexus.space.create {subject}`. *On record changed*'s `record` and `old` keep user ids past 2^53 exact, as text: compare them with `string(...)` as before.
+
+### Forge 26k-2: posts
+
+Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-2*): a posts channel's top-level messages are posts with `subject` and a rich-text `body` (`bodyText` its plain text), ordered by `activityAt` (index `by_activity`, kept by `onMessageShape`); `nexus.message.post` needs a subject there and holds `announcements`; `nexus.message.edit` keeps a post's earlier versions as `nexusPostVersion`; `onPostReply` notifies a post's author and repliers. Later parts: 26k-4 bridges posts through `subject` and `body`; a message's `text` stays what notifications, mentions and bridges read.
