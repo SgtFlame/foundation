@@ -1402,6 +1402,18 @@ Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3c-1*): board m
 
 Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3c-2*): `nexus.message.report` keeps a `nexusReport` read by its reporter and the moderators it copies (`mods`), told by `onReport`; `nexus.report.resolve` removes the post through a `nexusModAction` or dismisses the report, with every open report of the post. Later parts: a record only some people should see can copy their ids into a list field its row rule reads (`mods`), as reports do.
 
+### Forge 26k-4a: posts and forums across bridges
+
+Built 2026-12-05 ([Connectors.md](Connectors.md) › *Changed in forge 26k-4a*, [Nexus.md](Nexus.md) › *Changed in forge 26k-4a*): `chat.messaging@1` carries channel styles, subjects and tags; Teams channels are posts channels and Discord forums are forum channels; the Nexus bridges keep subjects, tags and a forum topic's board. Later parts: a new chat type with styled channels passes `contracttest.RunStyles`; a service that gives our own posts back without their key needs the bridge's wait (by subject) or a key of its own.
+
+### Forge 26k-4b: agents in forums
+
+Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-4b*): a listening agent in a forum hears only new topics, answers one nobody has answered under it, and is offered `nexus.similarTopics` to point to an earlier topic; `nexus.readChannel` reads one topic with `topic`. Later parts: a tool an agent should use to find topics reads them through `nexus.similarTopics` or the records' search, so access and row rules decide; a test needing the records' search sets `dataDeps.Search` as `nexus_test.go` does.
+
+### Forge 26l-2a: the People app
+
+Built 2026-12-05 ([People.md](People.md), [RBAC.md](RBAC.md) › *Changed in forge 26l-2a*): the `people` library app (profiles, status, away periods, their commands and tools) seeded in every tenant, and app roles every member holds (`members: true`). Later parts: read a person's zone and hours from `peopleProfile` first; an app whose records every member should read gives a role `members: true` rather than asking for grants.
+
 ### Forge 23d-2 to 23d-4: the release, the VM and the host seed
 
 Built 2026-12-04 ([Infrastructure.md](Infrastructure.md) › *Built in forge 23d-2 to 23d-4*), not yet run on Azure:
@@ -1412,6 +1424,26 @@ Built 2026-12-04 ([Infrastructure.md](Infrastructure.md) › *Built in forge 23d
 - `axiom-unlock` hands out the host's secrets from Vault at boot, through Vault's azure login as the VM's identity.
 
 What later parts must do: keep host secrets in Vault under `foundation/host/*` and hand them out through `axiom-unlock`, never on disk. Reach the containers at their fixed bridge addresses (`10.10.0.10` to `.20`). Test a change to `host-seed.sh` with `go test ./features/infra/deploycheck`.
+
+### Forge 26l-2b: availability
+
+Built 2026-12-05 ([People.md](People.md) › *Built in forge 26l-2b*): the `people.availability` query and tool (away, do not disturb, off hours, busy, available, with their local time), Live's *Rerun at* for queries whose answer changes with the clock, Calendar's *Zone info*, *Query*'s `quiet`, and imports that leave out optional apps' parts. Later parts: show a person's state from `people.availability` (26l-3's card and badges), and give any time-dependent query *Rerun at* rather than a timer job.
+
+### Forge 26l-2c: free time and agents read People
+
+Built 2026-12-05 ([People.md](People.md) › *Built in forge 26l-2c*): `people.hours`, Calendar's free time taking zones, hours and away periods from People first, agents holding member roles, channel agents told who is around, *Run query*'s `quiet`. Later parts: read a person's hours only as profile, then `calAvailability`, then the section's defaults; an app reading another app's query only when it is installed uses *Run query* `quiet`.
+
+### Forge 26l-3a: setting a status
+
+Built 2026-12-05 ([People.md](People.md) › *Built in forge 26l-3a*): the account button's status dot and menu, *Set a status…* and *Set an away message…*, the Account editor's working hours, profile fields and time away, and the viewer's zone from their profile. Later parts: work out a person's local times with `people/status.ts` (`localToInstant`, `until`, `behind`), and show a state with `StatusDot`.
+
+### Forge 26l-3b: the profile card
+
+Built 2026-12-05 ([People.md](People.md) › *Built in forge 26l-3b*): the `people.name` and `people.card` primitives with `PeopleName` and `PeopleCard`, the `people.cardAction` point, *Active now* through presence in `people.online`, and presence avatars opening the card. Later parts: name a person with `people.name` (or `PeopleName`) wherever one is shown, so the card opens there, and add an app's action to the card with a `people.cardAction` contribution.
+
+### Forge 26l-3c: quiet times
+
+Built 2026-12-05 ([People.md](People.md) › *Built in forge 26l-3c*): the bell holds notifications while its person is on Do not disturb or away and gives them once after, with *Notifications paused until …* and *Resume*; the `people.away` banner. Later parts: a new way of telling a person something in the browser (a toast, a sound) goes through the bell's `deliver`, so quiet times hold it too.
 
 ### lancedb-go v0.2.0: no more Rust in the build
 
