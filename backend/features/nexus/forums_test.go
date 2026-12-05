@@ -34,6 +34,7 @@ func TestForums(t *testing.T) {
 		t.Fatalf("t1: %s", m)
 	}
 
+	until(t, "t1 starts with no replies", func() bool { return str(s.get(ana, nexus.EntityMessage, "t1"), "replies") == "0" })
 	s.ok(ana, "message.post", "r1", map[string]any{"channel": "help", "parent": "t1", "text": "Meiosis halves the chromosomes."})
 	until(t, "r1 numbered", func() bool { return str(s.get(ana, nexus.EntityMessage, "r1"), "number") == "1" })
 	s.ok(bo, "message.post", "r2", map[string]any{"channel": "help", "parent": "t1", "text": "Thanks!", "quote": "r1"})
