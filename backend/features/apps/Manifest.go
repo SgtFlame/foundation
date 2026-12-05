@@ -151,6 +151,10 @@ type Role struct {
 	// guest may hold an app's role only when its app says it suits
 	// outsiders.
 	Guests bool `json:"guests,omitempty"`
+	// Members gives the role to every member of the tenant without a grant
+	// (forge 26l-2a: the People app's Member, so everyone reads profiles);
+	// guests hold it only when Guests is set too.
+	Members bool `json:"members,omitempty"`
 }
 
 // Settings become the configuration section app.<id> when the app is

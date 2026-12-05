@@ -276,3 +276,8 @@ Agents search Volumes and memory ([ContextRetrieval.md › Changed in forge 15a]
 - Who is a guest is identity's to say: `authz.SetGuests(identity.GuestFinder(appDB))`; with none set, nobody is a guest.
 
 - The Share dialog marks guests (*· guest*) and offers a guest only the roles a guest may hold (`Role.guests` in `authzservice`'s roles) (forge 26j-4c).
+
+## Changed in forge 26l-2a: roles every member holds
+
+An app's manifest role may say `members: true` (`apps.Role.Members`, kept as `CustomRole.Members`/`Role.Members`): every member of the role's tenant holds it on the tenant without a grant, as an app's principal holds its roles (`authz.MemberGrants`, added to a user principal's grants in `Policy.grantsFor`, so `Check`, `RowRules` and `GET /authz/me` all see it). A guest holds it only when the role also says `guests: true`; agents and apps never do. Use it for what everyone in a tenant should read behind an app's fence, such as the People app's profiles (`People.md`); a type's own access rules still decide writes. `TestMemberRoles` covers it.
+

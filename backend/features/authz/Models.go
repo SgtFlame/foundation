@@ -25,7 +25,10 @@ type CustomRole struct {
 	AgentWarning string
 	// Guests tells whether a guest may hold the app role (forge 26j-4a:
 	// its manifest role's guests).
-	Guests   bool
+	Guests bool
+	// Members tells whether every member of the tenant holds the app role
+	// without a grant (forge 26l-2a: its manifest role's members).
+	Members  bool
 	Revision int
 }
 

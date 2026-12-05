@@ -1,0 +1,1 @@
+**People** (`features/people`, forge 26l-2a, `documentation/People.md`): a person's zone, working hours, status and away periods are the `people` app's `peopleProfile` (id the user id) and `peopleAway`; read them there, never a copy. A manifest role with `members: true` is held by every member of the tenant without a grant (`RBAC.md` › *Changed in forge 26l-2a*).

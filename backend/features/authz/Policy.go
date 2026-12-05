@@ -99,7 +99,7 @@ func (pol *Policy) Roles() (map[uint64]Role, error) {
 // RoleFrom is a custom role as a Role.
 func RoleFrom(c CustomRole) Role {
 	r := Role{ID: c.ID, Name: c.Name, Description: c.Description, Scope: OnTenant, TenantID: c.TenantID, Revision: c.Revision, Permissions: []string{},
-		App: c.AppID, AppRole: c.AppRole, AgentWarning: c.AgentWarning, Guests: c.Guests}
+		App: c.AppID, AppRole: c.AppRole, AgentWarning: c.AgentWarning, Guests: c.Guests, Members: c.Members}
 	_ = json.Unmarshal([]byte(c.Permissions), &r.Permissions)
 	if c.Rules != "" {
 		_ = json.Unmarshal([]byte(c.Rules), &r.Rules)
@@ -292,7 +292,25 @@ func (pol *Policy) grantsFor(p features.Principal, roles map[uint64]Role) ([]Rol
 	case features.PrincipalAgent:
 		return pol.GrantsOfAgent(p.AgentID)
 	}
-	return pol.GrantsOf(p.UserID)
+	grants, err := pol.GrantsOf(p.UserID)
+	if err != nil || p.Kind != features.PrincipalUser {
+		return grants, err
+	}
+	return append(slices.Clip(grants), MemberGrants(roles, p.TenantID, p.Guest)...), nil
+}
+
+// MemberGrants are the app roles every member of the tenant holds without
+// a grant (forge 26l-2a: a manifest role's members), granted on the tenant
+// by the system; a guest holds only those that also take guests.
+func MemberGrants(roles map[uint64]Role, tenant uint64, guest bool) []RoleGrant {
+	var out []RoleGrant
+	for _, r := range roles {
+		if r.Members && r.App != "" && r.TenantID == tenant && tenant != 0 && (!guest || r.Guests) {
+			out = append(out, RoleGrant{RoleID: r.ID, Resource: Resource("tenant", tenant)})
+		}
+	}
+	slices.SortFunc(out, func(a, b RoleGrant) int { return cmp.Compare(a.RoleID, b.RoleID) })
+	return out
 }
 
 // recordReach tells whether a grant on one record (grant ends in

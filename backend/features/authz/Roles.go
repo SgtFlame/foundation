@@ -46,6 +46,9 @@ type Role struct {
 	// Guests tells whether a guest may hold an app role (forge 26j-4a);
 	// built-in and custom roles decide by GuestMay.
 	Guests bool
+	// Members tells that every member of the role's tenant holds an app
+	// role without a grant (forge 26l-2a; guests only with Guests).
+	Members bool
 }
 
 // Holds tells whether the role contains permission.

@@ -1,0 +1,63 @@
+{
+  "id": "peopleProfile",
+  "owner": "app:people",
+  "name": "Profile",
+  "description": "A person's profile in the tenant (forge 26l-2a), its id the person's user id: their time zone, working hours, pronouns, title, phone, avatar and status. Every member reads it; only its person (and the People app) changes it.",
+  "titleField": "user",
+  "fields": [
+    {
+      "id": "user",
+      "name": "Person",
+      "type": "text",
+      "description": "The person's user id, also the profile's id",
+      "required": true
+    },
+    {
+      "id": "zone",
+      "name": "Time zone",
+      "type": "text",
+      "description": "The person's IANA time zone, such as America/Chicago; set by the browser on their first sign-in"
+    },
+    {
+      "id": "workingHours",
+      "name": "Working hours",
+      "type": "json",
+      "description": "The hours they work, by weekday in their own zone: {mon: [{start: \"09:00\", end: \"17:00\"}], …}; a day left out is off, and no hours at all means the calendar section's default"
+    },
+    {
+      "id": "pronouns",
+      "name": "Pronouns",
+      "type": "text",
+      "description": "How to refer to them, such as she/her"
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "Their job title, free text"
+    },
+    {
+      "id": "phone",
+      "name": "Phone",
+      "type": "text",
+      "description": "A phone number to reach them"
+    },
+    {
+      "id": "avatar",
+      "name": "Avatar",
+      "type": "file",
+      "description": "Their picture"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "json",
+      "description": "Their status: {kind: available|dnd|busy|custom, emoji, text, until, setAt}; a status whose until has passed reads as cleared"
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user ?? '') == principal.user)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user ?? '') == principal.user)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}
