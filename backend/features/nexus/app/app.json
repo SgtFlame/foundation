@@ -18,7 +18,8 @@
     "nexusPin",
     "nexusSpace",
     "nexusSpaceMember",
-    "nexusSpaceTemplate"
+    "nexusSpaceTemplate",
+    "nexusPostVersion"
   ],
   "commands": [
     {
@@ -89,14 +90,14 @@
       "graph": "cmd-nexus-message-edit",
       "action": "entity:nexusMessage.update",
       "title": "Edit a message",
-      "description": "Replaces the text of the target message. Only its author edits it, and not once it is deleted."
+      "description": "Replaces the text of the target message, or a post's subject and rich-text body (forge 26k-2), keeping the post as it was as a nexusPostVersion (<id>-v<n>). Only its author edits it, and not once it is deleted."
     },
     {
       "type": "message.post",
       "graph": "cmd-nexus-message-post",
       "action": "entity:nexusMessage.create",
       "title": "Post a message",
-      "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m), and a run confined to some subjects posts only in a channel among them."
+      "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). In a posts channel (forge 26k-2) a top-level message is a post: it needs a subject and may carry a rich-text body (its text is then the subject when left out), and in an announcements channel only the channel's admins and the space's owner and moderators start one; anyone may reply. Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on."
     },
     {
       "type": "reaction.toggle",
@@ -233,7 +234,8 @@
         "entity:nexusPin.*",
         "entity:nexusSpace.*",
         "entity:nexusSpaceMember.*",
-        "entity:nexusSpaceTemplate.*"
+        "entity:nexusSpaceTemplate.*",
+        "entity:nexusPostVersion.*"
       ]
     },
     {
@@ -278,7 +280,9 @@
         "entity:nexusSpaceMember.read",
         "entity:nexusSpaceMember.create",
         "entity:nexusSpaceMember.delete",
-        "entity:nexusSpaceTemplate.read"
+        "entity:nexusSpaceTemplate.read",
+        "entity:nexusPostVersion.read",
+        "entity:nexusPostVersion.create"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -292,7 +296,8 @@
         "nexusBotRun": "string(record.user ?? '') == principal.user",
         "nexusPin": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusSpace": "!(record.private ?? false) || principal.hasRole('spaceMember', record._id) || string(record.owner ?? '') == principal.user",
-        "nexusSpaceMember": "!(record.private ?? false) || principal.hasRole('spaceMember', record.space) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user"
+        "nexusSpaceMember": "!(record.private ?? false) || principal.hasRole('spaceMember', record.space) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user",
+        "nexusPostVersion": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -306,7 +311,8 @@
         "entity:nexusReaction.read",
         "entity:nexusVote.read",
         "entity:nexusApproval.read",
-        "entity:nexusPin.read"
+        "entity:nexusPin.read",
+        "entity:nexusPostVersion.read"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
@@ -315,22 +321,25 @@
         "nexusReaction": "principal.hasRole('member', record.channel)",
         "nexusVote": "principal.hasRole('member', record.channel)",
         "nexusApproval": "principal.hasRole('member', record.channel)",
-        "nexusPin": "principal.hasRole('member', record.channel)"
+        "nexusPin": "principal.hasRole('member', record.channel)",
+        "nexusPostVersion": "principal.hasRole('member', record.channel)"
       }
     },
     {
       "id": "channelAgent",
       "title": "Channel agent",
-      "description": "Granted on one channel by the app to each agent added to it (forge 28m): the agent sees that channel, its members and messages, and posts there; nothing else of the Nexus",
+      "description": "Granted on one channel by the app to each agent added to it (forge 28m): the agent sees that channel, its members and messages, and posts there; nothing else of the Nexus (it may ask for space memberships, forge 26k-2, but sees none)",
       "agentWarning": "The agent will read every message of this channel and may post in it",
       "actions": [
         "entity:nexusChannel.read",
         "entity:nexusMember.read",
         "entity:nexusMessage.read",
         "entity:nexusMessage.create",
-        "entity:nexusVote.read"
+        "entity:nexusVote.read",
+        "entity:nexusSpaceMember.read"
       ],
       "rowRules": {
+        "nexusSpaceMember": "false",
         "nexusChannel": "principal.hasRole('channelAgent', record._id)",
         "nexusMember": "principal.hasRole('channelAgent', record.channel)",
         "nexusMessage": "principal.hasRole('channelAgent', record.channel)",
@@ -492,6 +501,12 @@
       "title": "A channel was made in a space",
       "description": "Makes the space's members members of a channel its owner or a moderator made in it (forge 26k-1), as the app, unless the channel is private itself; in a private space they get the member role on it too.",
       "graph": "nexus-onSpaceChannel"
+    },
+    {
+      "id": "onPostReply",
+      "title": "A post was replied to",
+      "description": "Tells a post's followers (its author and everyone who has replied) of each new reply (forge 26k-2), as the app, keyed per reply.",
+      "graph": "nexus-onPostReply"
     }
   ],
   "tools": [

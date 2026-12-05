@@ -53,6 +53,7 @@ const (
 	EntitySpace         = "nexusSpace"         // forge 26k-1: channels gathered for a team, a class or a community
 	EntitySpaceMember   = "nexusSpaceMember"   // forge 26k-1: one membership of a space, <space>-<user>
 	EntitySpaceTemplate = "nexusSpaceTemplate" // forge 26k-1: a tenant's own channels for new spaces
+	EntityPostVersion   = "nexusPostVersion"   // forge 26k-2: a post as it was before an edit
 )
 
 //go:embed app

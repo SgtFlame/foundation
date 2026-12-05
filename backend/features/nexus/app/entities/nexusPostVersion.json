@@ -1,0 +1,79 @@
+{
+  "name": "Post version",
+  "description": "An earlier version of a post (forge 26k-2), id <post>-v<n>: its subject, body and text before the author's n-th edit, kept by nexus.message.edit so a post's history can be read.",
+  "owner": "app:nexus",
+  "titleField": "subject",
+  "fields": [
+    {
+      "id": "post",
+      "name": "Post",
+      "type": "text",
+      "required": true,
+      "description": "The post's message id"
+    },
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "text",
+      "required": true
+    },
+    {
+      "id": "private",
+      "name": "Private",
+      "type": "bool",
+      "default": false,
+      "description": "Its channel's, copied so the row rule needs no lookup"
+    },
+    {
+      "id": "version",
+      "name": "Version",
+      "type": "number",
+      "description": "1 for the post as first written, then one more per edit"
+    },
+    {
+      "id": "subject",
+      "name": "Subject",
+      "type": "text"
+    },
+    {
+      "id": "body",
+      "name": "Body",
+      "type": "richText"
+    },
+    {
+      "id": "text",
+      "name": "Text",
+      "type": "markdown"
+    },
+    {
+      "id": "by",
+      "name": "Edited by",
+      "type": "text",
+      "description": "Who made the edit that replaced it"
+    },
+    {
+      "id": "writtenAt",
+      "name": "Written at",
+      "type": "text",
+      "description": "When this version was written (RFC 3339)"
+    },
+    {
+      "id": "createdAt",
+      "name": "Replaced at",
+      "type": "createdAt"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_post",
+      "fields": [
+        "post",
+        "version"
+      ]
+    }
+  ],
+  "access": {
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}
