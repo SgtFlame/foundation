@@ -173,7 +173,7 @@ export function zoneCity(zone: string): string {
 // zoneShort is the zone's short name at an instant where the language has
 // one (CST, CET), else its offset (UTC+9)
 export function zoneShort(zone: string, at: number, locale?: string): string {
-  const short = new Intl.DateTimeFormat(locale ?? 'en-US', { timeZone: zone, timeZoneName: 'short' }).formatToParts(new Date(at)).find((p) => p.type === 'timeZoneName')?.value ?? ''
+  const short = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'short' }).formatToParts(new Date(at)).find((p) => p.type === 'timeZoneName')?.value ?? ''
   if (short && !/^(GMT|UTC)/.test(short)) return short
   const m = offsetMinutes(new Date(at), zone)
   if (m === 0) return 'UTC'
@@ -182,9 +182,10 @@ export function zoneShort(zone: string, at: number, locale?: string): string {
   return `UTC${m < 0 ? '−' : '+'}${h}${rest ? `:${String(rest).padStart(2, '0')}` : ''}`
 }
 
-// localLine is a card's local time: "4:32 PM in Chicago (CST)"
+// localLine is a card's local time: "4:32 PM in Chicago (CST)", in the
+// viewer's language when locale is left out
 export function localLine(zone: string, at: number, locale?: string): string {
-  const time = new Date(at).toLocaleTimeString(locale ?? 'en-US', { timeStyle: 'short', timeZone: zone })
+  const time = new Date(at).toLocaleTimeString(locale, { timeStyle: 'short', timeZone: zone })
   return `${time} in ${zoneCity(zone)} (${zoneShort(zone, at, locale)})`
 }
 
@@ -195,7 +196,7 @@ export function awayRange(a: { start: string; end: string; allDay?: boolean }, t
   const s = Date.parse(a.start)
   const e = Date.parse(a.end)
   if (Number.isNaN(s) || Number.isNaN(e)) return ''
-  const loc = locale ?? 'en-US'
+  const loc = locale
   if (a.allDay) {
     const first = new Date(s).toLocaleDateString(loc, { month: 'short', day: 'numeric', timeZone: theirZone })
     const last = new Date(e - 1).toLocaleDateString(loc, { month: 'short', day: 'numeric', timeZone: theirZone })

@@ -70,18 +70,19 @@ test('how far another zone is from the viewer', () => {
 
 test('a card names the local time and zone', () => {
   const at = Date.parse('2026-12-01T22:32:00Z')
-  assert.equal(localLine(chicago, at), '4:32 PM in Chicago (CST)')
-  assert.equal(localLine(tokyo, at), '7:32 AM in Tokyo (UTC+9)')
+  assert.equal(localLine(chicago, at, 'en-US'), '4:32 PM in Chicago (CST)')
+  assert.equal(localLine(tokyo, at, 'en-US'), '7:32 AM in Tokyo (UTC+9)')
   assert.equal(zoneCity('America/Argentina/Buenos_Aires'), 'Buenos Aires')
+  assert.equal(localLine(chicago, at, 'en-GB'), '16:32 in Chicago (UTC−6)')
   // the short name follows daylight saving
-  assert.equal(localLine(chicago, Date.parse('2026-07-01T21:32:00Z')), '4:32 PM in Chicago (CDT)')
+  assert.equal(localLine(chicago, Date.parse('2026-07-01T21:32:00Z'), 'en-US'), '4:32 PM in Chicago (CDT)')
 })
 
 test('a card shows an away period: whole days in their zone, times in the viewer', () => {
   const days = away({ from: '2026-12-20', to: '2027-01-02', allDay: true }, tokyo)
-  assert.equal(awayRange(days, tokyo, chicago), 'Dec 20 – Jan 2')
+  assert.equal(awayRange(days, tokyo, chicago, 'en-US'), 'Dec 20 – Jan 2')
   const one = away({ from: '2026-12-21', to: '2026-12-21', allDay: true }, tokyo)
-  assert.equal(awayRange(one, tokyo, chicago), 'Dec 21')
+  assert.equal(awayRange(one, tokyo, chicago, 'en-US'), 'Dec 21')
   const hours = away({ from: '2026-12-21', to: '2026-12-21', allDay: false, fromTime: '09:00', toTime: '12:00' }, berlin)
-  assert.equal(awayRange(hours, berlin, chicago), 'Dec 21, 2:00 AM – 5:00 AM')
+  assert.equal(awayRange(hours, berlin, chicago, 'en-US'), 'Dec 21, 2:00 AM – 5:00 AM')
 })
