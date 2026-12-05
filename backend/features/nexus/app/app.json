@@ -15,7 +15,10 @@
     "nexusLinkCode",
     "nexusLinkClaim",
     "nexusBotRun",
-    "nexusPin"
+    "nexusPin",
+    "nexusSpace",
+    "nexusSpaceMember",
+    "nexusSpaceTemplate"
   ],
   "commands": [
     {
@@ -44,7 +47,7 @@
       "graph": "cmd-nexus-channel-create",
       "action": "entity:nexusChannel.create",
       "title": "New channel",
-      "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, and whether it is private (seen only by its members; fixed once made). Its maker becomes its owner and first member, an admin."
+      "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) and whether only the space's owner and moderators start posts there (announcements). Its maker becomes its owner and first member, an admin."
     },
     {
       "type": "channel.join",
@@ -136,13 +139,55 @@
       "action": "entity:nexusMessage.read",
       "title": "Pin a message",
       "description": "Pins the target message to its channel (args.pinned true, the default) or unpins it (false), for the channel's Pinned tab (forge 26d-4): anyone who can read the message may."
+    },
+    {
+      "type": "channel.setStyle",
+      "graph": "cmd-nexus-channel-setStyle",
+      "action": "entity:nexusChannel.read",
+      "title": "Change a channel's style",
+      "description": "Changes the target channel's style (forge 26k-1). Only its owner, and only from chat to posts: a forum's topics and posts' discussions would have nowhere to go, so other changes are refused (code style)."
+    },
+    {
+      "type": "space.addMember",
+      "graph": "cmd-nexus-space-addMember",
+      "action": "entity:nexusSpace.read",
+      "title": "Add someone to a space",
+      "description": "Adds a person (args.user, a user id) to the target space (forge 26k-1) as a member, or a moderator (args.role) when the space's owner adds them; the app then makes them a member of its channels. Only the space's owner or a moderator adds people; adding someone again changes nothing."
+    },
+    {
+      "type": "space.create",
+      "graph": "cmd-nexus-space-create",
+      "action": "entity:nexusSpace.create",
+      "title": "New space",
+      "description": "Makes a space with its channels in one batch (forge 26k-1), its target the new space's id: a name, a description, an icon, whether it is private (seen only by its members, with its channels; fixed once made), the template its channels come from (team: general and announcements; class: discussion, questions as a forum and announcements; community: welcome, forum and off-topic; or a nexusSpaceTemplate record's id; team when left out) and what it belongs to (subject, for an app making one per course or section). Its maker becomes its owner and a member of each channel."
+    },
+    {
+      "type": "space.join",
+      "graph": "cmd-nexus-space-join",
+      "action": "entity:nexusSpace.read",
+      "title": "Join a space",
+      "description": "Joins the target space (forge 26k-1) as a member, and with it each of its channels that is not private itself. Only a space that is not private or archived; joining again changes nothing."
+    },
+    {
+      "type": "space.leave",
+      "graph": "cmd-nexus-space-leave",
+      "action": "entity:nexusSpace.read",
+      "title": "Leave a space",
+      "description": "Leaves the target space (forge 26k-1): the caller's membership ends, and the app takes them out of its channels. Its owner cannot leave it."
+    },
+    {
+      "type": "space.removeMember",
+      "graph": "cmd-nexus-space-removeMember",
+      "action": "entity:nexusSpace.read",
+      "title": "Remove someone from a space",
+      "description": "Takes a person (args.user, a user id) out of the target space (forge 26k-1) and, through the app, out of its channels. Only the space's owner or a moderator removes people, only the owner removes a moderator, and nobody removes the owner."
     }
   ],
   "queries": [
     {
       "name": "channels",
       "graph": "qry-nexus-channels",
-      "description": "The caller's channels and direct conversations, from their memberships ({channels: [{id, name, topic, kind, private, archived, peer, peerName, role, seen}]}), named channels by name, then direct conversations; with the unread query per channel for its counts."
+      "description": "The caller's channels and direct conversations, from their memberships ({channels: [{id, name, topic, kind, style, space, announcements, private, archived, peer, peerName, role, seen}], spaces: [{id, name, description, icon, private, role}], others: [spaces not private that the caller may join]}), named channels by name, then direct conversations, and spaces by name (forge 26k-1); with the unread query per channel for its counts."
     },
     {
       "name": "messages",
@@ -185,13 +230,16 @@
         "entity:nexusLinkCode.*",
         "entity:nexusLinkClaim.*",
         "entity:nexusBotRun.*",
-        "entity:nexusPin.*"
+        "entity:nexusPin.*",
+        "entity:nexusSpace.*",
+        "entity:nexusSpaceMember.*",
+        "entity:nexusSpaceTemplate.*"
       ]
     },
     {
       "id": "user",
       "title": "Nexus user",
-      "description": "Makes channels and direct conversations, joins channels that are not private, posts, edits and deletes their own messages and reacts; sees a private channel only once a member",
+      "description": "Makes channels and direct conversations, joins channels that are not private, posts, edits and deletes their own messages and reacts; sees a private channel only once a member; makes spaces, joins spaces that are not private and sees a private space only once a member",
       "actions": [
         "entity:nexusChannel.read",
         "entity:nexusChannel.create",
@@ -224,7 +272,13 @@
         "entity:nexusBotRun.read",
         "entity:nexusPin.read",
         "entity:nexusPin.create",
-        "entity:nexusPin.delete"
+        "entity:nexusPin.delete",
+        "entity:nexusSpace.read",
+        "entity:nexusSpace.create",
+        "entity:nexusSpaceMember.read",
+        "entity:nexusSpaceMember.create",
+        "entity:nexusSpaceMember.delete",
+        "entity:nexusSpaceTemplate.read"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -236,7 +290,9 @@
         "nexusIdentity": "string(record.user ?? '') == principal.user",
         "nexusLinkClaim": "string(record.user ?? '') == principal.user",
         "nexusBotRun": "string(record.user ?? '') == principal.user",
-        "nexusPin": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
+        "nexusPin": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusSpace": "!(record.private ?? false) || principal.hasRole('spaceMember', record._id) || string(record.owner ?? '') == principal.user",
+        "nexusSpaceMember": "!(record.private ?? false) || principal.hasRole('spaceMember', record.space) || string(record.user ?? '') == principal.user"
       }
     },
     {
@@ -279,6 +335,34 @@
         "nexusMember": "principal.hasRole('channelAgent', record.channel)",
         "nexusMessage": "principal.hasRole('channelAgent', record.channel)",
         "nexusVote": "principal.hasRole('channelAgent', record.channel)"
+      }
+    },
+    {
+      "id": "spaceMember",
+      "title": "Space member",
+      "description": "Granted on one space by the app to each of its members (forge 26k-1): sees a private space and its members",
+      "actions": [
+        "entity:nexusSpace.read",
+        "entity:nexusSpaceMember.read"
+      ],
+      "rowRules": {
+        "nexusSpace": "principal.hasRole('spaceMember', record._id)",
+        "nexusSpaceMember": "principal.hasRole('spaceMember', record.space)"
+      }
+    },
+    {
+      "id": "spaceModerator",
+      "title": "Space moderator",
+      "description": "Granted on one space by the app to its owner and moderators (forge 26k-1): adds and removes its members, makes channels in it and starts posts in its announcements-only channels",
+      "actions": [
+        "entity:nexusSpace.read",
+        "entity:nexusSpaceMember.read",
+        "entity:nexusSpaceMember.create",
+        "entity:nexusSpaceMember.delete"
+      ],
+      "rowRules": {
+        "nexusSpace": "principal.hasRole('spaceModerator', record._id)",
+        "nexusSpaceMember": "principal.hasRole('spaceModerator', record.space)"
       }
     }
   ],
@@ -396,6 +480,18 @@
       "graph": "nexus-onReactionCount",
       "title": "Count a message's reactions",
       "description": "Keeps a message's reaction counts when someone's reactions to it change (forge 26d-4)"
+    },
+    {
+      "id": "onSpaceMember",
+      "title": "A space membership changed",
+      "description": "Keeps a space's channels in step with its members, as the app (forge 26k-1): a member someone may add (the owner, a moderator, or themselves in a space that is not private) gets the Space member role and joins its channels that are not private themselves; owners and moderators added by the owner or a moderator get Space moderator; leaving takes them out and revokes both.",
+      "graph": "nexus-onSpaceMember"
+    },
+    {
+      "id": "onSpaceChannel",
+      "title": "A channel was made in a space",
+      "description": "Makes the space's members members of a channel its owner or a moderator made in it (forge 26k-1), as the app, unless the channel is private itself; in a private space they get the member role on it too.",
+      "graph": "nexus-onSpaceChannel"
     }
   ],
   "tools": [

@@ -1,0 +1,71 @@
+{
+  "name": "Space",
+  "description": "A named group of channels (forge 26k-1), as a Teams team or a Discord server's category: a class, a team or a community. Made with its channels from a template by space.create; its members are its nexusSpaceMember records, and they are members of every channel in it that is not private itself. A private space and its channels are seen only by its members",
+  "owner": "app:nexus",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "required": true,
+      "description": "What it is called, such as Biology 101, fall section"
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "text",
+      "description": "One or two lines on what it is for"
+    },
+    {
+      "id": "icon",
+      "name": "Icon",
+      "type": "text",
+      "description": "An emoji or a Material icon name shown beside its name"
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "relation",
+      "relation": {
+        "entity": "user"
+      },
+      "description": "Who made it; owns it with the members whose role is owner"
+    },
+    {
+      "id": "private",
+      "name": "Private",
+      "type": "bool",
+      "default": false,
+      "description": "Seen only by its members, with its channels; fixed when it is made"
+    },
+    {
+      "id": "subject",
+      "name": "Subject",
+      "type": "json",
+      "description": "What the space belongs to, {type, id, label}, such as a course or a program (170, 220); set by the app that made it"
+    },
+    {
+      "id": "template",
+      "name": "Template",
+      "type": "text",
+      "description": "The template it was made from: team, class, community, or a nexusSpaceTemplate record's id"
+    },
+    {
+      "id": "archived",
+      "name": "Archived",
+      "type": "bool",
+      "default": false,
+      "description": "Read-only, with its channels"
+    },
+    {
+      "id": "createdAt",
+      "name": "Made",
+      "type": "createdAt"
+    }
+  ],
+  "access": {
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

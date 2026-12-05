@@ -1,0 +1,30 @@
+{
+  "name": "Space template",
+  "description": "A tenant's own space template (forge 26k-1): the channels a space made from it starts with. The built-in ones (team, class, community) need no record",
+  "owner": "app:nexus",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "required": true
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "text"
+    },
+    {
+      "id": "channels",
+      "name": "Channels",
+      "type": "json",
+      "description": "[{name, style (chat, posts or forum), topic?, announcements?, private?}], in the order they are listed"
+    },
+    {
+      "id": "createdAt",
+      "name": "Made",
+      "type": "createdAt"
+    }
+  ]
+}

@@ -49,6 +49,10 @@ const (
 	EntityPin       = "nexusPin"       // forge 26d-4: a message pinned to its channel
 	EntityLinkClaim = "nexusLinkClaim" // forge 26j-3a: a person opening a one-time link
 	EntityBotRun    = "nexusBotRun"    // forge 26j-3b: a bot mention's plan, waiting for its confirmation
+
+	EntitySpace         = "nexusSpace"         // forge 26k-1: channels gathered for a team, a class or a community
+	EntitySpaceMember   = "nexusSpaceMember"   // forge 26k-1: one membership of a space, <space>-<user>
+	EntitySpaceTemplate = "nexusSpaceTemplate" // forge 26k-1: a tenant's own channels for new spaces
 )
 
 //go:embed app
