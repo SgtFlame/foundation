@@ -58,6 +58,7 @@ const (
 	EntityTopicMark     = "nexusTopicMark"     // forge 26k-3a: a moderator's or author's mark on a forum topic
 	EntityTopicRead     = "nexusTopicRead"     // forge 26k-3b: how far one person has read a forum topic or board
 	EntityWatch         = "nexusWatch"         // forge 26k-3b: one person watching a forum, board or topic
+	EntityModAction     = "nexusModAction"     // forge 26k-3c: a moderator's action on a forum topic, applied by nexus.mod.apply
 )
 
 //go:embed app

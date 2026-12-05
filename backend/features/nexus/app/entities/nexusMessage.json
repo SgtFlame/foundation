@@ -33,6 +33,9 @@
     {"id": "editedAt", "name": "Edited at", "type": "text", "description": "When its text was last edited, RFC 3339 (forge 26l-1), set by message.edit and by a bridge with the outside service's edit time, shown in the (edited) mark's tooltip"},
     {"id": "versions", "name": "Versions", "type": "number", "description": "How many earlier versions a post has (forge 26k-2), each a nexusPostVersion <id>-v<n>"},
     {"id": "deleted", "name": "Deleted", "type": "bool", "default": false},
+    {"id": "removedReason", "name": "Removed because", "type": "text", "description": "Why a moderator removed it (forge 26k-3c); a removed message keeps its place with no text, like a deleted one"},
+    {"id": "removedBy", "name": "Removed by", "type": "text", "description": "The moderator who removed it"},
+    {"id": "modNotes", "name": "Moderator notes", "type": "json", "description": "A forum topic's moderation history (forge 26k-3c): [{action, text, by, at}] for each move, merge, split, removal and note, kept by the app"},
     {"id": "authorAvatar", "name": "Author (picture)", "type": "text", "description": "An outside author's picture URL, through a bridge, when the service gives one (forge 26f-2)"},
     {"id": "outsideAuthor", "name": "Outside author", "type": "text", "description": "The outside author's member id on the bridged service (forge 26f-2)"},
     {"id": "outsideAt", "name": "Sent outside at", "type": "text", "description": "When a message that came through a bridge was sent on the outside service, RFC 3339 (forge 26l-1), the time it shows; createdAt is when it arrived here"},
@@ -62,7 +65,7 @@
     {"id": "by_helpful", "fields": ["parent", "helpful"]}
   ],
   "access": {
-    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.card == nil && record.sources == nil && record.reactions == nil && record.replies == nil && record.helpful == nil && record.activityAt == nil && record.versions == nil && record.sticky == nil && record.locked == nil && record.solved == nil && record.answer == nil && record.number == nil && record.planned == nil && record.standing == nil && record.outsideFiles == nil && record.outsideReactions == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.card == nil && record.sources == nil && record.reactions == nil && record.replies == nil && record.helpful == nil && record.modNotes == nil && record.removedReason == nil && record.activityAt == nil && record.versions == nil && record.sticky == nil && record.locked == nil && record.solved == nil && record.answer == nil && record.number == nil && record.planned == nil && record.standing == nil && record.outsideFiles == nil && record.outsideReactions == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
     "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.planned == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && record.planned == nil)",
     "delete": "principal.kind == 'app' || principal.kind == 'service'"
   }

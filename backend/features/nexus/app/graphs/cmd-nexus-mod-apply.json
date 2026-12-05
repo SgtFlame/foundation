@@ -1,0 +1,1697 @@
+{
+  "id": "cmd-nexus-mod-apply",
+  "name": "nexus.mod.apply",
+  "description": "Applies the target nexusModAction (forge 26k-3c) in one batch, as the app: a move sets the topic's board and the boards' counts; a merge makes the topic and its replies replies of the other topic, numbered again in the order written, moves its watches there and drops its read marks; a split makes the earliest chosen reply a new topic with the rest as its replies and numbers both again; a removal blanks the post and keeps the reason; every action is added to the topic's moderator notes. Sent by the onModAction trigger; an action is applied once.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "mod.apply",
+    "title": "Apply a moderation action",
+    "description": "Applies the target nexusModAction (forge 26k-3c) in one batch, as the app: a move sets the topic's board and the boards' counts; a merge makes the topic and its replies replies of the other topic, numbered again in the order written, moves its watches there and drops its read marks; a split makes the earliest chosen reply a new topic with the rest as its replies and numbers both again; a removal blanks the post and keeps the reason; every action is added to the topic's moderator notes. Sent by the onModAction trigger; an action is applied once.",
+    "args": {
+      "type": "object",
+      "properties": {}
+    },
+    "area": "rec",
+    "targetType": "nexusModAction",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "topicId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.topic ?? \"\") == \"\" ? \"none\" : string(state.topic)"
+      }
+    },
+    {
+      "id": "topic",
+      "type": "records.get",
+      "title": "The topic acted on",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "msgId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.message ?? \"\") == \"\" ? \"none\" : string(state.message)"
+      }
+    },
+    {
+      "id": "msg",
+      "type": "records.get",
+      "title": "The post removed",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "intoId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.into ?? \"\") == \"\" ? \"none\" : string(state.into)"
+      }
+    },
+    {
+      "id": "into",
+      "type": "records.get",
+      "title": "The topic merged into",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "destId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.board ?? \"\") == \"\" ? \"none\" : string(state.board)"
+      }
+    },
+    {
+      "id": "dest",
+      "type": "records.get",
+      "title": "The board it goes to",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusBoard"
+      }
+    },
+    {
+      "id": "srcId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(topic?.board ?? \"\") == \"\" ? \"none\" : string(topic.board)"
+      }
+    },
+    {
+      "id": "src",
+      "type": "records.get",
+      "title": "The topic's board",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusBoard"
+      }
+    },
+    {
+      "id": "ibId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(into?.board ?? \"\") == \"\" ? \"none\" : string(into.board)"
+      }
+    },
+    {
+      "id": "ib",
+      "type": "records.get",
+      "title": "The other topic's board",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusBoard"
+      }
+    },
+    {
+      "id": "trepliesQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {parent: string(state?.topic ?? \"\") == \"\" ? \"none\" : string(state.topic)}, limit: 2000}"
+      }
+    },
+    {
+      "id": "treplies",
+      "type": "records.query",
+      "title": "The topic's replies",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "irepliesQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {parent: string(state?.into ?? \"\") == \"\" ? \"none\" : string(state.into)}, limit: 2000}"
+      }
+    },
+    {
+      "id": "ireplies",
+      "type": "records.query",
+      "title": "The other topic's replies",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "twatchQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {target: string(state?.topic ?? \"\") == \"\" ? \"none\" : string(state.topic)}, limit: 2000}"
+      }
+    },
+    {
+      "id": "twatch",
+      "type": "records.query",
+      "title": "The topic's watches",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "entity": "nexusWatch"
+      }
+    },
+    {
+      "id": "iwatchQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {target: string(state?.into ?? \"\") == \"\" ? \"none\" : string(state.into)}, limit: 2000}"
+      }
+    },
+    {
+      "id": "iwatch",
+      "type": "records.query",
+      "title": "The other topic's watches",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "entity": "nexusWatch"
+      }
+    },
+    {
+      "id": "treadsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: string(state?.channel ?? \"none\"), subject: string(state?.topic ?? \"\") == \"\" ? \"none\" : string(state.topic)}, limit: 2000}"
+      }
+    },
+    {
+      "id": "treads",
+      "type": "records.query",
+      "title": "The topic's read marks",
+      "position": {
+        "x": 680,
+        "y": 1600
+      },
+      "config": {
+        "entity": "nexusTopicRead"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "let act = string(state?.action ?? \"\");\nlet at = now().UTC().Format(\"2006-01-02T15:04:05.000Z\");\nlet by = string(state?.by ?? \"\");\nlet tid = string(topic?._id ?? \"\");\nlet iid = string(into?._id ?? \"\");\nlet note = {action: act, text: string(state?.text ?? \"\"), by: by, at: at, board: string(dest?.name ?? \"\"), into: string(into?.subject ?? \"\"), subject: string(state?.subject ?? \"\"), message: string(state?.message ?? \"\"), from: string(topic?.subject ?? \"\")};\nlet tnotes = concat(topic?.modNotes ?? [], [note]);\nlet rn = len(treplies ?? []);\nlet ok = state != nil \u0026\u0026 !(state.applied ?? false) \u0026\u0026 topic != nil \u0026\u0026 kind in [\"app\", \"service\"];\nlet done = [{id: target, set: {applied: true}}];\n\nlet moveMsgs = [{id: tid, set: {board: string(dest?._id ?? \"\"), modNotes: tnotes}}];\nlet later = string(dest?.activityAt ?? \"\") \u003c string(topic?.activityAt ?? \"\");\nlet moveBoards = concat(src == nil ? [] : [{id: src._id, set: {topics: max(int(src.topics ?? 0) - 1, 0), posts: max(int(src.posts ?? 0) - 1 - rn, 0)}}],\n  dest == nil ? [] : [{id: dest._id, set: later ? {topics: int(dest.topics ?? 0) + 1, posts: int(dest.posts ?? 0) + 1 + rn, activityAt: string(topic?.activityAt ?? \"\"), lastTopic: tid} : {topics: int(dest.topics ?? 0) + 1, posts: int(dest.posts ?? 0) + 1 + rn}}]);\n\nlet everyone = sortBy(concat(ireplies ?? [], treplies ?? [], topic == nil ? [] : [topic]), string(#.createdAt ?? \"\") + \"|\" + string(#._id));\nlet lastAt = len(everyone) \u003e 0 ? string(last(everyone).createdAt ?? \"\") : \"\";\nlet mergeMsgs = concat(\n  filter(map(everyone, ({id: string(#._id), set: string(#._id) == tid ? {parent: iid, number: #index + 1, board: \"\", sticky: false, replies: 0, modNotes: tnotes} : {parent: iid, number: #index + 1}, same: string(#._id) != tid \u0026\u0026 string(#.parent ?? \"\") == iid \u0026\u0026 int(#.number ?? 0) == #index + 1})), !#.same),\n  [{id: iid, set: {replies: len(everyone), lastReplyAt: lastAt, activityAt: string(into?.activityAt ?? \"\") \u003e lastAt ? string(into.activityAt) : lastAt, modNotes: concat(into?.modNotes ?? [], [note])}}]);\nlet sameBoard = string(src?._id ?? \"\") == string(ib?._id ?? \"\");\nlet mergeBoards = sameBoard ? (src == nil ? [] : [{id: src._id, set: {topics: max(int(src.topics ?? 0) - 1, 0)}}]) :\n  concat(src == nil ? [] : [{id: src._id, set: {topics: max(int(src.topics ?? 0) - 1, 0), posts: max(int(src.posts ?? 0) - 1 - rn, 0)}}],\n    ib == nil ? [] : [{id: ib._id, set: {posts: int(ib.posts ?? 0) + 1 + rn}}]);\nlet iusers = map(iwatch ?? [], string(#.user ?? \"\"));\nlet newWatches = map(filter(twatch ?? [], !(string(#.user ?? \"\") in iusers)), ({id: iid + \"-\" + string(#.user), values: {target: iid, kind: \"topic\", channel: string(into?.channel ?? \"\"), board: string(into?.board ?? \"\"), user: string(#.user), private: into?.private ?? false}}));\nlet oldWatches = map(twatch ?? [], ({id: string(#._id)}));\nlet oldReads = map(filter(treads ?? [], string(#.subject ?? \"\") == tid), ({id: string(#._id)}));\n\nlet posts = state?.posts ?? [];\nlet moved = sortBy(filter(treplies ?? [], string(#._id) in posts), string(#.createdAt ?? \"\") + \"|\" + string(#._id));\nlet keep = sortBy(filter(treplies ?? [], !(string(#._id) in posts)), string(#.createdAt ?? \"\") + \"|\" + string(#._id));\nlet head = first(moved);\nlet hid = string(head?._id ?? \"\");\nlet headAt = len(moved) \u003e 0 ? string(last(moved).createdAt ?? \"\") : \"\";\nlet lostAnswer = string(topic?.answer ?? \"\") in posts;\nlet splitMsgs = head == nil ? [] : concat(\n  [{id: hid, set: {parent: \"\", subject: string(state?.subject ?? \"\"), board: string(dest?._id ?? \"\"), replies: len(moved) - 1, activityAt: headAt, lastReplyAt: len(moved) \u003e 1 ? headAt : \"\", sticky: false, locked: false, solved: false, answer: \"\", tags: [], modNotes: [note]}}],\n  map(moved[1:], ({id: string(#._id), set: {parent: hid, number: #index + 1}})),\n  filter(map(keep, ({id: string(#._id), set: {number: #index + 1}, same: int(#.number ?? 0) == #index + 1})), !#.same),\n  [{id: tid, set: lostAnswer ? {replies: len(keep), modNotes: tnotes, solved: false, answer: \"\"} : {replies: len(keep), modNotes: tnotes}}]);\nlet splitSame = string(src?._id ?? \"\") == string(dest?._id ?? \"\");\nlet splitBoards = head == nil ? [] : splitSame ? (dest == nil ? [] : [{id: dest._id, set: {topics: int(dest.topics ?? 0) + 1}}]) :\n  concat(src == nil ? [] : [{id: src._id, set: {posts: max(int(src.posts ?? 0) - len(moved), 0)}}],\n    dest == nil ? [] : [{id: dest._id, set: {topics: int(dest.topics ?? 0) + 1, posts: int(dest.posts ?? 0) + len(moved)}}]);\n\nlet removed = {deleted: true, text: \"\", mentions: [], files: [], removedReason: string(state?.text ?? \"\"), removedBy: by};\nlet removeMsgs = msg == nil ? [] : string(msg._id) == tid ? [{id: tid, set: fromPairs(concat(toPairs(removed), [[\"modNotes\", tnotes]]))}] :\n  [{id: string(msg._id), set: removed}, {id: tid, set: {modNotes: tnotes}}];\n\n{problem: state == nil ? \"there is no moderation action \" + target : !(kind in [\"app\", \"service\"]) ? \"only the Nexus applies moderation actions\" : \"\",\n messages: !ok ? [] : act == \"move\" ? moveMsgs : act == \"merge\" \u0026\u0026 into != nil ? mergeMsgs : act == \"split\" ? splitMsgs : act == \"remove\" ? removeMsgs : act == \"note\" ? [{id: tid, set: {modNotes: tnotes}}] : [],\n boards: !ok ? [] : act == \"move\" ? moveBoards : act == \"merge\" \u0026\u0026 into != nil ? mergeBoards : act == \"split\" ? splitBoards : [],\n watchesMade: ok \u0026\u0026 act == \"merge\" \u0026\u0026 into != nil ? newWatches : [],\n watchesGone: ok \u0026\u0026 act == \"merge\" \u0026\u0026 into != nil ? oldWatches : [],\n readsGone: ok \u0026\u0026 act == \"merge\" \u0026\u0026 into != nil ? oldReads : [],\n actions: state != nil \u0026\u0026 !(state.applied ?? false) \u0026\u0026 kind in [\"app\", \"service\"] ? done : []}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0list",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.messages ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "update nexusMessage (messages)",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0id",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0w",
+      "type": "records.update",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "w0s",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0x",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.expect",
+        "type": "number"
+      }
+    },
+    {
+      "id": "w1list",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.boards ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1",
+      "type": "flow.forEach",
+      "title": "update nexusBoard (boards)",
+      "position": {
+        "x": 3060,
+        "y": 600
+      }
+    },
+    {
+      "id": "w1id",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w1w",
+      "type": "records.update",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusBoard"
+      }
+    },
+    {
+      "id": "w1s",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1x",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 600
+      },
+      "config": {
+        "expr": "item.expect",
+        "type": "number"
+      }
+    },
+    {
+      "id": "w2list",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "expr": "plan.watchesMade ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w2",
+      "type": "flow.forEach",
+      "title": "create nexusWatch (watchesMade)",
+      "position": {
+        "x": 3400,
+        "y": 800
+      }
+    },
+    {
+      "id": "w2id",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w2w",
+      "type": "records.create",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusWatch"
+      }
+    },
+    {
+      "id": "w2v",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w3list",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "expr": "plan.watchesGone ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w3",
+      "type": "flow.forEach",
+      "title": "delete nexusWatch (watchesGone)",
+      "position": {
+        "x": 3740,
+        "y": 600
+      }
+    },
+    {
+      "id": "w3id",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w3w",
+      "type": "records.delete",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusWatch"
+      }
+    },
+    {
+      "id": "w3x",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.expect",
+        "type": "number"
+      }
+    },
+    {
+      "id": "w4list",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1200
+      },
+      "config": {
+        "expr": "plan.readsGone ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w4",
+      "type": "flow.forEach",
+      "title": "delete nexusTopicRead (readsGone)",
+      "position": {
+        "x": 4080,
+        "y": 600
+      }
+    },
+    {
+      "id": "w4id",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w4w",
+      "type": "records.delete",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusTopicRead"
+      }
+    },
+    {
+      "id": "w4x",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.expect",
+        "type": "number"
+      }
+    },
+    {
+      "id": "w5list",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1400
+      },
+      "config": {
+        "expr": "plan.actions ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w5",
+      "type": "flow.forEach",
+      "title": "update nexusModAction (actions)",
+      "position": {
+        "x": 4420,
+        "y": 600
+      }
+    },
+    {
+      "id": "w5id",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w5w",
+      "type": "records.update",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusModAction"
+      }
+    },
+    {
+      "id": "w5s",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w5x",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 600
+      },
+      "config": {
+        "expr": "item.expect",
+        "type": "number"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "topicId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "topicId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "topic",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "topic",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "msgId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "msgId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "intoId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "intoId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "into",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "into",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "into"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "destId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "destId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dest",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "dest",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "dest"
+      }
+    },
+    {
+      "from": {
+        "node": "topic",
+        "pin": "record"
+      },
+      "to": {
+        "node": "srcId",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "srcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "src",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "src",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "src"
+      }
+    },
+    {
+      "from": {
+        "node": "into",
+        "pin": "record"
+      },
+      "to": {
+        "node": "ibId",
+        "pin": "into"
+      }
+    },
+    {
+      "from": {
+        "node": "ibId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ib",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "ib",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "ib"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "trepliesQ",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "trepliesQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "treplies",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "treplies",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "treplies"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "irepliesQ",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "irepliesQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ireplies",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "ireplies",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "ireplies"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "twatchQ",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "twatchQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "twatch",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "twatch",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "twatch"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "iwatchQ",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "iwatchQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "iwatch",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "iwatch",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "iwatch"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "treadsQ",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "treadsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "treads",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "treads",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "treads"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0s",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0s",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0x",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0x",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "expect"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1s",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1s",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1x",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1x",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "expect"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w2",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w2list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w2id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w2w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w2id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w2v",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w2v",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2w",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w3list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w3",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w3list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w3",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w3",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w3id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w3",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w3w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w3id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w3w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w3",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w3x",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w3x",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w3w",
+        "pin": "expect"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w4list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w3",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w4",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w4list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w4",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w4",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w4id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w4",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w4w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w4id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w4w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w4",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w4x",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w4x",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w4w",
+        "pin": "expect"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w5list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w4",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w5",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w5list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w5",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w5",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w5id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w5",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w5w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w5id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w5w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w5",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w5s",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w5s",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w5w",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "w5",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w5x",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w5x",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w5w",
+        "pin": "expect"
+      }
+    }
+  ]
+}

@@ -267,8 +267,22 @@ The `chat.messaging@1` contract's message author has an optional `avatar`: an ht
 
 `TestForumReadingWatching` covers it.
 
+## Changed in forge 26k-3c-1: moderating a forum
+
+**Who moderates**: a forum's moderators are the channel's owner and admins, its space's owner and moderators, and a board's own moderators (`nexusBoard.moderators`, user ids, named by `nexus.board.update {moderators}` only by the channel's and space's moderators). A board's moderators rename and lock it, make its topics sticky or locked, take replies in its locked topics, and move, merge, split, remove and note there.
+
+**Moderation actions**: `nexus.topic.move {board}`, `nexus.topic.merge {into}`, `nexus.topic.split {posts, subject, board?}`, `nexus.message.remove {reason}` and `nexus.topic.note {text}` (each on its topic or post) check who may act and keep a *Moderation action* (`nexusModAction`: `action`, `channel`, `topic`, `message`, `board`, `into`, `posts`, `subject`, `text`, `by`, `applied`). The `onModAction` trigger sends `nexus.mod.apply` as the app, since a moderator may not change other people's messages, which applies the action in one batch:
+- a **move** sets the topic's board and both boards' topic and post counts; its read marks and watches stay with it (they are keyed by the topic);
+- a **merge** makes the topic and its replies replies of the other topic, every reply numbered again in the order written, moves its watchers' watches to the other topic and drops its read marks;
+- a **split** makes the earliest chosen reply a new topic (`subject`, `board`) with the rest as its replies, and numbers both topics' replies again;
+- a **removal** blanks the post like a deletion and keeps `removedReason` and `removedBy`; its author is told why (key `nexus:<message>:removed`);
+- every action is added to the topic's `modNotes` (`[{action, text, by, at, board, into, subject, from}]`), the moderation history a topic shows.
+
+An action is applied once (`applied`), and only an app or service principal runs `nexus.mod.apply`. `TestForumModeration` covers it.
+
 ## Tests
 
+- `TestForumModeration` (26k-3c-1): only moderators (a board's own among them) act; a move, a merge and a split leave every post in one topic numbered in order with the boards' counts, watches and read marks following; a removal keeps its reason and tells its author; notes record each action.
 - `TestVouchedGuests` (26j-4b): only an administrator vouches; the guest's agent is made, answers a mention, and the request is counted; at the limit the guest is told to wait; once he leaves the tenant his mention gets the link hint.
 
 `go test ./features/nexus`:

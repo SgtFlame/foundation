@@ -1,0 +1,29 @@
+{
+  "name": "Moderation action",
+  "description": "A moderator's action on a forum topic (forge 26k-3c): move it to another board, merge it into another topic, split replies into a new topic, remove a post with a reason, or add a note. Made by nexus.topic.move, nexus.topic.merge, nexus.topic.split, nexus.message.remove and nexus.topic.note once they have checked who may act, and applied in one batch by nexus.mod.apply, which the onModAction trigger sends as the app; kept as the forum's record of who did what.",
+  "owner": "app:nexus",
+  "titleField": "action",
+  "fields": [
+    {"id": "action", "name": "Action", "type": "text", "required": true, "description": "move, merge, split, remove or note"},
+    {"id": "channel", "name": "Channel", "type": "text", "required": true},
+    {"id": "private", "name": "Private", "type": "bool", "default": false, "description": "Its channel's, copied so the row rule needs no lookup"},
+    {"id": "topic", "name": "Topic", "type": "text", "description": "The topic acted on (for remove, the removed message's topic)"},
+    {"id": "message", "name": "Message", "type": "text", "description": "For remove, the message removed"},
+    {"id": "board", "name": "Board", "type": "text", "description": "For move and split, the board it goes to"},
+    {"id": "into", "name": "Into", "type": "text", "description": "For merge, the topic it is merged into"},
+    {"id": "posts", "name": "Posts", "type": "tags", "description": "For split, the replies that become the new topic; the earliest becomes the topic"},
+    {"id": "subject", "name": "Subject", "type": "text", "description": "For split, the new topic's subject"},
+    {"id": "text", "name": "Text", "type": "text", "description": "The reason for a removal, or the note"},
+    {"id": "by", "name": "By", "type": "text", "description": "Who acted"},
+    {"id": "applied", "name": "Applied", "type": "bool", "default": false, "description": "Set by nexus.mod.apply once done"},
+    {"id": "createdAt", "name": "Acted at", "type": "createdAt"}
+  ],
+  "indexes": [
+    {"id": "by_topic", "fields": ["topic", "createdAt"]},
+    {"id": "by_channel", "fields": ["channel", "createdAt"]}
+  ],
+  "access": {
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}
