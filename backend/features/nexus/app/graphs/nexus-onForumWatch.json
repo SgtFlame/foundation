@@ -1,0 +1,527 @@
+{
+  "id": "nexus-onForumWatch",
+  "name": "Tell a forum's watchers",
+  "description": "Tells the people watching a forum, a board or a topic (nexusWatch, forge 26k-3b) of each new topic and reply there, as the app, but for its author and those it mentions (they are told of the mention); a reply's key is nexus:\u003ctopic\u003e:reply:\u003creply\u003e, the one onPostReply uses, so a watcher who also follows the topic is told once, and a topic's nexus:\u003ctopic\u003e:topic.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage",
+        "events": [
+          "created"
+        ],
+        "ownChanges": true
+      }
+    },
+    {
+      "id": "chanId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.channel ?? \"\") == \"\" ? \"none\" : string(record.channel)"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "title": "The channel",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "pid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.parent ?? \"\") == \"\" ? \"none\" : string(record.parent)"
+      }
+    },
+    {
+      "id": "parent",
+      "type": "records.get",
+      "title": "The topic replied to",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "bid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let b = string(record?.parent ?? \"\") == \"\" ? string(record?.board ?? \"\") : string(parent?.board ?? \"\"); b == \"\" ? \"none\" : b"
+      }
+    },
+    {
+      "id": "board",
+      "type": "records.get",
+      "title": "The topic's board",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusBoard"
+      }
+    },
+    {
+      "id": "wq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: chanId}, limit: 5000}"
+      }
+    },
+    {
+      "id": "watches",
+      "type": "records.query",
+      "title": "The forum's watches",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusWatch"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let top = string(record?.parent ?? \"\") == \"\";\nlet topic = top ? record : parent;\nlet tid = top ? id : pid;\nlet by = string(record?.author ?? \"\");\nlet forum = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"forum\" \u0026\u0026 topic != nil \u0026\u0026 string(topic.board ?? \"\") != \"\";\nlet hits = filter(watches ?? [], #.kind == \"forum\" || (#.kind == \"board\" \u0026\u0026 string(#.target) == string(topic?.board ?? \"\")) || (!top \u0026\u0026 #.kind == \"topic\" \u0026\u0026 string(#.target) == tid));\nlet to = filter(uniq(map(hits, string(#.user ?? \"\"))), # != \"\" \u0026\u0026 # != by \u0026\u0026 !(# in (record?.mentions ?? [])));\nlet text = string(record?.text ?? \"\");\n{to: forum ? to : [],\n title: top ? \"New topic on \" + string(board?.name ?? \"the forum\") + \": \" + string(record?.subject ?? \"\") : \"New reply to \" + string(topic?.subject ?? \"\"),\n body: len(text) \u003e 140 ? text[:140] + \"…\" : text,\n link: \"workbench:nexusChannel/\" + string(record?.channel ?? \"\") + \"?message=\" + tid,\n key: top ? \"nexus:\" + id + \":topic\" : \"nexus:\" + pid + \":reply:\" + id}"
+      }
+    },
+    {
+      "id": "any",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(plan.to) \u003e 0"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "to",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.to"
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.title"
+      }
+    },
+    {
+      "id": "body",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.body"
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.link"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "notify",
+      "type": "notify.send",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "kind": "forum",
+        "app": "nexus"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "chanId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "parent",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "parent",
+        "pin": "record"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "board",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wq",
+        "pin": "chanId"
+      }
+    },
+    {
+      "from": {
+        "node": "wq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "watches",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "parent",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "board",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "board"
+      }
+    },
+    {
+      "from": {
+        "node": "watches",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "watches"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "any",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "to",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "title",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "body",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "key",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "any",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "to",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "key"
+      }
+    }
+  ]
+}

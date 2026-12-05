@@ -1,0 +1,754 @@
+{
+  "id": "cmd-nexus-forum-markRead",
+  "name": "nexus.forum.markRead",
+  "description": "Marks how far the caller has read in the target forum channel (forge 26k-3b): a topic (args.topic) up to reply number args.number (its replies count, so all of them when it is the topic's replies), or a board (args.board) as seen now. The mark only moves forward. The forum shows topics with replies past it as new, and a board with activity after it.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "forum.markRead",
+    "title": "Mark read in a forum",
+    "description": "Marks how far the caller has read in the target forum channel (forge 26k-3b): a topic (args.topic) up to reply number args.number (its replies count, so all of them when it is the topic's replies), or a board (args.board) as seen now. The mark only moves forward. The forum shows topics with replies past it as new, and a board with activity after it.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string",
+          "description": "A topic of the forum"
+        },
+        "board": {
+          "type": "string",
+          "description": "A board of the forum"
+        },
+        "number": {
+          "type": "number",
+          "description": "A topic's last reply number read; 0 for the topic alone"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "nexusChannel",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "mineId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-\" + me"
+      }
+    },
+    {
+      "id": "mine",
+      "type": "records.get",
+      "title": "The caller's membership of the channel",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMember"
+      }
+    },
+    {
+      "id": "topicId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.topic ?? \"\") == \"\" ? \"none\" : string(args.topic)"
+      }
+    },
+    {
+      "id": "topic",
+      "type": "records.get",
+      "title": "The topic",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "boardId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.board ?? \"\") == \"\" ? \"none\" : string(args.board)"
+      }
+    },
+    {
+      "id": "board",
+      "type": "records.get",
+      "title": "The board",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusBoard"
+      }
+    },
+    {
+      "id": "readId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "(string(args.topic ?? \"\") != \"\" ? string(args.topic) : string(args.board ?? \"none\")) + \"-\" + me"
+      }
+    },
+    {
+      "id": "read",
+      "type": "records.get",
+      "title": "The caller's read mark",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusTopicRead"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "let isTopic = string(args.topic ?? \"\") != \"\";\nlet subj = isTopic ? string(args.topic) : string(args.board ?? \"\");\nlet found = isTopic ? topic != nil \u0026\u0026 string(topic.channel ?? \"\") == target \u0026\u0026 string(topic.parent ?? \"\") == \"\" : board != nil \u0026\u0026 string(board.channel ?? \"\") == target;\nlet base = state == nil ? \"there is no channel \" + target : string(state.style ?? \"chat\") != \"forum\" ? \"only a forum's topics and boards are read and watched\" : mine == nil ? \"join the channel first\" : (isTopic ? 1 : 0) + (string(args.board ?? \"\") != \"\" ? 1 : 0) != 1 ? \"name a topic or a board\" : !found ? \"there is no such \" + (isTopic ? \"topic\" : \"board\") + \" in this forum\" : \"\";\n\nlet n = int(args.number ?? 0);\nlet was = int(read?.read ?? -1);\nlet at = string(now().UTC().Format(\"2006-01-02T15:04:05.000Z\"));\n{problem: base != \"\" ? base : n \u003c 0 ? \"a reply number is 0 or more\" : \"\",\n made: read != nil ? [] : [{id: subj + \"-\" + me, values: {subject: subj, kind: isTopic ? \"topic\" : \"board\", channel: target, board: isTopic ? string(topic?.board ?? \"\") : subj, user: me, read: n, at: at, private: state?.private ?? false}}],\n moved: read != nil \u0026\u0026 (n \u003e was || !isTopic) ? [{id: read?._id ?? \"\", set: {read: max(n, was), at: at}, expect: read?._seq}] : []}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0list",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.made ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "create nexusTopicRead (made)",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0id",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0w",
+      "type": "records.create",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusTopicRead"
+      }
+    },
+    {
+      "id": "w0v",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1list",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.moved ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1",
+      "type": "flow.forEach",
+      "title": "update nexusTopicRead (moved)",
+      "position": {
+        "x": 2380,
+        "y": 400
+      }
+    },
+    {
+      "id": "w1id",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w1w",
+      "type": "records.update",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusTopicRead"
+      }
+    },
+    {
+      "id": "w1s",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1x",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "expr": "item.expect",
+        "type": "number"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "mineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "topicId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "topicId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "topic",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "topic",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "boardId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "boardId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "board",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "board",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "board"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "readId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "readId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "readId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "read"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0v",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0v",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1s",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1s",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1x",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1x",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "expect"
+      }
+    }
+  ]
+}

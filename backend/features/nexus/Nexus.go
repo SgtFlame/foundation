@@ -56,6 +56,8 @@ const (
 	EntityPostVersion   = "nexusPostVersion"   // forge 26k-2: a post as it was before an edit
 	EntityBoard         = "nexusBoard"         // forge 26k-3a: a board of a forum channel
 	EntityTopicMark     = "nexusTopicMark"     // forge 26k-3a: a moderator's or author's mark on a forum topic
+	EntityTopicRead     = "nexusTopicRead"     // forge 26k-3b: how far one person has read a forum topic or board
+	EntityWatch         = "nexusWatch"         // forge 26k-3b: one person watching a forum, board or topic
 )
 
 //go:embed app

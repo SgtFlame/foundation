@@ -21,7 +21,9 @@
     "nexusSpaceTemplate",
     "nexusPostVersion",
     "nexusBoard",
-    "nexusTopicMark"
+    "nexusTopicMark",
+    "nexusTopicRead",
+    "nexusWatch"
   ],
   "commands": [
     {
@@ -205,6 +207,20 @@
       "action": "entity:nexusMessage.read",
       "title": "Mark a topic",
       "description": "Marks the target forum topic (forge 26k-3a): sticky and locked by a moderator (the channel's owner and admins, its space's owner and moderators); solved, with the reply accepted as its answer, by the topic's author or a moderator."
+    },
+    {
+      "type": "forum.markRead",
+      "graph": "cmd-nexus-forum-markRead",
+      "action": "entity:nexusChannel.read",
+      "title": "Mark read in a forum",
+      "description": "Marks how far the caller has read in the target forum (forge 26k-3b): a topic up to a reply number, or a board as seen now; topics with later replies and boards with later activity show as new."
+    },
+    {
+      "type": "forum.watch",
+      "graph": "cmd-nexus-forum-watch",
+      "action": "entity:nexusChannel.read",
+      "title": "Watch a forum, a board or a topic",
+      "description": "Starts or stops the caller watching the target forum, one of its boards or one of its topics (forge 26k-3b): they are told of new topics and replies there."
     }
   ],
   "queries": [
@@ -260,7 +276,9 @@
         "entity:nexusSpaceTemplate.*",
         "entity:nexusPostVersion.*",
         "entity:nexusBoard.*",
-        "entity:nexusTopicMark.*"
+        "entity:nexusTopicMark.*",
+        "entity:nexusTopicRead.*",
+        "entity:nexusWatch.*"
       ]
     },
     {
@@ -312,7 +330,14 @@
         "entity:nexusBoard.create",
         "entity:nexusBoard.update",
         "entity:nexusTopicMark.read",
-        "entity:nexusTopicMark.create"
+        "entity:nexusTopicMark.create",
+        "entity:nexusTopicRead.read",
+        "entity:nexusTopicRead.create",
+        "entity:nexusTopicRead.update",
+        "entity:nexusTopicRead.delete",
+        "entity:nexusWatch.read",
+        "entity:nexusWatch.create",
+        "entity:nexusWatch.delete"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -329,7 +354,9 @@
         "nexusSpaceMember": "!(record.private ?? false) || principal.hasRole('spaceMember', record.space) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user",
         "nexusPostVersion": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusBoard": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
-        "nexusTopicMark": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
+        "nexusTopicMark": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusTopicRead": "string(record.user) == principal.user",
+        "nexusWatch": "string(record.user) == principal.user"
       }
     },
     {
@@ -551,6 +578,12 @@
       "graph": "nexus-onTopicMark",
       "title": "Apply a topic's mark",
       "description": "Sets the flags a nexusTopicMark names (sticky, locked, solved, answer) on its topic, as the app, since a moderator may not change another person's message (forge 26k-3a)."
+    },
+    {
+      "id": "onForumWatch",
+      "title": "A forum was posted in",
+      "description": "Tells the people watching a forum, a board or a topic of each new topic and reply there (forge 26k-3b), as the app, keyed per topic or reply.",
+      "graph": "nexus-onForumWatch"
     }
   ],
   "tools": [

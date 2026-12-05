@@ -255,6 +255,18 @@ The `chat.messaging@1` contract's message author has an optional `avatar`: an ht
 
 `TestForums` covers it.
 
+## Changed in forge 26k-3b: reading and watching a forum
+
+**Read marks**: `nexus.forum.markRead` (target the forum channel; `topic` and `number`, or `board`) keeps a *Forum read mark* (`nexusTopicRead`, id `<topic or board>-<user>`: `subject`, `kind`, `channel`, `board`, `user`, `read`, `at`, `private`) for its caller only: a topic's last reply number read, which only moves forward, or when a board was last seen. Each person reads only their own marks (the user role's row rule). A forum shows a topic as *New* when it has no mark and *N new* when it has more replies than its mark, and a board with activity after its mark as having new posts.
+
+**Watching**: `nexus.forum.watch` (target the forum; `topic`, `board` or neither for the whole forum; `on`, true by default) keeps a *Forum watch* (`nexusWatch`, id `<topic, board or channel>-<user>`, each person reading only their own). The `onForumWatch` trigger tells the watchers of a forum, of a topic's board and, for a reply, of the topic, of each new topic (key `nexus:<topic>:topic`, *New topic on <board>: <subject>*) and reply (key `nexus:<topic>:reply:<reply>`, the same key `onPostReply` uses, so someone who both follows and watches a topic is told once), leaving out the author and anyone mentioned.
+
+**Helpful**: a message's `helpful` is its count of 👍 reactions, kept by `onReactionCount` (index `by_helpful`: `parent`, `helpful`); a topic's most helpful reply is the one with the most.
+
+**Deviations from the plan**: helpful votes are the 👍 reaction rather than `nexusVote` (which holds a card's slot votes); the read mark is a record per person and topic, not the unread projector; watchers are told once per topic or reply, not in a batch.
+
+`TestForumReadingWatching` covers it.
+
 ## Tests
 
 - `TestVouchedGuests` (26j-4b): only an administrator vouches; the guest's agent is made, answers a mention, and the request is counted; at the limit the guest is told to wait; once he leaves the tenant his mention gets the link hint.
@@ -263,7 +275,7 @@ The `chat.messaging@1` contract's message author has an optional `avatar`: an ht
 - `TestReadChannelTool` runs `nexus.readChannel` as the chat does: passages with their links, deleted messages left out, `since` and `until`, and a private channel refused.
 - `TestChannels` covers posting, a live `unread` subscription, joining, retries, unread counts, mark read, editing, deleting, reactions, mentions and archiving.
 - `TestChannelStyles`, `TestSpaces` and `TestPrivateSpaces` (forge 26k-1) cover styles, the Class template, joining, leaving and private spaces.
-- `TestPosts` and `TestAnnouncements` (forge 26k-2) cover posts, versions and announcements; `TestForums` (forge 26k-3a) boards, tags, topics, numbering, quotes, flags and locks.
+- `TestPosts` and `TestAnnouncements` (forge 26k-2) cover posts, versions and announcements; `TestForums` (forge 26k-3a) boards, tags, topics, numbering, quotes, flags and locks; `TestForumReadingWatching` (forge 26k-3b) read marks, watching and helpful counts.
 - `TestPrivateChannels` covers hiding, adding, a forged membership, leaving and direct conversations.
 - `TestDocument` checks the blueprints-only document.
 - `TestAgents` covers agent members (forge 28m), and `TestAgentCitesAndProposes` citations and proposed replies (forge 26j-2). `TestChatIdentities` covers linking chat accounts (forge 26j-3a), `TestBotMentions` bot mentions with plans and confirmation (forge 26j-3b), and `TestAgentsHearOutsiders` outsiders' requests waiting for a member (forge 26j-3c). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).
