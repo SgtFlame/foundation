@@ -1,0 +1,31 @@
+{
+  "name": "Report",
+  "description": "A member's report of a forum post to its moderators (forge 26k-3c-2): made by nexus.message.report, one per person and post, and resolved by a moderator with nexus.report.resolve, by removing the post or dismissing the report. Seen by its reporter and the moderators it names.",
+  "owner": "app:nexus",
+  "titleField": "reason",
+  "fields": [
+    {"id": "message", "name": "Post", "type": "text", "required": true, "description": "The reported message's id"},
+    {"id": "topic", "name": "Topic", "type": "text", "description": "The post's topic (the post itself for a topic)"},
+    {"id": "board", "name": "Board", "type": "text", "description": "The topic's board"},
+    {"id": "channel", "name": "Channel", "type": "text", "required": true},
+    {"id": "private", "name": "Private", "type": "bool", "default": false, "description": "Its channel's, copied so the row rule needs no lookup"},
+    {"id": "reason", "name": "Reason", "type": "text", "searchable": true, "description": "Why the member reports it"},
+    {"id": "excerpt", "name": "Excerpt", "type": "text", "description": "The post's text when reported, cut to 300 characters"},
+    {"id": "author", "name": "Author", "type": "text", "description": "The reported post's author"},
+    {"id": "by", "name": "Reported by", "type": "text", "description": "Who reported it"},
+    {"id": "mods", "name": "Moderators", "type": "tags", "description": "The user ids of the forum's moderators when it was reported, who see and resolve it"},
+    {"id": "status", "name": "Status", "type": "text", "description": "open, removed (the post was removed) or dismissed"},
+    {"id": "resolvedBy", "name": "Resolved by", "type": "text"},
+    {"id": "note", "name": "Note", "type": "text", "description": "The moderator's note when resolving it"},
+    {"id": "createdAt", "name": "Reported at", "type": "createdAt"}
+  ],
+  "indexes": [
+    {"id": "by_channel", "fields": ["channel", "createdAt"]},
+    {"id": "by_message", "fields": ["message", "createdAt"]}
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.by ?? '') == principal.user && string(record.status ?? '') == 'open')",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && principal.user in map(record.mods ?? [], string(#)))",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}
