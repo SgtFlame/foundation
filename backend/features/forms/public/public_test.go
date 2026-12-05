@@ -26,6 +26,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live/project"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
+	"github.com/SgtFlame/foundation/backend/features/records/files"
 	"github.com/gin-gonic/gin"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -57,7 +58,7 @@ func setup(t *testing.T) *fixture {
 	p := project.New(ns.JS(), reg)
 	t.Cleanup(p.Close)
 	f := &fixture{t: t, p: p, bus: bus.New(p), now: time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)}
-	deps = data.Deps{Projections: p, Bus: f.bus}
+	deps = data.Deps{Projections: p, Bus: f.bus, Files: files.New(ns.JS())}
 	f.deps = &deps
 	entityDeps = entities.Deps{Projections: p, OnPublish: func(a features.ServiceArgs) error { return data.Follow(a, deps) }}
 	for _, name := range []string{forms.EntityForm, forms.EntityField, forms.EntityTarget, forms.EntitySubmission} {
@@ -74,6 +75,7 @@ func setup(t *testing.T) *fixture {
 		map[string]any{"name": "source", "type": "text"},
 		map[string]any{"name": "size", "type": "number"},
 		map[string]any{"name": "news", "type": "bool"},
+		map[string]any{"name": "cv", "type": "file"},
 	}})
 	f.publish("contact")
 	router := gin.New()

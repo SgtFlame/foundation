@@ -44,3 +44,19 @@ The Forms library app (forge iteration 45, `forge/documentation/plans/045-Forms.
   - a replayed page, the honeypot, a fast or forged stamp, and the rate limit;
   - not-found links;
   - the submitter principal refused for another form, an internal form and `record.create`.
+
+## Built in forge 45b-2a: files, steps and embedding
+
+- **Files**: a field of kind `file` targets a `file` field and is drawn as a file input. The form is then sent as `multipart/form-data`, which works without JavaScript.
+  - What a field takes is its `validation.accept` (content types such as `application/pdf` or `image/*`, or extensions such as `.docx`). Without it the field takes `public.Accepted`: PDF, PNG, JPEG, GIF, WebP, plain text, CSV and Office documents, never HTML, SVG or scripts.
+  - A file's type is read from its bytes (`http.DetectContentType`), and from the extension only where the bytes are a zip or text. `validation.maxMB` lowers the 10 MiB limit (`Limits.MaxFile`). A submission carries at most 5 files (`Limits.MaxFiles`).
+  - Files are checked only after the spam checks pass. A file is kept in `FILES_<tenant>` through `records/files.Store.PutForForm`: as uploaded by the form's publisher, whose submission writes it, and marked for that form (`FormOf`). `form.submit` refuses a file answer not uploaded for its form (`forms.FormFiles`), so a file id alone never lets anyone set another of the publisher's files.
+  - The visitor gets a **reference signed for the form** (`<json>.<mac>`, the page key). A page drawn again after a problem carries it in a hidden input, with *Attached: name (size)*, so the file is not sent twice.
+  - `POST /f/<token>/upload` (`field`, `_stamp` (the page's stamp, not used up), `file`) takes one file before the submission and answers `{ref, name, size, sizeText}`. It is rate limited per visitor at 20 a minute. The page's script uses it as soon as a file is chosen and sends the reference in the file's place, so the CSP allows `connect-src 'self'`.
+  - Reading a PDF's text into a text field (`mime.ChildPDF`) is not built: Foundation has no PDF reader, and a `file` field only fills a `file` field.
+- **Steps**: a form with more than one page with fields draws each as a `section` with *Step n of m* and the page's title. The script shows one step at a time with *Back* and *Next*, moves focus to the step's heading, and opens the step holding the first problem. Without the script every step shows.
+- **Embedding**: `GET /f/<token>/embed.js` puts the form in an `iframe` where its `script` tag is, passing the host page's query string (for hidden `fromQuery` fields). The form's page posts `{type: 'axiom-form-height', height}` to its parent, and the script sizes the frame from messages of that frame and origin only.
+- **Tests**: `go test ./features/forms/public` adds:
+  - `TestUploads`: steps and the file input drawn; HTML posing as a PDF and an oversized file refused at their field; a file kept across a refused page by its reference; a forged reference ignored; the contact gets the file; and another form's submission refused that file.
+  - `TestUploadEndpoint`: the reference, a missing stamp and a field without files.
+  - `TestEmbed`.

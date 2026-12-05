@@ -30,6 +30,9 @@ const (
 	metaName        = "name"
 	metaContentType = "content-type"
 	metaUploadedBy  = "uploaded-by"
+	// metaForm is the public form a visitor uploaded the file for (forge
+	// 45b-2): only a submission of that form may set it
+	metaForm = "for-form"
 )
 
 // Store is the tenants' file buckets.
@@ -73,15 +76,45 @@ func (s *Store) bucket(ctx context.Context, tenant uint64) (jetstream.ObjectStor
 // largest size taken; a larger file is refused with data.ErrTooLarge and not
 // kept.
 func (s *Store) Put(ctx context.Context, tenant, user uint64, name, contentType string, r io.Reader, max int64) (records.FileRef, error) {
+	return s.put(ctx, tenant, user, "", name, contentType, r, max)
+}
+
+// PutForForm stores a file a public form's visitor uploads (forge 45b-2),
+// kept as uploaded by the form's publisher, whose submission writes it,
+// and marked for that form alone (FormOf).
+func (s *Store) PutForForm(ctx context.Context, tenant, publisher uint64, form, name, contentType string, r io.Reader, max int64) (records.FileRef, error) {
+	return s.put(ctx, tenant, publisher, form, name, contentType, r, max)
+}
+
+// FormOf is the public form a file was uploaded for ("" for any other
+// file); ok is false when there is no such file.
+func (s *Store) FormOf(ctx context.Context, tenant uint64, id string) (string, bool, error) {
+	b, err := s.bucket(ctx, tenant)
+	if err != nil {
+		return "", false, err
+	}
+	info, err := b.GetInfo(ctx, id)
+	if errors.Is(err, jetstream.ErrObjectNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, log.Wrap(err)
+	}
+	return info.Metadata[metaForm], true, nil
+}
+
+func (s *Store) put(ctx context.Context, tenant, user uint64, form, name, contentType string, r io.Reader, max int64) (records.FileRef, error) {
 	b, err := s.bucket(ctx, tenant)
 	if err != nil {
 		return records.FileRef{}, err
 	}
 	id := strconv.FormatUint(features.NewTSID(), 10)
 	limited := &limitReader{r: r, left: max}
-	info, err := b.Put(ctx, jetstream.ObjectMeta{Name: id, Metadata: map[string]string{
-		metaName: name, metaContentType: contentType, metaUploadedBy: strconv.FormatUint(user, 10),
-	}}, limited)
+	meta := map[string]string{metaName: name, metaContentType: contentType, metaUploadedBy: strconv.FormatUint(user, 10)}
+	if form != "" {
+		meta[metaForm] = form
+	}
+	info, err := b.Put(ctx, jetstream.ObjectMeta{Name: id, Metadata: meta}, limited)
 	if limited.over {
 		if info != nil || err == nil {
 			_ = b.Delete(context.Background(), id)

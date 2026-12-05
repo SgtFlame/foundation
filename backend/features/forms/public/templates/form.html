@@ -32,6 +32,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .summary a { color: var(--err); }
 button { margin-top: 1.5rem; padding: .7rem 1.4rem; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
 @media (prefers-color-scheme: dark) { button { color: #0b0b2a; } }
+input[type=file] { display: block; margin-top: .35rem; font: inherit; }
+.attached { margin: .35rem 0 0; }
+.step { border-top: 1px solid var(--line); margin-top: 1.5rem; }
+.step h2 { outline: none; }
+.count { display: block; font-size: .9rem; font-weight: 400; color: var(--muted); }
+.nav { display: flex; gap: .75rem; flex-wrap: wrap; }
+button.back { color: var(--fg); background: transparent; border: 1px solid var(--line); }
+.js-steps .step { border-top: 0; margin-top: 0; }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 </style>
 </head>
@@ -50,9 +58,13 @@ button { margin-top: 1.5rem; padding: .7rem 1.4rem; font: inherit; font-weight: 
 </div>
 {{end}}
 <p class="help">Fields marked <span class="req" aria-hidden="true">*</span><span class="hp">with an asterisk</span> are required.</p>
-<form id="form" method="post" action="{{.Action}}" novalidate>
+<form id="form" method="post" action="{{.Action}}"{{if .Multipart}} enctype="multipart/form-data" data-upload="{{.Upload}}"{{end}} novalidate>
 <input type="hidden" name="_stamp" value="{{.Stamp}}">
 <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+{{$steps := gt (len .Pages) 1}}{{$count := len .Pages}}
+{{range .Pages}}
+{{if $steps}}<section class="step" data-step="{{.Index}}" aria-labelledby="s-{{.Index}}">
+<h2 id="s-{{.Index}}" tabindex="-1"><span class="count">Step {{inc .Index}} of {{$count}}{{if .Title}}: {{end}}</span>{{.Title}}</h2>{{end}}
 {{range .Fields}}
 {{if .Layout}}
   <div data-field="{{.ID}}"{{with .Condition}} data-condition="{{.}}"{{end}}>
@@ -72,6 +84,14 @@ button { margin-top: 1.5rem; padding: .7rem 1.4rem; font: inherit; font-weight: 
   {{if .Help}}<p class="help" id="h-{{.ID}}">{{.Help}}</p>{{end}}
   {{with .Error}}<p class="error">{{.}}</p>{{end}}
   </div>
+{{else if eq .Input "file"}}
+  <div class="field" data-field="{{.ID}}" data-input="file" data-kind="{{.Kind}}"{{with .Condition}} data-condition="{{.}}"{{end}}>
+  <label for="f-{{.ID}}">{{.Label}}{{if .Required}} <span class="req" aria-hidden="true">*</span>{{end}}</label>
+  {{if .FileName}}<input type="hidden" name="{{.ID}}" value="{{.Value}}"><p class="attached" id="a-{{.ID}}">Attached: {{.FileName}} ({{.FileSize}}). Choose another file to replace it.</p>{{else}}<p class="attached" id="a-{{.ID}}" hidden></p>{{end}}
+  <input type="file" id="f-{{.ID}}" name="{{.ID}}" accept="{{.Accept}}"{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}} aria-describedby="a-{{.ID}}{{if .Help}} h-{{.ID}}{{end}}">
+  {{if .Help}}<p class="help" id="h-{{.ID}}">{{.Help}}</p>{{end}}
+  {{if .Error}}<p class="error" id="e-{{.ID}}">{{.Error}}</p>{{end}}
+  </div>
 {{else}}
   <div class="field" data-field="{{.ID}}" data-input="{{.Input}}" data-kind="{{.Kind}}"{{with .Condition}} data-condition="{{.}}"{{end}}>
   <label for="f-{{.ID}}">{{.Label}}{{if .Required}} <span class="req" aria-hidden="true">*</span>{{end}}</label>
@@ -83,11 +103,13 @@ button { margin-top: 1.5rem; padding: .7rem 1.4rem; font: inherit; font-weight: 
   </div>
 {{end}}
 {{end}}
-<button type="submit">Send</button>
+{{if $steps}}</section>{{end}}
+{{end}}
+<div class="nav"><button type="submit">Send</button></div>
 </form>
-<script>{{.Script}}</script>
 {{if or .Errors .Error}}<script>document.getElementById('summary').focus()</script>{{end}}
 {{end}}
+<script>{{.Script}}</script>
 </main>
 </body>
 </html>
