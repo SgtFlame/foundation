@@ -46,6 +46,7 @@
     {"id": "planFor", "name": "Planned for", "type": "text", "description": "The message whose mention made the agent plan (forge 26j-3c)"},
     {"id": "createdAt", "name": "Sent", "type": "createdAt"},
     {"id": "replies", "name": "Replies", "type": "number", "description": "How many replies its thread has (forge 26d-4), kept by the app"},
+    {"id": "helpful", "name": "Helpful", "type": "number", "description": "How many people found it helpful: its 👍 reactions (forge 26k-3b), kept by the app; a forum topic's most helpful reply has the most"},
     {"id": "lastReplyAt", "name": "Last reply at", "type": "text", "description": "When its thread's last reply was posted, kept by the app"},
     {"id": "activityAt", "name": "Last activity", "type": "text", "description": "When a top-level message was posted or last replied to (RFC 3339, UTC; forge 26k-2), the order of a posts channel's list; kept by the app"},
     {"id": "reactions", "name": "Reactions", "type": "json", "description": "Its reactions as [{emoji, count, users}], kept by the app from the nexusReaction records"},
@@ -57,10 +58,11 @@
     {"id": "by_parent", "fields": ["parent", "createdAt"]},
     {"id": "by_outside", "fields": ["channel", "outsideId"]},
     {"id": "by_activity", "fields": ["channel", "activityAt"]},
-    {"id": "by_board", "fields": ["board", "activityAt"]}
+    {"id": "by_board", "fields": ["board", "activityAt"]},
+    {"id": "by_helpful", "fields": ["parent", "helpful"]}
   ],
   "access": {
-    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.card == nil && record.sources == nil && record.reactions == nil && record.replies == nil && record.activityAt == nil && record.versions == nil && record.sticky == nil && record.locked == nil && record.solved == nil && record.answer == nil && record.number == nil && record.planned == nil && record.standing == nil && record.outsideFiles == nil && record.outsideReactions == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.card == nil && record.sources == nil && record.reactions == nil && record.replies == nil && record.helpful == nil && record.activityAt == nil && record.versions == nil && record.sticky == nil && record.locked == nil && record.solved == nil && record.answer == nil && record.number == nil && record.planned == nil && record.standing == nil && record.outsideFiles == nil && record.outsideReactions == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
     "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.planned == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && record.planned == nil)",
     "delete": "principal.kind == 'app' || principal.kind == 'service'"
   }

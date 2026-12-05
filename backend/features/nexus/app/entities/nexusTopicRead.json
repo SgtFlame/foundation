@@ -1,0 +1,24 @@
+{
+  "name": "Forum read mark",
+  "description": "How far one person has read in a forum (forge 26k-3b), kept by nexus.forum.markRead: a topic's last reply number read, or when a board was last seen. Its id is <topic or board>-<user>; each person sees only their own.",
+  "owner": "app:nexus",
+  "titleField": "subject",
+  "fields": [
+    {"id": "subject", "name": "Topic or board", "type": "text", "required": true, "description": "The topic's message id or the board's id"},
+    {"id": "kind", "name": "Kind", "type": "text", "required": true, "description": "topic or board"},
+    {"id": "channel", "name": "Channel", "type": "text", "required": true},
+    {"id": "board", "name": "Board", "type": "text", "description": "The topic's board, or the board itself"},
+    {"id": "user", "name": "User", "type": "relation", "relation": {"entity": "user"}, "required": true},
+    {"id": "read", "name": "Read up to", "type": "number", "description": "A topic's last reply number read (0: the topic alone); for a board, 0"},
+    {"id": "at", "name": "Read at", "type": "dateTime", "description": "When it was last marked (RFC 3339)"},
+    {"id": "private", "name": "Private", "type": "bool", "default": false}
+  ],
+  "indexes": [
+    {"id": "by_channel", "fields": ["channel"]}
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)"
+  }
+}

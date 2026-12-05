@@ -1,0 +1,24 @@
+{
+  "name": "Forum watch",
+  "description": "One person watching a forum, one of its boards or one of its topics (forge 26k-3b), kept by nexus.forum.watch: the onForumWatch trigger tells them of new topics and replies there. Its id is <topic, board or channel>-<user>; each person sees only their own.",
+  "owner": "app:nexus",
+  "titleField": "target",
+  "fields": [
+    {"id": "target", "name": "Watched", "type": "text", "required": true, "description": "The topic's message id, the board's id or the forum channel's id"},
+    {"id": "kind", "name": "Kind", "type": "text", "required": true, "description": "topic, board or forum"},
+    {"id": "channel", "name": "Channel", "type": "text", "required": true},
+    {"id": "board", "name": "Board", "type": "text", "description": "The topic's board, or the board itself; empty for the forum"},
+    {"id": "user", "name": "User", "type": "relation", "relation": {"entity": "user"}, "required": true},
+    {"id": "private", "name": "Private", "type": "bool", "default": false},
+    {"id": "createdAt", "name": "Since", "type": "createdAt"}
+  ],
+  "indexes": [
+    {"id": "by_target", "fields": ["target"]},
+    {"id": "by_channel", "fields": ["channel"]}
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)"
+  }
+}
