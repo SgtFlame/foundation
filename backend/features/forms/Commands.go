@@ -1,9 +1,11 @@
 package forms
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -307,6 +309,9 @@ func decideSubmit(d live.Decision, deps data.Deps) ([]live.NewEvent, []live.Prob
 	if len(probs) > 0 {
 		return nil, asProblems(probs)
 	}
+	if ps := checkFiles(d, deps, def, a.Form, kept); ps != nil {
+		return nil, ps
+	}
 	// Writes as the publisher, confined by construction to the targets
 	b := data.NewBatch(d, deps).As(as)
 	refused := func(ps []live.Problem) []live.Problem {
@@ -364,4 +369,37 @@ func orEmpty(m map[string]json.RawMessage) map[string]json.RawMessage {
 		return map[string]json.RawMessage{}
 	}
 	return m
+}
+
+// FormFiles are the tenant's files as a public form keeps them (forge
+// 45b-2, records/files.Store): a visitor's upload is kept for one form.
+type FormFiles interface {
+	PutForForm(ctx context.Context, tenant, publisher uint64, form, name, contentType string, r io.Reader, max int64) (records.FileRef, error)
+	FormOf(ctx context.Context, tenant uint64, id string) (form string, ok bool, err error)
+}
+
+// checkFiles refuses a file answer that was not uploaded for this form: a
+// form's files are kept as its publisher's, so a file id alone must not
+// let anyone set another upload of the publisher's on a record.
+func checkFiles(d live.Decision, deps data.Deps, def Definition, form string, kept map[string]json.RawMessage) []live.Problem {
+	for _, f := range def.Fields {
+		a, ok := kept[f.ID]
+		if !ok || f.Kind != KindFile {
+			continue
+		}
+		var ref records.FileRef
+		_ = json.Unmarshal(a, &ref)
+		ff, _ := deps.Files.(FormFiles)
+		if ff == nil {
+			return []live.Problem{{Path: "answers." + f.ID, Code: "file_not_found", Message: labelOf(f) + ": files cannot be kept here"}}
+		}
+		got, ok, err := ff.FormOf(d.Context(), d.Principal.TenantID, ref.ID)
+		if err != nil {
+			return problem("", "the file cannot be read: "+err.Error(), "")
+		}
+		if !ok || got != form {
+			return []live.Problem{{Path: "answers." + f.ID, Code: "file_not_found", Message: labelOf(f) + ": attach the file again"}}
+		}
+	}
+	return nil
 }

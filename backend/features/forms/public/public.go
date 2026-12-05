@@ -56,8 +56,13 @@ type Limits struct {
 	MinFill time.Duration
 	// MaxAge is how long a rendered page may be submitted (6 h).
 	MaxAge time.Duration
-	// MaxBody is the largest form body taken, in bytes (256 KiB).
+	// MaxBody is the largest form body taken, in bytes (256 KiB), files
+	// aside.
 	MaxBody int64
+	// MaxFile is the largest file a visitor may attach (10 MiB), and
+	// MaxFiles how many one submission may carry (5).
+	MaxFile  int64
+	MaxFiles int
 }
 
 func (l Limits) withDefaults() Limits {
@@ -76,6 +81,12 @@ func (l Limits) withDefaults() Limits {
 	if l.MaxBody <= 0 {
 		l.MaxBody = 256 << 10
 	}
+	if l.MaxFile <= 0 {
+		l.MaxFile = 10 << 20
+	}
+	if l.MaxFiles <= 0 {
+		l.MaxFiles = 5
+	}
 	return l
 }
 
@@ -85,7 +96,7 @@ type Deps struct {
 	// JetStream is a tenant's JetStream (project.Projections.JetStreamFor),
 	// where the signing key, used nonces and rate limits are kept.
 	JetStream func(ctx context.Context, tenant uint64) (jetstream.JetStream, error)
-	Limits  Limits
+	Limits    Limits
 	// Now is the clock (time.Now when nil), for tests.
 	Now func() time.Time
 }
@@ -100,6 +111,8 @@ func Register(router gin.IRouter, deps func() Deps) {
 	s := &Server{Deps: deps}
 	router.GET(Path+":token", s.get)
 	router.POST(Path+":token", s.post)
+	router.POST(Path+":token/upload", s.upload)
+	router.GET(Path+":token/embed.js", s.embed)
 }
 
 //go:embed templates/*.html static/*.js
@@ -114,6 +127,7 @@ var script = func() template.JS {
 
 var pages = template.Must(template.New("").Funcs(template.FuncMap{
 	"json": func(v any) string { b, _ := json.Marshal(v); return string(b) },
+	"inc":  func(i int) int { return i + 1 },
 }).ParseFS(files, "templates/*.html"))
 
 func (s *Server) now(d Deps) time.Time {
@@ -155,19 +169,31 @@ func find(ctx context.Context, d Deps, token string) (published, bool) {
 
 // view is what the page template draws.
 type view struct {
-	Title, Description, Action, Stamp, Error, Message string
-	Script                                            template.JS
-	Fields                                            []fieldView
-	Errors                                            []problemView
-	Done                                              bool
+	Title, Description, Action, Upload, Stamp, Error, Message string
+	Script                                                    template.JS
+	// Pages are the form's steps; a form without pages has one, untitled
+	Pages  []pageView
+	Errors []problemView
+	Done   bool
+	// Multipart is set when the form has a file field
+	Multipart bool
+}
+
+// pageView is one step of a form.
+type pageView struct {
+	Title  string
+	Index  int
+	Fields []fieldView
 }
 
 type fieldView struct {
 	ID, Kind, Input, Label, Help, Value string
 	Required, Checked, Layout           bool
-	Options                             []optionView
-	Condition                           string // JSON, for the page's script
-	Error                               string
+	// a file field: what it takes, and the file attached already
+	Accept, FileName, FileSize string
+	Options                    []optionView
+	Condition                  string // JSON, for the page's script
+	Error                      string
 }
 
 type optionView struct {
@@ -194,6 +220,8 @@ func inputOf(kind string) string {
 		return "select"
 	case "multiEnum", "tags":
 		return "checkboxes"
+	case forms.KindFile:
+		return "file"
 	}
 	if strings.Contains(strings.ToLower(kind), "email") {
 		return "email"
@@ -202,7 +230,7 @@ func inputOf(kind string) string {
 }
 
 func (s *Server) render(c *gin.Context, status int, d Deps, p published, values url.Values, probs []forms.Problem, msg string) {
-	v := view{Title: p.def.Title, Action: c.Request.URL.RequestURI(), Error: msg, Script: script}
+	v := view{Title: p.def.Title, Action: c.Request.URL.RequestURI(), Upload: Path + c.Param("token") + "/upload", Error: msg, Script: script}
 	_ = json.Unmarshal(p.form["description"], &v.Description)
 	stamp, err := s.stamp(c.Request.Context(), d, p)
 	if err != nil {
@@ -211,6 +239,13 @@ func (s *Server) render(c *gin.Context, status int, d Deps, p published, values 
 		return
 	}
 	v.Stamp = stamp
+	k, _ := key(c.Request.Context(), d, p.tenant)
+	pageAt := map[string]int{}
+	for _, pg := range p.def.Pages {
+		pageAt[pg.ID] = len(v.Pages)
+		v.Pages = append(v.Pages, pageView{Title: pg.Title, Index: len(v.Pages)})
+	}
+	rest := -1 // the page of fields on no known page
 	byField := map[string]string{}
 	for _, pr := range probs {
 		id := strings.TrimPrefix(pr.Path, "answers.")
@@ -222,6 +257,15 @@ func (s *Server) render(c *gin.Context, status int, d Deps, p published, values 
 			continue
 		}
 		fv := fieldView{ID: f.ID, Kind: f.Kind, Input: inputOf(f.Kind), Label: f.Label, Help: f.Help, Required: f.Required, Layout: !forms.Holds(f.Kind), Error: byField[f.ID]}
+		if f.Kind == forms.KindFile {
+			v.Multipart = true
+			fv.Accept = acceptAttr(f)
+			if ref, ok := readRef(k, p.def.ID, values.Get(f.ID)); ok && values != nil {
+				fv.FileName, fv.FileSize = ref.Name, sizeText(ref.Size)
+			} else {
+				fv.Value = ""
+			}
+		}
 		if f.Condition != nil {
 			b, _ := json.Marshal(f.Condition)
 			fv.Condition = string(b)
@@ -241,8 +285,25 @@ func (s *Server) render(c *gin.Context, status int, d Deps, p published, values 
 			}
 			fv.Options = append(fv.Options, optionView{ID: o.ID, Name: name, Selected: chosen[o.ID]})
 		}
-		v.Fields = append(v.Fields, fv)
+		at, ok := pageAt[f.Page]
+		if !ok {
+			if rest < 0 {
+				rest = len(v.Pages)
+				v.Pages = append(v.Pages, pageView{Index: rest})
+			}
+			at = rest
+		}
+		v.Pages[at].Fields = append(v.Pages[at].Fields, fv)
 	}
+	// steps without fields are left out
+	kept := v.Pages[:0]
+	for _, pg := range v.Pages {
+		if len(pg.Fields) > 0 {
+			pg.Index = len(kept)
+			kept = append(kept, pg)
+		}
+	}
+	v.Pages = kept
 	page(c, status, v)
 }
 
@@ -251,7 +312,7 @@ func page(c *gin.Context, status int, v view) {
 	c.Header("Cache-Control", "no-store")
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
-	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; frame-ancestors *; base-uri 'none'")
+	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors *; base-uri 'none'")
 	c.Status(status)
 	if err := pages.ExecuteTemplate(c.Writer, "form.html", v); err != nil {
 		log.Error(c.Request.Context(), err, "forms: cannot render a public page")
@@ -287,26 +348,36 @@ func (s *Server) post(c *gin.Context) {
 		notFound(c)
 		return
 	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, l.MaxBody)
-	if err := c.Request.ParseForm(); err != nil {
+	multi := strings.HasPrefix(c.ContentType(), "multipart/")
+	limit := l.MaxBody
+	if multi {
+		limit += int64(l.MaxFiles)*l.MaxFile + 64<<10
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+	var err error
+	if multi {
+		err = c.Request.ParseMultipartForm(1 << 20)
+		if c.Request.MultipartForm != nil {
+			defer c.Request.MultipartForm.RemoveAll()
+		}
+	} else {
+		err = c.Request.ParseForm()
+	}
+	if err != nil {
 		page(c, http.StatusRequestEntityTooLarge, view{Title: p.def.Title, Message: "That was too much to send.", Done: true})
 		return
 	}
 	values := c.Request.PostForm
 	visitor := visitorOf(c.Request, p.tenant)
 	now := s.now(d)
-	kv, err := rates(ctx, d, p.tenant)
-	if err == nil {
-		var allowed bool
-		allowed, _, err = take(ctx, kv, "visitor."+p.def.ID+"."+visitor, l.PerVisitor/60, l.PerVisitor, now)
-		if err == nil && allowed {
-			allowed, _, err = take(ctx, kv, "form."+p.def.ID, l.PerForm, l.PerForm*10, now)
-		}
-		if err == nil && !allowed {
-			c.Header("Retry-After", "60")
-			page(c, http.StatusTooManyRequests, view{Title: p.def.Title, Message: "Too many submissions. Please wait a minute and try again.", Done: true})
-			return
-		}
+	allowed, err := s.allow(ctx, d, l, p, "visitor."+p.def.ID+"."+visitor, l.PerVisitor, now)
+	if err == nil && allowed {
+		allowed, err = s.allowForm(ctx, d, l, p, now)
+	}
+	if err == nil && !allowed {
+		c.Header("Retry-After", "60")
+		page(c, http.StatusTooManyRequests, view{Title: p.def.Title, Message: "Too many submissions. Please wait a minute and try again.", Done: true})
+		return
 	}
 	if err != nil {
 		log.Error(ctx, err, "forms: rate limits unavailable")
@@ -325,6 +396,23 @@ func (s *Server) post(c *gin.Context) {
 		return
 	}
 	answers := answersOf(p.def, values)
+	fileAnswers, refs, fileProbs, err := s.files(ctx, d, l, p, c.Request.MultipartForm, values)
+	if err != nil {
+		log.Error(ctx, err, "forms: cannot keep a visitor's files")
+		c.String(http.StatusServiceUnavailable, "This form cannot take files right now.")
+		return
+	}
+	for id, a := range fileAnswers {
+		answers[id] = a
+	}
+	// what is drawn again: the signed references in place of the files
+	for id, r := range refs {
+		values[id] = []string{r}
+	}
+	if len(fileProbs) > 0 {
+		s.render(c, http.StatusUnprocessableEntity, d, p, values, fileProbs, "")
+		return
+	}
 	query := map[string]string{}
 	for k, vs := range c.Request.URL.Query() {
 		if len(vs) > 0 {
@@ -379,7 +467,7 @@ func answersOf(def forms.Definition, values url.Values) map[string]json.RawMessa
 	out := map[string]json.RawMessage{}
 	put := func(id string, v any) { out[id], _ = json.Marshal(v) }
 	for _, f := range def.Fields {
-		if !forms.Holds(f.Kind) || f.Kind == forms.KindHidden {
+		if !forms.Holds(f.Kind) || f.Kind == forms.KindHidden || f.Kind == forms.KindFile {
 			continue
 		}
 		vs := values[f.ID]
@@ -531,4 +619,25 @@ func (s *Server) checkStamp(ctx context.Context, d Deps, p published, st string,
 	}
 	_, err = kv.Create(ctx, parts[1], []byte(p.def.ID))
 	return err == nil
+}
+
+// allow takes one from a visitor's bucket of perMinute a minute (burst as
+// many), shared by every process.
+func (s *Server) allow(ctx context.Context, d Deps, l Limits, p published, key string, perMinute float64, now time.Time) (bool, error) {
+	kv, err := rates(ctx, d, p.tenant)
+	if err != nil {
+		return false, err
+	}
+	ok, _, err := take(ctx, kv, key, perMinute/60, perMinute, now)
+	return ok, err
+}
+
+// allowForm takes one from the form's bucket for everyone.
+func (s *Server) allowForm(ctx context.Context, d Deps, l Limits, p published, now time.Time) (bool, error) {
+	kv, err := rates(ctx, d, p.tenant)
+	if err != nil {
+		return false, err
+	}
+	ok, _, err := take(ctx, kv, "form."+p.def.ID, l.PerForm, l.PerForm*10, now)
+	return ok, err
 }

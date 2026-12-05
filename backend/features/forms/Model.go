@@ -71,7 +71,17 @@ type Validation struct {
 	Min       *float64 `json:"min,omitempty"`
 	Max       *float64 `json:"max,omitempty"`
 	Pattern   string   `json:"pattern,omitempty"`
+	// Accept lists the files a file field takes (forge 45b-2): content
+	// types such as application/pdf or image/*, or extensions such as
+	// .docx; empty takes the public pages' safe defaults.
+	Accept []string `json:"accept,omitempty"`
+	// MaxMB is the largest file a file field takes, in MB (at most the
+	// public pages' limit, 10).
+	MaxMB float64 `json:"maxMB,omitempty"`
 }
+
+// KindFile is a field whose answer is a file a visitor attaches.
+const KindFile = "file"
 
 // FieldTarget is where a field's answer goes: a field of the primary
 // record or of an extra target.
