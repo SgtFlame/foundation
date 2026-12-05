@@ -1,0 +1,711 @@
+{
+  "id": "cmd-nexus-topic-split",
+  "name": "nexus.topic.split",
+  "description": "Splits replies (args.posts) off the target forum topic into a new topic with its own subject (args.subject) on a board of the forum (args.board; the topic's own when left out), forge 26k-3c: the earliest of them becomes the new topic and the rest its replies, and both topics' replies are numbered again in order. Only the channel's owner and admins, its space's owner and moderators and the board's own moderators. The action is kept as a nexusModAction, which the app applies in one batch (nexus.mod.apply).",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "topic.split",
+    "title": "Split a topic",
+    "description": "Splits replies (args.posts) off the target forum topic into a new topic with its own subject (args.subject) on a board of the forum (args.board; the topic's own when left out), forge 26k-3c: the earliest of them becomes the new topic and the rest its replies, and both topics' replies are numbered again in order. Only the channel's owner and admins, its space's owner and moderators and the board's own moderators. The action is kept as a nexusModAction, which the app applies in one batch (nexus.mod.apply).",
+    "args": {
+      "type": "object",
+      "properties": {
+        "posts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The ids of the replies to split off"
+        },
+        "subject": {
+          "type": "string",
+          "description": "The new topic's subject"
+        },
+        "board": {
+          "type": "string",
+          "description": "The board for the new topic; the topic's own when left out"
+        }
+      },
+      "required": [
+        "posts",
+        "subject"
+      ]
+    },
+    "area": "rec",
+    "targetType": "nexusMessage",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "chanId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.channel ?? \"none\")"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "title": "The forum channel",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "mineId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "chanId + \"-\" + me"
+      }
+    },
+    {
+      "id": "mine",
+      "type": "records.get",
+      "title": "The caller's membership of the channel",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMember"
+      }
+    },
+    {
+      "id": "smineId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(chan?.space ?? \"\") == \"\" ? \"none\" : string(chan.space) + \"-\" + me"
+      }
+    },
+    {
+      "id": "smine",
+      "type": "records.get",
+      "title": "The caller's membership of the channel's space",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "boardId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.board ?? \"\") != \"\" ? string(args.board) : string(state?.board ?? \"\") == \"\" ? \"none\" : string(state.board)"
+      }
+    },
+    {
+      "id": "board",
+      "type": "records.get",
+      "title": "The topic's board",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusBoard"
+      }
+    },
+    {
+      "id": "srcId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.board ?? \"\") == \"\" ? \"none\" : string(state.board)"
+      }
+    },
+    {
+      "id": "src",
+      "type": "records.get",
+      "title": "The topic's own board",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusBoard"
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {parent: target}, limit: 2000}"
+      }
+    },
+    {
+      "id": "replies",
+      "type": "records.query",
+      "title": "The topic's replies",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "let isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || string(smine?.role ?? \"\") in [\"owner\", \"moderator\"] || (me != \"\" \u0026\u0026 me in map(src?.moderators ?? [], string(#)));\nlet posts = uniq(map(args.posts ?? [], string(#)));\nlet ids = map(replies ?? [], string(#._id));\nlet subject = trim(string(args.subject ?? \"\"));\n{problem: state == nil ? \"there is no topic \" + target : string(state.parent ?? \"\") != \"\" || string(chan?.style ?? \"chat\") != \"forum\" || string(state.board ?? \"\") == \"\" ? \"only a forum's topics are split\" : !isMod ? \"only moderators split topics\" : subject == \"\" ? \"give the new topic a subject\" : len(posts) == 0 ? \"choose the replies to split off\" : any(posts, !(# in ids)) ? \"only replies of this topic are split off\" : board == nil || string(board.channel ?? \"\") != string(state.channel ?? \"\") ? \"put the new topic on a board of this forum\" : \"\",\n actions: [{id: target + \"-m\" + string(now().UnixNano()), values: {action: \"split\", channel: string(state?.channel ?? \"\"), private: state?.private ?? false, topic: target, by: me, board: string(board?._id ?? \"\"), posts: posts, subject: subject}}]}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0list",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.actions ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "create nexusModAction (actions)",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0id",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0w",
+      "type": "records.create",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusModAction"
+      }
+    },
+    {
+      "id": "w0v",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "chanId"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "mineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "smineId",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "smineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "smineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "smine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "smine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "smine"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "chanId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "boardId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "board",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "board",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "board"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "boardId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "boardId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "srcId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "srcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "src",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "src",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "src"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "replies",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "replies",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "replies"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0v",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0v",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "values"
+      }
+    }
+  ]
+}

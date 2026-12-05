@@ -23,7 +23,8 @@
     "nexusBoard",
     "nexusTopicMark",
     "nexusTopicRead",
-    "nexusWatch"
+    "nexusWatch",
+    "nexusModAction"
   ],
   "commands": [
     {
@@ -199,14 +200,14 @@
       "graph": "cmd-nexus-board-update",
       "action": "entity:nexusBoard.read",
       "title": "Change a board",
-      "description": "Renames the target board, changes its description or place, or locks it so only moderators start topics there (forge 26k-3a). Only the channel's owner and admins and its space's owner and moderators."
+      "description": "Renames the target board, changes its description or place, or locks it so only moderators start topics there (forge 26k-3a). Only the channel's owner and admins and its space's owner and moderators; names the board's own moderators (forge 26k-3c), by the channel's and space's moderators."
     },
     {
       "type": "topic.setFlags",
       "graph": "cmd-nexus-topic-setFlags",
       "action": "entity:nexusMessage.read",
       "title": "Mark a topic",
-      "description": "Marks the target forum topic (forge 26k-3a): sticky and locked by a moderator (the channel's owner and admins, its space's owner and moderators); solved, with the reply accepted as its answer, by the topic's author or a moderator."
+      "description": "Marks the target forum topic (forge 26k-3a): sticky and locked by a moderator (the channel's owner and admins, its space's owner and moderators, and the board's own moderators from forge 26k-3c); solved, with the reply accepted as its answer, by the topic's author or a moderator."
     },
     {
       "type": "forum.markRead",
@@ -221,6 +222,48 @@
       "action": "entity:nexusChannel.read",
       "title": "Watch a forum, a board or a topic",
       "description": "Starts or stops the caller watching the target forum, one of its boards or one of its topics (forge 26k-3b): they are told of new topics and replies there."
+    },
+    {
+      "type": "topic.move",
+      "graph": "cmd-nexus-topic-move",
+      "action": "entity:nexusMessage.read",
+      "title": "Move a topic",
+      "description": "Moves the target forum topic with its replies to another board of its forum (forge 26k-3c). Only the channel's owner and admins, its space's owner and moderators and the board's own moderators."
+    },
+    {
+      "type": "topic.merge",
+      "graph": "cmd-nexus-topic-merge",
+      "action": "entity:nexusMessage.read",
+      "title": "Merge topics",
+      "description": "Merges the target forum topic into another topic of its forum, its posts numbered again in order and its watchers moved (forge 26k-3c). Only the channel's owner and admins, its space's owner and moderators and the board's own moderators."
+    },
+    {
+      "type": "topic.split",
+      "graph": "cmd-nexus-topic-split",
+      "action": "entity:nexusMessage.read",
+      "title": "Split a topic",
+      "description": "Splits replies off the target forum topic into a new topic with its own subject, the earliest becoming the topic (forge 26k-3c). Only the channel's owner and admins, its space's owner and moderators and the board's own moderators."
+    },
+    {
+      "type": "message.remove",
+      "graph": "cmd-nexus-message-remove",
+      "action": "entity:nexusMessage.read",
+      "title": "Remove a post",
+      "description": "Removes the target forum post with a reason, shown in its place and told to its author (forge 26k-3c). Only the channel's owner and admins, its space's owner and moderators and the board's own moderators."
+    },
+    {
+      "type": "topic.note",
+      "graph": "cmd-nexus-topic-note",
+      "action": "entity:nexusMessage.read",
+      "title": "Add a moderator note",
+      "description": "Adds a moderator's note to the target forum topic's moderation history (forge 26k-3c). Only the channel's owner and admins, its space's owner and moderators and the board's own moderators."
+    },
+    {
+      "type": "mod.apply",
+      "graph": "cmd-nexus-mod-apply",
+      "action": "entity:nexusModAction.update",
+      "title": "Apply a moderation action",
+      "description": "Applies the target moderation action in one batch, as the app (forge 26k-3c); sent by the onModAction trigger."
     }
   ],
   "queries": [
@@ -278,7 +321,8 @@
         "entity:nexusBoard.*",
         "entity:nexusTopicMark.*",
         "entity:nexusTopicRead.*",
-        "entity:nexusWatch.*"
+        "entity:nexusWatch.*",
+        "entity:nexusModAction.*"
       ]
     },
     {
@@ -337,7 +381,9 @@
         "entity:nexusTopicRead.delete",
         "entity:nexusWatch.read",
         "entity:nexusWatch.create",
-        "entity:nexusWatch.delete"
+        "entity:nexusWatch.delete",
+        "entity:nexusModAction.read",
+        "entity:nexusModAction.create"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -356,7 +402,8 @@
         "nexusBoard": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusTopicMark": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusTopicRead": "string(record.user) == principal.user",
-        "nexusWatch": "string(record.user) == principal.user"
+        "nexusWatch": "string(record.user) == principal.user",
+        "nexusModAction": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -373,7 +420,8 @@
         "entity:nexusPin.read",
         "entity:nexusPostVersion.read",
         "entity:nexusBoard.read",
-        "entity:nexusTopicMark.read"
+        "entity:nexusTopicMark.read",
+        "entity:nexusModAction.read"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
@@ -385,7 +433,8 @@
         "nexusPin": "principal.hasRole('member', record.channel)",
         "nexusPostVersion": "principal.hasRole('member', record.channel)",
         "nexusBoard": "principal.hasRole('member', record.channel)",
-        "nexusTopicMark": "principal.hasRole('member', record.channel)"
+        "nexusTopicMark": "principal.hasRole('member', record.channel)",
+        "nexusModAction": "principal.hasRole('member', record.channel)"
       }
     },
     {
@@ -584,6 +633,12 @@
       "title": "A forum was posted in",
       "description": "Tells the people watching a forum, a board or a topic of each new topic and reply there (forge 26k-3b), as the app, keyed per topic or reply.",
       "graph": "nexus-onForumWatch"
+    },
+    {
+      "id": "onModAction",
+      "graph": "nexus-onModAction",
+      "title": "Apply a moderation action",
+      "description": "Applies each new moderation action as the app (nexus.mod.apply), since a moderator may not change other people's messages, and tells a removed post's author why (forge 26k-3c)."
     }
   ],
   "tools": [

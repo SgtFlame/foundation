@@ -1,0 +1,3 @@
+### Forge 26k-3c-1: moderating a forum
+
+Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3c-1*): board moderators (`nexusBoard.moderators`); `nexus.topic.move`, `nexus.topic.merge`, `nexus.topic.split`, `nexus.message.remove` and `nexus.topic.note` keep a `nexusModAction` that `onModAction` applies through `nexus.mod.apply` as the app in one batch, renumbering replies, moving counts, watches and read marks, and keeping the topic's `modNotes`. Later parts: a command that changes other people's messages keeps a record of what it decided and lets the app apply it in one command (as `nexusTopicMark` and `nexusModAction` do); 26k-3c-2's reports resolve through `nexus.message.remove`.
