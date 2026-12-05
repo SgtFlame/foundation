@@ -24,7 +24,8 @@
     "nexusTopicMark",
     "nexusTopicRead",
     "nexusWatch",
-    "nexusModAction"
+    "nexusModAction",
+    "nexusReport"
   ],
   "commands": [
     {
@@ -264,6 +265,20 @@
       "action": "entity:nexusModAction.update",
       "title": "Apply a moderation action",
       "description": "Applies the target moderation action in one batch, as the app (forge 26k-3c); sent by the onModAction trigger."
+    },
+    {
+      "type": "message.report",
+      "graph": "cmd-nexus-message-report",
+      "action": "entity:nexusMessage.read",
+      "title": "Report a post",
+      "description": "Reports the target forum post to the forum's moderators (the channel's owner and admins, its space's owner and moderators and the board's own) with a reason (forge 26k-3c-2); one open report per person and post."
+    },
+    {
+      "type": "report.resolve",
+      "graph": "cmd-nexus-report-resolve",
+      "action": "entity:nexusReport.read",
+      "title": "Resolve a report",
+      "description": "Resolves the target report of a forum post by removing the post or dismissing the report, with every open report of the post (forge 26k-3c-2). Only the forum's moderators (the channel's owner and admins, its space's owner and moderators and the board's own)."
     }
   ],
   "queries": [
@@ -322,7 +337,8 @@
         "entity:nexusTopicMark.*",
         "entity:nexusTopicRead.*",
         "entity:nexusWatch.*",
-        "entity:nexusModAction.*"
+        "entity:nexusModAction.*",
+        "entity:nexusReport.*"
       ]
     },
     {
@@ -383,7 +399,10 @@
         "entity:nexusWatch.create",
         "entity:nexusWatch.delete",
         "entity:nexusModAction.read",
-        "entity:nexusModAction.create"
+        "entity:nexusModAction.create",
+        "entity:nexusReport.read",
+        "entity:nexusReport.create",
+        "entity:nexusReport.update"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -403,7 +422,8 @@
         "nexusTopicMark": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusTopicRead": "string(record.user) == principal.user",
         "nexusWatch": "string(record.user) == principal.user",
-        "nexusModAction": "!(record.private ?? false) || principal.hasRole('member', record.channel)"
+        "nexusModAction": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusReport": "string(record.by ?? '') == principal.user || principal.user in map(record.mods ?? [], string(#))"
       }
     },
     {
@@ -639,6 +659,12 @@
       "graph": "nexus-onModAction",
       "title": "Apply a moderation action",
       "description": "Applies each new moderation action as the app (nexus.mod.apply), since a moderator may not change other people's messages, and tells a removed post's author why (forge 26k-3c)."
+    },
+    {
+      "id": "onReport",
+      "graph": "nexus-onReport",
+      "title": "Tell the moderators of a report",
+      "description": "Tells the moderators a report names that a forum post was reported, but for the reporter (forge 26k-3c-2)."
     }
   ],
   "tools": [
