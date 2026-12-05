@@ -259,4 +259,6 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 **Optional requirements** (forge 40g, `documentation/Apps.md` › *Changed in forge 40g*): `requires.optionalApps` names apps a manifest uses when they are installed; its triggers that read their types run only while they are (`Version.TriggerNeeds`, `Trigger.Needs`), so an app that only enriches itself from another names it there, never in `apps`.
 
+**PostgreSQL** (forge 23d-5, `documentation/AIChatEmbed.md`): the databases may be PostgreSQL (`--db`/`--app-db` as `postgres://` URLs, collation `C`). Write SQL both SQLite and PostgreSQL take, or branch on `db.Dialect(gdb)`, and run a changed feature's tests on PostgreSQL too: `FOUNDATION_TEST_POSTGRES=postgres://…` makes every database a test opens a schema there.
+
 **Times a person reads** (forge 26l-1, `documentation/ServerUI.md` › *Changed in forge 26l-1*): show them with `time.stamp` (or `TimeStamp` in React) and day dividers with `mui.virtualList`'s `dayDivider`, in the viewer's zone (`useViewerZone`); never cut or compare the stored UTC text in an `=` expression.

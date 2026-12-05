@@ -1342,6 +1342,12 @@ Built 2026-11-30 ([Docs.md](Docs.md) › *Built in forge 35d-2*). The `docs.driv
 
 Built 2026-11-30 ([Docs.md](Docs.md) › *Built in forge 35e*): the docs app's `createDatabase` tool (a database with its properties and views in one call), `docs.read` giving the page as a citable passage that opens its tab, and *Call graph* with *Catch failures* keeping a callee's own `error` output. Later parts: graphs that call another with *Catch failures* and check its `error` now see the callee's refusals; reading a document in a tool should hand back a passage so the reply can cite it.
 
+### Forge 23d-1: the Azure bootstrap
+
+Built 2026-12-04 ([Infrastructure.md](Infrastructure.md) › *Built in forge 23d-1*). It adds `backend/scripts/deploy/azure-bootstrap.sh`, which makes what an Azure subscription needs before Axiom can make hosts there: the core group, a Key Vault holding Vault's unseal key, the hosts' identity, a budget, a passphrase SSH key and a service principal. It hands the subscription to a running serve as an `infra.azure` connection through `cli infra connect`, which reads the secret from stdin. `infra/deploycheck` runs the script twice against a fake `az`. The seed no longer passes the administrator's password to `jq` as an argument.
+
+What later parts must do: read what the bootstrap made from `azure.env` in its state folder, never ask Azure again for it. Never pass a secret as an argument, not even to a local tool such as `jq`; pipe it on stdin. The `core` resource group kind (`azure.GroupCore`) holds what a location needs before any host.
+
 ### Forge 64f-1: model providers
 
 Built 2026-12-04 ([AIChatEmbed.md](AIChatEmbed.md) › *Built in forge 64f-1*): the Anthropic and Chat Completions providers (OpenAI, Azure OpenAI, local servers), routing each chat call by the catalog's provider, per-provider keys and addresses in `ai.providers`, Claude models in the default catalog, and one provider contract test with stand-in servers for Gemini, Anthropic and Chat Completions. Later parts: a model node or level may now name any catalog model, whatever its provider; code that builds a `ChatInput` itself sets `Provider` or leaves it to the default (Gemini); a mode graph should not depend on one provider's quirks (64f-4 runs the golden prompts on each); 64f-2 adds model terms and the tenant policy on top of this routing.
@@ -1353,6 +1359,14 @@ Built 2026-12-04 ([AIChatEmbed.md](AIChatEmbed.md) › *Built in forge 64f-2*): 
 ### Forge 64f-3: the embedding model
 
 Built 2026-12-04 ([AIChatEmbed.md](AIChatEmbed.md) › *Built in forge 64f-3*): the `ai.embedding` setting naming a catalog embedding model of Gemini or any Chat Completions endpoint, the embedding router asking it for the stores' size, Volumes and Chronicle embedded again when the model changes, and chunks of a class the policy keeps from the model stored without vectors and found by keywords. Later parts: a per-tenant embedding model needs per-tenant store sizes; searchable records do not yet record their model.
+
+### Forge 23d-5: PostgreSQL
+
+Built 2026-12-04 ([AIChatEmbed.md](AIChatEmbed.md), the `db.Open` line). `db.Open` opens a `postgres://` URL with its password given apart and refuses a database whose collation is not `C`. `serve --db` and `--app-db` take such URLs, the password coming from Vault's `server/postgres-password`. Usage's time buckets use `to_char` on PostgreSQL. `FOUNDATION_TEST_POSTGRES` runs every test database as a schema on a PostgreSQL server.
+
+The packages that open databases pass on PostgreSQL 16. Three failures are not PostgreSQL's: `tasks` `TestTaskModel` fails on SQLite too (forge cleanup 0580), `game` timed out, and a few tests flake only while 25 packages run at once on 4 CPUs.
+
+What later parts must do: create PostgreSQL databases with `LC_COLLATE 'C'`, and give raw SQL a PostgreSQL run.
 
 ### Forge 26l-1: timestamps in the viewer's zone
 
@@ -1369,3 +1383,14 @@ Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-2*): a posts ch
 ### Forge 26k-3a: forum boards and topics
 
 Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3a*): a forum channel's `nexusBoard`s (`nexus.board.create`/`update`, for the channel's admins and the space's owners and moderators) and `tags`; its top-level messages are topics with `board`, `tags`, `sticky`, `locked`, `solved` and `answer`, its replies numbered by `onMessageShape` and quoting one post of their topic (`quote`); `nexus.topic.setFlags` writes a `nexusTopicMark` that the `onTopicMark` trigger applies as the app. Later parts: 26k-3b reads `number` for *Jump to first unread*; 26k-3c's move, merge and split renumber replies and keep the board counts (`topics`, `posts`) as `onMessageShape` does.
+
+### Forge 23d-2 to 23d-4: the release, the VM and the host seed
+
+Built 2026-12-04 ([Infrastructure.md](Infrastructure.md) › *Built in forge 23d-2 to 23d-4*), not yet run on Azure:
+- `package.sh --ui` packages a web UI.
+- `infra.azure` takes `inboundPorts`, `osDiskType`, `osDiskSizeGB` and `identityId`.
+- `cli infra deploy` puts a host pool into a configuration, then plans and applies it.
+- `scripts/deploy/host-seed.sh` and `host/host.sh` seed the VM: LXD with vault, nats, postgres and axiom containers, nginx, and WireGuard.
+- `axiom-unlock` hands out the host's secrets from Vault at boot, through Vault's azure login as the VM's identity.
+
+What later parts must do: keep host secrets in Vault under `foundation/host/*` and hand them out through `axiom-unlock`, never on disk. Reach the containers at their fixed bridge addresses (`10.10.0.10` to `.20`). Test a change to `host-seed.sh` with `go test ./features/infra/deploycheck`.
