@@ -1,7 +1,7 @@
 {
   "id": "nexus-bridgePush",
   "name": "Send a message through its bridge",
-  "description": "The job sending a message's change to its channel's bridged outside channel (forge 26f-2), as the app, one at a time per message. A message with no outside id is posted (message.post keyed by its id, so a retry posts once; in its parent's outside thread when the parent went out), and its outside id is kept, so it never goes out again; one with an outside id is edited when its text differs from what the bridge last sent or took (outsideSynced), or deleted once deleted here. A mention of a person whose chat account on the connection is linked (nexusIdentity) goes out as @\u003ctheir member id\u003e. Its files go first (file.upload with File content, up to 700 KB each; a larger one is named in the text instead) and are attached to the post. Skipped when the channel is not bridged or nothing changed. Its first post teaches the channel the connection's own member id (bridgeAccount), so the bridge's own reactions coming back are not counted twice.",
+  "description": "The job sending a message's change to its channel's bridged outside channel (forge 26f-2), as the app, one at a time per message. A message with no outside id is posted (message.post keyed by its id, so a retry posts once; in its parent's outside thread when the parent went out), and its outside id is kept, so it never goes out again; one with an outside id is edited when its text differs from what the bridge last sent or took (outsideSynced), or deleted once deleted here. A top-level message's subject and tags go out with its post (forge 26k-4a, for a posts or forum channel outside), and a changed subject is edited too (outsideSynced.subject). A mention of a person whose chat account on the connection is linked (nexusIdentity) goes out as @\u003ctheir member id\u003e. Its files go first (file.upload with File content, up to 700 KB each; a larger one is named in the text instead) and are attached to the post. Skipped when the channel is not bridged or nothing changed. Its first post teaches the channel the connection's own member id (bridgeAccount), so the bridge's own reactions coming back are not counted twice.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:nexus",
@@ -109,7 +109,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let linked = m != nil \u0026\u0026 chan != nil \u0026\u0026 string(chan.bridgeConnection ?? \"\") != \"\" \u0026\u0026 string(chan.bridgeChannel ?? \"\") != \"\";\nlet oid = string(m?.outsideId ?? \"\");\nlet synced = m?.outsideSynced ?? {};\nlet text = string(m?.text ?? \"\");\nlet gone = m?.deleted ?? false;\nlet files = m?.files ?? [];\nlet big = filter(files, (#.size ?? 0) \u003e 716800);\nlet links = sortBy(filter(idents ?? [], string(#.user ?? \"\") in (m?.mentions ?? []) \u0026\u0026 #._expanded?.user != nil \u0026\u0026 string(#.outsideId ?? \"\") != \"\"), len(string(#._expanded.user._title ?? \"\")), \"desc\");\nlet post = len(big) == 0 ? text : trim(text + \"\\n\\n\" + join(map(big, \"📎 \" + string(#.name ?? \"\") + \" (too large to send through the bridge)\"), \"\\n\"));\n{mode: !linked ? \"skip\" : oid == \"\" ? (gone || text == \"\" \u0026\u0026 len(files) == 0 ? \"skip\" : \"post\") : gone ? ((synced.deleted ?? false) ? \"skip\" : \"delete\") : text != string(synced.text ?? \"\") ? \"edit\" : \"skip\",\n connection: string(chan?.bridgeConnection ?? \"\"), channel: string(chan?.bridgeChannel ?? \"\"), id: oid, text: text, thread: string(par?.outsideId ?? \"\"),\n files: filter(files, (#.size ?? 0) \u003c= 716800),\n postText: post,\n sayText: reduce(links, replace(#acc, \"@\" + replace(string(#._expanded.user._title ?? \"\"), \" \", \"\"), \"@\" + string(#.outsideId)), text),\n sayPost: reduce(links, replace(#acc, \"@\" + replace(string(#._expanded.user._title ?? \"\"), \" \", \"\"), \"@\" + string(#.outsideId)), post)}"
+        "expr": "let linked = m != nil \u0026\u0026 chan != nil \u0026\u0026 string(chan.bridgeConnection ?? \"\") != \"\" \u0026\u0026 string(chan.bridgeChannel ?? \"\") != \"\";\nlet oid = string(m?.outsideId ?? \"\");\nlet synced = m?.outsideSynced ?? {};\nlet text = string(m?.text ?? \"\");\nlet gone = m?.deleted ?? false;\nlet files = m?.files ?? [];\nlet big = filter(files, (#.size ?? 0) \u003e 716800);\nlet links = sortBy(filter(idents ?? [], string(#.user ?? \"\") in (m?.mentions ?? []) \u0026\u0026 #._expanded?.user != nil \u0026\u0026 string(#.outsideId ?? \"\") != \"\"), len(string(#._expanded.user._title ?? \"\")), \"desc\");\nlet top = string(m?.parent ?? \"\") == \"\";\nlet subject = top ? trim(string(m?.subject ?? \"\")) : \"\";\nlet tags = top ? (m?.tags ?? []) : [];\nlet post = len(big) == 0 ? text : trim(text + \"\\n\\n\" + join(map(big, \"📎 \" + string(#.name ?? \"\") + \" (too large to send through the bridge)\"), \"\\n\"));\n{mode: !linked ? \"skip\" : oid == \"\" ? (gone || text == \"\" \u0026\u0026 len(files) == 0 ? \"skip\" : \"post\") : gone ? ((synced.deleted ?? false) ? \"skip\" : \"delete\") : text != string(synced.text ?? \"\") || subject != \"\" \u0026\u0026 subject != string(synced.subject ?? subject) ? \"edit\" : \"skip\",\n connection: string(chan?.bridgeConnection ?? \"\"), channel: string(chan?.bridgeChannel ?? \"\"), id: oid, text: text, thread: string(par?.outsideId ?? \"\"),\n files: filter(files, (#.size ?? 0) \u003c= 716800),\n subject: subject, postSubject: subject == \"\" ? nil : subject, postTags: len(tags) == 0 ? nil : tags,\n postText: post,\n sayText: reduce(links, replace(#acc, \"@\" + replace(string(#._expanded.user._title ?? \"\"), \" \", \"\"), \"@\" + string(#.outsideId)), text),\n sayPost: reduce(links, replace(#acc, \"@\" + replace(string(#._expanded.user._title ?? \"\"), \" \", \"\"), \"@\" + string(#.outsideId)), post)}"
       }
     },
     {
@@ -262,6 +262,18 @@
             "name": "files",
             "type": "json",
             "optional": true
+          },
+          {
+            "id": "subject",
+            "name": "subject",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "tags",
+            "name": "tags",
+            "type": "json",
+            "optional": true
           }
         ],
         "outputs": [
@@ -286,7 +298,7 @@
         "y": 0
       },
       "config": {
-        "expr": "{entity: \"nexusMessage\", set: {outsideId: id, outsideSynced: {text: plan.text}}}",
+        "expr": "{entity: \"nexusMessage\", set: {outsideId: id, outsideSynced: {text: plan.text, subject: plan.subject}}}",
         "type": "json"
       }
     },
@@ -349,6 +361,12 @@
             "id": "text",
             "name": "text",
             "type": "string"
+          },
+          {
+            "id": "subject",
+            "name": "subject",
+            "type": "json",
+            "optional": true
           }
         ],
         "outputs": [
@@ -368,7 +386,7 @@
         "y": 1600
       },
       "config": {
-        "expr": "{entity: \"nexusMessage\", set: {outsideSynced: {text: plan.text}}}",
+        "expr": "{entity: \"nexusMessage\", set: {outsideSynced: {text: plan.text, subject: plan.subject}}}",
         "type": "json"
       }
     },
@@ -382,6 +400,30 @@
       },
       "config": {
         "command": "record.update"
+      }
+    },
+    {
+      "id": "postSubject",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 1800
+      },
+      "config": {
+        "expr": "plan.postSubject",
+        "type": "json"
+      }
+    },
+    {
+      "id": "postTags",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 2000
+      },
+      "config": {
+        "expr": "plan.postTags",
+        "type": "json"
       }
     },
     {
@@ -536,7 +578,7 @@
       "type": "data.expression",
       "position": {
         "x": 2720,
-        "y": 1800
+        "y": 2200
       },
       "config": {
         "type": "json",
@@ -694,7 +736,7 @@
       "type": "data.expression",
       "position": {
         "x": 2720,
-        "y": 2000
+        "y": 2400
       },
       "config": {
         "type": "string",
@@ -1205,6 +1247,56 @@
       "to": {
         "node": "post",
         "pin": "thread"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postSubject",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postTags",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "postSubject",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "subject"
+      }
+    },
+    {
+      "from": {
+        "node": "postTags",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "tags"
+      }
+    },
+    {
+      "from": {
+        "node": "postSubject",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "subject"
       }
     },
     {

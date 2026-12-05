@@ -1,7 +1,7 @@
 {
   "id": "nexus-bridgePull",
   "name": "Take a message from a bridge",
-  "description": "The job taking a message posted, edited or deleted on an outside chat service into its bridged channel (forge 26f-2), as the app, one at a time per outside message. A message the channel already holds by its outside id is edited or deleted; the echo of our own post (its key one of our messages) only keeps its outside id; any other message is posted as its outside author (a name, an avatar when the service gives one, and their member id; no person of the tenant), its id made from the channel and the outside id, so a redelivered event posts nothing, and in the thread of the message it replies to, with its files named (outsideFiles; their content stays outside). A delete that comes before its post (each has its own trigger) keeps the message as deleted, so the post that follows finds it and adds nothing. Skipped for a connection or channel no channel is bridged to. A new message keeps its author's standing (forge 26j-3c): member, with linkedUser, when their outside account is linked to a person, else outside; and, unless it mentions the bot, the channel's agents it names as @\u003cname\u003e become its mentions, which runs them. A mention of an outside member whose account is linked to a person (@\u003cmember id\u003e) becomes a mention of that person, written @\u003ctheir name\u003e as the composer writes it, and notifies them.",
+  "description": "The job taking a message posted, edited or deleted on an outside chat service into its bridged channel (forge 26f-2), as the app, one at a time per outside message. A message the channel already holds by its outside id is edited or deleted; the echo of our own post (its key one of our messages) only keeps its outside id; any other message is posted as its outside author (a name, an avatar when the service gives one, and their member id; no person of the tenant), its id made from the channel and the outside id, so a redelivered event posts nothing, and in the thread of the message it replies to, with its files named (outsideFiles; their content stays outside). A delete that comes before its post (each has its own trigger) keeps the message as deleted, so the post that follows finds it and adds nothing. Skipped for a connection or channel no channel is bridged to. A new message keeps its author's standing (forge 26j-3c): member, with linkedUser, when their outside account is linked to a person, else outside; and, unless it mentions the bot, the channel's agents it names as @\u003cname\u003e become its mentions, which runs them. A mention of an outside member whose account is linked to a person (@\u003cmember id\u003e) becomes a mention of that person, written @\u003ctheir name\u003e as the composer writes it, and notifies them. In a posts or forum channel (forge 26k-4a) a new top-level message keeps its subject (else its first line) and, in a forum, its tags the channel's list has and the channel's first board by position; an edit changes them too. The echo of our own topic, which a service without keys (Discord's forums) gives back keyless and by the bot, waits (a retried failure) while one of our messages of that subject has no outside id yet.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:nexus",
@@ -235,7 +235,98 @@
       },
       "config": {
         "type": "json",
-        "expr": "let ex = first(found ?? []);\nlet mine = own != nil \u0026\u0026 string(own.channel ?? \"\") == string(chan?._id ?? \"\") ? own : nil;\nlet msg = kind == \"deleted\" ? {} : (message ?? {});\nlet text = string(msg.text ?? \"\");\nlet thread = string(msg.thread ?? \"\");\nlet root = first(roots ?? []);\nlet clean = replace(replace(replace(replace(replace(oid, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\");\nlet author = msg.author ?? {};\nlet linked = identity == nil ? \"\" : string(identity.user ?? \"\");\nlet links = sortBy(filter(people ?? [], #._expanded?.user != nil \u0026\u0026 string(#.outsideId ?? \"\") != \"\" \u0026\u0026 text contains \"@\" + string(#.outsideId)), len(string(#.outsideId)), \"desc\");\nlet shown = reduce(links, replace(#acc, \"@\" + string(#.outsideId), \"@\" + replace(string(#._expanded.user._title ?? \"\"), \" \", \"\")), text);\nlet low = lower(text);\nlet named = (msg.botMentioned ?? false) ? [] : map(filter(members ?? [], string(#.agent ?? \"\") != \"\" \u0026\u0026 string(#.name ?? \"\") != \"\" \u0026\u0026 low contains \"@\" + lower(string(#.name))), string(#.agent));\n{mode: chan == nil || oid == \"\" ? \"skip\" :\n   kind == \"deleted\" ? (ex == nil ? \"create\" : !(ex.deleted ?? false) ? \"update\" : \"skip\") :\n   ex == nil \u0026\u0026 mine != nil ? (string(mine.outsideId ?? \"\") == \"\" ? \"update\" : \"skip\") :\n   ex == nil ? \"create\" :\n   kind == \"edited\" \u0026\u0026 !(ex.deleted ?? false) \u0026\u0026 string(ex.text ?? \"\") != shown ? \"update\" : \"skip\",\n target: ex != nil ? ex._id : mine != nil ? mine._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + clean,\n create: kind == \"deleted\" ? {entity: \"nexusMessage\", values: {channel: string(chan?._id ?? \"\"), text: \"\", deleted: true, private: chan?.private ?? false, outsideId: oid, outsideSynced: {text: \"\", deleted: true}, standing: \"outside\"}} :\n   {entity: \"nexusMessage\", values: {channel: string(chan?._id ?? \"\"), authorName: string(author.name ?? author.id ?? \"\"), authorAvatar: string(author.avatar ?? \"\"), outsideAuthor: string(author.id ?? \"\"),\n   text: shown, parent: thread == \"\" || thread == oid ? \"\" : (root != nil ? root._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + replace(replace(replace(replace(replace(thread, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\")),\n   private: chan?.private ?? false, outsideId: oid, outsideSynced: {text: shown}, outsideAt: string(msg.posted ?? \"\"),\n   standing: linked != \"\" ? \"member\" : \"outside\", linkedUser: linked, mentions: uniq(concat(named, map(links, string(#.user)))),\n     outsideFiles: map(msg.files ?? [], ({name: string(#.name ?? #.id ?? \"\"), size: #.size ?? 0, contentType: string(#.contentType ?? \"\")}))}},\n update: {entity: \"nexusMessage\", set: kind == \"deleted\" ? {deleted: true, text: \"\", mentions: [], files: [], outsideSynced: {text: \"\", deleted: true}} :\n   ex == nil ? {outsideId: oid, outsideSynced: {text: string(mine?.text ?? text)}} : {text: shown, edited: true, editedAt: string(msg.edited ?? \"\") != \"\" ? string(msg.edited) : now().UTC().Format(\"2006-01-02T15:04:05Z07:00\"), outsideSynced: {text: shown}}}}"
+        "expr": "let ex = first(found ?? []);\nlet mine = own != nil \u0026\u0026 string(own.channel ?? \"\") == string(chan?._id ?? \"\") ? own : nil;\nlet msg = kind == \"deleted\" ? {} : (message ?? {});\nlet text = string(msg.text ?? \"\");\nlet thread = string(msg.thread ?? \"\");\nlet root = first(roots ?? []);\nlet clean = replace(replace(replace(replace(replace(oid, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\");\nlet author = msg.author ?? {};\nlet linked = identity == nil ? \"\" : string(identity.user ?? \"\");\nlet links = sortBy(filter(people ?? [], #._expanded?.user != nil \u0026\u0026 string(#.outsideId ?? \"\") != \"\" \u0026\u0026 text contains \"@\" + string(#.outsideId)), len(string(#.outsideId)), \"desc\");\nlet shown = reduce(links, replace(#acc, \"@\" + string(#.outsideId), \"@\" + replace(string(#._expanded.user._title ?? \"\"), \" \", \"\")), text);\nlet low = lower(text);\nlet named = (msg.botMentioned ?? false) ? [] : map(filter(members ?? [], string(#.agent ?? \"\") != \"\" \u0026\u0026 string(#.name ?? \"\") != \"\" \u0026\u0026 low contains \"@\" + lower(string(#.name))), string(#.agent));\nlet style = string(chan?.style ?? \"chat\");\nlet titled = (thread == \"\" || thread == oid) \u0026\u0026 style in [\"posts\", \"forum\"];\nlet line = trim(split(trim(text) + \"\\n\", \"\\n\")[0]);\nlet subj = !titled ? \"\" : trim(string(msg.subject ?? \"\")) != \"\" ? trim(string(msg.subject)) : len(line) \u003e 120 ? line[:120] : line;\nlet ttags = titled \u0026\u0026 style == \"forum\" ? filter(uniq(msg.tags ?? []), # in (chan?.tags ?? [])) : nil;\nlet board = first(sortBy(filter(boards ?? [], string(#.parent ?? \"\") == \"\"), #.position ?? 0));\nlet echo = ex == nil \u0026\u0026 mine == nil \u0026\u0026 kind == \"posted\" \u0026\u0026 (author.bot ?? false) \u0026\u0026 subj != \"\" \u0026\u0026 any(same ?? [], string(#.outsideId ?? \"\") == \"\" \u0026\u0026 !(#.deleted ?? false));\n{mode: chan == nil || oid == \"\" ? \"skip\" : echo ? \"wait\" :\n   kind == \"deleted\" ? (ex == nil ? \"create\" : !(ex.deleted ?? false) ? \"update\" : \"skip\") :\n   ex == nil \u0026\u0026 mine != nil ? (string(mine.outsideId ?? \"\") == \"\" ? \"update\" : \"skip\") :\n   ex == nil ? \"create\" :\n   kind == \"edited\" \u0026\u0026 !(ex.deleted ?? false) \u0026\u0026 (string(ex.text ?? \"\") != shown || subj != \"\" \u0026\u0026 subj != string(ex.subject ?? \"\") || ttags != nil \u0026\u0026 join(ttags, \",\") != join(ex.tags ?? [], \",\")) ? \"update\" : \"skip\",\n target: ex != nil ? ex._id : mine != nil ? mine._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + clean,\n create: kind == \"deleted\" ? {entity: \"nexusMessage\", values: {channel: string(chan?._id ?? \"\"), text: \"\", deleted: true, private: chan?.private ?? false, outsideId: oid, outsideSynced: {text: \"\", deleted: true}, standing: \"outside\"}} :\n   {entity: \"nexusMessage\", values: {channel: string(chan?._id ?? \"\"), authorName: string(author.name ?? author.id ?? \"\"), authorAvatar: string(author.avatar ?? \"\"), outsideAuthor: string(author.id ?? \"\"),\n   text: shown, parent: thread == \"\" || thread == oid ? \"\" : (root != nil ? root._id : \"bx-\" + string(chan?._id ?? \"\") + \"-\" + replace(replace(replace(replace(replace(thread, \".\", \"_\"), \":\", \"_\"), \"@\", \"_\"), \"/\", \"_\"), \" \", \"_\")),\n   private: chan?.private ?? false, outsideId: oid, outsideSynced: {text: shown}, outsideAt: string(msg.posted ?? \"\"),\n   standing: linked != \"\" ? \"member\" : \"outside\", linkedUser: linked, mentions: uniq(concat(named, map(links, string(#.user)))),\n     outsideFiles: map(msg.files ?? [], ({name: string(#.name ?? #.id ?? \"\"), size: #.size ?? 0, contentType: string(#.contentType ?? \"\")})),\n     subject: titled ? subj : nil, tags: ttags, board: titled \u0026\u0026 style == \"forum\" ? string(board?._id ?? \"\") : nil}},\n update: {entity: \"nexusMessage\", set: kind == \"deleted\" ? {deleted: true, text: \"\", mentions: [], files: [], outsideSynced: {text: \"\", deleted: true}} :\n   ex == nil ? {outsideId: oid, outsideSynced: {text: string(mine?.text ?? text)}} : {text: shown, edited: true, editedAt: string(msg.edited ?? \"\") != \"\" ? string(msg.edited) : now().UTC().Format(\"2006-01-02T15:04:05Z07:00\"), outsideSynced: {text: shown, subject: subj},\n     subject: subj != \"\" ? subj : ex?.subject, tags: ttags != nil ? ttags : ex?.tags}}}"
+      }
+    },
+    {
+      "id": "bq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: string(chan?._id ?? \"none\")}, limit: 100}"
+      }
+    },
+    {
+      "id": "boards",
+      "type": "records.query",
+      "title": "The forum's boards, for a topic's board",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusBoard"
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "let s = kind == \"posted\" ? trim(string(message?.subject ?? \"\")) : \"\"; {where: {channel: string(chan?._id ?? \"none\"), subject: s == \"\" ? \"-none-\" : s}, limit: 10}\n"
+      }
+    },
+    {
+      "id": "same",
+      "type": "records.query",
+      "title": "Our own messages of the same subject, for the echo of a forum topic",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "isWait",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.mode == \"wait\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifWait",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "waitWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "\"our own topic has not kept its outside id yet: wait for it\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "waitFail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
       }
     },
     {
@@ -243,7 +334,7 @@
       "type": "data.expression",
       "position": {
         "x": 2380,
-        "y": 0
+        "y": 200
       },
       "config": {
         "expr": "plan.mode == \"skip\"",
@@ -263,7 +354,7 @@
       "type": "flow.return",
       "position": {
         "x": 3060,
-        "y": 0
+        "y": 200
       },
       "config": {
         "outputs": []
@@ -274,7 +365,7 @@
       "type": "data.expression",
       "position": {
         "x": 2380,
-        "y": 200
+        "y": 400
       },
       "config": {
         "expr": "plan.target",
@@ -286,7 +377,7 @@
       "type": "data.expression",
       "position": {
         "x": 2380,
-        "y": 400
+        "y": 600
       },
       "config": {
         "expr": "plan.mode == \"create\"",
@@ -297,7 +388,7 @@
       "id": "ifCreate",
       "type": "flow.branch",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 200
       }
     },
@@ -306,7 +397,7 @@
       "type": "data.expression",
       "position": {
         "x": 2380,
-        "y": 600
+        "y": 800
       },
       "config": {
         "expr": "plan.create",
@@ -318,7 +409,7 @@
       "type": "live.sendCommand",
       "title": "Post it here",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 0
       },
       "config": {
@@ -330,7 +421,7 @@
       "type": "data.expression",
       "position": {
         "x": 2380,
-        "y": 800
+        "y": 1000
       },
       "config": {
         "expr": "plan.update",
@@ -342,7 +433,7 @@
       "type": "live.sendCommand",
       "title": "Change it here",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 200
       },
       "config": {
@@ -353,7 +444,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 3740,
+        "x": 4080,
         "y": 0
       },
       "config": {
@@ -365,7 +456,7 @@
       "id": "failed",
       "type": "jobs.fail",
       "position": {
-        "x": 4080,
+        "x": 4420,
         "y": 0
       },
       "config": {
@@ -790,6 +881,136 @@
     },
     {
       "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bq",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "bq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "boards",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "boards",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "boards"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "same",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "same",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "same"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isWait",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSkip",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifWait",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isWait",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifWait",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifWait",
+        "pin": "true"
+      },
+      "to": {
+        "node": "waitFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "waitWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitFail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
         "node": "plan",
         "pin": "value"
       },
@@ -810,7 +1031,7 @@
     },
     {
       "from": {
-        "node": "ifSkip",
+        "node": "ifWait",
         "pin": "false"
       },
       "to": {

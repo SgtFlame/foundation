@@ -30,6 +30,14 @@ const (
 	KindGroup   = "group"   // a few people without a name
 )
 
+// Channel styles (forge 26k-4a): how a channel's top-level messages read.
+// Empty is chat.
+const (
+	StyleChat  = "chat"  // a stream of messages, replies in threads
+	StylePosts = "posts" // each top-level message a post with a subject (Teams)
+	StyleForum = "forum" // each top-level message a topic with a subject and tags (Discord forums)
+)
+
 // Channel is a channel as chat.messaging@1 carries it.
 type Channel struct {
 	ID       string `json:"id"`
@@ -38,6 +46,10 @@ type Channel struct {
 	Topic    string `json:"topic,omitempty"`
 	Members  int    `json:"members,omitempty"`
 	Archived bool   `json:"archived,omitempty"`
+	// Style is chat, posts or forum (forge 26k-4a; empty is chat), and Tags
+	// a forum's tags a topic may carry.
+	Style string   `json:"style,omitempty"`
+	Tags  []string `json:"tags,omitempty"`
 }
 
 // Member is a person (or bot) of the service.
@@ -116,6 +128,10 @@ type Message struct {
 	// connection's own account, by the service's own flag (forge 26j-3a).
 	Actions      []Action `json:"actions,omitempty"`
 	BotMentioned bool     `json:"botMentioned,omitempty"`
+	// Subject is a top-level message's title in a posts or forum channel,
+	// and Tags a forum topic's tags, by name (forge 26k-4a).
+	Subject string   `json:"subject,omitempty"`
+	Tags    []string `json:"tags,omitempty"`
 }
 
 const source = "messaging"
@@ -127,7 +143,9 @@ const ChannelSchema = `{"type":"object","description":"A channel","properties":{
   "kind":{"type":"string","enum":["channel","private","direct","group"],"description":"channel is public in its workspace, private for members only, direct between two people, group a few people without a name"},
   "topic":{"type":"string","description":"Its topic"},
   "members":{"type":"integer","description":"How many members it has"},
-  "archived":{"type":"boolean","description":"Whether it is archived (read-only)"}},"required":["id","name","kind"]}`
+  "archived":{"type":"boolean","description":"Whether it is archived (read-only)"},
+  "style":{"type":"string","enum":["chat","posts","forum"],"description":"How its top-level messages read: chat (a stream, the default), posts (each a post with a subject) or forum (each a topic with a subject and tags)"},
+  "tags":{"type":"array","items":{"type":"string"},"description":"A forum's tags, by name, that its topics may carry"}},"required":["id","name","kind"]}`
 
 // MemberSchema is the member shape's JSON Schema.
 const MemberSchema = `{"type":"object","description":"A person or bot of the service","properties":{
@@ -163,7 +181,9 @@ const MessageSchema = `{"type":"object","description":"A message","properties":{
   "posted":{"type":"string","description":"When it was posted, RFC 3339"},
   "edited":{"type":"string","description":"When it was last edited, RFC 3339"},
   "actions":{"type":"array","items":` + actionSchema + `,"description":"Its buttons"},
-  "botMentioned":{"type":"boolean","description":"Whether it mentions the connection's own account (the bot), by the service's own flag"}},"required":["id","channel","author","text","posted"]}`
+  "botMentioned":{"type":"boolean","description":"Whether it mentions the connection's own account (the bot), by the service's own flag"},
+  "subject":{"type":"string","description":"A top-level message's title, in a posts or forum channel"},
+  "tags":{"type":"array","items":{"type":"string"},"description":"A forum topic's tags, by name"}},"required":["id","channel","author","text","posted"]}`
 
 // MessageExample is an example message.
 const MessageExample = `{"id":"m-1","channel":"general","author":{"id":"u-dana","name":"Dana"},"text":"Standup moved to 10:30","posted":"2026-12-01T09:00:00Z"}`
@@ -190,7 +210,7 @@ func Contract() connectors.Contract {
 		Meta: connectors.Meta{Title: "Chat messaging", Description: "Reads and posts in an outside chat service (Slack, Discord, Microsoft Teams): its channels and members, messages in a channel or a thread or the changes since a cursor, posting (keyed, so a retry posts once), editing and deleting messages, reactions and file uploads; and raises an event for each message posted, edited or deleted, each reaction and each channel change. As a bot (forge 26j-3a) it also gives how to install it, joins channels, sends direct messages, posts buttons and raises an event when one is pressed; a service that cannot answers notSupported. Every chat service implements it, so bridging a Nexus channel is the same for every service.", Tags: []string{"chat", "messaging", "channels", "bridge"}},
 		Operations: []connectors.Operation{
 			{
-				ID: "channels.list", Title: "List channels", Description: "The channels the connection's account can see or is in, with their kind (channel, private, direct, group), topic and member count.",
+				ID: "channels.list", Title: "List channels", Description: "The channels the connection's account can see or is in, with their kind (channel, private, direct, group), topic, member count and style (chat, posts or forum, with a forum's tags).",
 				Effect: connectors.EffectRead, Args: obj(``),
 				Result:   obj(`"channels":{"type":"array","items":`+ChannelSchema+`,"description":"The channels"}`, "channels"),
 				Examples: []connectors.Example{{Args: json.RawMessage(`{}`), Result: json.RawMessage(`{"channels":[{"id":"general","name":"general","kind":"channel","members":3}]}`)}},
@@ -225,16 +245,19 @@ func Contract() connectors.Contract {
   "text":{"type":"string","description":"The text as Markdown"},
   "thread":{"type":"string","description":"Reply in the thread this message starts"},
   "files":{"type":"array","items":{"type":"string"},"description":"Ids of files uploaded with file.upload"},
-  "actions":{"type":"array","items":`+actionSchema+`,"description":"Buttons under the message (Slack Block Kit, Discord components, Teams Adaptive Cards); a service without them posts the text alone, so say in the text what to reply instead"}`, "channel", "key", "text"),
+  "actions":{"type":"array","items":`+actionSchema+`,"description":"Buttons under the message (Slack Block Kit, Discord components, Teams Adaptive Cards); a service without them posts the text alone, so say in the text what to reply instead"},
+  "subject":{"type":"string","description":"A top-level message's title in a posts or forum channel (a forum topic needs one); a chat channel ignores it"},
+  "tags":{"type":"array","items":{"type":"string"},"description":"A forum topic's tags, by name; those the channel lacks are left out"}`, "channel", "key", "text"),
 				Result:   message,
 				Examples: []connectors.Example{{Args: json.RawMessage(`{"channel":"general","key":"nx-123","text":"Standup moved to 10:30"}`), Result: json.RawMessage(MessageExample)}},
 				Errors:   append([]string{connectors.CodeNotFound, connectors.CodeInvalid, connectors.CodeAuth}, retryable...),
 			},
 			{
-				ID: "message.edit", Title: "Edit a message", Description: "Replaces the text of a message the connection's account posted. Editing someone else's message is refused as invalid.",
+				ID: "message.edit", Title: "Edit a message", Description: "Replaces the text of a message the connection's account posted, and a top-level message's subject when given. Editing someone else's message is refused as invalid.",
 				Effect: connectors.EffectSend,
 				Args: obj(ref+`,
-  "text":{"type":"string","description":"The new text as Markdown"}`, "channel", "id", "text"),
+  "text":{"type":"string","description":"The new text as Markdown"},
+  "subject":{"type":"string","description":"A top-level message's new title, in a posts or forum channel; kept when left out"}`, "channel", "id", "text"),
 				Result:   message,
 				Examples: []connectors.Example{{Args: json.RawMessage(`{"channel":"general","id":"m-1","text":"Standup moved to 10:45"}`), Result: json.RawMessage(`{"id":"m-1","channel":"general","author":{"id":"u-dana","name":"Dana"},"text":"Standup moved to 10:45","posted":"2026-12-01T09:00:00Z","edited":"2026-12-01T09:05:00Z"}`)}},
 				Errors:   append([]string{connectors.CodeNotFound, connectors.CodeInvalid}, retryable...),

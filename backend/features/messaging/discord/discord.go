@@ -22,6 +22,9 @@
 //   - Reactions: emoji names (thumbsup) as Discord's Unicode emoji and
 //     back; a custom emoji is name:id.
 //   - Text: <@id> mentions as @id, both ways.
+//   - Forums (forge 26k-4a, forum.go): a forum channel's topics are its
+//     threads' first messages, the thread's name the subject and its
+//     applied tags the tags by name; posting a topic makes the thread.
 //   - Rate limits: every route's bucket is followed from the
 //     X-RateLimit headers; an exhausted bucket waits when its reset is
 //     close, else, and on a 429, is rateLimited with its retry_after.
@@ -78,7 +81,7 @@ const SettingsSchema = `{"type":"object","properties":{
 func Type() connectors.Type {
 	return connectors.Type{
 		ID: TypeID, Contracts: []string{messaging.ContractRef}, Source: connectors.SourceBuiltin, Settings: json.RawMessage(SettingsSchema),
-		Meta: connectors.Meta{Title: "Discord", Description: "A Discord server as the Axiom bot, with its bot token: implements chat.messaging@1 with the server's text channels and members, messages of a channel or thread and the changes since a cursor, keyed posts, edits and deletes of the bot's own messages, reactions and file uploads. Events come over Discord's Gateway, held by one process at a time and resumed after a drop without losing any, so a Nexus channel bridged to a Discord channel follows it within seconds. As a bot it gives its invite link, checks which channels it may see, sends direct messages, posts buttons and raises each press, and flags messages that mention it.", Tags: []string{"chat", "messaging", "discord", "bridge"}},
+		Meta: connectors.Meta{Title: "Discord", Description: "A Discord server as the Axiom bot, with its bot token: implements chat.messaging@1 with the server's text channels and forum channels (each post a topic with its subject and tags) and members, messages of a channel or thread and the changes since a cursor, keyed posts, edits and deletes of the bot's own messages, reactions and file uploads. Events come over Discord's Gateway, held by one process at a time and resumed after a drop without losing any, so a Nexus channel bridged to a Discord channel follows it within seconds. As a bot it gives its invite link, checks which channels it may see, sends direct messages, posts buttons and raises each press, and flags messages that mention it.", Tags: []string{"chat", "messaging", "discord", "bridge"}},
 	}
 }
 
@@ -145,7 +148,7 @@ func Open(conn adapter.Connection, o Options) (*Session, error) {
 	if o.HTTP != nil {
 		hc = o.HTTP
 	}
-	return &Session{o: o, conn: conn.ID, base: o.base(), token: st.BotToken, guild: st.Guild, hc: hc, buckets: map[string]*bucket{}, routes: map[string]string{}, threads: map[string]string{}}, nil
+	return &Session{o: o, conn: conn.ID, base: o.base(), token: st.BotToken, guild: st.Guild, hc: hc, buckets: map[string]*bucket{}, routes: map[string]string{}, threads: map[string]string{}, info: map[string]dChannel{}}, nil
 }
 
 // Session is one connection's bot.
@@ -161,8 +164,9 @@ type Session struct {
 	self    string
 	names   map[string]string // member id → name
 	buckets map[string]*bucket
-	routes  map[string]string // route → bucket id
-	threads map[string]string // thread id → its parent channel
+	routes  map[string]string   // route → bucket id
+	threads map[string]string   // thread id → its parent channel
+	info    map[string]dChannel // forums and forum threads as last read (forge 26k-4a)
 }
 
 type bucket struct {
@@ -331,12 +335,12 @@ func (x *Session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 			out, err = x.post(ctx, a)
 		}
 	case "message.edit":
-		var a struct{ Channel, ID, Text string }
+		var a struct {
+			Channel, ID, Text string
+			Subject           *string
+		}
 		if err = decode(args, &a); err == nil {
-			var m dMessage
-			if err = x.do(ctx, http.MethodPatch, "/channels/"+x.where(ctx, a.Channel, a.ID)+"/messages/"+a.ID, map[string]any{"content": ToDiscord(a.Text)}, &m); err == nil {
-				out = x.convert(ctx, m)
-			}
+			out, err = x.edit(ctx, a.Channel, a.ID, a.Text, a.Subject)
 		}
 	case "message.delete":
 		var a struct{ Channel, ID string }
@@ -442,7 +446,17 @@ type dChannel struct {
 	Topic    string `json:"topic"`
 	ParentID string `json:"parent_id"`
 	GuildID  string `json:"guild_id"`
-	Perms    []struct {
+	// A forum's tags, and a forum thread's applied tags (ids), owner and
+	// message count (forge 26k-4a).
+	AvailableTags []struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"available_tags"`
+	AppliedTags  []string  `json:"applied_tags"`
+	OwnerID      string    `json:"owner_id"`
+	MessageCount int       `json:"message_count"`
+	Message      *dMessage `json:"message"`
+	Perms        []struct {
 		ID   string `json:"id"`
 		Type int    `json:"type"`
 		Deny string `json:"deny"`
@@ -474,14 +488,22 @@ func (x *Session) channels(ctx adapter.Context) ([]messaging.Channel, error) {
 	}
 	out := []messaging.Channel{}
 	for _, c := range cs {
-		if !textChannel(c.Type) {
+		if !textChannel(c.Type) && c.Type != forumType {
 			continue
 		}
 		kind := messaging.KindChannel
 		if c.private(x.guild) {
 			kind = messaging.KindPrivate
 		}
-		out = append(out, messaging.Channel{ID: c.ID, Name: c.Name, Kind: kind, Topic: c.Topic})
+		mc := messaging.Channel{ID: c.ID, Name: c.Name, Kind: kind, Topic: c.Topic}
+		if c.Type == forumType {
+			x.remember(c)
+			mc.Style = messaging.StyleForum
+			for _, t := range c.AvailableTags {
+				mc.Tags = append(mc.Tags, t.Name)
+			}
+		}
+		out = append(out, mc)
 	}
 	return out, nil
 }
@@ -587,6 +609,12 @@ func (x *Session) parentOf(ctx adapter.Context, channel string) string {
 // thread a reply sits in, which the contract's caller names only by the
 // parent channel. A message id is looked for in the channel first.
 func (x *Session) where(ctx adapter.Context, channel, id string) string {
+	// a forum topic's first message is in the thread it shares an id with
+	if _, ok := x.forum(ctx, channel); ok {
+		if th, ok := x.chanInfo(ctx, id); ok && th.ParentID == channel {
+			return id
+		}
+	}
 	if err := x.do(ctx, http.MethodGet, "/channels/"+channel+"/messages/"+id, nil, nil); err == nil {
 		return channel
 	}
@@ -613,7 +641,9 @@ func (x *Session) convert(ctx adapter.Context, m dMessage) messaging.Message {
 	if p := x.parentOf(ctx, m.ChannelID); p != "" {
 		ch, thread = p, m.ChannelID
 	}
-	return x.convertIn(m, ch, thread)
+	out := x.convertIn(m, ch, thread)
+	x.shape(ctx, &out)
+	return out
 }
 
 func (x *Session) convertIn(m dMessage, ch, thread string) messaging.Message {
@@ -728,6 +758,10 @@ func (x *Session) list(ctx adapter.Context, a listArgs) (any, error) {
 	}
 	_, _ = x.whoami(ctx) // for botMentioned
 	src, thread := a.Channel, ""
+	f, isForum := x.forum(ctx, a.Channel)
+	if isForum && a.Thread == "" {
+		return x.forumList(ctx, f, a, limit)
+	}
 	if a.Thread != "" {
 		src, thread = a.Thread, a.Thread
 		x.mu.Lock()
@@ -747,6 +781,9 @@ func (x *Session) list(ctx adapter.Context, a listArgs) (any, error) {
 	conv := func(ms []dMessage) []messaging.Message {
 		out := make([]messaging.Message, 0, len(ms))
 		for _, m := range ms {
+			if isForum && m.ID == thread {
+				continue // the topic itself, not one of its replies
+			}
 			out = append(out, x.convertIn(m, a.Channel, thread))
 		}
 		return out
@@ -796,6 +833,9 @@ type postArgs struct {
 	Files   []string `json:"files"`
 	// Actions are buttons, posted as an action row (26j-3d).
 	Actions []messaging.Action `json:"actions"`
+	// Subject and Tags start a forum topic (forge 26k-4a).
+	Subject string   `json:"subject"`
+	Tags    []string `json:"tags"`
 }
 
 // Nonce is the nonce a key is sent as: the key itself up to Discord's 25
@@ -814,6 +854,9 @@ func (x *Session) post(ctx adapter.Context, a postArgs) (any, error) {
 	}
 	if _, _, err := x.directory(ctx); err != nil {
 		return nil, err
+	}
+	if f, ok := x.forum(ctx, a.Channel); ok && a.Thread == "" {
+		return x.postTopic(ctx, f, a)
 	}
 	target := a.Channel
 	if a.Thread != "" {

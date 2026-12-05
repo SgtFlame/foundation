@@ -196,6 +196,17 @@
             "botMentioned": {
               "type": "boolean",
               "description": "Whether it mentions the connection's own account (the bot), by the service's own flag"
+            },
+            "subject": {
+              "type": "string",
+              "description": "A top-level message's title, in a posts or forum channel"
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "A forum topic's tags, by name"
             }
           },
           "required": [

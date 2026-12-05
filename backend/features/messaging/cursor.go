@@ -49,6 +49,16 @@ func DigestHash(m Message) string {
 		b.WriteString(strconv.Itoa(r.Count))
 		b.WriteByte(1)
 	}
+	// a subject and tags only when there are some, so messages without
+	// them keep the hashes cursors hold (forge 26k-4a)
+	if m.Subject != "" || len(m.Tags) > 0 {
+		b.WriteByte(2)
+		b.WriteString(m.Subject)
+		for _, t := range m.Tags {
+			b.WriteByte(1)
+			b.WriteString(t)
+		}
+	}
 	sum := sha256.Sum256([]byte(b.String()))
 	return hex.EncodeToString(sum[:5])
 }

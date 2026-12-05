@@ -85,6 +85,88 @@ func TestContractSuite(t *testing.T) {
 	}})
 }
 
+// A Discord forum is a forum channel (forge 26k-4a): a topic is a thread
+// named by its subject with its tags; its replies are the thread's other
+// messages; renaming the thread at Discord edits the topic.
+func TestForums(t *testing.T) {
+	c := &clock{t: time.Now()}
+	sim, srv := guild(t, discordsim.Options{Heartbeat: 100 * time.Millisecond})
+	call := caller(session(t, srv, discord.Options{Now: c.Now}, token))
+	contracttest.RunStyles(t, call, contracttest.StyleOptions{Forum: discordsim.Forum, Tag: "biology"})
+
+	// posting the same topic again gives it back
+	var a, b messaging.Message
+	for _, into := range []*messaging.Message{&a, &b} {
+		raw, err := call("message.post", map[string]any{"channel": discordsim.Forum, "key": "k-again", "text": "Same", "subject": "Again"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = json.Unmarshal(raw, into)
+	}
+	if a.ID != b.ID || a.Key != "k-again" {
+		t.Errorf("posting a topic twice gave %s and %s", a.ID, b.ID)
+	}
+	raw, _ := call("messages.list", map[string]any{"channel": discordsim.Forum})
+	var l struct {
+		Messages []messaging.Message
+		Cursor   string
+	}
+	_ = json.Unmarshal(raw, &l)
+
+	// someone at Discord starts a topic and replies: both come over the
+	// Gateway, the topic with its subject and tags, the reply in its thread
+	x := session(t, srv, discord.Options{Gateway: strings.Replace(srv.URL, "http", "ws", 1) + "/gateway"}, token)
+	w := watch(x, nil)
+	t.Cleanup(func() { w.stop() })
+	until(t, "the connection", func() bool { return sim.Open() == 1 })
+	time.Sleep(100 * time.Millisecond) // READY
+	topic := sim.PostTopic(discordsim.Dana, discordsim.Forum, "Fractions", "How do I add 1/2 and 1/3?", "maths", "art")
+	reply := sim.Post(discordsim.Lee, discordsim.Forum, "Find a common denominator", topic)
+	until(t, "the topic and its reply", func() bool { return len(w.names()) == 2 })
+	var p0, p1 struct {
+		Channel string
+		Message messaging.Message
+	}
+	w.mu.Lock()
+	_ = json.Unmarshal(w.events[0].Payload, &p0)
+	_ = json.Unmarshal(w.events[1].Payload, &p1)
+	w.mu.Unlock()
+	if p0.Channel != discordsim.Forum || p0.Message.ID != topic || p0.Message.Thread != "" || p0.Message.Subject != "Fractions" || len(p0.Message.Tags) != 1 || p0.Message.Tags[0] != "maths" {
+		t.Errorf("the topic came as %+v in %s", p0.Message, p0.Channel)
+	}
+	if p1.Message.ID != reply || p1.Message.Thread != topic || p1.Message.Subject != "" {
+		t.Errorf("the reply came as %+v", p1.Message)
+	}
+	// the cursor sees the new topic; listing the thread gives only the reply
+	raw, _ = call("messages.list", map[string]any{"channel": discordsim.Forum, "since": l.Cursor})
+	var since struct{ Messages []messaging.Message }
+	_ = json.Unmarshal(raw, &since)
+	if len(since.Messages) != 1 || since.Messages[0].ID != topic || since.Messages[0].Replies != 1 {
+		t.Errorf("the changes since give %+v, want the new topic with one reply", since.Messages)
+	}
+	raw, _ = call("messages.list", map[string]any{"channel": discordsim.Forum, "thread": topic})
+	var th struct{ Messages []messaging.Message }
+	_ = json.Unmarshal(raw, &th)
+	if len(th.Messages) != 1 || th.Messages[0].ID != reply {
+		t.Errorf("the topic's thread lists %+v, want only the reply", th.Messages)
+	}
+	// renaming our own topic edits it, over the Gateway too
+	if _, err := call("message.edit", map[string]any{"channel": discordsim.Forum, "id": a.ID, "text": "Same", "subject": "Again, renamed"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := sim.Thread(a.ID).Name; got != "Again, renamed" {
+		t.Errorf("the thread is named %q after the edit", got)
+	}
+	until(t, "the rename's edit", func() bool {
+		for _, n := range w.names() {
+			if strings.HasPrefix(n, "messageEdited:t-"+a.ID) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
 func TestTypePassesTheChecks(t *testing.T) {
 	if ps := connectors.CheckType(discord.Type(), func(ref string) (connectors.Contract, bool) {
 		if ref == messaging.ContractRef {

@@ -1,7 +1,7 @@
 {
   "name": "chat_messaging_message_edit",
   "title": "Edit a message",
-  "description": "Replaces the text of a message the connection's account posted. Editing someone else's message is refused as invalid.",
+  "description": "Replaces the text of a message the connection's account posted, and a top-level message's subject when given. Editing someone else's message is refused as invalid.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -16,6 +16,10 @@
       "text": {
         "type": "string",
         "description": "The new text as Markdown"
+      },
+      "subject": {
+        "type": "string",
+        "description": "A top-level message's new title, in a posts or forum channel; kept when left out"
       }
     },
     "required": [
@@ -187,6 +191,17 @@
       "botMentioned": {
         "type": "boolean",
         "description": "Whether it mentions the connection's own account (the bot), by the service's own flag"
+      },
+      "subject": {
+        "type": "string",
+        "description": "A top-level message's title, in a posts or forum channel"
+      },
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "A forum topic's tags, by name"
       }
     },
     "required": [

@@ -290,8 +290,21 @@ An action is applied once (`applied`), and only an app or service principal runs
 
 `TestForumReports` covers it.
 
+## Changed in forge 26k-4a: posts and forums across bridges
+
+A posts or forum channel bridges to an outside channel of the same style (`chat.messaging@1`'s `Channel.style`, *Connectors.md* › *Changed in forge 26k-4a*): a Teams channel is a posts channel, a Discord forum a forum channel; Slack has only chat.
+
+- **Out** (`nexus-bridgePush`, started by `onBridgeOut`, which now also fires on a changed `subject`): a top-level message's `subject` and `tags` go out with `message.post`; a changed subject goes out with `message.edit` (`outsideSynced.subject`). Tags changed later stay here: the contract's edit has no tags.
+- **In** (`nexus-bridgePull`): a new top-level message keeps its `subject` (else its first line, up to 120 characters, since a posts channel needs one) and, in a forum, the `tags` the channel's list has and the channel's **first board by position** (outside services have no boards); an edit changes subject and tags too.
+- **Echo without a key**: Discord takes no nonce for a forum post, so our own topic comes back keyless as the bot's. While one of our messages of that subject in the channel has no outside id yet, the pull fails retryably and waits, and once the push has kept the outside id the echo is skipped as known.
+
+**Decisions** (plan 026k-4 › *Decisions*): outside tags the channel lacks are dropped, not added; topics land on the first board.
+
+`TestBridgeForum`, `TestBridgePosts` and the forum part of `TestBridgeDiscord` cover it.
+
 ## Tests
 
+- `TestBridgeForum` and `TestBridgePosts` (26k-4a): a topic started outside lands on the first board with the forum's tags, its reply in its thread; a topic or post started here goes out with its subject and tags once; a subject changed here changes outside; an outside post without a subject takes its first line. `TestBridgeDiscord` adds a Discord forum, whose keyless echo is not posted twice.
 - `TestForumReports` (26k-3c-2): one open report per person and post, refused outside a forum, for non-members and on one's own post; the moderators are told, not the reporter; resolving removes the post for the report's reason or dismisses it, and a resolved report may be made again.
 - `TestForumModeration` (26k-3c-1): only moderators (a board's own among them) act; a move, a merge and a split leave every post in one topic numbered in order with the boards' counts, watches and read marks following; a removal keeps its reason and tells its author; notes record each action.
 - `TestVouchedGuests` (26j-4b): only an administrator vouches; the guest's agent is made, answers a mention, and the request is counted; at the limit the guest is told to wait; once he leaves the tenant his mention gets the link hint.
