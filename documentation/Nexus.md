@@ -225,6 +225,20 @@ The `chat.messaging@1` contract's message author has an optional `avatar`: an ht
 
 `TestChannelStyles`, `TestSpaces` and `TestPrivateSpaces` cover it.
 
+## Changed in forge 26k-2: posts
+
+**Posts**: a top-level message of a channel whose style is `posts` is a post. *Message* gained `subject` (searchable), `body` (`richText`, searchable: the article), `bodyText` (a formula, its plain text for a card's first lines), `versions` and `activityAt` (when a top-level message was posted or last replied to, RFC 3339; set by `onMessageShape`, which also sets it on a post when a reply arrives), with the index `by_activity` (`channel`, `activityAt`) that orders a posts channel. People may not set `activityAt` or `versions`. `nexus.message.post` takes `subject` and `body`: a post needs a subject (*a post needs a subject*), an agent's defaults to its text's first line, and its `text` is the subject when left out, so notifications, mentions, search and bridges keep working on `text`; a reply needs none. In a channel with `announcements` only the channel's admins and owner, the space's owner and moderators, and agents start posts (*only the channel's admins and the space's owners and moderators start posts here; reply to one instead*); everyone replies.
+
+**Versions**: `nexus.message.edit` also takes `subject` and `body`; editing a post keeps what it replaced as a `nexusPostVersion` (`<post>-v<n>`: `post`, `channel`, `private`, `version`, `subject`, `body`, `text`, `by`, `writtenAt`; read as the post's channel is, written only through the command) and counts them in the post's `versions`.
+
+**Following**: the `onPostReply` trigger (`nexus-onPostReply`) notifies a post's author and everyone who replied before of a new reply (*Notify*, kind `reply`, key `nexus:<post>:reply:<reply id>`, title *New reply to <subject>*, linking to the thread), leaving out the replier and anyone the reply mentions (who are notified of the mention).
+
+**Agents**: the *Channel agent* role may ask for `nexusSpaceMember` (with a row rule that shows it none), since `message.post` reads the poster's space membership for announcements.
+
+**Deviations from the plan**: the order is the `activityAt` field the app keeps, not an app projector, since an index serves a virtual list's window; following is implicit, with one notification per reply rather than a batch.
+
+`TestPosts` and `TestAnnouncements` cover it.
+
 ## Tests
 
 - `TestVouchedGuests` (26j-4b): only an administrator vouches; the guest's agent is made, answers a mention, and the request is counted; at the limit the guest is told to wait; once he leaves the tenant his mention gets the link hint.

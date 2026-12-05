@@ -1,0 +1,3 @@
+### Forge 26k-2: posts
+
+Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-2*): a posts channel's top-level messages are posts with `subject` and a rich-text `body` (`bodyText` its plain text), ordered by `activityAt` (index `by_activity`, kept by `onMessageShape`); `nexus.message.post` needs a subject there and holds `announcements`; `nexus.message.edit` keeps a post's earlier versions as `nexusPostVersion`; `onPostReply` notifies a post's author and repliers. Later parts: 26k-4 bridges posts through `subject` and `body`; a message's `text` stays what notifications, mentions and bridges read.

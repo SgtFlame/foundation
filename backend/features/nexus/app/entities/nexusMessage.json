@@ -9,6 +9,9 @@
     {"id": "authorName", "name": "Author (name)", "type": "text", "description": "Who wrote it when not a person of the tenant: an agent, or an outside author through a bridge"},
     {"id": "agent", "name": "Agent", "type": "text", "description": "The agent that wrote it (its nexusAgent record's id), for an agent's message (forge 28m); author is then empty"},
     {"id": "text", "name": "Text", "type": "markdown", "searchable": true},
+    {"id": "subject", "name": "Subject", "type": "text", "searchable": true, "description": "A post's title (forge 26k-2): every top-level message of a posts channel has one; replies and chat messages none"},
+    {"id": "body", "name": "Body", "type": "richText", "searchable": true, "description": "A post's article as rich text (forge 26k-2); text then holds its subject, for notifications, mentions and bridges"},
+    {"id": "bodyText", "name": "Body text", "type": "formula", "formula": "body", "description": "A post's body as plain text, for its card's first lines"},
     {"id": "parent", "name": "Reply to", "type": "text", "description": "The message whose thread it is in; empty in the channel itself"},
     {"id": "mentions", "name": "Mentions", "type": "tags", "description": "The ids it mentions: users', and agents' (their nexusAgent records'), which runs those that are members of the channel"},
     {"id": "files", "name": "Files", "type": "list", "items": {"id": "item", "name": "File", "type": "file"}, "description": "Its attachments: [{id, name, size, contentType}], files its sender uploaded (a list of file fields since forge 26f-2, so they are served to the message's readers and a bridge may send them)"},
@@ -20,6 +23,7 @@
     {"id": "private", "name": "Private", "type": "bool", "default": false, "description": "Its channel's, copied so the row rule needs no lookup"},
     {"id": "edited", "name": "Edited", "type": "bool", "default": false},
     {"id": "editedAt", "name": "Edited at", "type": "text", "description": "When its text was last edited, RFC 3339 (forge 26l-1), set by message.edit and by a bridge with the outside service's edit time, shown in the (edited) mark's tooltip"},
+    {"id": "versions", "name": "Versions", "type": "number", "description": "How many earlier versions a post has (forge 26k-2), each a nexusPostVersion <id>-v<n>"},
     {"id": "deleted", "name": "Deleted", "type": "bool", "default": false},
     {"id": "authorAvatar", "name": "Author (picture)", "type": "text", "description": "An outside author's picture URL, through a bridge, when the service gives one (forge 26f-2)"},
     {"id": "outsideAuthor", "name": "Outside author", "type": "text", "description": "The outside author's member id on the bridged service (forge 26f-2)"},
@@ -35,6 +39,7 @@
     {"id": "createdAt", "name": "Sent", "type": "createdAt"},
     {"id": "replies", "name": "Replies", "type": "number", "description": "How many replies its thread has (forge 26d-4), kept by the app"},
     {"id": "lastReplyAt", "name": "Last reply at", "type": "text", "description": "When its thread's last reply was posted, kept by the app"},
+    {"id": "activityAt", "name": "Last activity", "type": "text", "description": "When a top-level message was posted or last replied to (RFC 3339, UTC; forge 26k-2), the order of a posts channel's list; kept by the app"},
     {"id": "reactions", "name": "Reactions", "type": "json", "description": "Its reactions as [{emoji, count, users}], kept by the app from the nexusReaction records"},
     {"id": "startsDay", "name": "Starts a day", "type": "bool", "description": "The first message of its day in its channel or thread, so the list draws a day divider above it; kept by the app"},
     {"id": "continues", "name": "Continues", "type": "bool", "description": "By the same author as the message before it, within five minutes, so the list leaves out its name; kept by the app"}
@@ -42,10 +47,11 @@
   "indexes": [
     {"id": "by_channel", "fields": ["channel", "createdAt"]},
     {"id": "by_parent", "fields": ["parent", "createdAt"]},
-    {"id": "by_outside", "fields": ["channel", "outsideId"]}
+    {"id": "by_outside", "fields": ["channel", "outsideId"]},
+    {"id": "by_activity", "fields": ["channel", "activityAt"]}
   ],
   "access": {
-    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.card == nil && record.sources == nil && record.reactions == nil && record.replies == nil && record.planned == nil && record.standing == nil && record.outsideFiles == nil && record.outsideReactions == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.card == nil && record.sources == nil && record.reactions == nil && record.replies == nil && record.activityAt == nil && record.versions == nil && record.planned == nil && record.standing == nil && record.outsideFiles == nil && record.outsideReactions == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && string(record.author ?? '') == '')",
     "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.author ?? '') == principal.user && string(record.agent ?? '') == '' && record.planned == nil && !(record.proposed ?? false)) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent && record.planned == nil)",
     "delete": "principal.kind == 'app' || principal.kind == 'service'"
   }
