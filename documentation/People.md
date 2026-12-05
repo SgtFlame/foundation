@@ -31,7 +31,16 @@ Working hours may end at `24:00` (the midnight after), so `00:00` to `24:00` is 
 - **Hours fall back** in one order everywhere: the profile's zone and hours, else the person's Calendar availability (`calAvailability`, read quietly), else the `calendar` section's defaults. Nothing is copied from `calAvailability` into profiles (the plan's copy would go stale while a tool still writes `calAvailability`); a person moves to their profile by setting hours there.
 - **Agents read people**: the member roles are held by the tenant's agents too (RBAC.md › *Changed in forge 26l-2c*), so a channel agent's prompt says who of the members is around (Nexus.md › *Changed in forge 26l-2c*) and the Scheduler's free time skips someone away.
 
-Not built yet: the profile card, the status menu and presence (`online`) (26l-3).
+## Built in forge 26l-3a
+
+In the browser (`frontend/common/src/people/`):
+- `usePeople.ts`: `useMyProfile()` (`records.get` of the person's profile; `missing` without the People app), `useMyAways()`, `useAvailability(users)` (`people.availability`), `sendPeople(command, target, args)`, and `usePeopleSync()`, mounted by the account button, which shows times in the profile's zone (`setViewerZone`) and, on a first sign-in, sends `people.zone.set` with this computer's zone.
+- `status.ts` (pure, `status.test.ts`): local dates and times to instants in a zone (the spring gap forward, the autumn overlap earlier), `until` for a choice (30 minutes to *This week*; *Until tomorrow* is the next working span's start), the `people.status.set` and `people.away.add` arguments (whole days from the first day's midnight to the midnight after the last, in the person's zone) and `behind` (*7 hours behind you*).
+- `StatusDot`/`WithStatus`: the status dot (green filled, red with a bar, amber hollow with a centre, a red ring in a meeting, grey hollow off hours).
+- The account button shows the person's picture and dot, and its menu starts with their state, *Available* (clears a status), *Do not disturb* for 30 minutes, an hour or until tomorrow, *Set a status…* (emoji, text, clear after, *Do not disturb: hold notifications*) and *Set an away message…* (days or times in their zone, message, who covers from the tenant's members when they may list them).
+- The Account editor adds *Where and when you work* (zone with *Use this computer's*, working hours per day with any number of spans, `24:00` for midnight, pronouns, title, phone, picture uploaded with `Records.upload`) and *Time away* (their periods to come, removable unless from HR, *Plan time away*).
+
+Not built yet: the profile card, names that open it and presence (`online`) (26l-3b); notifications held while on Do not disturb or away, the away banner (26l-3c).
 
 ## Tests
 

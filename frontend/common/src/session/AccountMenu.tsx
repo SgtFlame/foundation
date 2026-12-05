@@ -9,6 +9,10 @@ import { session, useSession } from './session.ts'
 import { AccountObject } from '../editors/account/AccountObject.ts'
 import type { EditorRegistry } from '../pages/workbench/EditorRegistry.ts'
 import { log } from '../logging/Logger.ts'
+import { useStatusMenu } from '../people/StatusMenu.tsx'
+import { WithStatus } from '../people/StatusDot.tsx'
+import { EntityProfile, useAvailability, useMyProfile, usePeopleSync } from '../people/usePeople.ts'
+import { fileUrl } from '../services/Records.ts'
 
 const menuLog = log.In('identity').Tags('menu')
 
@@ -19,7 +23,8 @@ function initials(name: string): string {
 
 // The account button at the bottom of the side bar: who is signed in, the
 // tenant switcher, the account page and signing out. In single-user mode it
-// offers setting up accounts.
+// offers setting up accounts. With the People app (forge 26l-3a) it shows
+// the person's status dot and picture and sets their status.
 function AccountMenu({ registry }: { registry: EditorRegistry }) {
   const s = useSession()
   const navigate = useNavigate()
@@ -27,7 +32,13 @@ function AccountMenu({ registry }: { registry: EditorRegistry }) {
   const close = () => setAnchor(null)
   const account = s.account
   const tenant = account?.tenants.find((t) => t.id === account.tenantId)
-  const title = account ? `${account.user.displayName} · ${tenant?.name ?? 'no tenant'}` : 'Single-user mode'
+  const me = account?.user.id ?? ''
+  usePeopleSync()
+  const { profile } = useMyProfile()
+  const mine = useAvailability(me ? [me] : [])[me]
+  const status = useStatusMenu(close)
+  const title = account ? `${account.user.displayName} · ${tenant?.name ?? 'no tenant'}${mine ? ` · ${mine.label}` : ''}` : 'Single-user mode'
+  const picture = profile?.avatar?.id ? fileUrl(EntityProfile, me, 'avatar', profile.avatar.id) : undefined
 
   const switchTo = async (tenantId: string) => {
     close()
@@ -43,7 +54,13 @@ function AccountMenu({ registry }: { registry: EditorRegistry }) {
     <>
       <Tooltip title={title} placement="right">
         <IconButton aria-label={`Account: ${title}`} aria-haspopup="menu" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: 0 }}>
-          {account ? <Avatar sx={{ width: 26, height: 26, fontSize: 12 }}>{initials(account.user.displayName)}</Avatar> : <PersonIcon />}
+          {account ? (
+            <WithStatus state={mine?.state} label={mine?.label}>
+              <Avatar src={picture} sx={{ width: 26, height: 26, fontSize: 12 }}>{initials(account.user.displayName)}</Avatar>
+            </WithStatus>
+          ) : (
+            <PersonIcon />
+          )}
         </IconButton>
       </Tooltip>
       <Menu anchorEl={anchor} open={!!anchor} onClose={close} anchorOrigin={{ vertical: 'top', horizontal: 'right' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
@@ -52,6 +69,7 @@ function AccountMenu({ registry }: { registry: EditorRegistry }) {
             <ListSubheader key="who" sx={{ lineHeight: 2.5 }}>
               {account.user.displayName} ({account.user.username})
             </ListSubheader>,
+            ...status.items,
             <ListSubheader key="tenants" sx={{ lineHeight: 2, fontSize: 11 }}>
               Tenants
             </ListSubheader>,
@@ -83,6 +101,7 @@ function AccountMenu({ registry }: { registry: EditorRegistry }) {
           ]
         )}
       </Menu>
+      {status.dialogs}
     </>
   )
 }

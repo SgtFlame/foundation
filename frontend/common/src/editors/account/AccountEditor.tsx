@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { Alert, Box, Button, Chip, Divider, List, ListItem, ListItemText, Stack, TextField, Typography } from '@mui/material'
 import { Identity } from '../../services/Identity.ts'
 import { session, useSession } from '../../session/session.ts'
+import { TimeAway, WorkingTime } from './PeopleProfile.tsx'
 
 type Notice = { severity: 'success' | 'error'; text: string } | undefined
 
@@ -102,7 +103,8 @@ function Tenants() {
   )
 }
 
-// The account page: the user's profile, password and tenants. In
+// The account page: the user's profile, where and when they work and
+// their time away (forge 26l-3a, with the People app), password and tenants. In
 // single-user mode it offers setting up accounts.
 function AccountEditor() {
   const s = useSession()
@@ -126,6 +128,8 @@ function AccountEditor() {
     <Box sx={{ p: 3, overflow: 'auto', height: '100%', boxSizing: 'border-box' }}>
       <Stack spacing={3} divider={<Divider flexItem />}>
         <Profile />
+        <WorkingTime />
+        <TimeAway />
         <Password />
         <Tenants />
       </Stack>
