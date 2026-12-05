@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Title}}</title>
+<style>
+:root { color-scheme: light dark; --fg: #1b1b1f; --muted: #5d5d66; --bg: #fff; --line: #c7c7d0; --accent: #3b5bdb; --err: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --fg: #e6e6ea; --muted: #a8a8b3; --bg: #16161a; --line: #45454f; --accent: #8ea2ff; --err: #ffb4ab; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+h1 { font-size: 1.75rem; margin: 0 0 .5rem; }
+h2 { font-size: 1.25rem; margin: 2rem 0 .5rem; }
+.summary h2 { margin-top: 0; }
+.lead, .help { color: var(--muted); }
+.help { font-size: .9rem; margin: .25rem 0 0; }
+.field { margin: 1.25rem 0; }
+label, legend { display: block; font-weight: 600; }
+fieldset { border: 0; padding: 0; margin: 0; }
+input[type=text], input[type=email], input[type=number], input[type=date], input[type=datetime-local], select, textarea {
+  display: block; width: 100%; margin-top: .35rem; padding: .6rem .7rem; font: inherit; color: inherit; background: transparent;
+  border: 1px solid var(--line); border-radius: 6px; }
+textarea { min-height: 7rem; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.choice { display: flex; gap: .5rem; align-items: center; font-weight: 400; margin-top: .35rem; }
+.req { color: var(--err); }
+.error { color: var(--err); font-weight: 600; margin: .35rem 0 0; }
+[aria-invalid=true] { border-color: var(--err); }
+.summary { border: 2px solid var(--err); border-radius: 6px; padding: 1rem; margin: 1rem 0; }
+.summary a { color: var(--err); }
+button { margin-top: 1.5rem; padding: .7rem 1.4rem; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+@media (prefers-color-scheme: dark) { button { color: #0b0b2a; } }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+</style>
+</head>
+<body>
+<main>
+<h1>{{.Title}}</h1>
+{{if .Done}}
+<p role="status">{{.Message}}</p>
+{{else}}
+{{with .Description}}<p class="lead">{{.}}</p>{{end}}
+{{if or .Errors .Error}}
+<div class="summary" role="alert" tabindex="-1" id="summary">
+  <h2>There is a problem</h2>
+  {{with .Error}}<p>{{.}}</p>{{end}}
+  {{if .Errors}}<ul>{{range .Errors}}<li><a href="#f-{{.Field}}">{{.Message}}</a></li>{{end}}</ul>{{end}}
+</div>
+{{end}}
+<p class="help">Fields marked <span class="req" aria-hidden="true">*</span><span class="hp">with an asterisk</span> are required.</p>
+<form id="form" method="post" action="{{.Action}}" novalidate>
+<input type="hidden" name="_stamp" value="{{.Stamp}}">
+<div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+{{range .Fields}}
+{{if .Layout}}
+  <div data-field="{{.ID}}"{{with .Condition}} data-condition="{{.}}"{{end}}>
+  {{if eq .Kind "heading"}}<h2>{{.Label}}</h2>{{else}}<p>{{.Label}}</p>{{end}}
+  {{with .Help}}<p class="help">{{.}}</p>{{end}}
+  </div>
+{{else if eq .Input "checkboxes"}}
+  <fieldset class="field" data-field="{{.ID}}" data-input="checkboxes" data-kind="{{.Kind}}"{{with .Condition}} data-condition="{{.}}"{{end}}{{if .Help}} aria-describedby="h-{{.ID}}"{{end}}>
+  <legend id="f-{{.ID}}" tabindex="-1">{{.Label}}{{if .Required}} <span class="req" aria-hidden="true">*</span>{{end}}</legend>
+  {{if .Help}}<p class="help" id="h-{{.ID}}">{{.Help}}</p>{{end}}
+  {{$id := .ID}}{{range .Options}}<label class="choice"><input type="checkbox" name="{{$id}}" value="{{.ID}}"{{if .Selected}} checked{{end}}> {{.Name}}</label>{{end}}
+  {{with .Error}}<p class="error">{{.}}</p>{{end}}
+  </fieldset>
+{{else if eq .Input "checkbox"}}
+  <div class="field" data-field="{{.ID}}" data-input="checkbox" data-kind="{{.Kind}}"{{with .Condition}} data-condition="{{.}}"{{end}}>
+  <label class="choice"><input type="checkbox" id="f-{{.ID}}" name="{{.ID}}" value="true"{{if .Checked}} checked{{end}}{{if .Help}} aria-describedby="h-{{.ID}}"{{end}}> {{.Label}}</label>
+  {{if .Help}}<p class="help" id="h-{{.ID}}">{{.Help}}</p>{{end}}
+  {{with .Error}}<p class="error">{{.}}</p>{{end}}
+  </div>
+{{else}}
+  <div class="field" data-field="{{.ID}}" data-input="{{.Input}}" data-kind="{{.Kind}}"{{with .Condition}} data-condition="{{.}}"{{end}}>
+  <label for="f-{{.ID}}">{{.Label}}{{if .Required}} <span class="req" aria-hidden="true">*</span>{{end}}</label>
+  {{if eq .Input "textarea"}}<textarea id="f-{{.ID}}" name="{{.ID}}"{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}}{{if .Help}} aria-describedby="h-{{.ID}}"{{end}}>{{.Value}}</textarea>
+  {{else if eq .Input "select"}}<select id="f-{{.ID}}" name="{{.ID}}"{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}}{{if .Help}} aria-describedby="h-{{.ID}}"{{end}}><option value="">Choose…</option>{{range .Options}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+  {{else}}<input type="{{.Input}}" id="f-{{.ID}}" name="{{.ID}}" value="{{.Value}}"{{if eq .Input "email"}} autocomplete="email"{{end}}{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}}{{if .Help}} aria-describedby="h-{{.ID}}"{{end}}>{{end}}
+  {{if .Help}}<p class="help" id="h-{{.ID}}">{{.Help}}</p>{{end}}
+  {{if .Error}}<p class="error" id="e-{{.ID}}">{{.Error}}</p>{{end}}
+  </div>
+{{end}}
+{{end}}
+<button type="submit">Send</button>
+</form>
+<script>{{.Script}}</script>
+{{if or .Errors .Error}}<script>document.getElementById('summary').focus()</script>{{end}}
+{{end}}
+</main>
+</body>
+</html>

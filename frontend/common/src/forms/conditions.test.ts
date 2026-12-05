@@ -18,3 +18,12 @@ test('conditions agree with the server over the shared table', () => {
   const cases = JSON.parse(readFileSync(table, 'utf8')) as Case[]
   for (const c of cases) assert.equal(holds(c.condition, c.answers), c.holds, c.name)
 })
+
+// The public form page's plain-script copy (forge 45b) agrees too.
+const pageScript = new URL('../../../../backend/features/forms/public/static/conditions.js', import.meta.url)
+
+test("the public page's conditions agree over the shared table", () => {
+  const pageHolds = new Function(readFileSync(pageScript, 'utf8') + '\nreturn holds')() as typeof holds
+  const cases = JSON.parse(readFileSync(table, 'utf8')) as Case[]
+  for (const c of cases) assert.equal(pageHolds(c.condition, c.answers), c.holds, c.name)
+})

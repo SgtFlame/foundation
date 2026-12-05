@@ -1112,6 +1112,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 
 		// Commands decide on the projections; queries are subscriptions
 		projections := project.New(nats.JS(), registry)
+		wiringEnv.JetStreamFor = projections.JetStreamFor // features' per-tenant buckets (features/wiring: forms)
 		projections.SetAccounts(natsAccounts)
 		// Installed apps' projectors are read as app.<appId>.<name> (forge 26d-1)
 		projections.SetResolver(installs.ProjectorResolver(func() installs.Deps { return installDeps }))
@@ -1390,6 +1391,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			return l
 		}}
 		router.POST(hooks.Path+":id", gin.WrapH(hookServer))
+		wiring.RoutesAll(router, wiringEnv) // features' public routes, outside /api/v1 (features/wiring: forms at /f/)
 		oauth.Register(api, func() oauth.Deps { return oauthDeps }) // the OAuth callback (forge 26a-1)
 
 		identityHandler := &identityhandlers.IdentityHandler{}

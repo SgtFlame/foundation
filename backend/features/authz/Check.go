@@ -50,6 +50,9 @@ func Installed() *Policy { return installed.Load() }
 // is installed (tests of other features) every principal but an anonymous
 // one is allowed. A context made WithAs decides what its role covers.
 func Check(ctx context.Context, p features.Principal, action, resource string) Decision {
+	if p.Kind == features.PrincipalSubmitter {
+		return submitter(p, action, resource)
+	}
 	if as, allowed := asFor(ctx, p, action, resource); as != nil {
 		return Decision{Allowed: allowed, Reason: "as the role " + as.Name}
 	}
@@ -83,4 +86,19 @@ func Resource(kind string, id uint64) string {
 // Tenant is the resource path of the principal's tenant.
 func Tenant(p features.Principal) string {
 	return Resource("tenant", p.TenantID)
+}
+
+// SubmitAction and SubmitResource are what a submitter principal (forge
+// 45b) may do, and all it may do: send form.submit in its own tenant. The
+// command itself refuses another form than the principal's.
+const SubmitAction = "form.submit"
+
+// SubmitResource is where form.submit is checked for p's tenant.
+func SubmitResource(p features.Principal) string { return Tenant(p) + "/form:submit" }
+
+func submitter(p features.Principal, action, resource string) Decision {
+	if action == SubmitAction && resource == SubmitResource(p) && p.Form != "" {
+		return Decision{Allowed: true, Reason: "a form's visitor may submit it"}
+	}
+	return Decision{Reason: "a form's visitor may only submit its form"}
 }
