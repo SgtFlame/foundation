@@ -239,6 +239,22 @@ The `chat.messaging@1` contract's message author has an optional `avatar`: an ht
 
 `TestPosts` and `TestAnnouncements` cover it.
 
+## Changed in forge 26k-3a: forum boards and topics
+
+**Boards**: a channel whose style is `forum` holds *Board*s (`nexusBoard`: `channel`, `name` (searchable), `description`, `parent` for a sub-board, `position`, `locked`, `private`, and the counts the app keeps: `topics`, `posts`, `activityAt`, `lastTopic`; index `by_channel`). `nexus.board.create` and `nexus.board.update` (name, description, parent, position, locked) are for the channel's admins and owner and the space's owner and moderators (*only the channel's owner and admins and its space's owners and moderators…*), only in a forum (*boards are only in a forum channel*); a parent must be a board of the same forum. A *Channel* has `tags`, the forum's tag list, set by `nexus.channel.create` (trimmed, without duplicates); the Class and Community templates give their forum one (homework, exams, labs; question, idea, bug).
+
+**Topics**: a forum's top-level messages are topics. `nexus.message.post` needs a `subject` (*a topic needs a subject*) and a `board` of the forum (*choose a board of this forum for the topic*), keeps only the `tags` in the channel's list, and refuses a topic on a locked board (*the board is locked: only moderators start topics there*) and a reply in a locked topic (*the topic is locked: only moderators reply*) but from moderators. *Message* gained `board`, `tags`, `sticky`, `locked`, `solved`, `answer`, `number` and `quote` (index `by_board`: `board`, `activityAt`); people may not set the flags or the number. `onMessageShape` numbers each reply in order (`number`, 1 for the first), starts a topic with `replies: 0` (so *unanswered* is `replies == 0`) and keeps its board's counts and latest activity.
+
+**Quotes**: a reply's `quote` names one post of its own topic (*a reply quotes only a post of its own topic*); the message keeps `{id, number, author, authorName, text}`, the text cut at 500 characters, so the quote stays as it was.
+
+**Flags**: `nexus.topic.setFlags {sticky?, locked?, solved?, answer?}` lets a moderator pin and lock a topic and its author or a moderator mark it solved or accept a reply of it as the answer (which also marks it solved). A person cannot update another's message (the row rule), so the command writes a *Topic mark* (`nexusTopicMark`: `topic`, `channel`, `private`, `set`, `by`, `role`; made only by the command) and the `onTopicMark` trigger, running as the app, applies `set` to the topic: the approval pattern of `nexusApproval`.
+
+**Agents**: the *Channel agent* role reads `nexusBoard` in its channels, since `message.post` reads the board.
+
+**Deviations from the plan**: the board order is `position`, a number, not a rank; per-board moderators wait for 26k-3c; the flags go through `nexusTopicMark` rather than an update by the moderator. A record command (`record.create` of a board, `record.update` of a topic by its author) can still set what the commands check, as for posts: the commands are what Messaging uses.
+
+`TestForums` covers it.
+
 ## Tests
 
 - `TestVouchedGuests` (26j-4b): only an administrator vouches; the guest's agent is made, answers a mention, and the request is counted; at the limit the guest is told to wait; once he leaves the tenant his mention gets the link hint.
@@ -247,6 +263,7 @@ The `chat.messaging@1` contract's message author has an optional `avatar`: an ht
 - `TestReadChannelTool` runs `nexus.readChannel` as the chat does: passages with their links, deleted messages left out, `since` and `until`, and a private channel refused.
 - `TestChannels` covers posting, a live `unread` subscription, joining, retries, unread counts, mark read, editing, deleting, reactions, mentions and archiving.
 - `TestChannelStyles`, `TestSpaces` and `TestPrivateSpaces` (forge 26k-1) cover styles, the Class template, joining, leaving and private spaces.
+- `TestPosts` and `TestAnnouncements` (forge 26k-2) cover posts, versions and announcements; `TestForums` (forge 26k-3a) boards, tags, topics, numbering, quotes, flags and locks.
 - `TestPrivateChannels` covers hiding, adding, a forged membership, leaving and direct conversations.
 - `TestDocument` checks the blueprints-only document.
 - `TestAgents` covers agent members (forge 28m), and `TestAgentCitesAndProposes` citations and proposed replies (forge 26j-2). `TestChatIdentities` covers linking chat accounts (forge 26j-3a), `TestBotMentions` bot mentions with plans and confirmation (forge 26j-3b), and `TestAgentsHearOutsiders` outsiders' requests waiting for a member (forge 26j-3c). Cards, votes and settling are covered end to end by Forge's `starter/calendar` `TestScheduler` (forge 28m-2).

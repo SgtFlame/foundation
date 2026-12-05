@@ -1,0 +1,3 @@
+### Forge 26k-3a: forum boards and topics
+
+Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3a*): a forum channel's `nexusBoard`s (`nexus.board.create`/`update`, for the channel's admins and the space's owners and moderators) and `tags`; its top-level messages are topics with `board`, `tags`, `sticky`, `locked`, `solved` and `answer`, its replies numbered by `onMessageShape` and quoting one post of their topic (`quote`); `nexus.topic.setFlags` writes a `nexusTopicMark` that the `onTopicMark` trigger applies as the app. Later parts: 26k-3b reads `number` for *Jump to first unread*; 26k-3c's move, merge and split renumber replies and keep the board counts (`topics`, `posts`) as `onMessageShape` does.

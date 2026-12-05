@@ -1,7 +1,7 @@
 {
   "id": "nexus-onMessageShape",
   "name": "A message's place in its conversation",
-  "description": "Keeps what a message list draws without reading other rows (forge 26d-4), as the app: a new message's startsDay (the first of its day in its channel or thread) and continues (the same author as the message before, within five minutes, so the list groups them), and, for a reply, its parent's replies count and lastReplyAt for the thread summary.",
+  "description": "Keeps what a message list draws without reading other rows (forge 26d-4), as the app: a new message's startsDay (the first of its day in its channel or thread) and continues (the same author as the message before, within five minutes, so the list groups them), and, for a reply, its parent's replies count and lastReplyAt for the thread summary; a reply's number in its thread, and a forum board's topic and post counts and last activity (forge 26k-3a).",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -94,22 +94,70 @@
       }
     },
     {
-      "id": "plan",
+      "id": "bid",
       "type": "data.expression",
       "position": {
         "x": 1020,
         "y": 0
       },
       "config": {
+        "type": "string",
+        "expr": "let b = string(record?.parent ?? \"\") == \"\" ? string(record?.board ?? \"\") : string(parent?.board ?? \"\"); b == \"\" ? \"none\" : b"
+      }
+    },
+    {
+      "id": "board",
+      "type": "records.get",
+      "title": "The forum board of its topic",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusBoard"
+      }
+    },
+    {
+      "id": "tq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
         "type": "json",
-        "expr": "let at = string(record?.createdAt ?? \"\");\nlet prev = first(filter(recent ?? [], string(#._id) != id \u0026\u0026 string(#.createdAt ?? \"\") \u003c= at));\nlet pat = string(prev?.createdAt ?? \"\");\nlet startsDay = prev == nil || len(pat) \u003c 10 || len(at) \u003c 10 || pat[:10] != at[:10];\nlet near = !startsDay \u0026\u0026 len(pat) \u003e= 19 \u0026\u0026 len(at) \u003e= 19 \u0026\u0026 date(at).Unix() - date(pat).Unix() \u003c 300;\nlet same = prev != nil \u0026\u0026 string(prev.author ?? \"\") == string(record?.author ?? \"\") \u0026\u0026 string(prev.agent ?? \"\") == string(record?.agent ?? \"\") \u0026\u0026 string(prev.outsideAuthor ?? \"\") == string(record?.outsideAuthor ?? \"\") \u0026\u0026 !(prev.deleted ?? false);\nlet top = string(record?.parent ?? \"\") == \"\";\n{self: {entity: \"nexusMessage\", set: top ? {startsDay: startsDay, continues: near \u0026\u0026 same, activityAt: at} : {startsDay: startsDay, continues: near \u0026\u0026 same}},\n reply: parent != nil,\n parent: {entity: \"nexusMessage\", set: {replies: max(len(replies ?? []), int(parent?.replies ?? 0)), lastReplyAt: at, activityAt: at}}}\n"
+        "expr": "{where: {board: bid, parent: \"\"}, limit: 2000}"
+      }
+    },
+    {
+      "id": "topics",
+      "type": "records.query",
+      "title": "The board's topics",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let at = string(record?.createdAt ?? \"\");\nlet prev = first(filter(recent ?? [], string(#._id) != id && string(#.createdAt ?? \"\") <= at));\nlet pat = string(prev?.createdAt ?? \"\");\nlet startsDay = prev == nil || len(pat) < 10 || len(at) < 10 || pat[:10] != at[:10];\nlet near = !startsDay && len(pat) >= 19 && len(at) >= 19 && date(at).Unix() - date(pat).Unix() < 300;\nlet same = prev != nil && string(prev.author ?? \"\") == string(record?.author ?? \"\") && string(prev.agent ?? \"\") == string(record?.agent ?? \"\") && string(prev.outsideAuthor ?? \"\") == string(record?.outsideAuthor ?? \"\") && !(prev.deleted ?? false);\nlet top = string(record?.parent ?? \"\") == \"\";\nlet number = len(filter(replies ?? [], string(#._id) != id && (string(#.createdAt ?? \"\") < at || (string(#.createdAt ?? \"\") == at && string(#._id) < id)))) + 1;\nlet tid = top ? id : string(record?.parent ?? \"\");\nlet posts = sum(map(topics ?? [], 1 + (string(#._id) == tid && !top ? max(int(#.replies ?? 0), number) : int(#.replies ?? 0))));\n{self: {entity: \"nexusMessage\", set: top ? (string(record?.board ?? \"\") != \"\" ? {startsDay: startsDay, continues: near && same, activityAt: at, replies: int(record?.replies ?? 0)} : {startsDay: startsDay, continues: near && same, activityAt: at}) : {startsDay: startsDay, continues: near && same, number: number}},\n reply: parent != nil,\n onBoard: board != nil,\n board: {entity: \"nexusBoard\", set: {topics: max(len(topics ?? []), top ? 1 : 0), posts: max(posts, int(board?.posts ?? 0)), activityAt: at, lastTopic: tid}},\n parent: {entity: \"nexusMessage\", set: {replies: max(len(replies ?? []), int(parent?.replies ?? 0)), lastReplyAt: at, activityAt: at}}}\n"
       }
     },
     {
       "id": "selfArgs",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2380,
         "y": 0
       },
       "config": {
@@ -122,7 +170,7 @@
       "type": "live.sendCommand",
       "title": "Mark its place",
       "position": {
-        "x": 1700,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -133,7 +181,7 @@
       "id": "isReply",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2380,
         "y": 200
       },
       "config": {
@@ -146,7 +194,7 @@
       "type": "flow.branch",
       "title": "A reply?",
       "position": {
-        "x": 2040,
+        "x": 3060,
         "y": 0
       }
     },
@@ -154,7 +202,7 @@
       "id": "parentArgs",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2380,
         "y": 400
       },
       "config": {
@@ -167,7 +215,7 @@
       "type": "live.sendCommand",
       "title": "Count the thread's replies",
       "position": {
-        "x": 2380,
+        "x": 3400,
         "y": 0
       },
       "config": {
@@ -178,7 +226,7 @@
       "id": "fail",
       "type": "jobs.fail",
       "position": {
-        "x": 2720,
+        "x": 4420,
         "y": 0
       }
     },
@@ -186,12 +234,57 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 3060,
         "y": 200
       },
       "config": {
         "type": "string",
         "expr": "\"cannot mark the message: \" + (message ?? \"\")"
+      }
+    },
+    {
+      "id": "onBoard",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.onBoard",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifBoard",
+      "type": "flow.branch",
+      "title": "On a forum board?",
+      "position": {
+        "x": 3740,
+        "y": 0
+      }
+    },
+    {
+      "id": "boardArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 800
+      },
+      "config": {
+        "expr": "plan.board",
+        "type": "json"
+      }
+    },
+    {
+      "id": "tally",
+      "type": "live.sendCommand",
+      "title": "Count the board's topics and posts",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
       }
     }
   ],
@@ -449,6 +542,166 @@
     {
       "from": {
         "node": "count",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "parent",
+        "pin": "record"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "board",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tq",
+        "pin": "bid"
+      }
+    },
+    {
+      "from": {
+        "node": "tq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "topics",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "board",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "board"
+      }
+    },
+    {
+      "from": {
+        "node": "topics",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "topics"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "onBoard",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifReply",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifBoard",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ifBoard",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "onBoard",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifBoard",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "boardArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifBoard",
+        "pin": "true"
+      },
+      "to": {
+        "node": "tally",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tally",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "boardArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tally",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "tally",
         "pin": "rejected"
       },
       "to": {

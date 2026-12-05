@@ -1,0 +1,22 @@
+{
+  "name": "Topic mark",
+  "description": "A change to a forum topic's flags (forge 26k-3a), made by nexus.topic.setFlags once it has checked who may make it and applied to the topic by the onTopicMark trigger; kept as the topic's record of who marked it and when.",
+  "owner": "app:nexus",
+  "titleField": "topic",
+  "fields": [
+    {"id": "topic", "name": "Topic", "type": "text", "required": true, "description": "The topic's message id"},
+    {"id": "channel", "name": "Channel", "type": "text", "required": true},
+    {"id": "private", "name": "Private", "type": "bool", "default": false, "description": "Its channel's, copied so the row rule needs no lookup"},
+    {"id": "set", "name": "Flags", "type": "json", "description": "What it sets on the topic: sticky, locked, solved and answer"},
+    {"id": "by", "name": "By", "type": "text", "description": "Who marked it"},
+    {"id": "role", "name": "As", "type": "text", "description": "moderator, or author for the topic's author marking it solved"},
+    {"id": "createdAt", "name": "Marked at", "type": "createdAt"}
+  ],
+  "indexes": [
+    {"id": "by_topic", "fields": ["topic", "createdAt"]}
+  ],
+  "access": {
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

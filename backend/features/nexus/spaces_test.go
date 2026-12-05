@@ -57,9 +57,13 @@ func TestSpaces(t *testing.T) {
 	if len(chans) != 3 {
 		t.Fatalf("the Class template makes 3 channels, not %d", len(chans))
 	}
-	styles := map[string]string{}
+	styles, tags := map[string]string{}, map[string]string{}
 	for _, c := range chans {
 		styles[str(c, "name")] = str(c, "style")
+		tags[str(c, "name")] = str(c, "tags")
+	}
+	if tags["questions"] != "[homework exams labs]" || tags["discussion"] != "<nil>" {
+		t.Fatalf("a Class forum's tags: %v", tags)
 	}
 	if styles["discussion"] != "chat" || styles["questions"] != "forum" || styles["announcements"] != "posts" {
 		t.Fatalf("styles: %v", styles)

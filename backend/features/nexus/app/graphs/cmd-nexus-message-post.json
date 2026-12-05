@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-message-post",
   "name": "nexus.message.post",
-  "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). In a posts channel (forge 26k-2) a top-level message is a post: it needs a subject and may carry a rich-text body (its text is then the subject when left out), and in an announcements channel only the channel's admins and the space's owner and moderators start one; anyone may reply. Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on.",
+  "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). In a posts channel (forge 26k-2) a top-level message is a post: it needs a subject and may carry a rich-text body (its text is then the subject when left out), and in an announcements channel only the channel's admins and the space's owner and moderators start one; anyone may reply. Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on. In a forum channel (forge 26k-3a) a top-level message is a topic: it needs a subject and a board of the channel (args.board; a locked board takes topics only from moderators) and may carry tags from the channel's list; a reply in a locked topic is refused but from moderators, and a reply may quote one post of its topic (args.quote, the quoted message's id).",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "message.post",
     "title": "Post a message",
-    "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). In a posts channel (forge 26k-2) a top-level message is a post: it needs a subject and may carry a rich-text body (its text is then the subject when left out), and in an announcements channel only the channel's admins and the space's owner and moderators start one; anyone may reply. Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on.",
+    "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). In a posts channel (forge 26k-2) a top-level message is a post: it needs a subject and may carry a rich-text body (its text is then the subject when left out), and in an announcements channel only the channel's admins and the space's owner and moderators start one; anyone may reply. Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on. In a forum channel (forge 26k-3a) a top-level message is a topic: it needs a subject and a board of the channel (args.board; a locked board takes topics only from moderators) and may carry tags from the channel's list; a reply in a locked topic is refused but from moderators, and a reply may quote one post of its topic (args.quote, the quoted message's id).",
     "args": {
       "type": "object",
       "properties": {
@@ -60,6 +60,21 @@
         "body": {
           "type": "object",
           "description": "A post's article as a rich-text (ProseMirror) document (forge 26k-2)"
+        },
+        "board": {
+          "type": "string",
+          "description": "A forum topic's board (forge 26k-3a)"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "A forum topic's tags, from its channel's tags list"
+        },
+        "quote": {
+          "type": "string",
+          "description": "The id of the post of this topic a reply quotes (forge 26k-3a)"
         }
       },
       "required": [
@@ -167,6 +182,78 @@
       }
     },
     {
+      "id": "boardId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.board ?? \"\") == \"\" ? \"none\" : string(args.board)"
+      }
+    },
+    {
+      "id": "board",
+      "type": "records.get",
+      "title": "A topic's board",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusBoard"
+      }
+    },
+    {
+      "id": "parId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.parent ?? \"\") == \"\" ? \"none\" : string(args.parent)"
+      }
+    },
+    {
+      "id": "par",
+      "type": "records.get",
+      "title": "The message it replies to",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "quoteId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.quote ?? \"\") == \"\" ? \"none\" : string(args.quote)"
+      }
+    },
+    {
+      "id": "quoted",
+      "type": "records.get",
+      "title": "The post it quotes",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -174,7 +261,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let a = args;\nlet files = a.files ?? [];\nlet isAgent = kind == \"agent\";\nlet cid = string(a.channel ?? \"\");\nlet outside = isAgent \u0026\u0026 len(reach ?? []) \u003e 0 \u0026\u0026 none(reach ?? [], string(#.entity ?? \"\") == \"nexusChannel\" \u0026\u0026 string(#.id ?? \"\") == cid);\nlet isPost = string(a.parent ?? \"\") == \"\" \u0026\u0026 string(chan?.style ?? \"chat\") == \"posts\";\nlet subject = trim(a.subject ?? \"\") == \"\" \u0026\u0026 isAgent ? trim(split(trim(a.text ?? \"\") + \"\\n\", \"\\n\")[0]) : trim(a.subject ?? \"\");\nlet text = trim(a.text ?? \"\") == \"\" \u0026\u0026 isPost ? subject : trim(a.text ?? \"\");\nlet leads = isAgent || string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || string(smine?.role ?? \"\") in [\"owner\", \"moderator\"];\n{problem: state != nil ? \"\" : outside ? \"an agent posts only in the channel it was asked in\" : chan == nil ? \"there is no channel \" + cid : chan.archived ?? false ? \"the channel is archived\" : mine == nil ? \"join the channel before posting in it\" : isPost \u0026\u0026 subject == \"\" ? \"a post needs a subject\" : isPost \u0026\u0026 (chan.announcements ?? false) \u0026\u0026 !leads ? \"only the channel's admins and the space's owners and moderators start posts here; reply to one instead\" : text == \"\" \u0026\u0026 len(files) == 0 ? \"write something or attach a file\" : \"\",\n messages: state != nil ? [] : [{id: target, values: {channel: chan?._id ?? \"\", author: isAgent ? nil : me, agent: isAgent ? agent : \"\", authorName: isAgent ? string(agentRecord?.name ?? \"\") : \"\", text: text, parent: a.parent ?? \"\", mentions: a.mentions ?? [], files: files, private: chan?.private ?? false, card: kind == \"user\" ? nil : a.card, sources: kind == \"user\" ? nil : a.sources, proposed: isAgent \u0026\u0026 (a.proposed ?? false), subject: isPost ? subject : nil, body: isPost ? a.body : nil}}]}\n",
+        "expr": "let a = args;\nlet files = a.files ?? [];\nlet isAgent = kind == \"agent\";\nlet cid = string(a.channel ?? \"\");\nlet outside = isAgent \u0026\u0026 len(reach ?? []) \u003e 0 \u0026\u0026 none(reach ?? [], string(#.entity ?? \"\") == \"nexusChannel\" \u0026\u0026 string(#.id ?? \"\") == cid);\nlet isPost = string(a.parent ?? \"\") == \"\" \u0026\u0026 string(chan?.style ?? \"chat\") == \"posts\";\nlet isTopic = string(a.parent ?? \"\") == \"\" \u0026\u0026 string(chan?.style ?? \"chat\") == \"forum\";\nlet titled = isPost || isTopic;\nlet isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || string(smine?.role ?? \"\") in [\"owner\", \"moderator\"];\nlet pid = string(a.parent ?? \"\");\nlet qok = quoted != nil \u0026\u0026 (string(quoted._id) == pid || string(quoted.parent ?? \"\") == pid) \u0026\u0026 pid != \"\";\nlet qtext = string(quoted?.text ?? \"\");\nlet subject = trim(a.subject ?? \"\") == \"\" \u0026\u0026 isAgent ? trim(split(trim(a.text ?? \"\") + \"\\n\", \"\\n\")[0]) : trim(a.subject ?? \"\");\nlet text = trim(a.text ?? \"\") == \"\" \u0026\u0026 titled ? subject : trim(a.text ?? \"\");\nlet leads = isAgent || string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || string(smine?.role ?? \"\") in [\"owner\", \"moderator\"];\n{problem: state != nil ? \"\" : outside ? \"an agent posts only in the channel it was asked in\" : chan == nil ? \"there is no channel \" + cid : chan.archived ?? false ? \"the channel is archived\" : mine == nil ? \"join the channel before posting in it\" : isPost \u0026\u0026 subject == \"\" ? \"a post needs a subject\" : isTopic \u0026\u0026 subject == \"\" ? \"a topic needs a subject\" : isTopic \u0026\u0026 (board == nil || string(board.channel ?? \"\") != cid) ? \"choose a board of this forum for the topic\" : isTopic \u0026\u0026 (board.locked ?? false) \u0026\u0026 !isMod \u0026\u0026 !isAgent ? \"the board is locked: only moderators start topics there\" : pid != \"\" \u0026\u0026 (par?.locked ?? false) \u0026\u0026 !isMod ? \"the topic is locked: only moderators reply\" : string(a.quote ?? \"\") != \"\" \u0026\u0026 !qok ? \"a reply quotes only a post of its own topic\" : isPost \u0026\u0026 (chan.announcements ?? false) \u0026\u0026 !leads ? \"only the channel's admins and the space's owners and moderators start posts here; reply to one instead\" : text == \"\" \u0026\u0026 len(files) == 0 ? \"write something or attach a file\" : \"\",\n messages: state != nil ? [] : [{id: target, values: {channel: chan?._id ?? \"\", author: isAgent ? nil : me, agent: isAgent ? agent : \"\", authorName: isAgent ? string(agentRecord?.name ?? \"\") : \"\", text: text, parent: a.parent ?? \"\", mentions: a.mentions ?? [], files: files, private: chan?.private ?? false, card: kind == \"user\" ? nil : a.card, sources: kind == \"user\" ? nil : a.sources, proposed: isAgent \u0026\u0026 (a.proposed ?? false), subject: titled ? subject : nil, body: titled ? a.body : nil, board: isTopic ? string(board?._id ?? \"\") : nil, tags: isTopic ? filter(uniq(a.tags ?? []), # in (chan?.tags ?? [])) : nil, quote: qok ? {id: quoted._id, number: quoted.number ?? 0, author: string(quoted.author ?? \"\"), authorName: string(quoted.authorName ?? \"\"), text: len(qtext) \u003e 500 ? qtext[:500] + \"…\" : qtext} : nil}}]}\n",
         "type": "json"
       }
     },
@@ -624,6 +711,96 @@
       "to": {
         "node": "plan",
         "pin": "smine"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "boardId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "boardId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "board",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "board",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "board"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "parId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "parId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "par",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "par",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "par"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "quoteId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "quoteId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "quoted",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "quoted",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "quoted"
       }
     }
   ]
