@@ -263,18 +263,63 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			return cognition.Values{"value": value, "exists": ok && v.Value != nil}, "", nil
 		},
 	})
-	node(reg, 550, cognition.NodeType{
-		Descriptor: extensions.Descriptor{ID: "live.runQuery"}, Title: "Run query", Category: "Data", Volatile: true,
-		Description: "Reads a query's result once, now (live.listQueries). For data a page displays, bind the query instead: bindings stay live.",
-		Example:     "Run query hello.graph with {id: main} to check a node exists before connecting",
-		Examples:    cognition.ConfigExample("live.runQuery", `{"query":"hello.graph"}`),
-		Config:      json.RawMessage(`{"type":"object","properties":{"query":{"type":"string","title":"Query"}},"required":["query"]}`),
+	node(reg, 545, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: "live.rerunAt"}, Title: "Rerun at", Category: "Data", Kinds: []string{KindQuery},
+		Description: "Passes a query's answer through and runs the query again at a moment, for an answer that changes with the clock though nothing it read changes (forge 26l-2b): available turning busy when a meeting starts, a status ending, a task falling due. Given several moments, the earliest counts; a moment already past runs it again within a second. Wire the answer through it to the Return node.",
+		Example:     "Rerun at the earliest until of the people's states, so Available turns In a meeting at 3 PM",
+		Tags:        []string{"time", "clock", "query", "live", "rerun"},
 		Pins: cognition.Pins{
-			In:  []cognition.Pin{{ID: "params", Name: "Params", Type: cognition.Any, Optional: true, Description: "The query's params, an object"}},
-			Out: []cognition.Pin{cognition.DataPin("data", "Data", "json", "The query's result")},
+			In: []cognition.Pin{
+				{ID: "value", Name: "Value", Type: cognition.Any, Description: "The query's answer, passed through"},
+				{ID: "at", Name: "At", Type: cognition.Any, Optional: true, Description: "When to run again: an instant (RFC 3339) or a list of them; empty ones are skipped"},
+			},
+			Out: []cognition.Pin{{ID: "value", Name: "Value", Type: cognition.Any, Description: "The answer, unchanged"}},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
-			var c struct{ Query string }
+			var ats []any
+			switch v := in["at"].(type) {
+			case []any:
+				ats = v
+			case nil:
+			default:
+				ats = []any{v}
+			}
+			var earliest time.Time
+			for _, a := range ats {
+				s, _ := a.(string)
+				if s == "" {
+					continue
+				}
+				t, err := time.Parse(time.RFC3339Nano, s)
+				if err != nil {
+					return nil, "", fmt.Errorf("at: %q is not an instant like 2026-12-05T15:00:00Z", s)
+				}
+				if earliest.IsZero() || t.Before(earliest) {
+					earliest = t
+				}
+			}
+			if q, isQ := x.Host.(*QueryHost); isQ && !earliest.IsZero() && (q.RerunAt.IsZero() || earliest.Before(q.RerunAt)) {
+				q.RerunAt = earliest
+			}
+			return cognition.Values{"value": in["value"]}, "", nil
+		},
+	})
+	node(reg, 550, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: "live.runQuery"}, Title: "Run query", Category: "Data", Volatile: true,
+		Description: "Reads a query's result once, now (live.listQueries). For data a page displays, bind the query instead: bindings stay live. Quiet (forge 26l-2c) gives no data and ok false, rather than failing, when the query does not exist or refuses the run's principal: for another app's query used only when it is installed.",
+		Example:     "Run query hello.graph with {id: main} to check a node exists before connecting",
+		Examples:    cognition.ConfigExample("live.runQuery", `{"query":"hello.graph"}`),
+		Config:      json.RawMessage(`{"type":"object","properties":{"query":{"type":"string","title":"Query"},"quiet":{"type":"boolean","title":"Quiet","description":"Give no data and ok false when the query is missing or refused, instead of failing"}},"required":["query"]}`),
+		Pins: cognition.Pins{
+			In: []cognition.Pin{{ID: "params", Name: "Params", Type: cognition.Any, Optional: true, Description: "The query's params, an object"}},
+			Out: []cognition.Pin{cognition.DataPin("data", "Data", "json", "The query's result"),
+				cognition.DataPin("ok", "OK", "bool", "Whether the query answered; false only when quiet and it did not")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var c struct {
+				Query string
+				Quiet bool
+			}
 			if err := x.Config(&c); err != nil {
 				return nil, "", err
 			}
@@ -289,9 +334,12 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			raw, _ := json.Marshal(params)
 			data, _, fail := d.Subscriptions.Once(x.ServiceArgs, c.Query, raw)
 			if fail != nil {
+				if c.Quiet {
+					return cognition.Values{"data": nil, "ok": false}, "", nil
+				}
 				return nil, "", fmt.Errorf("%s", fail.Message)
 			}
-			return cognition.Values{"data": data}, "", nil
+			return cognition.Values{"data": data, "ok": true}, "", nil
 		},
 	})
 	node(reg, 555, cognition.NodeType{

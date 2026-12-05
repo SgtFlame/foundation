@@ -1,0 +1,362 @@
+{
+  "id": "cmd-people-away-add",
+  "name": "people.away.add",
+  "description": "Plans a time the caller is away (forge 26l-2a), its target the new period's id: start and end (instants, RFC 3339; for whole days, the first day's midnight and the midnight after the last in their zone, with allDay), the message shown to whoever looks at them or writes to them, and cover (the user id of whoever to contact instead). Any number may be planned.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:people",
+  "spec": {
+    "command": "away.add",
+    "title": "Plan time away",
+    "description": "Plans a time the caller is away (forge 26l-2a), its target the new period's id: start and end (instants, RFC 3339; for whole days, the first day's midnight and the midnight after the last in their zone, with allDay), the message shown to whoever looks at them or writes to them, and cover (the user id of whoever to contact instead). Any number may be planned.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "description": "When they leave, RFC 3339"
+        },
+        "end": {
+          "type": "string",
+          "description": "When they are back, RFC 3339"
+        },
+        "allDay": {
+          "type": "boolean",
+          "description": "Whole days in their zone"
+        },
+        "message": {
+          "type": "string",
+          "description": "What others are told, Markdown"
+        },
+        "cover": {
+          "type": "string",
+          "description": "The user id of whoever to contact instead"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ]
+    },
+    "area": "rec",
+    "targetType": "peopleAway",
+    "projection": "records.record",
+    "action": "entity:peopleAway.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "let s = trim(string(args.start ?? \"\"));\nlet e = trim(string(args.end ?? \"\"));\nlet okTimes = s matches \"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$\" \u0026\u0026 e matches \"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$\";\nlet su = okTimes ? date(s).UTC().Format(\"2006-01-02T15:04:05Z\") : \"\";\nlet eu = okTimes ? date(e).UTC().Format(\"2006-01-02T15:04:05Z\") : \"\";\nlet cover = trim(string(args.cover ?? \"\"));\n{problem: me == \"\" ? \"only a person plans time away\" : state != nil ? \"there is already an away period \" + target : !okTimes ? \"start and end are instants, such as 2026-12-22T00:00:00-06:00\" : su \u003e= eu ? \"the end is after the start\" : cover == me ? \"you cannot cover for yourself\" : \"\",\n made: [{id: target, values: {user: me, start: su, end: eu, allDay: args.allDay ?? false, message: trim(string(args.message ?? \"\")), source: \"manual\", cover: cover}}]}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0list",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.made ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "create peopleAway (made)",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0id",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0w",
+      "type": "records.create",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "peopleAway"
+      }
+    },
+    {
+      "id": "w0v",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0v",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0v",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "values"
+      }
+    }
+  ]
+}

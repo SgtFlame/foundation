@@ -92,7 +92,7 @@ func Type() connectors.Type {
 		ID: TypeID, Contracts: []string{messaging.ContractRef}, Source: connectors.SourceBuiltin, Settings: json.RawMessage(SettingsSchema),
 		Receives: Scheme,
 		OAuth:    &connectors.OAuth{Provider: oauthproviders.Microsoft, Scopes: Scopes},
-		Meta:     connectors.Meta{Title: "Microsoft Teams", Description: "A Microsoft Teams team and the person's chats, signed in with Microsoft and posting as that person: implements chat.messaging@1 with the team's channels and the person's chats, their members, messages of a channel, thread or chat and the changes since a cursor, keyed posts (a retry posts once), edits and deletes of the person's own messages, reactions and file uploads. Graph's change notifications reach the connection's hook within seconds once a trigger listens, the subscriptions made, renewed before their hour runs out and remade when Graph drops one, so a Nexus channel bridged to a Teams channel follows it. With an Azure Bot set, it also gives the Teams app package, receives the bot's mentions through Bot Framework, posts Adaptive Card buttons and raises each press, and sends the bot's direct messages.", Tags: []string{"chat", "messaging", "teams", "microsoft", "bridge"}},
+		Meta:     connectors.Meta{Title: "Microsoft Teams", Description: "A Microsoft Teams team and the person's chats, signed in with Microsoft and posting as that person: implements chat.messaging@1 with the team's channels (posts channels: each post has a subject) and the person's chats, their members, messages of a channel, thread or chat and the changes since a cursor, keyed posts (a retry posts once), edits and deletes of the person's own messages, reactions and file uploads. Graph's change notifications reach the connection's hook within seconds once a trigger listens, the subscriptions made, renewed before their hour runs out and remade when Graph drops one, so a Nexus channel bridged to a Teams channel follows it. With an Azure Bot set, it also gives the Teams app package, receives the bot's mentions through Bot Framework, posts Adaptive Card buttons and raises each press, and sends the bot's direct messages.", Tags: []string{"chat", "messaging", "teams", "microsoft", "bridge"}},
 	}
 }
 
@@ -377,9 +377,12 @@ func (x *Session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 			out, err = x.dm(ctx, a.Member, a.Key, a.Text)
 		}
 	case "message.edit":
-		var a struct{ Channel, ID, Text string }
+		var a struct {
+			Channel, ID, Text string
+			Subject           *string
+		}
 		if err = decode(args, &a); err == nil {
-			out, err = x.edit(ctx, a.Channel, a.ID, a.Text)
+			out, err = x.edit(ctx, a.Channel, a.ID, a.Text, a.Subject)
 		}
 	case "message.delete":
 		var a struct{ Channel, ID string }
@@ -546,7 +549,8 @@ func (x *Session) channels(ctx adapter.Context) ([]messaging.Channel, error) {
 			if c.MembershipType == "private" || c.MembershipType == "shared" {
 				kind = messaging.KindPrivate
 			}
-			out = append(out, messaging.Channel{ID: c.ID, Name: c.DisplayName, Kind: kind, Topic: c.Description, Archived: c.IsArchived})
+			// A team channel is posts with subjects (forge 26k-4a); chats are chat.
+			out = append(out, messaging.Channel{ID: c.ID, Name: c.DisplayName, Kind: kind, Topic: c.Description, Archived: c.IsArchived, Style: messaging.StylePosts})
 		}
 	}
 	self, err := x.me(ctx)
@@ -634,6 +638,8 @@ type gMessage struct {
 		ContentType string `json:"contentType"`
 		Content     string `json:"content"`
 	} `json:"body"`
+	// Subject is a channel post's title (forge 26k-4a).
+	Subject     *string       `json:"subject"`
 	Attachments []gAttachment `json:"attachments"`
 	Mentions    []gMention    `json:"mentions"`
 	Reactions   []struct {
@@ -707,6 +713,8 @@ func convert(m gMessage, channel, thread string) messaging.Message {
 	if thread != "" {
 		out.Thread = thread
 		out.ID = thread + "_" + m.ID
+	} else if m.Subject != nil && TeamChannel(channel) {
+		out.Subject = *m.Subject
 	}
 	if m.LastEditedDateTime != nil && *m.LastEditedDateTime != "" {
 		out.Edited = utc(*m.LastEditedDateTime)
@@ -881,6 +889,8 @@ type postArgs struct {
 	Files   []string `json:"files"`
 	// Actions are buttons: the post is the bot's Adaptive Card (26j-3d).
 	Actions []messaging.Action `json:"actions"`
+	// Subject is a channel post's title (forge 26k-4a).
+	Subject string `json:"subject"`
 }
 
 // mine finds the account's own message carrying key among the latest
@@ -955,6 +965,9 @@ func (x *Session) post(ctx adapter.Context, a postArgs) (any, error) {
 		content += `<attachment id="` + att.ID + `"></attachment>`
 	}
 	body := map[string]any{"body": map[string]string{"contentType": "html", "content": content + keySpan(a.Key)}}
+	if s := strings.TrimSpace(a.Subject); s != "" && thread == "" && TeamChannel(a.Channel) {
+		body["subject"] = s
+	}
 	if len(mentions) > 0 {
 		body["mentions"] = mentions
 	}
@@ -982,7 +995,7 @@ func (x *Session) get(ctx adapter.Context, channel, id string) (gMessage, error)
 	return m, err
 }
 
-func (x *Session) edit(ctx adapter.Context, channel, id, text string) (any, error) {
+func (x *Session) edit(ctx adapter.Context, channel, id, text string, subject *string) (any, error) {
 	m, err := x.get(ctx, channel, id)
 	if err != nil {
 		return nil, err
@@ -1002,6 +1015,12 @@ func (x *Session) edit(ctx adapter.Context, channel, id, text string) (any, erro
 		content += keySpan(key)
 	}
 	body := map[string]any{"body": map[string]string{"contentType": "html", "content": content}}
+	if thread, _ := SplitID(id); subject != nil && thread == "" && TeamChannel(channel) {
+		if strings.TrimSpace(*subject) == "" {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "message.edit: a post's subject cannot be empty")
+		}
+		body["subject"] = strings.TrimSpace(*subject)
+	}
 	if len(mentions) > 0 {
 		body["mentions"] = mentions
 	}

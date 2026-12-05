@@ -156,4 +156,38 @@ func TestBridgeDiscord(t *testing.T) {
 	if max, _, resumes := sim.Stats(); max != 1 || resumes < 1 {
 		t.Fatalf("%d Gateway connections at once, %d resumes", max, resumes)
 	}
+
+	// Forge 26k-4a: a forum bridged to a Discord forum. A topic started here
+	// becomes a thread named by its subject with its tags, and its keyless
+	// echo waits for our outside id rather than posting a second topic; a
+	// topic started at Discord lands here with its subject and tags.
+	s.ok(features.LocalUserID, "channel.create", "help", map[string]any{"name": "help", "style": "forum", "tags": []any{"biology", "maths"}})
+	s.ok(features.LocalUserID, "board.create", "hw", map[string]any{"channel": "help", "name": "Homework help"})
+	if res := s.raw(features.LocalUserID, "record.update", "help", map[string]any{"entity": nexus.EntityChannel,
+		"set": map[string]any{"bridgeConnection": conn, "bridgeChannel": discordsim.Forum}}); res.Common.Code >= 300 {
+		t.Fatalf("bridging the forum: %s %+v", res.Common.Message, res.Problems)
+	}
+	s.ok(ana, "channel.join", "help", nil)
+	s.ok(ana, "message.post", "t-ana", map[string]any{"channel": "help", "board": "hw", "subject": "Cells", "text": "What do mitochondria do?", "tags": []any{"biology"}})
+	var thread string
+	until(t, "Ana's topic at Discord", func() bool {
+		thread = str(s.get(ana, nexus.EntityMessage, "t-ana"), "outsideId")
+		return !blank(thread)
+	})
+	if th := sim.Thread(thread); th.Name != "Cells" || len(th.AppliedTags) != 1 || th.AppliedTags[0] != discordsim.TagBiology {
+		t.Fatalf("the thread at Discord: %+v", th)
+	}
+	topic := sim.PostTopic(discordsim.Dana, discordsim.Forum, "Fractions", "How do I add 1/2 and 1/3?", "maths")
+	until(t, "Dana's topic here", func() bool {
+		for _, r := range s.find(ana, nexus.EntityMessage, map[string]any{"channel": "help"}) {
+			if str(r, "outsideId") == topic {
+				return str(r, "subject") == "Fractions" && str(r, "tags") == "[maths]" && str(r, "board") == "hw"
+			}
+		}
+		return false
+	})
+	time.Sleep(1500 * time.Millisecond)
+	if n := len(s.find(ana, nexus.EntityMessage, map[string]any{"channel": "help"})); n != 2 {
+		t.Fatalf("%d topics here, not 2 (an echo came back?)", n)
+	}
 }

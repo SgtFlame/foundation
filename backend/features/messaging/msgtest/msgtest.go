@@ -71,7 +71,9 @@ func ControlContract() connectors.Contract {
   "user":{"type":"string","description":"The member's id; u-dana when left out (an unknown id joins the workspace)"},
   "text":{"type":"string","description":"The text"},
   "thread":{"type":"string","description":"Reply in this message's thread"},
-  "files":{"type":"array","items":{"type":"string"},"description":"Names of small text files to attach"}},"required":["text"]}`),
+  "files":{"type":"array","items":{"type":"string"},"description":"Names of small text files to attach"},
+  "subject":{"type":"string","description":"A top-level message's title in a posts or forum channel (a forum topic needs one)"},
+  "tags":{"type":"array","items":{"type":"string"},"description":"A forum topic's tags, by name; those the forum lacks are left out"}},"required":["text"]}`),
 				Result:   idResult,
 				Examples: []connectors.Example{{Args: json.RawMessage(`{"channel":"general","user":"u-dana","text":"Standup moved to 10:30"}`), Result: json.RawMessage(`{"id":"m-1"}`)}},
 				Errors:   []string{connectors.CodeNotFound},
@@ -118,12 +120,14 @@ func ControlContract() connectors.Contract {
 				Errors:   []string{connectors.CodeNotFound},
 			},
 			{
-				ID: "addChannel", Title: "Make a channel", Description: "Makes a channel at the service, raising channelChanged. Every member of the workspace joins it unless members are given.",
+				ID: "addChannel", Title: "Make a channel", Description: "Makes a channel at the service, raising channelChanged. Every member of the workspace joins it unless members are given. A posts or forum style makes it like a Teams channel or a Discord forum (forge 26k-4a).",
 				Effect: connectors.EffectWrite,
 				Args: json.RawMessage(`{"type":"object","properties":{
   "name":{"type":"string","description":"Its name"},
   "kind":{"type":"string","enum":["channel","private","direct","group"],"description":"Its kind; channel when left out"},
-  "members":{"type":"array","items":{"type":"string"},"description":"Its members' ids"}},"required":["name"]}`),
+  "members":{"type":"array","items":{"type":"string"},"description":"Its members' ids"},
+  "style":{"type":"string","enum":["chat","posts","forum"],"description":"How its top-level messages read; chat when left out"},
+  "tags":{"type":"array","items":{"type":"string"},"description":"A forum channel's tags, by name"}},"required":["name"]}`),
 				Result:   json.RawMessage(`{"type":"object","properties":{"id":{"type":"string","description":"The channel's id"}},"required":["id"]}`),
 				Examples: []connectors.Example{{Args: json.RawMessage(`{"name":"launch"}`), Result: json.RawMessage(`{"id":"c-launch"}`)}},
 			},
@@ -348,6 +352,55 @@ func (s *Server) post(sp *space, ch *channel, author messaging.Member, text, thr
 	return m, nil
 }
 
+// styled says whether a channel's top-level messages carry a subject.
+func (c *channel) styled() bool {
+	return c.Style == messaging.StylePosts || c.Style == messaging.StyleForum
+}
+
+func (c *channel) noun() string {
+	if c.Style == messaging.StyleForum {
+		return "topic"
+	}
+	return "post"
+}
+
+// shape gives what a new message keeps of a subject and tags in its
+// channel: only a top-level message of a posts or forum channel has a
+// subject, which a forum topic needs, and only a forum topic tags, those
+// the forum has.
+func (c *channel) shape(subject string, tags []string, thread string) (string, []string, error) {
+	subject = strings.TrimSpace(subject)
+	if thread != "" || !c.styled() {
+		return "", nil, nil
+	}
+	if subject == "" && c.Style == messaging.StyleForum {
+		return "", nil, errf(connectors.CodeInvalid, "a forum topic needs a subject")
+	}
+	var kept []string
+	if c.Style == messaging.StyleForum {
+		for _, t := range tags {
+			if contains(c.Tags, t) && !contains(kept, t) {
+				kept = append(kept, t)
+			}
+		}
+	}
+	return subject, kept, nil
+}
+
+// titled sets a new message's subject and tags; under s.mu.
+func (sp *space) titled(id, subject string, tags []string) messaging.Message {
+	st := sp.messages[id]
+	st.msg.Subject, st.msg.Tags = subject, tags
+	return st.msg
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
 func (s *Server) edit(sp *space, st *stored, text string) messaging.Message {
 	st.msg.Text, st.msg.Mentions, st.msg.Edited = text, sp.mentions(text), s.Now().Format(time.RFC3339)
 	sp.log(change{kind: "messageEdited", channel: st.msg.Channel, message: st.msg.ID})
@@ -540,6 +593,8 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 		Data        string             `json:"data"`
 		Member      string             `json:"member"`
 		Actions     []messaging.Action `json:"actions"`
+		Subject     *string            `json:"subject"`
+		Tags        []string           `json:"tags"`
 	}
 	if err := json.Unmarshal(args, &in); err != nil {
 		return nil, errf(connectors.CodeInvalid, "the arguments cannot be read: %v", err)
@@ -641,10 +696,15 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 			}
 			files = append(files, f)
 		}
+		subject, tags, err := c.shape(deref(in.Subject), in.Tags, in.Thread)
+		if err != nil {
+			return nil, err
+		}
 		m, err := x.s.post(sp, c, sp.members[x.user], in.Text, in.Thread, in.Key, files)
 		if err != nil {
 			return nil, err
 		}
+		m = sp.titled(m.ID, subject, tags)
 		if len(in.Actions) > 0 {
 			sp.messages[m.ID].msg.Actions = in.Actions
 			m.Actions = in.Actions
@@ -657,6 +717,12 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 		}
 		if st.msg.Author.ID != x.user {
 			return nil, errf(connectors.CodeInvalid, "only its author may edit message %q", in.ID)
+		}
+		if in.Subject != nil && st.msg.Thread == "" && c.styled() {
+			if strings.TrimSpace(*in.Subject) == "" {
+				return nil, errf(connectors.CodeInvalid, "a %s's subject cannot be empty", c.noun())
+			}
+			st.msg.Subject = strings.TrimSpace(*in.Subject)
 		}
 		return json.Marshal(x.s.edit(sp, st, in.Text))
 	case "message.delete":
@@ -785,6 +851,9 @@ func (x *session) control(sp *space, op string, args json.RawMessage) (json.RawM
 		N         int      `json:"n"`
 		Action    string   `json:"action"`
 		Files     []string `json:"files"`
+		Subject   string   `json:"subject"`
+		Tags      []string `json:"tags"`
+		Style     string   `json:"style"`
 	}
 	if err := json.Unmarshal(args, &in); err != nil {
 		return nil, errf(connectors.CodeInvalid, "the arguments cannot be read: %v", err)
@@ -813,10 +882,15 @@ func (x *session) control(sp *space, op string, args json.RawMessage) (json.RawM
 			sp.files[f.ID] = f
 			files = append(files, f)
 		}
+		subject, tags, err := c.shape(in.Subject, in.Tags, in.Thread)
+		if err != nil {
+			return nil, err
+		}
 		m, err := x.s.post(sp, c, sp.members[in.User], in.Text, in.Thread, "", files)
 		if err != nil {
 			return nil, err
 		}
+		sp.titled(m.ID, subject, tags)
 		return idOf(m.ID)
 	case "edit":
 		st := sp.message(in.Channel, in.ID)
@@ -864,6 +938,14 @@ func (x *session) control(sp *space, op string, args json.RawMessage) (json.RawM
 		if in.Kind == "" {
 			in.Kind = messaging.KindChannel
 		}
+		switch in.Style {
+		case "", messaging.StyleChat, messaging.StylePosts, messaging.StyleForum:
+		default:
+			return nil, errf(connectors.CodeInvalid, "a channel's style is chat, posts or forum, not %q", in.Style)
+		}
+		if in.Style != messaging.StyleForum && len(in.Tags) > 0 {
+			return nil, errf(connectors.CodeInvalid, "only a forum channel has tags")
+		}
 		id := "c-" + strings.ToLower(strings.Join(strings.Fields(in.Name), "-"))
 		if sp.channel(id) != nil {
 			sp.next++
@@ -876,7 +958,7 @@ func (x *session) control(sp *space, op string, args json.RawMessage) (json.RawM
 			}
 			sort.Strings(members)
 		}
-		sp.channels = append(sp.channels, &channel{Channel: messaging.Channel{ID: id, Name: in.Name, Kind: in.Kind}, members: members})
+		sp.channels = append(sp.channels, &channel{Channel: messaging.Channel{ID: id, Name: in.Name, Kind: in.Kind, Style: in.Style, Tags: in.Tags}, members: members})
 		sp.log(change{kind: "channelChanged", channel: id})
 		return idOf(id)
 	case "fail":

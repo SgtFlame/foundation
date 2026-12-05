@@ -290,8 +290,35 @@ An action is applied once (`applied`), and only an app or service principal runs
 
 `TestForumReports` covers it.
 
+## Changed in forge 26k-4a: posts and forums across bridges
+
+A posts or forum channel bridges to an outside channel of the same style (`chat.messaging@1`'s `Channel.style`, *Connectors.md* › *Changed in forge 26k-4a*): a Teams channel is a posts channel, a Discord forum a forum channel; Slack has only chat.
+
+- **Out** (`nexus-bridgePush`, started by `onBridgeOut`, which now also fires on a changed `subject`): a top-level message's `subject` and `tags` go out with `message.post`; a changed subject goes out with `message.edit` (`outsideSynced.subject`). Tags changed later stay here: the contract's edit has no tags.
+- **In** (`nexus-bridgePull`): a new top-level message keeps its `subject` (else its first line, up to 120 characters, since a posts channel needs one) and, in a forum, the `tags` the channel's list has and the channel's **first board by position** (outside services have no boards); an edit changes subject and tags too.
+- **Echo without a key**: Discord takes no nonce for a forum post, so our own topic comes back keyless as the bot's. While one of our messages of that subject in the channel has no outside id yet, the pull fails retryably and waits, and once the push has kept the outside id the echo is skipped as known.
+
+**Decisions** (plan 026k-4 › *Decisions*): outside tags the channel lacks are dropped, not added; topics land on the first board.
+
+`TestBridgeForum`, `TestBridgePosts` and the forum part of `TestBridgeDiscord` cover it.
+
+## Changed in forge 26k-4b: agents in forums
+
+A listening agent (`nexusAgent.listens`, forge 26j-3e-2a) in a forum channel answers topics, not every post.
+
+- **What it hears** (`nexus-onHeard`): in a forum it hears only a new topic; replies are left to people, or to a mention.
+- **When it answers** (`nexus-agentRun`): after its delay, a topic someone has already answered is skipped. Its reply goes under the topic (proposed when its autonomy says so), and its facts carry `newTopic` and `topic` (`{id, channel, style, subject, tags, solved, link}`); the thread it reads is the topic with its replies.
+- **Duplicates**: the agent is given `nexus.similarTopics {channel, text, exclude?}` (a new tool: top-level messages of the channel with a subject, found by the records' search, the topic named in `exclude` left out) and the `nexus-agentReply` prompt asks it to point to an earlier topic that answers the question, else to answer, else PASS. A duplicate is a link in the reply, never a moderator's merge.
+- **Reading a topic**: `nexus.readChannel` takes `topic` to read one topic with its replies; its messages carry `subject`, `board`, `tags`, `replies` and `solved`, and its title names the topic.
+
+**Decisions** (plan 026k-4 › *Decisions*): agents answer forums by listening, not by a separate setting; a duplicate is a link, not a merge.
+
+`TestForumAgents` covers it.
+
 ## Tests
 
+- `TestForumAgents` (26k-4b): a listening tutor answers a new topic under it, hears no reply, skips a topic answered before it ran; `nexus.similarTopics` finds the earlier topic and leaves out the one named; `readChannel` reads one topic with its replies.
+- `TestBridgeForum` and `TestBridgePosts` (26k-4a): a topic started outside lands on the first board with the forum's tags, its reply in its thread; a topic or post started here goes out with its subject and tags once; a subject changed here changes outside; an outside post without a subject takes its first line. `TestBridgeDiscord` adds a Discord forum, whose keyless echo is not posted twice.
 - `TestForumReports` (26k-3c-2): one open report per person and post, refused outside a forum, for non-members and on one's own post; the moderators are told, not the reporter; resolving removes the post for the report's reason or dismisses it, and a resolved report may be made again.
 - `TestForumModeration` (26k-3c-1): only moderators (a board's own among them) act; a move, a merge and a split leave every post in one topic numbered in order with the boards' counts, watches and read marks following; a removal keeps its reason and tells its author; notes record each action.
 - `TestVouchedGuests` (26j-4b): only an administrator vouches; the guest's agent is made, answers a mention, and the request is counted; at the limit the guest is told to wait; once he leaves the tenant his mention gets the link hint.
@@ -319,3 +346,7 @@ The fixture is the stack serve wires, with access control and a job runner for t
 ## Changed in forge 30m: a message's link in the facts
 
 A run's `facts` also carry `link`, the message's workbench link (`workbench:nexusChannel/<channel>?message=<message>`), so an agent with `tasks.create` can name it as the task's `source` (Tasks proposals from channel messages, forge 30m).
+
+## Changed in forge 26l-2c
+
+`nexus-agentReply` reads `people.availability` for the asker and the channel's members (quietly; nothing without People) and its prompt says who is around: `Who is around now: user:3 Away until Mon Jan 5, 9:00 AM (their time 18:20, Europe/Berlin); …`.

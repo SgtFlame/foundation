@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features/calendar/when"
@@ -22,6 +23,7 @@ const source = "calendar"
 const (
 	ConvertID   = "time.convert"
 	ZonesID     = "time.zones"
+	ZoneInfoID  = "time.zoneInfo"
 	ExpandID    = "time.expand"
 	DescribeID  = "time.describeRule"
 	SplitID     = "time.splitRule"
@@ -151,6 +153,51 @@ func Contribute(reg *extensions.Registry) {
 			}
 			l := when.LocalOf(t, loc)
 			return cognition.Values{"instant": l.Instant, "local": l.Local, "offsetMinutes": l.OffsetMinutes, "abbreviation": l.Abbreviation, "zone": l.Zone}, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: ZoneInfoID, Source: source, Order: 4805}, Title: "Zone info", Category: "Time",
+		Description: "Tells, for each of several IANA time zones, whether it is one (valid), and its local time at a moment (now when not given): the local time, date, weekday (mon to sun), hours and minutes (\"14:05\"), offset in minutes and abbreviation. An unknown zone gives valid false and UTC's values, so a graph never fails on a zone someone typed (forge 26l-2b: a person's zone and working hours checked in their own zone).",
+		Example:     "Zone info for every profile's zone, to tell who is inside their working hours now",
+		Tags:        []string{"time zone", "local time", "working hours", "iana", "people"},
+		Volatile:    true,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "zones", Name: "Zones", Type: "json", Description: "The zones' IANA ids, a list of text"},
+				{ID: "at", Name: "At", Type: "string", Optional: true, Description: "The moment, RFC 3339; now when empty"},
+			},
+			Out: []cognition.Pin{cognition.DataPin("info", "Info", "json", "{<zone>: {valid, zone, local, date, weekday, time, offsetMinutes, abbreviation}}, zone being the zone used (UTC when not valid)")},
+		},
+		Run: func(_ *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			at := time.Now()
+			if s := str(in, "at"); s != "" {
+				t, err := when.ParseInstant(s)
+				if err != nil {
+					return nil, "", err
+				}
+				at = t
+			}
+			var zones []any
+			if err := decode(in["zones"], &zones); err != nil {
+				return nil, "", fmt.Errorf("zones: %v", err)
+			}
+			out := map[string]any{}
+			for _, z := range zones {
+				id := fmt.Sprint(z)
+				if z == nil {
+					id = ""
+				}
+				loc, err := when.Location(id)
+				valid := err == nil && id != ""
+				if err != nil {
+					loc = time.UTC
+				}
+				l := at.In(loc)
+				abbr, off := l.Zone()
+				out[id] = map[string]any{"valid": valid || id == "UTC", "zone": loc.String(), "local": l.Format(when.LocalLayout), "date": l.Format("2006-01-02"),
+					"weekday": strings.ToLower(l.Format("Mon")), "time": l.Format("15:04"), "offsetMinutes": off / 60, "abbreviation": abbr}
+			}
+			return cognition.Values{"info": out}, "", nil
 		},
 	})
 	cognition.Nodes.Register(reg, cognition.NodeType{

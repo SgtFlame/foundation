@@ -1,0 +1,297 @@
+{
+  "id": "qry-people-hours",
+  "name": "hours",
+  "description": "People's zones, working hours and away periods (forge 26l-2c), for planning around them: for each of params.users (user ids, at most 100) who has a profile or away periods, {user, zone, workingHours, away: [{start, end}]}, the away periods those overlapping params.from to params.to (RFC 3339; from now for 60 days when left out). A person without a profile is left out: use the calendar's defaults for them. Calendar's free time reads it first.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:people",
+  "spec": {
+    "query": "hours",
+    "title": "Working hours",
+    "description": "People's zones, working hours and away periods (forge 26l-2c), for planning around them: for each of params.users (user ids, at most 100) who has a profile or away periods, {user, zone, workingHours, away: [{start, end}]}, the away periods those overlapping params.from to params.to (RFC 3339; from now for 60 days when left out). A person without a profile is left out: use the calendar's defaults for them. Calendar's free time reads it first.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The people's user ids, at most 100"
+        },
+        "from": {
+          "type": "string",
+          "description": "The window's start, RFC 3339; now when left out"
+        },
+        "to": {
+          "type": "string",
+          "description": "The window's end, RFC 3339; 60 days after from when left out"
+        }
+      },
+      "required": [
+        "users"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "users",
+            "name": "users",
+            "type": "json"
+          },
+          {
+            "id": "from",
+            "name": "from",
+            "type": "string"
+          },
+          {
+            "id": "to",
+            "name": "to",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "title": "The people and the window",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ids0 = uniq(map(users ?? [], string(#))); let f = string(from ?? \"\") != \"\" ? date(string(from)) : date(clock); let t = string(to ?? \"\") != \"\" ? date(string(to)) : f.Add(duration(\"1440h\")); {ids: len(ids0) \u003e 100 ? ids0[:100] : ids0, from: f.UTC().Format(\"2006-01-02T15:04:05Z\"), to: t.UTC().Format(\"2006-01-02T15:04:05Z\")}"
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"_id\", op: \"in\", value: len(args.ids) \u003e 0 ? args.ids : [\"none\"]}, limit: 100}"
+      }
+    },
+    {
+      "id": "profiles",
+      "type": "records.query",
+      "title": "Their profiles",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "peopleProfile"
+      }
+    },
+    {
+      "id": "aq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {\"and\": [{field: \"user\", op: \"in\", value: len(args.ids) \u003e 0 ? args.ids : [\"none\"]}, {field: \"end\", op: \"gt\", value: args.from}, {field: \"start\", op: \"lt\", value: args.to}]}, sort: [{field: \"start\"}], limit: 2000}"
+      }
+    },
+    {
+      "id": "aways",
+      "type": "records.query",
+      "title": "Their away periods in the window",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "peopleAway"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "title": "Each person with a profile or away periods",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let byId = fromPairs(map(profiles ?? [], [string(#._id), #])); let awayUsers = map(aways ?? [], string(#.user ?? \"\")); {people: map(filter(args.ids, byId[#] != nil || # in awayUsers), let u = #; let p = byId[u]; ({user: u, zone: string(p?.zone ?? \"\"), workingHours: p?.workingHours, away: map(filter(aways ?? [], string(#.user ?? \"\") == u), ({start: #.start, end: #.end}))}))}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "users"
+      },
+      "to": {
+        "node": "args",
+        "pin": "users"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "from"
+      },
+      "to": {
+        "node": "args",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "to"
+      },
+      "to": {
+        "node": "args",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "args",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "profiles",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aq",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "aq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aways",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "profiles",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "profiles"
+      }
+    },
+    {
+      "from": {
+        "node": "aways",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "aways"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

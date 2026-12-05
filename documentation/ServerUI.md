@@ -588,3 +588,9 @@ A reversed list measures its rows, so the first scroll to `scrollIndex` may land
 - **The viewer's zone** is `src/time/zone.ts`: `useViewerZone()`, the browser's until `setViewerZone` (a profile's, 26l-2) replaces it.
 - **`mui.virtualList`'s `dayDivider: {field}`**: the server sends each window row's value of the field as `days`, and the browser draws a day chip (*Today*, *Yesterday*, *Tuesday*, *November 28*) above a row whose local date differs from the row above it, keeping the top row's day pinned while scrolled; days split at the viewer's midnight, not UTC's, so a template never compares dates in `=` expressions.
 - **AI chat**: a round shows when its message was sent and when its reply finished (*Answered in 4.2 s* in the tooltip), a streaming reply *now*; the transcript draws a day divider when the local date changes between rounds of a conversation, and a conversation's divider shows when it started.
+
+## Changed in forge 26l-3b: people's names and cards
+
+- **`people.name`** (renderer `renderers/doc/PeopleViews.tsx` over `src/people/PeopleName.tsx`): `user`, `name`, `agent`, `agentEntity`, `variant`, `color`, `bold`, `dot`; a person's name with their status dot that opens their card. **`people.card`** draws the card in place (`src/people/PeopleCard.tsx`). [People.md](People.md) › *Built in forge 26l-3b* has what the card shows and its `people.cardAction` point.
+- **`presence.avatars`** and `PresenceAvatars` open a person's card on a click.
+- **`people.away`** (forge 26l-3c, `src/people/AwayBanner.tsx`): `people` `[{user, name}]`; a line for each who is away or on Do not disturb, nothing otherwise.

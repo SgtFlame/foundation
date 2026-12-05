@@ -567,7 +567,7 @@
     {
       "id": "onHeard",
       "title": "A listening agent heard a message",
-      "description": "Runs each listening agent (listens) in a new message's channel (forge 26j-3e), as the app: enqueues nexus-agentRun with heard once per message and agent after the agent's wait (listenSeconds, 60 when empty); the run does nothing when a newer message came since, reads the channel's last 30 messages and posts only when the agent has something to say. Agents' messages and mentions of the agent start nothing here.",
+      "description": "Runs each listening agent (listens) in a new message's channel (forge 26j-3e), as the app: enqueues nexus-agentRun with heard once per message and agent after the agent's wait (listenSeconds, 60 when empty); the run does nothing when a newer message came since, reads the channel's last 30 messages and posts only when the agent has something to say. Agents' messages and mentions of the agent start nothing here. In a forum channel (forge 26k-4b) it hears only new topics, so a listening agent there answers unanswered topics.",
       "graph": "nexus-onHeard"
     },
     {
@@ -673,7 +673,7 @@
       "graph": "fn-nexus-readChannel",
       "title": "Read a channel",
       "effect": "read",
-      "description": "A channel's messages as the caller sees them (nexus.readChannel): oldest first, each {id, author, text, at, files}, the latest limit (30 when left out), or those between since and until, with the channel's name and topic. Each message is also a passage to cite by its [n], which opens the channel at that message. A channel the caller may not read gives an error."
+      "description": "A channel's messages as the caller sees them (nexus.readChannel): oldest first, each {id, author, text, at, files}, the latest limit (30 when left out), or those between since and until, with the channel's name and topic. A post's or forum topic's message also gives its subject, board, tags, reply count and whether it is solved; with topic (forge 26k-4b) it reads that one post or topic and its replies, to catch up on it. Each message is also a passage to cite by its [n], which opens the channel at that message. A channel the caller may not read gives an error."
     },
     {
       "name": "search",
@@ -681,6 +681,13 @@
       "title": "Search messages",
       "effect": "read",
       "description": "Searches the messages the caller may read for text (nexus.search), best first: each {id, channel, author, text, at}, at most limit (10 when left out)."
+    },
+    {
+      "name": "similarTopics",
+      "graph": "fn-nexus-similarTopics",
+      "title": "Find similar topics",
+      "effect": "read",
+      "description": "Forum topics and posts of one channel like a text (nexus.similarTopics, forge 26k-4b), best first, as the caller may read them: each {id, subject, board, tags, replies, solved, link}, at most limit (5 when left out), leaving out the topic named in exclude. For an agent flagging a likely duplicate of a new topic; each is also a passage to cite by its [n], which opens the topic."
     },
     {
       "name": "post",

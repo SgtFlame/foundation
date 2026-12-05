@@ -191,3 +191,10 @@ Part 28m-2 (forge plan `028m-SchedulerNexus.md`) is a Nexus agent that schedules
 - **Grants.** The agent books on a calendar it may write and reads the others' free/busy, by grants to the agent (*Calendar writer* on its maker's calendar, *Free/busy* on the others'; the Share dialog). It holds on the first calendar among the people's that it may write.
 - **Tested** in Forge's `starter/calendar` `TestScheduler`; `calendar/app` `TestDocument` counts agent graphs as used.
 
+## Changed in forge 26l-2b
+
+*Zone info* (`time.zoneInfo`) gives, for a list of IANA zones at an instant (now by default), `{<zone>: {valid, zone, local, date, weekday, time, offsetMinutes, abbreviation}}`; an unknown or empty zone is `valid: false` and described as UTC. Check zones with it before `timezone()` in an expression, which fails on an unknown zone.
+
+## Changed in forge 26l-2c
+
+`calendar.findFreeTime` reads `people.hours` first (quietly, through *Run query*): a person's zone and working hours come from their People profile, else their `calAvailability`, else the section's defaults, and their away periods count as busy time.

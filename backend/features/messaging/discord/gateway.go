@@ -280,18 +280,29 @@ func (x *Session) event(ctx adapter.Context, t string, d json.RawMessage, cur Cu
 			Threads []dChannel `json:"threads"`
 		}
 		_ = json.Unmarshal(d, &g)
-		x.mu.Lock()
 		for _, th := range g.Threads {
-			x.threads[th.ID] = th.ParentID
+			x.remember(th)
 		}
-		x.mu.Unlock()
 		return adapter.Event{}, false
 	case "THREAD_CREATE", "THREAD_UPDATE":
 		var th dChannel
 		_ = json.Unmarshal(d, &th)
 		x.mu.Lock()
-		x.threads[th.ID] = th.ParentID
+		before, had := x.info[th.ID]
 		x.mu.Unlock()
+		x.remember(th)
+		// a forum topic renamed or retagged is its first message edited
+		// (forge 26k-4a)
+		if t == "THREAD_UPDATE" && (!had || before.Name != th.Name || strings.Join(before.AppliedTags, ",") != strings.Join(th.AppliedTags, ",")) {
+			if _, ok := x.forum(ctx, th.ParentID); ok {
+				var first dMessage
+				if err := x.do(ctx, http.MethodGet, "/channels/"+th.ID+"/messages/"+th.ID, nil, &first); err == nil {
+					msg := x.convertIn(first, th.ParentID, th.ID)
+					x.shape(ctx, &msg)
+					return mk("messageEdited", "t-"+th.ID+"-"+cur.Session+"-"+itoa(cur.Seq), th.ParentID, map[string]any{"message": msg})
+				}
+			}
+		}
 		return adapter.Event{}, false
 	case "MESSAGE_CREATE", "MESSAGE_UPDATE":
 		var m dMessage
@@ -304,6 +315,7 @@ func (x *Session) event(ctx adapter.Context, t string, d json.RawMessage, cur Cu
 		}
 		ch, thread := channel(m.ChannelID)
 		msg := x.convertIn(m, ch, thread)
+		x.shape(ctx, &msg)
 		if t == "MESSAGE_CREATE" {
 			return mk("messagePosted", "p-"+m.ID, ch, map[string]any{"message": msg})
 		}

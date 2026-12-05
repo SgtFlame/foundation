@@ -1,6 +1,6 @@
 {
   "name": "chat_messaging_message_edit",
-  "description": "Replaces the text of a message the connection's account posted. Editing someone else's message is refused as invalid.",
+  "description": "Replaces the text of a message the connection's account posted, and a top-level message's subject when given. Editing someone else's message is refused as invalid.",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -15,6 +15,10 @@
       "text": {
         "type": "string",
         "description": "The new text as Markdown"
+      },
+      "subject": {
+        "type": "string",
+        "description": "A top-level message's new title, in a posts or forum channel; kept when left out"
       }
     },
     "required": [

@@ -70,6 +70,9 @@ type Message struct {
 	From        string
 	Content     string
 	ContentType string
+	// Subject is a channel post's title (forge 26k-4a); replies and chat
+	// messages have none.
+	Subject     string
 	Mentions    []json.RawMessage
 	Attachments []json.RawMessage
 	Reactions   []Reaction
@@ -182,6 +185,17 @@ func (s *Server) Post(user, ch, text, thread string) string {
 	m := s.add(user, ch, thread, "<p>"+text+"</p>", "html", nil, nil)
 	s.mu.Unlock()
 	s.notify(ch, thread, m.ID, "created")
+	return m.ID
+}
+
+// PostTopic posts a channel post with a subject as user and notifies; it
+// gives the message's Graph id.
+func (s *Server) PostTopic(user, ch, subject, text string) string {
+	s.mu.Lock()
+	m := s.add(user, ch, "", "<p>"+text+"</p>", "html", nil, nil)
+	m.Subject = subject
+	s.mu.Unlock()
+	s.notify(ch, "", m.ID, "created")
 	return m.ID
 }
 
@@ -370,6 +384,7 @@ func (s *Server) messageJSON(m *Message) map[string]any {
 	if m.ReplyTo != "" {
 		out["replyToId"] = m.ReplyTo
 	}
+	out["subject"] = nilIf(m.Subject)
 	if c != nil && c.Chat {
 		out["chatId"] = c.ID
 	} else {
@@ -622,10 +637,14 @@ func (s *Server) one(w http.ResponseWriter, r *http.Request, c *channel, m *Mess
 			} `json:"body"`
 			Mentions    []json.RawMessage `json:"mentions"`
 			Attachments []json.RawMessage `json:"attachments"`
+			Subject     *string           `json:"subject"`
 		}
 		if json.Unmarshal(body, &in) != nil {
 			fail(w, 400, "BadRequest", "unreadable")
 			return
+		}
+		if in.Subject != nil && m.ReplyTo == "" && !c.Chat {
+			m.Subject = *in.Subject
 		}
 		now := s.now()
 		m.Content, m.ContentType, m.Mentions, m.Attachments, m.Edited, m.Modified = in.Body.Content, in.Body.ContentType, in.Mentions, in.Attachments, now, now
@@ -669,6 +688,7 @@ func (s *Server) create(w http.ResponseWriter, c *channel, thread string, body [
 		} `json:"body"`
 		Mentions    []json.RawMessage `json:"mentions"`
 		Attachments []json.RawMessage `json:"attachments"`
+		Subject     string            `json:"subject"`
 	}
 	if json.Unmarshal(body, &in) != nil || in.Body.Content == "" {
 		fail(w, 400, "BadRequest", "body.content is required")
@@ -687,6 +707,9 @@ func (s *Server) create(w http.ResponseWriter, c *channel, thread string, body [
 		ct = "text"
 	}
 	m := s.add(Me, c.ID, thread, in.Body.Content, ct, in.Mentions, in.Attachments)
+	if thread == "" && !c.Chat {
+		m.Subject = in.Subject
+	}
 	writeJSON(w, 201, s.messageJSON(m))
 	go s.notify(c.ID, thread, m.ID, "created")
 }

@@ -91,6 +91,26 @@ func TestContractSuite(t *testing.T) {
 	}})
 }
 
+// A team channel is a posts channel (forge 26k-4a): a post's subject goes
+// out with it, comes back in the list and from outside, and an edit keeps
+// or changes it.
+func TestPostsSubjects(t *testing.T) {
+	c := &clock{t: time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)}
+	sim, srv := graph(t, c)
+	call := caller(t, options(srv, c), token)
+	contracttest.RunStyles(t, call, contracttest.StyleOptions{Posts: teamssim.Random})
+	sim.PostTopic(teamssim.Dana, teamssim.General, "Field trip", "The field trip is on Friday")
+	raw, err := call("messages.list", map[string]any{"channel": teamssim.General})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var l struct{ Messages []messaging.Message }
+	_ = json.Unmarshal(raw, &l)
+	if len(l.Messages) != 1 || l.Messages[0].Subject != "Field trip" {
+		t.Errorf("the outside post is listed as %+v, want its subject", l.Messages)
+	}
+}
+
 func TestTypePassesTheChecks(t *testing.T) {
 	if ps := connectors.CheckType(teams.Type(), func(ref string) (connectors.Contract, bool) {
 		if ref == messaging.ContractRef {

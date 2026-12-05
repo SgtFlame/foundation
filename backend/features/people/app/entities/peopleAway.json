@@ -1,0 +1,77 @@
+{
+  "id": "peopleAway",
+  "owner": "app:people",
+  "name": "Away period",
+  "description": "A time a person is away (forge 26l-2a), planned ahead: from start to end (instants, or whole days in their zone), with a message shown to whoever looks or writes to them and someone to contact instead. Every member reads them; only the person (and the People app, for HR's approved time off) changes them.",
+  "titleField": "message",
+  "fields": [
+    {
+      "id": "user",
+      "name": "Person",
+      "type": "text",
+      "description": "The away person's user id",
+      "required": true
+    },
+    {
+      "id": "start",
+      "name": "Start",
+      "type": "dateTime",
+      "description": "When they leave (UTC)",
+      "required": true
+    },
+    {
+      "id": "end",
+      "name": "End",
+      "type": "dateTime",
+      "description": "When they are back (UTC)",
+      "required": true
+    },
+    {
+      "id": "allDay",
+      "name": "Whole days",
+      "type": "bool",
+      "description": "Whether the period is whole days in their zone (start and end are then the first day's start and the day after the last's)"
+    },
+    {
+      "id": "message",
+      "name": "Message",
+      "type": "markdown",
+      "description": "What whoever looks at them or writes to them is told, such as who to ask instead"
+    },
+    {
+      "id": "source",
+      "name": "Source",
+      "type": "enum",
+      "description": "Who made it: the person (manual), or approved time off (hr)",
+      "options": [
+        {
+          "id": "manual",
+          "name": "Manual"
+        },
+        {
+          "id": "hr",
+          "name": "Time off"
+        }
+      ]
+    },
+    {
+      "id": "cover",
+      "name": "Cover",
+      "type": "text",
+      "description": "The user id of whoever to contact instead"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "byUser",
+      "fields": [
+        "user"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user ?? '') == principal.user && string(record.source ?? 'manual') == 'manual')",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user ?? '') == principal.user && string(record.source ?? 'manual') == 'manual')",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user ?? '') == principal.user && string(record.source ?? 'manual') == 'manual')"
+  }
+}

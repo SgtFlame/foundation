@@ -3,6 +3,9 @@
 // notifications (notifications.mine), a toast for each new one while the
 // tab is shown and, once allowed, a browser notification while it is
 // hidden. Opening one follows its workbench: link and marks it read.
+// While the person is on Do not disturb or away (forge 26l-3c) new ones
+// are held: the panel says until when, Resume ends it, and what was held
+// is given once, as one toast, when the quiet time ends.
 
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -10,12 +13,16 @@ import {
 } from '@mui/material'
 import NotificationsIcon from '@mui/icons-material/Notifications'
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone'
+import NotificationsPausedIcon from '@mui/icons-material/NotificationsPaused'
 import { live } from '../live/LiveConnection.ts'
 import { useQuery } from '../live/useQuery.ts'
 import { log } from '../logging/Logger.ts'
 import { openWorkbenchLink } from '../workbench/links.ts'
 import type { EditorRegistry } from '../pages/workbench/EditorRegistry.ts'
-import { ago, countOf, fresh, type Notification } from './notificationText.ts'
+import { ago, countOf, deliver, fresh, quiet, released, type Notification } from './notificationText.ts'
+import { useStatusOf } from '../people/availabilityStore.ts'
+import { sendPeople, useMe } from '../people/usePeople.ts'
+import { TimeStamp } from '../time/TimeStamp.tsx'
 
 const bellLog = log.In('notifications').Tags('bell')
 
@@ -31,13 +38,23 @@ function NotificationBell({ registry }: { registry: EditorRegistry }) {
   const [toast, setToast] = useState<Notification>()
   const [allowed, setAllowed] = useState(browserAllows)
   const seen = useRef<Set<string>>(undefined)
+  const me = useMe()
+  const mineNow = useStatusOf(me || undefined)
+  // Resume while away holds nothing more until that time away changes
+  const [resumed, setResumed] = useState('')
+  const quietKey = mineNow ? `${mineNow.state}:${mineNow.until}` : ''
+  const paused = quiet(mineNow?.state) && resumed !== quietKey
+  const held = useRef<Notification[]>([])
+  const wasPaused = useRef(false)
 
   // New ones: a toast while the tab shows, a browser notification while hidden
   useEffect(() => {
     if (mine.loading) return
     const next = fresh(list, seen.current)
     seen.current = next.seen
-    for (const n of next.fresh) {
+    const d = deliver(next.fresh, paused, held.current)
+    held.current = d.held
+    for (const n of d.show) {
       if (typeof document !== 'undefined' && document.hidden && browserAllows()) {
         try {
           const shown = new window.Notification(n.title ?? 'Notification', { body: n.body ?? '', tag: n._id })
@@ -56,12 +73,37 @@ function NotificationBell({ registry }: { registry: EditorRegistry }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mine.data, mine.loading])
 
+  // The quiet time ended: what it held, once
+  useEffect(() => {
+    if (wasPaused.current && !paused) {
+      const n = released(held.current, list)
+      held.current = []
+      if (n) setToast(n)
+    }
+    wasPaused.current = paused
+    // list is read when paused changes, not followed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused])
+
+  const resume = () => {
+    if (mineNow?.state === 'dnd' && mineNow.status?.kind) {
+      sendPeople('people.status.clear', me, {}).catch((err) => bellLog.fromError(err).warn('cannot end do not disturb'))
+    } else {
+      setResumed(quietKey)
+    }
+  }
+
   const markRead = (n: Notification) => {
     if (n.read) return
     live.command('record.update', n._id, { entity: 'notification', set: { read: true } }).catch((err) => bellLog.fromError(err).warn('cannot mark a notification read'))
   }
 
   const open = async (n: Notification) => {
+    if (n._id.startsWith('held-')) {
+      setToast(undefined)
+      setAnchor(document.querySelector<HTMLElement>('[aria-label="Notifications"]'))
+      return
+    }
     markRead(n)
     setAnchor(null)
     setToast(undefined)
@@ -79,10 +121,10 @@ function NotificationBell({ registry }: { registry: EditorRegistry }) {
 
   return (
     <>
-      <Tooltip title={count > 0 ? `${count} unread notification${count === 1 ? '' : 's'}` : 'Notifications'} placement="right">
+      <Tooltip title={(paused ? 'Notifications paused. ' : '') + (count > 0 ? `${count} unread notification${count === 1 ? '' : 's'}` : 'Notifications')} placement="right">
         <IconButton aria-label="Notifications" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: 0, color: count > 0 ? 'text.primary' : 'text.secondary' }}>
-          <Badge badgeContent={count} color="primary" max={99}>
-            {count > 0 ? <NotificationsIcon /> : <NotificationsNoneIcon />}
+          <Badge badgeContent={count} color={paused ? 'default' : 'primary'} max={99}>
+            {paused ? <NotificationsPausedIcon /> : count > 0 ? <NotificationsIcon /> : <NotificationsNoneIcon />}
           </Badge>
         </IconButton>
       </Tooltip>
@@ -92,6 +134,15 @@ function NotificationBell({ registry }: { registry: EditorRegistry }) {
             <Typography variant="subtitle1" sx={{ flex: 1 }}>Notifications</Typography>
             <Button size="small" onClick={readAll} disabled={count === 0}>Mark all read</Button>
           </Stack>
+          {paused && (
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', px: 2, py: 1, bgcolor: 'action.hover', borderBottom: 1, borderColor: 'divider' }}>
+              <NotificationsPausedIcon fontSize="small" color="warning" />
+              <Typography variant="body2" sx={{ flex: 1 }}>
+                Notifications paused{mineNow?.until ? <> until <TimeStamp value={mineNow.until} format="auto" variant="body2" color="text.primary" /></> : ''}
+              </Typography>
+              <Button size="small" onClick={resume}>Resume</Button>
+            </Stack>
+          )}
           <Box sx={{ overflow: 'auto', flex: 1 }}>
             {list.length === 0 && (
               <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>{mine.loading ? 'Loading…' : 'Nothing yet. Mentions and reviews waiting for you show here.'}</Typography>

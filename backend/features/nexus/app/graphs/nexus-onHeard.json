@@ -1,7 +1,7 @@
 {
   "id": "nexus-onHeard",
   "name": "A listening agent heard a message",
-  "description": "Runs each listening agent (listens) that is a member of a new message's channel (forge 26j-3e), as the app: enqueues nexus-agentRun with heard once per message and agent (job id heard-\u003cmessage\u003e-\u003cagent\u003e), after the agent's listenSeconds (60 when empty). The run does nothing when a newer message came since, so a burst is one run, and posts only when the agent has something to say. Agents' messages, deleted ones and those mentioning the agent (onMention runs it) start nothing. It hears the app's own messages too, so what a bridge brings in from outside is heard.",
+  "description": "Runs each listening agent (listens) that is a member of a new message's channel (forge 26j-3e), as the app: enqueues nexus-agentRun with heard once per message and agent (job id heard-\u003cmessage\u003e-\u003cagent\u003e), after the agent's listenSeconds (60 when empty). The run does nothing when a newer message came since, so a burst is one run, and posts only when the agent has something to say. Agents' messages, deleted ones and those mentioning the agent (onMention runs it) start nothing. It hears the app's own messages too, so what a bridge brings in from outside is heard. In a forum channel (forge 26k-4b) it hears only new topics, not replies, so a listening agent there answers unanswered topics.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -58,6 +58,18 @@
       }
     },
     {
+      "id": "chan",
+      "type": "records.get",
+      "title": "The channel, for its style",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
       "id": "aq",
       "type": "data.expression",
       "position": {
@@ -90,7 +102,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let r = record ?? {};\nlet mentioned = r.mentions ?? [];\nlet skip = string(r.agent ?? \"\") != \"\" || (r.deleted ?? false) || (r.proposed ?? false);\nlet inChannel = map(filter(members ?? [], string(#.agent ?? \"\") != \"\"), string(#.agent));\nlet heard = skip ? [] : filter(listeners ?? [], (#.enabled ?? true) \u0026\u0026 string(#._id) in inChannel \u0026\u0026 !(string(#._id) in mentioned));\nmap(heard, ({id: \"heard-\" + id + \"-\" + string(#._id), inputs: {message: id, agent: string(#._id), heard: \"true\"},\n  delay: string(int(#.listenSeconds ?? 0) \u003e 0 ? int(#.listenSeconds) : 60) + \"s\"}))"
+        "expr": "let r = record ?? {};\nlet mentioned = r.mentions ?? [];\nlet forumReply = string(chan?.style ?? \"\") == \"forum\" \u0026\u0026 string(r.parent ?? \"\") != \"\";\nlet skip = string(r.agent ?? \"\") != \"\" || (r.deleted ?? false) || (r.proposed ?? false) || forumReply;\nlet inChannel = map(filter(members ?? [], string(#.agent ?? \"\") != \"\"), string(#.agent));\nlet heard = skip ? [] : filter(listeners ?? [], (#.enabled ?? true) \u0026\u0026 string(#._id) in inChannel \u0026\u0026 !(string(#._id) in mentioned));\nmap(heard, ({id: \"heard-\" + id + \"-\" + string(#._id), inputs: {message: id, agent: string(#._id), heard: \"true\"},\n  delay: string(int(#.listenSeconds ?? 0) \u003e 0 ? int(#.listenSeconds) : 60) + \"s\"}))"
       }
     },
     {
@@ -220,6 +232,26 @@
       "to": {
         "node": "plan",
         "pin": "members"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chan"
       }
     },
     {

@@ -57,6 +57,17 @@
           ]
         },
         "description": "Buttons under the message (Slack Block Kit, Discord components, Teams Adaptive Cards); a service without them posts the text alone, so say in the text what to reply instead"
+      },
+      "subject": {
+        "type": "string",
+        "description": "A top-level message's title in a posts or forum channel (a forum topic needs one); a chat channel ignores it"
+      },
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "A forum topic's tags, by name; those the channel lacks are left out"
       }
     },
     "required": [

@@ -653,3 +653,7 @@ In a command graph of the `rec` area, *Get record* now reads with the decision's
 
 ## Changed after forge 40h: user fields expand
 A `user` field (and `createdBy`) may be named in a query's `expand`, as a relation to `user` may: `_expanded.<field>` holds the person's `username`, `displayName` and `_title`, read from identity through `Deps.Users`. The CRM's *Open amount by owner* names its owners this way (`crm.pipelineTotals` expands `owner`). Test: `records/data` `TestExpandUserField`.
+
+## Changed in forge 26l-2b
+
+*Query* (`records.query`) takes `quiet`: a type that does not exist or that the run's principal may not read gives no records and `readable: false` (a new output, true otherwise) instead of failing the run. Use it for another app's types a graph reads only when they are installed (`requires.optionalApps`).

@@ -54,6 +54,51 @@ func TestContractSuite(t *testing.T) {
 	}})
 }
 
+func TestStyledChannels(t *testing.T) {
+	sess := open(t, msgtest.New(), "c1", `{"user":"u-tony","name":"Tony"}`)
+	control := caller(sess, msgtest.ControlRef)
+	var posts, forum struct{ ID string }
+	for _, c := range []struct {
+		args any
+		into *struct{ ID string }
+	}{
+		{map[string]any{"name": "news", "style": "posts"}, &posts},
+		{map[string]any{"name": "questions", "style": "forum", "tags": []string{"biology", "maths"}}, &forum},
+	} {
+		raw, err := control("addChannel", c.args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = json.Unmarshal(raw, c.into)
+	}
+	if _, err := control("addChannel", map[string]any{"name": "bad", "tags": []string{"x"}}); err == nil {
+		t.Error("a chat channel took tags")
+	}
+	contracttest.RunStyles(t, caller(sess, messaging.ContractRef), contracttest.StyleOptions{Posts: posts.ID, Forum: forum.ID, Tag: "biology"})
+	// Someone at the service starts a topic: its subject and kept tags come back.
+	raw, err := control("post", map[string]any{"channel": forum.ID, "user": "u-dana", "text": "Help", "subject": "Fractions", "tags": []string{"maths", "art"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id struct{ ID string }
+	_ = json.Unmarshal(raw, &id)
+	raw, _ = caller(sess, messaging.ContractRef)("messages.list", map[string]any{"channel": forum.ID})
+	var l struct{ Messages []messaging.Message }
+	_ = json.Unmarshal(raw, &l)
+	found := false
+	for _, m := range l.Messages {
+		if m.ID == id.ID {
+			found = m.Subject == "Fractions" && len(m.Tags) == 1 && m.Tags[0] == "maths"
+		}
+	}
+	if !found {
+		t.Errorf("the outside topic is not listed with its subject and tag: %+v", l.Messages)
+	}
+	if _, err := control("post", map[string]any{"channel": forum.ID, "text": "No title"}); err == nil {
+		t.Error("a forum topic without a subject was posted from outside")
+	}
+}
+
 func TestContractsPassTheChecks(t *testing.T) {
 	for _, c := range []connectors.Contract{messaging.Contract(), msgtest.ControlContract()} {
 		if ps := connectors.CheckContract(c); len(ps) > 0 {

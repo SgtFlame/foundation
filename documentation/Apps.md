@@ -818,3 +818,7 @@ Every other output is the content as before. `nexus.readChannel` is the first to
 ## Changed in forge 26d-1: superseded projector generations are dropped
 
 Each app projector generation a process resolves is written down under the family `app.<appId>` (`project.Projections.NoteResolved`, KV `resolved_projectors_<tenant>`). After each install event the `apps.projectors` follower drops every generation the install no longer runs: all of them once it is uninstalled. Dropping removes the generation's consumer and bucket (`DropResolved`, `DropProjector`), and it is idempotent, so every process may do it. `TestAppProjector` checks that an upgrade leaves one bucket. Projections reached only through a services proxy do not drop generations yet.
+
+## Changed in forge 26l-2b
+
+An import no longer requires a tenant to have the `appParts` of an app the document names only in `requires.optionalApps`: the app imports and installs without them, and its graphs read those types quietly (Records.md › *Changed in forge 26l-2b*).

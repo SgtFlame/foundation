@@ -35,7 +35,19 @@ const (
 	Secret  = "1100000000000000102"
 	// Staff is a channel the bot's role may not view (26j-3d).
 	Staff = "1100000000000000103"
+	// Forum is a forum channel (type 15) with the tags biology and maths
+	// (forge 26k-4a).
+	Forum = "1100000000000000104"
+	// TagBiology and TagMaths are Forum's tags' ids.
+	TagBiology = "1400000000000000001"
+	TagMaths   = "1400000000000000002"
 )
+
+// Tag is a forum's tag.
+type Tag struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
 
 // Options configure a guild: Token the bot token it takes, Heartbeat the
 // interval Hello asks for (40 s when zero).
@@ -55,12 +67,18 @@ type User struct {
 // Channel is a guild channel or a thread.
 type Channel struct {
 	ID       string      `json:"id"`
-	Type     int         `json:"type"` // 0 text, 11 public thread
+	Type     int         `json:"type"` // 0 text, 11 public thread, 15 forum
 	GuildID  string      `json:"guild_id"`
 	Name     string      `json:"name"`
 	Topic    string      `json:"topic,omitempty"`
 	ParentID string      `json:"parent_id,omitempty"`
 	Perms    []Overwrite `json:"permission_overwrites"`
+	// A forum's tags, and a forum thread's applied tags (ids), owner and
+	// message count (its starter left out).
+	AvailableTags []Tag    `json:"available_tags,omitempty"`
+	AppliedTags   []string `json:"applied_tags,omitempty"`
+	OwnerID       string   `json:"owner_id,omitempty"`
+	MessageCount  int      `json:"message_count,omitempty"`
 }
 
 // Overwrite is a channel permission overwrite.
@@ -160,6 +178,7 @@ func New(o Options) *Server {
 		{ID: Random, Type: 0, GuildID: Guild, Name: "random", Perms: []Overwrite{}},
 		{ID: Secret, Type: 0, GuildID: Guild, Name: "secret", Perms: []Overwrite{{ID: Guild, Type: 0, Allow: "0", Deny: "1024"}, {ID: Dana, Type: 1, Allow: "1024", Deny: "0"}, {ID: Bot, Type: 1, Allow: "1024", Deny: "0"}}},
 		{ID: Staff, Type: 0, GuildID: Guild, Name: "staff", Perms: []Overwrite{{ID: Guild, Type: 0, Allow: "0", Deny: "1024"}, {ID: Dana, Type: 1, Allow: "1024", Deny: "0"}}},
+		{ID: Forum, Type: 15, GuildID: Guild, Name: "questions", Perms: []Overwrite{}, AvailableTags: []Tag{{ID: TagBiology, Name: "biology"}, {ID: TagMaths, Name: "maths"}}},
 	}
 	return s
 }
@@ -352,11 +371,19 @@ func (s *Server) rest(r *http.Request, path string, body map[string]any) (int, a
 	case r.Method == "GET" && len(seg) == 3 && seg[0] == "guilds" && seg[2] == "channels":
 		var out []Channel
 		for _, c := range s.channels {
-			if c.Type == 0 {
+			if c.Type == 0 || c.Type == 15 {
 				out = append(out, *c)
 			}
 		}
 		return 200, out, nil
+	case r.Method == "GET" && len(seg) == 4 && seg[0] == "guilds" && seg[2] == "threads" && seg[3] == "active":
+		out := []Channel{}
+		for _, c := range s.channels {
+			if c.Type == 11 {
+				out = append(out, *c)
+			}
+		}
+		return 200, map[string]any{"threads": out, "members": []any{}}, nil
 	case r.Method == "GET" && len(seg) == 3 && seg[0] == "guilds" && seg[2] == "members":
 		var out []map[string]any
 		for _, u := range s.users {
@@ -373,6 +400,54 @@ func (s *Server) rest(r *http.Request, path string, body map[string]any) (int, a
 		}
 		if len(seg) == 2 && r.Method == "GET" {
 			return 200, c, nil
+		}
+		if len(seg) == 2 && r.Method == "PATCH" && c.Type == 11 {
+			if c.OwnerID != Bot {
+				return 403, map[string]any{"code": 50013, "message": "Missing Permissions"}, nil
+			}
+			if n := str("name"); n != "" {
+				c.Name = n
+			}
+			if tags, ok := body["applied_tags"].([]any); ok {
+				c.AppliedTags = nil
+				for _, t := range tags {
+					if id, _ := t.(string); id != "" {
+						c.AppliedTags = append(c.AppliedTags, id)
+					}
+				}
+			}
+			return 200, c, []event{{"THREAD_UPDATE", *c}}
+		}
+		if len(seg) == 5 && seg[2] == "threads" && seg[3] == "archived" && seg[4] == "public" && r.Method == "GET" {
+			return 200, map[string]any{"threads": []Channel{}, "members": []any{}, "has_more": false}, nil
+		}
+		if len(seg) == 3 && seg[2] == "threads" && r.Method == "POST" && c.Type == 15 {
+			msg, _ := body["message"].(map[string]any)
+			content, _ := msg["content"].(string)
+			name := str("name")
+			if name == "" || strings.TrimSpace(content) == "" {
+				return 400, map[string]any{"code": 50035, "message": "Invalid Form Body"}, nil
+			}
+			var applied []string
+			if tags, ok := body["applied_tags"].([]any); ok {
+				for _, t := range tags {
+					id, _ := t.(string)
+					found := false
+					for _, at := range c.AvailableTags {
+						found = found || at.ID == id
+					}
+					if !found {
+						return 400, map[string]any{"code": 50035, "message": "Invalid Form Body (applied_tags)"}, nil
+					}
+					applied = append(applied, id)
+				}
+			}
+			th, starter := s.topic(c, Bot, name, content, applied)
+			out := map[string]any{}
+			raw, _ := json.Marshal(*th)
+			_ = json.Unmarshal(raw, &out)
+			out["message"] = s.view(starter)
+			return 201, out, []event{{"THREAD_CREATE", *th}, {"MESSAGE_CREATE", s.view(starter)}}
 		}
 		if len(seg) == 3 && seg[2] == "attachments" && r.Method == "POST" {
 			files, _ := body["files"].([]any)
@@ -480,6 +555,7 @@ func (s *Server) post(c *Channel, body map[string]any) (int, any, []event) {
 	m := &Message{ID: s.newID(), ChannelID: c.ID, GuildID: Guild, Author: s.user(Bot), Content: content, Timestamp: time.Now().UTC().Format(time.RFC3339Nano), Mentions: []User{}, Attachments: []Attachment{}, Nonce: nonce}
 	if c.Type == 11 {
 		m.Type = 0
+		c.MessageCount++
 	}
 	if c.Type == 1 {
 		m.GuildID = ""
@@ -575,7 +651,51 @@ func (s *Server) remove(ch string, m *Message) event {
 	return event{"MESSAGE_DELETE", map[string]any{"id": m.ID, "channel_id": ch, "guild_id": Guild}}
 }
 
+// topic makes a forum thread with its starter message, whose id is the
+// thread's; under s.mu.
+func (s *Server) topic(forum *Channel, user, name, content string, tags []string) (*Channel, *Message) {
+	id := s.newID()
+	th := &Channel{ID: id, Type: 11, GuildID: Guild, Name: name, ParentID: forum.ID, Perms: []Overwrite{}, AppliedTags: tags, OwnerID: user}
+	s.channels = append(s.channels, th)
+	m := &Message{ID: id, ChannelID: id, GuildID: Guild, Author: s.user(user), Content: content, Timestamp: time.Now().UTC().Format(time.RFC3339Nano), Mentions: []User{}, Attachments: []Attachment{}}
+	s.msgs[id] = append(s.msgs[id], m)
+	return th, m
+}
+
 // Someone else acting in the guild, as at Discord.
+
+// PostTopic starts a forum topic as user, its tags by name, dispatching
+// THREAD_CREATE and MESSAGE_CREATE (forge 26k-4a); it gives the topic's
+// id, its thread's and its starter message's.
+func (s *Server) PostTopic(user, forum, name, content string, tags ...string) string {
+	s.mu.Lock()
+	f := s.channel(forum)
+	var ids []string
+	for _, t := range tags {
+		for _, at := range f.AvailableTags {
+			if at.Name == t {
+				ids = append(ids, at.ID)
+			}
+		}
+	}
+	th, m := s.topic(f, user, name, content, ids)
+	evs := []event{{"THREAD_CREATE", *th}, {"MESSAGE_CREATE", s.view(m)}}
+	s.mu.Unlock()
+	for _, e := range evs {
+		s.Dispatch(e.t, e.d)
+	}
+	return th.ID
+}
+
+// Thread is a thread's channel as it stands.
+func (s *Server) Thread(id string) Channel {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c := s.channel(id); c != nil {
+		return *c
+	}
+	return Channel{}
+}
 
 // Post posts as user in a channel (or a thread: a thread is made from the
 // message thread names when it has none) and dispatches MESSAGE_CREATE.
@@ -593,6 +713,9 @@ func (s *Server) Post(user, channel, content, thread string) string {
 			}
 		}
 		ch = thread
+		if th := s.channel(thread); th != nil {
+			th.MessageCount++
+		}
 	}
 	m := &Message{ID: s.newID(), ChannelID: ch, GuildID: Guild, Author: s.user(user), Content: content, Timestamp: time.Now().UTC().Format(time.RFC3339Nano), Mentions: []User{}, Attachments: []Attachment{}}
 	for _, u := range s.users {

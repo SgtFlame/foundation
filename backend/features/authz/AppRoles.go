@@ -24,6 +24,9 @@ type AppRole struct {
 	// Guests tells whether a guest of the tenant may hold the role (forge
 	// 26j-4a).
 	Guests bool
+	// Members gives the role to every member of the tenant without a grant
+	// (forge 26l-2a), guests only when Guests is set too.
+	Members bool
 }
 
 // SyncAppRoles makes an app's roles in the tenant what roles says, as the
@@ -48,7 +51,7 @@ func (pol *Policy) SyncAppRoles(ctx context.Context, tenant uint64, app string, 
 			}
 			i := slices.IndexFunc(rows, func(c CustomRole) bool { return c.AppRole == r.ID })
 			if i < 0 {
-				row := CustomRole{TenantID: tenant, AppID: app, AppRole: r.ID, Name: r.Name, Description: r.Description, Permissions: string(encoded), Rules: rules, AgentWarning: r.AgentWarning, Guests: r.Guests, Revision: 1}
+				row := CustomRole{TenantID: tenant, AppID: app, AppRole: r.ID, Name: r.Name, Description: r.Description, Permissions: string(encoded), Rules: rules, AgentWarning: r.AgentWarning, Guests: r.Guests, Members: r.Members, Revision: 1}
 				if err := tx.Create(&row).Error; err != nil {
 					return err
 				}
@@ -57,10 +60,10 @@ func (pol *Policy) SyncAppRoles(ctx context.Context, tenant uint64, app string, 
 			}
 			row := rows[i]
 			ids[r.ID] = row.ID
-			if row.Name == r.Name && row.Description == r.Description && row.Permissions == string(encoded) && row.Rules == rules && row.AgentWarning == r.AgentWarning && row.Guests == r.Guests {
+			if row.Name == r.Name && row.Description == r.Description && row.Permissions == string(encoded) && row.Rules == rules && row.AgentWarning == r.AgentWarning && row.Guests == r.Guests && row.Members == r.Members {
 				continue
 			}
-			row.Name, row.Description, row.Permissions, row.Rules, row.AgentWarning, row.Guests, row.Revision = r.Name, r.Description, string(encoded), rules, r.AgentWarning, r.Guests, row.Revision+1
+			row.Name, row.Description, row.Permissions, row.Rules, row.AgentWarning, row.Guests, row.Members, row.Revision = r.Name, r.Description, string(encoded), rules, r.AgentWarning, r.Guests, r.Members, row.Revision+1
 			if err := tx.Save(&row).Error; err != nil {
 				return err
 			}

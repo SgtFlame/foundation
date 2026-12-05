@@ -43,3 +43,39 @@ export function countOf(v: unknown): number {
   const n = groups?.[0]?.values?.count
   return typeof n === 'number' ? n : 0
 }
+
+// Quiet times (forge 26l-3c): while a person is on Do not disturb or away,
+// new notifications are held, neither toasted nor shown by the browser,
+// and given once when the quiet time ends.
+
+// quiet says whether a person's state holds notifications
+export function quiet(state: string | undefined): boolean {
+  return state === 'dnd' || state === 'away'
+}
+
+// deliver splits fresh notifications into those to show now and those to
+// hold, adding to what is already held
+export function deliver(fresh: readonly Notification[], paused: boolean, held: readonly Notification[]): { show: Notification[]; held: Notification[] } {
+  if (paused) {
+    const ids = new Set(held.map((n) => n._id))
+    return { show: [], held: [...held, ...fresh.filter((n) => !ids.has(n._id))] }
+  }
+  return { show: [...fresh], held: [...held] }
+}
+
+// released is what to show once a quiet time ends: the held notifications
+// still unread in the current list, as the one notification when only one
+// is, else one summary naming how many (its body their titles); undefined
+// when none is left
+export function released(held: readonly Notification[], list: readonly Notification[]): Notification | undefined {
+  const read = new Set(list.filter((n) => n.read).map((n) => n._id))
+  const left = held.filter((n) => !read.has(n._id) && !n.read)
+  if (left.length === 0) return undefined
+  if (left.length === 1) return left[0]
+  const titles = left.map((n) => n.title).filter(Boolean)
+  return {
+    _id: `held-${left[left.length - 1]._id}`,
+    title: `${left.length} notifications while you were not disturbed`,
+    body: titles.slice(0, 3).join(' · ') + (titles.length > 3 ? ` and ${titles.length - 3} more` : ''),
+  }
+}

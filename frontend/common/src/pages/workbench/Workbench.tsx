@@ -1,3 +1,4 @@
+import { setCurrentRegistry } from '../../workbench/currentRegistry.ts'
 import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material'
 import { Actions, Layout, Model, TabNode, TabSetNode, type IJsonModel, type IJsonRowNode } from 'flexlayout-react'
 import 'flexlayout-react/style/dark.css'
@@ -88,6 +89,7 @@ function getWorkbench() {
     const model = modelFor(rowToShow(undefined))
     const registry = new EditorRegistry(model)
     workbench = { model, registry, factory: createFactory(registry) }
+    setCurrentRegistry(registry)
   }
   return workbench
 }

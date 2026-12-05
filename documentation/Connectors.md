@@ -777,3 +777,20 @@ Each step is tried once, and a service that cannot be reached is logged. Tested 
 ## Changed in forge 26b-2: correlated callbacks
 
 *On connector event* takes `correlate {entity, field}` for an event that is an operation's declared callback. Normalizing finds the payload field that holds the correlation key (`CallbackDef.Correlate.Event`, saved as `correlateKey`), and refuses an event that is no operation's callback. The trigger then starts only when a record of `entity` whose `field` equals the key exists, read as the trigger's principal (`connections.Deps.Correlate`, which `serve.go` sets to `recordsdata.FindBy`), and it gives that record as its `record` output: the invoice whose Checkout session the payment names. Without `correlate` nothing changes. Tested by `TestCorrelatedCallbacks`.
+
+## Changed in forge 26k-4a: channel styles in chat.messaging@1
+
+`chat.messaging@1` gained, as additions only (the version stays):
+
+- `Channel.style` (`chat`, `posts`, `forum`; empty is chat) and a forum's `Channel.tags` (by name) in `channels.list`;
+- `Message.subject` (a top-level message's title in a posts or forum channel) and `Message.tags` (a forum topic's, by name);
+- `message.post`'s `subject` and `tags` (a forum topic needs a subject; tags the forum lacks are left out; a reply and a chat channel ignore both) and `message.edit`'s `subject` (kept when left out).
+
+`messaging.DigestHash` counts a subject and tags only when a message has them, so cursors given before keep their hashes. `contracttest.RunStyles(t, call, StyleOptions{Posts, Forum, Tag})` checks a type's styled channels: the style in the list, the subject and kept tags on the post and in the list, none on a reply, an edit keeping or changing the subject, a topic without a subject refused.
+
+- **Messaging test server**: `msgtest.control@1`'s `addChannel` takes `style` and a forum's `tags`, and `post` a `subject` and `tags`.
+- **Teams** (`chat.teams`): a team channel is a posts channel; Graph's `subject` of a channel's top-level message is the subject both ways (posts and edits; a bot's Adaptive Card posts without one). `teamssim` keeps it (`PostTopic`).
+- **Discord** (`chat.discord`, `discord/forum.go`): a forum channel (type 15) is a forum channel with its `available_tags` by name. Its topics are its threads' first messages (which share the thread's id): `messages.list` reads the active and archived public threads and their first messages, the thread's name the subject, its applied tags the tags and its `message_count` the replies; listing a topic's thread leaves out that first message. Posting a topic makes the thread (`POST /channels/{forum}/threads` with its tags by id); since Discord takes no nonce there, a topic the bot already started with that subject and text is given back instead of a second. Editing a topic's subject renames the thread, and a thread renamed or retagged at Discord (`THREAD_UPDATE`) raises `messageEdited` of its topic. `discordsim` has the forum `Forum` with the tags `biology` and `maths` (`PostTopic`, `Thread`).
+- **Slack** has no styles: its channels list as chat.
+
+`TestStyledChannels` (msgtest), `TestPostsSubjects` (Teams) and `TestForums` (Discord) run `RunStyles`.

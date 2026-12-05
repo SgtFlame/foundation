@@ -373,31 +373,42 @@ func contributeReads(reg *extensions.Registry, deps func() data.Deps) {
 		Config: json.RawMessage(`{"type":"object","properties":{` + entityConfig + `,` + queryProps + `,
   "sort":{"type":"array","title":"Sort","items":{"type":"object","properties":{"field":{"type":"string"},"desc":{"type":"boolean"}},"required":["field"]}},
   "limit":{"type":"integer","title":"Limit","description":"The page's size; every match when left out"},
-  "expand":{"type":"array","title":"Expand","items":{"type":"string"},"description":"Relation fields to follow one level, under _expanded.<field>"}}}`),
+  "expand":{"type":"array","title":"Expand","items":{"type":"string"},"description":"Relation fields to follow one level, under _expanded.<field>"},
+  "quiet":{"type":"boolean","title":"Quiet","description":"A reader who may not read the type, or a type that is not there (an optional app not installed), gets no records and readable false in place of a failure (forge 26l-2b)"}}}`),
 		Pins: cognition.Pins{
 			In: []cognition.Pin{{ID: "query", Name: "Query", Type: cognition.Any, Optional: true, Description: "{entity, where, filter, sort, limit, cursor, expand}, over the config"}},
 			Out: []cognition.Pin{cognition.DataPin("records", "Records", "json", "The page's records, in order"),
-				cognition.DataPin("next", "Next", "string", "The cursor of the page after; empty on the last")},
+				cognition.DataPin("next", "Next", "string", "The cursor of the page after; empty on the last"),
+				cognition.DataPin("readable", "Readable", "bool", "Whether the reader may read the type and it is there (always true unless quiet)")},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var c struct{ Quiet bool }
+			_ = x.Config(&c)
 			q, err := request[data.Query](x, in, "query")
 			if err != nil {
 				return nil, "", err
 			}
+			none := cognition.Values{"records": []any{}, "next": "", "readable": false}
 			if err := mayRead(x, q.Entity); err != nil {
+				if c.Quiet {
+					return none, "", nil
+				}
 				return nil, "", err
 			}
 			d := deps().For(x.ServiceArgs)
 			watch(x, d, related(x, d, q.Entity, q.Expand)...)
 			res, err := data.Find(x.ServiceArgs, d, q)
 			if err != nil {
+				if c.Quiet {
+					return none, "", nil
+				}
 				return nil, "", err
 			}
 			rows := plain(res.Records)
 			if rows == nil {
 				rows = []any{}
 			}
-			return cognition.Values{"records": rows, "next": res.Next}, "", nil
+			return cognition.Values{"records": rows, "next": res.Next, "readable": true}, "", nil
 		},
 	})
 	node(reg, 670, cognition.NodeType{

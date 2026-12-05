@@ -1,0 +1,109 @@
+{
+  "id": "fn-people-availability",
+  "name": "Availability",
+  "description": "Whether people are around now (people.availability, forge 26l-2b): for each user id, their state (away, dnd, off, busy or available), a label, until when, their local time and zone, as the caller may know it.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:people",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "users",
+            "type": "json",
+            "description": "The people's user ids, a list of at most 50"
+          }
+        ]
+      }
+    },
+    {
+      "id": "p",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{users: type(users) == \"array\" ? users : [users]}"
+      }
+    },
+    {
+      "id": "q",
+      "type": "live.runQuery",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "query": "people.availability"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "people",
+            "type": "json",
+            "description": "{people: [{user, state, label, until, localTime, zone, zoneSet, offsetMinutes, away, status, meeting, calendarKnown}]}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "users"
+      },
+      "to": {
+        "node": "p",
+        "pin": "users"
+      }
+    },
+    {
+      "from": {
+        "node": "p",
+        "pin": "value"
+      },
+      "to": {
+        "node": "q",
+        "pin": "params"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "data"
+      },
+      "to": {
+        "node": "done",
+        "pin": "people"
+      }
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "id": "fn-nexus-similarTopics",
+  "name": "Find similar topics",
+  "description": "Forum topics and posts of one channel like a text (nexus.similarTopics, forge 26k-4b), best first, as the caller may read them: each {id, subject, board, tags, replies, solved, link}, at most limit (5 when left out), leaving out the topic named in exclude. For an agent flagging a likely duplicate of a new topic; each is also a passage to cite by its [n], which opens the topic.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "channel",
+            "type": "string",
+            "description": "The forum or posts channel's id"
+          },
+          {
+            "id": "text",
+            "type": "string",
+            "description": "What the new topic asks, its subject and text"
+          },
+          {
+            "id": "exclude",
+            "type": "string",
+            "optional": true,
+            "description": "A topic to leave out, such as the new topic itself"
+          },
+          {
+            "id": "limit",
+            "type": "number",
+            "optional": true,
+            "description": "How many, 5 when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "find",
+      "type": "records.search",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage",
+        "limit": 50
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let cid = channel ?? \"\";\nlet hits = take(filter(records ?? [], string(#.channel ?? \"\") == cid \u0026\u0026 string(#.parent ?? \"\") == \"\" \u0026\u0026 string(#.subject ?? \"\") != \"\" \u0026\u0026 !(#.deleted ?? false) \u0026\u0026 string(#._id) != (exclude ?? \"\")), int(limit ?? 5));\nlet ts = map(hits, ({id: #._id, subject: string(#.subject), board: string(#.board ?? \"\"), tags: #.tags ?? [], replies: #.replies ?? 0, solved: #.solved ?? false, text: string(#.text ?? \"\"),\n  link: \"workbench:nexusChannel/\" + cid + \"?message=\" + #._id}));\n{topics: map(ts, ({id: #.id, subject: #.subject, board: #.board, tags: #.tags, replies: #.replies, solved: #.solved, link: #.link})),\n passages: map(ts, ({id: #.id, title: #.subject + (#.solved ? \" (solved)\" : \"\"), text: #.subject + \"\\n\\n\" + (len(#.text) \u003e 600 ? #.text[:600] + \"…\" : #.text), link: #.link, entity: \"nexusMessage\", recordId: #.id})),\n summary: len(ts) == 0 ? \"No similar topics\" : \"Found \" + string(len(ts)) + (len(ts) == 1 ? \" similar topic\" : \" similar topics\")}"
+      }
+    },
+    {
+      "id": "ts",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "out.topics"
+      }
+    },
+    {
+      "id": "ps",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "out.passages"
+      }
+    },
+    {
+      "id": "sm",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "out.summary"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "topics",
+            "name": "topics",
+            "type": "json"
+          },
+          {
+            "id": "passages",
+            "name": "passages",
+            "type": "json"
+          },
+          {
+            "id": "summary",
+            "name": "summary",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "text"
+      },
+      "to": {
+        "node": "find",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "find",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "out",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "exclude"
+      },
+      "to": {
+        "node": "out",
+        "pin": "exclude"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "limit"
+      },
+      "to": {
+        "node": "out",
+        "pin": "limit"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ts",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ps",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sm",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "ts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "topics"
+      }
+    },
+    {
+      "from": {
+        "node": "ps",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "passages"
+      }
+    },
+    {
+      "from": {
+        "node": "sm",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "summary"
+      }
+    }
+  ]
+}
