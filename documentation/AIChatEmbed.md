@@ -151,7 +151,7 @@ Frontend clients: `src/services/Index.ts`, `Embed.ts` and `Chat.ts` (`Chat.strea
   - `ID uint64` primary key, with `autoIncrement:false`. `BeforeCreate` assigns `features.NewTSID()` when the ID is zero; never use an auto-increment number.
   - `CreatedAt` and `UpdatedAt`.
 - TSIDs stay below 2^63 until about 2165, so SQLite and Postgres signed BIGINTs hold them. In JSON they travel as strings, like every uint64.
-- `db.Open(db.WithPath(...))` opens SQLite through `github.com/glebarez/sqlite` (pure Go, so no second C library in the CGO link), with WAL, `foreign_keys` and a busy timeout. Postgres for the thin client is a later `WithDialector`.
+- `db.Open(db.WithPath(...))` opens SQLite through `github.com/glebarez/sqlite` (pure Go, so no second C library in the CGO link), with WAL, `foreign_keys` and a busy timeout. Since forge 23d-5 a `postgres://` URL given to `WithPath` opens PostgreSQL instead (`gorm.io/driver/postgres` over pgx). Its password comes through `db.WithPassword`, never in the URL. A database that does not sort in the `C` collation is refused, because records' sort tokens compare bytes. `serve`'s `--db` and `--app-db` take such URLs, the password coming from Vault's `server/postgres-password` or `$FOUNDATION_DB_PASSWORD`. SQL that differs between the two dialects asks `db.Dialect(gdb)`: usage's time buckets are `to_char` on PostgreSQL. With `FOUNDATION_TEST_POSTGRES` set to a PostgreSQL URL, every SQLite path a test opens becomes a schema on that server named after the path, so a feature's tests run unchanged on PostgreSQL.
 - `db.Migrate(gdb, models...)` runs `AutoMigrate`. `serve` calls it at startup before creating any service; each feature adds its models there.
 
 ## Scripts: `backend/scripts/`

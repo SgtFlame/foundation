@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# A fake ssh for deploycheck: runs nothing on a VM, but answers the host
+# seed's commands as host.sh would, keeping its state in $FAKE_STATE.
+set -euo pipefail
+echo "ssh $*" >>"$FAKE_ARGS"
+while [[ $# -gt 0 && "$1" == -* ]]; do case "$1" in -o|-i) shift 2 ;; *) shift ;; esac; done
+shift # user@host
+line=$*
+s=$FAKE_STATE
+changed() { echo "+ ssh $*" >>"$FAKE_LOG"; }
+case "$line" in
+  true) ;;
+  *"tar -xf"*) cat >/dev/null ;;
+  *"host.sh vault-init"*)
+    if [[ -e $s/vault ]]; then echo '{}'; else touch "$s/vault"; changed vault-init; echo '{"recoveryKeys":["RK-1","RK-2","RK-3"]}'; fi ;;
+  *"host.sh setup"*)
+    in=$(cat)
+    [[ $(jq -r '.recoveryKeys | join(",")' <<<"$in") == RK-1,RK-2,RK-3 ]] || { echo "fake ssh: setup got no recovery keys" >&2; exit 1; }
+    [[ $(jq -r '.password' <<<"$in") == "$FAKE_PASSWORD" ]] || { echo "fake ssh: setup got the wrong password" >&2; exit 1; }
+    [[ "$line" == *"--acme-email ''"* || "$line" == *"--acme-email "?* ]] || { echo "fake ssh: an empty argument was lost: $line" >&2; exit 1; }
+    [[ -e $s/setup ]] || { touch "$s/setup"; changed setup; }
+    echo '{"wireguardPublicKey":"HOSTWGKEY="}' ;;
+  *) ;;
+esac

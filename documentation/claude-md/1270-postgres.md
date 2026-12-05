@@ -1,0 +1,1 @@
+**PostgreSQL** (forge 23d-5, `documentation/AIChatEmbed.md`): the databases may be PostgreSQL (`--db`/`--app-db` as `postgres://` URLs, collation `C`). Write SQL both SQLite and PostgreSQL take, or branch on `db.Dialect(gdb)`, and run a changed feature's tests on PostgreSQL too: `FOUNDATION_TEST_POSTGRES=postgres://…` makes every database a test opens a schema there.

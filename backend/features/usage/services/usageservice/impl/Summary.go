@@ -13,8 +13,12 @@ import (
 	"gorm.io/gorm"
 )
 
-// bucketFormats are the strftime formats of the time buckets.
-var bucketFormats = map[string]string{"hour": "%Y-%m-%d %H", "day": "%Y-%m-%d", "month": "%Y-%m"}
+// bucketFormats are the strftime formats of the time buckets, and
+// pgBucketFormats PostgreSQL's to_char formats of the same (forge 23d-5).
+var (
+	bucketFormats   = map[string]string{"hour": "%Y-%m-%d %H", "day": "%Y-%m-%d", "month": "%Y-%m"}
+	pgBucketFormats = map[string]string{"hour": "YYYY-MM-DD HH24", "day": "YYYY-MM-DD", "month": "YYYY-MM"}
+)
 
 // groupColumns are the columns records can be grouped by.
 var groupColumns = map[string]string{"feature": "feature", "model": "model", "level": "level", "conversation": "conversation_id"}
@@ -78,6 +82,9 @@ func (s *service) Summary(args usageservice.SummaryArgs) usageservice.SummaryRes
 	bucket, group := "''", "''"
 	if okBucket {
 		bucket = fmt.Sprintf("strftime('%s', created_at, '%+d minutes')", format, args.TZOffsetMinutes)
+		if db.Dialect(s.db) == "postgres" {
+			bucket = fmt.Sprintf("to_char((created_at AT TIME ZONE 'UTC') + interval '%d minutes', '%s')", args.TZOffsetMinutes, pgBucketFormats[args.Bucket])
+		}
 	}
 	if okGroup {
 		group = "CAST(" + column + " AS TEXT)"

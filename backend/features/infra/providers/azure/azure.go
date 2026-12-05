@@ -58,14 +58,18 @@ const SettingsSchema = `{"type":"object","properties":{
   "resourceGroupPrefix":{"type":"string","title":"Resource group prefix","description":"Resource groups are named <prefix>-<kind>-<name>, a host's <prefix>-host-<host>: axiom in the primary organization's subscription (the default), axiom-<tenant short name> in a tenant's own"},
   "adminUsername":{"type":"string","title":"Admin user","description":"The VM's admin user; axiom when empty"},
   "sshPublicKey":{"type":"string","title":"SSH public key","description":"The admin user's SSH public key (password sign-in is off)"},
-  "waitSeconds":{"type":"integer","title":"Wait","description":"How long host.create waits for Azure's operations before answering creating; 120 seconds when empty","unit":"s","min":1,"max":1800}},
+  "waitSeconds":{"type":"integer","title":"Wait","description":"How long host.create waits for Azure's operations before answering creating; 120 seconds when empty","unit":"s","min":1,"max":1800},
+  "inboundPorts":{"type":"string","title":"Inbound ports","description":"Ports the hosts' network security group lets in from anywhere, as port/protocol separated by commas (22/tcp,80/tcp,443/tcp,51820/udp); a Standard public address lets nothing in without one. Empty: no security group. Creating a host again applies a change"},
+  "osDiskType":{"type":"string","title":"OS disk type","description":"The OS disk's storage, Premium_LRS when empty","enum":["Premium_LRS","StandardSSD_LRS","Standard_LRS","PremiumV2_LRS"]},
+  "osDiskSizeGB":{"type":"integer","title":"OS disk size","description":"The OS disk's size; the image's when empty","unit":"GB","min":30,"max":4095},
+  "identityId":{"type":"string","title":"User-assigned identity","description":"The resource id of a user-assigned managed identity the VMs run as (e.g. one allowed to unwrap Vault's auto-unseal key in Key Vault)"}},
   "required":["tenantId","clientId","clientSecret","subscriptionId","sshPublicKey"]}`
 
 // Type is infra.azure.
 func Type() connectors.Type {
 	return connectors.Type{
 		ID: TypeID, Contracts: []string{infra.ComputeRef}, Source: connectors.SourceBuiltin, Settings: json.RawMessage(SettingsSchema),
-		Meta: connectors.Meta{Title: "Azure", Description: "Makes hosts as Azure virtual machines through Azure Resource Manager, signed in as a service principal: implements infra.compute@1 with the subscription's VM sizes (vms on the families that run nested virtualization, Dv3 and Ev3 and later) and locations. Each host is a resource group of its own, <prefix>-host-<host>, holding its VM, network and public address, tagged with its resource id; groups follow the naming standard <prefix>-<kind>-<name>.", Tags: []string{"infrastructure", "compute", "azure"}},
+		Meta: connectors.Meta{Title: "Azure", Description: "Makes hosts as Azure virtual machines through Azure Resource Manager, signed in as a service principal: implements infra.compute@1 with the subscription's VM sizes (vms on the families that run nested virtualization, Dv3 and Ev3 and later) and locations. Each host is a resource group of its own, <prefix>-host-<host>, holding its VM, network, public address and (with inboundPorts) its network security group, tagged with its resource id; the connection may also set the OS disk's type and size and a user-assigned identity the VMs run as; groups follow the naming standard <prefix>-<kind>-<name>.", Tags: []string{"infrastructure", "compute", "azure"}},
 	}
 }
 
@@ -80,6 +84,47 @@ type Settings struct {
 	AdminUsername       string `json:"adminUsername"`
 	SSHPublicKey        string `json:"sshPublicKey"`
 	WaitSeconds         int    `json:"waitSeconds"`
+	InboundPorts        string `json:"inboundPorts"`
+	OSDiskType          string `json:"osDiskType"`
+	OSDiskSizeGB        int    `json:"osDiskSizeGB"`
+	IdentityID          string `json:"identityId"`
+}
+
+// Port is one inbound port of a security group.
+type Port struct {
+	Number   int
+	Protocol string // Tcp or Udp
+}
+
+// ParsePorts reads inboundPorts: port/protocol separated by commas.
+func ParsePorts(s string) ([]Port, error) {
+	var out []Port
+	seen := map[Port]bool{}
+	for _, f := range strings.Split(s, ",") {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		num, proto, ok := strings.Cut(f, "/")
+		n, err := strconv.Atoi(num)
+		if !ok || err != nil || n < 1 || n > 65535 {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "inboundPorts: %q is not port/protocol, such as 443/tcp", f)
+		}
+		var p Port
+		switch strings.ToLower(proto) {
+		case "tcp":
+			p = Port{n, "Tcp"}
+		case "udp":
+			p = Port{n, "Udp"}
+		default:
+			return nil, connectors.Errorf(connectors.CodeInvalid, "inboundPorts: %q's protocol is tcp or udp", f)
+		}
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 // Options are for tests: Login and Management replace the service roots,
@@ -138,6 +183,15 @@ func New(st Settings, o Options) (*Backend, error) {
 	}
 	if st.WaitSeconds <= 0 {
 		st.WaitSeconds = 120
+	}
+	if _, err := ParsePorts(st.InboundPorts); err != nil {
+		return nil, err
+	}
+	if st.OSDiskType == "" {
+		st.OSDiskType = "Premium_LRS"
+	}
+	if st.IdentityID != "" && !strings.Contains(strings.ToLower(st.IdentityID), "/providers/microsoft.managedidentity/userassignedidentities/") {
+		return nil, connectors.Errorf(connectors.CodeInvalid, "identityId is a user-assigned identity's resource id, /subscriptions/…/providers/Microsoft.ManagedIdentity/userAssignedIdentities/<name>")
 	}
 	if o.Login == "" {
 		o.Login = Login
@@ -254,6 +308,11 @@ const (
 	GroupHost = "host"
 	// GroupNetwork is networking a location's hosts share.
 	GroupNetwork = "net"
+	// GroupCore is what a location's deployment needs before any host
+	// exists, made by the bootstrap (forge 23d-1,
+	// scripts/deploy/azure-bootstrap.sh): the Key Vault holding Vault's
+	// unseal key and the identity hosts use to reach it.
+	GroupCore = "core"
 )
 
 var prefixRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
@@ -492,11 +551,23 @@ func (b *Backend) Create(ctx context.Context, in providers.CreateArgs) (infra.Pr
 			"subnets":      []any{map[string]any{"name": "default", "properties": map[string]any{"addressPrefix": "10.0.0.0/24"}}}}}},
 		{b.netPath(in.ID, "publicIPAddresses", "-ip"), networkVersion, map[string]any{"location": loc, "tags": tags, "sku": map[string]any{"name": "Standard"},
 			"properties": map[string]any{"publicIPAllocationMethod": "Static"}}},
-		{b.netPath(in.ID, "networkInterfaces", "-nic"), networkVersion, map[string]any{"location": loc, "tags": tags, "properties": map[string]any{
-			"ipConfigurations": []any{map[string]any{"name": "ipconfig1", "properties": map[string]any{
-				"subnet":          map[string]any{"id": b.netPath(in.ID, "virtualNetworks", "-vnet") + "/subnets/default"},
-				"publicIPAddress": map[string]any{"id": b.netPath(in.ID, "publicIPAddresses", "-ip")}}}}}}},
 	}
+	nic := map[string]any{
+		"ipConfigurations": []any{map[string]any{"name": "ipconfig1", "properties": map[string]any{
+			"subnet":          map[string]any{"id": b.netPath(in.ID, "virtualNetworks", "-vnet") + "/subnets/default"},
+			"publicIPAddress": map[string]any{"id": b.netPath(in.ID, "publicIPAddresses", "-ip")}}}}}
+	ports, _ := ParsePorts(b.st.InboundPorts)
+	if len(ports) > 0 {
+		steps = append(steps, struct {
+			path, version string
+			body          any
+		}{b.netPath(in.ID, "networkSecurityGroups", "-nsg"), networkVersion, map[string]any{"location": loc, "tags": tags, "properties": map[string]any{"securityRules": SecurityRules(ports)}}})
+		nic["networkSecurityGroup"] = map[string]any{"id": b.netPath(in.ID, "networkSecurityGroups", "-nsg")}
+	}
+	steps = append(steps, struct {
+		path, version string
+		body          any
+	}{b.netPath(in.ID, "networkInterfaces", "-nic"), networkVersion, map[string]any{"location": loc, "tags": tags, "properties": nic}})
 	for _, s := range steps {
 		done, err := b.put(ctx, s.path, s.version, s.body, b.st.WaitSeconds)
 		if err != nil {
@@ -512,12 +583,19 @@ func (b *Backend) Create(ctx context.Context, in providers.CreateArgs) (infra.Pr
 	if in.UserData != "" {
 		os["customData"] = base64.StdEncoding.EncodeToString([]byte(in.UserData))
 	}
+	disk := map[string]any{"createOption": "FromImage", "deleteOption": "Delete", "managedDisk": map[string]any{"storageAccountType": b.st.OSDiskType}}
+	if b.st.OSDiskSizeGB > 0 {
+		disk["diskSizeGB"] = b.st.OSDiskSizeGB
+	}
 	vm := map[string]any{"location": loc, "tags": tags, "properties": map[string]any{
 		"hardwareProfile": map[string]any{"vmSize": in.Size},
 		"storageProfile": map[string]any{"imageReference": ImageReference(in.Image),
-			"osDisk": map[string]any{"createOption": "FromImage", "deleteOption": "Delete", "managedDisk": map[string]any{"storageAccountType": "Premium_LRS"}}},
+			"osDisk": disk},
 		"osProfile":      os,
 		"networkProfile": map[string]any{"networkInterfaces": []any{map[string]any{"id": b.netPath(in.ID, "networkInterfaces", "-nic"), "properties": map[string]any{"deleteOption": "Delete"}}}}}}
+	if b.st.IdentityID != "" {
+		vm["identity"] = map[string]any{"type": "UserAssigned", "userAssignedIdentities": map[string]any{b.st.IdentityID: map[string]any{}}}
+	}
 	done, err := b.put(ctx, b.vmPath(in.ID), computeVersion, vm, b.st.WaitSeconds)
 	if err != nil {
 		return infra.ProviderHost{}, err
@@ -526,6 +604,19 @@ func (b *Backend) Create(ctx context.Context, in providers.CreateArgs) (infra.Pr
 		return infra.ProviderHost{ID: in.ID, ProviderID: name, Name: name, Size: in.Size, Region: loc, Image: in.Image, State: infra.HostCreating, Nested: in.Nested, Addresses: []string{}}, nil
 	}
 	return b.Get(ctx, in.ID)
+}
+
+// SecurityRules are a security group's rules letting ports in from
+// anywhere, at priorities from 100 in the order given; anything else is
+// refused by Azure's default rules.
+func SecurityRules(ports []Port) []any {
+	out := make([]any, 0, len(ports))
+	for i, p := range ports {
+		out = append(out, map[string]any{"name": "allow-" + strings.ToLower(p.Protocol) + "-" + strconv.Itoa(p.Number), "properties": map[string]any{
+			"priority": 100 + i, "direction": "Inbound", "access": "Allow", "protocol": p.Protocol,
+			"sourceAddressPrefix": "*", "sourcePortRange": "*", "destinationAddressPrefix": "*", "destinationPortRange": strconv.Itoa(p.Number)}})
+	}
+	return out
 }
 
 // vm is the part of a VM a host needs.

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# A fake ssh-keygen for deploycheck: makes a key it calls protected.
+set -euo pipefail
+echo "ssh-keygen $*" >>"$FAKE_ARGS"
+f="" y=""
+while [[ $# -gt 0 ]]; do case "$1" in -f) f=$2; shift 2 ;; -y) y=1; shift ;; *) shift ;; esac; done
+if [[ -n "$y" ]]; then exit 1; fi # it has a passphrase
+echo private >"$f"; echo "ssh-ed25519 AAAAfake axiom-bootstrap" >"$f.pub"
+echo "+ ssh-keygen $f" >>"$FAKE_LOG"

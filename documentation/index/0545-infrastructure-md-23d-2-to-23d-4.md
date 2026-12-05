@@ -1,0 +1,1 @@
+| [Infrastructure.md](Infrastructure.md) › *23d-2 to 23d-4* | Also the first deployment's release packages (`package.sh --ui`), `infra.azure`'s security group, OS disk and identity, `cli infra deploy`, and the host seed (`host-seed.sh`, `host/host.sh`, `axiom-unlock`): LXD containers for Vault, NATS, PostgreSQL and the server, nginx and WireGuard, their secrets only in Vault |

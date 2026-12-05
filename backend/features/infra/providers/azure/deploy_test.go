@@ -1,0 +1,134 @@
+package azure_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/SgtFlame/foundation/backend/features/connectors"
+	"github.com/SgtFlame/foundation/backend/features/infra/providers"
+	"github.com/SgtFlame/foundation/backend/features/infra/providers/azure"
+)
+
+// fakeARM answers sign-in, every PUT at once, and the VM and address GETs,
+// keeping what each PUT sent by resource type.
+type fakeARM struct {
+	mu   sync.Mutex
+	puts map[string]map[string]any
+}
+
+func (f *fakeARM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	switch {
+	case strings.HasSuffix(r.URL.Path, "/oauth2/v2.0/token"):
+		_, _ = io.WriteString(w, `{"access_token":"t","expires_in":3600}`)
+	case r.Method == http.MethodPut:
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		parts := strings.Split(r.URL.Path, "/")
+		kind := "resourceGroups"
+		if len(parts) >= 3 && strings.Contains(r.URL.Path, "/providers/") {
+			kind = parts[len(parts)-2]
+		}
+		f.mu.Lock()
+		f.puts[kind] = body
+		f.mu.Unlock()
+		_ = json.NewEncoder(w).Encode(body)
+	case strings.Contains(r.URL.Path, "/virtualMachines/"):
+		_, _ = io.WriteString(w, `{"name":"web-1","location":"westus2","tags":{"axiom-host":"web-1"},"properties":{"provisioningState":"Succeeded","hardwareProfile":{"vmSize":"Standard_B2as_v2"}}}`)
+	case strings.Contains(r.URL.Path, "/publicIPAddresses/"):
+		_, _ = io.WriteString(w, `{"properties":{"ipAddress":"20.1.2.3"}}`)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func deployBackend(t *testing.T, st azure.Settings) (*azure.Backend, *fakeARM) {
+	t.Helper()
+	f := &fakeARM{puts: map[string]map[string]any{}}
+	srv := httptest.NewServer(f)
+	t.Cleanup(srv.Close)
+	st.TenantID, st.ClientID, st.ClientSecret, st.SubscriptionID, st.SSHPublicKey = "t", "c", "s", "sub", "ssh-ed25519 AAAA k"
+	b, err := azure.New(st, azure.Options{Login: srv.URL, Management: srv.URL, HTTP: srv.Client(), Poll: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b, f
+}
+
+func dig(v any, path ...string) any {
+	for _, p := range path {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return nil
+		}
+		v = m[p]
+	}
+	return v
+}
+
+// TestDeploymentSettings: the first deployment's VM (forge 23d-3) gets a
+// security group with its ports, a Standard SSD of its size and Vault's
+// identity.
+func TestDeploymentSettings(t *testing.T) {
+	id := "/subscriptions/sub/resourceGroups/axiom-core-westus2/providers/Microsoft.ManagedIdentity/userAssignedIdentities/axiom-vault-unseal"
+	b, f := deployBackend(t, azure.Settings{InboundPorts: "22/tcp, 80/tcp,443/tcp,51820/udp,443/tcp", OSDiskType: "StandardSSD_LRS", OSDiskSizeGB: 128, IdentityID: id})
+	h, err := b.Create(context.Background(), providers.CreateArgs{ID: "web-1", Size: "Standard_B2as_v2", Region: "westus2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h.Addresses) != 1 || h.Addresses[0] != "20.1.2.3" {
+		t.Errorf("addresses = %v", h.Addresses)
+	}
+	rules, _ := dig(f.puts["networkSecurityGroups"], "properties", "securityRules").([]any)
+	var got []string
+	for _, r := range rules {
+		got = append(got, dig(r, "properties", "destinationPortRange").(string)+"/"+dig(r, "properties", "protocol").(string))
+	}
+	if strings.Join(got, ",") != "22/Tcp,80/Tcp,443/Tcp,51820/Udp" {
+		t.Errorf("rules = %v", got)
+	}
+	if nsg, _ := dig(f.puts["networkInterfaces"], "properties", "networkSecurityGroup", "id").(string); !strings.HasSuffix(nsg, "/networkSecurityGroups/web-1-nsg") {
+		t.Errorf("the interface's security group = %q", nsg)
+	}
+	disk := dig(f.puts["virtualMachines"], "properties", "storageProfile", "osDisk")
+	if dig(disk, "managedDisk", "storageAccountType") != "StandardSSD_LRS" || dig(disk, "diskSizeGB") != float64(128) {
+		t.Errorf("os disk = %v", disk)
+	}
+	ident := dig(f.puts["virtualMachines"], "identity")
+	if dig(ident, "type") != "UserAssigned" || dig(ident, "userAssignedIdentities", id) == nil {
+		t.Errorf("identity = %v", ident)
+	}
+}
+
+// TestDefaultsUnchanged: without the new settings no security group,
+// Premium_LRS and no identity, as recorded.
+func TestDefaultsUnchanged(t *testing.T) {
+	b, f := deployBackend(t, azure.Settings{})
+	if _, err := b.Create(context.Background(), providers.CreateArgs{ID: "web-1", Size: "Standard_D2s_v3", Region: "westus2"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := f.puts["networkSecurityGroups"]; ok {
+		t.Error("a security group was made")
+	}
+	if dig(f.puts["networkInterfaces"], "properties", "networkSecurityGroup") != nil {
+		t.Error("the interface has a security group")
+	}
+	if dig(f.puts["virtualMachines"], "properties", "storageProfile", "osDisk", "managedDisk", "storageAccountType") != "Premium_LRS" || dig(f.puts["virtualMachines"], "identity") != nil {
+		t.Errorf("vm = %v", f.puts["virtualMachines"])
+	}
+}
+
+func TestBadDeploymentSettings(t *testing.T) {
+	for _, st := range []azure.Settings{{InboundPorts: "22"}, {InboundPorts: "70000/tcp"}, {InboundPorts: "22/icmp"}, {IdentityID: "axiom-vault-unseal"}} {
+		st.TenantID, st.ClientID, st.ClientSecret, st.SubscriptionID, st.SSHPublicKey = "t", "c", "s", "sub", "k"
+		if _, err := azure.New(st, azure.Options{}); connectors.AsError(err).Code != connectors.CodeInvalid {
+			t.Errorf("%+v = %v, want invalid", st, err)
+		}
+	}
+}
