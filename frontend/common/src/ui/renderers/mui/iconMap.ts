@@ -128,6 +128,14 @@ import ViewKanbanIcon from '@mui/icons-material/ViewKanban'
 import type { SvgIconProps } from '@mui/material'
 import { createElement, type ComponentType } from 'react'
 
+// Spaces and channel styles (forge 26k-1)
+import TagIcon from '@mui/icons-material/Tag'
+import ArticleIcon from '@mui/icons-material/Article'
+import QuestionAnswerIcon from '@mui/icons-material/QuestionAnswer'
+import WorkspacesIcon from '@mui/icons-material/Workspaces'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
+
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
   circle: CircleIcon,
@@ -246,6 +254,12 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   chat: ChatIcon,
   groups: GroupsIcon,
   view_kanban: ViewKanbanIcon,
+  tag: TagIcon,
+  article: ArticleIcon,
+  question_answer: QuestionAnswerIcon,
+  workspaces: WorkspacesIcon,
+  expand_more: ExpandMoreIcon,
+  chevron_right: ChevronRightIcon,
 }
 
 // An icon by name, as a component for places that take one (the Editors view)

@@ -48,6 +48,12 @@
       "description": "Its space's, copied so the row rule needs no lookup"
     },
     {
+      "id": "owner",
+      "name": "Space owner",
+      "type": "text",
+      "description": "Its space's owner (a user id), copied so the row rule lets them reach the space's memberships before the app's grants arrive"
+    },
+    {
       "id": "createdAt",
       "name": "Joined",
       "type": "createdAt"

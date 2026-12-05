@@ -13,10 +13,10 @@ import (
 func TestChannelStyles(t *testing.T) {
 	s := newStack(t)
 	s.ok(ana, "channel.create", "c1", map[string]any{"name": "design"})
-	rows, _ := s.query(ana, "channels", map[string]any{})["channels"].([]any)
-	if len(rows) != 1 || rows[0].(map[string]any)["style"] != "chat" {
-		t.Fatalf("a channel without a style reads as chat: %v", rows)
-	}
+	until(t, "a channel without a style reads as chat", func() bool {
+		rows, _ := s.query(ana, "channels", map[string]any{})["channels"].([]any)
+		return len(rows) == 1 && rows[0].(map[string]any)["style"] == "chat"
+	})
 	s.refused(ana, "channel.create", "c2", map[string]any{"name": "x", "style": "wiki"}, "chat, posts or forum")
 	s.ok(ana, "channel.create", "f1", map[string]any{"name": "help", "style": "forum"})
 	if r := s.get(ana, nexus.EntityChannel, "f1"); str(r, "style") != "forum" {

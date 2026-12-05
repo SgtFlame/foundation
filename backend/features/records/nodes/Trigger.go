@@ -1,6 +1,7 @@
 package recordsnodes
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -88,10 +89,14 @@ func contributeTrigger(reg *extensions.Registry, deps func() data.Deps) {
 			var c onChangedConfig
 			_ = json.Unmarshal(config, &c)
 			var change struct {
-				Old map[string]any `json:"old"`
+				Old json.RawMessage `json:"old"`
 			}
 			_ = json.Unmarshal(e.Data, &change)
-			out := cognition.Values{"event": changeOf(e.Type), "old": change.Old, "record": nil, "id": e.Target.ID}
+			var old map[string]any
+			if len(change.Old) > 0 {
+				old, _ = exactRecord(change.Old)
+			}
+			out := cognition.Values{"event": changeOf(e.Type), "old": old, "record": nil, "id": e.Target.ID}
 			if e.Type == data.EventDeleted {
 				return out, nil
 			}
@@ -109,11 +114,45 @@ func contributeTrigger(reg *extensions.Registry, deps func() data.Deps) {
 			}
 			if r != nil {
 				raw, _ := json.Marshal(r)
-				var rec map[string]any
-				_ = json.Unmarshal(raw, &rec)
-				out["record"] = rec
+				out["record"], _ = exactRecord(raw)
 			}
 			return out, nil
 		},
 	})
+}
+
+// exactRecord decodes a record keeping whole numbers past 2^53 (user ids in
+// _createdBy and _updatedBy) exact, as text, since a float64 would change
+// their last digits and string(record._createdBy) would name someone else
+// (forge 26k-1); other numbers are float64, as before.
+func exactRecord(raw json.RawMessage) (map[string]any, error) {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	var rec map[string]any
+	if err := d.Decode(&rec); err != nil || rec == nil {
+		return nil, err
+	}
+	return exactValue(rec).(map[string]any), nil
+}
+
+func exactValue(v any) any {
+	switch t := v.(type) {
+	case json.Number:
+		if i, err := t.Int64(); err == nil && (i > 1<<53 || i < -(1<<53)) {
+			return t.String()
+		}
+		f, _ := t.Float64()
+		return f
+	case map[string]any:
+		for k, x := range t {
+			t[k] = exactValue(x)
+		}
+		return t
+	case []any:
+		for i, x := range t {
+			t[i] = exactValue(x)
+		}
+		return t
+	}
+	return v
 }

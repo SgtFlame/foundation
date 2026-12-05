@@ -292,7 +292,7 @@
         "nexusBotRun": "string(record.user ?? '') == principal.user",
         "nexusPin": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusSpace": "!(record.private ?? false) || principal.hasRole('spaceMember', record._id) || string(record.owner ?? '') == principal.user",
-        "nexusSpaceMember": "!(record.private ?? false) || principal.hasRole('spaceMember', record.space) || string(record.user ?? '') == principal.user"
+        "nexusSpaceMember": "!(record.private ?? false) || principal.hasRole('spaceMember', record.space) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user"
       }
     },
     {
