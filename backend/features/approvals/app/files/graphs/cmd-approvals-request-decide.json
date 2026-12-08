@@ -1,0 +1,395 @@
+{
+  "id": "cmd-approvals-request-decide",
+  "name": "approvals.request.decide",
+  "description": "The sender's decision on the target request (forge 66b): approve, or ask for changes, on the version they saw, with a comment. Refused unless the sender is one of its approvers and it is waiting; refused with version_changed when the version they saw is not the request's. Makes an apprDecision at \u003crequest\u003e-\u003cuser\u003e-\u003cversion\u003e (one per approver and version), which the onDecision trigger folds into the request.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:approvals",
+  "spec": {
+    "command": "request.decide",
+    "title": "Decide on an approval",
+    "description": "Approves the target request, or asks for changes, as one of its approvers, on the version they saw; refused with version_changed when the request is for another version, and when they are not an approver or it is not waiting.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "description": "approve, or changes to ask for changes"
+        },
+        "version": {
+          "type": "integer",
+          "description": "The request's version the approver saw"
+        },
+        "comment": {
+          "type": "string",
+          "description": "What the approver says, such as the changes wanted"
+        }
+      },
+      "required": [
+        "verdict",
+        "version"
+      ]
+    },
+    "area": "rec",
+    "targetType": "apprRequest",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let verdict = string(args.verdict ?? \"\");\n{problem: state == nil ? \"there is no request \" + target\n   : !(user in (state.approvers ?? [])) ? \"you are not one of its approvers\"\n   : string(state.status ?? \"\") != \"waiting\" ? \"it is not waiting for a decision (it is \" + string(state.status ?? \"\") + \")\"\n   : !(verdict in [\"approve\", \"changes\"]) ? \"the verdict is approve or changes, not \" + verdict : \"\",\n stale: state != nil \u0026\u0026 int(args.version ?? -1) != int(state.version ?? -2),\n id: target + \"-\" + user + \"-\" + string(int(state?.version ?? 0)),\n values: {request: target, by: user, verdict: verdict, comment: string(args.comment ?? \"\") == \"\" ? nil : args.comment,\n   version: int(args.version ?? 0), audience: flatten([[string(state?.requestedBy ?? \"\")], state?.approvers ?? []])}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "decide.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "decide.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "stale",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "decide.stale",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "staleIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "changed",
+      "type": "live.reject",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "code": "version_changed"
+      }
+    },
+    {
+      "id": "changedWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the request is for another version than the one you saw; read it again\""
+      }
+    },
+    {
+      "id": "did",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "expr": "decide.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "expr": "decide.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The decision",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "entity": "apprDecision"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "staleIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "stale",
+        "pin": "value"
+      },
+      "to": {
+        "node": "staleIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "staleIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "changed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "changedWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "changed",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "staleIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "did",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "did",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}

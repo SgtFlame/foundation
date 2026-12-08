@@ -1,0 +1,360 @@
+{
+  "id": "fn-approvals-gate",
+  "name": "Approval gate",
+  "description": "Whether a subject passes the approval gate now (forge 66b): approved only when its latest request is approved and the subject's text is still what was approved, so an edit after approval holds it; gives the latest request's status and id and why not. A publish checks it at the moment it publishes.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:approvals",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "entity",
+            "type": "string",
+            "description": "The subject's entity type: gtmContentItem, gtmSocialPost or docsPage"
+          },
+          {
+            "id": "id",
+            "type": "string",
+            "description": "The subject record's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprRequest\", where: {entity: string(entity ?? \"\"), record: string(id ?? \"\")}, sort: [{field: \"_createdAt\", desc: true}], limit: 50}"
+      }
+    },
+    {
+      "id": "reqs",
+      "type": "records.query",
+      "title": "The subject's requests, newest first",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: string(entity ?? \"\") in [\"gtmContentItem\", \"gtmSocialPost\", \"docsPage\"] ? string(entity) : \"apprRequest\", where: {_id: string(id ?? \"\")}, limit: 1}"
+      }
+    },
+    {
+      "id": "subj",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "judge",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ent = string(entity ?? \"\"); let r = len(subj ?? []) \u003e 0 ? subj[0] : nil;\nlet shown = ent == \"docsPage\" ? string(r?.hash ?? \"\") : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \": \" + string(r?.text ?? \"\") : string(r?.title ?? \"\") + \"\\n\\n\" + string(r?.body ?? \"\");\nlet latest = len(reqs ?? []) \u003e 0 ? reqs[0] : nil;\nlet same = latest != nil \u0026\u0026 string(latest.shown ?? \"\") == shown;\n{approved: r != nil \u0026\u0026 latest != nil \u0026\u0026 latest.status == \"approved\" \u0026\u0026 same,\n status: latest == nil ? \"none\" : !same \u0026\u0026 latest.status in [\"waiting\", \"approved\"] ? \"stale\" : string(latest.status),\n request: latest == nil ? \"\" : string(latest._id),\n reason: r == nil ? \"there is no \" + ent + \" \" + string(id ?? \"\")\n   : latest == nil ? \"approval was never asked\"\n   : !same ? \"it changed after approval was asked\"\n   : latest.status == \"approved\" ? \"\"\n   : latest.status == \"waiting\" ? \"approval is still waiting\"\n   : latest.status == \"changes\" ? \"changes were asked for\"\n   : \"the last request was \" + string(latest.status)}"
+      }
+    },
+    {
+      "id": "approved",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "judge.approved"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "judge.status"
+      }
+    },
+    {
+      "id": "request",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "judge.request"
+      }
+    },
+    {
+      "id": "reason",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "judge.reason"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "approved",
+            "type": "bool",
+            "description": "Whether it may publish now"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "The latest request's status: none, waiting, approved, changes, withdrawn or stale"
+          },
+          {
+            "id": "request",
+            "type": "string",
+            "description": "The latest request's id, empty when none"
+          },
+          {
+            "id": "reason",
+            "type": "string",
+            "description": "Why it may not publish, empty when it may"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reqs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "subj",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "reqs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "reqs"
+      }
+    },
+    {
+      "from": {
+        "node": "subj",
+        "pin": "records"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "subj"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "approved",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "status",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "request",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reason",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "approved",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "approved"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "request",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "reason",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "reason"
+      }
+    }
+  ]
+}

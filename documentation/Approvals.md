@@ -1,0 +1,25 @@
+# Approvals
+
+The approvals library app (forge iteration 66, `forge/documentation/plans/066b-Approvals.md`): someone asks people to approve a content item, a social post or a Docs page as it is now, and a publish goes ahead only while the approval still holds. Foundation holds the `approvals` library app: entity types, roles, command, trigger and tool graphs. Forge seeds it into every tenant right after `clients` and draws its cards and lists (66b-2).
+
+## Built in forge 66b-1: the `approvals` library app
+
+`features/approvals/app` (`approvalsapp`, app id `approvals`) is laid out as `clients`' is: `files/app.json`, `files/entities/*.json` and `files/graphs/*.json`, embedded as `approvalsapp.Files` and given as an export document by `approvalsapp.Document()`. Forge's `starter.LoadApps` loads it after `clientsapp.Files`. It names `gtm` and `docs` as optional apps and lists their `gtmContentItem`, `gtmSocialPost` and `docsPage` in its manifest's `entities`, because its *Approvals manager* role reads them, so the app's change triggers can start on them.
+
+- **Entity types** (owner `app:approvals`):
+  - *Approval request* (`apprRequest`): `entity` and `record` (the subject), `version` (the subject's `_seq` when asked), `shown` (the text the approvers see and the gate compares: an item's title and body, a post's `network: text`, a page's content `hash`), `title`, `requestedBy`, `approvers` (user ids), `rule` (`any`, the default, or `all`), `due`, `status` (`waiting`, `approved`, `changes`, `withdrawn`, `stale`), `group` (requests asked together), `approvedBy`, `decidedAt`, `note`. Only the app changes a request; a person creates one only waiting, unapproved and as themselves.
+  - *Approval decision* (`apprDecision`, id `<request>-<user>-<version>`): `request`, `by`, `verdict` (`approve` or `changes`), `comment`, `version`, `audience` (the asker and approvers, who read it), and `outcome` (`counted` or `refused`, with `reason`), set by the app.
+- **Roles**: *Approvals member* (`members: true`, every member holds it) asks for approval, decides, and reads only the requests they asked or are asked to decide and the decisions whose `audience` names them (row rules). *Approvals manager* (the installer's) holds every action on both types and reads the subjects. The app's principal holds both.
+- **Commands** (installed as `approvals.<type>`):
+  - `request.ask {entity, id, approvers, rule?, due?, group?, title?}` reads the subject and makes a waiting request at the target with its version and `shown`; refused for a missing subject, another entity type, or no approvers.
+  - `request.decide {verdict, version, comment?}` at a request makes the sender's decision; refused when the sender is not an approver, the request is not waiting, or with `version_changed` when `version` is not the request's.
+- **Triggers** (as the app):
+  - `onDecision` folds a new decision into its request with the request's `_seq` expected (a conflict fails the job retryably): `changes` sets `changes`; `approve` under `any` sets `approved`, and under `all` adds the approver to `approvedBy` and approves once every approver has. It marks the decision `counted`, or `refused` with why (a request no longer waiting), and notifies the asker (`approvals:<request>:<status>`).
+  - `onContentItem`, `onSocialPost` and `onPage` (on `updated`) call `fn-approvals-recheck`, which marks the subject's waiting and approved requests `stale` when its `shown` text changed, so an edit after asking holds the publish until approval is asked again.
+- **Tools** (`approvals.<name>`):
+  - `ask {subjects: [{entity, id}], approvers, rule?, due?}` (write) sends `request.ask` per subject with one `group`, and gives `{group, requests, refused: [{entity, id, reason}]}`.
+  - `gate {entity, id}` gives `{approved, status, request, reason}`: approved only when the subject's latest request is approved and its text is still the text approved (else `stale`). A publish checks it at the moment it publishes (62h-2).
+  - `status {entity, id}` adds the latest request and its decisions, newest first.
+  - `waiting` gives `{toDecide, asked}`: the waiting requests the caller has yet to approve, and those the caller asked.
+
+Tests: Forge's `go test ./features/starter/crm -run TestApprovals` covers asking a group with a refused subject, who reads a request, two approvers under `all`, a stranger's and a wrong version's verdicts refused, the gate before and after approval, an edit making it stale, and `changes` ending a request. Foundation's `go test ./features/approvals/app` checks the document.

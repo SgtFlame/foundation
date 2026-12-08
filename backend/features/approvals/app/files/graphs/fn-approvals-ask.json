@@ -1,0 +1,571 @@
+{
+  "id": "fn-approvals-ask",
+  "name": "Ask for approval",
+  "description": "Asks people to approve subjects as they are now, as one group (forge 66b), as the caller: sends approvals.request.ask once per subject with a shared group id. Gives the requests made and those refused with why.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:approvals",
+  "variables": [
+    {
+      "id": "group",
+      "name": "Group",
+      "type": "string"
+    },
+    {
+      "id": "req",
+      "name": "Request",
+      "type": "string"
+    },
+    {
+      "id": "made",
+      "name": "Made",
+      "type": "json"
+    },
+    {
+      "id": "refused",
+      "name": "Refused",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "subjects",
+            "type": "json",
+            "description": "The subjects: [{entity: gtmContentItem|gtmSocialPost|docsPage, id}]"
+          },
+          {
+            "id": "approvers",
+            "type": "json",
+            "description": "The user ids of the people who decide"
+          },
+          {
+            "id": "rule",
+            "type": "string",
+            "optional": true,
+            "description": "any (one approval approves it, the default) or all (every approver)"
+          },
+          {
+            "id": "due",
+            "type": "string",
+            "optional": true,
+            "description": "When an answer is wanted, an RFC 3339 time"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "setGroup",
+      "type": "data.setVariable",
+      "title": "Keep the group's id",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "variable": "group",
+        "type": "string"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each subject",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "rid",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "setReq",
+      "type": "data.setVariable",
+      "title": "Keep this request's id",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "variable": "req",
+        "type": "string"
+      }
+    },
+    {
+      "id": "reqV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "req",
+        "type": "string"
+      }
+    },
+    {
+      "id": "groupV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "group",
+        "type": "string"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: string(item?.entity ?? \"\"), id: string(item?.id ?? \"\"), approvers: map(approvers ?? [], string(#)), rule: rule ?? \"any\", due: due ?? \"\", group: group}"
+      }
+    },
+    {
+      "id": "ask",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "command": "approvals.request.ask"
+      }
+    },
+    {
+      "id": "madeV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "variable": "made",
+        "type": "json"
+      }
+    },
+    {
+      "id": "madeNext",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([made ?? [], [req]])"
+      }
+    },
+    {
+      "id": "addMade",
+      "type": "data.setVariable",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "variable": "made",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refusedV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "variable": "refused",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refusedNext",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([refused ?? [], [({entity: string(item?.entity ?? \"\"), id: string(item?.id ?? \"\"), reason: message ?? \"refused\"})]])"
+      }
+    },
+    {
+      "id": "addRefused",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "variable": "refused",
+        "type": "json"
+      }
+    },
+    {
+      "id": "madeOut",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "variable": "made",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1600
+      },
+      "config": {
+        "variable": "refused",
+        "type": "json"
+      }
+    },
+    {
+      "id": "groupOut",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1800
+      },
+      "config": {
+        "variable": "group",
+        "type": "string"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "group",
+            "type": "string",
+            "description": "The group's id, shared by the requests made"
+          },
+          {
+            "id": "requests",
+            "type": "json",
+            "description": "The ids of the requests made"
+          },
+          {
+            "id": "refused",
+            "type": "json",
+            "description": "The subjects refused: [{entity, id, reason}]"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "setGroup",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "gid",
+        "pin": "id"
+      },
+      "to": {
+        "node": "setGroup",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setGroup",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subjects"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "setReq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rid",
+        "pin": "id"
+      },
+      "to": {
+        "node": "setReq",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setReq",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "reqV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "args",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "approvers"
+      },
+      "to": {
+        "node": "args",
+        "pin": "approvers"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "rule"
+      },
+      "to": {
+        "node": "args",
+        "pin": "rule"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "due"
+      },
+      "to": {
+        "node": "args",
+        "pin": "due"
+      }
+    },
+    {
+      "from": {
+        "node": "groupV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "group"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "addMade",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "madeV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeNext",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "reqV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeNext",
+        "pin": "req"
+      }
+    },
+    {
+      "from": {
+        "node": "madeNext",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addMade",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "addRefused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedNext",
+        "pin": "refused"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "refusedNext",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedNext",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedNext",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addRefused",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "groupOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "group"
+      }
+    },
+    {
+      "from": {
+        "node": "madeOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "requests"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "refused"
+      }
+    }
+  ]
+}
