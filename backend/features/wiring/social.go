@@ -1,29 +1,34 @@
 package wiring
 
 import (
+	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/social"
+	"github.com/SgtFlame/foundation/backend/features/social/bluesky"
+	"github.com/SgtFlame/foundation/backend/features/social/mastodon"
 	"github.com/SgtFlame/foundation/backend/features/social/socialtest"
 )
 
 // Social publishing (forge 62h-2a): social.publishing@1, the contract for
 // social networks a business publishes to, and the Social test server with
-// its control call. Bluesky and Mastodon follow in 62h-2b.
+// its control call; Bluesky (app password) and Mastodon (access token)
+// in 62h-2b.
 func init() {
 	Register(Feature{
 		Name: "social",
 		Contribute: func(reg *extensions.Registry, env *Env) error {
 			social.Contribute(reg)
+			connectors.ContributeBuiltins(reg, "social", nil, []connectors.Type{bluesky.Type(), mastodon.Type()})
 			socialtest.Contribute(reg)
 			socialtest.ContributeLive(reg, func() connections.Deps { return env.Connections() }) // socialtest.call, for forge socialtest
 			return nil
 		},
 		Adapter: func(o *adapter.Options) {
-			o.Types = append(o.Types, socialtest.Type())
+			o.Types = append(o.Types, socialtest.Type(), bluesky.Type(), mastodon.Type())
 			o.Contracts = append(o.Contracts, social.Contract(), socialtest.ControlContract())
-			o.Impls = append(o.Impls, socialtest.Default.Impl())
+			o.Impls = append(o.Impls, socialtest.Default.Impl(), bluesky.Impl(bluesky.Options{}), mastodon.Impl(mastodon.Options{}))
 		},
 	})
 }
