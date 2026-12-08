@@ -1,0 +1,93 @@
+{
+  "id": "apprLink",
+  "name": "Review link",
+  "owner": "app:approvals",
+  "description": "A review link (forge 66c-2): an address /r/<token> one guest approver (a client's reviewer) opens without an account to see and decide the requests naming them, after a six-digit code sent to their email; made by fn-approvals-link as the person sending it, who may revoke it. The code is sent through their own outgoing mail connection.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "What the link is for, such as the client's name",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "token",
+      "name": "Token",
+      "type": "text",
+      "description": "The secret in the link's address: r<tenant>_ and a random token; anyone with it may ask for a code, so it is shown only to who made it",
+      "required": true
+    },
+    {
+      "id": "guest",
+      "name": "Guest",
+      "type": "relation",
+      "description": "The guest approver it is for",
+      "required": true,
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "client",
+      "name": "Client",
+      "type": "text",
+      "description": "The client it is for (a cwClient's id), when it is one"
+    },
+    {
+      "id": "by",
+      "name": "Sent by",
+      "type": "relation",
+      "description": "Who made the link: codes are sent from their mailbox",
+      "required": true,
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "connection",
+      "name": "Send through",
+      "type": "connection",
+      "description": "The outgoing mail (mail.transport@1) connection the codes are sent through"
+    },
+    {
+      "id": "from",
+      "name": "From address",
+      "type": "text",
+      "description": "The sender's address the codes come from"
+    },
+    {
+      "id": "expiresAt",
+      "name": "Expires",
+      "type": "dateTime",
+      "description": "When the link stops working"
+    },
+    {
+      "id": "revoked",
+      "name": "Revoked",
+      "type": "bool",
+      "description": "Revoked links open nothing"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_token",
+      "fields": [
+        "token"
+      ]
+    },
+    {
+      "id": "by_guest",
+      "fields": [
+        "guest"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || string(record.by ?? '') == principal.user",
+    "update": "principal.kind == 'app' || string(record.by ?? '') == principal.user",
+    "delete": "principal.kind == 'app' || principal.owner"
+  }
+}

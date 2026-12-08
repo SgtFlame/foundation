@@ -6,6 +6,7 @@
   "entities": [
     "apprRequest",
     "apprDecision",
+    "apprLink",
     "gtmContentItem",
     "gtmSocialPost",
     "docsPage"
@@ -31,16 +32,20 @@
       "id": "member",
       "title": "Approvals member",
       "members": true,
-      "description": "Every member: asks for approval, reads the requests they asked or are asked to decide and their decisions, and decides when asked",
+      "description": "Every member: asks for approval, reads the requests they asked or are asked to decide and their decisions, decides when asked, and makes and revokes their own review links",
       "actions": [
         "entity:apprRequest.read",
         "entity:apprRequest.create",
         "entity:apprDecision.read",
-        "entity:apprDecision.create"
+        "entity:apprDecision.create",
+        "entity:apprLink.read",
+        "entity:apprLink.create",
+        "entity:apprLink.update"
       ],
       "rowRules": {
         "apprRequest": "string(record.requestedBy ?? \"\") == principal.user || principal.user in (record.approvers ?? [])",
-        "apprDecision": "principal.user in (record.audience ?? []) || string(record.by ?? \"\") == principal.user"
+        "apprDecision": "principal.user in (record.audience ?? []) || string(record.by ?? \"\") == principal.user",
+        "apprLink": "string(record.by ?? \"\") == principal.user"
       }
     },
     {
@@ -51,6 +56,7 @@
       "actions": [
         "entity:apprRequest.*",
         "entity:apprDecision.*",
+        "entity:apprLink.*",
         "entity:gtmContentItem.read",
         "entity:gtmSocialPost.read",
         "entity:docsPage.read"
@@ -100,6 +106,13 @@
       "title": "Approval gate",
       "effect": "read",
       "description": "Whether a subject ({entity, id}) passes the approval gate now: approved only when its latest request is approved and the subject's text is still the version approved; gives why not"
+    },
+    {
+      "name": "link",
+      "graph": "fn-approvals-link",
+      "title": "Make a review link",
+      "effect": "write",
+      "description": "Makes a review link for one guest approver (args {guest: user id, title, client?, connection?: an outgoing mail connection, from?, days?: 30 by default}), as the caller: the guest opens /r/<token>, gets a code by email through that connection, and decides the requests naming them. Gives the link's id, token and path"
     }
   ],
   "triggers": [
