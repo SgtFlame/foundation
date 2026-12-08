@@ -1,0 +1,1 @@
+**Time tracking** (`features/timetrack`, forge 47c-1, `documentation/TimeTracking.md`): the `timetrack` library app; a person's time is `timeEntry` records, started and stopped only through `timetrack.start`/`stop` (which commit against the person's `timeTimer`, so one entry runs), logged with `timetrack.log`.

@@ -1,0 +1,94 @@
+{
+  "id": "timeWeek",
+  "owner": "app:timetrack",
+  "name": "Timesheet",
+  "description": "A person's week of time (forge 47c), its id <user>_<Monday>: whether it is open, submitted for approval or approved, by whom and when. Approving makes the week's entries read-only to their person.",
+  "titleField": "week",
+  "fields": [
+    {
+      "id": "user",
+      "name": "Person",
+      "type": "text",
+      "description": "The person's user id",
+      "required": true
+    },
+    {
+      "id": "week",
+      "name": "Week",
+      "type": "date",
+      "description": "The week's Monday",
+      "required": true
+    },
+    {
+      "id": "state",
+      "name": "State",
+      "type": "enum",
+      "description": "open, submitted or approved",
+      "options": [
+        {
+          "id": "open",
+          "name": "Open"
+        },
+        {
+          "id": "submitted",
+          "name": "Submitted"
+        },
+        {
+          "id": "approved",
+          "name": "Approved"
+        }
+      ]
+    },
+    {
+      "id": "minutes",
+      "name": "Minutes",
+      "type": "number",
+      "description": "The week's total when it was submitted"
+    },
+    {
+      "id": "submittedAt",
+      "name": "Submitted",
+      "type": "dateTime",
+      "description": "When it was submitted"
+    },
+    {
+      "id": "approvedBy",
+      "name": "Approved by",
+      "type": "text",
+      "description": "The user id of whoever approved it"
+    },
+    {
+      "id": "approvedAt",
+      "name": "Approved",
+      "type": "dateTime",
+      "description": "When it was approved"
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "longText",
+      "description": "Why it was sent back, when it was"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "byUser",
+      "fields": [
+        "user",
+        "week"
+      ]
+    },
+    {
+      "id": "byState",
+      "fields": [
+        "state"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.user ?? '') == principal.user",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.user ?? '') == principal.user",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant')",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant')"
+  }
+}

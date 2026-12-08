@@ -1,0 +1,908 @@
+{
+  "id": "cmd-timetrack-start",
+  "name": "timetrack.start",
+  "description": "Starts the caller's timer (forge 47c-1), its target their user id: stops the entry running, if any (its end and minutes set), and starts a new one on title, optionally a subject (entity and id, such as a taskItem), a project, a note and billable, in one commit. Starting the subject already running does nothing. A person has one running entry however many devices start one.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:timetrack",
+  "spec": {
+    "command": "start",
+    "title": "Start a timer",
+    "description": "Starts the caller's timer, its target their user id: stops the running entry and starts one on title, with an optional subject (entity, id), project, note and billable.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "What the time is spent on, such as the task's title"
+        },
+        "entity": {
+          "type": "string",
+          "description": "The entity type of the record worked on, such as taskItem"
+        },
+        "id": {
+          "type": "string",
+          "description": "The id of the record worked on"
+        },
+        "project": {
+          "type": "string",
+          "description": "The project's id, for reports"
+        },
+        "note": {
+          "type": "string",
+          "description": "What is being done"
+        },
+        "billable": {
+          "type": "boolean",
+          "description": "Whether the time may be billed to a client"
+        }
+      },
+      "required": [
+        "title"
+      ]
+    },
+    "area": "rec",
+    "targetType": "timeTimer",
+    "projection": "records.record",
+    "action": "entity:timeEntry.create",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "openId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(state?.entry ?? \"\") == \"\" ? \"none\" : string(state.entry)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "open",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeEntry"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "let at = now().UTC();\nlet stamp = at.Format(\"2006-01-02T15:04:05Z\");\nlet dayNo = {Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6};\nlet monday = at.AddDate(0, 0, -dayNo[at.Weekday().String()]).Format(\"2006-01-02\");\nlet a = args ?? {};\nlet title = trim(string(a.title ?? \"\"));\nlet ent = trim(string(a.entity ?? \"\"));\nlet sid = trim(string(a.id ?? \"\"));\nlet running = open != nil \u0026\u0026 string(open.end ?? \"\") == \"\" ? open : nil;\nlet same = running != nil \u0026\u0026 sid != \"\" \u0026\u0026 string(running.subjectId ?? \"\") == sid \u0026\u0026 string(running.subjectEntity ?? \"\") == ent;\nlet mins = running == nil ? 0 : max(0, int((at - date(string(running.start))).Minutes() + 0.5));\nlet row = {user: me, title: len(title) \u003e 200 ? title[:200] : title, subjectEntity: ent, subjectId: sid, project: trim(string(a.project ?? \"\")),\n              start: stamp, minutes: 0, billable: a.billable ?? false, note: string(a.note ?? \"\"), source: \"timer\", week: monday, state: \"open\"};\nlet timer = {entry: newId, title: row.title, startedAt: stamp};\n{problem: me == \"\" ? \"only a person runs a timer\"\n    : target != me ? \"a person starts only their own timer\"\n    : title == \"\" ? \"give the title of what the time is spent on\"\n    : (ent == \"\") != (sid == \"\") ? \"give both entity and id for a subject, or neither\" : \"\",\n close: same || running == nil ? [] : [{id: string(running._id), set: {end: stamp, minutes: mins}}],\n made: same ? [] : [{id: newId, values: row}],\n timerMade: same || state != nil ? [] : [{id: target, values: {user: me, entry: newId, title: row.title, startedAt: stamp}}],\n timerSet: same || state == nil ? [] : [{id: target, set: timer, expect: state._seq}]}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0list",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.close ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "update timeEntry (close)",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0id",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0w",
+      "type": "records.update",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeEntry"
+      }
+    },
+    {
+      "id": "w0s",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0x",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.expect",
+        "type": "number"
+      }
+    },
+    {
+      "id": "w1list",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.made ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1",
+      "type": "flow.forEach",
+      "title": "create timeEntry (made)",
+      "position": {
+        "x": 2380,
+        "y": 600
+      }
+    },
+    {
+      "id": "w1id",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w1w",
+      "type": "records.create",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeEntry"
+      }
+    },
+    {
+      "id": "w1v",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w2list",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "expr": "plan.timerMade ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w2",
+      "type": "flow.forEach",
+      "title": "create timeTimer (timerMade)",
+      "position": {
+        "x": 2720,
+        "y": 600
+      }
+    },
+    {
+      "id": "w2id",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w2w",
+      "type": "records.create",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeTimer"
+      }
+    },
+    {
+      "id": "w2v",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w3list",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "expr": "plan.timerSet ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w3",
+      "type": "flow.forEach",
+      "title": "update timeTimer (timerSet)",
+      "position": {
+        "x": 3060,
+        "y": 600
+      }
+    },
+    {
+      "id": "w3id",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w3w",
+      "type": "records.update",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeTimer"
+      }
+    },
+    {
+      "id": "w3s",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w3x",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 600
+      },
+      "config": {
+        "expr": "item.expect",
+        "type": "number"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "newId"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "openId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "openId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "open",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "open",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "open"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0s",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0s",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0x",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0x",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "expect"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1v",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1v",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w2",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w2list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w2id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w2w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w2id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w2v",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w2v",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2w",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w3list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w3",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w3list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w3",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w3",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w3id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w3",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w3w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w3id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w3w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w3",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w3s",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w3s",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w3w",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "w3",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w3x",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w3x",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w3w",
+        "pin": "expect"
+      }
+    }
+  ]
+}

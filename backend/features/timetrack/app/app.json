@@ -1,0 +1,123 @@
+{
+  "id": "timetrack",
+  "name": "Time tracking",
+  "icon": "timer",
+  "description": "The time people spend on tasks and other work (forge 47c): a timer per person (one running entry, however many devices start one), time logged by hand or from a planned block, each entry counted in its week for timesheets, billable or not. Each person sees and changes only their own time; a Time manager sees everyone's. A library app Tasks, the planner and Invoicing read.",
+  "entities": [
+    "timeEntry",
+    "timeTimer",
+    "timeWeek"
+  ],
+  "commands": [
+    {
+      "type": "start",
+      "graph": "cmd-timetrack-start",
+      "action": "entity:timeEntry.create",
+      "title": "Start a timer",
+      "description": "Starts the caller's timer (forge 47c-1), its target their user id: stops the entry running, if any (its end and minutes set), and starts a new one on title, optionally a subject (entity and id, such as a taskItem), a project, a note and billable, in one commit. Starting the subject already running does nothing. A person has one running entry however many devices start one."
+    },
+    {
+      "type": "stop",
+      "graph": "cmd-timetrack-stop",
+      "action": "entity:timeEntry.create",
+      "title": "Stop the timer",
+      "description": "Stops the caller's timer (forge 47c-1), its target their user id: the running entry gets its end and minutes (and note, when given), and the timer is cleared, in one commit. Refused with no_timer when none runs."
+    },
+    {
+      "type": "log",
+      "graph": "cmd-timetrack-log",
+      "action": "entity:timeEntry.create",
+      "title": "Log time",
+      "description": "Logs time the caller spent (forge 47c-1), its target the new entry's id: title, start (RFC 3339) and either end or minutes (1 to 1440), optionally a subject (entity and id), project, note, billable, and source manual (the default) or block with the planned block's event id. The entry counts in the week of its start."
+    }
+  ],
+  "roles": [
+    {
+      "id": "manager",
+      "title": "Time manager",
+      "installer": true,
+      "description": "Reads everyone's time and timesheets and changes them, approved ones too; approves and sends back timesheets",
+      "actions": [
+        "entity:timeEntry.*",
+        "entity:timeTimer.*",
+        "entity:timeWeek.*"
+      ]
+    },
+    {
+      "id": "member",
+      "title": "Member",
+      "members": true,
+      "description": "Held by every member of the tenant without a grant: tracks their own time (the types' access rules keep each to their own entries, timer and timesheets)",
+      "actions": [
+        "entity:timeEntry.read",
+        "entity:timeEntry.create",
+        "entity:timeEntry.update",
+        "entity:timeEntry.delete",
+        "entity:timeTimer.read",
+        "entity:timeTimer.create",
+        "entity:timeTimer.update",
+        "entity:timeWeek.read",
+        "entity:timeWeek.create"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "startTimer",
+      "graph": "fn-timetrack-start",
+      "title": "Start a timer",
+      "effect": "write",
+      "description": "Starts the caller's timer on what they work on (timetrack.start): title, and optionally the record worked on (entity and id, such as a taskItem from the Tasks tools), project, note and billable; the timer running stops first. For \"start a timer on the launch plan\"."
+    },
+    {
+      "name": "stopTimer",
+      "graph": "fn-timetrack-stop",
+      "title": "Stop the timer",
+      "effect": "write",
+      "description": "Stops the caller's running timer (timetrack.stop), with an optional note of what was done. For \"stop my timer\"."
+    },
+    {
+      "name": "logTime",
+      "graph": "fn-timetrack-log",
+      "title": "Log time",
+      "effect": "write",
+      "description": "Logs time the caller spent (timetrack.log): title, start (RFC 3339 with their offset) and end or minutes, optionally the record worked on (entity and id), project, note and billable. For \"log 90 minutes on the launch plan this morning\"."
+    },
+    {
+      "name": "summary",
+      "graph": "fn-timetrack-summary",
+      "title": "My time",
+      "effect": "read",
+      "description": "The caller's time from one date to another (YYYY-MM-DD; this week by default), grouped by subject, day or project (group): minutes and hours per group, the total, and the timer running now. For \"how much time did I spend on the launch this week?\"."
+    }
+  ],
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "approval": {
+          "type": "boolean",
+          "title": "Approve timesheets",
+          "description": "Whether submitted timesheets wait for a Time manager's approval; approved weeks are read-only to their person"
+        },
+        "maxHours": {
+          "type": "number",
+          "title": "Longest timer, hours",
+          "description": "A timer left running longer than this is stopped and flagged for its person to check",
+          "min": 1,
+          "max": 24
+        }
+      }
+    },
+    "defaults": {
+      "approval": false,
+      "maxHours": 10
+    }
+  },
+  "requires": {
+    "primitives": [
+      "mui",
+      "record"
+    ]
+  }
+}

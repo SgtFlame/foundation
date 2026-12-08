@@ -1,0 +1,152 @@
+{
+  "id": "timeEntry",
+  "owner": "app:timetrack",
+  "name": "Time entry",
+  "description": "Time a person spent (forge 47c): from start to end, its minutes, on a subject (a task or any record, by entity and id, with its title) and optionally a project, billable or not, made by the timer, logged by hand or from a planned block, and the week (its Monday) it counts in for timesheets. A running timer's entry has no end yet. Each person reads and changes only their own, a Time manager everyone's; a submitted or approved one is read-only to its person.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "user",
+      "name": "Person",
+      "type": "text",
+      "description": "The user id of whoever spent the time",
+      "required": true
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "What the time was spent on, such as the task's title",
+      "required": true
+    },
+    {
+      "id": "subjectEntity",
+      "name": "Subject type",
+      "type": "text",
+      "description": "The entity type of the record the time was spent on, such as taskItem; empty for other work"
+    },
+    {
+      "id": "subjectId",
+      "name": "Subject",
+      "type": "text",
+      "description": "The id of the record the time was spent on"
+    },
+    {
+      "id": "project",
+      "name": "Project",
+      "type": "text",
+      "description": "The project's id, for reports"
+    },
+    {
+      "id": "start",
+      "name": "Start",
+      "type": "dateTime",
+      "description": "When it started (UTC)",
+      "required": true
+    },
+    {
+      "id": "end",
+      "name": "End",
+      "type": "dateTime",
+      "description": "When it ended (UTC); empty while the timer runs"
+    },
+    {
+      "id": "minutes",
+      "name": "Minutes",
+      "type": "number",
+      "description": "How long, in whole minutes; 0 while the timer runs"
+    },
+    {
+      "id": "billable",
+      "name": "Billable",
+      "type": "bool",
+      "description": "Whether the time may be billed to a client"
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "longText",
+      "description": "What was done"
+    },
+    {
+      "id": "source",
+      "name": "Source",
+      "type": "enum",
+      "description": "How it was made: by the timer, logged by hand, or from a planned block",
+      "options": [
+        {
+          "id": "timer",
+          "name": "Timer"
+        },
+        {
+          "id": "manual",
+          "name": "Logged"
+        },
+        {
+          "id": "block",
+          "name": "Planned block"
+        }
+      ]
+    },
+    {
+      "id": "block",
+      "name": "Block",
+      "type": "text",
+      "description": "The planned block's calendar event id, for an entry from a block"
+    },
+    {
+      "id": "week",
+      "name": "Week",
+      "type": "date",
+      "description": "The Monday (UTC) of the week the entry counts in"
+    },
+    {
+      "id": "state",
+      "name": "State",
+      "type": "enum",
+      "description": "Where its week's timesheet is: open, submitted or approved",
+      "options": [
+        {
+          "id": "open",
+          "name": "Open"
+        },
+        {
+          "id": "submitted",
+          "name": "Submitted"
+        },
+        {
+          "id": "approved",
+          "name": "Approved"
+        }
+      ]
+    }
+  ],
+  "indexes": [
+    {
+      "id": "byUser",
+      "fields": [
+        "user",
+        "start"
+      ]
+    },
+    {
+      "id": "bySubject",
+      "fields": [
+        "subjectId"
+      ]
+    },
+    {
+      "id": "byWeek",
+      "fields": [
+        "week",
+        "user"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.user ?? '') == principal.user",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (string(record.user ?? '') == principal.user && string(record.state ?? 'open') == 'open')",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (string(record.user ?? '') == principal.user && string(record.state ?? 'open') == 'open')",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (string(record.user ?? '') == principal.user && string(record.state ?? 'open') == 'open')"
+  }
+}
