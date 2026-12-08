@@ -1524,3 +1524,6 @@ Built 2026-12-08 (`documentation/Approvals.md` and `Clients.md` › *Changed in 
 
 ## Forge 62h-2a: the social publishing contract
 Built 2026-12-08 (`documentation/Social.md` › *Built in forge 62h-2a*): `social.publishing@1` (`account.check`, keyed `post.create` with base64 images, `post.delete`, `post.metrics`, `check`), the Social test server `socialtest.network` scripted by `socialtest.control@1` and driven by `socialtest.call`/`socialtest.state`, and `social/contracttest`, wired from `wiring/social.go`. Later parts: every social network type passes `contracttest.Run`; publishing goes through the contract's keyed `post.create`, never a network's API from a graph.
+
+## Forge 62h-2b: Bluesky and Mastodon
+Built 2026-12-08 (`documentation/Social.md` › *Built in forge 62h-2b*): the connector types `social.bluesky` (app password, record keys made from our key, facets, blobs) and `social.mastodon` (access token, `Idempotency-Key`, media processing), both passing `social/contracttest` against their simulators `blueskysim` and `mastodonsim`, with `social.StatusError` and `social.CheckImages` shared. Later parts: a scheduled post's id is what `post.create` returns (an `at://` URI on Bluesky, a status id on Mastodon); store it whole.
