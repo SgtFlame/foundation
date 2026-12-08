@@ -1491,3 +1491,6 @@ Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-1b*): node vie
 
 ## Forge 62m-2a: page keepers, their record and writes
 Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2a*): the `docsKeeper` record (one a page, the record its agent), `docs.keep`, `docs.keeper.remove` and `docs.keeper.wrote`, the `onKeeper` trigger making the agent *Page member*; `prosemirror.Sections` and section replacement suggestions (Go and `suggestApply.ts`); `SuggestDoc`'s `Direct`; the `docs.keeper.describe` and `docs.keeper.write` tools. A retired agent now holds no role in `authz.HasRole`. Later parts write a keeper's sections only through `docs.keeper.write`, and decide whether a person changed a section only by its hash against the keeper's `written`.
+
+## Forge 62m-2b: page keepers' runs
+Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2b*): `docs-keeperRun` (the job, as the app) calls the keeper's agent graph `docs-keeperAgent` as the keeper; `docs.keeper.run`, the hourly `onKeeperHour` and `onKeeperMentioned` enqueue it with keyed job ids; the keeper answers a comment in its thread once and records its report; a section holding its pending suggestion is not written again. A stack that imports the docs app now needs the tool nodes (`llm.agent`, `tools.select`) and the authz nodes.
