@@ -611,3 +611,27 @@ Built 2026-12-08 (forge part 87a, phone layouts). A UI session knows the browser
 **Compact renderers** (`useCompact()` in `ui/compact.ts`, true on a phone): `mui.table` draws its rows as virtualized cards (the first column the title, the rest label and value, actions at the foot; `data-compact="table"`), `layout.flex` as stacked scrollable tabs (`data-compact="layout"`), `mui.kanban` one column at a time with scroll snapping and the next column peeking (`data-compact="kanban"`), `mui.calendar` offers only the day and agenda views (`viewOn`, `PHONE_VIEWS`), dialogs and drawers take the whole screen, tabs scroll, and buttons, icon buttons and list items are at least 44 px tall. The new primitive `mui.bottomNav` (`items` up to five `{id, primary, icon, count}`, `selected`, event `select {id}`) is a phone's bottom tabs.
 
 **The workbench on a phone** (`pages/workbench/PhoneShell.tsx`): a top bar with the side views in a drawer (*Menu*), the front editor's title, *Chat* and the open editors' menu; the chat opens first, every open editor stays mounted and only the front one shows. A chat reply's Sources and Context open in a bottom sheet. The page is `100dvh` tall and the viewport `interactive-widget=resizes-content`, so the composer stays above the keyboard. Nothing on a phone page may be wider than the screen: an element sized `width: 1` in `sx` is 100%, not one pixel (the kanban's live region did this).
+
+## Built in forge 47a-1: `mui.timeline`
+
+`mui.timeline` (forge's part 47a-1, [047a-TimelinePrimitive.md](../../forge/documentation/plans/archive/047a-TimelinePrimitive.md)) is a Gantt chart: records as bars on a time scale. Like `mui.kanban` it only reports drags; the blueprints decide what they mean.
+
+- **Metadata**: `ui/components/timeline.go`. `startField` is required. The other props are:
+  - `rows` (records; a `records.find` page is taken as its records);
+  - `endField` (a date-only end is inclusive) or `durationField` (minutes);
+  - `milestoneField` (a bool; a dated milestone sits at the end of its day);
+  - `groupField` (collapsible lanes) and `labelField`;
+  - `colorField` (a palette name or a CSS colour);
+  - `links` (`[{from, to, kind: fs, lagDays}]`) or `linkField` (a relation naming the rows a row follows);
+  - `zoom` (`day|week|month|quarter`), `today` and `workingDays` (shaded days);
+  - `collapsed`, `labelWidth`, `height`, `readOnly`, `label` and `sx`.
+- **Events**:
+  - `move {id, start, end, alt}`;
+  - `resize {id, end}`;
+  - `link {from, to}`, drawn from the dot at a bar's end onto another bar;
+  - `unlink {from, to}`, Delete on a selected arrow;
+  - `open {id}` and `zoom {zoom}`.
+
+  Dates go back as dates, and times as RFC 3339 times in UTC.
+- **Renderer**: `src/ui/renderers/mui/timeline/`. The pure logic is in `timelineLogic.ts`, tested by `yarn test`. It covers days and pixels at each zoom, lanes, links, arrow routes, and holds. A dropped bar is held where it fell until its record's `_seq` changes or 5 s pass, as on the board. Rows are windowed and positioned by inline style. Arrows are one SVG over the rows in view, and an arrow whose target starts before its source ends is red.
+- **Not yet** (47a-2): rows by `records.find` windows inside a prefab.

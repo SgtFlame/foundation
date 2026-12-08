@@ -69,6 +69,12 @@
       "description": "When it is due"
     },
     {
+      "id": "milestone",
+      "name": "Milestone",
+      "type": "bool",
+      "description": "A milestone: a point in time the project works towards, drawn as a diamond on the timeline at its due date (forge 47b)"
+    },
+    {
       "id": "start",
       "name": "Start",
       "type": "date",

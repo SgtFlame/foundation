@@ -92,6 +92,13 @@
       "description": "Takes the task by off the tasks blocking a task (the target)."
     },
     {
+      "type": "task.reschedule",
+      "graph": "cmd-tasks-task-reschedule",
+      "action": "entity:taskItem.update",
+      "title": "Reschedule a task and what waits on it",
+      "description": "Moves a task (the target) to a new start and due date and shifts the tasks it blocks, directly or through others, later by the same working days in one batch, unless alone; refused with deadline_conflict when a hard deadline would move."
+    },
+    {
       "type": "project.setPlanning",
       "graph": "cmd-tasks-project-setPlanning",
       "action": "entity:tasksProject.update",
