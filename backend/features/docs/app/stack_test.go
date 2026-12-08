@@ -14,6 +14,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/jobs"
 	jobsnodes "github.com/SgtFlame/foundation/backend/features/jobs/nodes"
 	"github.com/SgtFlame/foundation/backend/features/notifications"
+	toolsnodes "github.com/SgtFlame/foundation/backend/features/tools/nodes"
 	"os"
 	"path/filepath"
 	"slices"
@@ -95,6 +96,8 @@ type stack struct {
 	dispatcher *connectors.Dispatcher
 	connDeps   func() connections.Deps
 	n          atomic.Int64
+	// the model page keepers' runs talk to (62m-2b); tests set its script
+	chat *scriptedChat
 }
 
 type jobSettings struct{ s jobs.Settings }
@@ -174,7 +177,10 @@ func newStack(t *testing.T) *stack {
 	s.git = newGitWorld()
 	gitnodes.Contribute(reg, func() gitnodes.Deps { return gitnodes.Deps{Call: s.git.call} })
 	authznodes.Contribute(reg) // the onKeeper trigger (forge 62m-2a)
-	textnodes.Contribute(reg)  // Plausibility, for the sci-fi checks (forge 35f-4)
+	// The Agent node, for the page keeper's agent graph (forge 62m-2b)
+	s.chat = &scriptedChat{}
+	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Calls: noCalls{}, Chat: s.chat, Registry: reg} })
+	textnodes.Contribute(reg) // Plausibility, for the sci-fi checks (forge 35f-4)
 	// The docs tools and Check continuity (35f-3), which the app's tools use
 	docstools.Contribute(reg, func() docstools.Deps {
 		return docstools.Deps{Root: s.root, Records: s.data, Collab: s.collab, Retrieval: s.retrieval, Bus: func() *bus.Bus { return s.bus }}

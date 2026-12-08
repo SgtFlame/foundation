@@ -78,6 +78,8 @@ type KeeperSection struct {
 	Level   int    `json:"level"`
 	Owned   bool   `json:"owned"`
 	Changed bool   `json:"changed,omitempty"`
+	// Pending: it still holds the keeper's earlier suggestion (62m-2b)
+	Pending bool   `json:"pending,omitempty"`
 	Text    string `json:"text,omitempty"`
 }
 
@@ -109,6 +111,7 @@ func Describe(args features.ServiceArgs, d Deps, page string) (map[string]any, e
 		ks := KeeperSection{Heading: s.Heading, Level: s.Level, Owned: owned}
 		if owned {
 			ks.Changed, ks.Text = k.Changed(s), s.Text
+			ks.Pending = prosemirror.HasSuggestionsBy(doc.Content[s.Index+1:s.End], "agent:"+page)
 		}
 		sections = append(sections, ks)
 	}
@@ -182,6 +185,9 @@ func Write(call tools.Call, d Deps, page, section, markdown string) (KeeperWrite
 	if err != nil {
 		return KeeperWrite{}, err
 	}
+	if prosemirror.HasSuggestionsBy(doc.Content[s.Index+1:s.End], "agent:"+page) {
+		return KeeperWrite{}, fmt.Errorf("the section %q still holds your earlier suggestion: a person must accept or reject it first", section)
+	}
 	by := SuggestedBy(call, d)
 	if by.Name == "" {
 		by.Name = k.Name
@@ -214,7 +220,7 @@ func contributeKeeper(reg *extensions.Registry, deps func() Deps) {
 	tools.Tools.Register(reg, tools.Tool{
 		Descriptor:  extensions.Descriptor{ID: KeeperDescribeID, Order: 1226, Source: source},
 		Title:       "Describe a Docs page's keeper",
-		Description: "Gives a Docs page's keeper (the agent keeping it current: its name, owned sections, sources, mode, schedule, instructions and last report) and the page's sections by heading, each marked owned and, when owned, whether a person changed it since the keeper last wrote it. keeper is null when the page has none; set one with docs.keep.",
+		Description: "Gives a Docs page's keeper (the agent keeping it current: its name, owned sections, sources, mode, schedule, instructions and last report) and the page's sections by heading, each marked owned and, when owned, whether a person changed it since the keeper last wrote it and whether it still holds the keeper's earlier suggestion (pending). keeper is null when the page has none; set one with docs.keep.",
 		Input:       json.RawMessage(`{"type":"object","properties":{"page":{"type":"string","minLength":1,"description":"The page's id"}},"required":["page"]}`),
 		Effect:      tools.EffectRead,
 		Run: func(call tools.Call) (tools.Result, error) {

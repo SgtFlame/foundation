@@ -52,7 +52,8 @@ func TestDocument(t *testing.T) {
 	for _, g := range d.Parts.Graphs {
 		for _, n := range g.Graph.Nodes {
 			var c struct{ Graph string }
-			if n.Type == "jobs.enqueue" && json.Unmarshal(n.Config, &c) == nil {
+			// and the graphs they call (the page keeper's agent, 62m-2b)
+			if (n.Type == "jobs.enqueue" || n.Type == "flow.callGraph") && json.Unmarshal(n.Config, &c) == nil {
 				need = append(need, c.Graph)
 			}
 		}
