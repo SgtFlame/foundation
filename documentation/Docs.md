@@ -294,3 +294,7 @@ The golden test's needs (forge's `docs-wiki` golden test, `plans/archive/035e-Go
 
 ### Tests
 `go test ./features/docs/app -run 'TestCreateDatabaseTool|TestReadTool'` and `go test ./features/cognition/engine -run TestCallGraphCatchKeepsTheCalleesError`: Projects with Status (Planned, Active, Done), Owner and Due date, a Table and a Board grouped by status, takes a row with all three; an unknown field type and a chart view are named in `problems`; a stranger makes nothing; the page `docs.read` gives is a passage linking to its tab; a caught callee's error reaches its caller.
+
+## Changed in forge 62a-2: go-to-market templates
+
+Five built-in templates join `docs.Templates` (files in `features/docs/templates/`): *Positioning* (`builtin:positioning`), *Messaging* (`builtin:messaging`), *Battlecard* (`builtin:battlecard`), *Ideal customer profile* (`builtin:icp`) and *Social media strategy* (`builtin:social-media-strategy`). A go-to-market plan's pages (Foundation `GTM.md`) start from them, so agents cite the same sections in every tenant.
