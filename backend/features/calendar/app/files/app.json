@@ -252,6 +252,12 @@
       "title": "A planned block changed",
       "description": "Plans a person's time again when they move, pin, change or delete a block on their Planner calendar",
       "graph": "calendar-onBlockChanged"
+    },
+    {
+      "id": "onBriefing",
+      "title": "Morning briefing",
+      "description": "At 07:00 in their zone, tells each person who asked for it what is planned today and which tasks are at risk",
+      "graph": "calendar-onBriefing"
     }
   ],
   "tools": [

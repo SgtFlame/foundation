@@ -51,6 +51,12 @@
       "description": "Whether the planner keeps their plan on their Planner calendar"
     },
     {
+      "id": "briefing",
+      "name": "Morning briefing",
+      "type": "bool",
+      "description": "Whether they get a notification at 07:00 in their zone with the day's planned blocks and the tasks at risk (forge 46e)"
+    },
+    {
       "id": "windows",
       "name": "Named windows",
       "type": "json",

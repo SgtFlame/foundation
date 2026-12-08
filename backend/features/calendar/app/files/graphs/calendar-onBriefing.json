@@ -1,0 +1,486 @@
+{
+  "id": "calendar-onBriefing",
+  "name": "Morning briefing",
+  "description": "Every hour, sends each person who asked for a morning briefing (their planner profile's briefing) and for whom it is 07:00 to 08:00 in their zone (their Availability's, else UTC) one notification (forge 46e): today's planned blocks with their times in that zone, and the tasks at risk or late with why. Nothing is sent when they have neither; the key names the person and the day, so a retry sends it once.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onSchedule",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "every": "1h"
+      }
+    },
+    {
+      "id": "pQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"briefing\", op: \"eq\", value: true}, limit: 1000}"
+      }
+    },
+    {
+      "id": "profiles",
+      "type": "records.query",
+      "title": "Who asked for a briefing",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "calPlanner"
+      }
+    },
+    {
+      "id": "aQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ids = map(profiles ?? [], string(#.user ?? #._id)); {filter: {field: \"user\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, limit: 1000}"
+      }
+    },
+    {
+      "id": "avail",
+      "type": "records.query",
+      "title": "Their zones",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "calAvailability"
+      }
+    },
+    {
+      "id": "people",
+      "type": "data.expression",
+      "title": "Those for whom it is 7 in the morning",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let at = (time ?? \"\") != \"\" ? date(time) : now();\nlet zones = fromPairs(map(avail ?? [], [string(#.user), (#.zone ?? \"\") != \"\" ? #.zone : \"UTC\"]));\nlet everyone = map(profiles ?? [], let u = string(#.user ?? #._id); let z = string(zones[u] ?? \"UTC\"); let local = at.In(timezone(z)); let day = date(local.Format(\"2006-01-02\"), \"2006-01-02\", z); {user: u, zone: z, day: local.Format(\"2006-01-02\"), hour: local.Hour(), from: day.Format(\"2006-01-02T15:04:05Z07:00\"), to: day.Add(duration(\"24h\")).Format(\"2006-01-02T15:04:05Z07:00\")});\nfilter(everyone, #.hour == 7)"
+      }
+    },
+    {
+      "id": "eQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let cals = map(people ?? [], \"planner_\" + #.user); {filter: {field: \"calendar\", op: \"in\", value: len(cals) \u003e 0 ? cals : [\"none\"]}, limit: 5000}"
+      }
+    },
+    {
+      "id": "events",
+      "type": "records.query",
+      "title": "Their blocks",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "calEvent"
+      }
+    },
+    {
+      "id": "tQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ids = map(people ?? [], #.user); {filter: {field: \"user\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, limit: 5000}"
+      }
+    },
+    {
+      "id": "plans",
+      "type": "records.query",
+      "title": "Their task plans",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "calTaskPlan"
+      }
+    },
+    {
+      "id": "briefings",
+      "type": "data.expression",
+      "title": "Each person's day",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let made = map(people ?? [], let p = #; let tz = timezone(p.zone);\n  let bs = sortBy(filter(events ?? [], string(#.calendar) == \"planner_\" + p.user \u0026\u0026 #.taskBlock != nil \u0026\u0026 date(string(#.start)) \u003e= date(p.from) \u0026\u0026 date(string(#.start)) \u003c date(p.to)), string(#.start));\n  let risky = filter(plans ?? [], string(#.user) == p.user \u0026\u0026 string(#.status ?? \"\") in [\"atRisk\", \"late\"]);\n  let total = sum(map(bs, int(date(string(#.end)).Sub(date(string(#.start))).Minutes())));\n  let lines = map(bs, \"• \" + date(string(#.start)).In(tz).Format(\"15:04\") + \" \" + string(#.title ?? \"\") + \" (\" + string(int(date(string(#.end)).Sub(date(string(#.start))).Minutes())) + \" min)\");\n  let warn = map(risky, \"⚠ \" + string(#.title ?? \"\") + (string(#.status) == \"late\" ? \" will be late\" : \" is at risk\") + (len(#.reasons ?? []) \u003e 0 ? \": \" + string((#.reasons ?? [])[0]) : \"\"));\n  let firstTask = len(bs) \u003e 0 ? string(bs[0].taskBlock.task) : len(risky) \u003e 0 ? string(risky[0].task) : \"\";\n  {user: p.user, count: len(bs) + len(risky),\n   title: \"Your plan for today\",\n   body: (len(bs) == 0 ? \"No blocks planned today.\" : string(len(bs)) + (len(bs) == 1 ? \" block, \" : \" blocks, \") + string(total) + \" min planned:\\n\" + join(lines, \"\\n\")) + (len(warn) \u003e 0 ? \"\\n\" + join(warn, \"\\n\") : \"\"),\n   link: firstTask != \"\" ? \"workbench:taskItem/\" + firstTask : \"\",\n   key: \"planner:briefing:\" + p.user + \":\" + p.day});\nfilter(made, #.count \u003e 0)"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each briefing",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "nUser",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.user"
+      }
+    },
+    {
+      "id": "nTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.title"
+      }
+    },
+    {
+      "id": "nBody",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.body"
+      }
+    },
+    {
+      "id": "nLink",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.link"
+      }
+    },
+    {
+      "id": "nKey",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.key"
+      }
+    },
+    {
+      "id": "notify",
+      "type": "notify.send",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "kind": "planBriefing",
+        "app": "calendar"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "pQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "profiles",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "profiles",
+        "pin": "records"
+      },
+      "to": {
+        "node": "aQuery",
+        "pin": "profiles"
+      }
+    },
+    {
+      "from": {
+        "node": "aQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "avail",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "time"
+      },
+      "to": {
+        "node": "people",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "profiles",
+        "pin": "records"
+      },
+      "to": {
+        "node": "people",
+        "pin": "profiles"
+      }
+    },
+    {
+      "from": {
+        "node": "avail",
+        "pin": "records"
+      },
+      "to": {
+        "node": "people",
+        "pin": "avail"
+      }
+    },
+    {
+      "from": {
+        "node": "people",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eQuery",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "eQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "events",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "people",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tQuery",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "tQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plans",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "people",
+        "pin": "value"
+      },
+      "to": {
+        "node": "briefings",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "events",
+        "pin": "records"
+      },
+      "to": {
+        "node": "briefings",
+        "pin": "events"
+      }
+    },
+    {
+      "from": {
+        "node": "plans",
+        "pin": "records"
+      },
+      "to": {
+        "node": "briefings",
+        "pin": "plans"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "briefings",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nUser",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nTitle",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nBody",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nLink",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nKey",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "nUser",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "nTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "nBody",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "nLink",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "nKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "key"
+      }
+    }
+  ]
+}
