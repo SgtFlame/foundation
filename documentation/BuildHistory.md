@@ -1400,6 +1400,10 @@ Built 2026-12-08 ([Forms.md](Forms.md) › *Built in forge 45b-2b*). Public form
 
 Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3b*): `nexus.forum.markRead` keeps a person's `nexusTopicRead` per topic (last reply number read, only forward) and board (when seen); `nexus.forum.watch` keeps `nexusWatch` on a forum, board or topic, and `onForumWatch` tells watchers of new topics and replies with `onPostReply`'s keys; `nexusMessage.helpful` counts 👍. Later parts: 26k-3c's move and merge must carry a topic's read marks and watches (ids `<topic>-<user>`) and renumber replies, since read marks hold reply numbers.
 
+## Forge 45c: the Form view
+
+Built 2026-12-08 ([Forms.md](Forms.md) › *Built in forge 45c*). The `forms.fill` live query gives a published form (any signed-in member, read as the forms service), its draft (for editors), or a new record of an entity type as one view with each field's records editor. It never fails; a `problem` says why a form cannot be filled in. The `form.fill` primitive draws it with steps, conditions and required checks (`src/forms/fill.ts`), and emits `submit {answers}`. Forge's *Form view* prefab sends `form.submit` or `record.create`. Later parts: a page that hosts a form uses the prefab; file fields stay on the public page.
+
 ### Forge 26k-3c-1: moderating a forum
 
 Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3c-1*): board moderators (`nexusBoard.moderators`); `nexus.topic.move`, `nexus.topic.merge`, `nexus.topic.split`, `nexus.message.remove` and `nexus.topic.note` keep a `nexusModAction` that `onModAction` applies through `nexus.mod.apply` as the app in one batch, renumbering replies, moving counts, watches and read marks, and keeping the topic's `modNotes`. Later parts: a command that changes other people's messages keeps a record of what it decided and lets the app apply it in one command (as `nexusTopicMark` and `nexusModAction` do); 26k-3c-2's reports resolve through `nexus.message.remove`.
