@@ -1476,3 +1476,6 @@ Built 2026-12-08 (`documentation/ServerUI.md` › *Changed in forge 45f*), found
 
 ## Forge 62a-1: the `gtm` library app
 Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62a-1*). `features/gtm/app` is the go-to-market library app, laid out as `crm`'s and seeded by Forge's starter right after it, since it requires `crm`. Its ten entity types hold a plan and what hangs on it; *Marketer* changes them and *GTM viewer* reads them. Record writes are not ops, so a whole proposal is written as a draft plan in one commit (`plan.draft`) and taken back in one commit (`plan.discard`); later parts that let a model propose many records should do the same. A goal measures records as its reader may read them, through a quiet *Query*.
+
+## Forge 62a-2: go-to-market Docs templates
+Built 2026-12-08 (`documentation/Docs.md` › *Changed in forge 62a-2*): *Positioning*, *Messaging*, *Battlecard*, *Ideal customer profile* and *Social media strategy* are built-in Docs templates. A new built-in template is a Markdown file in `features/docs/templates/` and a `docs.Templates` entry; `TestTemplates` in `docs/app/sharing_test.go` lists them in order.
