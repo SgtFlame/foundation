@@ -1,1 +1,1 @@
-| [Social.md](Social.md) | Social publishing: `social.publishing@1` (keyed posts with images, delete, metrics), the Social test server `socialtest.network` and the contract suite (forge 62h-2a) |
+| [Social.md](Social.md) | Social publishing: `social.publishing@1` (keyed posts with images, delete, metrics), the Social test server `socialtest.network`, the contract suite (forge 62h-2a), Bluesky and Mastodon (62h-2b) |
