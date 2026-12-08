@@ -1,0 +1,403 @@
+{
+  "id": "cmd-gtm-content-approve",
+  "name": "gtm.content.approve",
+  "description": "Approves the target content item and its social posts in one commit: scheduled at its date when it has one, else approved. Refused for an item already published or cancelled.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "content.approve",
+    "title": "Approve content",
+    "description": "Approves the target content item (a proposal or a draft) and its social posts: they become scheduled when the item has a date, else approved. Marketers only.",
+    "args": {
+      "type": "object",
+      "properties": {}
+    },
+    "area": "rec",
+    "targetType": "gtmContentItem",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "let st = state == nil ? \"\" : string(state.status ?? \"\");\nlet to = state != nil \u0026\u0026 (state.date ?? \"\") != \"\" ? \"scheduled\" : \"approved\";\n{problem: state == nil ? \"there is no content item \" + target\n   : st in [\"published\", \"cancelled\"] ? \"\\\"\" + state.title + \"\\\" is \" + st + \" and cannot be approved\"\n   : st == to ? \"\\\"\" + state.title + \"\\\" is already \" + st : \"\",\n set: {status: to}, date: state?.date}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "decide.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "decide.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "decide.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "The item is approved",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmContentItem"
+      }
+    },
+    {
+      "id": "postQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {item: target}, limit: 20}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "posts",
+      "type": "records.query",
+      "title": "Its social posts",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "gtmSocialPost"
+      }
+    },
+    {
+      "id": "postEach",
+      "type": "flow.forEach",
+      "title": "Approve each of its posts",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "postId",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "item._id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "postSet",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "{status: decide.set.status, scheduledAt: (item.scheduledAt ?? \"\") != \"\" ? item.scheduledAt : decide.date}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "postKeep",
+      "type": "records.update",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSocialPost"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "postQ",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "postQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "posts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "postEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "posts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "postEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "postEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "postKeep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "postId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "postId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postKeep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "postEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "postSet",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postSet",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "postSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postKeep",
+        "pin": "set"
+      }
+    }
+  ]
+}
