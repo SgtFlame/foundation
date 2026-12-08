@@ -104,6 +104,20 @@
       "action": "entity:taskItem.update",
       "title": "Accept or dismiss a suggested estimate",
       "description": "Accepts (accept true) or dismisses the estimate the estimator suggested for the target task; accepting sets its estimate, its chunk size and, when it has none, its priority, so the planner places it."
+    },
+    {
+      "type": "task.proposeAssignee",
+      "graph": "cmd-tasks-task-proposeAssignee",
+      "action": "entity:taskItem.update",
+      "title": "Ask someone to take a task",
+      "description": "Asks a person (user) to take a task (the target), from an assignee (from) or as one more, with a short why; they are notified and accept or decline."
+    },
+    {
+      "type": "task.answerAssignee",
+      "graph": "cmd-tasks-task-answerAssignee",
+      "action": "entity:taskItem.update",
+      "title": "Take or decline a task you were asked to take",
+      "description": "The person asked takes the task (accept true) or declines; the proposal is cleared either way."
     }
   ],
   "queries": [
@@ -282,6 +296,12 @@
       "title": "A task needs an estimate",
       "description": "Estimates a new task that has none when the estimates setting is suggest or accept: sets it, or proposes it for the task's people to accept",
       "graph": "tasks-onEstimate"
+    },
+    {
+      "id": "onAssigneeProposed",
+      "title": "Someone is asked to take a task",
+      "description": "Notifies the person asked to take a task, once per proposal",
+      "graph": "tasks-onAssigneeProposed"
     }
   ],
   "tools": [
@@ -333,6 +353,13 @@
       "title": "Estimate a task",
       "effect": "read",
       "description": "Suggests how long a task takes from its title, description and checklist and its project's finished tasks: estimateMinutes, minChunkMinutes, a priority and a one-line why. Writes nothing: set it with tasks.setPlanning when the person agrees. Args {task}."
+    },
+    {
+      "name": "proposeAssignee",
+      "graph": "fn-tasks-proposeAssignee",
+      "title": "Ask someone to take a task",
+      "effect": "write",
+      "description": "Asks a person to take a task: user (who), from (the assignee they would take it from; empty adds them) and a short why. They take it or decline; nobody is assigned without saying yes. Use calendar.suggestAssignees first to find who has room. Args {task, user, from?, why?}."
     }
   ],
   "requires": {

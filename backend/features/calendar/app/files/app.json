@@ -386,6 +386,13 @@
       "title": "Move or pin a planned block",
       "effect": "write",
       "description": "Moves or pins one of the caller's planned task blocks by its block id from calendar.myPlan: start (RFC 3339, keeping its length unless end is given), end, pinned (true when moved unless given; false lets the planner move it). The rest of the plan is made again around it. Args {block, start?, end?, pinned?}."
+    },
+    {
+      "name": "suggestAssignees",
+      "graph": "fn-calendar-suggestAssignees",
+      "title": "Who has room for a task",
+      "effect": "read",
+      "description": "Finds who could take a task and still finish it in time: for each candidate (people given, else the project's people), their plan as you can see it with the task added, giving its status for them, when it would be done and how many of their other tasks would then be at risk, best first. Writes nothing: ask the person with tasks.proposeAssignee. Args {task, people?}."
     }
   ],
   "requires": {

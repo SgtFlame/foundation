@@ -1,0 +1,922 @@
+{
+  "id": "fn-calendar-suggestAssignees",
+  "name": "Who has room for a task",
+  "description": "Finds who could take a task and still finish it in time (forge 46f), as the caller: for each candidate (people given, else everyone assigned to the task's project's active tasks, never its own assignees), plans their time as the caller can see it (their busy time where a free/busy share allows, their tasks the caller may read, their working hours) with the task added, and gives each one's status for the task (scheduled, atRisk, late, unplanned), when it would be done, minutes planned and how many of their other tasks would then be at risk or late, those who can finish it first. Writes nothing: ask the person with tasks.proposeAssignee. Args {task, people?}. A task without an estimate gives an error.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:calendar",
+  "variables": [
+    {
+      "id": "results",
+      "name": "Results",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "task",
+            "type": "string",
+            "description": "The task's id"
+          },
+          {
+            "id": "people",
+            "type": "json",
+            "optional": true,
+            "description": "User ids to consider, as text; the project's people when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "(task ?? \"\") == \"\" ? \"none\" : task"
+      }
+    },
+    {
+      "id": "t",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem",
+        "quiet": true
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"project\", op: \"eq\", value: t?.project == nil ? \"none\" : string(t.project)}, limit: 1000}"
+      }
+    },
+    {
+      "id": "mates",
+      "type": "records.query",
+      "title": "The project's tasks",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem"
+      }
+    },
+    {
+      "id": "proj",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "tasksProject",
+        "quiet": true
+      }
+    },
+    {
+      "id": "projId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "t?.project == nil || string(t.project) == \"\" ? \"none\" : string(t.project)"
+      }
+    },
+    {
+      "id": "check",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "t == nil ? \"there is no task \" + tid + \" you may see\" : int(t.estimateMinutes ?? 0) \u003c= 0 ? \"the task has no estimate: set one with tasks.setPlanning first\" : \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "check != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "candidates",
+      "type": "data.expression",
+      "title": "Who to consider",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let current = map(t?.assignees ?? [], string(#));\nlet given = map(people ?? [], string(#));\nlet found = uniq(flatten(map(filter(mates ?? [], (#.state ?? \"active\") == \"active\" \u0026\u0026 (#.completedAt ?? \"\") == \"\"), map(#.assignees ?? [], string(#)))));\nfilter(uniq(len(given) \u003e 0 ? given : found), # != \"\" \u0026\u0026 !(# in current))"
+      }
+    },
+    {
+      "id": "newTask",
+      "type": "data.expression",
+      "title": "The task as the planner sees it",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{id: string(t._id), title: t.title ?? \"\", estimateMinutes: int(t.estimateMinutes ?? 0), spentMinutes: int(t.spentMinutes ?? 0), minChunkMinutes: t.minChunkMinutes == nil ? nil : int(t.minChunkMinutes), due: t.due ?? \"\", deadlineKind: t.deadlineKind ?? \"soft\", priority: t.priority ?? \"\", projectWeight: int(proj?.priorityWeight ?? 3), start: t.start ?? \"\", hours: \"work\", blockedBy: map(t.blockedBy ?? [], string(#)), rank: string(t.rank ?? \"\")}"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "[]"
+      }
+    },
+    {
+      "id": "init",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each candidate",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "gather",
+      "type": "flow.callGraph",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-calendar-planInput",
+        "inputs": [
+          {
+            "id": "user",
+            "name": "user",
+            "type": "string",
+            "description": "The person's user id"
+          },
+          {
+            "id": "from",
+            "name": "from",
+            "type": "string",
+            "optional": true,
+            "description": "When the plan starts"
+          },
+          {
+            "id": "all",
+            "name": "all",
+            "type": "bool",
+            "optional": true,
+            "description": "Every estimated task"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "input",
+            "name": "input",
+            "type": "json"
+          },
+          {
+            "id": "window",
+            "name": "window",
+            "type": "json"
+          },
+          {
+            "id": "autoPlan",
+            "name": "autoPlan",
+            "type": "bool"
+          },
+          {
+            "id": "saved",
+            "name": "saved",
+            "type": "bool"
+          },
+          {
+            "id": "calendar",
+            "name": "calendar",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "profileOf",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.profile"
+      }
+    },
+    {
+      "id": "busyOf",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.busy"
+      }
+    },
+    {
+      "id": "tasksOf",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "concat(filter(input.tasks ?? [], #.id != newTask.id), [newTask])"
+      }
+    },
+    {
+      "id": "othersOf",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "concat(input.others ?? [], map(filter(mates ?? [], string(#._id) in newTask.blockedBy), ({id: string(#._id), title: #.title ?? \"\", done: (#.completedAt ?? \"\") != \"\"})))"
+      }
+    },
+    {
+      "id": "nowOf",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "window.from"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "planner.plan",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "sofar",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "add",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let mine = first(filter(tasks ?? [], string(#.task) == newTask.id));\nlet rest = filter(tasks ?? [], string(#.task) != newTask.id \u0026\u0026 string(#.status) in [\"atRisk\", \"late\"]);\nconcat(results ?? [], [{user: item, status: string(mine?.status ?? \"unplanned\"), end: string(mine?.end ?? \"\"), plannedMinutes: int(mine?.plannedMinutes ?? 0), reasons: mine?.reasons ?? [], othersAtRisk: len(rest)}])"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "final",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "ranked",
+      "type": "data.expression",
+      "title": "Those who finish it first",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let order = {scheduled: 0, atRisk: 1, late: 2, unplanned: 3};\nsortBy(final ?? [], string(order[#.status] ?? 4) + \":\" + string(#.othersAtRisk + 100) + \":\" + (#.end == \"\" ? \"9999\" : #.end))"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "candidates",
+            "type": "json"
+          },
+          {
+            "id": "task",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "summary",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{task: string(t._id), title: t.title ?? \"\", estimateMinutes: int(t.estimateMinutes ?? 0), due: t.due ?? \"\", assignees: map(t.assignees ?? [], string(#))}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "task"
+      },
+      "to": {
+        "node": "tid",
+        "pin": "task"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "t",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "t",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mates",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "t",
+        "pin": "record"
+      },
+      "to": {
+        "node": "projId",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "projId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "proj",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "check",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "t",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "t",
+        "pin": "record"
+      },
+      "to": {
+        "node": "candidates",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "people"
+      },
+      "to": {
+        "node": "candidates",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "mates",
+        "pin": "records"
+      },
+      "to": {
+        "node": "candidates",
+        "pin": "mates"
+      }
+    },
+    {
+      "from": {
+        "node": "t",
+        "pin": "record"
+      },
+      "to": {
+        "node": "newTask",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "proj",
+        "pin": "record"
+      },
+      "to": {
+        "node": "newTask",
+        "pin": "proj"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "init",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "init",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "init",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "candidates",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "gather",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "gather",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "profileOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "busyOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "tasksOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "newTask",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tasksOf",
+        "pin": "newTask"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "othersOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "mates",
+        "pin": "records"
+      },
+      "to": {
+        "node": "othersOf",
+        "pin": "mates"
+      }
+    },
+    {
+      "from": {
+        "node": "newTask",
+        "pin": "value"
+      },
+      "to": {
+        "node": "othersOf",
+        "pin": "newTask"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "nowOf",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "profileOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "profile"
+      }
+    },
+    {
+      "from": {
+        "node": "busyOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "busy"
+      }
+    },
+    {
+      "from": {
+        "node": "tasksOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "othersOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "others"
+      }
+    },
+    {
+      "from": {
+        "node": "nowOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "now"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "tasks"
+      },
+      "to": {
+        "node": "add",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "newTask",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "newTask"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "add",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "sofar",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "results"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "final",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ranked",
+        "pin": "final"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ranked",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "candidates"
+      }
+    },
+    {
+      "from": {
+        "node": "t",
+        "pin": "record"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "summary",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "task"
+      }
+    }
+  ]
+}

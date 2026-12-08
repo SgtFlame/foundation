@@ -327,6 +327,18 @@
       "description": "The estimate the estimator suggests (forge 46e): {estimateMinutes, minChunkMinutes, priority, why, at}, until its people accept or dismiss it with tasks.task.answerEstimate"
     },
     {
+      "id": "proposedAssignee",
+      "name": "Asked to take it",
+      "type": "json",
+      "description": "Someone asked to take the task (forge 46f): {user, by, from (the assignee they would take it from, empty to join), why, at}, until they answer with tasks.task.answerAssignee"
+    },
+    {
+      "id": "proposedTo",
+      "name": "Asked of",
+      "type": "text",
+      "description": "The user id of the person asked to take it, kept beside proposedAssignee so a person finds what they are asked to take"
+    },
+    {
       "id": "spentMinutes",
       "name": "Time spent",
       "type": "number",
