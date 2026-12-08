@@ -69,6 +69,34 @@
       "action": "entity:taskItem.update",
       "title": "Dismiss a proposed task",
       "description": "Archives a task an agent proposed (the target)."
+    },
+    {
+      "type": "task.setPlanning",
+      "graph": "cmd-tasks-task-setPlanning",
+      "action": "entity:taskItem.update",
+      "title": "Set a task's planning",
+      "description": "Sets how the planner treats a task (the target): estimateMinutes, minChunkMinutes (0 keeps it whole), deadlineKind (hard or soft), autoSchedule (project, on or off) and hours (work, any or a window of the planner profile); only the fields given change, and null clears one."
+    },
+    {
+      "type": "task.block",
+      "graph": "cmd-tasks-task-block",
+      "action": "entity:taskItem.update",
+      "title": "Block a task by another",
+      "description": "Marks a task (the target) as blocked by the task by, so the planner places it after that one; refused with blocked_cycle, naming each task, when that would make a cycle."
+    },
+    {
+      "type": "task.unblock",
+      "graph": "cmd-tasks-task-unblock",
+      "action": "entity:taskItem.update",
+      "title": "Unblock a task",
+      "description": "Takes the task by off the tasks blocking a task (the target)."
+    },
+    {
+      "type": "project.setPlanning",
+      "graph": "cmd-tasks-project-setPlanning",
+      "action": "entity:tasksProject.update",
+      "title": "Set a project's planning",
+      "description": "Sets autoSchedule (true or false) and priorityWeight (1 to 5) on a project (the target), for the planner."
     }
   ],
   "queries": [
@@ -271,6 +299,20 @@
       "title": "Comment on a task",
       "effect": "write",
       "description": "Adds a Markdown comment to a task, as the caller; an agent's run comments only on the tasks it is about."
+    },
+    {
+      "name": "setPlanning",
+      "graph": "fn-tasks-setPlanning",
+      "title": "Set a task's planning",
+      "effect": "write",
+      "description": "Sets how the planner treats a task: estimateMinutes, minChunkMinutes (0 keeps it whole), deadlineKind (hard or soft), autoSchedule (project, on or off), hours (work, any or a window of the planner profile), and clear to clear fields; gives back what they were before. For \"this takes about two hours, in 30-minute blocks\"."
+    },
+    {
+      "name": "block",
+      "graph": "fn-tasks-block",
+      "title": "Block a task by another",
+      "effect": "write",
+      "description": "Marks a task as blocked by another so the planner places it after that one, or with unblock true takes that one off; refused, naming each task, when it would make a cycle. For \"the launch post waits for the screenshots\"."
     }
   ],
   "requires": {

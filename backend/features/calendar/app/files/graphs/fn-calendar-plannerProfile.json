@@ -1,0 +1,165 @@
+{
+  "id": "fn-calendar-plannerProfile",
+  "name": "My planner profile",
+  "description": "Reads the caller's planner profile (forge 46a) with the defaults filled in (breakMinutes 10, planDays 14, freezeMinutes 30, autoPlan false, no meeting cap), and their zone and working hours from their availability, for a chat or agent that plans their time.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "p",
+      "type": "records.get",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "calPlanner"
+      }
+    },
+    {
+      "id": "av",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "calAvailability",
+        "limit": 1,
+        "quiet": true
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"calAvailability\", where: {user: me}, limit: 1}"
+      }
+    },
+    {
+      "id": "profile",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = first(rows ?? []);\n{zone: a?.zone ?? \"\", workingHours: a?.workingHours ?? {}, focusWindows: p?.focusWindows ?? {}, maxMeetingMinutesPerDay: p?.maxMeetingMinutesPerDay, breakMinutes: p?.breakMinutes ?? 10, planDays: p?.planDays ?? 14, freezeMinutes: p?.freezeMinutes ?? 30, autoPlan: p?.autoPlan ?? false, windows: p?.windows ?? {}, saved: p != nil}"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "profile",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "p",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "q",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "av",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "p",
+        "pin": "record"
+      },
+      "to": {
+        "node": "profile",
+        "pin": "p"
+      }
+    },
+    {
+      "from": {
+        "node": "av",
+        "pin": "records"
+      },
+      "to": {
+        "node": "profile",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "profile",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "profile"
+      }
+    }
+  ]
+}

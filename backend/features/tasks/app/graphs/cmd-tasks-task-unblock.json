@@ -1,0 +1,338 @@
+{
+  "id": "cmd-tasks-task-unblock",
+  "name": "tasks.task.unblock",
+  "description": "Takes a task (by) off the tasks that block a task (the target) (forge 46a); a task that was not blocking it changes nothing.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:tasks",
+  "spec": {
+    "command": "task.unblock",
+    "title": "Unblock a task",
+    "description": "Takes the task by off the tasks blocking a task (the target).",
+    "args": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "type": "string",
+          "description": "The id of the task that no longer blocks it"
+        }
+      },
+      "required": [
+        "by"
+      ]
+    },
+    "area": "rec",
+    "targetType": "taskItem",
+    "projection": "records.record",
+    "action": "entity:taskItem.update",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "let by = trim(string(args.by ?? \"\"));\n{problem: state == nil ? \"there is no task \" + target : by == \"\" ? \"say which task no longer blocks it in by\" : \"\",\n has: by in map(state?.blockedBy ?? [], string(#)), items: [by], expect: state?._seq}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "has",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.has",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifHas",
+      "type": "flow.branch",
+      "title": "Is it blocking?",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "items",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.items",
+        "type": "json"
+      }
+    },
+    {
+      "id": "expect",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "expr": "int(plan.expect ?? 0)",
+        "type": "number"
+      }
+    },
+    {
+      "id": "remove",
+      "type": "records.removeFrom",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem",
+        "field": "blockedBy"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "has",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifHas",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "has",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifHas",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "expect",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifHas",
+        "pin": "true"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "value"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "expect",
+        "pin": "value"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "expect"
+      }
+    }
+  ]
+}

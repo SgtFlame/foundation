@@ -198,3 +198,6 @@ Part 28m-2 (forge plan `028m-SchedulerNexus.md`) is a Nexus agent that schedules
 ## Changed in forge 26l-2c
 
 `calendar.findFreeTime` reads `people.hours` first (quietly, through *Run query*): a person's zone and working hours come from their People profile, else their `calAvailability`, else the section's defaults, and their away periods count as busy time.
+
+## Built in forge 46a (the planner profile)
+Built 2026-12-08, for the AI planner (forge iteration 46). `calPlanner`, one per person (its id their user id; only they and the app read or change it), holds `focusWindows` (`{mon: [{start, end}]}` in their zone, preferred for blocks of 60 minutes or more), `maxMeetingMinutesPerDay`, `breakMinutes` (10), `planDays` (14, at most 60), `freezeMinutes` (30), `autoPlan` and named `windows` (`{Evenings: {mon: […]}}`, at most 10, not named `work` or `any`) a task's `hours` may name. Working hours stay in `calAvailability`. `calendar.planner.update {set}` (target: the caller's user id) makes it on the first change, as `people.profile.update` does; the tools are `calendar.plannerProfile` (the profile with its defaults, with the zone and working hours from availability) and `calendar.setPlannerProfile`. Both Calendar roles reach it. Test: forge's `go test ./features/starter/calendar -run TestPlannerProfile`.

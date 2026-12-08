@@ -1,0 +1,1 @@
+| [Tasks.md](Tasks.md) › *Built in forge 46a*, [Calendar.md](Calendar.md) › *Built in forge 46a*, [Records.md](Records.md) › *Changed in forge 46a* | What the AI planner needs: task estimates, chunks, deadlines, auto-schedule, blockers with a cycle check (*Follow relation*), project weights, and each person's planner profile |

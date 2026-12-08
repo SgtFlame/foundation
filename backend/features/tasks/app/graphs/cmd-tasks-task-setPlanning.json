@@ -1,0 +1,350 @@
+{
+  "id": "cmd-tasks-task-setPlanning",
+  "name": "tasks.task.setPlanning",
+  "description": "Sets how the planner treats a task (forge 46a), its target the task: estimateMinutes (minutes it takes), minChunkMinutes (the shortest block it may be split into; 0 keeps it whole), deadlineKind (hard or soft, against its due date), autoSchedule (project, on or off) and hours (work, any, or a window of the assignee's planner profile); only the fields given change, and null clears one.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:tasks",
+  "spec": {
+    "command": "task.setPlanning",
+    "title": "Set a task's planning",
+    "description": "Sets how the planner treats a task (the target): estimateMinutes, minChunkMinutes, deadlineKind (hard or soft), autoSchedule (project, on or off) and hours (work, any or a named window); only the fields given change, and null clears one.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "estimateMinutes": {
+          "type": "number",
+          "description": "How many minutes the task takes (whole minutes, at most 100000); null clears it"
+        },
+        "minChunkMinutes": {
+          "type": "number",
+          "description": "The shortest block, in minutes (0 keeps it in one block; 30 when cleared)"
+        },
+        "deadlineKind": {
+          "type": "string",
+          "description": "hard (must be met) or soft (better met), against the due date"
+        },
+        "autoSchedule": {
+          "type": "string",
+          "description": "project (as its project says), on or off"
+        },
+        "hours": {
+          "type": "string",
+          "description": "work (working hours), any, or the name of a window in the assignee's planner profile"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "taskItem",
+    "projection": "records.record",
+    "action": "entity:taskItem.update",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "let a = args ?? {};\nlet fields = [\"estimateMinutes\", \"minChunkMinutes\", \"deadlineKind\", \"autoSchedule\", \"hours\"];\nlet given = filter(fields, # in a);\nlet okMinutes = all([\"estimateMinutes\", \"minChunkMinutes\"], a[#] == nil || (type(a[#]) in [\"int\", \"float\"] \u0026\u0026 a[#] \u003e= 0 \u0026\u0026 a[#] \u003c= 100000 \u0026\u0026 int(a[#]) == a[#]));\nlet okKind = a.deadlineKind == nil || a.deadlineKind in [\"hard\", \"soft\"];\nlet okAuto = a.autoSchedule == nil || a.autoSchedule in [\"project\", \"on\", \"off\"];\nlet h = a.hours == nil ? nil : trim(string(a.hours));\nlet okHours = a.hours == nil || (h != \"\" \u0026\u0026 len(h) \u003c= 60);\nlet set = fromPairs(map(given, [#, # == \"hours\" ? h : # in [\"estimateMinutes\", \"minChunkMinutes\"] \u0026\u0026 a[#] != nil ? int(a[#]) : a[#]]));\nlet changed = fromPairs(filter(toPairs(set), state == nil || string(state[#[0]] ?? \"\") != string(#[1] ?? \"\")));\n{problem: state == nil ? \"there is no task \" + target\n   : len(given) == 0 ? \"give at least one of \" + join(fields, \", \")\n   : !okMinutes ? \"minutes are whole numbers from 0 to 100000\"\n   : !okKind ? \"deadlineKind is hard or soft\"\n   : !okAuto ? \"autoSchedule is project, on or off\"\n   : !okHours ? \"hours is work, any, or the name of a window of your planner profile\" : \"\",\n empty: len(changed) == 0, changed: changed, expect: state?._seq}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "empty",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.empty",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifEmpty",
+      "type": "flow.branch",
+      "title": "Nothing changes?",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "changed",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.changed",
+        "type": "json"
+      }
+    },
+    {
+      "id": "expect",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "expr": "int(plan.expect ?? 0)",
+        "type": "number"
+      }
+    },
+    {
+      "id": "update",
+      "type": "records.update",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "empty",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifEmpty",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifEmpty",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "changed",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "expect",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifEmpty",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "update",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "changed",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "expect",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "expect"
+      }
+    }
+  ]
+}

@@ -255,6 +255,78 @@
       "description": "The card's id in the project's tracker, kept beside outside so the sync finds a task by its card"
     },
     {
+      "id": "estimateMinutes",
+      "name": "Estimate",
+      "type": "number",
+      "description": "How many minutes the task takes, for the planner (forge 46a); none leaves it unplanned"
+    },
+    {
+      "id": "minChunkMinutes",
+      "name": "Smallest block",
+      "type": "number",
+      "description": "The shortest block the planner may split it into, in minutes (30 when left out; 0 keeps it in one block)"
+    },
+    {
+      "id": "deadlineKind",
+      "name": "Deadline",
+      "type": "enum",
+      "description": "Whether the due date is hard (must be met) or soft (better met), for the planner",
+      "options": [
+        {
+          "id": "soft",
+          "name": "Soft"
+        },
+        {
+          "id": "hard",
+          "name": "Hard"
+        }
+      ],
+      "default": "soft"
+    },
+    {
+      "id": "autoSchedule",
+      "name": "Auto-schedule",
+      "type": "enum",
+      "description": "Whether the planner places it in its assignees' time: as its project says, on or off",
+      "options": [
+        {
+          "id": "project",
+          "name": "As the project"
+        },
+        {
+          "id": "on",
+          "name": "On"
+        },
+        {
+          "id": "off",
+          "name": "Off"
+        }
+      ],
+      "default": "project"
+    },
+    {
+      "id": "hours",
+      "name": "Hours",
+      "type": "text",
+      "description": "When it may be planned: work (working hours, when left out), any, or the name of a window of the assignee's planner profile (Evenings)"
+    },
+    {
+      "id": "blockedBy",
+      "name": "Blocked by",
+      "type": "relation",
+      "description": "Tasks that must be done first; the planner places it after them",
+      "relation": {
+        "entity": "taskItem",
+        "many": true
+      }
+    },
+    {
+      "id": "spentMinutes",
+      "name": "Time spent",
+      "type": "number",
+      "description": "Minutes already spent on it, which the planner takes off the estimate"
+    },
+    {
       "id": "completedAt",
       "name": "Completed",
       "type": "dateTime",
@@ -300,6 +372,12 @@
       "id": "byOutside",
       "fields": [
         "outsideId"
+      ]
+    },
+    {
+      "id": "byBlocker",
+      "fields": [
+        "blockedBy"
       ]
     }
   ],

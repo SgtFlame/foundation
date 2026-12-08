@@ -8,7 +8,8 @@
     "calEvent",
     "calOccurrence",
     "calHold",
-    "calAvailability"
+    "calAvailability",
+    "calPlanner"
   ],
   "commands": [
     {
@@ -45,6 +46,13 @@
       "action": "entity:calEvent.update",
       "title": "Mirror an outside event",
       "description": "Mirrors one outside event (calendar.events@1's shape) into the target event record of a connected calendar: args {calendar, event, removed?, series?}; made when new, changed when its etag moved, deleted when removed; sent by the app's sync job"
+    },
+    {
+      "type": "planner.update",
+      "graph": "cmd-calendar-planner-update",
+      "action": "entity:calPlanner.read",
+      "title": "Update your planner profile",
+      "description": "Changes the caller's own planner profile (target: their user id): focusWindows, maxMeetingMinutesPerDay, breakMinutes, planDays, freezeMinutes, autoPlan and windows in set; null clears one. Makes it on its first change."
     }
   ],
   "roles": [
@@ -58,7 +66,8 @@
         "entity:calEvent.*",
         "entity:calOccurrence.*",
         "entity:calHold.*",
-        "entity:calAvailability.*"
+        "entity:calAvailability.*",
+        "entity:calPlanner.*"
       ],
       "rowRules": {
         "calCalendar": "true"
@@ -73,7 +82,8 @@
         "entity:calEvent.*",
         "entity:calOccurrence.read",
         "entity:calHold.*",
-        "entity:calAvailability.*"
+        "entity:calAvailability.*",
+        "entity:calPlanner.*"
       ]
     },
     {
@@ -273,6 +283,20 @@
       "title": "Answer an invitation",
       "effect": "write",
       "description": "Sets the caller's own answer to an event they are invited to: accepted, declined or tentative, with an optional comment"
+    },
+    {
+      "name": "plannerProfile",
+      "graph": "fn-calendar-plannerProfile",
+      "title": "My planner profile",
+      "effect": "read",
+      "description": "Reads the caller's planner profile with its defaults (focus windows, meeting cap, breaks, how far ahead and whether to plan, named windows) and their zone and working hours, for planning their time."
+    },
+    {
+      "name": "setPlannerProfile",
+      "graph": "fn-calendar-setPlannerProfile",
+      "title": "Change my planner profile",
+      "effect": "write",
+      "description": "Changes the caller's planner profile: set holds any of focusWindows, maxMeetingMinutesPerDay, breakMinutes, planDays, freezeMinutes, autoPlan and windows; null clears one. For \"keep my mornings for focus\" or \"no more than four hours of meetings a day\"."
     }
   ],
   "requires": {
