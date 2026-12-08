@@ -248,7 +248,7 @@ export function MuiTextField(p: P) {
   }
   return (
     <>
-      <TextField ref={anchor} size="small" label={p.props.label as string} placeholder={p.props.placeholder as string} value={value ?? ''}
+      <TextField ref={anchor} size="small" fullWidth={!!p.props.fullWidth} label={p.props.label as string} placeholder={p.props.placeholder as string} value={value ?? ''}
         multiline={multiline} minRows={multiline ? ((p.props.rows as number) ?? 3) : undefined}
         helperText={p.props.helperText as string} error={!!p.props.error} disabled={!!p.props.disabled}
         onChange={(e) => {
@@ -680,7 +680,8 @@ export function MuiDialog(p: P) {
   return (
     <Dialog open={!!p.props.open} onClose={() => p.emit('close')} maxWidth={(p.props.maxWidth as 'sm') ?? 'sm'} fullWidth>
       {p.props.title !== undefined && <DialogTitle>{str(p.props.title)}</DialogTitle>}
-      <DialogContent>{p.children}</DialogContent>
+      {/* room above the first field's outlined label, which DialogContent's padding under a title clips */}
+      <DialogContent><Box sx={{ pt: 1 }}>{p.children}</Box></DialogContent>
       {actions.length > 0 && <DialogActions>{actions}</DialogActions>}
     </Dialog>
   )
