@@ -11,11 +11,12 @@ import { MuiVirtualGrid, MuiVirtualList } from './renderers/doc/Windowed.tsx'
 import { ChatSources } from './renderers/doc/ChatSources.tsx'
 import { ChatComposerView } from './renderers/doc/Composer.tsx'
 import { TimeStampView } from './renderers/doc/TimeStampView.tsx'
+import { FormFill } from './renderers/forms/FormFill.tsx'
 import { PeopleAwayView, PeopleCardView, PeopleNameView } from './renderers/doc/PeopleViews.tsx'
 
 // The renderers of the primitives, by the server's component ids
 // The content components (forge 07l)
-const contentRenderers = { 'mui.htmlView': HtmlView, 'mui.chipsInput': ChipsInput, 'mui.virtualList': MuiVirtualList, 'mui.virtualGrid': MuiVirtualGrid, 'chat.sources': ChatSources, 'chat.composer': ChatComposerView, 'time.stamp': TimeStampView, 'people.name': PeopleNameView, 'people.card': PeopleCardView, 'people.away': PeopleAwayView }
+const contentRenderers = { 'mui.htmlView': HtmlView, 'mui.chipsInput': ChipsInput, 'mui.virtualList': MuiVirtualList, 'mui.virtualGrid': MuiVirtualGrid, 'chat.sources': ChatSources, 'chat.composer': ChatComposerView, 'time.stamp': TimeStampView, 'people.name': PeopleNameView, 'people.card': PeopleCardView, 'people.away': PeopleAwayView, 'form.fill': FormFill }
 for (const [id, component] of Object.entries({ ...muiRenderers, ...starterRenderers, ...contentRenderers })) {
   extensions.contribute(renderers, { id, source: 'ui', component })
 }

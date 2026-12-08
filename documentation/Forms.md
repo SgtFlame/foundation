@@ -80,3 +80,17 @@ The Forms library app (forge iteration 45, `forge/documentation/plans/045-Forms.
   - `TestTurnstile`: the widget and CSP; a missing or bad token refused; good, or Cloudflare down, taken; `captcha: false`.
   - `TestBranding`: the header, the theme's properties and refused values, `img-src`, a dark accent, an SVG logo dropped.
   - `TestTwoProcesses`: two servers over one JetStream. One visitor is held to 3 a minute across both. 1 000 visitors spread over both within a minute are all taken, each page drawn by one server and sent to the other.
+
+## Built in forge 45c: the Form view
+
+- **`forms.fill`** (`forms.ContributeFill`, `Fill.go`) is the live query the in-app Form view draws from. It never fails: what keeps a form from being filled in is its view's `problem`, so one query serves both modes, and a prefab never gets a `ui.error` for it.
+  - With `form`: the published definition (`published`), read as the forms service (`features.ServicePrincipalFor(tenant, "forms")`), as `form.submit` reads it, so any signed-in member may fill in an internal form with no grant on the forms app's records. A guest is refused an internal form, as at submit. With `draft`, the form's current fields, for its editors' preview (needs `record.read` on `formsForm`).
+  - Hidden fields and page breaks are left out. Each field carries its `editor`, the records field its input is drawn as: its kind's type, merged with the target field's relation, scale, currency, options, items and sub-fields (the form's own options win).
+  - With `entity` and no form: a new record of that type (`record.create`, checked with `authz`), titled `New <name>`. Its fillable fields are those not hidden, computed, `rank`, `principal` or `connection`, or the ones `fields` names, in that order (unknown names and repeats dropped).
+  - It runs again when the form or its fields change (`data.RerunKeys` on `formsForm`, plus `formsField` with `draft`).
+- **`form.fill`** (category Forms) is the primitive that draws the view: props `view`, `values` (answers to start from), `page`, `submitLabel`, `problems` (field id → message, or the refused command's problems), `error`, `done`, `hideTitle`, `disabled`; events `submit {answers}` and `again`. Its renderer is `frontend/common/src/ui/renderers/forms/FormFill.tsx`, over `FieldInput`. Its logic is `src/forms/fill.ts` (`shown`, `steps`, `missing`, `initial`, `problemsOf`, `stepOf`), tested by `fill.test.ts`. A condition reads only the answers kept above it, as `forms.Prepare` does, and only shown answers are sent.
+  - Steps: a form with pages walks them with Back and Next, checking each step's required fields. Send checks all of them and opens the step of the first one missing. A refusal opens the step of the first field it names.
+  - Done shows the form's confirmation message and *Fill in again*.
+  - File fields are disabled inside the app: `form.submit` takes files only through the form's public upload (`checkFiles`), so they are filled in on the public page.
+- Forge's starter prefab *Form view* (`formView`) wraps it with the query and the handler graphs that send `form.submit` or `record.create`.
+- **Tests**: `go test ./features/forms -run TestFill` (published, member, guest, draft with an enum's options, unpublished, entity mode with a relation, named fields, unknown type, nothing chosen); `yarn test` in `frontend/common` (`fill.test.ts`).

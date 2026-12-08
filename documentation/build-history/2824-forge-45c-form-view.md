@@ -1,0 +1,3 @@
+## Forge 45c: the Form view
+
+Built 2026-12-08 ([Forms.md](Forms.md) › *Built in forge 45c*). The `forms.fill` live query gives a published form (any signed-in member, read as the forms service), its draft (for editors), or a new record of an entity type as one view with each field's records editor. It never fails; a `problem` says why a form cannot be filled in. The `form.fill` primitive draws it with steps, conditions and required checks (`src/forms/fill.ts`), and emits `submit {answers}`. Forge's *Form view* prefab sends `form.submit` or `record.create`. Later parts: a page that hosts a form uses the prefab; file fields stay on the public page.
