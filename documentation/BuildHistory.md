@@ -1506,3 +1506,6 @@ Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62h-1c*): the 🖋�
 
 ## Forge 66a-1: the clients library app
 Built 2026-12-08 (`documentation/Clients.md` › *Built in forge 66a-1*): the `clients` app with `cwClient` (its id the company's) and `cwRetainer`, the roles *Client manager* and *Client contributor*, `client.propose`/`client.make`, the `onDealWon` trigger on the `client-work` pipeline, and the `list`, `describe`, `makeSpace` and `pipeline` tools. Later parts: the Clients app's pages (66a-2), approvals (66b) and review links (66c) hang on the client; a retainer's progress is read from `gtmContentItem`, not projected.
+
+## Forge 66b-1: the approvals library app
+Built 2026-12-08 (`documentation/Approvals.md` › *Built in forge 66b-1*): the `approvals` app with `apprRequest` and `apprDecision`, the roles *Approvals member* and *Approvals manager*, `request.ask`/`request.decide` (`version_changed`), the `onDecision` fold, the stale rechecks on `gtmContentItem`, `gtmSocialPost` and `docsPage` edits, and the `ask`, `gate`, `status` and `waiting` tools. Later parts: Forge's cards and lists (66b-2), a publish waiting on the gate (62h-2), and client contacts as approvers through review links (66c).
