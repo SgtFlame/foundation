@@ -1,0 +1,63 @@
+{
+  "id": "gtmSegment",
+  "name": "Segment",
+  "owner": "app:gtm",
+  "description": "A group of buyers a plan targets (forge 62a), with its ideal customer profile as a CRM saved view over companies or contacts.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The segment's name, such as Small accounting firms",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "longText",
+      "description": "Who they are",
+      "searchable": true
+    },
+    {
+      "id": "icp",
+      "name": "Ideal customer profile",
+      "type": "relation",
+      "description": "The CRM saved view whose companies or contacts match the segment; gtm.segmentCount counts them",
+      "relation": {
+        "entity": "crmSavedView"
+      }
+    },
+    {
+      "id": "pains",
+      "name": "Pains",
+      "type": "markdown",
+      "description": "The problems they have that the business solves"
+    },
+    {
+      "id": "triggers",
+      "name": "Triggers",
+      "type": "markdown",
+      "description": "The events that make them look for a solution now"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    }
+  ]
+}

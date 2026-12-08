@@ -1,0 +1,134 @@
+{
+  "id": "gtm",
+  "name": "Go to market",
+  "icon": "flag",
+  "description": "The go-to-market library app (forge 62a): plans with their segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions, with the Marketer and GTM viewer roles and the tools chat and agents use. Forge's Go to market app requires it for its pages; later go-to-market parts hang their work on its campaigns.",
+  "entities": [
+    "gtmPlan",
+    "gtmSegment",
+    "gtmPersona",
+    "gtmOffer",
+    "gtmChannel",
+    "gtmCompetitor",
+    "gtmGoal",
+    "gtmBudgetLine",
+    "gtmCampaign",
+    "gtmDecision"
+  ],
+  "commands": [
+    {
+      "type": "plan.draft",
+      "graph": "cmd-gtm-plan-draft",
+      "action": "entity:gtmPlan.create",
+      "title": "Draft a plan",
+      "description": "Makes a draft plan at the target id with its segments, personas, offers, channels, competitors, goals and decisions in one commit: args {name, period?, summary?, segments?, personas?, offers?, channels?, competitors?, goals?, decisions?}; Marketers only"
+    },
+    {
+      "type": "plan.adopt",
+      "graph": "cmd-gtm-plan-adopt",
+      "action": "entity:gtmPlan.update",
+      "title": "Keep a draft plan",
+      "description": "Makes the target draft plan active"
+    },
+    {
+      "type": "plan.discard",
+      "graph": "cmd-gtm-plan-discard",
+      "action": "entity:gtmPlan.delete",
+      "title": "Discard a draft plan",
+      "description": "Deletes the target draft plan and every record of it in one commit"
+    }
+  ],
+  "roles": [
+    {
+      "id": "marketer",
+      "title": "Marketer",
+      "installer": true,
+      "description": "Plans go to market: changes every plan, segment, persona, offer, channel, competitor, goal, budget line, campaign and decision",
+      "actions": [
+        "entity:gtmPlan.*",
+        "entity:gtmSegment.*",
+        "entity:gtmPersona.*",
+        "entity:gtmOffer.*",
+        "entity:gtmChannel.*",
+        "entity:gtmCompetitor.*",
+        "entity:gtmGoal.*",
+        "entity:gtmBudgetLine.*",
+        "entity:gtmCampaign.*",
+        "entity:gtmDecision.*"
+      ]
+    },
+    {
+      "id": "viewer",
+      "title": "GTM viewer",
+      "description": "Reads the go-to-market plans and campaigns, and changes none of them",
+      "actions": [
+        "entity:gtmPlan.read",
+        "entity:gtmSegment.read",
+        "entity:gtmPersona.read",
+        "entity:gtmOffer.read",
+        "entity:gtmChannel.read",
+        "entity:gtmCompetitor.read",
+        "entity:gtmGoal.read",
+        "entity:gtmBudgetLine.read",
+        "entity:gtmCampaign.read",
+        "entity:gtmDecision.read"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "describePlan",
+      "graph": "fn-gtm-describePlan",
+      "title": "Describe a plan",
+      "effect": "read",
+      "description": "A go-to-market plan with its segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions; the newest active plan when none is named"
+    },
+    {
+      "name": "findCampaign",
+      "graph": "fn-gtm-findCampaign",
+      "title": "Find a campaign",
+      "effect": "read",
+      "description": "Finds campaigns by UTM code (exact) or name (a part of it), each with its channel and goal"
+    },
+    {
+      "name": "segmentCount",
+      "graph": "fn-gtm-segmentCount",
+      "title": "Count a segment",
+      "effect": "read",
+      "description": "Counts the companies or contacts in a segment's ideal customer profile, as the caller may read them"
+    },
+    {
+      "name": "metrics",
+      "graph": "fn-gtm-metrics",
+      "title": "Goal progress",
+      "effect": "read",
+      "description": "Each goal of a plan with its current value as the caller may read it, its target and the progress toward it"
+    },
+    {
+      "name": "draftPlan",
+      "graph": "fn-gtm-draftPlan",
+      "title": "Draft a plan",
+      "effect": "write",
+      "description": "Proposes a whole plan as one draft (segments, personas, offers, channels, competitors, goals, decisions) in one commit; the owner keeps it or discards it whole"
+    },
+    {
+      "name": "discardDraft",
+      "graph": "fn-gtm-discardDraft",
+      "title": "Discard a draft plan",
+      "effect": "write",
+      "description": "Removes a draft plan and every record of it in one commit"
+    }
+  ],
+  "requires": {
+    "primitives": [
+      "mui",
+      "record"
+    ],
+    "apps": [
+      "crm"
+    ],
+    "optionalApps": [
+      "tasks"
+    ]
+  }
+}

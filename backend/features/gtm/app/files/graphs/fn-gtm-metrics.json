@@ -1,0 +1,341 @@
+{
+  "id": "fn-gtm-metrics",
+  "name": "Goal progress",
+  "description": "Each goal of a plan with its current value, counted or summed over the records it names as the caller may read them (so each person sees the progress they may read; a goal over records they may not read says so), its target and the progress toward it.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "variables": [
+    {
+      "id": "results",
+      "name": "Results",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "plan",
+            "type": "string",
+            "description": "The plan's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {plan: plan}, sort: [{field: \"name\"}], limit: 50}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "goals",
+      "type": "records.query",
+      "title": "The plan's goals",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmGoal"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "[]",
+        "type": "json"
+      }
+    },
+    {
+      "id": "init",
+      "type": "data.setVariable",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Measure each goal",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "{entity: (item.entity ?? \"\") == \"\" ? \"none\" : item.entity, where: item.where ?? {}, filter: item.filter, limit: 5000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "rows",
+      "type": "records.query",
+      "title": "The records it measures",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "sofar",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "add",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "let rs = records ?? [];\nlet f = item.field ?? \"\";\nlet value = item.measure == \"sum\" ? sum(map(rs, float(string(#[f] ?? \"0\") == \"\" ? \"0\" : string(#[f] ?? \"0\")))) : len(rs);\nlet target = item.target ?? 0;\nconcat(results ?? [], [{goal: item._id, name: item.name, period: item.period, measure: item.measure ?? \"count\", entity: item.entity,\n  readable: readable, value: readable ? value : nil, target: target,\n  progress: readable \u0026\u0026 target \u003e 0 ? round(value * 100.0 / target) : nil,\n  note: (item.entity ?? \"\") == \"\" ? \"the goal names no entity type\" : !readable ? \"you may not read \" + item.entity : len(rs) \u003e= 5000 ? \"counted the first 5000\" : \"\"}])",
+        "type": "json"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "final",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "goals",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "gq",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "gq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goals",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "init",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "init",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "init",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "goals",
+        "pin": "records"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "add",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "add",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "readable"
+      },
+      "to": {
+        "node": "add",
+        "pin": "readable"
+      }
+    },
+    {
+      "from": {
+        "node": "sofar",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "results"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "final",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "goals"
+      }
+    }
+  ]
+}

@@ -1,0 +1,375 @@
+{
+  "id": "fn-gtm-draftPlan",
+  "name": "Draft a plan",
+  "description": "Proposes a whole go-to-market plan as one draft, as the caller: the plan with its segments, personas, offers, channels, competitors, goals and decisions in one commit (gtm.plan.draft). The owner reviews it and keeps it, or removes it whole with discardDraft. Gives the plan's id.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "name",
+            "type": "string",
+            "description": "The plan's name"
+          },
+          {
+            "id": "period",
+            "type": "string",
+            "optional": true,
+            "description": "The time it covers, such as 2027 H1"
+          },
+          {
+            "id": "summary",
+            "type": "string",
+            "optional": true,
+            "description": "What the business sells, to whom and why they buy"
+          },
+          {
+            "id": "segments",
+            "type": "json",
+            "optional": true,
+            "description": "Buyer groups the plan targets, [{name, description, pains, triggers}]"
+          },
+          {
+            "id": "personas",
+            "type": "json",
+            "optional": true,
+            "description": "Buyer roles, [{name, segment (a segment's name), role, goals, objections}]"
+          },
+          {
+            "id": "offers",
+            "type": "json",
+            "optional": true,
+            "description": "What it sells, [{name, price (a decimal such as 49.00), value}]"
+          },
+          {
+            "id": "channels",
+            "type": "json",
+            "optional": true,
+            "description": "How it reaches buyers, [{name, kind, notes}]; kind is outbound, email, social, search, paid, events, partners or community"
+          },
+          {
+            "id": "competitors",
+            "type": "json",
+            "optional": true,
+            "description": "Other products its buyers might choose, [{name, website, strengths, weaknesses}]"
+          },
+          {
+            "id": "goals",
+            "type": "json",
+            "optional": true,
+            "description": "Measurable targets, [{name, target, period, measure (count or sum), entity, where, filter, field}]"
+          },
+          {
+            "id": "decisions",
+            "type": "json",
+            "optional": true,
+            "description": "Questions the interview settled, [{question, choice}]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "planId",
+      "type": "data.expression",
+      "title": "The new plan's id, read once",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(fresh)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "{name: name, period: period, summary: summary, segments: segments ?? [], personas: personas ?? [], offers: offers ?? [], channels: channels ?? [], competitors: competitors ?? [], goals: goals ?? [], decisions: decisions ?? []}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.plan.draft"
+      }
+    },
+    {
+      "id": "produced",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "{entity: \"gtmPlan\", id: id}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "type": "string"
+          },
+          {
+            "id": "produced",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "planId",
+        "pin": "fresh"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "args",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "period"
+      },
+      "to": {
+        "node": "args",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "summary"
+      },
+      "to": {
+        "node": "args",
+        "pin": "summary"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "segments"
+      },
+      "to": {
+        "node": "args",
+        "pin": "segments"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "personas"
+      },
+      "to": {
+        "node": "args",
+        "pin": "personas"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "offers"
+      },
+      "to": {
+        "node": "args",
+        "pin": "offers"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channels"
+      },
+      "to": {
+        "node": "args",
+        "pin": "channels"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "competitors"
+      },
+      "to": {
+        "node": "args",
+        "pin": "competitors"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "goals"
+      },
+      "to": {
+        "node": "args",
+        "pin": "goals"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "decisions"
+      },
+      "to": {
+        "node": "args",
+        "pin": "decisions"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "planId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "planId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "planId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "produced",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "produced",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "produced"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

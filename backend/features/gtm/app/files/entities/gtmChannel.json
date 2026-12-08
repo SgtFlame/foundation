@@ -1,0 +1,88 @@
+{
+  "id": "gtmChannel",
+  "name": "Channel",
+  "owner": "app:gtm",
+  "description": "A way the plan reaches buyers (forge 62a), such as outbound email or social.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The channel's name, such as LinkedIn posts",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What sort of channel it is",
+      "options": [
+        {
+          "id": "outbound",
+          "name": "Outbound"
+        },
+        {
+          "id": "email",
+          "name": "Email"
+        },
+        {
+          "id": "social",
+          "name": "Social"
+        },
+        {
+          "id": "search",
+          "name": "Search"
+        },
+        {
+          "id": "paid",
+          "name": "Paid"
+        },
+        {
+          "id": "events",
+          "name": "Events"
+        },
+        {
+          "id": "partners",
+          "name": "Partners"
+        },
+        {
+          "id": "community",
+          "name": "Community"
+        }
+      ],
+      "required": true
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "user",
+      "description": "The person who runs it"
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "type": "longText",
+      "description": "How the plan uses it"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    }
+  ]
+}

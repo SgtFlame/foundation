@@ -1,0 +1,1 @@
+| [GTM.md](GTM.md) › *Built in forge 62a-1* | The `gtm` library app (forge 62a-1): plans with segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions; Marketer and GTM viewer; `plan.draft`, `plan.adopt`, `plan.discard`; the `gtm.*` tools |

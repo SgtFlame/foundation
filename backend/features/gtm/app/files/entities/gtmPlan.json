@@ -1,0 +1,77 @@
+{
+  "id": "gtmPlan",
+  "name": "Plan",
+  "owner": "app:gtm",
+  "description": "A go-to-market plan (forge 62a): who the business sells to and how, over a period. Its segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions name it. The GTM strategist drafts one (status draft) with plan.draft; plan.adopt keeps it, plan.discard removes a draft whole.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The plan's name, such as 2027 launch",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "period",
+      "name": "Period",
+      "type": "text",
+      "description": "The time it covers, such as 2027 H1"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "draft while the strategist's proposal waits for review; active once kept; archived when done",
+      "options": [
+        {
+          "id": "draft",
+          "name": "Draft"
+        },
+        {
+          "id": "active",
+          "name": "Active"
+        },
+        {
+          "id": "archived",
+          "name": "Archived"
+        }
+      ],
+      "default": "draft"
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "user",
+      "description": "The person responsible for the plan"
+    },
+    {
+      "id": "summary",
+      "name": "Summary",
+      "type": "longText",
+      "description": "What the business sells, to whom and why they buy, in a few sentences",
+      "searchable": true
+    },
+    {
+      "id": "positioningPage",
+      "name": "Positioning page",
+      "type": "text",
+      "description": "A workbench link to the plan's Positioning Docs page"
+    },
+    {
+      "id": "messagingPage",
+      "name": "Messaging page",
+      "type": "text",
+      "description": "A workbench link to the plan's Messaging Docs page"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_status",
+      "fields": [
+        "status"
+      ]
+    }
+  ]
+}

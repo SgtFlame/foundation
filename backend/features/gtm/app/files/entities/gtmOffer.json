@@ -1,0 +1,55 @@
+{
+  "id": "gtmOffer",
+  "name": "Offer",
+  "owner": "app:gtm",
+  "description": "Something the plan sells (forge 62a): its price and the value it promises.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The offer's name, such as Starter plan",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "price",
+      "name": "Price",
+      "type": "money",
+      "description": "Its price",
+      "currency": "USD"
+    },
+    {
+      "id": "stripePrice",
+      "name": "Stripe price",
+      "type": "text",
+      "description": "The Stripe price id it is sold under, until the billing part links it"
+    },
+    {
+      "id": "value",
+      "name": "Value promised",
+      "type": "longText",
+      "description": "What the buyer gets, in their words",
+      "searchable": true
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    }
+  ]
+}

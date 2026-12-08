@@ -1,0 +1,143 @@
+{
+  "id": "gtmCampaign",
+  "name": "Campaign",
+  "owner": "app:gtm",
+  "description": "A piece of go-to-market work with dates and a budget (forge 62a), on a channel toward a goal; later parts hang their work (sequences, posts, landing pages) on it.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The campaign's name, such as Spring launch",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "relation",
+      "description": "The channel it runs on",
+      "relation": {
+        "entity": "gtmChannel"
+      }
+    },
+    {
+      "id": "goal",
+      "name": "Goal",
+      "type": "relation",
+      "description": "The goal it works toward",
+      "relation": {
+        "entity": "gtmGoal"
+      }
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "Where it is",
+      "options": [
+        {
+          "id": "idea",
+          "name": "Idea"
+        },
+        {
+          "id": "planned",
+          "name": "Planned"
+        },
+        {
+          "id": "active",
+          "name": "Active"
+        },
+        {
+          "id": "done",
+          "name": "Done"
+        },
+        {
+          "id": "cancelled",
+          "name": "Cancelled"
+        }
+      ],
+      "default": "idea"
+    },
+    {
+      "id": "position",
+      "name": "Position",
+      "type": "rank",
+      "description": "Its place in its status's column",
+      "scope": "status"
+    },
+    {
+      "id": "start",
+      "name": "Start",
+      "type": "date",
+      "description": "When it starts"
+    },
+    {
+      "id": "end",
+      "name": "End",
+      "type": "date",
+      "description": "When it ends"
+    },
+    {
+      "id": "budget",
+      "name": "Budget",
+      "type": "money",
+      "description": "What it may spend",
+      "currency": "USD"
+    },
+    {
+      "id": "utm",
+      "name": "UTM campaign",
+      "type": "text",
+      "description": "The utm_campaign code its links carry"
+    },
+    {
+      "id": "segments",
+      "name": "Segments",
+      "type": "relation",
+      "description": "The segments it targets",
+      "relation": {
+        "entity": "gtmSegment",
+        "many": true
+      }
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "user",
+      "description": "The person who runs it"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    },
+    {
+      "id": "by_status",
+      "fields": [
+        "status",
+        "position"
+      ]
+    },
+    {
+      "id": "by_utm",
+      "fields": [
+        "utm"
+      ]
+    }
+  ]
+}

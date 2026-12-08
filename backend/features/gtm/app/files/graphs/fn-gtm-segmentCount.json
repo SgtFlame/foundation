@@ -1,0 +1,411 @@
+{
+  "id": "fn-gtm-segmentCount",
+  "name": "Count a segment",
+  "description": "Counts the companies or contacts in a segment's ideal customer profile (its CRM saved view), as the caller may read them, so a person sees only the records they may read.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "segment",
+            "type": "string",
+            "description": "The segment's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "seg",
+      "type": "records.get",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSegment"
+      }
+    },
+    {
+      "id": "viewId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(segment?.icp ?? \"\") == \"\" ? \"none\" : string(segment.icp)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "view",
+      "type": "records.query",
+      "title": "Its saved view",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmSavedView",
+        "quiet": true
+      }
+    },
+    {
+      "id": "vq",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {_id: viewId}, limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "let v = first(views ?? []);\n{problem: segment == nil ? \"there is no segment \" + id\n  : string(segment.icp ?? \"\") == \"\" ? \"the segment \" + segment.name + \" has no ideal customer profile (a CRM saved view) yet\"\n  : !readable ? \"you may not read the CRM's saved views\"\n  : v == nil ? \"the segment's saved view is gone\" : \"\",\n request: {entity: v?.entity ?? \"crmCompany\", where: v?.where ?? {}, filter: v?.filter, aggregates: [{op: \"count\"}]},\n entity: v?.entity ?? \"\"}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refusedP",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "early",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "req",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.request",
+        "type": "json"
+      }
+    },
+    {
+      "id": "count",
+      "type": "records.aggregate",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "n",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "expr": "int(totals?.count ?? 0)",
+        "type": "number"
+      }
+    },
+    {
+      "id": "ent",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.entity",
+        "type": "string"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "count",
+            "type": "number"
+          },
+          {
+            "id": "entity",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "segment"
+      },
+      "to": {
+        "node": "seg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "seg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "viewId",
+        "pin": "segment"
+      }
+    },
+    {
+      "from": {
+        "node": "viewId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "vq",
+        "pin": "viewId"
+      }
+    },
+    {
+      "from": {
+        "node": "vq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "view",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "seg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "segment"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "segment"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "view",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "views"
+      }
+    },
+    {
+      "from": {
+        "node": "view",
+        "pin": "readable"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "readable"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedP",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedP",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "early",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "early",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "req",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "req",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "values"
+      },
+      "to": {
+        "node": "n",
+        "pin": "totals"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ent",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "n",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "count"
+      }
+    },
+    {
+      "from": {
+        "node": "ent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "entity"
+      }
+    }
+  ]
+}
