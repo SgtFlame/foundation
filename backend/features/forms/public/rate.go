@@ -72,3 +72,22 @@ func isWrongLast(err error) bool {
 	var apiErr *jetstream.APIError
 	return errors.As(err, &apiErr) && apiErr.ErrorCode == jetstream.JSErrCodeStreamWrongLastSequence
 }
+
+// peek is how many tokens a bucket holds now, without taking one.
+func peek(ctx context.Context, kv jetstream.KeyValue, id string, rate, burst float64, now time.Time) (float64, error) {
+	e, err := kv.Get(ctx, id)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return burst, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	var b bucket
+	if json.Unmarshal(e.Value(), &b) != nil {
+		return burst, nil
+	}
+	if dt := now.Sub(b.At).Seconds(); dt > 0 {
+		b.Tokens = math.Min(burst, b.Tokens+dt*rate)
+	}
+	return b.Tokens, nil
+}

@@ -6,10 +6,10 @@
 <meta name="robots" content="noindex">
 <title>{{.Title}}</title>
 <style>
-:root { color-scheme: light dark; --fg: #1b1b1f; --muted: #5d5d66; --bg: #fff; --line: #c7c7d0; --accent: #3b5bdb; --err: #b3261e; }
-@media (prefers-color-scheme: dark) { :root { --fg: #e6e6ea; --muted: #a8a8b3; --bg: #16161a; --line: #45454f; --accent: #8ea2ff; --err: #ffb4ab; } }
+:root { color-scheme: light dark; --fg: #1b1b1f; --muted: #5d5d66; --bg: #fff; --line: #c7c7d0; --accent: #3b5bdb; --on-accent: #fff; --err: #b3261e; --font: system-ui, -apple-system, "Segoe UI", sans-serif; --radius: 6px; }
+@media (prefers-color-scheme: dark) { :root { --fg: #e6e6ea; --muted: #a8a8b3; --bg: #16161a; --line: #45454f; --accent: #8ea2ff; --on-accent: #0b0b2a; --err: #ffb4ab; } }
 * { box-sizing: border-box; }
-body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+body { margin: 0; font: 16px/1.5 var(--font); color: var(--fg); background: var(--bg); }
 main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
 h1 { font-size: 1.75rem; margin: 0 0 .5rem; }
 h2 { font-size: 1.25rem; margin: 2rem 0 .5rem; }
@@ -21,17 +21,16 @@ label, legend { display: block; font-weight: 600; }
 fieldset { border: 0; padding: 0; margin: 0; }
 input[type=text], input[type=email], input[type=number], input[type=date], input[type=datetime-local], select, textarea {
   display: block; width: 100%; margin-top: .35rem; padding: .6rem .7rem; font: inherit; color: inherit; background: transparent;
-  border: 1px solid var(--line); border-radius: 6px; }
+  border: 1px solid var(--line); border-radius: var(--radius); }
 textarea { min-height: 7rem; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .choice { display: flex; gap: .5rem; align-items: center; font-weight: 400; margin-top: .35rem; }
 .req { color: var(--err); }
 .error { color: var(--err); font-weight: 600; margin: .35rem 0 0; }
 [aria-invalid=true] { border-color: var(--err); }
-.summary { border: 2px solid var(--err); border-radius: 6px; padding: 1rem; margin: 1rem 0; }
+.summary { border: 2px solid var(--err); border-radius: var(--radius); padding: 1rem; margin: 1rem 0; }
 .summary a { color: var(--err); }
-button { margin-top: 1.5rem; padding: .7rem 1.4rem; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
-@media (prefers-color-scheme: dark) { button { color: #0b0b2a; } }
+button { margin-top: 1.5rem; padding: .7rem 1.4rem; font: inherit; font-weight: 600; color: var(--on-accent); background: var(--accent); border: 0; border-radius: var(--radius); cursor: pointer; }
 input[type=file] { display: block; margin-top: .35rem; font: inherit; }
 .attached { margin: .35rem 0 0; }
 .step { border-top: 1px solid var(--line); margin-top: 1.5rem; }
@@ -40,11 +39,17 @@ input[type=file] { display: block; margin-top: .35rem; font: inherit; }
 .nav { display: flex; gap: .75rem; flex-wrap: wrap; }
 button.back { color: var(--fg); background: transparent; border: 1px solid var(--line); }
 .js-steps .step { border-top: 0; margin-top: 0; }
+.brand { display: flex; gap: .75rem; align-items: center; margin: 0 0 1.5rem; font-weight: 600; color: var(--muted); }
+.brand img { max-height: 2.5rem; max-width: 10rem; }
+.cf-turnstile { margin-top: 1.5rem; }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 </style>
+{{with .Theme}}<style>:root:root { {{.}} }</style>{{end}}
+{{if .TurnstileKey}}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{{end}}
 </head>
 <body>
 <main>
+{{if or .Brand .Logo}}<header class="brand">{{with .Logo}}<img src="{{.}}" alt="{{if $.Brand}}{{$.Brand}} logo{{else}}Logo{{end}}">{{end}}{{with .Brand}}<span>{{.}}</span>{{end}}</header>{{end}}
 <h1>{{.Title}}</h1>
 {{if .Done}}
 <p role="status">{{.Message}}</p>
@@ -59,7 +64,8 @@ button.back { color: var(--fg); background: transparent; border: 1px solid var(-
 {{end}}
 <p class="help">Fields marked <span class="req" aria-hidden="true">*</span><span class="hp">with an asterisk</span> are required.</p>
 <form id="form" method="post" action="{{.Action}}"{{if .Multipart}} enctype="multipart/form-data" data-upload="{{.Upload}}"{{end}} novalidate>
-<input type="hidden" name="_stamp" value="{{.Stamp}}">
+<input type="hidden" name="_stamp" value="{{.Stamp}}">{{if .Pow}}
+<input type="hidden" name="_pow" value="" data-pow="{{.Pow}}">{{end}}
 <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
 {{$steps := gt (len .Pages) 1}}{{$count := len .Pages}}
 {{range .Pages}}
@@ -88,16 +94,16 @@ button.back { color: var(--fg); background: transparent; border: 1px solid var(-
   <div class="field" data-field="{{.ID}}" data-input="file" data-kind="{{.Kind}}"{{with .Condition}} data-condition="{{.}}"{{end}}>
   <label for="f-{{.ID}}">{{.Label}}{{if .Required}} <span class="req" aria-hidden="true">*</span>{{end}}</label>
   {{if .FileName}}<input type="hidden" name="{{.ID}}" value="{{.Value}}"><p class="attached" id="a-{{.ID}}">Attached: {{.FileName}} ({{.FileSize}}). Choose another file to replace it.</p>{{else}}<p class="attached" id="a-{{.ID}}" hidden></p>{{end}}
-  <input type="file" id="f-{{.ID}}" name="{{.ID}}" accept="{{.Accept}}"{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}} aria-describedby="a-{{.ID}}{{if .Help}} h-{{.ID}}{{end}}">
+  <input type="file" id="f-{{.ID}}" name="{{.ID}}" accept="{{.Accept}}"{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}} aria-describedby="a-{{.ID}}{{if .Help}} h-{{.ID}}{{end}}{{if .Error}} e-{{.ID}}{{end}}">
   {{if .Help}}<p class="help" id="h-{{.ID}}">{{.Help}}</p>{{end}}
   {{if .Error}}<p class="error" id="e-{{.ID}}">{{.Error}}</p>{{end}}
   </div>
 {{else}}
   <div class="field" data-field="{{.ID}}" data-input="{{.Input}}" data-kind="{{.Kind}}"{{with .Condition}} data-condition="{{.}}"{{end}}>
   <label for="f-{{.ID}}">{{.Label}}{{if .Required}} <span class="req" aria-hidden="true">*</span>{{end}}</label>
-  {{if eq .Input "textarea"}}<textarea id="f-{{.ID}}" name="{{.ID}}"{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}}{{if .Help}} aria-describedby="h-{{.ID}}"{{end}}>{{.Value}}</textarea>
-  {{else if eq .Input "select"}}<select id="f-{{.ID}}" name="{{.ID}}"{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}}{{if .Help}} aria-describedby="h-{{.ID}}"{{end}}><option value="">Choose…</option>{{range .Options}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select>
-  {{else}}<input type="{{.Input}}" id="f-{{.ID}}" name="{{.ID}}" value="{{.Value}}"{{if eq .Input "email"}} autocomplete="email"{{end}}{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}}{{if .Help}} aria-describedby="h-{{.ID}}"{{end}}>{{end}}
+  {{if eq .Input "textarea"}}<textarea id="f-{{.ID}}" name="{{.ID}}"{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}}{{if or .Help .Error}} aria-describedby="{{if .Help}}h-{{.ID}}{{end}}{{if and .Help .Error}} {{end}}{{if .Error}}e-{{.ID}}{{end}}"{{end}}>{{.Value}}</textarea>
+  {{else if eq .Input "select"}}<select id="f-{{.ID}}" name="{{.ID}}"{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}}{{if or .Help .Error}} aria-describedby="{{if .Help}}h-{{.ID}}{{end}}{{if and .Help .Error}} {{end}}{{if .Error}}e-{{.ID}}{{end}}"{{end}}><option value="">Choose…</option>{{range .Options}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+  {{else}}<input type="{{.Input}}" id="f-{{.ID}}" name="{{.ID}}" value="{{.Value}}"{{if eq .Input "email"}} autocomplete="email"{{end}}{{if .Required}} aria-required="true"{{end}}{{if .Error}} aria-invalid="true" aria-errormessage="e-{{.ID}}"{{end}}{{if or .Help .Error}} aria-describedby="{{if .Help}}h-{{.ID}}{{end}}{{if and .Help .Error}} {{end}}{{if .Error}}e-{{.ID}}{{end}}"{{end}}>{{end}}
   {{if .Help}}<p class="help" id="h-{{.ID}}">{{.Help}}</p>{{end}}
   {{if .Error}}<p class="error" id="e-{{.ID}}">{{.Error}}</p>{{end}}
   </div>
@@ -105,6 +111,7 @@ button.back { color: var(--fg); background: transparent; border: 1px solid var(-
 {{end}}
 {{if $steps}}</section>{{end}}
 {{end}}
+{{if .TurnstileKey}}<div class="cf-turnstile" data-sitekey="{{.TurnstileKey}}"></div>{{end}}
 <div class="nav"><button type="submit">Send</button></div>
 </form>
 {{if or .Errors .Error}}<script>document.getElementById('summary').focus()</script>{{end}}

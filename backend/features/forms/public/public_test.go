@@ -40,6 +40,9 @@ type fixture struct {
 	n    atomic.Int64
 	mu   sync.Mutex
 	now  time.Time
+	js   jetstream.JetStream
+	// extra changes the deps every server of the fixture uses
+	extra func(*public.Deps)
 }
 
 func args() features.ServiceArgs {
@@ -78,14 +81,26 @@ func setup(t *testing.T) *fixture {
 		map[string]any{"name": "cv", "type": "file"},
 	}})
 	f.publish("contact")
+	f.js = ns.JS()
+	f.srv = f.serve()
+	return f
+}
+
+// serve starts a server of the public pages over the fixture's JetStream:
+// a second call is a second process.
+func (f *fixture) serve() *httptest.Server {
 	router := gin.New()
 	public.Register(router, func() public.Deps {
-		return public.Deps{Records: deps, JetStream: func(context.Context, uint64) (jetstream.JetStream, error) { return ns.JS(), nil },
+		d := public.Deps{Records: *f.deps, JetStream: func(context.Context, uint64) (jetstream.JetStream, error) { return f.js, nil },
 			Now: func() time.Time { f.mu.Lock(); defer f.mu.Unlock(); return f.now }}
+		if f.extra != nil {
+			f.extra(&d)
+		}
+		return d
 	})
-	f.srv = httptest.NewServer(router)
-	t.Cleanup(f.srv.Close)
-	return f
+	srv := httptest.NewServer(router)
+	f.t.Cleanup(srv.Close)
+	return srv
 }
 
 func (f *fixture) wait(d time.Duration) { f.mu.Lock(); f.now = f.now.Add(d); f.mu.Unlock() }

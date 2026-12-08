@@ -60,3 +60,23 @@ The Forms library app (forge iteration 45, `forge/documentation/plans/045-Forms.
   - `TestUploads`: steps and the file input drawn; HTML posing as a PDF and an oversized file refused at their field; a file kept across a refused page by its reference; a forged reference ignored; the contact gets the file; and another form's submission refused that file.
   - `TestUploadEndpoint`: the reference, a missing stamp and a field without files.
   - `TestEmbed`.
+
+## Built in forge 45b-2b: the challenge, Turnstile and branding
+
+- **The challenge (proof-of-work)**: the render stamp is now `<ms>.<nonce>.<difficulty>.<mac>`. While a form's bucket for everyone is above half its burst, pages carry no challenge and the form works without JavaScript. Below it (an attack) each page carries a difficulty, from `public.PowBase` (12 bits) rising to `PowMax` (18) as the bucket empties (`difficultyFor`, read by peeking the bucket without taking a token).
+  - The page's script finds `n` with `sha256(<stamp> ":" n)` starting with that many zero bits (`crypto.subtle`, in batches from page load) and sends it as `_pow`. Sending waits until it is solved: 18 bits take about 2.5 s in headless Chromium.
+  - The server checks it with `public.Solves`. A page whose stamp has a difficulty and no solution is refused with 422 and drawn again (with a new stamp). With the form's bucket dry, a solved page still gets in, so people keep getting through while bots pay for every page. The per-visitor limit always holds.
+  - The stamp is used once, so a solution is too.
+- **Turnstile**: the tenant's own Cloudflare Turnstile key, in the new `forms` settings section (`public.Settings`, tenant scope, Settings › Applications › Forms; the secret key a `secret` field). With both keys set, every public form of the tenant asks Turnstile beside the built-in checks, unless the form's `spam.captcha` is `false`.
+  - The page adds the widget and its script, and the CSP lets `challenges.cloudflare.com` into `script-src`, `connect-src` and `frame-src`.
+  - A submission without a good token is asked again (422). The token is checked against siteverify (`public.TurnstileVerify`, `Deps.TurnstileURL` in tests). When Cloudflare cannot be asked (an error, a 5xx, or the tenant's secret being invalid), the built-in checks decide.
+- **Branding**: the `forms` section's `name` and `logo` head every public page. A logo is an https address (its host let into `img-src`) or a `data:image/…` URL of at most 64 KB, never SVG.
+  - The form's `theme` sets custom properties on the page: `accent` (with black or white text on it, whichever contrasts more), `background` and `text` (only together), `font` (`system`, `serif`, `rounded`, `mono`) and `radius` (0 to 24 px). Anything else is ignored, so a theme never reaches the page as CSS of its own.
+  - `spam.ratePerMinute` replaces the per-visitor limit for one form.
+- **Settings for features**: `wiring.Env.Config` is the `config.Reader`. Forms reads the section as the tenant's service principal.
+- **Accessibility**: a field's error is named in its `aria-describedby` as well as `aria-errormessage`. axe-core (WCAG 2.1 AA and best practice) finds no violations on the plain page, the error summary, a branded page under a challenge, or a page with steps, in light and dark. `FORMS_PAGES_DIR=<dir> go test -run TestWritePages ./features/forms/public` writes those pages for a check like this.
+- **Tests**: `go test ./features/forms/public` adds:
+  - `TestChallenge`: no challenge until the bucket runs low, then the hardest; unsolved is refused and a borrowed solution fails, while a solved page gets in; a challenged page sent after the refill is asked again.
+  - `TestTurnstile`: the widget and CSP; a missing or bad token refused; good, or Cloudflare down, taken; `captcha: false`.
+  - `TestBranding`: the header, the theme's properties and refused values, `img-src`, a dark accent, an SVG logo dropped.
+  - `TestTwoProcesses`: two servers over one JetStream. One visitor is held to 3 a minute across both. 1 000 visitors spread over both within a minute are all taken, each page drawn by one server and sent to the other.

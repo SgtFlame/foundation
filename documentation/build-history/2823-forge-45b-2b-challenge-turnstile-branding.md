@@ -1,0 +1,2 @@
+## Forge 45b-2b: the challenge, Turnstile and branding
+Built 2026-12-08 ([Forms.md](Forms.md) › *Built in forge 45b-2b*). Public form pages under attack carry a proof-of-work challenge that the page's script solves (the stamp now names its difficulty), and a solved page gets past a dry form bucket. A tenant's own Turnstile key, in the new `forms` settings section with the tenant's name and logo, adds Cloudflare's check. The form's `theme` tokens style the page. `wiring.Env.Config` gives features a `config.Reader`. Public submission (45b) is fully built.

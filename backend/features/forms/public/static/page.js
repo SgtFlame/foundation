@@ -6,7 +6,10 @@
 //   - a form with steps shows one step at a time, with Back and Next;
 //   - a file is uploaded as soon as it is chosen, and the submission
 //     carries the signed reference the server gives back;
-//   - in an iframe (embed.js) the page posts its height to its parent.
+//   - in an iframe (embed.js) the page posts its height to its parent;
+//   - while the form is under attack the page solves its challenge
+//     (sha256(stamp ":" n) starting with data-pow zero bits) as soon as it
+//     loads, and sending waits until it is solved.
 (function () {
   function postHeight() {
     if (window.parent === window) return
@@ -85,6 +88,52 @@
     var first = 0, bad = form.querySelector('[aria-invalid=true], .error')
     for (var k = 0; bad && k < steps.length; k++) if (steps[k].contains(bad)) { first = k; break }
     show(first, false)
+  }
+
+  // The challenge: solved in the background from page load
+  var pow = form.querySelector('[data-pow]')
+  if (pow && window.crypto && crypto.subtle && window.TextEncoder) {
+    var bitsNeeded = Number(pow.getAttribute('data-pow'))
+    var seed = form.querySelector('[name=_stamp]').value + ':'
+    var enc = new TextEncoder()
+    var zeros = function (buf) {
+      var b = new Uint8Array(buf), n = 0
+      for (var i = 0; i < b.length; i++) {
+        if (b[i] === 0) { n += 8; continue }
+        for (var m = 0x80; m && !(b[i] & m); m >>= 1) n++
+        return n
+      }
+      return n
+    }
+    var solving = new Promise(function (done) {
+      var n = 0
+      var batch = function () {
+        var tries = []
+        for (var i = 0; i < 512; i++) tries.push(crypto.subtle.digest('SHA-256', enc.encode(seed + (n + i))))
+        Promise.all(tries).then(function (sums) {
+          for (var i = 0; i < sums.length; i++) if (zeros(sums[i]) >= bitsNeeded) { pow.value = String(n + i); done(); return }
+          n += sums.length
+          setTimeout(batch, 0)
+        })
+      }
+      batch()
+    })
+    var waiting = false
+    form.addEventListener('submit', function (e) {
+      if (pow.value) return
+      e.preventDefault()
+      if (waiting) return
+      waiting = true
+      var send = form.querySelector('[type=submit]')
+      var note = document.createElement('p')
+      note.className = 'help'; note.setAttribute('role', 'status'); note.textContent = 'Checking your browser before sending…'
+      send.parentNode.appendChild(note)
+      send.disabled = true
+      solving.then(function () {
+        send.disabled = false; note.remove(); waiting = false
+        if (!form.querySelector('[data-busy]')) form.submit() // a file still uploading: the person sends again
+      })
+    })
   }
 
   // Uploads as soon as a file is chosen
