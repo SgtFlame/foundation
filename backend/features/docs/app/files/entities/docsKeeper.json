@@ -1,0 +1,178 @@
+{
+  "id": "docsKeeper",
+  "name": "Page keeper",
+  "owner": "app:docs",
+  "description": "A page keeper (forge 62m-2a): an agent that keeps a Docs page current, owning some of its sections by heading and rewriting them from its sources, as a suggestion or, in edit mode, directly while nobody changed the section since it last wrote it. Its id is its page's, one keeper a page; the record is the agent principal, granted Page member on its page by the onKeeper trigger. scope (the page and its ancestors) is what page roles reach it by. Change keepers only through docs.keep, docs.keeper.remove and docs.keeper.wrote.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "text",
+      "description": "The page it keeps",
+      "required": true
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "type": "text",
+      "description": "The page's Volume's id"
+    },
+    {
+      "id": "scope",
+      "name": "Scope",
+      "type": "list",
+      "description": "The page's id and its ancestors' ids, which page roles reach it by",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      }
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "Its name, shown on its chips and as its suggestions' author"
+    },
+    {
+      "id": "principal",
+      "name": "Principal",
+      "type": "principal",
+      "kind": "agent",
+      "description": "Makes the record an agent principal: it holds roles as people do, and its writes are checked against them alone"
+    },
+    {
+      "id": "sections",
+      "name": "Sections",
+      "type": "list",
+      "description": "The headings of the sections it owns",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      }
+    },
+    {
+      "id": "sources",
+      "name": "Sources",
+      "type": "json",
+      "description": "What it reads, a list of {kind, ...}: entity (entity, where?, filter?), page (page), tasks (project), git (connection, repository), channel (channel), chronicle (entries); 62m-2b reads them"
+    },
+    {
+      "id": "mode",
+      "name": "Mode",
+      "type": "enum",
+      "options": [
+        {
+          "id": "suggest",
+          "name": "Suggests"
+        },
+        {
+          "id": "edit",
+          "name": "Edits"
+        }
+      ],
+      "default": "suggest",
+      "description": "suggest: every change is a suggestion; edit: a section nobody changed since it last wrote it is rewritten directly while the page is not open, else suggested"
+    },
+    {
+      "id": "schedule",
+      "name": "Schedule",
+      "type": "enum",
+      "options": [
+        {
+          "id": "off",
+          "name": "Off"
+        },
+        {
+          "id": "daily",
+          "name": "Daily"
+        },
+        {
+          "id": "weekdays",
+          "name": "Weekdays"
+        }
+      ],
+      "default": "off",
+      "description": "When it runs on its own, at hour in zone"
+    },
+    {
+      "id": "hour",
+      "name": "Hour",
+      "type": "number",
+      "description": "The hour of the day it runs at, 0 to 23"
+    },
+    {
+      "id": "zone",
+      "name": "Time zone",
+      "type": "text",
+      "description": "The zone its hour is in (the setter's), such as America/Chicago"
+    },
+    {
+      "id": "instructions",
+      "name": "Instructions",
+      "type": "markdown",
+      "description": "What to write and how, in the page's voice"
+    },
+    {
+      "id": "level",
+      "name": "Level",
+      "type": "enum",
+      "options": [
+        {
+          "id": "fast",
+          "name": "Fast"
+        },
+        {
+          "id": "standard",
+          "name": "Standard"
+        },
+        {
+          "id": "deep",
+          "name": "Deep"
+        }
+      ],
+      "default": "standard",
+      "description": "The chat level it runs at"
+    },
+    {
+      "id": "enabled",
+      "name": "Enabled",
+      "type": "bool",
+      "description": "Whether it runs"
+    },
+    {
+      "id": "setBy",
+      "name": "Set by",
+      "type": "text",
+      "description": "The id of the person who set it, whose zone its schedule follows"
+    },
+    {
+      "id": "written",
+      "name": "Written",
+      "type": "json",
+      "description": "The hash of each section's text as it last wrote it, by heading: a section whose text differs was changed by a person since"
+    },
+    {
+      "id": "lastRunAt",
+      "name": "Last run",
+      "type": "dateTime",
+      "description": "When it last wrote"
+    },
+    {
+      "id": "report",
+      "name": "Report",
+      "type": "longText",
+      "description": "Its last run's report: what it changed and the sources it could not read"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_page",
+      "fields": [
+        "page"
+      ]
+    }
+  ]
+}

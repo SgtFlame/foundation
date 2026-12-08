@@ -69,9 +69,10 @@ var writerJSON []byte
 func Contribute(reg *extensions.Registry, deps func() Deps) {
 	contributeWriting(reg, deps)
 	contributeContinuity(reg, deps)
-	contributeScience(reg)    // forge 35f-4
-	contributePoetry(reg)     // forge 35f-5
-	contributeBind(reg, deps) // forge 62m-1a
+	contributeScience(reg)      // forge 35f-4
+	contributePoetry(reg)       // forge 35f-5
+	contributeBind(reg, deps)   // forge 62m-1a
+	contributeKeeper(reg, deps) // forge 62m-2a
 	var writer cognition.Graph
 	if err := json.Unmarshal(writerJSON, &writer); err != nil {
 		panic("docstools: writer.json: " + err.Error()) // embedded, so a test catches it
@@ -316,42 +317,12 @@ func PageSegment(root string, page map[string]any) (retrieval.Scored, bool) {
 
 // Read is a page for docs.read, as args' principal may read it.
 func Read(args features.ServiceArgs, d Deps, id string) (map[string]any, error) {
-	if d.Records.Projections == nil {
-		return nil, errors.New("pages are not available here")
-	}
-	// The record is read as the docs service, then the caller's access to
-	// the page decided as every docs query decides it
-	svc := features.ServiceArgs{Ctx: args.Context(), Principal: features.ServicePrincipalFor(args.Principal.TenantID, "docs")}
-	r, _, err := data.Get(svc, d.Records, docs.EntityPage, id)
-	if err != nil || r == nil {
-		return nil, fmt.Errorf("there is no page %q", id)
-	}
-	page := map[string]any{}
-	for k, v := range r {
-		var x any
-		_ = json.Unmarshal(v, &x)
-		page[k] = x
-	}
-	volume := fmt.Sprint(page["volume"])
-	access := docs.PageAccess(args.Context(), args.Principal, volume, page)
-	if access == "" {
-		return nil, fmt.Errorf("there is no page %q", id) // never says a hidden page exists
-	}
-	if page["trashedAt"] != nil {
-		return nil, fmt.Errorf("page %q is in the trash", id)
-	}
-	dir, err := docs.VolumeDir(d.Root, volume)
+	page, doc, err := PageDoc(args, d, id)
 	if err != nil {
-		return nil, fmt.Errorf("the page's Volume cannot be read")
+		return nil, err
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, docs.PagesFolder, id+".doc.json"))
-	if err != nil {
-		return nil, fmt.Errorf("the page's document cannot be read")
-	}
-	doc, err := prosemirror.Parse(raw)
-	if err != nil {
-		return nil, fmt.Errorf("the page's document is not readable")
-	}
+	volume, access := fmt.Sprint(page["volume"]), fmt.Sprint(page["_access"])
+	delete(page, "_access")
 	derived := prosemirror.Derive(doc)
 	out := map[string]any{"page": id, "title": page["title"], "volume": volume, "parent": page["parent"], "access": access,
 		"markdown": derived.Markdown, "blocks": derived.Blocks}
@@ -362,4 +333,43 @@ func Read(args features.ServiceArgs, d Deps, id string) (map[string]any, error) 
 		out["poemForm"] = f
 	}
 	return out, nil
+}
+
+// readPage is a page's record, with its access for args' principal under
+// _access, and its document file, as args' principal may read them.
+func readPage(args features.ServiceArgs, d Deps, id string) (map[string]any, []byte, error) {
+	if d.Records.Projections == nil {
+		return nil, nil, errors.New("pages are not available here")
+	}
+	// The record is read as the docs service, then the caller's access to
+	// the page decided as every docs query decides it
+	svc := features.ServiceArgs{Ctx: args.Context(), Principal: features.ServicePrincipalFor(args.Principal.TenantID, "docs")}
+	r, _, err := data.Get(svc, d.Records, docs.EntityPage, id)
+	if err != nil || r == nil {
+		return nil, nil, fmt.Errorf("there is no page %q", id)
+	}
+	page := map[string]any{}
+	for k, v := range r {
+		var x any
+		_ = json.Unmarshal(v, &x)
+		page[k] = x
+	}
+	volume := fmt.Sprint(page["volume"])
+	access := docs.PageAccess(args.Context(), args.Principal, volume, page)
+	if access == "" {
+		return nil, nil, fmt.Errorf("there is no page %q", id) // never says a hidden page exists
+	}
+	if page["trashedAt"] != nil {
+		return nil, nil, fmt.Errorf("page %q is in the trash", id)
+	}
+	dir, err := docs.VolumeDir(d.Root, volume)
+	if err != nil {
+		return nil, nil, fmt.Errorf("the page's Volume cannot be read")
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, docs.PagesFolder, id+".doc.json"))
+	if err != nil {
+		return nil, nil, fmt.Errorf("the page's document cannot be read")
+	}
+	page["_access"] = access
+	return page, raw, nil
 }

@@ -86,3 +86,15 @@ test('blocks suggested whole are added after a block, and go whole when rejected
   doc = tr.doc
   assert.equal(shown(doc), 'Intro|The end.')
 })
+
+test('a section\'s body is suggested replaced, as the server does', () => {
+  const heading = (t: string, level = 2) => ({ type: 'heading', attrs: { level }, content: [text(t)] })
+  const f = fragmentOf([heading('Where it stands'), para(text('Old status.')), heading('Still open'), para(text('Pricing.'))])
+  const before = rejectedText(pmDoc(f))
+  const ins = { type: 'insertion', attrs: { ...by, id: 'round-1.1', block: true } }
+  assert.equal(applySuggestions(schema, f, [{ section: 'Where it stands', blocks: [para(text('New status.', [ins]))] }], by), undefined)
+  const doc = pmDoc(f)
+  assert.equal(shown(doc), 'Where it stands|[-Old status.-]|[+New status.+]|Still open|Pricing.')
+  assert.equal(rejectedText(doc), before)
+  assert.match(applySuggestions(schema, f, [{ section: 'Nowhere', blocks: [para(text('x', [ins]))] }], by) ?? '', /no section headed/)
+})

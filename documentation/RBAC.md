@@ -284,3 +284,7 @@ An app's manifest role may say `members: true` (`apps.Role.Members`, kept as `Cu
 ## Changed in forge 26l-2c
 
 An agent of the tenant holds the app roles with `members: true` as a member does (`authz.MemberGrants` in `grantsFor`; never one without `members`), so channel agents and the Scheduler read People's profiles and away periods.
+
+## Changed in forge 62m-2a
+
+`authz.HasRole` (row rules' `principal.hasRole`) gives false for a retired agent, as `Check` already refused one: an agent whose record is deleted holds no role, whatever grants remain (a page keeper's, `documentation/Docs.md` › *Built in forge 62m-2a*).
