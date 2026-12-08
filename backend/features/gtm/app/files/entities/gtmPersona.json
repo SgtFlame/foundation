@@ -1,0 +1,62 @@
+{
+  "id": "gtmPersona",
+  "name": "Persona",
+  "owner": "app:gtm",
+  "description": "A buyer role within a segment (forge 62a): what they want and why they say no.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "segment",
+      "name": "Segment",
+      "type": "relation",
+      "description": "The segment the persona is part of",
+      "relation": {
+        "entity": "gtmSegment"
+      }
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The persona's name, such as Practice owner",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "role",
+      "name": "Role",
+      "type": "text",
+      "description": "Their job title or part in the purchase"
+    },
+    {
+      "id": "goals",
+      "name": "Goals",
+      "type": "markdown",
+      "description": "What they want to achieve"
+    },
+    {
+      "id": "objections",
+      "name": "Objections",
+      "type": "markdown",
+      "description": "Why they hesitate or say no, and the answer to each"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    }
+  ]
+}

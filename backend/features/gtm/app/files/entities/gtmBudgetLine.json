@@ -1,0 +1,65 @@
+{
+  "id": "gtmBudgetLine",
+  "name": "Budget line",
+  "owner": "app:gtm",
+  "description": "Money a plan sets aside for a channel or a campaign over a period (forge 62a).",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What it pays for",
+      "required": true
+    },
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "relation",
+      "description": "The channel it is for",
+      "relation": {
+        "entity": "gtmChannel"
+      }
+    },
+    {
+      "id": "campaign",
+      "name": "Campaign",
+      "type": "relation",
+      "description": "The campaign it is for",
+      "relation": {
+        "entity": "gtmCampaign"
+      }
+    },
+    {
+      "id": "amount",
+      "name": "Amount",
+      "type": "money",
+      "description": "How much",
+      "currency": "USD"
+    },
+    {
+      "id": "period",
+      "name": "Period",
+      "type": "text",
+      "description": "When, such as 2027 Q1"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    }
+  ]
+}

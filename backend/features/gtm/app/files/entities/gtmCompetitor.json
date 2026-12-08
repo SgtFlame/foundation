@@ -1,0 +1,59 @@
+{
+  "id": "gtmCompetitor",
+  "name": "Competitor",
+  "owner": "app:gtm",
+  "description": "Another product the plan's buyers might choose (forge 62a), with its battlecard.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The competitor's name",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "website",
+      "name": "Website",
+      "type": "text",
+      "description": "Its website"
+    },
+    {
+      "id": "battlecardPage",
+      "name": "Battlecard page",
+      "type": "text",
+      "description": "A workbench link to its Battlecard Docs page"
+    },
+    {
+      "id": "strengths",
+      "name": "Strengths",
+      "type": "longText",
+      "description": "Where it wins"
+    },
+    {
+      "id": "weaknesses",
+      "name": "Weaknesses",
+      "type": "longText",
+      "description": "Where it loses, and how to win against it"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    }
+  ]
+}

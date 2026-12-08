@@ -1,0 +1,53 @@
+{
+  "id": "gtmDecision",
+  "name": "Decision",
+  "owner": "app:gtm",
+  "description": "A question a plan settled (forge 62a): what was chosen, by whom and when; the living plan page lists them.",
+  "titleField": "question",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "question",
+      "name": "Question",
+      "type": "text",
+      "description": "What had to be decided",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "choice",
+      "name": "Choice",
+      "type": "longText",
+      "description": "What was chosen, and why"
+    },
+    {
+      "id": "decidedBy",
+      "name": "Decided by",
+      "type": "user",
+      "description": "Who decided"
+    },
+    {
+      "id": "decidedAt",
+      "name": "Decided at",
+      "type": "dateTime",
+      "description": "When"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    }
+  ]
+}

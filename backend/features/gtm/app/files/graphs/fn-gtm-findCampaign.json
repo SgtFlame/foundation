@@ -1,0 +1,125 @@
+{
+  "id": "fn-gtm-findCampaign",
+  "name": "Find a campaign",
+  "description": "Finds campaigns by their UTM code (exact) or by name (a part of it), read as the caller, each with its channel and goal. At most 5.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "utm",
+            "type": "string",
+            "optional": true,
+            "description": "The utm_campaign code, matched exactly"
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "optional": true,
+            "description": "Part of the name, when there is no code"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "let u = trim(utm ?? \"\"); let n = trim(name ?? \"\"); {filter: u != \"\" ? {field: \"utm\", op: \"eq\", value: u} : {field: \"name\", op: \"contains\", value: n == \"\" ? \"\\u0000\" : n}, limit: 5, expand: [\"channel\", \"goal\"]}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "found",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmCampaign"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "campaigns",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "utm"
+      },
+      "to": {
+        "node": "q",
+        "pin": "utm"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "q",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "records"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "campaigns"
+      }
+    }
+  ]
+}

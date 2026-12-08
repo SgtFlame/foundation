@@ -1,0 +1,1428 @@
+{
+  "id": "cmd-gtm-plan-draft",
+  "name": "gtm.plan.draft",
+  "description": "Makes a draft go-to-market plan at the target id with its segments, personas, offers, channels, competitors, goals and decisions, all in one commit, so it can be reviewed whole and kept (plan.adopt) or removed whole (plan.discard). Each record's id is the plan's with a suffix (\u003cplan\u003e-seg0 …); a persona names its segment by name. The GTM strategist's draftPlan tool sends it.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "plan.draft",
+    "title": "Draft a plan",
+    "description": "Makes a draft plan (the target is its new id) named name with its records in one commit: segments, personas (each naming a segment by name), offers, channels, competitors, goals and decisions, at most 12 of each. Marketers only.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The plan's name, such as 2027 launch"
+        },
+        "period": {
+          "type": "string",
+          "description": "The time it covers, such as 2027 H1"
+        },
+        "summary": {
+          "type": "string",
+          "description": "What the business sells, to whom and why they buy"
+        },
+        "segments": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "Buyer groups the plan targets, [{name, description, pains, triggers}]",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "pains": {
+                "type": "string"
+              },
+              "triggers": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "personas": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "Buyer roles, [{name, segment (a segment's name), role, goals, objections}]",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "segment": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              },
+              "goals": {
+                "type": "string"
+              },
+              "objections": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "offers": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "What it sells, [{name, price (a decimal such as 49.00), value}]",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "price": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "channels": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "How it reaches buyers, [{name, kind, notes}]; kind is outbound, email, social, search, paid, events, partners or community",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "competitors": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "Other products its buyers might choose, [{name, website, strengths, weaknesses}]",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "website": {
+                "type": "string"
+              },
+              "strengths": {
+                "type": "string"
+              },
+              "weaknesses": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "goals": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "Measurable targets, [{name, target, period, measure (count or sum), entity, where, filter, field}]",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "target": {
+                "type": "number"
+              },
+              "period": {
+                "type": "string"
+              },
+              "measure": {
+                "type": "string"
+              },
+              "entity": {
+                "type": "string"
+              },
+              "where": {
+                "type": "object"
+              },
+              "filter": {
+                "type": "object"
+              },
+              "field": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "Questions the interview settled, [{question, choice}]",
+          "items": {
+            "type": "object",
+            "properties": {
+              "question": {
+                "type": "string"
+              },
+              "choice": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "question"
+            ]
+          }
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "area": "rec",
+    "targetType": "gtmPlan",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "let t = target;\nlet segs = args.segments ?? [];\nlet segKey = map(segs, lower(trim(#.name ?? \"\")));\nlet name = trim(args.name ?? \"\");\nlet owner = user == \"\" ? nil : user;\n{problem: plan != nil ? \"there is already a plan \" + t\n   : name == \"\" ? \"give the plan a name\" : \"\",\n plan: {name: name, period: args.period, summary: args.summary, status: \"draft\", owner: owner},\n segments: map(segs, ({id: t + \"-seg\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), description: #.description, pains: #.pains, triggers: #.triggers}})),\n personas: map(args.personas ?? [], { let p = #; let i = findIndex(segKey, # == lower(trim(p.segment ?? \"\"))); {id: t + \"-per\" + string(#index), values: {plan: t, name: trim(p.name ?? \"\"), segment: i \u003e= 0 ? t + \"-seg\" + string(i) : nil, role: p.role, goals: p.goals, objections: p.objections}} }),\n offers: map(args.offers ?? [], ({id: t + \"-off\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), price: (#.price ?? \"\") == \"\" ? nil : #.price, value: #.value}})),\n channels: map(args.channels ?? [], ({id: t + \"-chn\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), kind: #.kind in [\"outbound\", \"email\", \"social\", \"search\", \"paid\", \"events\", \"partners\", \"community\"] ? #.kind : \"outbound\", owner: owner, notes: #.notes}})),\n competitors: map(args.competitors ?? [], ({id: t + \"-cmp\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), website: #.website, strengths: #.strengths, weaknesses: #.weaknesses}})),\n goals: map(args.goals ?? [], ({id: t + \"-goal\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), target: #.target, period: #.period, measure: #.measure == \"sum\" ? \"sum\" : \"count\", entity: #.entity, where: #.where, filter: #.filter, field: #.field}})),\n decisions: map(args.decisions ?? [], ({id: t + \"-dec\" + string(#index), values: {plan: t, question: trim(#.question ?? \"\"), choice: #.choice, decidedBy: owner, decidedAt: clock}}))}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "pv",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.plan",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "Make the plan, a draft",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmPlan"
+      }
+    },
+    {
+      "id": "segList",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.segments",
+        "type": "json"
+      }
+    },
+    {
+      "id": "segEach",
+      "type": "flow.forEach",
+      "title": "Make each of its segments",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "segId",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "segV",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "segMake",
+      "type": "records.create",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSegment"
+      }
+    },
+    {
+      "id": "perList",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "expr": "plan.personas",
+        "type": "json"
+      }
+    },
+    {
+      "id": "perEach",
+      "type": "flow.forEach",
+      "title": "Make each of its personas",
+      "position": {
+        "x": 2040,
+        "y": 400
+      }
+    },
+    {
+      "id": "perId",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "perV",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "perMake",
+      "type": "records.create",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmPersona"
+      }
+    },
+    {
+      "id": "offList",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "expr": "plan.offers",
+        "type": "json"
+      }
+    },
+    {
+      "id": "offEach",
+      "type": "flow.forEach",
+      "title": "Make each of its offers",
+      "position": {
+        "x": 2380,
+        "y": 600
+      }
+    },
+    {
+      "id": "offId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "offV",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "offMake",
+      "type": "records.create",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmOffer"
+      }
+    },
+    {
+      "id": "chnList",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "expr": "plan.channels",
+        "type": "json"
+      }
+    },
+    {
+      "id": "chnEach",
+      "type": "flow.forEach",
+      "title": "Make each of its channels",
+      "position": {
+        "x": 2720,
+        "y": 600
+      }
+    },
+    {
+      "id": "chnId",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "chnV",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "chnMake",
+      "type": "records.create",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmChannel"
+      }
+    },
+    {
+      "id": "cmpList",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "expr": "plan.competitors",
+        "type": "json"
+      }
+    },
+    {
+      "id": "cmpEach",
+      "type": "flow.forEach",
+      "title": "Make each of its competitors",
+      "position": {
+        "x": 3060,
+        "y": 600
+      }
+    },
+    {
+      "id": "cmpId",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "cmpV",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "cmpMake",
+      "type": "records.create",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmCompetitor"
+      }
+    },
+    {
+      "id": "goalList",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1600
+      },
+      "config": {
+        "expr": "plan.goals",
+        "type": "json"
+      }
+    },
+    {
+      "id": "goalEach",
+      "type": "flow.forEach",
+      "title": "Make each of its goals",
+      "position": {
+        "x": 3400,
+        "y": 600
+      }
+    },
+    {
+      "id": "goalId",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "goalV",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "goalMake",
+      "type": "records.create",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmGoal"
+      }
+    },
+    {
+      "id": "decList",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1800
+      },
+      "config": {
+        "expr": "plan.decisions",
+        "type": "json"
+      }
+    },
+    {
+      "id": "decEach",
+      "type": "flow.forEach",
+      "title": "Make each of its decisions",
+      "position": {
+        "x": 3740,
+        "y": 600
+      }
+    },
+    {
+      "id": "decId",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "decV",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "decMake",
+      "type": "records.create",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmDecision"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pv",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pv",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "then"
+      },
+      "to": {
+        "node": "segEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "segList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "segEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "segMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "segEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "segId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "segId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segMake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "segEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "segV",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "segV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segMake",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "segEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "perEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "perList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "perEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "perMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "perEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "perId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "perId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perMake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "perEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "perV",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "perV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perMake",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "perEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "offEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "offList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "offList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "offEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "offEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "offMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "offEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "offId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "offId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "offMake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "offEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "offV",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "offV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "offMake",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "offEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "chnEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chnList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "chnList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chnEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "chnEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "chnMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "chnEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "chnId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "chnId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chnMake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chnEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "chnV",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "chnV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chnMake",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "chnEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "cmpEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmpList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmpEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "cmpMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "cmpId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmpMake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "cmpV",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmpMake",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "goalEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goalList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "goalList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goalEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "goalEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "goalMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "goalEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "goalId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "goalId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goalMake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "goalEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "goalV",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "goalV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goalMake",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "goalEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "decEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "decList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "decEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "decMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "decId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "decId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decMake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "decV",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "decV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decMake",
+        "pin": "values"
+      }
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "id": "gtmGoal",
+  "name": "Goal",
+  "owner": "app:gtm",
+  "description": "A measurable target of a plan (forge 62a): a metric counted or summed over records, read as the person asking, so each sees the progress they may read (gtm.metrics).",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Metric",
+      "type": "text",
+      "description": "What it measures, such as New customers",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "target",
+      "name": "Target",
+      "type": "number",
+      "description": "The value to reach"
+    },
+    {
+      "id": "period",
+      "name": "Period",
+      "type": "text",
+      "description": "When, such as 2027 Q1"
+    },
+    {
+      "id": "measure",
+      "name": "Measure",
+      "type": "enum",
+      "description": "count counts the matching records; sum adds up field",
+      "options": [
+        {
+          "id": "count",
+          "name": "Count"
+        },
+        {
+          "id": "sum",
+          "name": "Sum"
+        }
+      ],
+      "default": "count"
+    },
+    {
+      "id": "entity",
+      "name": "Entity type",
+      "type": "text",
+      "description": "The entity type it reads, such as crmDeal"
+    },
+    {
+      "id": "where",
+      "name": "Where",
+      "type": "json",
+      "description": "Field id \u2192 value the records must have, such as {\"state\": \"active\"}"
+    },
+    {
+      "id": "filter",
+      "name": "Filter",
+      "type": "json",
+      "description": "A records filter: {field, op, value}, or {and|or: [filters]}"
+    },
+    {
+      "id": "field",
+      "name": "Field",
+      "type": "text",
+      "description": "The field summed when measure is sum, such as amount"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    }
+  ]
+}

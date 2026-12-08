@@ -1,0 +1,1139 @@
+{
+  "id": "cmd-gtm-plan-discard",
+  "name": "gtm.plan.discard",
+  "description": "Removes the target draft plan and every record that names it (segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions) in one commit: the way back from a strategist's proposal. Refused for a plan that is not a draft.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "plan.discard",
+    "title": "Discard a draft plan",
+    "description": "Deletes the target draft plan and every record of the plan in one commit. Refused when the plan is not a draft (archive an adopted plan instead). Marketers only.",
+    "args": {
+      "type": "object",
+      "properties": {}
+    },
+    "area": "rec",
+    "targetType": "gtmPlan",
+    "projection": "records.record",
+    "action": "record.delete",
+    "events": [
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "problem",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan == nil ? \"there is no plan \" + target : plan.status != \"draft\" ? \"only a draft plan is discarded; \" + plan.name + \" is \" + plan.status : \"\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "whereQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {plan: target}, limit: 500}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "segQ",
+      "type": "records.query",
+      "title": "Its segments",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSegment"
+      }
+    },
+    {
+      "id": "segEach",
+      "type": "flow.forEach",
+      "title": "Delete each of its segments",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "segId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "item._id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "segDel",
+      "type": "records.delete",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSegment"
+      }
+    },
+    {
+      "id": "perQ",
+      "type": "records.query",
+      "title": "Its personas",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmPersona"
+      }
+    },
+    {
+      "id": "perEach",
+      "type": "flow.forEach",
+      "title": "Delete each of its personas",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "perId",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "item._id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "perDel",
+      "type": "records.delete",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmPersona"
+      }
+    },
+    {
+      "id": "offQ",
+      "type": "records.query",
+      "title": "Its offers",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "gtmOffer"
+      }
+    },
+    {
+      "id": "offEach",
+      "type": "flow.forEach",
+      "title": "Delete each of its offers",
+      "position": {
+        "x": 2040,
+        "y": 400
+      }
+    },
+    {
+      "id": "offId",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "item._id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "offDel",
+      "type": "records.delete",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmOffer"
+      }
+    },
+    {
+      "id": "chnQ",
+      "type": "records.query",
+      "title": "Its channels",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "entity": "gtmChannel"
+      }
+    },
+    {
+      "id": "chnEach",
+      "type": "flow.forEach",
+      "title": "Delete each of its channels",
+      "position": {
+        "x": 2380,
+        "y": 400
+      }
+    },
+    {
+      "id": "chnId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "expr": "item._id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "chnDel",
+      "type": "records.delete",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmChannel"
+      }
+    },
+    {
+      "id": "cmpQ",
+      "type": "records.query",
+      "title": "Its competitors",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "entity": "gtmCompetitor"
+      }
+    },
+    {
+      "id": "cmpEach",
+      "type": "flow.forEach",
+      "title": "Delete each of its competitors",
+      "position": {
+        "x": 2720,
+        "y": 400
+      }
+    },
+    {
+      "id": "cmpId",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "expr": "item._id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "cmpDel",
+      "type": "records.delete",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmCompetitor"
+      }
+    },
+    {
+      "id": "goalQ",
+      "type": "records.query",
+      "title": "Its goals",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "entity": "gtmGoal"
+      }
+    },
+    {
+      "id": "goalEach",
+      "type": "flow.forEach",
+      "title": "Delete each of its goals",
+      "position": {
+        "x": 3060,
+        "y": 400
+      }
+    },
+    {
+      "id": "goalId",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "expr": "item._id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "goalDel",
+      "type": "records.delete",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmGoal"
+      }
+    },
+    {
+      "id": "decQ",
+      "type": "records.query",
+      "title": "Its decisions",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "entity": "gtmDecision"
+      }
+    },
+    {
+      "id": "decEach",
+      "type": "flow.forEach",
+      "title": "Delete each of its decisions",
+      "position": {
+        "x": 3400,
+        "y": 400
+      }
+    },
+    {
+      "id": "decId",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "expr": "item._id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "decDel",
+      "type": "records.delete",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmDecision"
+      }
+    },
+    {
+      "id": "budQ",
+      "type": "records.query",
+      "title": "Its budgetLines",
+      "position": {
+        "x": 680,
+        "y": 1600
+      },
+      "config": {
+        "entity": "gtmBudgetLine"
+      }
+    },
+    {
+      "id": "budEach",
+      "type": "flow.forEach",
+      "title": "Delete each of its budgetLines",
+      "position": {
+        "x": 3740,
+        "y": 400
+      }
+    },
+    {
+      "id": "budId",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "expr": "item._id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "budDel",
+      "type": "records.delete",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmBudgetLine"
+      }
+    },
+    {
+      "id": "camQ",
+      "type": "records.query",
+      "title": "Its campaigns",
+      "position": {
+        "x": 680,
+        "y": 1800
+      },
+      "config": {
+        "entity": "gtmCampaign"
+      }
+    },
+    {
+      "id": "camEach",
+      "type": "flow.forEach",
+      "title": "Delete each of its campaigns",
+      "position": {
+        "x": 4080,
+        "y": 400
+      }
+    },
+    {
+      "id": "camId",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "expr": "item._id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "camDel",
+      "type": "records.delete",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmCampaign"
+      }
+    },
+    {
+      "id": "del",
+      "type": "records.delete",
+      "title": "Delete the plan",
+      "position": {
+        "x": 4420,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmPlan"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "whereQ",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "segEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "segQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "segEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "segEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "segDel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "segEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "segId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "segId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segDel",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "segEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "perEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "perQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "perEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "perEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "perDel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "perEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "perId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "perId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perDel",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "offQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "perEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "offEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "offQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "offEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "offEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "offDel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "offEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "offId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "offId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "offDel",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chnQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "offEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "chnEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "chnQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "chnEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "chnEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "chnDel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "chnEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "chnId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "chnId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chnDel",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmpQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "chnEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "cmpEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "cmpEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "cmpDel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "cmpId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmpDel",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goalQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "goalEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "goalQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "goalEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "goalEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "goalDel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "goalEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "goalId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "goalId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goalDel",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "goalEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "decEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "decEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "decEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "decDel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "decId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "decId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decDel",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "budQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "decEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "budEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "budQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "budEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "budEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "budDel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "budEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "budId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "budId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "budDel",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "camQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "budEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "camEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "camQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "camEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "camEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "camDel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "camEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "camId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "camId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "camDel",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "camEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "del",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "del",
+        "pin": "id"
+      }
+    }
+  ]
+}

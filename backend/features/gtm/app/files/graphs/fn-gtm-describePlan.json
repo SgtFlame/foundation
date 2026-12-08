@@ -1,0 +1,947 @@
+{
+  "id": "fn-gtm-describePlan",
+  "name": "Describe a plan",
+  "description": "A go-to-market plan as the caller may read it: the plan and its segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions (without the records' bookkeeping). The newest active plan, else the newest, when no plan is named.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "plan",
+            "type": "string",
+            "optional": true,
+            "description": "The plan's id; the newest active plan (else the newest) when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "plans",
+      "type": "records.query",
+      "title": "The plans, newest first",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmPlan",
+        "sort": [
+          {
+            "field": "_createdAt",
+            "desc": true
+          }
+        ],
+        "limit": 50
+      }
+    },
+    {
+      "id": "pid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "(plan ?? \"\") != \"\" ? plan : (find(plans ?? [], #.status == \"active\")?._id ?? (first(plans ?? [])?._id ?? \"none\"))",
+        "type": "string"
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {_id: pid}, limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "the",
+      "type": "records.query",
+      "title": "The plan",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmPlan"
+      }
+    },
+    {
+      "id": "whereQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {plan: pid}, limit: 200}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "segQ",
+      "type": "records.query",
+      "title": "Its segments",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSegment"
+      }
+    },
+    {
+      "id": "perQ",
+      "type": "records.query",
+      "title": "Its personas",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmPersona"
+      }
+    },
+    {
+      "id": "offQ",
+      "type": "records.query",
+      "title": "Its offers",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "entity": "gtmOffer"
+      }
+    },
+    {
+      "id": "chnQ",
+      "type": "records.query",
+      "title": "Its channels",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "entity": "gtmChannel"
+      }
+    },
+    {
+      "id": "cmpQ",
+      "type": "records.query",
+      "title": "Its competitors",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "entity": "gtmCompetitor"
+      }
+    },
+    {
+      "id": "goalQ",
+      "type": "records.query",
+      "title": "Its goals",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "entity": "gtmGoal"
+      }
+    },
+    {
+      "id": "decQ",
+      "type": "records.query",
+      "title": "Its decisions",
+      "position": {
+        "x": 1020,
+        "y": 1400
+      },
+      "config": {
+        "entity": "gtmDecision"
+      }
+    },
+    {
+      "id": "budQ",
+      "type": "records.query",
+      "title": "Its budgetLines",
+      "position": {
+        "x": 1020,
+        "y": 1600
+      },
+      "config": {
+        "entity": "gtmBudgetLine"
+      }
+    },
+    {
+      "id": "camQ",
+      "type": "records.query",
+      "title": "Its campaigns",
+      "position": {
+        "x": 1020,
+        "y": 1800
+      },
+      "config": {
+        "entity": "gtmCampaign"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "let p = first(plan ?? []);\np == nil ? {error: \"there is no plan yet: draft one with gtm.draftPlan\"}\n : {plan: first((map(plan ?? [], { let r = #; fromPairs(map(filter(keys(r), !hasPrefix(#, \"_\") || # == \"_id\"), [#, r[#]])) }))), segments: (map(segments ?? [], { let r = #; fromPairs(map(filter(keys(r), !hasPrefix(#, \"_\") || # == \"_id\"), [#, r[#]])) })), personas: (map(personas ?? [], { let r = #; fromPairs(map(filter(keys(r), !hasPrefix(#, \"_\") || # == \"_id\"), [#, r[#]])) })), offers: (map(offers ?? [], { let r = #; fromPairs(map(filter(keys(r), !hasPrefix(#, \"_\") || # == \"_id\"), [#, r[#]])) })), channels: (map(channels ?? [], { let r = #; fromPairs(map(filter(keys(r), !hasPrefix(#, \"_\") || # == \"_id\"), [#, r[#]])) })), competitors: (map(competitors ?? [], { let r = #; fromPairs(map(filter(keys(r), !hasPrefix(#, \"_\") || # == \"_id\"), [#, r[#]])) })), goals: (map(goals ?? [], { let r = #; fromPairs(map(filter(keys(r), !hasPrefix(#, \"_\") || # == \"_id\"), [#, r[#]])) })), decisions: (map(decisions ?? [], { let r = #; fromPairs(map(filter(keys(r), !hasPrefix(#, \"_\") || # == \"_id\"), [#, r[#]])) })), budgetLines: (map(budgetLines ?? [], { let r = #; fromPairs(map(filter(keys(r), !hasPrefix(#, \"_\") || # == \"_id\"), [#, r[#]])) })), campaigns: (map(campaigns ?? [], { let r = #; fromPairs(map(filter(keys(r), !hasPrefix(#, \"_\") || # == \"_id\"), [#, r[#]])) }))}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "has",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "out.error == nil",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "err",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "expr": "out.error",
+        "type": "string"
+      }
+    },
+    {
+      "id": "none",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "plan",
+            "type": "json"
+          },
+          {
+            "id": "segments",
+            "type": "json"
+          },
+          {
+            "id": "personas",
+            "type": "json"
+          },
+          {
+            "id": "offers",
+            "type": "json"
+          },
+          {
+            "id": "channels",
+            "type": "json"
+          },
+          {
+            "id": "competitors",
+            "type": "json"
+          },
+          {
+            "id": "goals",
+            "type": "json"
+          },
+          {
+            "id": "decisions",
+            "type": "json"
+          },
+          {
+            "id": "budgetLines",
+            "type": "json"
+          },
+          {
+            "id": "campaigns",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "planOut",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "expr": "out.plan",
+        "type": "json"
+      }
+    },
+    {
+      "id": "segmentsOut",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "expr": "out.segments",
+        "type": "json"
+      }
+    },
+    {
+      "id": "personasOut",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "expr": "out.personas",
+        "type": "json"
+      }
+    },
+    {
+      "id": "offersOut",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1000
+      },
+      "config": {
+        "expr": "out.offers",
+        "type": "json"
+      }
+    },
+    {
+      "id": "channelsOut",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1200
+      },
+      "config": {
+        "expr": "out.channels",
+        "type": "json"
+      }
+    },
+    {
+      "id": "competitorsOut",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1400
+      },
+      "config": {
+        "expr": "out.competitors",
+        "type": "json"
+      }
+    },
+    {
+      "id": "goalsOut",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1600
+      },
+      "config": {
+        "expr": "out.goals",
+        "type": "json"
+      }
+    },
+    {
+      "id": "decisionsOut",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1800
+      },
+      "config": {
+        "expr": "out.decisions",
+        "type": "json"
+      }
+    },
+    {
+      "id": "budgetLinesOut",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2000
+      },
+      "config": {
+        "expr": "out.budgetLines",
+        "type": "json"
+      }
+    },
+    {
+      "id": "campaignsOut",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2200
+      },
+      "config": {
+        "expr": "out.campaigns",
+        "type": "json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plans",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "plans"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "the",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "whereQ",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "segQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "segments"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "perQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "personas"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "offQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "offQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "offers"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chnQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "chnQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "channels"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmpQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cmpQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "competitors"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goalQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "goalQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "goals"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "decQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "decisions"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "budQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "budQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "budgetLines"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "camQ",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "camQ",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "campaigns"
+      }
+    },
+    {
+      "from": {
+        "node": "the",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "has",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "has",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "err",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "none",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "err",
+        "pin": "value"
+      },
+      "to": {
+        "node": "none",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "planOut",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "planOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segmentsOut",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "segmentsOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "segments"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "personasOut",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "personasOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "personas"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "offersOut",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "offersOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "offers"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "channelsOut",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "channelsOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "channels"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "competitorsOut",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "competitorsOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "competitors"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goalsOut",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "goalsOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "goals"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decisionsOut",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "decisionsOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "decisions"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "budgetLinesOut",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "budgetLinesOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "budgetLines"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "campaignsOut",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "campaignsOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "campaigns"
+      }
+    }
+  ]
+}
