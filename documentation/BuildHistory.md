@@ -1393,6 +1393,9 @@ Built 2026-12-05 ([Forms.md](Forms.md) › *Built in forge 45b-2a*). Public form
 
 Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3a*): a forum channel's `nexusBoard`s (`nexus.board.create`/`update`, for the channel's admins and the space's owners and moderators) and `tags`; its top-level messages are topics with `board`, `tags`, `sticky`, `locked`, `solved` and `answer`, its replies numbered by `onMessageShape` and quoting one post of their topic (`quote`); `nexus.topic.setFlags` writes a `nexusTopicMark` that the `onTopicMark` trigger applies as the app. Later parts: 26k-3b reads `number` for *Jump to first unread*; 26k-3c's move, merge and split renumber replies and keep the board counts (`topics`, `posts`) as `onMessageShape` does.
 
+## Forge 45b-2b: the challenge, Turnstile and branding
+Built 2026-12-08 ([Forms.md](Forms.md) › *Built in forge 45b-2b*). Public form pages under attack carry a proof-of-work challenge that the page's script solves (the stamp now names its difficulty), and a solved page gets past a dry form bucket. A tenant's own Turnstile key, in the new `forms` settings section with the tenant's name and logo, adds Cloudflare's check. The form's `theme` tokens style the page. `wiring.Env.Config` gives features a `config.Reader`. Public submission (45b) is fully built.
+
 ### Forge 26k-3b: reading and watching a forum
 
 Built 2026-12-05 ([Nexus.md](Nexus.md) › *Changed in forge 26k-3b*): `nexus.forum.markRead` keeps a person's `nexusTopicRead` per topic (last reply number read, only forward) and board (when seen); `nexus.forum.watch` keeps `nexusWatch` on a forum, board or topic, and `onForumWatch` tells watchers of new topics and replies with `onPostReply`'s keys; `nexusMessage.helpful` counts 👍. Later parts: 26k-3c's move and merge must carry a topic's read marks and watches (ids `<topic>-<user>`) and renumber replies, since read marks hold reply numbers.
