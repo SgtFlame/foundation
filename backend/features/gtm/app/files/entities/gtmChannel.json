@@ -62,7 +62,8 @@
           "name": "Community"
         }
       ],
-      "required": true
+      "required": true,
+      "default": "outbound"
     },
     {
       "id": "owner",

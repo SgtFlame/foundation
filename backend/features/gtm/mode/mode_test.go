@@ -1,0 +1,40 @@
+package gtmmode_test
+
+import (
+	"testing"
+
+	"github.com/SgtFlame/foundation/backend/features/cognition"
+	cognitionnodes "github.com/SgtFlame/foundation/backend/features/cognition/nodes"
+	"github.com/SgtFlame/foundation/backend/features/conversation"
+	conversationnodes "github.com/SgtFlame/foundation/backend/features/conversation/nodes"
+	"github.com/SgtFlame/foundation/backend/features/extensions"
+	gtmmode "github.com/SgtFlame/foundation/backend/features/gtm/mode"
+	toolsnodes "github.com/SgtFlame/foundation/backend/features/tools/nodes"
+)
+
+// The strategist's graph resolves without problems and its mode is
+// registered with a purpose, focused on the Go to market app.
+func TestMode(t *testing.T) {
+	reg := extensions.NewRegistry()
+	cognitionnodes.Contribute(reg)
+	conversationnodes.Contribute(reg)
+	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Registry: reg} })
+	gtmmode.Contribute(reg)
+	g := gtmmode.Graph()
+	if g.ID != gtmmode.ModeID || g.Kind != "mode" {
+		t.Fatalf("graph %s of kind %s", g.ID, g.Kind)
+	}
+	r := cognition.CatalogOf(reg).Resolve(g)
+	for _, p := range r.Problems {
+		t.Errorf("problem: %+v", p)
+	}
+	var found bool
+	for _, m := range conversation.Modes.All(reg) {
+		if m.ID == gtmmode.ModeID {
+			found = m.Purpose != "" && m.Focus != nil && len(m.Focus.Kinds) > 0
+		}
+	}
+	if !found {
+		t.Fatal("the strategist mode is not registered with a purpose and focus")
+	}
+}
