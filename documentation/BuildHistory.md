@@ -1512,3 +1512,6 @@ Built 2026-12-08 (`documentation/Approvals.md` › *Built in forge 66b-1*): the 
 
 ## Forge 66b-3: approvers as relations to user
 Built 2026-12-08 (`documentation/Approvals.md` › *Changed in forge 66b-3*): the people fields of `apprRequest` and `apprDecision` are relations to `user`, so Forge's Approvals app names them by expansion. Values are unchanged (user ids as text).
+
+## Forge 66c-1: guest approvers
+Built 2026-12-08 (`documentation/Approvals.md` › *Changed in forge 66c-1*, `Clients.md` › *Changed in forge 66c-1*, `MultiTenant.md` › *Changed in forge 26j-4a*): the *Add guest* node (`identity.addGuest`, wired from `wiring/identity.go`), `tenantimpl.New` for fixtures, the approvals app's *Client approver* role (`guests: true`, only the requests naming them), and the clients app's `reviewers` field and `inviteApprover` tool. Later parts: the review page (66c-2) acts as the guest (`authz.MarkGuest`) and reads only the request; fixtures that seed the clients app register `identitynodes.Contribute`.
