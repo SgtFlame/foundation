@@ -42,19 +42,21 @@
     {
       "id": "requestedBy",
       "name": "Asked by",
-      "type": "user",
+      "type": "relation",
       "description": "Who asked",
-      "required": true
+      "required": true,
+      "relation": {
+        "entity": "user"
+      }
     },
     {
       "id": "approvers",
       "name": "Approvers",
-      "type": "list",
-      "description": "The user ids of the people who decide, as text",
-      "items": {
-        "id": "item",
-        "name": "Id",
-        "type": "text"
+      "type": "relation",
+      "description": "The people who decide (user ids)",
+      "relation": {
+        "entity": "user",
+        "many": true
       }
     },
     {
@@ -118,12 +120,11 @@
     {
       "id": "approvedBy",
       "name": "Approved by",
-      "type": "list",
-      "description": "The user ids of the approvers who approved this version",
-      "items": {
-        "id": "item",
-        "name": "Id",
-        "type": "text"
+      "type": "relation",
+      "description": "The approvers who approved this version (user ids)",
+      "relation": {
+        "entity": "user",
+        "many": true
       }
     },
     {

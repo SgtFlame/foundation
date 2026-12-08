@@ -18,9 +18,12 @@
     {
       "id": "by",
       "name": "By",
-      "type": "user",
+      "type": "relation",
       "description": "Who decided",
-      "required": true
+      "required": true,
+      "relation": {
+        "entity": "user"
+      }
     },
     {
       "id": "verdict",
