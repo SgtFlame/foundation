@@ -69,6 +69,7 @@ import { FieldDisplay } from '../record/FieldValue.tsx'
 import { FieldInput } from '../record/FieldEditor.tsx'
 import { isComputed, same } from '../record/fields.ts'
 import { useUserNames } from '../../../components/undo/UndoButtons.tsx'
+import { fileText } from './fileText.ts'
 
 type P = RendererProps
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
@@ -494,7 +495,7 @@ export interface Column {
   width?: number
   sortable?: boolean
   sortField?: string
-  type?: 'text' | 'number' | 'bool' | 'date' | 'dateTime' | 'enum' | 'actions' | 'editor'
+  type?: 'text' | 'number' | 'bool' | 'date' | 'dateTime' | 'enum' | 'actions' | 'editor' | 'file'
   editable?: boolean
   recordField?: Field
   actions?: { id: string; label?: string; icon?: string }[]
@@ -552,6 +553,7 @@ export function TableCellValue({ column, row, rowKey, emit }: { column: Column; 
     return <>{o?.label ?? str(v)}</>
   }
   if (column.type === 'dateTime' && typeof v === 'string') return <>{new Date(v).toLocaleString()}</>
+  if (column.type === 'file') return <>{fileText(v)}</>
   return <>{str(v)}</>
 }
 

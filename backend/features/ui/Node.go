@@ -7,6 +7,7 @@ package ui
 import (
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/SgtFlame/foundation/backend/features/logging"
@@ -131,6 +132,15 @@ func (n *Node) Child(key string) *Node {
 	for _, c := range n.Children {
 		if c.Key == key {
 			return c
+		}
+	}
+	// A node in a primitive's slot (a dialog's actions) is its child too:
+	// the browser names it by the same key path (forge 45f)
+	for _, name := range slices.Sorted(maps.Keys(n.Slots)) {
+		for _, c := range n.Slots[name] {
+			if c.Key == key {
+				return c
+			}
 		}
 	}
 	return nil
