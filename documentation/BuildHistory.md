@@ -1521,3 +1521,6 @@ Built 2026-12-08 (`documentation/Approvals.md` › *Changed in forge 66c-2*): th
 
 ## Forge 66c-3: review links sent and revoked
 Built 2026-12-08 (`documentation/Approvals.md` and `Clients.md` › *Changed in forge 66c-3*): the *Review link address* node (`approvals.reviewUrl`), `url` from `approvals.link`, the `approvals.revoke` tool, the clients app's `reviewConnection`/`reviewFrom` fields and `sendReview` tool, and the review page treating a request the guest already decided as decided. Later parts: fixtures that seed the starter register `approvalsnodes.Contribute`; public pages are served by the backend's own port, so a walk sets `FOUNDATION_PUBLIC_URL` to it (no Vite proxy).
+
+## Forge 62h-2a: the social publishing contract
+Built 2026-12-08 (`documentation/Social.md` › *Built in forge 62h-2a*): `social.publishing@1` (`account.check`, keyed `post.create` with base64 images, `post.delete`, `post.metrics`, `check`), the Social test server `socialtest.network` scripted by `socialtest.control@1` and driven by `socialtest.call`/`socialtest.state`, and `social/contracttest`, wired from `wiring/social.go`. Later parts: every social network type passes `contracttest.Run`; publishing goes through the contract's keyed `post.create`, never a network's API from a graph.
