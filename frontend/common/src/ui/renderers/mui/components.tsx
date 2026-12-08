@@ -62,6 +62,7 @@ import type { RendererProps } from '../../points.ts'
 import { ErrorBox } from '../../UiRenderer.tsx'
 import { NamedIcon } from './icons.tsx'
 import { timeText, type TimeFormat } from './timeText.ts'
+import { imageSrc } from './imageSrc.ts'
 import { mentionOptions, mentionQuery, pickMention, type Mentionable } from './mentions.ts'
 import type { Field } from '../record/fields.ts'
 import { FieldDisplay } from '../record/FieldValue.tsx'
@@ -161,6 +162,14 @@ export function MuiAvatar(p: P) {
       {name.slice(0, 1).toUpperCase()}
     </Avatar>
   )
+}
+
+export function MuiImage(p: P) {
+  const src = imageSrc(p.props.src)
+  const width = typeof p.props.width === 'number' ? p.props.width : undefined
+  const height = typeof p.props.height === 'number' ? p.props.height : undefined
+  if (!src) return null
+  return <Box component="img" src={src} alt={str(p.props.alt)} sx={{ width, height, maxWidth: '100%', display: 'block', borderRadius: p.props.rounded ? 1 : 0 }} />
 }
 
 export function MuiChip(p: P) {
