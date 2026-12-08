@@ -17,6 +17,9 @@ import TableChartIcon from '@mui/icons-material/TableChart'
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth'
 import EventIcon from '@mui/icons-material/Event'
 import EventNoteIcon from '@mui/icons-material/EventNote'
+// My plan's block card (forge 46d)
+import EventBusyIcon from '@mui/icons-material/EventBusy'
+import RedoIcon from '@mui/icons-material/Redo'
 // Infrastructure (forge 20g)
 import DashboardIcon from '@mui/icons-material/Dashboard'
 import DnsIcon from '@mui/icons-material/Dns'
@@ -241,6 +244,8 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   calendar_month: CalendarMonthIcon,
   event: EventIcon,
   event_note: EventNoteIcon,
+  event_busy: EventBusyIcon,
+  redo: RedoIcon,
   notes: NotesIcon,
   title: TitleIcon,
   format_list_bulleted: FormatListBulletedIcon,
