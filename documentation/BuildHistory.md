@@ -1494,3 +1494,6 @@ Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2a*): the `doc
 
 ## Forge 62m-2b: page keepers' runs
 Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2b*): `docs-keeperRun` (the job, as the app) calls the keeper's agent graph `docs-keeperAgent` as the keeper; `docs.keeper.run`, the hourly `onKeeperHour` and `onKeeperMentioned` enqueue it with keyed job ids; the keeper answers a comment in its thread once and records its report; a section holding its pending suggestion is not written again. A stack that imports the docs app now needs the tool nodes (`llm.agent`, `tools.select`) and the authz nodes.
+
+## Forge 62m-2c: keeper chips and the living GTM plan
+Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2c*, `documentation/GTM.md` › *Built in forge 62m-2c*): keeper chips on a page's owned headings (`doc.richText`'s `keeper` prop), bound blocks from fenced Markdown (`docs.BoundFences`), and the gtm app's `gtm.planPage`, which makes a plan's living Docs page with live tables and a keeper that the *Plan reader* role, granted by the `onPlanPage` trigger, lets read the plan. A page a graph makes with live tables comes from Markdown fences, never hand-built ProseMirror.
