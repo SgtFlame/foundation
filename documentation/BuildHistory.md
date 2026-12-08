@@ -1482,3 +1482,6 @@ Built 2026-12-08 (`documentation/Docs.md` › *Changed in forge 62a-2*): *Positi
 
 ## Forge 62a-3: the GTM strategist
 Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62a-3*): the 🧭 GTM strategist chat mode, `features/gtm/mode`, wired from `wiring/gtm.go`; `gtmChannel.kind` defaults to `outbound`, so a channel made with only a name is accepted. A mode for an installed app's tools names them `<appId>.<tool>` in its `toolList`, and its instructions head with `# Mode: <label>`.
+
+## Forge 62m-1a: bound blocks
+Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-1a*): the `boundTable` and `boundFigure` nodes in `text/prosemirror` (their derived Markdown, plain text and HTML from the values they last wrote), `docs.Binding`, `docs.CheckBinding` and `docs.Written` (a binding checked and run as the caller), and the `docs.bind` tool suggesting one into a page. A bound block keeps its caption as inline content so suggestions can mark it; a new block kind that must be suggestable needs text too. Later parts draw these blocks in the editor (62m-1b) and give `docs.bind` to chat modes.
