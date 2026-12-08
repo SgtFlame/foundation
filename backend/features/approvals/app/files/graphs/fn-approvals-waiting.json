@@ -1,0 +1,128 @@
+{
+  "id": "fn-approvals-waiting",
+  "name": "Approvals waiting",
+  "description": "The waiting requests (forge 66b) as the caller sees them: those waiting on the caller's decision (an approver who has not approved yet) and those the caller asked, newest first.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:approvals",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprRequest\", where: {status: \"waiting\"}, sort: [{field: \"_createdAt\", desc: true}], limit: 200}"
+      }
+    },
+    {
+      "id": "reqs",
+      "type": "records.query",
+      "title": "Waiting requests",
+      "position": {
+        "x": 340,
+        "y": 0
+      }
+    },
+    {
+      "id": "shape",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let me = string(user ?? \"\");\n{toDecide: map(filter(reqs ?? [], me in (#.approvers ?? []) \u0026\u0026 !(me in (#.approvedBy ?? []))), ({id: string(#._id), title: #.title, entity: #.entity, record: #.record, version: #.version, rule: #.rule, due: #.due, group: #.group, requestedBy: string(#.requestedBy ?? \"\")})),\n asked: map(filter(reqs ?? [], string(#.requestedBy ?? \"\") == me), ({id: string(#._id), title: #.title, entity: #.entity, record: #.record, version: #.version, rule: #.rule, due: #.due, group: #.group, approvers: #.approvers ?? [], approvedBy: #.approvedBy ?? []}))}"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "waiting",
+            "type": "json",
+            "description": "{toDecide: [{id, title, entity, record, version, rule, due, group, requestedBy}], asked: [{id, title, entity, record, version, rule, due, group, approvers, approvedBy}]}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reqs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "reqs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "reqs"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shape",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "waiting"
+      }
+    }
+  ]
+}

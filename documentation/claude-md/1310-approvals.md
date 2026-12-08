@@ -1,0 +1,1 @@
+**Approvals** (`features/approvals/app`, forge 66b-1, `documentation/Approvals.md`): the `approvals` library app, seeded by Forge's starter after `clients`; a publish asks `approvals.gate` at the moment it publishes, never a copy of a status, and only the app changes a request (its triggers fold decisions and mark edited subjects stale).

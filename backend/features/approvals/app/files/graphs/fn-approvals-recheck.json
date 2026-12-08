@@ -1,0 +1,300 @@
+{
+  "id": "fn-approvals-recheck",
+  "name": "Recheck a subject's approvals",
+  "description": "Marks a subject's waiting and approved requests stale when its text is no longer what they were asked for (forge 66b), as the caller (the change triggers run it as the app), with a note. Gives the ids marked stale.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:approvals",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "entity",
+            "type": "string",
+            "description": "The subject's entity type: gtmContentItem, gtmSocialPost or docsPage"
+          },
+          {
+            "id": "id",
+            "type": "string",
+            "description": "The subject record's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprRequest\", where: {entity: string(entity ?? \"\"), record: string(id ?? \"\")}, sort: [{field: \"_createdAt\", desc: true}], limit: 50}"
+      }
+    },
+    {
+      "id": "reqs",
+      "type": "records.query",
+      "title": "The subject's requests",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: string(entity ?? \"\") in [\"gtmContentItem\", \"gtmSocialPost\", \"docsPage\"] ? string(entity) : \"apprRequest\", where: {_id: string(id ?? \"\")}, limit: 1}"
+      }
+    },
+    {
+      "id": "subj",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "stale",
+      "type": "data.expression",
+      "title": "The requests whose text changed",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ent = string(entity ?? \"\"); let r = len(subj ?? []) \u003e 0 ? subj[0] : nil;\nlet shown = ent == \"docsPage\" ? string(r?.hash ?? \"\") : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \": \" + string(r?.text ?? \"\") : string(r?.title ?? \"\") + \"\\n\\n\" + string(r?.body ?? \"\");\nr == nil ? [] : map(filter(reqs ?? [], #.status in [\"waiting\", \"approved\"] \u0026\u0026 string(#.shown ?? \"\") != shown), string(#._id))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each stale request",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprRequest\", set: {status: \"stale\", note: \"It changed after approval was asked; ask again\"}}"
+      }
+    },
+    {
+      "id": "mark",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "stale",
+            "type": "json",
+            "description": "The ids of the requests marked stale"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reqs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "subj",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "reqs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "reqs"
+      }
+    },
+    {
+      "from": {
+        "node": "subj",
+        "pin": "records"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "subj"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stale",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stale",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "stale"
+      }
+    }
+  ]
+}

@@ -1,0 +1,354 @@
+{
+  "id": "cmd-approvals-request-ask",
+  "name": "approvals.request.ask",
+  "description": "Asks the approvers to approve a subject as it is now (forge 66b): reads the content item, social post or Docs page, and makes an apprRequest at the target with its version (_seq), shown (the text the approvers see and the gate compares: an item's title and body, a post's network and text, a page's content hash), the asker, approvers, rule, due and group, waiting. Refused for a subject that is missing or of another type, or without approvers.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:approvals",
+  "spec": {
+    "command": "request.ask",
+    "title": "Ask for approval",
+    "description": "Asks the approvers to approve the subject as it is now; the target is the new request's id. Refused for a subject that is missing or not a gtmContentItem, gtmSocialPost or docsPage, or without approvers.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "description": "The subject's entity type: gtmContentItem, gtmSocialPost or docsPage"
+        },
+        "id": {
+          "type": "string",
+          "description": "The subject record's id"
+        },
+        "approvers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The user ids of the people who decide"
+        },
+        "rule": {
+          "type": "string",
+          "description": "any (one approval approves it, the default) or all (every approver)"
+        },
+        "due": {
+          "type": "string",
+          "description": "When an answer is wanted, an RFC 3339 time"
+        },
+        "group": {
+          "type": "string",
+          "description": "The group of requests asked together; the request's own id when left out"
+        },
+        "title": {
+          "type": "string",
+          "description": "What it is, for lists; the subject's title when left out"
+        }
+      },
+      "required": [
+        "entity",
+        "id",
+        "approvers"
+      ]
+    },
+    "area": "rec",
+    "targetType": "apprRequest",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "title": "The subject (its app may not be installed, so the type is named here)",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: string(args.entity ?? \"\") in [\"gtmContentItem\", \"gtmSocialPost\", \"docsPage\"] ? string(args.entity) : \"apprRequest\", where: {_id: string(args.id ?? \"\")}, limit: 1}"
+      }
+    },
+    {
+      "id": "found",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ent = string(args.entity ?? \"\"); let id = string(args.id ?? \"\");\nlet r = len(rows ?? []) \u003e 0 ? rows[0] : nil;\nlet apps = filter(map(args.approvers ?? [], trim(string(#))), # != \"\");\nlet rule = string(args.rule ?? \"\") == \"\" ? \"any\" : string(args.rule);\nlet shown = ent == \"docsPage\" ? string(r?.hash ?? \"\") : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \": \" + string(r?.text ?? \"\") : string(r?.title ?? \"\") + \"\\n\\n\" + string(r?.body ?? \"\");\n{problem: state != nil ? \"this request exists already\"\n   : !(ent in [\"gtmContentItem\", \"gtmSocialPost\", \"docsPage\"]) ? \"approvals are for gtmContentItem, gtmSocialPost and docsPage records, not \" + ent\n   : r == nil ? \"there is no \" + ent + \" \" + id\n   : len(apps) == 0 ? \"name who approves\"\n   : !(rule in [\"any\", \"all\"]) ? \"the rule is any or all, not \" + rule : \"\",\n values: {entity: ent, record: id, version: int(r?._seq ?? 0), shown: shown,\n   title: string(args.title ?? \"\") != \"\" ? string(args.title) : string(r?.title ?? \"\") != \"\" ? string(r?.title) : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \" post\" : id,\n   requestedBy: user, approvers: apps, rule: rule, due: string(args.due ?? \"\") == \"\" ? nil : args.due,\n   group: string(args.group ?? \"\") == \"\" ? target : string(args.group), status: \"waiting\", approvedBy: []}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "decide.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "decide.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "decide.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The request",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "apprRequest"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "q",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "records"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}
