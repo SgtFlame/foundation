@@ -160,6 +160,13 @@
       "name": "Published at",
       "type": "text",
       "description": "Where it was published"
+    },
+    {
+      "id": "color",
+      "name": "Colour",
+      "type": "formula",
+      "description": "The theme colour the content calendar draws it in, by kind (forge 62h-1b)",
+      "formula": "kind == \"post\" ? \"primary\" : kind == \"thread\" ? \"info\" : kind == \"newsletter\" ? \"success\" : kind == \"article\" ? \"secondary\" : \"warning\""
     }
   ],
   "indexes": [
