@@ -1,0 +1,152 @@
+{
+  "id": "gtmSocialPost",
+  "name": "Social post",
+  "owner": "app:gtm",
+  "description": "A content item's text for one social network (forge 62h-1), with its images from Volumes and its schedule; published by hand until 62h-2 publishes it.",
+  "titleField": "text",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "item",
+      "name": "Content item",
+      "type": "relation",
+      "description": "The content item it carries",
+      "relation": {
+        "entity": "gtmContentItem"
+      },
+      "required": true
+    },
+    {
+      "id": "network",
+      "name": "Network",
+      "type": "enum",
+      "description": "The network it is written for",
+      "options": [
+        {
+          "id": "bluesky",
+          "name": "Bluesky"
+        },
+        {
+          "id": "mastodon",
+          "name": "Mastodon"
+        },
+        {
+          "id": "linkedin",
+          "name": "LinkedIn"
+        },
+        {
+          "id": "x",
+          "name": "X"
+        }
+      ],
+      "required": true,
+      "default": "bluesky"
+    },
+    {
+      "id": "text",
+      "name": "Text",
+      "type": "longText",
+      "description": "The post's text, within the network's length",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "images",
+      "name": "Images",
+      "type": "list",
+      "description": "Images from Volumes, in order",
+      "items": {
+        "type": "volumeFile"
+      }
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "Where it is",
+      "options": [
+        {
+          "id": "proposed",
+          "name": "Proposed"
+        },
+        {
+          "id": "draft",
+          "name": "Draft"
+        },
+        {
+          "id": "approved",
+          "name": "Approved"
+        },
+        {
+          "id": "scheduled",
+          "name": "Scheduled"
+        },
+        {
+          "id": "published",
+          "name": "Published"
+        },
+        {
+          "id": "failed",
+          "name": "Failed"
+        }
+      ],
+      "default": "draft"
+    },
+    {
+      "id": "scheduledAt",
+      "name": "Scheduled at",
+      "type": "dateTime",
+      "description": "When it goes out (UTC)"
+    },
+    {
+      "id": "company",
+      "name": "Client",
+      "type": "relation",
+      "description": "The client company it is for, as its item's",
+      "relation": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "batch",
+      "name": "Proposal batch",
+      "type": "text",
+      "description": "The batch of proposals it came in"
+    },
+    {
+      "id": "url",
+      "name": "Published at",
+      "type": "text",
+      "description": "Where it was published"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    },
+    {
+      "id": "by_item",
+      "fields": [
+        "item"
+      ]
+    },
+    {
+      "id": "by_batch",
+      "fields": [
+        "batch"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,289 @@
+{
+  "id": "fn-gtm-contentCalendar",
+  "name": "Content calendar",
+  "description": "The content items of a go-to-market plan whose date falls from one time to another (UTC), oldest first, each with its social posts, as the caller may read them; for one client company, the business's own content (company own) or all. Items without a date are left out.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "plan",
+            "type": "string",
+            "description": "The plan's id"
+          },
+          {
+            "id": "from",
+            "type": "string",
+            "description": "The first time, UTC, RFC 3339 (such as 2027-01-01T00:00:00Z)"
+          },
+          {
+            "id": "to",
+            "type": "string",
+            "description": "The time after the last, UTC, RFC 3339"
+          },
+          {
+            "id": "company",
+            "type": "string",
+            "optional": true,
+            "description": "A client company's id, own for the business's own content, or empty for all"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "let c = trim(company ?? \"\");\nlet base = [{field: \"plan\", value: plan}, {field: \"date\", op: \"gte\", value: from}, {field: \"date\", op: \"lt\", value: to}];\n{filter: {\"and\": c == \"\" ? base : [base[0], base[1], base[2], {field: \"company\", value: c == \"own\" ? nil : c}]},\n sort: [{field: \"date\"}], limit: 200}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "items",
+      "type": "records.query",
+      "title": "The items in the range",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmContentItem"
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {plan: plan}, limit: 1000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "posts",
+      "type": "records.query",
+      "title": "The plan's social posts",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSocialPost"
+      }
+    },
+    {
+      "id": "shaped",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "map(items, { let it = #; {id: it._id, title: it.title, kind: it.kind, status: it.status, date: it.date, campaign: it.campaign, channel: it.channel, company: it.company, body: it.body,\n  posts: map(filter(posts, #.item == it._id), ({id: #._id, network: #.network, text: #.text, status: #.status}))} })",
+        "type": "json"
+      }
+    },
+    {
+      "id": "summary",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "expr": "string(len(items)) + \" content items from \" + from + \" to \" + to",
+        "type": "string"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "items",
+            "type": "json",
+            "description": "The items, [{id, title, kind, status, date, campaign, channel, company, body, posts: [{id, network, text, status}]}]"
+          },
+          {
+            "id": "summary",
+            "type": "string",
+            "description": "What it found, in a line"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "q",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "q",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "to"
+      },
+      "to": {
+        "node": "q",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "q",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "posts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "posts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "records"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "to"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "summary",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "summary"
+      }
+    }
+  ]
+}

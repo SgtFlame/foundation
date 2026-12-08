@@ -1,0 +1,587 @@
+{
+  "id": "cmd-gtm-content-propose",
+  "name": "gtm.content.propose",
+  "description": "Makes a batch of proposed content items for a plan with their social posts, all in one commit, so a marketer reviews them together: approves each (content.approve) or discards the batch whole (content.discard). The target is the batch's id and its first item's; the others are \u003cbatch\u003e-\u003cn\u003e, and each item's post for a network \u003citem\u003e-\u003cnetwork\u003e.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "content.propose",
+    "title": "Propose content",
+    "description": "Proposes content items for plan (the target is the new batch's id): at most 20 items, each {title, kind, date, campaign, channel, body, posts: [{network, text}]}. Each item and post is made with status proposed. Marketers only.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "type": "string",
+          "description": "The plan's id"
+        },
+        "company": {
+          "type": "string",
+          "description": "The client company the items are for; empty for the business's own marketing"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "description": "The proposals, [{title, kind (post, thread, newsletter, article or video), date (UTC, RFC 3339), campaign, channel, body, posts: [{network (bluesky, mastodon, linkedin or x), text}]}]",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "campaign": {
+                "type": "string"
+              },
+              "channel": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "posts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "network": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "network",
+                    "text"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "title"
+            ]
+          }
+        }
+      },
+      "required": [
+        "plan",
+        "items"
+      ]
+    },
+    "area": "rec",
+    "targetType": "gtmContentItem",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "planId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(args.plan ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "planGet",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmPlan"
+      }
+    },
+    {
+      "id": "batch",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "let t = target;\nlet owner = user == \"\" ? nil : user;\nlet company = trim(args.company ?? \"\") == \"\" ? nil : trim(args.company);\nlet nets = [\"bluesky\", \"mastodon\", \"linkedin\", \"x\"];\nlet kinds = [\"post\", \"thread\", \"newsletter\", \"article\", \"video\"];\nlet items = map(args.items ?? [], { let it = #; let id = #index == 0 ? t : t + \"-\" + string(#index); {\n  id: id,\n  values: {plan: args.plan, title: trim(it.title ?? \"\"), kind: (it.kind ?? \"\") in kinds ? it.kind : \"post\", status: \"proposed\",\n    date: (it.date ?? \"\") == \"\" ? nil : it.date, campaign: (it.campaign ?? \"\") == \"\" ? nil : it.campaign,\n    channel: (it.channel ?? \"\") == \"\" ? nil : it.channel, company: company, owner: owner, body: it.body, batch: t},\n  posts: map(filter(it.posts ?? [], (#.network ?? \"\") in nets), ({id: id + \"-\" + #.network, values: {plan: args.plan, item: id, network: #.network, text: #.text, status: \"proposed\", scheduledAt: (it.date ?? \"\") == \"\" ? nil : it.date, company: company, batch: t}}))\n} });\n{problem: state != nil ? \"there is already a content item \" + t\n   : plan == nil ? \"there is no plan \" + (args.plan ?? \"\")\n   : any(items, #.values.title == \"\") ? \"give every proposal a title\" : \"\",\n items: items,\n posts: flatten(map(items, #.posts))}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "batch.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "batch.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "itemList",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "batch.items",
+        "type": "json"
+      }
+    },
+    {
+      "id": "itemEach",
+      "type": "flow.forEach",
+      "title": "Make each proposed item",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "itemId",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "itemV",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "itemMake",
+      "type": "records.create",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmContentItem"
+      }
+    },
+    {
+      "id": "postList",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "expr": "batch.posts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "postEach",
+      "type": "flow.forEach",
+      "title": "Make each of their social posts",
+      "position": {
+        "x": 2380,
+        "y": 400
+      }
+    },
+    {
+      "id": "postId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "postV",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "postMake",
+      "type": "records.create",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSocialPost"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "planId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "planId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "planGet",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "batch",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "batch",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "batch",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "batch",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "planGet",
+        "pin": "record"
+      },
+      "to": {
+        "node": "batch",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "batch",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "batch"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "batch",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "batch"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "itemEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "batch",
+        "pin": "value"
+      },
+      "to": {
+        "node": "itemList",
+        "pin": "batch"
+      }
+    },
+    {
+      "from": {
+        "node": "itemList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "itemEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "itemEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "itemMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "itemEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "itemId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "itemId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "itemMake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "itemEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "itemV",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "itemV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "itemMake",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "itemEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "postEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "batch",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postList",
+        "pin": "batch"
+      }
+    },
+    {
+      "from": {
+        "node": "postList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "postEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "postMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "postId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "postId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postMake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "postEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "postV",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "postV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postMake",
+        "pin": "values"
+      }
+    }
+  ]
+}

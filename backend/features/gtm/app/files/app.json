@@ -13,7 +13,9 @@
     "gtmGoal",
     "gtmBudgetLine",
     "gtmCampaign",
-    "gtmDecision"
+    "gtmDecision",
+    "gtmContentItem",
+    "gtmSocialPost"
   ],
   "commands": [
     {
@@ -36,6 +38,27 @@
       "action": "entity:gtmPlan.delete",
       "title": "Discard a draft plan",
       "description": "Deletes the target draft plan and every record of it in one commit"
+    },
+    {
+      "type": "content.propose",
+      "graph": "cmd-gtm-content-propose",
+      "action": "entity:gtmContentItem.create",
+      "title": "Propose content",
+      "description": "Makes a batch of proposed content items with their social posts in one commit (forge 62h-1); the target is the batch's id and its first item's"
+    },
+    {
+      "type": "content.approve",
+      "graph": "cmd-gtm-content-approve",
+      "action": "entity:gtmContentItem.update",
+      "title": "Approve content",
+      "description": "Approves the target content item and its social posts: scheduled when it has a date, else approved"
+    },
+    {
+      "type": "content.discard",
+      "graph": "cmd-gtm-content-discard",
+      "action": "entity:gtmContentItem.delete",
+      "title": "Discard proposals",
+      "description": "Deletes the proposals of the target batch still waiting for review, with their social posts, in one commit"
     }
   ],
   "roles": [
@@ -54,7 +77,9 @@
         "entity:gtmGoal.*",
         "entity:gtmBudgetLine.*",
         "entity:gtmCampaign.*",
-        "entity:gtmDecision.*"
+        "entity:gtmDecision.*",
+        "entity:gtmContentItem.*",
+        "entity:gtmSocialPost.*"
       ]
     },
     {
@@ -71,7 +96,9 @@
         "entity:gtmGoal.read",
         "entity:gtmBudgetLine.read",
         "entity:gtmCampaign.read",
-        "entity:gtmDecision.read"
+        "entity:gtmDecision.read",
+        "entity:gtmContentItem.read",
+        "entity:gtmSocialPost.read"
       ]
     },
     {
@@ -88,7 +115,9 @@
         "entity:gtmGoal.read",
         "entity:gtmBudgetLine.read",
         "entity:gtmCampaign.read",
-        "entity:gtmDecision.read"
+        "entity:gtmDecision.read",
+        "entity:gtmContentItem.read",
+        "entity:gtmSocialPost.read"
       ],
       "rowRules": {
         "gtmPlan": "principal.hasRole('planReader', [string(record._id ?? \"\")])",
@@ -100,7 +129,9 @@
         "gtmGoal": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
         "gtmBudgetLine": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
         "gtmCampaign": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
-        "gtmDecision": "principal.hasRole('planReader', [string(record.plan ?? \"\")])"
+        "gtmDecision": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmContentItem": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmSocialPost": "principal.hasRole('planReader', [string(record.plan ?? \"\")])"
       },
       "agentWarning": "An agent that is a Plan reader reads the whole plan and every record of it"
     }
@@ -154,6 +185,20 @@
       "title": "Make a plan's living page",
       "effect": "write",
       "description": "Makes a plan's living plan page in a Docs Volume (args {plan, volume}): Where it stands from the plan's summary, live tables of its campaigns and decisions, Links and Still open, kept current daily by a Plan keeper that reads only that plan; gives the page's id, or the page the plan has already"
+    },
+    {
+      "name": "contentCalendar",
+      "graph": "fn-gtm-contentCalendar",
+      "title": "Content calendar",
+      "effect": "read",
+      "description": "The content items of a plan from one date to another (UTC), each with its social posts; for one client company, or the business's own (company \"own\"), or all"
+    },
+    {
+      "name": "proposeContent",
+      "graph": "fn-gtm-proposeContent",
+      "title": "Propose content",
+      "effect": "write",
+      "description": "Proposes a batch of content items for a plan, each with its text for each social network, in one commit (status proposed); a marketer approves each or discards the batch whole. Gives the batch's id"
     }
   ],
   "triggers": [
