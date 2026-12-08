@@ -1,0 +1,372 @@
+{
+  "id": "fn-clients-list",
+  "name": "List clients",
+  "description": "The clients (forge 66a), as the caller may read them, with their status and, for a month (YYYY-MM, this month when left out), each retainer line's done and planned counts from the client's content items (gtmContentItem by company and date): a post or thread is done once published, other kinds once approved. Proposed clients first, then by name; ended clients only when asked.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "month",
+            "type": "string",
+            "optional": true,
+            "description": "The month, YYYY-MM; this month (UTC) when left out"
+          },
+          {
+            "id": "ended",
+            "type": "bool",
+            "optional": true,
+            "description": "List ended clients too"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "range",
+      "type": "data.expression",
+      "title": "The month's range",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let m = trim(string(month ?? \"\"));\nlet mm = len(m) == 7 \u0026\u0026 m[4:5] == \"-\" ? m : date(clock).UTC().Format(\"2006-01\");\nlet y = int(mm[0:4]);\nlet n = int(mm[5:7]);\nlet ny = n == 12 ? y + 1 : y;\nlet nn = n == 12 ? 1 : n + 1;\n{month: mm, from: mm + \"-01T00:00:00Z\", to: string(ny) + \"-\" + (nn \u003c 10 ? \"0\" : \"\") + string(nn) + \"-01T00:00:00Z\",\n first: mm + \"-01\", last: string(ny) + \"-\" + (nn \u003c 10 ? \"0\" : \"\") + string(nn) + \"-01\"}"
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{sort: [{field: \"name\"}], limit: 500, expand: [\"approvers\"]}"
+      }
+    },
+    {
+      "id": "clients",
+      "type": "records.query",
+      "title": "The clients",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "lq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 2000}"
+      }
+    },
+    {
+      "id": "lines",
+      "type": "records.query",
+      "title": "Their retainer lines",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "cwRetainer"
+      }
+    },
+    {
+      "id": "iq",
+      "type": "data.expression",
+      "title": "The month's content items (gtm's, named here)",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmContentItem\", filter: {\"and\": [{field: \"date\", op: \"gte\", value: range.from}, {field: \"date\", op: \"lt\", value: range.to}]},\n fields: [\"title\", \"kind\", \"status\", \"date\", \"company\"], limit: 2000}"
+      }
+    },
+    {
+      "id": "items",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "shaped",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let its = map(filter(items ?? [], #.status != \"cancelled\"), { let k = #.kind == \"thread\" ? \"post\" : #.kind in [\"post\", \"article\", \"newsletter\", \"video\"] ? #.kind : \"other\";\n  ({id: #._id, title: #.title, kind: #.kind, status: #.status, date: #.date, company: string(#.company ?? \"\"), k: k, done: k == \"post\" ? #.status == \"published\" : #.status in [\"approved\", \"scheduled\", \"published\"]}) });\nlet kept = filter(clients ?? [], (ended ?? false) || (#.status ?? \"\") != \"ended\");\nlet ordered = concat(filter(kept, #.status == \"proposed\"), filter(kept, #.status != \"proposed\"));\nmap(ordered, {\n  let c = #; let mine = filter(its, #.company == string(c._id));\n    ({id: c._id, name: c.name, status: c.status ?? \"onboarding\", owner: c.owner, company: c.company, deal: c.deal,\n     project: c.project ?? \"\", home: c.home ?? \"\", space: c.space ?? \"\", notes: c.notes ?? \"\", startedAt: c.startedAt, endedAt: c.endedAt,\n     approvers: map(c._expanded?.approvers ?? [], ({id: #._id, name: #._title ?? #.name ?? \"\", email: #.email ?? \"\"})),\n     retainer: map(filter(lines ?? [], string(#.client) == string(c._id) \u0026\u0026 string(#.from ?? \"\") \u003c range.last \u0026\u0026 (string(#.until ?? \"\") == \"\" || string(#.until) \u003e= range.first)), { let l = #;\n       ({kind: l.kind, perMonth: l.perMonth, done: len(filter(mine, #.k == l.kind \u0026\u0026 #.done)), planned: len(filter(mine, #.k == l.kind))}) }),\n     items: map(mine, ({id: #.id, title: #.title, kind: #.kind, status: #.status, date: #.date}))})\n})"
+      }
+    },
+    {
+      "id": "summary",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(len(shaped)) + \" clients, \" + range.month"
+      }
+    },
+    {
+      "id": "outMonth",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "range.month"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "month",
+            "type": "string",
+            "description": "The month counted, YYYY-MM"
+          },
+          {
+            "id": "clients",
+            "type": "json",
+            "description": "The clients, [{id, name, status, owner, company, deal, project, home, space, approvers, retainer: [{kind, perMonth, done, planned}], items: [{id, title, kind, status, date}]}]"
+          },
+          {
+            "id": "summary",
+            "type": "string",
+            "description": "What it found, in a line"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "month"
+      },
+      "to": {
+        "node": "range",
+        "pin": "month"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "range",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "clients",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "lq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lines",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "iq",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "iq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "clients",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "clients"
+      }
+    },
+    {
+      "from": {
+        "node": "lines",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "lines"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "ended"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "ended"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "shaped"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outMonth",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "outMonth",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "month"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "clients"
+      }
+    },
+    {
+      "from": {
+        "node": "summary",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "summary"
+      }
+    }
+  ]
+}

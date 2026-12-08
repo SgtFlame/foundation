@@ -1,0 +1,2 @@
+## Forge 66a-1: the clients library app
+Built 2026-12-08 (`documentation/Clients.md` › *Built in forge 66a-1*): the `clients` app with `cwClient` (its id the company's) and `cwRetainer`, the roles *Client manager* and *Client contributor*, `client.propose`/`client.make`, the `onDealWon` trigger on the `client-work` pipeline, and the `list`, `describe`, `makeSpace` and `pipeline` tools. Later parts: the Clients app's pages (66a-2), approvals (66b) and review links (66c) hang on the client; a retainer's progress is read from `gtmContentItem`, not projected.
