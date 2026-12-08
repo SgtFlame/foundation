@@ -1,0 +1,1 @@
+**Bound blocks** (forge 62m-1a, `documentation/Docs.md` › *Built in forge 62m-1a*): a page's live table or figure is a `boundTable`/`boundFigure` holding a `docs.Binding` (never SQL), checked and run only through `docs.CheckBinding`/`docs.Written` as the caller, and added by a model only as a suggestion (`docs.bind`).

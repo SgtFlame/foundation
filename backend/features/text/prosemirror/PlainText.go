@@ -37,6 +37,8 @@ func (p *plainer) block(n Node) []string {
 			rows = append(rows, strings.Join(cells, "\t"))
 		}
 		return rows
+	case BoundTable, BoundFigure:
+		return boundPlain(p.inline(n.Content), n)
 	case "codeBlock", "code_block":
 		return []string{plain(n)}
 	case "horizontalRule", "horizontal_rule", "pageBreak", "sectionBreak", "tableOfContents":

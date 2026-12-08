@@ -133,6 +133,8 @@ func (r *renderer) block(n Node) string {
 		})
 	case "table":
 		return r.table(n)
+	case BoundTable, BoundFigure:
+		return r.bound(n)
 	case "image":
 		return image(n)
 	case "mathBlock", "math_display", "blockMath":
