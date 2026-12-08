@@ -214,3 +214,6 @@ Built 2026-12-08 (`Planner.md` › *Changed in forge 46c*). A person who turns o
 - **Roles**: the app role `planner` (held by the app's principal through its own grants) reads `taskItem` and `tasksProject` and writes `calTaskPlan`; the manifest lists Tasks' two types in `entities`, so the Tasks app is installed before Calendar (Forge's starter seeds it first).
 
 Test: forge's `go test ./features/starter/calendar -run 'TestAutoPlan|TestPlanPreview'`.
+
+## Changed in forge 46d: moving and pinning planned blocks
+Built 2026-12-08. `calendar.block.set {start?, end?, pinned?}` (graph `cmd-calendar-block-set`, target a block's event) moves or pins a task block on the caller's own *Planner* calendar: a move keeps the block's length unless `end` is given and pins it unless `pinned` is given; `pinned: false` lets the planner move it again; any other event is refused. The trigger `onBlockChanged` plans the person's time again when they change or delete a block (the app's own writes, the plan itself, are left out), and `calendar.plan.apply` keeps the event already at a block's start, so a moved block keeps its record. Test: forge's `go test ./features/starter/calendar -run TestAutoPlan` and `./features/starter/taskboard -run TestMyPlan`.
