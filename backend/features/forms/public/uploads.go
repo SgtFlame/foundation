@@ -310,19 +310,11 @@ func (s *Server) upload(c *gin.Context) {
 
 // validStamp checks a page's stamp without using it up: signed for this
 // form and not older than MaxAge.
-func (s *Server) validStamp(ctx context.Context, d Deps, p published, st string, now time.Time, l Limits) bool {
-	parts := strings.Split(st, ".")
-	if len(parts) != 3 {
+func (s *Server) validStamp(ctx context.Context, d Deps, p published, raw string, now time.Time, l Limits) bool {
+	st, ok := readStamp(ctx, d, p, raw)
+	if !ok {
 		return false
 	}
-	k, err := key(ctx, d, p.tenant)
-	if err != nil || !hmac.Equal([]byte(mac(k, p.def.ID, parts[0]+"."+parts[1])), []byte(parts[2])) {
-		return false
-	}
-	ms, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		return false
-	}
-	age := now.Sub(time.UnixMilli(ms))
+	age := now.Sub(st.at)
 	return age >= -time.Minute && age <= l.MaxAge
 }

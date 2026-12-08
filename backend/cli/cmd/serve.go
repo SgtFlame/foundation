@@ -902,6 +902,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				configimpl.WithEnv(aisettings.ProvidersID, "openai.apiKey", os.Getenv("OPENAI_API_KEY")),
 			)
 		})
+		wiringEnv.Config = configService // features read settings (features/wiring: forms)
 		notifications.SetSettings(func(args features.ServiceArgs) notifications.Settings { // keepDays and muted kinds (forge 26e)
 			s, err := config.Read[notifications.Settings](configService, args, notifications.SectionID)
 			if err != nil {

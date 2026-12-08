@@ -30,6 +30,7 @@ package wiring
 
 import (
 	"context"
+	"github.com/SgtFlame/foundation/backend/features/config"
 	"os"
 	"slices"
 	"strings"
@@ -120,6 +121,10 @@ type Env struct {
 	// JetStreamFor is a tenant's JetStream (the projections'), set once
 	// the projections are made (forge 45b: public forms' rate limits).
 	JetStreamFor func(ctx context.Context, tenant uint64) (jetstream.JetStream, error)
+	// Config reads settings as a principal sees them (config.Read), set
+	// once the config service is made (forge 45b-2b: public forms' branding
+	// and Turnstile key).
+	Config config.Reader
 }
 
 // Knowledge is the knowledge base's root and services, or empty ones.

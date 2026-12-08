@@ -42,7 +42,7 @@
       "id": "theme",
       "name": "Theme",
       "type": "json",
-      "description": "Theme tokens for the form's look"
+      "description": "Theme tokens for the public page: {accent, background, text} as #rgb or #rrggbb (background and text only together), font (system, serif, rounded or mono), radius (0 to 24 px)"
     },
     {
       "id": "confirmation",
@@ -71,7 +71,7 @@
       "id": "spam",
       "name": "Spam protection",
       "type": "json",
-      "description": "{honeypot, captcha, ratePerMinute} for the public page"
+      "description": "{captcha, ratePerMinute} for the public page: captcha false turns the tenant's Turnstile off for this form; ratePerMinute replaces how many submissions one visitor may send a minute (5). The honeypot, stamp and challenge are always on"
     },
     {
       "id": "notify",

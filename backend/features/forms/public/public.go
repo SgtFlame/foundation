@@ -99,6 +99,47 @@ type Deps struct {
 	Limits    Limits
 	// Now is the clock (time.Now when nil), for tests.
 	Now func() time.Time
+	// Settings reads a tenant's forms section (branding, its Turnstile
+	// key); without it none is set.
+	Settings func(ctx context.Context, tenant uint64) Settings
+	// TurnstileURL replaces Cloudflare's siteverify address and HTTP the
+	// client asking it, for tests.
+	TurnstileURL string
+	HTTP         *http.Client
+}
+
+// settingsOf is a tenant's forms section, or none.
+func settingsOf(ctx context.Context, d Deps, tenant uint64) Settings {
+	if d.Settings == nil {
+		return Settings{}
+	}
+	return d.Settings(ctx, tenant)
+}
+
+// Spam is a form's own spam settings (formsForm.spam): captcha false
+// turns the tenant's Turnstile off for this form, and ratePerMinute
+// replaces how many submissions one visitor may send a minute.
+type Spam struct {
+	Captcha       *bool   `json:"captcha"`
+	RatePerMinute float64 `json:"ratePerMinute"`
+}
+
+func spamOf(p published) Spam {
+	var sp Spam
+	_ = json.Unmarshal(p.form["spam"], &sp)
+	if sp.RatePerMinute < 0 || sp.RatePerMinute > 600 {
+		sp.RatePerMinute = 0
+	}
+	return sp
+}
+
+// turnstileFor is the tenant's Turnstile key when this form asks it.
+func turnstileFor(st Settings, p published) (Turnstile, bool) {
+	sp := spamOf(p)
+	if !st.Turnstile.on() || (sp.Captcha != nil && !*sp.Captcha) {
+		return Turnstile{}, false
+	}
+	return st.Turnstile, true
 }
 
 // Server serves the public forms.
@@ -171,6 +212,15 @@ func find(ctx context.Context, d Deps, token string) (published, bool) {
 type view struct {
 	Title, Description, Action, Upload, Stamp, Error, Message string
 	Script                                                    template.JS
+	// Branding: the tenant's name and logo, the form's theme tokens
+	Brand string
+	// Logo is checked by logoOf (https, or a data: image other than SVG)
+	Logo  template.URL
+	Theme template.CSS
+	// Pow is the challenge's difficulty in bits (0: no attack seen)
+	Pow int
+	// TurnstileKey is the tenant's Turnstile site key when the form asks it
+	TurnstileKey string
 	// Pages are the form's steps; a form without pages has one, untitled
 	Pages  []pageView
 	Errors []problemView
@@ -232,7 +282,14 @@ func inputOf(kind string) string {
 func (s *Server) render(c *gin.Context, status int, d Deps, p published, values url.Values, probs []forms.Problem, msg string) {
 	v := view{Title: p.def.Title, Action: c.Request.URL.RequestURI(), Upload: Path + c.Param("token") + "/upload", Error: msg, Script: script}
 	_ = json.Unmarshal(p.form["description"], &v.Description)
-	stamp, err := s.stamp(c.Request.Context(), d, p)
+	ctx := c.Request.Context()
+	st := settingsOf(ctx, d, p.tenant)
+	s.brand(&v, st, p)
+	if t, ok := turnstileFor(st, p); ok {
+		v.TurnstileKey = t.SiteKey
+	}
+	v.Pow = s.difficulty(ctx, d, p)
+	stamp, err := s.stamp(ctx, d, p, v.Pow)
 	if err != nil {
 		log.Error(c.Request.Context(), err, "forms: cannot sign a public page")
 		c.String(http.StatusServiceUnavailable, "This form cannot be shown right now.")
@@ -307,12 +364,47 @@ func (s *Server) render(c *gin.Context, status int, d Deps, p published, values 
 	page(c, status, v)
 }
 
+// brand puts the tenant's name and logo and the form's theme on a page.
+func (s *Server) brand(v *view, st Settings, p published) {
+	v.Brand = strings.TrimSpace(st.Name)
+	v.Logo = template.URL(logoOf(st.Logo))
+	var t Theme
+	if json.Unmarshal(p.form["theme"], &t) == nil {
+		v.Theme = template.CSS(t.css())
+	}
+}
+
+// difficulty is the challenge a page drawn now carries: 0 unless the
+// form's bucket for everyone runs low (an attack).
+func (s *Server) difficulty(ctx context.Context, d Deps, p published) int {
+	l := d.Limits.withDefaults()
+	kv, err := rates(ctx, d, p.tenant)
+	if err != nil {
+		return 0
+	}
+	tokens, err := peek(ctx, kv, "form."+p.def.ID, l.PerForm, l.PerForm*10, s.now(d))
+	if err != nil {
+		return 0
+	}
+	return difficultyFor(tokens, l.PerForm*10)
+}
+
 func page(c *gin.Context, status int, v view) {
+	csp := "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; form-action 'self'; frame-ancestors *; base-uri 'none'"
+	if v.Logo != "" && strings.HasPrefix(string(v.Logo), "https://") {
+		if u, err := url.Parse(string(v.Logo)); err == nil && u.Host != "" {
+			csp = strings.Replace(csp, "img-src data:", "img-src data: https://"+u.Host, 1)
+		}
+	}
+	if v.TurnstileKey != "" {
+		csp = strings.Replace(csp, "script-src 'unsafe-inline'", "script-src 'unsafe-inline' https://challenges.cloudflare.com", 1)
+		csp = strings.Replace(csp, "connect-src 'self'", "connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com", 1)
+	}
 	c.Header("Content-Type", "text/html; charset=utf-8")
 	c.Header("Cache-Control", "no-store")
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
-	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors *; base-uri 'none'")
+	c.Header("Content-Security-Policy", csp)
 	c.Status(status)
 	if err := pages.ExecuteTemplate(c.Writer, "form.html", v); err != nil {
 		log.Error(c.Request.Context(), err, "forms: cannot render a public page")
@@ -370,9 +462,19 @@ func (s *Server) post(c *gin.Context) {
 	values := c.Request.PostForm
 	visitor := visitorOf(c.Request, p.tenant)
 	now := s.now(d)
-	allowed, err := s.allow(ctx, d, l, p, "visitor."+p.def.ID+"."+visitor, l.PerVisitor, now)
+	perVisitor := l.PerVisitor
+	if r := spamOf(p).RatePerMinute; r > 0 {
+		perVisitor = r
+	}
+	stamp, stamped := readStamp(ctx, d, p, values.Get(StampField))
+	solved := stamped && stamp.difficulty > 0 && Solves(stamp.raw, stamp.difficulty, values.Get(SolutionField))
+	allowed, err := s.allow(ctx, d, l, p, "visitor."+p.def.ID+"."+visitor, perVisitor, now)
 	if err == nil && allowed {
 		allowed, err = s.allowForm(ctx, d, l, p, now)
+		// under attack, a page whose challenge was solved still gets in
+		if err == nil && !allowed && solved {
+			allowed = true
+		}
 	}
 	if err == nil && !allowed {
 		c.Header("Retry-After", "60")
@@ -391,7 +493,24 @@ func (s *Server) post(c *gin.Context) {
 		confirm()
 		return
 	}
-	if !s.checkStamp(ctx, d, p, values.Get(StampField), now, l) {
+	if !stamped || !stamp.fresh(now, l) {
+		confirm()
+		return
+	}
+	// a page drawn under attack must carry its challenge's solution: a
+	// person whose browser did not solve it is asked to send again
+	if stamp.difficulty > 0 && !solved {
+		s.render(c, http.StatusUnprocessableEntity, d, p, values, nil, "This form is very busy. Please wait a moment and send it again (your browser needs JavaScript for this).")
+		return
+	}
+	if t, ok := turnstileFor(settingsOf(ctx, d, p.tenant), p); ok {
+		ip := c.ClientIP()
+		if !verifyTurnstile(ctx, d, t.SecretKey, values.Get(TurnstileField), ip) {
+			s.render(c, http.StatusUnprocessableEntity, d, p, values, nil, "Please complete the check above the Send button, then send again.")
+			return
+		}
+	}
+	if !useStamp(ctx, d, p, stamp, l) {
 		confirm()
 		return
 	}
@@ -573,14 +692,14 @@ func key(ctx context.Context, d Deps, tenant uint64) ([]byte, error) {
 	return e.Value(), nil
 }
 
-// stamp signs the render time and a fresh nonce for one form:
-// "<unix ms>.<nonce>.<mac>".
-func (s *Server) stamp(ctx context.Context, d Deps, p published) (string, error) {
+// stamp signs the render time, a fresh nonce and the challenge's
+// difficulty for one form: "<unix ms>.<nonce>.<difficulty>.<mac>".
+func (s *Server) stamp(ctx context.Context, d Deps, p published, difficulty int) (string, error) {
 	k, err := key(ctx, d, p.tenant)
 	if err != nil {
 		return "", err
 	}
-	body := strconv.FormatInt(s.now(d).UnixMilli(), 10) + "." + randomHex(12)
+	body := strconv.FormatInt(s.now(d).UnixMilli(), 10) + "." + randomHex(12) + "." + strconv.Itoa(difficulty)
 	return body + "." + mac(k, p.def.ID, body), nil
 }
 
@@ -590,34 +709,50 @@ func mac(k []byte, form, body string) string {
 	return base64.RawURLEncoding.EncodeToString(h.Sum(nil))
 }
 
-// checkStamp accepts a page's stamp once: signed for this form, rendered
-// at least MinFill and at most MaxAge ago, its nonce not used before.
-func (s *Server) checkStamp(ctx context.Context, d Deps, p published, st string, now time.Time, l Limits) bool {
+// stampOf is a page's stamp read back.
+type stampOf struct {
+	raw        string
+	at         time.Time
+	nonce      string
+	difficulty int
+}
+
+// readStamp reads a stamp signed for this form, or reports it forged.
+func readStamp(ctx context.Context, d Deps, p published, st string) (stampOf, bool) {
 	parts := strings.Split(st, ".")
-	if len(parts) != 3 {
-		return false
+	if len(parts) != 4 {
+		return stampOf{}, false
 	}
 	k, err := key(ctx, d, p.tenant)
 	if err != nil {
-		return false
+		return stampOf{}, false
 	}
-	body := parts[0] + "." + parts[1]
-	if !hmac.Equal([]byte(mac(k, p.def.ID, body)), []byte(parts[2])) {
-		return false
+	body := strings.Join(parts[:3], ".")
+	if !hmac.Equal([]byte(mac(k, p.def.ID, body)), []byte(parts[3])) {
+		return stampOf{}, false
 	}
-	ms, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		return false
+	ms, err1 := strconv.ParseInt(parts[0], 10, 64)
+	diff, err2 := strconv.Atoi(parts[2])
+	if err1 != nil || err2 != nil {
+		return stampOf{}, false
 	}
-	age := now.Sub(time.UnixMilli(ms))
-	if age < l.MinFill || age > l.MaxAge {
-		return false
-	}
+	return stampOf{raw: st, at: time.UnixMilli(ms), nonce: parts[1], difficulty: diff}, true
+}
+
+// fresh reports whether a stamp was rendered at least MinFill and at
+// most MaxAge ago.
+func (st stampOf) fresh(now time.Time, l Limits) bool {
+	age := now.Sub(st.at)
+	return age >= l.MinFill && age <= l.MaxAge
+}
+
+// use uses a stamp's nonce up: false when it was used before.
+func useStamp(ctx context.Context, d Deps, p published, st stampOf, l Limits) bool {
 	kv, err := kvOf(ctx, d, p.tenant, noncesBucket(p.tenant), "Public forms' used page nonces (forge 45b)", l.MaxAge+time.Minute)
 	if err != nil {
 		return false
 	}
-	_, err = kv.Create(ctx, parts[1], []byte(p.def.ID))
+	_, err = kv.Create(ctx, st.nonce, []byte(p.def.ID))
 	return err == nil
 }
 
