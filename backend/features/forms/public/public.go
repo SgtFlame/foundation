@@ -41,7 +41,7 @@ import (
 var log = logging.In("forms").Tags("public")
 
 // Path is where public forms are served; a form's link is Path + token.
-const Path = "/f/"
+const Path = forms.LinkPath
 
 // Limits are what a public form allows. The zero value is the defaults.
 type Limits struct {

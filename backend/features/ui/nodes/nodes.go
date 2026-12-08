@@ -320,6 +320,7 @@ func Contribute(reg *extensions.Registry) {
 		Host:        testHost,
 	})
 
+	contributeQRCode(reg) // QR code (forge 45e-2)
 	node(reg, 100, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: OnEvent}, Title: "On event", Category: "Events", Event: true, Kinds: []string{KindHandler},
 		Description: "Starts a handler when a component's event names it: the event's payload, with the fields declared here as their own pins",

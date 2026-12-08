@@ -115,7 +115,8 @@ function AppHost({ object, registry, tabId, page }: AppHostProps) {
             if (a.page) openAppAt(registry, a.app || parseKind(object.kind).app || page.split('/')[0], a.page)
             break
           case 'copy':
-            void navigator.clipboard.writeText(a.text ?? '')
+            // a browser may refuse (no permission, the page not focused): say so in the log, never as a page error
+            navigator.clipboard?.writeText(a.text ?? '').catch((err: unknown) => logger.fromError(err).warn('the browser refused to copy'))
             break
           case 'download': {
             // A data: or https: URL, else the text as a file
