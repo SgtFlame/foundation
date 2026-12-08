@@ -307,3 +307,15 @@ A page may hold **bound blocks**, live views of records: a `boundTable` (rows of
 - **Text.** A bound block holds its caption as inline content, so it takes suggestion marks like any block: rejecting a suggested one removes it whole. The derived Markdown shows the caption in bold and then the written table (`*No rows*`, `*More rows match.*`) or the figure (`**caption**: value`, or a table of groups), so search, citations and exports read the values the block last wrote; HTML export writes a `<figure>` with a `<figcaption>`.
 - **`docs.bind`** (`docstools.Bind`) suggests one into a page after a block, as the call's suggestion (`prosemirror.SuggestedNode`), with its first written values; it asks nothing, as `docs.suggest` does. No chat mode offers it until the editor draws bound blocks (forge 62m-1b).
 - Tests: `features/docs` (`TestWrittenValues`, `TestCheckBinding`, over `docs/docstest.Campaigns`), `docs/tools` (`TestBindSuggestsABoundBlock`) and `text/prosemirror` (`TestBoundBlocks`, `TestBoundBlockSuggested`).
+
+## Built in forge 62m-1b: bound blocks in the editor
+
+The rich-text editor draws `boundTable` and `boundFigure` (`frontend/common/src/editors/richtext/boundNodes.tsx`, pure logic in `bound.ts`, the twin of `docs.Written` and `docs.CellText`, tested by `bound.test.ts`):
+
+- **Live as the reader.** A block runs its binding through the live `records.find` or `records.aggregate` query as whoever has the document open. A reader who may not read the entity type sees the written values with a *Restricted* chip.
+- **Written back.** An editor who may edit the document (not one who may only suggest) writes the live values into the block's `written` attribute when they differ, 1.2 s after they settle, outside the undo history and past suggesting mode, so the saved file and its derived Markdown follow the records. Readers never write.
+- **Status chips.** A table's `status` column is an enum select; a change sends `record.update` with the row's `_seq`, and a toast offers *Undo*, which sends the previous value back.
+- **Authoring.** Block mode's slash menu has *Live table* and *Live figure*; an unconnected block shows its source picker (records of a published type, an optional enum filter, columns, status chips, sort and rows, or an aggregate of a field by a group). ⚙ beside the caption changes it. A block without a caption takes the type's name.
+- **Word export** writes a bound block as its caption in bold and a table of its written values (`prosemirror.BoundBlocks`).
+- The ✍️ Writer mode's `toolList` now has `docs.bind` and `entity.describe`.
+- **Fixed on the way:** React node views (smart chips too) rendered empty once the editor became editable, because `EditorContent` moved in the tree (the chip menu wrapped it only when unlocked) and TipTap kept drawing its old store of node views. The editor now sits in one place (`BlockChrome` with `enabled`, `ChipMenu` with `disabled`), and `StableEditorContent` renders it again whenever the editor's store is not the one drawn.

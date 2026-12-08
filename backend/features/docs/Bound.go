@@ -273,7 +273,7 @@ func optionName(f records.Field, id string) string {
 }
 
 func titleOf(m map[string]any) string {
-	for _, k := range []string{"_title", "title", "name"} {
+	for _, k := range []string{"_title", "title", "name", "displayName", "username"} {
 		if s, ok := m[k].(string); ok && s != "" {
 			return s
 		}

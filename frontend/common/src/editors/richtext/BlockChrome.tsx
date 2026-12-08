@@ -89,10 +89,13 @@ export function moveSelected(editor: Editor, dir: -1 | 1): boolean {
   return true
 }
 
-export function BlockChrome({ editor, items, locked, onCommand, children }: {
+export function BlockChrome({ editor, items, locked, onCommand, enabled = true, children }: {
   editor: Editor
   items: SlashItem[]
   locked: boolean
+  // Off outside block mode: the editor stays inside it either way, since
+  // moving EditorContent in the tree loses React node views (forge 62m-1b)
+  enabled?: boolean
   onCommand?(c: BlockCommand): void
   children: ReactNode
 }) {
@@ -117,7 +120,7 @@ export function BlockChrome({ editor, items, locked, onCommand, children }: {
     }
   }, [editor])
   const shown = useMemo(() => (query ? filterItems(items, query.query) : []), [items, query])
-  const open = !!query && query.from !== dismissed && shown.length > 0 && !locked
+  const open = enabled && !!query && query.from !== dismissed && shown.length > 0 && !locked
   useEffect(() => setActive(0), [query?.query, query?.from])
   useEffect(() => {
     if (query?.from !== dismissed) setDismissed(undefined)
@@ -131,6 +134,7 @@ export function BlockChrome({ editor, items, locked, onCommand, children }: {
 
   // Keys reach the menu before the editor
   const onKeyDownCapture = (e: React.KeyboardEvent) => {
+    if (!enabled) return
     if (open && query) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length)
@@ -152,7 +156,7 @@ export function BlockChrome({ editor, items, locked, onCommand, children }: {
   }
 
   const onMouseMove = (e: React.MouseEvent) => {
-    if (drag.current || locked) return
+    if (drag.current || locked || !enabled) return
     const box = wrap.current?.getBoundingClientRect()
     if (!box) return
     // The block level with the pointer, even over the gutter left of the text
@@ -226,9 +230,9 @@ export function BlockChrome({ editor, items, locked, onCommand, children }: {
   return (
     <Box ref={wrap} sx={{ position: 'relative' }} onKeyDownCapture={onKeyDownCapture} onMouseMove={onMouseMove}
       onMouseLeave={() => !drag.current && setHover(undefined)} onDragOverCapture={onDragOverCapture} onDropCapture={onDropCapture}
-      data-block-chrome>
+      data-block-chrome={enabled ? '' : undefined}>
       {children}
-      {hover && !locked && (
+      {enabled && hover && !locked && (
         <Box sx={{ position: 'absolute', left: -56, top: hover.top, height: Math.min(hover.height, 28), display: 'flex', alignItems: 'center', zIndex: 1 }}
           contentEditable={false}>
           <Tooltip title="Add a block below">

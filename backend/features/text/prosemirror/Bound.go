@@ -191,3 +191,48 @@ func (h *htmlRenderer) bound(b *strings.Builder, n Node) {
 	}
 	b.WriteString("</tbody></table></figure>")
 }
+
+// BoundBlocks are a bound block as plain blocks of the values it last
+// wrote: its caption in bold (with a lone figure's value) and a table, for
+// writers that know no bound blocks, such as Word export (forge 62m-1b).
+func BoundBlocks(n Node) []Node {
+	caption := PlainText(Node{Type: "doc", Content: []Node{{Type: "paragraph", Content: n.Content}}})
+	caption = strings.TrimSpace(caption)
+	w := Written(n)
+	text := caption
+	if n.Type == BoundFigure && len(w.Groups) == 0 {
+		v := w.Value
+		if v == "" {
+			v = "—"
+		}
+		if text != "" {
+			text += ": "
+		}
+		text += v
+	}
+	var out []Node
+	if text != "" {
+		out = append(out, Node{Type: "paragraph", Content: []Node{{Type: "text", Text: text, Marks: []Mark{{Type: "bold"}}}}})
+	}
+	grid := boundGrid(n)
+	if len(grid) == 0 {
+		return out
+	}
+	table := Node{Type: "table"}
+	for i, row := range grid {
+		r := Node{Type: "tableRow"}
+		for _, cell := range row {
+			typ := "tableCell"
+			if i == 0 {
+				typ = "tableHeader"
+			}
+			p := Node{Type: "paragraph"}
+			if cell != "" {
+				p.Content = []Node{{Type: "text", Text: cell}}
+			}
+			r.Content = append(r.Content, Node{Type: typ, Content: []Node{p}})
+		}
+		table.Content = append(table.Content, r)
+	}
+	return append(out, table)
+}

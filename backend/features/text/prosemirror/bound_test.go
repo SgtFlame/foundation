@@ -82,3 +82,19 @@ func TestBoundBlockSuggested(t *testing.T) {
 		t.Errorf("a bound block's caption cannot be found: %v", err)
 	}
 }
+
+// A writer that knows no bound blocks writes them as a bold caption and a
+// table of what they last wrote (forge 62m-1b).
+func TestBoundBlocksAsPlainBlocks(t *testing.T) {
+	doc := boundDoc(t)
+	table := BoundBlocks(doc.Content[1])
+	if len(table) != 2 || table[0].Content[0].Text != "Campaigns" || table[1].Type != "table" || len(table[1].Content) != 3 {
+		t.Fatalf("table %+v", table)
+	}
+	if fig := BoundBlocks(doc.Content[2]); len(fig) != 1 || fig[0].Content[0].Text != "Active deals: 12" {
+		t.Errorf("figure %+v", fig)
+	}
+	if by := BoundBlocks(doc.Content[3]); len(by) != 2 || by[1].Content[2].Content[0].Content[0].Content[0].Text != "None" {
+		t.Errorf("by group %+v", by)
+	}
+}

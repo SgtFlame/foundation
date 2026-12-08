@@ -28,6 +28,7 @@ import { Indent, PageBreak, PageNumber, SectionBreak, TableOfContents } from './
 import { blockNodes } from './blockNodes.ts'
 import { Deletion, Insertion } from './suggestMarks.ts'
 import { Mermaid } from './mermaid.ts'
+import { BoundFigure, BoundTable } from './boundNodes.tsx'
 
 // Every extension but collaboration's, which needs the room
 export function baseExtensions(): AnyExtension[] {
@@ -62,6 +63,9 @@ export function baseExtensions(): AnyExtension[] {
     PageNumber,
     Indent,
     ...blockNodes,
+    // Bound tables and figures, live records (forge 62m-1b)
+    BoundTable,
+    BoundFigure,
     // Suggesting mode's marks (forge 35b-3)
     Insertion,
     Deletion,
