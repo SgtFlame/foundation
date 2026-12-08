@@ -1,0 +1,421 @@
+{
+  "id": "fn-approvals-revoke",
+  "name": "Revoke review links",
+  "description": "Revokes the caller's review links that still work (forge 66c-3): those they sent to a guest approver, for a client, or both, so the links open nothing; a link someone else sent is left alone. Gives the ids of the links revoked.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:approvals",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "guest",
+            "type": "string",
+            "optional": true,
+            "description": "The guest approver whose links to revoke"
+          },
+          {
+            "id": "client",
+            "type": "string",
+            "optional": true,
+            "description": "The client whose links to revoke (a cwClient's id)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "title": "Why nothing can be revoked",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(guest ?? \"\")) == \"\" \u0026\u0026 trim(string(client ?? \"\")) == \"\" ? \"give the guest approver, the client or both\" : string(user ?? \"\") == \"\" ? \"review links are revoked by a person\" : \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "why != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let g = trim(string(guest ?? \"\")); let c = trim(string(client ?? \"\"));\n{entity: \"apprLink\", where: g != \"\" ? {guest: g} : {client: c}, limit: 500}"
+      }
+    },
+    {
+      "id": "links",
+      "type": "records.query",
+      "title": "The links",
+      "position": {
+        "x": 680,
+        "y": 200
+      }
+    },
+    {
+      "id": "ids",
+      "type": "data.expression",
+      "title": "The caller's links that still work",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let g = trim(string(guest ?? \"\")); let c = trim(string(client ?? \"\"));\nmap(filter(records ?? [], string(#.by ?? \"\") == string(user) \u0026\u0026 #.revoked != true \u0026\u0026 (g == \"\" || string(#.guest ?? \"\") == g) \u0026\u0026 (c == \"\" || string(#.client ?? \"\") == c)), string(#._id))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each link",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "linkId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item)"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprLink\", set: {revoked: true}}"
+      }
+    },
+    {
+      "id": "revoke",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Revoked",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "links",
+            "type": "json",
+            "description": "The ids of the links revoked"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "why",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "why",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "why",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "q",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "q",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "links",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "links",
+        "pin": "records"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "revoke",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "linkId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "linkId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revoke",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revoke",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "links"
+      }
+    }
+  ]
+}

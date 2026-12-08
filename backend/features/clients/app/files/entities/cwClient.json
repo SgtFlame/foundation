@@ -82,6 +82,19 @@
       }
     },
     {
+      "id": "reviewConnection",
+      "name": "Review links sent through",
+      "type": "connection",
+      "description": "The outgoing mail connection review links and their codes are sent through (forge 66c-3): the sender's own mailbox",
+      "contract": "mail.transport@1"
+    },
+    {
+      "id": "reviewFrom",
+      "name": "Review links sent from",
+      "type": "text",
+      "description": "The address review links and their codes come from, one the connection may send as"
+    },
+    {
       "id": "owner",
       "name": "Owner",
       "type": "user",

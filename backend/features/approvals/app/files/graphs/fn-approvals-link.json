@@ -1,7 +1,7 @@
 {
   "id": "fn-approvals-link",
   "name": "Make a review link",
-  "description": "Makes a review link for one guest approver (forge 66c-2), as the caller, who becomes its sender: an apprLink with a secret token (r\u003ctenant\u003e_ and a random token) that the guest opens at /r/\u003ctoken\u003e to get a code by email, sent through the caller's outgoing mail connection, and decide the requests naming them. Gives the link's id, token and path.",
+  "description": "Makes a review link for one guest approver (forge 66c-2), as the caller, who becomes its sender: an apprLink with a secret token (r\u003ctenant\u003e_ and a random token) that the guest opens at /r/\u003ctoken\u003e to get a code by email, sent through the caller's outgoing mail connection, and decide the requests naming them. Gives the link's id, token, path and url (the full address at this deployment's public address, empty when none is set; forge 66c-3).",
   "kind": "function",
   "version": 1,
   "owner": "app:approvals",
@@ -189,7 +189,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let n = float(days ?? 0) \u003e 0 ? float(days) : 30.0;\n{entity: \"apprLink\", values: {title: trim(string(title)), token: made.token, guest: trim(string(guest)), by: string(user),\n  client: string(client ?? \"\"), connection: string(connection ?? \"\"), from: string(from ?? \"\"), revoked: false,\n  expiresAt: date(clock).Add(duration(string(int(n * 24)) + \"h\")).UTC().Format(\"2006-01-02T15:04:05Z07:00\")}}"
+        "expr": "let n = float(days ?? 0) \u003e 0 ? float(days) : 30.0;\n{entity: \"apprLink\", values: {title: trim(string(title)), token: made.token, guest: trim(string(guest)), by: string(user),\n  client: string(client ?? \"\"), connection: trim(string(connection ?? \"\")) == \"\" ? nil : trim(string(connection)), from: string(from ?? \"\"), revoked: false,\n  expiresAt: date(clock).Add(duration(string(int(n * 24)) + \"h\")).UTC().Format(\"2006-01-02T15:04:05Z07:00\")}}"
       }
     },
     {
@@ -240,6 +240,15 @@
       }
     },
     {
+      "id": "addr",
+      "type": "approvals.reviewUrl",
+      "title": "The link's address",
+      "position": {
+        "x": 680,
+        "y": 200
+      }
+    },
+    {
       "id": "ok",
       "type": "flow.return",
       "title": "Made",
@@ -263,6 +272,11 @@
             "id": "path",
             "type": "string",
             "description": "The link's path, /r/\u003ctoken\u003e, under the tenant's public address"
+          },
+          {
+            "id": "url",
+            "type": "string",
+            "description": "The link's full address, or empty when this server's public address is not set"
           }
         ]
       }
@@ -605,6 +619,26 @@
       "to": {
         "node": "ok",
         "pin": "path"
+      }
+    },
+    {
+      "from": {
+        "node": "token",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addr",
+        "pin": "token"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "url"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "url"
       }
     },
     {

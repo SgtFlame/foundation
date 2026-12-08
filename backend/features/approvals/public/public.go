@@ -45,10 +45,11 @@ var log = logging.In("approvals").Tags("public")
 const Path = "/r/"
 
 const (
-	entityLink    = "apprLink"
-	entityRequest = "apprRequest"
-	decideCommand = "approvals.request.decide"
-	cookieName    = "axiom_review"
+	entityLink     = "apprLink"
+	entityRequest  = "apprRequest"
+	entityDecision = "apprDecision"
+	decideCommand  = "approvals.request.decide"
+	cookieName     = "axiom_review"
 )
 
 // Limits are what a review link allows. The zero value is the defaults.
@@ -418,6 +419,17 @@ func requests(ctx context.Context, d Deps, l Link, p features.Principal) (waitin
 	}
 	since := now(d).Add(-d.Limits.Decided)
 	g := strconv.FormatUint(l.Guest, 10)
+	// the guest's own decisions, so a request they decided waits no more
+	// for them while the app folds it, or while others still decide
+	mine := map[string]string{}
+	by, _ := json.Marshal(g)
+	if ds, err := data.Find(args, d.Records, data.Query{Entity: entityDecision, Where: map[string]json.RawMessage{"by": by}, Limit: 500}); err == nil {
+		for _, x := range ds.Records {
+			var v float64
+			_ = json.Unmarshal(x["version"], &v)
+			mine[str(x, "request")+"@"+strconv.FormatInt(int64(v), 10)] = str(x, "verdict")
+		}
+	}
 	for _, r := range res.Records {
 		var approvers []string
 		_ = json.Unmarshal(r["approvers"], &approvers)
@@ -433,7 +445,16 @@ func requests(ctx context.Context, d Deps, l Link, p features.Principal) (waitin
 		st := str(r, "status")
 		rv := requestView{ID: str(r, "_id"), Title: str(r, "title"), Shown: str(r, "shown"), Status: statusNames[st], Note: str(r, "note"), Version: int64(version)}
 		if st == "waiting" {
-			waiting = append(waiting, rv)
+			switch mine[rv.ID+"@"+strconv.FormatInt(rv.Version, 10)] {
+			case "approve":
+				rv.Status = "You approved it"
+				decided = append(decided, rv)
+			case "changes":
+				rv.Status = "You asked for changes"
+				decided = append(decided, rv)
+			default:
+				waiting = append(waiting, rv)
+			}
 			continue
 		}
 		at, _ := time.Parse(time.RFC3339Nano, str(r, "_updatedAt"))
@@ -605,6 +626,7 @@ func (s *Server) decide(c *gin.Context) {
 	}
 	res := send(id, version, verdict, comment)
 	if res.Common.Code >= 300 {
+		log.With("request", id).With("code", res.Common.ErrorCode).Info(ctx, "a review's decision was refused: %s", res.Common.Message)
 		msg := "This was already decided, or it changed since you opened the page."
 		if res.Common.ErrorCode == "version_changed" {
 			msg = "It changed since you opened the page. Read it again before deciding."
