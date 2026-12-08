@@ -7,10 +7,19 @@
   "fields": [
     {
       "id": "user",
-      "name": "Person",
+      "name": "User id",
       "type": "text",
       "description": "The person's user id",
       "required": true
+    },
+    {
+      "id": "person",
+      "name": "Person",
+      "type": "relation",
+      "description": "The person, as a relation to the tenant's users, so a page can show their name (expand person)",
+      "relation": {
+        "entity": "user"
+      }
     },
     {
       "id": "week",

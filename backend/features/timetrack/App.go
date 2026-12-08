@@ -45,6 +45,17 @@ const (
 //go:embed app
 var appFiles embed.FS
 
+// Files are the app's definitions laid out as a sample app is (app.json,
+// entities/, graphs/), for Forge's starter, which seeds it after Tasks,
+// whose tasks its time-spent trigger keeps.
+func Files() fs.FS {
+	sub, err := fs.Sub(appFiles, "app")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
 // Document is the Time tracking app as an export document, which SeedApp
 // imports.
 func Document() (apps.Document, error) {

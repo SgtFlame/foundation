@@ -3,7 +3,7 @@ import { Box, CircularProgress, IconButton, Stack, Tooltip, Typography } from '@
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { useContributions } from '../../workbench/extensions/index.ts'
-import { sideViews } from '../../workbench/points.ts'
+import { sideBarItems, sideViews } from '../../workbench/points.ts'
 import { onOpenSideView } from '../../workbench/sideView.ts'
 import type { EditorRegistry } from './EditorRegistry.ts'
 import AccountMenu from '../../session/AccountMenu.tsx'
@@ -54,6 +54,7 @@ function rememberCollapsed(ids: string[]) {
 // width it is given (a phone's drawer, forge 87a-3).
 function SideBar({ registry, wide }: { registry: EditorRegistry; wide?: boolean }) {
   const views = useContributions(sideViews)
+  const items = useContributions(sideBarItems)
   // undefined: not chosen yet (the first view); null: hidden
   const [chosen, setChosen] = useState<string | null | undefined>(remembered)
   const open = chosen === null ? undefined : (views.find((v) => v.id === chosen) ?? views[0])
@@ -97,6 +98,11 @@ function SideBar({ registry, wide }: { registry: EditorRegistry; wide?: boolean 
           </Tooltip>
         ))}
       </Stack>
+      {items.map((it) => (
+        <Suspense key={it.id} fallback={null}>
+          <it.component registry={registry} />
+        </Suspense>
+      ))}
       <NotificationBell registry={registry} />
       <WorkspaceMenu />
       <AccountMenu registry={registry} />

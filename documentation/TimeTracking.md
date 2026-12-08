@@ -55,3 +55,13 @@ Built 2026-12-08: a task's time spent.
 - **Tasks is an optional app of Time tracking** (`requires.optionalApps: ["tasks"]`), not the other way round. Time tracking's manifest lists `taskItem` among its entities, and its *Task time* role (`taskTime`, held by the app itself) reads and updates tasks. Its document carries Tasks' entity types in `appParts`. The trigger runs only while Tasks is installed.
 - **Seed order matters:** Tasks must be published in a tenant before Time tracking is imported. The wiring seeds features in name order, so `tasks` comes before `timetrack`.
 - Test: `TestSpentMinutes` (logged, changed, moved to another task, deleted). The fixture seeds Tasks first.
+
+## Built in forge 47c-4
+
+Built 2026-12-08: the pages, in Forge's Tasks app, and what they needed here.
+
+- `timeWeek` has a **`person`** relation to `user` (set by `timetrack.submit`), so an approvals list can expand the person's name; the text `user` field is now titled *User id*.
+- `timetrack.Files()` gives the app's files, so Forge's starter seeds Time tracking with the other library apps (after Tasks).
+- **`workbench.sideBarItem`** (`frontend/common/src/workbench/points.ts`, `sideBarItems`): small items at the foot of the side bar, above the notification bell, each `{ component }` given `{ registry }` and drawing nothing when it has nothing to show. Forge's running timer is the first.
+- The server-driven UI's icons gain `timer` and `chevron_left`.
+- The pages themselves (My time, Approvals, the task tab's timer, *Log this block*, the side bar timer) are described in Forge's `TaskboardApp.md` › *Built in part 47c-4*.
