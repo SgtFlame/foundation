@@ -220,41 +220,46 @@
             "name": "from",
             "type": "string",
             "optional": true,
-            "description": "When the plan starts"
+            "description": "When the plan starts, RFC 3339; now when left out"
           },
           {
             "id": "all",
             "name": "all",
             "type": "bool",
             "optional": true,
-            "description": "Every estimated task"
+            "description": "Every estimated task, not only auto-scheduled ones"
           }
         ],
         "outputs": [
           {
             "id": "input",
             "name": "input",
-            "type": "json"
+            "type": "json",
+            "optional": true
           },
           {
             "id": "window",
             "name": "window",
-            "type": "json"
+            "type": "json",
+            "optional": true
           },
           {
             "id": "autoPlan",
             "name": "autoPlan",
-            "type": "bool"
+            "type": "bool",
+            "optional": true
           },
           {
             "id": "saved",
             "name": "saved",
-            "type": "bool"
+            "type": "bool",
+            "optional": true
           },
           {
             "id": "calendar",
             "name": "calendar",
-            "type": "string"
+            "type": "string",
+            "optional": true
           }
         ]
       }
