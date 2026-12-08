@@ -1488,3 +1488,6 @@ Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-1a*): the `bou
 
 ## Forge 62m-1b: bound blocks in the editor
 Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-1b*): node views for `boundTable` and `boundFigure` that run their binding live as the reader, mark a reader without access *Restricted*, write the live values back for editors, edit a status through `record.update` with Undo, and the *Live table* and *Live figure* slash items with a source picker; Word export of bound blocks; `docs.bind` in the Writer mode. Keep `EditorContent` (now `StableEditorContent`) in one place in the tree: moving it loses every React node view.
+
+## Forge 62m-2a: page keepers, their record and writes
+Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2a*): the `docsKeeper` record (one a page, the record its agent), `docs.keep`, `docs.keeper.remove` and `docs.keeper.wrote`, the `onKeeper` trigger making the agent *Page member*; `prosemirror.Sections` and section replacement suggestions (Go and `suggestApply.ts`); `SuggestDoc`'s `Direct`; the `docs.keeper.describe` and `docs.keeper.write` tools. A retired agent now holds no role in `authz.HasRole`. Later parts write a keeper's sections only through `docs.keeper.write`, and decide whether a person changed a section only by its hash against the keeper's `written`.
