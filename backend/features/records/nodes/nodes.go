@@ -54,6 +54,7 @@ func Contribute(reg *extensions.Registry, deps func() data.Deps) {
 	contributeFiles(reg, deps)
 	contributePrepare(reg, deps) // Prepare rows (forge 40c)
 	contributeParseCSV(reg)      // Parse CSV (forge 40c), its deps from SetParse
+	contributeFormatCSV(reg)     // Format CSV (forge 45e)
 	contributeDefinitions(reg, deps)
 	contributeFindPeople(reg, deps) // Find people (forge 26l-3d)
 	node(reg, 690, cognition.NodeType{
