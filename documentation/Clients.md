@@ -25,3 +25,7 @@ The clients library app (forge iteration 66, `forge/documentation/plans/066-Clie
   - `pipeline` (write) makes the CRM pipeline `client-work` (*Lead*, *Discovery call*, *Proposal sent*, *Won*, *Lost*) with `crm.pipeline.create`, once (Sales managers only).
 
 Tests: Forge's `go test ./features/starter/crm -run TestClients` covers a won deal's proposal (once), *Make client space* and its retry, the month's counts, and a contributor who sees one client. Foundation's `go test ./features/clients/app` checks the document.
+
+## Changed in forge 66c-1: reviewers
+
+`cwClient.reviewers` (to-many relation to `user`) are the client's approvers invited to decide by a review link. The `inviteApprover` tool (`fn-clients-inviteApprover`, args `{client, contact}`, effect `write`) runs as the caller: it adds the contact's email as a guest of the tenant with *Add guest* (`identity.addGuest`, so only those holding `tenant.addGuest`, Owners and Administrators), grants the guest the approvals app's *Client approver* role on the tenant (*Grant role*), and adds the guest to `reviewers` and the contact to `approvers`; doing it again changes nothing and gives the same user. A contact without an email is refused. `approvals` is an optional requirement: without it the grant is refused.

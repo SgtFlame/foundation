@@ -46,3 +46,10 @@ func newService(opts ...Option) *service {
 	}
 	return s
 }
+
+// New returns a service of its own, not the singleton: for fixtures that
+// open their own application database (forge 66c-1: the Add guest node in
+// a library app's tests). serve uses CreateService.
+func New(opts ...Option) tenantservice.Service {
+	return newService(opts...)
+}
