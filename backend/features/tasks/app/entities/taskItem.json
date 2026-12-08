@@ -321,6 +321,12 @@
       }
     },
     {
+      "id": "suggestedPlanning",
+      "name": "Suggested estimate",
+      "type": "json",
+      "description": "The estimate the estimator suggests (forge 46e): {estimateMinutes, minChunkMinutes, priority, why, at}, until its people accept or dismiss it with tasks.task.answerEstimate"
+    },
+    {
       "id": "spentMinutes",
       "name": "Time spent",
       "type": "number",

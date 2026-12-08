@@ -97,6 +97,13 @@
       "action": "entity:tasksProject.update",
       "title": "Set a project's planning",
       "description": "Sets autoSchedule (true or false) and priorityWeight (1 to 5) on a project (the target), for the planner."
+    },
+    {
+      "type": "task.answerEstimate",
+      "graph": "cmd-tasks-task-answerEstimate",
+      "action": "entity:taskItem.update",
+      "title": "Accept or dismiss a suggested estimate",
+      "description": "Accepts (accept true) or dismisses the estimate the estimator suggested for the target task; accepting sets its estimate, its chunk size and, when it has none, its priority, so the planner places it."
     }
   ],
   "queries": [
@@ -269,6 +276,12 @@
       "title": "A repeating task was completed",
       "description": "Makes the next occurrence of a repeating task (part 30k)",
       "graph": "tasks-onCompleted"
+    },
+    {
+      "id": "onEstimate",
+      "title": "A task needs an estimate",
+      "description": "Estimates a new task that has none when the estimates setting is suggest or accept: sets it, or proposes it for the task's people to accept",
+      "graph": "tasks-onEstimate"
     }
   ],
   "tools": [
@@ -313,6 +326,13 @@
       "title": "Block a task by another",
       "effect": "write",
       "description": "Marks a task as blocked by another so the planner places it after that one, or with unblock true takes that one off; refused, naming each task, when it would make a cycle. For \"the launch post waits for the screenshots\"."
+    },
+    {
+      "name": "estimate",
+      "graph": "fn-tasks-estimate",
+      "title": "Estimate a task",
+      "effect": "read",
+      "description": "Suggests how long a task takes from its title, description and checklist and its project's finished tasks: estimateMinutes, minChunkMinutes, a priority and a one-line why. Writes nothing: set it with tasks.setPlanning when the person agrees. Args {task}."
     }
   ],
   "requires": {
@@ -320,5 +340,34 @@
       "mui",
       "record"
     ]
+  },
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "estimates": {
+          "type": "enum",
+          "title": "Estimates for new tasks",
+          "description": "Whether a new task without an estimate gets one from the model: off, suggested for its people to accept, or set at once",
+          "options": [
+            {
+              "value": "off",
+              "label": "Off"
+            },
+            {
+              "value": "suggest",
+              "label": "Suggest"
+            },
+            {
+              "value": "accept",
+              "label": "Set at once"
+            }
+          ]
+        }
+      }
+    },
+    "defaults": {
+      "estimates": "off"
+    }
   }
 }

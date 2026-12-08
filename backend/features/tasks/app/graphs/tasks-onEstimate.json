@@ -1,0 +1,381 @@
+{
+  "id": "tasks-onEstimate",
+  "name": "A task needs an estimate",
+  "description": "Estimates a new task that has none (forge 46e), when the app's estimates setting is suggest or accept: runs Estimate a task as the app, then sets the estimate (accept) or proposes it on the task as suggestedPlanning for its people to accept or dismiss (suggest). Tasks the app makes itself (syncs) are left out.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:tasks",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "mode",
+      "type": "apps.setting",
+      "title": "Estimates",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "tasks",
+        "key": "estimates"
+      }
+    },
+    {
+      "id": "needs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "record != nil \u0026\u0026 record.estimateMinutes == nil \u0026\u0026 string(mode ?? \"off\") in [\"suggest\", \"accept\"]",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "estimate",
+      "type": "flow.callGraph",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-tasks-estimate",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "task",
+            "name": "task",
+            "type": "string",
+            "description": "The task's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "estimate",
+            "name": "estimate",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "accepting",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "string(mode) == \"accept\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "got",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "estimate != nil",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "gotIt",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "which",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "setArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{estimateMinutes: estimate.estimateMinutes, minChunkMinutes: estimate.minChunkMinutes}"
+      }
+    },
+    {
+      "id": "set",
+      "type": "live.sendCommand",
+      "title": "Set it",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "tasks.task.setPlanning"
+      }
+    },
+    {
+      "id": "suggestArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"taskItem\", set: {suggestedPlanning: {estimateMinutes: estimate.estimateMinutes, minChunkMinutes: estimate.minChunkMinutes, priority: estimate.priority, why: estimate.why, at: now().UTC().Format(\"2006-01-02T15:04:05Z07:00\")}}}"
+      }
+    },
+    {
+      "id": "suggest",
+      "type": "live.sendCommand",
+      "title": "Propose it",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "needs",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "mode",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needs",
+        "pin": "mode"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "needs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "estimate",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "estimate",
+        "pin": "task"
+      }
+    },
+    {
+      "from": {
+        "node": "mode",
+        "pin": "value"
+      },
+      "to": {
+        "node": "accepting",
+        "pin": "mode"
+      }
+    },
+    {
+      "from": {
+        "node": "estimate",
+        "pin": "then"
+      },
+      "to": {
+        "node": "gotIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "estimate",
+        "pin": "estimate"
+      },
+      "to": {
+        "node": "got",
+        "pin": "estimate"
+      }
+    },
+    {
+      "from": {
+        "node": "got",
+        "pin": "value"
+      },
+      "to": {
+        "node": "gotIt",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "gotIt",
+        "pin": "true"
+      },
+      "to": {
+        "node": "which",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "accepting",
+        "pin": "value"
+      },
+      "to": {
+        "node": "which",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "which",
+        "pin": "true"
+      },
+      "to": {
+        "node": "set",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "set",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "estimate",
+        "pin": "estimate"
+      },
+      "to": {
+        "node": "setArgs",
+        "pin": "estimate"
+      }
+    },
+    {
+      "from": {
+        "node": "setArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "which",
+        "pin": "false"
+      },
+      "to": {
+        "node": "suggest",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "suggest",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "estimate",
+        "pin": "estimate"
+      },
+      "to": {
+        "node": "suggestArgs",
+        "pin": "estimate"
+      }
+    },
+    {
+      "from": {
+        "node": "suggestArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "suggest",
+        "pin": "args"
+      }
+    }
+  ]
+}
