@@ -27,3 +27,7 @@ Tests: Forge's `go test ./features/starter/crm -run TestApprovals` covers asking
 ## Changed in forge 66b-3
 
 `requestedBy`, `approvers` and `approvedBy` of `apprRequest` and `by` of `apprDecision` are relations to `user` (to-many for the lists), still holding user ids as text, so a page names the people by expanding them (`expand: ["approvers"]`, `_expanded.<field>._title`); rules and graphs read them as before.
+
+## Changed in forge 66c-1: the Client approver role
+
+The manifest's third role, *Client approver* (`clientApprover`, `guests: true`), is what a client's reviewer holds as a guest of the tenant: it reads only the `apprRequest`s naming them in `approvers` and the decisions on those (the member role's decision rule), and creates decisions, so `request.decide` takes their verdict; it reads no subject (content item, post or page), since the request holds what was asked about (`shown`). It is granted on the tenant, by the clients app's `inviteApprover` tool (`documentation/Clients.md` › *Changed in forge 66c-1*); a guest never holds `member`, which is `members: true` only.

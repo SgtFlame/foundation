@@ -72,6 +72,16 @@
       }
     },
     {
+      "id": "reviewers",
+      "name": "Reviewers",
+      "type": "relation",
+      "description": "The client's approvers invited as guests of the tenant (forge 66c-1, clients.inviteApprover): asking for approval of the client's drafts asks them, and they decide by a review link",
+      "relation": {
+        "entity": "user",
+        "many": true
+      }
+    },
+    {
       "id": "owner",
       "name": "Owner",
       "type": "user",

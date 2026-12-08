@@ -55,6 +55,21 @@
         "entity:gtmSocialPost.read",
         "entity:docsPage.read"
       ]
+    },
+    {
+      "id": "clientApprover",
+      "title": "Client approver",
+      "guests": true,
+      "description": "A client's reviewer, a guest of the tenant (forge 66c-1): reads only the requests naming them as an approver and the decisions on those, and decides them; never the subjects themselves",
+      "actions": [
+        "entity:apprRequest.read",
+        "entity:apprDecision.read",
+        "entity:apprDecision.create"
+      ],
+      "rowRules": {
+        "apprRequest": "principal.user in (record.approvers ?? [])",
+        "apprDecision": "principal.user in (record.audience ?? []) || string(record.by ?? \"\") == principal.user"
+      }
     }
   ],
   "tools": [

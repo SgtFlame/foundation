@@ -91,6 +91,13 @@
       "description": "Makes a CRM company a client with its client space, as the caller, each part once (args {company, name?, retainer?: [{kind, perMonth}], approvers?, volume?, skipSpace?}): the client and its retainer, a Tasks project with the onboarding tasks, a Docs page with Brand voice, Strategy and Reports in the Volume named, and a private Nexus space; what is not installed, or already made, is skipped. Takes a proposed client too. Gives what it made and skipped"
     },
     {
+      "name": "inviteApprover",
+      "graph": "fn-clients-inviteApprover",
+      "title": "Invite a client approver",
+      "effect": "write",
+      "description": "Makes one of a client's CRM contacts (args {client, contact}) an approver who decides by a review link, without an account: adds their email as a guest of the tenant (Owners and Administrators only), grants them the approvals app's Client approver role, which reads only the requests naming them, and keeps them on the client as a reviewer. Needs the approvals app. Gives the guest's user id"
+    },
+    {
       "name": "pipeline",
       "graph": "fn-clients-pipeline",
       "title": "Add the Client work pipeline",
@@ -118,7 +125,8 @@
     "optionalApps": [
       "tasks",
       "docs",
-      "nexus"
+      "nexus",
+      "approvals"
     ]
   }
 }
