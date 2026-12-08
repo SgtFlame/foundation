@@ -72,6 +72,13 @@ func hasText(n Node) bool {
 	return false
 }
 
+// SuggestedNode is one block as a suggested addition, like
+// SuggestedBlocks' (forge 62m-1a: a bound block, whose caption is its
+// text, so rejecting it removes the block whole).
+func SuggestedNode(n Node, by SuggestedBy) Node {
+	return markText(n, Mark{Type: MarkInsertion, Attrs: by.attrs(true)})
+}
+
 func markText(n Node, m Mark) Node {
 	if n.Type == "text" {
 		n.Marks = append(withoutMark(withoutMark(n.Marks, MarkInsertion), MarkDeletion), m)
