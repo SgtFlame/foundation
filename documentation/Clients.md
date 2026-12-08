@@ -29,3 +29,9 @@ Tests: Forge's `go test ./features/starter/crm -run TestClients` covers a won de
 ## Changed in forge 66c-1: reviewers
 
 `cwClient.reviewers` (to-many relation to `user`) are the client's approvers invited to decide by a review link. The `inviteApprover` tool (`fn-clients-inviteApprover`, args `{client, contact}`, effect `write`) runs as the caller: it adds the contact's email as a guest of the tenant with *Add guest* (`identity.addGuest`, so only those holding `tenant.addGuest`, Owners and Administrators), grants the guest the approvals app's *Client approver* role on the tenant (*Grant role*), and adds the guest to `reviewers` and the contact to `approvers`; doing it again changes nothing and gives the same user. A contact without an email is refused. `approvals` is an optional requirement: without it the grant is refused.
+
+## Changed in forge 66c-3: sending review links
+
+`cwClient` has `reviewConnection` (a `mail.transport@1` connection: the sender's own outgoing mailbox) and `reviewFrom` (the address to send from). The `sendReview` tool (`fn-clients-sendReview`, args `{client, contact, note?}`, effect `external`) runs as the caller: it refuses without a connection, an address, the contact's email or a public address (*Review link address*), invites the contact with `fn-clients-inviteApprover` when needed, revokes the caller's earlier links for that guest and client (`fn-approvals-revoke`), makes a link (`fn-approvals-link`) and mails it through the connection (*Call connector* `mail.transport@1` `send`). A failed send says *the link was made but not sent* with the reason. Gives `{user, link, url}`.
+
+Tests: Forge's `go test ./features/starter/crm -run TestClientReviewLinks` (the refusals, a link made though the mail failed, the address at the public address, earlier links revoked, another member's revoke leaving the sender's).

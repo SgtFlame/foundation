@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	foundation "github.com/SgtFlame/foundation/backend/features"
+	approvalsnodes "github.com/SgtFlame/foundation/backend/features/approvals/nodes"
 	approvalspublic "github.com/SgtFlame/foundation/backend/features/approvals/public"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
@@ -19,8 +20,12 @@ import (
 // by Forge's starter.
 func init() {
 	Register(Feature{
-		Name:       "approvals",
-		Contribute: func(*extensions.Registry, *Env) error { return nil },
+		Name: "approvals",
+		// Review link address (forge 66c-3), at the forms' public address
+		Contribute: func(reg *extensions.Registry, env *Env) error {
+			approvalsnodes.Contribute(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) })
+			return nil
+		},
 		Routes: func(router gin.IRouter, env *Env) {
 			approvalspublic.Register(router, func() approvalspublic.Deps {
 				return approvalspublic.Deps{Records: env.RecordDeps(), JetStream: env.JetStreamFor, Send: func(ctx context.Context, l approvalspublic.Link, to, code string) error {

@@ -98,6 +98,13 @@
       "description": "Makes one of a client's CRM contacts (args {client, contact}) an approver who decides by a review link, without an account: adds their email as a guest of the tenant (Owners and Administrators only), grants them the approvals app's Client approver role, which reads only the requests naming them, and keeps them on the client as a reviewer. Needs the approvals app. Gives the guest's user id"
     },
     {
+      "name": "sendReview",
+      "graph": "fn-clients-sendReview",
+      "title": "Send a client a review link",
+      "effect": "external",
+      "description": "Emails one of a client's approvers (args {client, contact, note?}) a review link from the caller's own mailbox, through the client's reviewConnection from its reviewFrom address: invites the contact as a guest reviewer first when needed, and revokes the links the caller sent them for this client before. They open it, get a code by email and approve or ask for changes on the requests naming them. Needs the approvals app and a public address. Gives the guest's user id, the link's id and its address"
+    },
+    {
       "name": "pipeline",
       "graph": "fn-clients-pipeline",
       "title": "Add the Client work pipeline",

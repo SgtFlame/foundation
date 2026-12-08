@@ -1,0 +1,1120 @@
+{
+  "id": "fn-clients-sendReview",
+  "name": "Send a client a review link",
+  "description": "Sends one of a client's approvers a review link by email, from the caller's own mailbox (forge 66c-3): invites the contact as a guest reviewer when they are not one yet (clients.inviteApprover), revokes the links the caller sent them for this client before, makes a new link (approvals.link) and mails it through the client's review mail connection from its review address. The approver opens the link, gets a code by email and decides the requests naming them. Gives the guest's user id, the link's id and its address.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "contact",
+            "type": "string",
+            "description": "The CRM contact to send it to, one of the client's approvers"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "optional": true,
+            "description": "A note to put above the link"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "getContact",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "probe",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"probe\""
+      }
+    },
+    {
+      "id": "addr",
+      "type": "approvals.reviewUrl",
+      "title": "Is there a public address",
+      "position": {
+        "x": 340,
+        "y": 400
+      }
+    },
+    {
+      "id": "check",
+      "type": "data.expression",
+      "title": "Why it cannot be sent",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let email = \"^[^@\\\\s\u003c\u003e,;\\\"]+@[^@\\\\s\u003c\u003e,;\\\"]+\\\\.[^@\\\\s\u003c\u003e,;\\\"]+$\";\nclient == nil ? \"there is no client \" + string(cid ?? \"\")\n: person == nil ? \"there is no contact \" + string(pid ?? \"\")\n: !(trim(string(person.email ?? \"\")) matches email) ? string(person.name ?? \"the contact\") + \" has no email address\"\n: string(client.reviewConnection ?? \"\") == \"\" ? \"choose the mail connection review links are sent through, on the client's Approvals tab\"\n: !(trim(string(client.reviewFrom ?? \"\")) matches email) ? \"set the address review links are sent from, on the client's Approvals tab\"\n: problem != \"\" ? problem : \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "why != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "invite",
+      "type": "flow.callGraph",
+      "title": "Invite a client approver",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "graph": "fn-clients-inviteApprover",
+        "inputs": [
+          {
+            "id": "client",
+            "name": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "contact",
+            "name": "contact",
+            "type": "string",
+            "description": "The CRM contact to invite, one of the client's people"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was refused"
+          },
+          {
+            "id": "user",
+            "name": "user",
+            "type": "string",
+            "optional": true,
+            "description": "The guest's user id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "invited",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(error ?? \"\") == \"\""
+      }
+    },
+    {
+      "id": "invitedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "notInvited",
+      "type": "flow.return",
+      "title": "Not invited",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "revoke",
+      "type": "flow.callGraph",
+      "title": "Revoke review links",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "graph": "fn-approvals-revoke",
+        "inputs": [
+          {
+            "id": "guest",
+            "name": "guest",
+            "type": "string",
+            "optional": true,
+            "description": "The guest approver whose links to revoke"
+          },
+          {
+            "id": "client",
+            "name": "client",
+            "type": "string",
+            "optional": true,
+            "description": "The client whose links to revoke (a cwClient's id)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was refused"
+          },
+          {
+            "id": "links",
+            "name": "links",
+            "type": "json",
+            "optional": true,
+            "description": "The ids of the links revoked"
+          }
+        ]
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(client.reviewConnection ?? \"\")"
+      }
+    },
+    {
+      "id": "from",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(client.reviewFrom ?? \"\"))"
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(client.name ?? \"\")"
+      }
+    },
+    {
+      "id": "link",
+      "type": "flow.callGraph",
+      "title": "Make a review link",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-approvals-link",
+        "inputs": [
+          {
+            "id": "guest",
+            "name": "guest",
+            "type": "string",
+            "description": "The guest approver's user id"
+          },
+          {
+            "id": "title",
+            "name": "title",
+            "type": "string",
+            "description": "What the link is for, such as the client's name"
+          },
+          {
+            "id": "client",
+            "name": "client",
+            "type": "string",
+            "optional": true,
+            "description": "The client it is for (a cwClient's id)"
+          },
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "optional": true,
+            "description": "The outgoing mail connection the codes are sent through"
+          },
+          {
+            "id": "from",
+            "name": "from",
+            "type": "string",
+            "optional": true,
+            "description": "The sender's address the codes come from"
+          },
+          {
+            "id": "days",
+            "name": "days",
+            "type": "number",
+            "optional": true,
+            "description": "How many days the link works (30 when left out)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was refused"
+          },
+          {
+            "id": "link",
+            "name": "link",
+            "type": "string",
+            "optional": true,
+            "description": "The link's id"
+          },
+          {
+            "id": "token",
+            "name": "token",
+            "type": "string",
+            "optional": true,
+            "description": "The link's secret token"
+          },
+          {
+            "id": "path",
+            "name": "path",
+            "type": "string",
+            "optional": true,
+            "description": "The link's path, /r/\u003ctoken\u003e, under the tenant's public address"
+          },
+          {
+            "id": "url",
+            "name": "url",
+            "type": "string",
+            "optional": true,
+            "description": "The link's full address, or empty when this server's public address is not set"
+          }
+        ]
+      }
+    },
+    {
+      "id": "made",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(error ?? \"\") == \"\" \u0026\u0026 string(url ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "madeIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 0
+      }
+    },
+    {
+      "id": "notMadeWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(error ?? \"\") != \"\" ? string(error) : \"the link has no address\""
+      }
+    },
+    {
+      "id": "notMade",
+      "type": "flow.return",
+      "title": "No link",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "msg",
+      "type": "data.expression",
+      "title": "The email",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = trim(string(note ?? \"\"));\nlet who = trim(string(person.name ?? \"\")) != \"\" ? split(trim(string(person.name)), \" \")[0] : \"there\";\n{from: {address: from}, to: [{name: string(person.name ?? \"\"), address: trim(string(person.email))}],\n subject: \"Drafts to review for \" + title, format: \"markdown\",\n body: \"Hi \" + who + \",\\n\\n\" + (n != \"\" ? n + \"\\n\\n\" : \"\") + \"Here is your link to review \" + title + \"'s drafts: \" + url + \"\\n\\nWhen you open it, we email you a code to enter. The link works for 30 days and only for you, so please do not forward it.\"}"
+      }
+    },
+    {
+      "id": "send",
+      "type": "connector.call",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "contract": "mail.transport@1",
+        "operation": "send",
+        "inputs": [
+          {
+            "id": "message",
+            "name": "Message",
+            "type": "json",
+            "description": "The message to send"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "accepted",
+            "name": "Accepted",
+            "type": "json",
+            "description": "The addresses the server accepted"
+          },
+          {
+            "id": "messageId",
+            "name": "MessageId",
+            "type": "string",
+            "description": "The sent message's Message-ID"
+          },
+          {
+            "id": "raw",
+            "name": "Raw",
+            "type": "json",
+            "description": "The MIME sent, in the tenant's file store, uploaded as the caller (for a Sent folder)"
+          },
+          {
+            "id": "rejected",
+            "name": "Rejected",
+            "type": "json",
+            "description": "The addresses it refused, each with the server's reason"
+          }
+        ],
+        "connection": true,
+        "effect": "send",
+        "sample": {
+          "accepted": [
+            "ana@example.com"
+          ],
+          "messageId": "r1.7f3a@example.org",
+          "raw": {
+            "contentType": "message/rfc822",
+            "id": "7340040",
+            "name": "message.eml",
+            "size": 2210
+          },
+          "rejected": []
+        },
+        "title": "Send a message"
+      }
+    },
+    {
+      "id": "sendWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the link was made but not sent: \" + string(error?.message ?? \"the connection refused it\")"
+      }
+    },
+    {
+      "id": "notSent",
+      "type": "flow.return",
+      "title": "Not sent",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Sent",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "user",
+            "type": "string",
+            "description": "The guest's user id"
+          },
+          {
+            "id": "link",
+            "type": "string",
+            "description": "The link's id"
+          },
+          {
+            "id": "url",
+            "type": "string",
+            "description": "The link's address"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "getContact",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "probe",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addr",
+        "pin": "token"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "getContact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "check",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "check",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "check",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "invite",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "invite",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "invite",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "invite",
+        "pin": "error"
+      },
+      "to": {
+        "node": "invited",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "invite",
+        "pin": "then"
+      },
+      "to": {
+        "node": "invitedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invited",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invitedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "invitedIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "notInvited",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invite",
+        "pin": "error"
+      },
+      "to": {
+        "node": "notInvited",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "invitedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "revoke",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invite",
+        "pin": "user"
+      },
+      "to": {
+        "node": "revoke",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "revoke",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "from",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "title",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "revoke",
+        "pin": "then"
+      },
+      "to": {
+        "node": "link",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invite",
+        "pin": "user"
+      },
+      "to": {
+        "node": "link",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "link",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "from",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "then"
+      },
+      "to": {
+        "node": "madeIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "error"
+      },
+      "to": {
+        "node": "made",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "url"
+      },
+      "to": {
+        "node": "made",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "made",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "madeIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "notMade",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "error"
+      },
+      "to": {
+        "node": "notMadeWhy",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "notMadeWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notMade",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "note"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "note"
+      }
+    },
+    {
+      "from": {
+        "node": "getContact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "from",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "url"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "madeIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "notSent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "error"
+      },
+      "to": {
+        "node": "sendWhy",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "sendWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notSent",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invite",
+        "pin": "user"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "link"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "url"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "url"
+      }
+    }
+  ]
+}

@@ -112,7 +112,14 @@
       "graph": "fn-approvals-link",
       "title": "Make a review link",
       "effect": "write",
-      "description": "Makes a review link for one guest approver (args {guest: user id, title, client?, connection?: an outgoing mail connection, from?, days?: 30 by default}), as the caller: the guest opens /r/<token>, gets a code by email through that connection, and decides the requests naming them. Gives the link's id, token and path"
+      "description": "Makes a review link for one guest approver (args {guest: user id, title, client?, connection?: an outgoing mail connection, from?, days?: 30 by default}), as the caller: the guest opens /r/<token>, gets a code by email through that connection, and decides the requests naming them. Gives the link's id, token, path and url (the full address, when this server's public address is set)"
+    },
+    {
+      "name": "revoke",
+      "graph": "fn-approvals-revoke",
+      "title": "Revoke review links",
+      "effect": "write",
+      "description": "Revokes the caller's review links that still work, for a guest approver, a client or both (args {guest?, client?}), so they open nothing. Gives the ids revoked"
     }
   ],
   "triggers": [
