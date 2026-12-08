@@ -1,0 +1,2 @@
+## Forge 62a-2: go-to-market Docs templates
+Built 2026-12-08 (`documentation/Docs.md` › *Changed in forge 62a-2*): *Positioning*, *Messaging*, *Battlecard*, *Ideal customer profile* and *Social media strategy* are built-in Docs templates. A new built-in template is a Markdown file in `features/docs/templates/` and a `docs.Templates` entry; `TestTemplates` in `docs/app/sharing_test.go` lists them in order.

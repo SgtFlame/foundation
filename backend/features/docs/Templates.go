@@ -8,7 +8,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 )
 
-// The built-in templates (forge 35a-3): SOP, Meeting notes, Project brief
+// The built-in templates (forge 35a-3; go-to-market pages, forge 62a-2): SOP, Meeting notes, Project brief
 // and Policy, kept as Markdown and read into documents when a page is made
 // from one. createPage takes them as builtin:<id>; a tenant's own
 // templates are its pages marked template.
@@ -44,6 +44,12 @@ var Templates = []Template{
 	{ID: BuiltinPrefix + "release-notes", Title: "Release notes", Icon: "🏷️", Description: "A release: what is new, changed and fixed", file: "release-notes.md", Kind: "releaseNotes"},
 	{ID: BuiltinPrefix + "adr", Title: "Decision record", Icon: "⚖️", Description: "An architecture decision: status, context, decision and consequences", file: "adr.md", Kind: "adr"},
 	{ID: BuiltinPrefix + "house-style", Title: "House style", Icon: "🖋️", Description: "A short style guide the technical writer follows: voice, structure, words and accuracy", file: "house-style.md"},
+	// Go-to-market pages (forge 62a-2), so agents cite a plan's positioning and messaging
+	{ID: BuiltinPrefix + "positioning", Title: "Positioning", Icon: "🎯", Description: "Who it is for, their problem, the category, what it does, the alternative and why us", file: "positioning.md"},
+	{ID: BuiltinPrefix + "messaging", Title: "Messaging", Icon: "📣", Description: "One line, a short description, the message pillars with proof, and messages by persona", file: "messaging.md"},
+	{ID: BuiltinPrefix + "battlecard", Title: "Battlecard", Icon: "⚔️", Description: "A competitor: where they win, where we win, objections and answers, questions and proof", file: "battlecard.md"},
+	{ID: BuiltinPrefix + "icp", Title: "Ideal customer profile", Icon: "🧭", Description: "Who they are, why they buy, triggers, who decides, who is not a fit and how to find them", file: "icp.md"},
+	{ID: BuiltinPrefix + "social-media-strategy", Title: "Social media strategy", Icon: "📱", Description: "Goals, audience, networks, content pillars, voice, schedule and measures", file: "social-media-strategy.md"},
 }
 
 // HouseStyle is the built-in house style's Markdown (forge 35f-2), which

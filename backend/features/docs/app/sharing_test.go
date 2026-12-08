@@ -286,7 +286,7 @@ func TestTemplates(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	list := s.query("templates", map[string]any{"volume": volumeID})
 	got := titlesOf(list)
-	want := []string{"Standard operating procedure", "Meeting notes", "Project brief", "Policy", "Tutorial", "How-to guide", "Reference", "Explanation", "Release notes", "Decision record", "House style", "Our template"}
+	want := []string{"Standard operating procedure", "Meeting notes", "Project brief", "Policy", "Tutorial", "How-to guide", "Reference", "Explanation", "Release notes", "Decision record", "House style", "Positioning", "Messaging", "Battlecard", "Ideal customer profile", "Social media strategy", "Our template"}
 	if !slices.Equal(got, want) {
 		t.Errorf("templates %v, want %v", got, want)
 	}
