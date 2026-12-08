@@ -142,3 +142,29 @@ func markDeleted(n Node, by SuggestedBy) Node {
 	}
 	return n
 }
+
+// HasSuggestionsBy tells whether blocks hold a suggestion (an insertion or
+// a deletion) by author, such as a page keeper's earlier one still waiting
+// for a person (forge 62m-2b).
+func HasSuggestionsBy(blocks []Node, author string) bool {
+	var walk func(n Node) bool
+	walk = func(n Node) bool {
+		for _, m := range n.Marks {
+			if (m.Type == MarkInsertion || m.Type == MarkDeletion) && m.Attrs["author"] == author {
+				return true
+			}
+		}
+		for _, c := range n.Content {
+			if walk(c) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, b := range blocks {
+		if walk(b) {
+			return true
+		}
+	}
+	return false
+}

@@ -1,0 +1,2 @@
+## Forge 62m-2b: page keepers' runs
+Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2b*): `docs-keeperRun` (the job, as the app) calls the keeper's agent graph `docs-keeperAgent` as the keeper; `docs.keeper.run`, the hourly `onKeeperHour` and `onKeeperMentioned` enqueue it with keyed job ids; the keeper answers a comment in its thread once and records its report; a section holding its pending suggestion is not written again. A stack that imports the docs app now needs the tool nodes (`llm.agent`, `tools.select`) and the authz nodes.

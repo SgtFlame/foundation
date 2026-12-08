@@ -141,6 +141,13 @@
       "description": "Removes the target page's keeper; the text it wrote stays"
     },
     {
+      "type": "keeper.run",
+      "graph": "cmd-docs-keeper-run",
+      "action": "entity:docsKeeper.update",
+      "title": "Run a page keeper now",
+      "description": "Asks the target page's keeper to bring its sections up to date now (forge 62m-2b): one job, as the keeper"
+    },
+    {
       "type": "keeper.wrote",
       "graph": "cmd-docs-keeper-wrote",
       "action": "entity:docsKeeper.update",
@@ -442,6 +449,24 @@
       "title": "A page keeper was set or removed",
       "description": "Gives a page keeper's agent the Page member role on its page when it is set, and takes it back when it is removed, as the app (forge 62m-2a)",
       "graph": "docs-onKeeper"
+    },
+    {
+      "id": "onKeeperHour",
+      "title": "Page keepers' hour",
+      "description": "Every hour, runs the page keepers whose schedule is due at this hour in their zone, once each (forge 62m-2b)",
+      "graph": "docs-onKeeperHour"
+    },
+    {
+      "id": "onKeeperAsked",
+      "title": "A page keeper was asked to run",
+      "description": "Runs a page keeper when docs.keeper.run asks it to (forge 62m-2b)",
+      "graph": "docs-onKeeperAsked"
+    },
+    {
+      "id": "onKeeperMentioned",
+      "title": "A comment mentioned a page keeper",
+      "description": "Runs a page's keeper when a person's comment on it mentions the keeper, so it answers in the comment's thread (forge 62m-2b)",
+      "graph": "docs-onKeeperMentioned"
     }
   ],
   "requires": {}

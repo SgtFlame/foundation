@@ -2,14 +2,19 @@ package docsapp_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/ai/services/chatservice"
 	"github.com/SgtFlame/foundation/backend/features/authz"
+	"github.com/SgtFlame/foundation/backend/features/cognition"
+	"github.com/SgtFlame/foundation/backend/features/cognition/engine"
 	"github.com/SgtFlame/foundation/backend/features/docs"
 	docstools "github.com/SgtFlame/foundation/backend/features/docs/tools"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
@@ -126,5 +131,110 @@ func TestPageKeeper(t *testing.T) {
 
 func mustJSON(v any) []byte {
 	raw, _ := json.Marshal(v)
+	return raw
+}
+
+// A page keeper's runs (forge 62m-2b): docs.keeper.run runs it once as
+// itself, its agent reading the page and suggesting over a section a
+// person wrote, its report kept; a comment that names it wakes it to
+// answer in the comment's thread, once; its hour runs it when due.
+func TestKeeperRuns(t *testing.T) {
+	s := newStack(t)
+	s.runTriggers()
+	s.rooms()
+	authz.SetAgents(data.Agents{Deps: func() data.Deps { return s.data }})
+	t.Cleanup(func() { authz.SetAgents(nil) })
+	page := s.create("", "GTM plan")
+	file := filepath.Join(s.volume, docs.PagesFolder, page+".doc.json")
+	raw, _ := json.Marshal(map[string]any{"format": 1, "doc": prosemirror.FromMarkdown("## Where it stands\n\nTwo campaigns live.\n\n## Still open\n\nPricing.")})
+	if err := os.WriteFile(file, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.do("docs.keep", page, map[string]any{"name": "Plan keeper", "sections": []string{"Where it stands"}, "instructions": "Keep the status short."})
+	d := docstools.Deps{Root: s.root, Records: s.data, Collab: s.collab, Bus: func() *bus.Bus { return s.bus }}
+	id, _ := strconv.ParseUint(page, 10, 64)
+	agent := features.Principal{Kind: features.PrincipalAgent, TenantID: features.LocalTenantID, AgentID: id}
+	until(t, "the keeper's agent is a member of its page", func() bool { return authz.HasRole(s.args().Ctx, agent, docs.RoleMember, page) })
+	keeper := func() docstools.Keeper {
+		k, _, _ := docstools.ReadKeeper(s.args(), d, page)
+		return k
+	}
+
+	tool := func(name, args string) chatservice.Message {
+		return chatservice.Message{Role: chatservice.RoleAssistant, ToolCalls: []chatservice.ToolCall{{ID: name, Name: strings.ReplaceAll(name, ".", "_"), Args: json.RawMessage(args)}}}
+	}
+	say := func(text string) chatservice.Message { return chatservice.Message{Role: chatservice.RoleAssistant, Content: text} }
+	s.chat.mu.Lock()
+	s.chat.script = []chatservice.Message{
+		tool("docs.keeper.describe", `{"page":"`+page+`"}`),
+		tool("docs.keeper.write", `{"page":"`+page+`","section":"Where it stands","markdown":"Three campaigns live; the launch is on track."}`),
+		say("Suggested a new *Where it stands*: three campaigns live."),
+	}
+	s.chat.mu.Unlock()
+
+	// On demand: only someone who may change the page asks
+	if res := s.tryAs(person(8), "docs.keeper.run", page, map[string]any{}); res.Common.Code < 300 {
+		t.Fatal("a stranger ran the keeper")
+	}
+	s.do("docs.keeper.run", page, map[string]any{})
+	until(t, "the keeper's report", func() bool { return strings.Contains(keeper().Report, "three campaigns live") })
+	doc, _ := prosemirror.Parse(mustRead(t, file))
+	sec, _ := prosemirror.FindSection(doc, "Where it stands")
+	if !prosemirror.HasSuggestionsBy(doc.Content[sec.Index+1:sec.End], "agent:"+page) || sec.Text != "Two campaigns live." {
+		t.Fatalf("the keeper's suggestion: %s", mustJSON(doc))
+	}
+	if !strings.Contains(strings.Join(s.chat.systems, "\n"), "You are Plan keeper, a page keeper") {
+		t.Errorf("the keeper's prompt: %v", s.chat.systems)
+	}
+
+	// A comment naming it: it answers once in the thread
+	s.chat.mu.Lock()
+	s.chat.script = []chatservice.Message{say("I suggested the launch date; accept it in the page.")}
+	s.chat.mu.Unlock()
+	s.do("docs.comment.add", "c1", map[string]any{"page": page, "body": "@Plan keeper please add the launch date"})
+	until(t, "the keeper's answer", func() bool {
+		c := s.comment("keeper-c1")
+		return c != nil && c["thread"] == "c1" && strings.Contains(fmt.Sprint(c["body"]), "launch date")
+	})
+	s.do("docs.comment.add", "c2", map[string]any{"page": page, "body": "Nothing for the keeper here"})
+	time.Sleep(time.Second)
+	if s.comment("keeper-c2") != nil {
+		t.Error("a comment that does not name the keeper woke it")
+	}
+
+	// Its hour: due now in its zone, the hour trigger runs it once
+	s.chat.mu.Lock()
+	s.chat.script = []chatservice.Message{say("Scheduled run: nothing changed.")}
+	s.chat.mu.Unlock()
+	now := time.Now().UTC()
+	s.do("docs.keep", page, map[string]any{"schedule": "daily", "hour": now.Hour(), "zone": "UTC"})
+	g := s.graphs["docs-onKeeperHour"]
+	app := features.ServiceArgs{Ctx: s.args().Ctx, Principal: features.AppPrincipal(features.LocalTenantID, docs.AppID)}
+	s.chat.mu.Lock()
+	before := len(s.chat.systems)
+	s.chat.mu.Unlock()
+	for range 2 {
+		if _, err := s.eng.Run(engine.RunArgs{ServiceArgs: app, Graph: &g, Event: "live.onSchedule", Inputs: cognition.Values{"time": now.Format(time.RFC3339)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	until(t, "the scheduled run's report", func() bool { return strings.Contains(keeper().Report, "Scheduled run") })
+	time.Sleep(time.Second)
+	s.chat.mu.Lock()
+	if n := len(s.chat.systems) - before; n != 1 {
+		t.Errorf("the hour ran the keeper %d times", n)
+	}
+	s.chat.mu.Unlock()
+	if res := s.try("docs.keep", page, map[string]any{"zone": "Nowhere/Else"}); res.Common.Code < 300 {
+		t.Error("a keeper took a time zone that does not exist")
+	}
+}
+
+func mustRead(t *testing.T, file string) []byte {
+	t.Helper()
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return raw
 }
