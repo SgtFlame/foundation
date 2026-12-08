@@ -1,0 +1,84 @@
+{
+  "id": "fn-people-find",
+  "name": "Find people",
+  "description": "The tenant's people a name may mean (people.findPeople tool, forge 26l-3d): each with their user id, display name and username, best match first, for asking about someone by name (\"Is Mei around?\") before reading their availability.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:people",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "name",
+            "type": "string",
+            "description": "A first name, last name, full name or username, as the person said it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "find",
+      "type": "records.findPeople",
+      "position": {
+        "x": 340,
+        "y": 120
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "people",
+            "type": "json",
+            "description": "[{id, name, username, guest}], best first; empty when nobody has that name"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "find",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "find",
+        "pin": "people"
+      },
+      "to": {
+        "node": "done",
+        "pin": "people"
+      }
+    }
+  ]
+}

@@ -1215,6 +1215,16 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 					}
 				}
 				return out
+			}, Members: func(tenant uint64) []recordsdata.Member {
+				// Find people (forge 26l-3d): the tenant's enabled members
+				resp := tenantService.Members(tenantservice.MembersArgs{ServiceArgs: features.ServiceArgs{Ctx: context.Background(), Principal: features.ServicePrincipalFor(tenant, "record")}, TenantID: tenant})
+				out := make([]recordsdata.Member, 0, len(resp.Users))
+				for _, u := range resp.Users {
+					if !u.Disabled {
+						out = append(out, recordsdata.Member{ID: u.ID, User: recordsdata.User{Username: u.Username, DisplayName: u.DisplayName}, Guest: resp.Guests[u.ID]})
+					}
+				}
+				return out
 			}}
 		entityDeps = entities.Deps{Projections: projections, DB: gdb, OnPublish: func(args features.ServiceArgs) error { return recordsdata.Follow(args, recordDeps) }}
 		recordService = recordproxy.Use(loc, func() recordservice.Service {

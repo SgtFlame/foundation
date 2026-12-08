@@ -150,7 +150,17 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dataDeps = data.Deps{Projections: p, Bus: f.bus, Tables: tables}
+	dataDeps = data.Deps{Projections: p, Bus: f.bus, Tables: tables, Members: func(tenant uint64) []data.Member {
+		if tenant != features.LocalTenantID {
+			return nil
+		}
+		return []data.Member{
+			{ID: owner, User: data.User{Username: "owner", DisplayName: "Olu Owner"}},
+			{ID: ana, User: data.User{Username: "ana.lima", DisplayName: "Ana Lima"}},
+			{ID: bo, User: data.User{Username: "bo", DisplayName: "Bo Chen"}},
+			{ID: gus, User: data.User{Username: "gus", DisplayName: "Gus Anand"}, Guest: true},
+		}
+	}}
 	entityDeps = entities.Deps{Projections: p, DB: gdb, OnPublish: func(args features.ServiceArgs) error { return data.Follow(args, dataDeps) }}
 	prefabDeps = prefabs.Deps{Projections: p, DB: gdb}
 	appDeps = manifests.Deps{Projections: p, DB: gdb}
@@ -364,7 +374,7 @@ func TestDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Parts.Entities) != 2 || len(d.Parts.Graphs) != 12 {
+	if len(d.Parts.Entities) != 2 || len(d.Parts.Graphs) != 13 {
 		t.Fatalf("%d entity types and %d graphs", len(d.Parts.Entities), len(d.Parts.Graphs))
 	}
 }
@@ -464,5 +474,39 @@ func TestProfiles(t *testing.T) {
 	f.settle()
 	if rows := f.find(user(ana), people.EntityAway, map[string]any{"user": sid(bo)}); len(rows) != 1 || rows[0]["message"] != "Skiing" {
 		t.Fatalf("Bo's away period from the tool: %v", rows)
+	}
+}
+
+// Forge 26l-3d: the chat finds a person by the name someone said, then
+// reads whether they are around: a whole name first, a word's start next,
+// any part last; a guest is marked; nothing for an empty name.
+func TestFindPeople(t *testing.T) {
+	f := setup(t)
+	names := func(name string) []string {
+		out := f.tool(user(bo), "people.findPeople", map[string]any{"name": name})
+		rows, _ := out["people"].([]any)
+		var got []string
+		for _, r := range rows {
+			m := r.(map[string]any)
+			got = append(got, fmt.Sprintf("%s:%s:%v", m["id"], m["name"], m["guest"]))
+		}
+		return got
+	}
+	if got := names("Ana"); len(got) != 2 || got[0] != "2:Ana Lima:false" || got[1] != "4:Gus Anand:true" {
+		t.Fatalf("Ana: %v", got)
+	}
+	if got := names("ana.lima"); len(got) != 1 || got[0] != "2:Ana Lima:false" {
+		t.Fatalf("ana.lima: %v", got)
+	}
+	if got := names("chen"); len(got) != 1 || got[0] != "3:Bo Chen:false" {
+		t.Fatalf("chen: %v", got)
+	}
+	if got := names("  "); len(got) != 0 {
+		t.Fatalf("an empty name found %v", got)
+	}
+	// then whether she is around, by the id found
+	out := f.tool(user(bo), "people.availability", map[string]any{"users": []any{"2"}})
+	if rows, _ := out["people"].(map[string]any)["people"].([]any); len(rows) != 1 {
+		t.Fatalf("availability of the person found: %v", out)
 	}
 }
