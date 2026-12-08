@@ -1479,3 +1479,6 @@ Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62a-1*). `features/
 
 ## Forge 62a-2: go-to-market Docs templates
 Built 2026-12-08 (`documentation/Docs.md` › *Changed in forge 62a-2*): *Positioning*, *Messaging*, *Battlecard*, *Ideal customer profile* and *Social media strategy* are built-in Docs templates. A new built-in template is a Markdown file in `features/docs/templates/` and a `docs.Templates` entry; `TestTemplates` in `docs/app/sharing_test.go` lists them in order.
+
+## Forge 62a-3: the GTM strategist
+Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62a-3*): the 🧭 GTM strategist chat mode, `features/gtm/mode`, wired from `wiring/gtm.go`; `gtmChannel.kind` defaults to `outbound`, so a channel made with only a name is accepted. A mode for an installed app's tools names them `<appId>.<tool>` in its `toolList`, and its instructions head with `# Mode: <label>`.
