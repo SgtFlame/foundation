@@ -1,0 +1,2 @@
+## Forge 62a-3: the GTM strategist
+Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62a-3*): the 🧭 GTM strategist chat mode, `features/gtm/mode`, wired from `wiring/gtm.go`; `gtmChannel.kind` defaults to `outbound`, so a channel made with only a name is accepted. A mode for an installed app's tools names them `<appId>.<tool>` in its `toolList`, and its instructions head with `# Mode: <label>`.
