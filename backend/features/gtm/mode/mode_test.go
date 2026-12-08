@@ -20,13 +20,14 @@ func TestMode(t *testing.T) {
 	conversationnodes.Contribute(reg)
 	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Registry: reg} })
 	gtmmode.Contribute(reg)
-	g := gtmmode.Graph()
-	if g.ID != gtmmode.ModeID || g.Kind != "mode" {
-		t.Fatalf("graph %s of kind %s", g.ID, g.Kind)
-	}
-	r := cognition.CatalogOf(reg).Resolve(g)
-	for _, p := range r.Problems {
-		t.Errorf("problem: %+v", p)
+	for id, g := range map[string]cognition.Graph{gtmmode.ModeID: gtmmode.Graph(), gtmmode.WriterID: gtmmode.WriterGraph()} {
+		if g.ID != id || g.Kind != "mode" {
+			t.Fatalf("graph %s of kind %s", g.ID, g.Kind)
+		}
+		r := cognition.CatalogOf(reg).Resolve(g)
+		for _, p := range r.Problems {
+			t.Errorf("%s problem: %+v", id, p)
+		}
 	}
 	var found bool
 	for _, m := range conversation.Modes.All(reg) {

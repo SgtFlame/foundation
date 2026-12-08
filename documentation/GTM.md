@@ -49,3 +49,9 @@ The go-to-market library app (forge iteration 62, `forge/documentation/plans/062
 - **Tools.** `gtm.contentCalendar {plan, from, to, company?}` (the items in a UTC range, oldest first, each with its posts; `company` a client's id, `own`, or empty for all) and `gtm.proposeContent {plan, company?, items}` (sends `content.propose` with a new batch id and gives it).
 - Tests: Forge's `starter/crm` `TestGTMContent`.
 - Changed in forge 62h-1b: `gtmContentItem.color`, a formula giving the theme colour the content calendar draws an item in by its kind.
+
+## Built in forge 62h-1c: the 🖋️ Content writer
+
+- **The mode** (`gtmmode`, `contentwriter.json`, id `gtmContentWriter`, the plan's content agent): an editable built-in mode graph like the strategist's, chosen on the Go to market app's content calendar and content item tabs (`app:gtmapp:content`, `app:gtmapp:item`; its order is before the strategist's, whose `app:gtmapp:*` would otherwise be chosen there first) and offered in the app's other tabs. It reads the plan (`gtm.describePlan`) and the weeks' calendar (`gtm.contentCalendar`), the messaging and social media strategy pages (`docs.read`, `docs.search`), and proposes posts, threads, newsletters, articles and video scripts as one batch with `gtm.proposeContent`, each with its text per network within the network's length; it takes a batch back with the new tool `gtm.discardContent {batch}`, and makes an approved article a Docs page (`docs.createPage`) and a draft pull request on a Hugo site (`docs.publishHugo`). It never publishes.
+- **Why a mode, not a job**: every proposal is reviewed by a person anyway, and a mode needs no agent record or grants; a scheduled content agent can follow when 62h-2 publishes.
+- Tests: `go test ./features/gtm/mode`; Forge's golden test `gtm-content-writer.json`.
