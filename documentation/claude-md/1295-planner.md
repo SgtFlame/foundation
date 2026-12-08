@@ -1,0 +1,1 @@
+**Planner** (forge 46b, `documentation/Planner.md`): place tasks in time only with `planner.Plan` (the *Plan schedule* node), which is pure and deterministic; gather its input in graphs as the caller (`fn-calendar-planPreview` is the model), and keep the AI's part (estimates, explanations) in graphs around it.

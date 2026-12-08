@@ -297,12 +297,22 @@
       "title": "Change my planner profile",
       "effect": "write",
       "description": "Changes the caller's planner profile: set holds any of focusWindows, maxMeetingMinutesPerDay, breakMinutes, planDays, freezeMinutes, autoPlan and windows; null clears one. For \"keep my mornings for focus\" or \"no more than four hours of meetings a day\"."
+    },
+    {
+      "name": "planPreview",
+      "graph": "fn-calendar-planPreview",
+      "title": "Preview my plan",
+      "effect": "read",
+      "description": "Plans the caller's auto-scheduled tasks (or every estimated task with all) into their free time over their planner profile's days, without writing anything: the blocks with task titles, each task's status (scheduled, atRisk, late, unplanned) with reasons to explain, and a summary. Args {from?, all?}."
     }
   ],
   "requires": {
     "primitives": [
       "mui",
       "record"
+    ],
+    "optionalApps": [
+      "tasks"
     ]
   }
 }

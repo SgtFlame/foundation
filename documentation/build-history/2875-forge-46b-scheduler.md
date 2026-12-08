@@ -1,0 +1,2 @@
+## Forge 46b: the scheduler
+Built 2026-12-08 (`documentation/Planner.md` › *Built in forge 46b*, `Calendar.md` › *Changed in forge 46b*). `features/planner` places a person's tasks in their free time, deterministically and with no I/O; *Plan schedule* (`planner.plan`) is the node, and `calendar.planPreview` gathers a person's input in a graph and previews the plan. Later parts call the node from graphs (46c's `fn-calendar-plan` gathers as the preview does, then applies), keep the input's shapes, and pass `previous` and `pinned` so plans stay stable.
