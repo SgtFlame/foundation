@@ -25,6 +25,7 @@ import type { ChipChoice } from '../../../editors/richtext/chips.ts'
 import { aiMessage, modeOf, type AiRequest } from '../../../editors/richtext/aiActions.ts'
 import { askChat } from '../../../editors/chat/requests.ts'
 import { useUserNames } from '../../../components/undo/UndoButtons.tsx'
+import { keeperOf, type KeeperInfo } from '../../../editors/richtext/keepers.ts'
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
 
@@ -57,6 +58,8 @@ export interface RichTextFieldProps {
   onCommand?(c: BlockCommand): void
   // A docs page's ✨ AI actions (35b-5), sent to the chat
   onAsk?(r: AiRequest): void
+  // A page keeper's chips on the sections it owns (forge 62m-2c)
+  keeper?: KeeperInfo
 }
 
 export default function DocRichText(p: RendererProps) {
@@ -82,6 +85,7 @@ export default function DocRichText(p: RendererProps) {
     <RichTextField entity={str(p.props.entity)} id={str(p.props.id)} field={str(p.props.field)} mode={mode}
       page={str(p.props.page) || undefined} people={people}
       chips={Array.isArray(p.props.chips) ? (p.props.chips as ChipChoice[]) : undefined}
+      keeper={keeperOf(p.props.keeper)}
       toolbar={p.props.toolbar !== false} outline={!!p.props.outline} placeholder={str(p.props.placeholder) || undefined}
       minHeight={minHeight} maxHeight={maxHeight} disabled={!!p.props.disabled}
       onSaved={(at) => handles.current('saved') && emit.current('saved', { at })}
@@ -139,7 +143,7 @@ function RoomEditor({ fileId, readOnly, suggestOnly, p, onClosed }: { fileId: st
   return (
     <RichTextView session={session} readOnly={readOnly} mode={p.mode ?? 'compact'} toolbar={p.toolbar} outline={p.outline} placeholder={p.placeholder}
       minHeight={p.minHeight} maxHeight={p.maxHeight} label={p.label} onLink={p.onLink} onSelection={p.onSelection}
-      items={p.items} onCommand={p.onCommand} suggestOnly={suggestOnly} comments={p.page ? { page: p.page, people: p.people } : undefined} onAsk={p.onAsk} chips={p.chips} />
+      items={p.items} onCommand={p.onCommand} suggestOnly={suggestOnly} comments={p.page ? { page: p.page, people: p.people } : undefined} onAsk={p.onAsk} chips={p.chips} keeper={p.keeper} />
   )
 }
 

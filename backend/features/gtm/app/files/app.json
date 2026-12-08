@@ -73,6 +73,36 @@
         "entity:gtmCampaign.read",
         "entity:gtmDecision.read"
       ]
+    },
+    {
+      "id": "planReader",
+      "title": "Plan reader",
+      "description": "Granted on one plan (forge 62m-2c): reads that plan and its segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions, and changes none of them. The plan's page keeper holds it.",
+      "actions": [
+        "entity:gtmPlan.read",
+        "entity:gtmSegment.read",
+        "entity:gtmPersona.read",
+        "entity:gtmOffer.read",
+        "entity:gtmChannel.read",
+        "entity:gtmCompetitor.read",
+        "entity:gtmGoal.read",
+        "entity:gtmBudgetLine.read",
+        "entity:gtmCampaign.read",
+        "entity:gtmDecision.read"
+      ],
+      "rowRules": {
+        "gtmPlan": "principal.hasRole('planReader', [string(record._id ?? \"\")])",
+        "gtmSegment": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmPersona": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmOffer": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmChannel": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmCompetitor": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmGoal": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmBudgetLine": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmCampaign": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmDecision": "principal.hasRole('planReader', [string(record.plan ?? \"\")])"
+      },
+      "agentWarning": "An agent that is a Plan reader reads the whole plan and every record of it"
     }
   ],
   "tools": [
@@ -117,6 +147,21 @@
       "title": "Discard a draft plan",
       "effect": "write",
       "description": "Removes a draft plan and every record of it in one commit"
+    },
+    {
+      "name": "planPage",
+      "graph": "fn-gtm-planPage",
+      "title": "Make a plan's living page",
+      "effect": "write",
+      "description": "Makes a plan's living plan page in a Docs Volume (args {plan, volume}): Where it stands from the plan's summary, live tables of its campaigns and decisions, Links and Still open, kept current daily by a Plan keeper that reads only that plan; gives the page's id, or the page the plan has already"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "onPlanPage",
+      "graph": "gtm-onPlanPage",
+      "title": "A plan's living page was linked",
+      "description": "Gives the keeper of a plan's living page the Plan reader role on the plan, as the app, once (forge 62m-2c)"
     }
   ],
   "requires": {

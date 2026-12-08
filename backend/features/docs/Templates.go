@@ -75,10 +75,46 @@ func BuiltinTemplate(id string) (Template, []byte, bool) {
 }
 
 // MarkdownDocument is a document file read from Markdown
-// (prosemirror.FromMarkdown).
+// (prosemirror.FromMarkdown), with its bound fences made bound blocks
+// (BoundFences).
 func MarkdownDocument(md string) []byte {
-	raw, _ := json.Marshal(prosemirror.File{Format: prosemirror.Format, Doc: prosemirror.FromMarkdown(md)})
+	raw, _ := json.Marshal(prosemirror.File{Format: prosemirror.Format, Doc: BoundFences(prosemirror.FromMarkdown(md))})
 	return raw
+}
+
+// BoundFences makes each top-level code block fenced as boundTable or
+// boundFigure (forge 62m-2c) a bound block of that type: its text is
+// {binding, title?}, the binding as docs.Binding takes it and the title
+// the block's caption. A fence that is not such an object stays a code
+// block. So a template or a graph writing Markdown (the GTM plan page)
+// can start a page with live tables, which the editor fills as its reader.
+func BoundFences(doc prosemirror.Node) prosemirror.Node {
+	for i, n := range doc.Content {
+		if n.Type != "codeBlock" {
+			continue
+		}
+		typ, _ := n.Attrs["language"].(string)
+		if typ != prosemirror.BoundTable && typ != prosemirror.BoundFigure {
+			continue
+		}
+		var code strings.Builder
+		for _, c := range n.Content {
+			code.WriteString(c.Text)
+		}
+		var spec struct {
+			Binding map[string]any `json:"binding"`
+			Title   string         `json:"title"`
+		}
+		if json.Unmarshal([]byte(code.String()), &spec) != nil || spec.Binding == nil {
+			continue
+		}
+		b := prosemirror.Node{Type: typ, Attrs: map[string]any{"binding": spec.Binding}}
+		if t := strings.TrimSpace(spec.Title); t != "" {
+			b.Content = []prosemirror.Node{{Type: "text", Text: t}}
+		}
+		doc.Content[i] = b
+	}
+	return doc
 }
 
 // LinkPrefix starts a link to a page (a pageLink block's href, a link
