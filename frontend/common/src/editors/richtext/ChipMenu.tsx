@@ -24,7 +24,9 @@ function queryOf(editor: Editor): Query | null {
   return { query: q, from: $pos.pos - q.length - 1, to: $pos.pos }
 }
 
-export function ChipMenu({ editor, people, records, children }: { editor: Editor; people: ChipChoice[]; records: ChipChoice[]; children: ReactNode }) {
+// disabled (a locked editor) keeps the menu shut; the editor stays inside it
+// either way, since moving EditorContent in the tree loses React node views
+export function ChipMenu({ editor, people, records, disabled, children }: { editor: Editor; people: ChipChoice[]; records: ChipChoice[]; disabled?: boolean; children: ReactNode }) {
   const [query, setQuery] = useState<Query>()
   const [dismissed, setDismissed] = useState<number>()
   const [active, setActive] = useState(0)
@@ -40,7 +42,7 @@ export function ChipMenu({ editor, people, records, children }: { editor: Editor
     }
   }, [editor])
   const shown = useMemo(() => (query ? chipChoices(query.query, people, records, new Date()) : []), [query, people, records])
-  const open = !!query && query.from !== dismissed && shown.length > 0
+  const open = !disabled && !!query && query.from !== dismissed && shown.length > 0
   useEffect(() => setActive(0), [query?.query, query?.from])
 
   const choose = (c: ChipChoice) => {

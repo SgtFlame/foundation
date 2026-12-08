@@ -263,3 +263,24 @@ func TestReadRefuses(t *testing.T) {
 		t.Error("too many elements were read")
 	}
 }
+
+// A bound table goes into Word as its caption and the rows it last wrote
+// (forge 62m-1b).
+func TestWriteBoundBlock(t *testing.T) {
+	file := []byte(`{"format":1,"doc":{"type":"doc","content":[
+		{"type":"boundTable","attrs":{"written":{"columns":[{"id":"t","name":"Title"}],"rows":[{"id":"1","cells":["Launch week"]}]}},"content":[{"type":"text","text":"Campaigns"}]}]}}`)
+	w, err := Write(file, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Read(w.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	md := markdownOf(t, back.File)
+	for _, want := range []string{"**Campaigns**", "Launch week"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("no %q in\n%s", want, md)
+		}
+	}
+}

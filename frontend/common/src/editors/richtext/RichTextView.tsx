@@ -8,7 +8,7 @@
 // of their page, page and section breaks, a table of contents, and print.
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { EditorContent, useEditor, type Editor } from '@tiptap/react'
+import { useEditor, type Editor } from '@tiptap/react'
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor'
 import {
@@ -65,6 +65,8 @@ import { findInBlocks, nextMatch, replacements, type FindOptions, type Range } f
 import { describeSelection, headings, textBlocks, type Heading } from './blocks.ts'
 import { paragraphStyles, styleOf, stylesCss, type ParagraphStyle } from './styles.ts'
 import { Suggesting } from './suggestMarks.ts'
+import { StableEditorContent } from './StableEditorContent.tsx'
+import type { BoundStorage } from './boundNodes.tsx'
 import { suggestionsOf } from './suggestions.ts'
 import { AiMenu } from './AiMenu.tsx'
 import type { AiRequest } from './aiActions.ts'
@@ -206,6 +208,13 @@ export function RichTextView(p: RichTextViewProps) {
     editor?.setEditable(!locked)
   }, [editor, locked])
 
+  // Bound blocks write their live values back only for an editor who may
+  // edit the page, never one who may only suggest (forge 62m-1b)
+  useEffect(() => {
+    const storage = editor?.storage.boundTable as BoundStorage | undefined
+    if (storage) storage.writeBack = !p.suggestOnly
+  }, [editor, p.suggestOnly])
+
   // Lays out again when the page setup, page mode or a header or footer changes
   const relayout = () => (editor?.storage.pagination as PaginationStorage | undefined)?.relayout()
   useEffect(relayout, [editor, paged, setup])
@@ -261,7 +270,10 @@ export function RichTextView(p: RichTextViewProps) {
   const me = browserSession.get().account?.user.id ?? ''
   const chipPeople = useMemo<ChipChoice[]>(() => (p.comments?.people ?? []).map((u) => ({ kind: 'user', id: u.id, label: u.name })), [p.comments?.people])
   const chipRecords = useMemo(() => p.chips ?? [], [p.chips])
-  const withChips = (content: ReactNode) => (editor && !locked ? <ChipMenu editor={editor} people={chipPeople} records={chipRecords}>{content}</ChipMenu> : content)
+  // The editor sits in the same place in the tree whatever the mode and
+  // lock: TipTap's EditorContent moved in the tree keeps its node views in
+  // a store no longer drawn, so chips and bound blocks render empty
+  const withChips = (content: ReactNode) => (editor ? <ChipMenu editor={editor} people={chipPeople} records={chipRecords} disabled={locked}>{content}</ChipMenu> : content)
   const mayComment = !!p.comments && (commentAccess === 'write' || commentAccess === 'comment')
   const review = editor && (
     <>
@@ -362,9 +374,9 @@ export function RichTextView(p: RichTextViewProps) {
                 color: '#fff', px: 0.5, borderRadius: '3px 3px 3px 0', userSelect: 'none',
               },
             }}>
-              {blockMode && editor ? (
-                <BlockChrome editor={editor} items={items} locked={locked} onCommand={p.onCommand}>{withChips(<EditorContent editor={editor} />)}</BlockChrome>
-              ) : withChips(<EditorContent editor={editor} />)}
+              {editor ? (
+                <BlockChrome editor={editor} items={items} locked={locked} onCommand={p.onCommand} enabled={!!blockMode}>{withChips(<StableEditorContent editor={editor} />)}</BlockChrome>
+              ) : <StableEditorContent editor={editor} />}
               {p.placeholder && editor?.isEmpty && !locked && (
                 <Typography color="text.disabled" sx={{ mt: -3.5, pointerEvents: 'none' }}>{p.placeholder}</Typography>
               )}
