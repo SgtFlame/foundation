@@ -1509,3 +1509,6 @@ Built 2026-12-08 (`documentation/Clients.md` › *Built in forge 66a-1*): the `c
 
 ## Forge 66b-1: the approvals library app
 Built 2026-12-08 (`documentation/Approvals.md` › *Built in forge 66b-1*): the `approvals` app with `apprRequest` and `apprDecision`, the roles *Approvals member* and *Approvals manager*, `request.ask`/`request.decide` (`version_changed`), the `onDecision` fold, the stale rechecks on `gtmContentItem`, `gtmSocialPost` and `docsPage` edits, and the `ask`, `gate`, `status` and `waiting` tools. Later parts: Forge's cards and lists (66b-2), a publish waiting on the gate (62h-2), and client contacts as approvers through review links (66c).
+
+## Forge 66b-3: approvers as relations to user
+Built 2026-12-08 (`documentation/Approvals.md` › *Changed in forge 66b-3*): the people fields of `apprRequest` and `apprDecision` are relations to `user`, so Forge's Approvals app names them by expansion. Values are unchanged (user ids as text).
