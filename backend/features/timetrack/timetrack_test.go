@@ -19,7 +19,7 @@ func TestDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Parts.Entities) != 3 || len(d.Parts.Graphs) != 14 {
+	if len(d.Parts.Entities) != 3 || len(d.Parts.Graphs) != 15 {
 		t.Fatalf("%d entity types and %d graphs", len(d.Parts.Entities), len(d.Parts.Graphs))
 	}
 }
@@ -284,4 +284,47 @@ func TestExpire(t *testing.T) {
 	// Bo cannot stop Ana's timer this way
 	f.okOn(ana, "timetrack.start", timetrack.EntityTimer, sid(ana), map[string]any{"title": "Again"})
 	f.refused(user(bo), "timetrack.expire", sid(ana), map[string]any{}, "")
+}
+
+// Forge 47c-3: a task's spentMinutes is the sum of its entries' minutes,
+// kept by the app as entries are logged, changed, moved and deleted.
+func TestSpentMinutes(t *testing.T) {
+	f := setup(t)
+	f.okOn(owner, "tasks.project.create", "tasksProject", "p1", map[string]any{"name": "Launch", "members": []string{sid(ana)}})
+	time.Sleep(300 * time.Millisecond) // the project's statuses
+	for _, id := range []string{"t1", "t2"} {
+		var res = f.doAs(user(owner), "tasks.task.create", id, map[string]any{"project": "p1", "title": "Task " + id})
+		for i := 0; res.Common.Code >= 300 && i < 50; i++ { // until the project is set up
+			time.Sleep(100 * time.Millisecond)
+			res = f.doAs(user(owner), "tasks.task.create", id, map[string]any{"project": "p1", "title": "Task " + id})
+		}
+		if res.Common.Code >= 300 {
+			t.Fatalf("task %s: %s", id, res.Common.Message)
+		}
+	}
+	f.settle()
+	spent := func(task string, want int) {
+		t.Helper()
+		eventually(t, task+" spent "+fmt.Sprint(want), 10*time.Second, func() bool {
+			f.settle()
+			return fmt.Sprint(f.get("taskItem", task)["spentMinutes"]) == fmt.Sprint(want)
+		})
+	}
+	on := func(task string) map[string]any { return map[string]any{"entity": "taskItem", "id": task} }
+	log := func(id, task string, mins int) {
+		a := on(task)
+		a["title"], a["start"], a["minutes"] = "Work", "2026-12-08T09:00:00Z", mins
+		f.okOn(ana, "timetrack.log", timetrack.EntityEntry, id, a)
+	}
+	log("e1", "t1", 30)
+	log("e2", "t1", 45)
+	spent("t1", 75)
+	f.okOn(ana, "record.update", timetrack.EntityEntry, "e2", map[string]any{"entity": timetrack.EntityEntry, "set": map[string]any{"minutes": 15}})
+	spent("t1", 45)
+	// moved to another task
+	f.okOn(ana, "record.update", timetrack.EntityEntry, "e1", map[string]any{"entity": timetrack.EntityEntry, "set": map[string]any{"subjectId": "t2"}})
+	spent("t1", 15)
+	spent("t2", 30)
+	f.okOn(ana, "record.delete", timetrack.EntityEntry, "e2", map[string]any{"entity": timetrack.EntityEntry})
+	spent("t1", 0)
 }

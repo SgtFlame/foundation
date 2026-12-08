@@ -19,6 +19,7 @@ import (
 	appimpl "github.com/SgtFlame/foundation/backend/features/apps/services/appservice/impl"
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	authznodes "github.com/SgtFlame/foundation/backend/features/authz/nodes"
+	calendarnodes "github.com/SgtFlame/foundation/backend/features/calendar/nodes"
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/cognition/drafts"
 	"github.com/SgtFlame/foundation/backend/features/cognition/engine"
@@ -27,6 +28,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/config"
 	"github.com/SgtFlame/foundation/backend/features/config/services/configservice"
 	configimpl "github.com/SgtFlame/foundation/backend/features/config/services/configservice/impl"
+	"github.com/SgtFlame/foundation/backend/features/connectors"
+	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
+	connectorsnodes "github.com/SgtFlame/foundation/backend/features/connectors/nodes"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/jobs"
@@ -41,8 +45,11 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
+	"github.com/SgtFlame/foundation/backend/features/tasks"
+	"github.com/SgtFlame/foundation/backend/features/tasks/tracker"
 	"github.com/SgtFlame/foundation/backend/features/timetrack"
 	"github.com/SgtFlame/foundation/backend/features/tools"
+	toolsnodes "github.com/SgtFlame/foundation/backend/features/tools/nodes"
 	"github.com/SgtFlame/foundation/backend/features/ui"
 	uicomponents "github.com/SgtFlame/foundation/backend/features/ui/components"
 	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
@@ -90,8 +97,17 @@ func (jobSettings) Resolved(features.ServiceArgs, string) (json.RawMessage, erro
 // triggers; and the Time tracking app seeded into tenant 1, twice.
 func setup(t *testing.T) *fixture {
 	reg := extensions.NewRegistry()
-	reg.Declare(livenodes.TriggerEvents, tools.Tools, tools.Sources)
+	reg.Declare(livenodes.TriggerEvents, tools.Tools, tools.Sources, connectors.Contracts, connectors.Types)
 	cognitionnodes.Contribute(reg)
+	// the node types the Tasks app's graphs use, so it imports (the time
+	// spent trigger needs it in the tenant)
+	calendarnodes.Contribute(reg)
+	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Registry: reg} })
+	connectors.Contribute(reg, func() connectors.Deps { return connectors.Deps{} })
+	connectorsnodes.Contribute(reg, func() connectors.Deps { return connectors.Deps{} })
+	connections.Contribute(reg, func() connections.Deps { return connections.Deps{} })
+	connections.ContributeTrigger(reg, func() connections.Deps { return connections.Deps{} })
+	tracker.Contribute(reg)
 	uinodes.Contribute(reg)
 	if err := uicomponents.Contribute(reg); err != nil {
 		t.Fatal(err)
@@ -209,6 +225,11 @@ func setup(t *testing.T) *fixture {
 	f.svc = svc
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
+	// Tasks first, as the wiring seeds features in name order: the time
+	// spent trigger names its taskItem
+	if err := tasks.SeedApp(features.ServiceArgs{Ctx: ctx}, features.LocalTenantID, p, svc, f.bus); err != nil {
+		t.Fatalf("seed Tasks: %v", err)
+	}
 	for i := range 2 {
 		if err := timetrack.SeedApp(features.ServiceArgs{Ctx: ctx}, features.LocalTenantID, p, svc, f.bus); err != nil {
 			t.Fatalf("seed %d: %v", i+1, err)

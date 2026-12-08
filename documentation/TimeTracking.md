@@ -46,3 +46,12 @@ Built 2026-12-08: timesheets and forgotten timers.
 - **Forgotten timers**: the `onLongTimers` trigger runs every hour and sends `timetrack.expire` (target the person's user id) for each timer running longer than `maxHours`. That command ends the entry `maxHours` after it started, sets `flagged` and adds a note, and clears the timer. It is refused (`timer_not_long`) while the timer is younger, and by the row rules for anyone but the person and the app.
 - Tool `timetrack.submitWeek {week?}` (this week by default).
 - Tests: `TestTimesheets` (submit, refusals, approval by a manager only, entries following, send back and submit again, a running timer refusing), `TestSubmitWithoutApproval`, `TestExpire`.
+
+## Built in forge 47c-3
+
+Built 2026-12-08: a task's time spent.
+
+- **`taskItem.spentMinutes` follows its entries.** The `onEntryChanged` trigger (as the app, its own changes included) recomputes the sum of the entries' minutes for the task an entry is on, and for the task it was on before a move. `old` holds only the values a change replaced, so the earlier task is `old.subjectId`. It writes the sum with `record.update` when it differs. The planner already plans `estimateMinutes − spentMinutes` (forge 46a), and changing the field plans the person again.
+- **Tasks is an optional app of Time tracking** (`requires.optionalApps: ["tasks"]`), not the other way round. Time tracking's manifest lists `taskItem` among its entities, and its *Task time* role (`taskTime`, held by the app itself) reads and updates tasks. Its document carries Tasks' entity types in `appParts`. The trigger runs only while Tasks is installed.
+- **Seed order matters:** Tasks must be published in a tenant before Time tracking is imported. The wiring seeds features in name order, so `tasks` comes before `timetrack`.
+- Test: `TestSpentMinutes` (logged, changed, moved to another task, deleted). The fixture seeds Tasks first.

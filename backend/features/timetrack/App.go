@@ -27,6 +27,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/logging"
 	"github.com/SgtFlame/foundation/backend/features/records"
+	"github.com/SgtFlame/foundation/backend/features/tasks"
 )
 
 var log = logging.In("timetrack")
@@ -80,6 +81,14 @@ func Document() (apps.Document, error) {
 	}); err != nil {
 		return d, err
 	}
+	// Tasks' types, which the time-spent trigger reads and writes while
+	// Tasks is installed (requires.optionalApps), as an export carries a
+	// required app's parts
+	t, err := tasks.Document()
+	if err != nil {
+		return d, err
+	}
+	d.AppParts.Entities = append(d.AppParts.Entities, t.Parts.Entities...)
 	for n := range nodes {
 		d.Primitives.Nodes = append(d.Primitives.Nodes, n)
 	}

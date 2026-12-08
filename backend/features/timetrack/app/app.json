@@ -6,7 +6,8 @@
   "entities": [
     "timeEntry",
     "timeTimer",
-    "timeWeek"
+    "timeWeek",
+    "taskItem"
   ],
   "commands": [
     {
@@ -88,6 +89,15 @@
         "entity:timeWeek.create",
         "entity:timeWeek.update"
       ]
+    },
+    {
+      "id": "taskTime",
+      "title": "Task time",
+      "description": "Held by the app itself (not given to people): reads tasks and keeps their time spent, while Tasks is installed",
+      "actions": [
+        "entity:taskItem.read",
+        "entity:taskItem.update"
+      ]
     }
   ],
   "tools": [
@@ -154,6 +164,9 @@
     "primitives": [
       "mui",
       "record"
+    ],
+    "optionalApps": [
+      "tasks"
     ]
   },
   "triggers": [
@@ -168,6 +181,12 @@
       "title": "Stop forgotten timers",
       "description": "Every hour, stops timers that have run longer than maxHours and flags their entries",
       "graph": "timetrack-onLongTimers"
+    },
+    {
+      "id": "onEntryChanged",
+      "title": "Keep tasks' time spent",
+      "description": "While Tasks is installed: keeps each task's spentMinutes the sum of its time entries, which the planner takes off the estimate",
+      "graph": "timetrack-onEntryChanged"
     }
   ]
 }
