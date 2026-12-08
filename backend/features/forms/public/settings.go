@@ -22,6 +22,9 @@ type Settings struct {
 	// Logo is an https address or a data: URL of an image (at most 64 KB).
 	Logo      string    `json:"logo"`
 	Turnstile Turnstile `json:"turnstile"`
+	// PublicURL is where this tenant's form links point (forge 45e-2),
+	// such as https://forms.example.com; empty is the server's public URL.
+	PublicURL string `json:"publicUrl"`
 }
 
 // Turnstile is a tenant's own Cloudflare Turnstile key: with both set,
@@ -39,6 +42,7 @@ const schema = `{
   "properties": {
     "name": {"type": "string", "title": "Organization name", "description": "Shown above every public form of this tenant."},
     "logo": {"type": "string", "title": "Logo", "description": "An https address of the logo image (or a data: URL of at most 64 KB), shown beside the name on public forms."},
+    "publicUrl": {"type": "string", "title": "Public address", "description": "Where this tenant's form links and QR codes point, such as https://forms.example.com (it must reach this server). Empty uses the server's public URL."},
     "turnstile": {
       "type": "object",
       "title": "Cloudflare Turnstile",
@@ -56,7 +60,7 @@ func ContributeSettings(reg *extensions.Registry) {
 	config.Sections.Register(reg, config.Section{
 		Descriptor:  extensions.Descriptor{ID: SectionID, Order: 960, Source: "forms"},
 		Title:       "Public forms",
-		Description: "How this tenant's public forms look and the CAPTCHA they may also ask for.",
+		Description: "How this tenant's public forms look, where their links point and the CAPTCHA they may also ask for.",
 		Category:    []string{"Applications", "Forms"},
 		Scopes:      []string{"tenant"},
 		Schema:      json.RawMessage(schema),

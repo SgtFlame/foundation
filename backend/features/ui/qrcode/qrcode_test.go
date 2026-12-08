@@ -1,12 +1,12 @@
-package uinodes
+package qrcode
 
 import (
 	"strings"
 	"testing"
 )
 
-func TestQRSVG(t *testing.T) {
-	svg, size, err := QRSVG("https://axiom.example/f/abc123", "")
+func TestSVG(t *testing.T) {
+	svg, size, err := SVG("https://axiom.example/f/abc123", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -18,11 +18,11 @@ func TestQRSVG(t *testing.T) {
 	if !strings.Contains(svg, "M4 4h7v1h-7z") {
 		t.Fatalf("no top-left finder in %.200s", svg)
 	}
-	h, _, _ := QRSVG("https://axiom.example/f/abc123", "H")
+	h, _, _ := SVG("https://axiom.example/f/abc123", "H")
 	if len(h) <= len(svg) {
 		t.Fatal("level H should draw a larger code")
 	}
-	if _, _, err := QRSVG(strings.Repeat("x", 4000), "H"); err == nil {
+	if _, _, err := SVG(strings.Repeat("x", 4000), "H"); err == nil {
 		t.Fatal("4000 bytes at level H should not fit")
 	}
 }

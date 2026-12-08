@@ -94,3 +94,9 @@ The Forms library app (forge iteration 45, `forge/documentation/plans/045-Forms.
   - File fields are disabled inside the app: `form.submit` takes files only through the form's public upload (`checkFiles`), so they are filled in on the public page.
 - Forge's starter prefab *Form view* (`formView`) wraps it with the query and the handler graphs that send `form.submit` or `record.create`.
 - **Tests**: `go test ./features/forms -run TestFill` (published, member, guest, draft with an enum's options, unpublished, entity mode with a relation, named fields, unknown type, nothing chosen); `yarn test` in `frontend/common` (`fill.test.ts`).
+
+## Built in forge 45e-2: the share link
+- **`forms.share {form}`** (`Share.go`, `ContributeShare`) is what a form's Share dialog shows, kept current (it reruns on the form's changes, so *Replace link* updates it): `published`, `public` (its audience), `token`, `link` (the public address and `/f/<token>`, `forms.LinkPath`, which the public pages' `Path` is), `script` (the `embed.js` tag), `iframe` (a lazy, borderless `<iframe>` titled with the form's title), `qr` (the link's QR code as a `data:` URL of an SVG) and `qrSvg`, `base`, and `problem`: an internal form has no link to share, a form never published has no token yet, a server with no public address gives the bare path and says where to set one, and an unpublished form keeps its link with a warning.
+- **The public address** is the forms section's new `publicUrl` (*Public address*, per tenant, for a tenant's own forms domain), else the connector hooks' `publicBaseUrl`, else `serve --public-url` (`$FOUNDATION_PUBLIC_URL`); `wiring/forms.go`'s `formsBase` reads them as the tenant's service.
+- QR codes are drawn by `features/ui/qrcode` (`SVG`, `DataURL`), shared with the *QR code* node (`ServerUI.md` › *Built in forge 45e-2*).
+- Test: `TestShare` (internal, public, no address, replaced link, unpublished); `TestSVG` in `ui/qrcode`.
