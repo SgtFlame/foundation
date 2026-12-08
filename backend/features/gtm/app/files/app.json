@@ -199,6 +199,13 @@
       "title": "Propose content",
       "effect": "write",
       "description": "Proposes a batch of content items for a plan, each with its text for each social network, in one commit (status proposed); a marketer approves each or discards the batch whole. Gives the batch's id"
+    },
+    {
+      "name": "discardContent",
+      "graph": "fn-gtm-discardContent",
+      "title": "Discard proposed content",
+      "effect": "write",
+      "description": "Removes a batch of content proposals whole (args {batch}): its items still proposed, with their social posts; approved or reworked items stay"
     }
   ],
   "triggers": [

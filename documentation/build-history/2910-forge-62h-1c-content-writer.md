@@ -1,0 +1,2 @@
+## Forge 62h-1c: the Content writer
+Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62h-1c*): the 🖋️ Content writer chat mode (`gtmContentWriter`), the plan's content agent, proposing a batch of content with `gtm.proposeContent` and taking it back with the new `gtm.discardContent`. A mode focused on some of an app's kinds must come before a mode focused on all of them (`Order`), since the first mode that chooses a tab wins.
