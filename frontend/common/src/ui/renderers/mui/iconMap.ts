@@ -22,6 +22,7 @@ import EventBusyIcon from '@mui/icons-material/EventBusy'
 import RedoIcon from '@mui/icons-material/Redo'
 // Time tracking (forge 47c-4)
 import TimerIcon from '@mui/icons-material/Timer'
+import ViewTimelineIcon from '@mui/icons-material/ViewTimeline'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 // Infrastructure (forge 20g)
 import DashboardIcon from '@mui/icons-material/Dashboard'
@@ -242,6 +243,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   hub: HubIcon,
   approval: ApprovalIcon,
   timer: TimerIcon,
+  view_timeline: ViewTimelineIcon,
   chevron_left: ChevronLeftIcon,
   stop: StopIcon,
   pause: PauseIcon,

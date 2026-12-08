@@ -137,6 +137,16 @@
       "name": "myDay",
       "graph": "qry-tasks-myDay",
       "description": "The viewer's unfinished tasks due by today, their others, and the proposals for them. params {today?}"
+    },
+    {
+      "name": "criticalPath",
+      "graph": "qry-tasks-criticalPath",
+      "description": "A project's critical path: the chain of tasks, through blockedBy, that sets when its latest milestone (else latest task) finishes. params {project}; gives {target, end, tasks, titles}"
+    },
+    {
+      "name": "portfolio",
+      "graph": "qry-tasks-portfolio",
+      "description": "The viewer's projects as timeline rows: a bar per project from first start to last due, plus its milestones, grouped by project. Gives {rows, projects}"
     }
   ],
   "roles": [
