@@ -1,0 +1,631 @@
+{
+  "id": "fn-approvals-link",
+  "name": "Make a review link",
+  "description": "Makes a review link for one guest approver (forge 66c-2), as the caller, who becomes its sender: an apprLink with a secret token (r\u003ctenant\u003e_ and a random token) that the guest opens at /r/\u003ctoken\u003e to get a code by email, sent through the caller's outgoing mail connection, and decide the requests naming them. Gives the link's id, token and path.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:approvals",
+  "variables": [
+    {
+      "id": "made",
+      "name": "Made",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "guest",
+            "type": "string",
+            "description": "The guest approver's user id"
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "description": "What the link is for, such as the client's name"
+          },
+          {
+            "id": "client",
+            "type": "string",
+            "optional": true,
+            "description": "The client it is for (a cwClient's id)"
+          },
+          {
+            "id": "connection",
+            "type": "string",
+            "optional": true,
+            "description": "The outgoing mail connection the codes are sent through"
+          },
+          {
+            "id": "from",
+            "type": "string",
+            "optional": true,
+            "description": "The sender's address the codes come from"
+          },
+          {
+            "id": "days",
+            "type": "number",
+            "optional": true,
+            "description": "How many days the link works (30 when left out)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "lid",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "secret",
+      "type": "data.randomToken",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "ids",
+      "type": "data.expression",
+      "title": "The link's id and token",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{id: lid, token: \"r\" + string(tenant) + \"_\" + secret}"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "title": "Keep them",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "variable": "made",
+        "type": "json"
+      }
+    },
+    {
+      "id": "madeV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "made",
+        "type": "json"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 1000
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "title": "Why it cannot be made",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(guest ?? \"\")) == \"\" ? \"give the guest approver\" : trim(string(title ?? \"\")) == \"\" ? \"give the link a title\" : string(user ?? \"\") == \"\" ? \"a review link is made by a person\" : \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "why != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = float(days ?? 0) \u003e 0 ? float(days) : 30.0;\n{entity: \"apprLink\", values: {title: trim(string(title)), token: made.token, guest: trim(string(guest)), by: string(user),\n  client: string(client ?? \"\"), connection: string(connection ?? \"\"), from: string(from ?? \"\"), revoked: false,\n  expiresAt: date(clock).Add(duration(string(int(n * 24)) + \"h\")).UTC().Format(\"2006-01-02T15:04:05Z07:00\")}}"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "id",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(made.id)"
+      }
+    },
+    {
+      "id": "token",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(made.token)"
+      }
+    },
+    {
+      "id": "path",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"/r/\" + string(made.token)"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Made",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "link",
+            "type": "string",
+            "description": "The link's id"
+          },
+          {
+            "id": "token",
+            "type": "string",
+            "description": "The link's secret token"
+          },
+          {
+            "id": "path",
+            "type": "string",
+            "description": "The link's path, /r/\u003ctoken\u003e, under the tenant's public address"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "title": "Not made",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "why",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "why",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "why",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "lid",
+        "pin": "id"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "lid"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "tenant"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "tenant"
+      }
+    },
+    {
+      "from": {
+        "node": "secret",
+        "pin": "token"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "secret"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "madeV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "args",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "args",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "args",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "args",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "args",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "args",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "days"
+      },
+      "to": {
+        "node": "args",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "args",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "madeV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "id",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "madeV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "token",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "token",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "token"
+      }
+    },
+    {
+      "from": {
+        "node": "madeV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "path",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "path",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "path"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "error"
+      }
+    }
+  ]
+}
