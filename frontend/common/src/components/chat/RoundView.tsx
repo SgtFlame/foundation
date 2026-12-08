@@ -12,6 +12,8 @@ import type { ChatRound } from './useChatStream.ts'
 import type { ChatClientToolContribution } from '../../editors/chat/points.ts'
 import { ActivityLines } from '../../activity/ActivityLines.tsx'
 import { TimeStamp } from '../../time/TimeStamp.tsx'
+import { PeopleName } from '../../people/PeopleName.tsx'
+import { useSession } from '../../session/session.ts'
 
 // When the reply finished (forge 26l-1): the round's time and its latency
 function answeredAt(round: ChatRound): string | undefined {
@@ -65,6 +67,8 @@ function RoundView({
   clientTools,
   onOpenLink,
 }: { round: ChatRound; levels: readonly ChatLevel[]; modes?: readonly ChatMode[]; switched?: boolean } & RoundActions) {
+  // the person's own name opens their card (forge 26l-3d)
+  const me = useSession().account?.user
   if (round.note) {
     return (
       <Box sx={{ px: 2, py: 1, color: 'text.secondary', borderLeft: 3, borderColor: 'divider', mx: 2, my: 1 }}>
@@ -109,9 +113,10 @@ function RoundView({
         <Typography variant="body2">{round.text}</Typography>
       </Paper>
       {!round.id.startsWith('local-') && (
-        <Box sx={{ alignSelf: 'flex-end', mt: '2px !important' }} aria-label="Sent">
+        <Stack direction="row" spacing={0.75} sx={{ alignSelf: 'flex-end', alignItems: 'center', mt: '2px !important' }} aria-label="Sent">
+          {me && <PeopleName user={me.id} name={me.displayName || me.username} variant="caption" color="text.secondary" />}
           <TimeStamp value={round.time} />
-        </Box>
+        </Stack>
       )}
       {round.mode && (
         <Chip size="small" variant="outlined" color="primary" label={modeName} sx={{ alignSelf: 'flex-start' }} aria-label="Mode" />

@@ -85,6 +85,16 @@ export function mentionsIn(text: string, people: readonly Mentionable[]): string
   return out
 }
 
+// mentionedPeople is who of people the text mentions that may be away:
+// users, not agents, but for those in except, with their shown names
+// (forge 26l-3d: the away banner over the composer).
+export function mentionedPeople(text: string, people: readonly Mentionable[], except: readonly string[] = []): { user: string; name?: string }[] {
+  const byId = new Map(people.map((p) => [p.id, p]))
+  return mentionsIn(text, people)
+    .filter((id) => !id.startsWith('agent:') && byId.get(id)?.kind !== 'agent' && !except.includes(id))
+    .map((id) => ({ user: id, name: byId.get(id)?.label ?? byId.get(id)?.name }))
+}
+
 // Throttle says whether a typing signal is due: at most one per interval
 // while typing goes on.
 export function typingDue(last: number, now: number, interval = 3000): boolean {

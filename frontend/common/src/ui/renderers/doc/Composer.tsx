@@ -3,7 +3,9 @@
 // suggests emoji, attachments are uploaded as record files of the entity
 // prop, Enter sends and Shift+Enter adds a line. It emits send {text,
 // mentions, files} and, while typing, typing {} at most every three
-// seconds.
+// seconds. While the text mentions someone away or on Do not disturb, the
+// away banner shows over the box (forge 26l-3d), but for the people in
+// awayExcept (a direct conversation's peer, shown already).
 
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { Box, Chip, IconButton, List, ListItemButton, ListItemText, Paper, Stack, TextField, Tooltip, Typography } from '@mui/material'
@@ -11,8 +13,9 @@ import SendIcon from '@mui/icons-material/Send'
 import AttachFileIcon from '@mui/icons-material/AttachFile'
 import SmartToyIcon from '@mui/icons-material/SmartToy'
 import type { RendererProps } from '../../points.ts'
+import { AwayBanner } from '../../../people/AwayBanner.tsx'
 import { Records, type FileRef } from '../../../services/Records.ts'
-import { complete, mentionsIn, suggestEmoji, suggestMentions, tokenAt, typingDue, type Mentionable, type Token } from './composerText.ts'
+import { complete, mentionedPeople, mentionsIn, suggestEmoji, suggestMentions, tokenAt, typingDue, type Mentionable, type Token } from './composerText.ts'
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
@@ -41,6 +44,8 @@ export function ChatComposerView(p: RendererProps) {
   const mentionList = token?.kind === 'mention' ? suggestMentions(people, token.query) : []
   const emojiList = token?.kind === 'emoji' ? suggestEmoji(token.query) : []
   const count = mentionList.length || emojiList.length
+  const except = Array.isArray(p.props.awayExcept) ? p.props.awayExcept.map(String) : []
+  const away = mentionedPeople(text, people, except)
 
   const follow = (value: string, caret: number) => {
     setText(value)
@@ -115,6 +120,7 @@ export function ChatComposerView(p: RendererProps) {
           </List>
         </Paper>
       )}
+      {away.length > 0 && <AwayBanner people={away} />}
       {(files.length > 0 || busy > 0 || failed) && (
         <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
           {files.map((f) => (

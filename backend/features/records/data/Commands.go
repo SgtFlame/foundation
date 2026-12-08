@@ -65,6 +65,9 @@ type Deps struct {
 	// names, by id; those not found, or not in the tenant, are left out.
 	// Without it, such a relation expands to nothing.
 	Users func(tenant uint64, ids []uint64) map[uint64]User
+	// Members lists the tenant's members, guests marked (forge 26l-3d: the
+	// Find people node). Without it, nobody is found.
+	Members func(tenant uint64) []Member
 	// UseConnection checks that the principal may use a connection a
 	// record command sets on a connection field (forge 07n question 4: an
 	// app may then use the connections its own records hold). Without it,
@@ -76,6 +79,13 @@ type Deps struct {
 type User struct {
 	Username    string
 	DisplayName string
+}
+
+// Member is one of a tenant's people, as Members lists them.
+type Member struct {
+	ID uint64
+	User
+	Guest bool
 }
 
 // SettingsFor is the records section as the principal sees it.

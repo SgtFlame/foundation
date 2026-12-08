@@ -102,11 +102,18 @@
       "description": "Plans a time the caller is away (people.away.add): start and end (RFC 3339 with their offset; whole days with allDay, from the first day's midnight to the midnight after the last), the message others are told and cover (the user id of whoever to contact instead). For \"I'm out Dec 22 to Jan 2, ask Mei\"."
     },
     {
+      "name": "findPeople",
+      "graph": "fn-people-find",
+      "title": "Find people by name",
+      "effect": "read",
+      "description": "The tenant's people a name may mean (Mei, mei.chen, Mei Chen): their user ids, display names and usernames, best match first. Use it to get someone's user id from their name before asking whether they are around (availability)."
+    },
+    {
       "name": "availability",
       "graph": "fn-people-availability",
       "title": "Who is around",
       "effect": "read",
-      "description": "Whether people are around now (people.availability): for each user id, away (with when they are back and who covers), do not disturb, outside working hours (with when they are back, in their own time), in a meeting (until when), or available, with their local time and zone. For \"is Mei around?\" or \"when is Ken back?\"."
+      "description": "Whether people are around now (people.availability): for each user id, away (with when they are back and who covers), do not disturb, outside working hours (with when they are back, in their own time), in a meeting (until when), or available, with their local time and zone. For \"is Mei around?\" or \"when is Ken back?\"; find a user id from a name with findPeople first."
     }
   ],
   "requires": {

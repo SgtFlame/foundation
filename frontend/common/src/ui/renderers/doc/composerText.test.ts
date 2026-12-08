@@ -1,7 +1,7 @@
 // node --test src/**/*.test.ts (yarn test in frontend/common)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { complete, mentionsIn, suggestEmoji, suggestMentions, tokenAt, typingDue, type Mentionable } from './composerText.ts'
+import { complete, mentionedPeople, mentionsIn, suggestEmoji, suggestMentions, tokenAt, typingDue, type Mentionable } from './composerText.ts'
 
 const people: Mentionable[] = [
   { id: '7', name: 'ana', label: 'Ana Lima', kind: 'user' },
@@ -49,4 +49,13 @@ test('typing is signalled at most once per interval', () => {
   assert.equal(typingDue(0, 5000), true)
   assert.equal(typingDue(5000, 6000), false)
   assert.equal(typingDue(5000, 8000), true)
+})
+
+test('the people a text mentions who may be away: users only, but for those shown already', () => {
+  assert.deepEqual(mentionedPeople('@bo and @support, cc @ana', people), [
+    { user: '8', name: 'Bo Chen' },
+    { user: '7', name: 'Ana Lima' },
+  ])
+  assert.deepEqual(mentionedPeople('@bo and @ana', people, ['8']), [{ user: '7', name: 'Ana Lima' }])
+  assert.deepEqual(mentionedPeople('no one here', people), [])
 })
