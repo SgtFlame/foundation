@@ -64,6 +64,12 @@
       "name": "Messaging page",
       "type": "text",
       "description": "A workbench link to the plan's Messaging Docs page"
+    },
+    {
+      "id": "planPage",
+      "name": "Plan page",
+      "type": "text",
+      "description": "The id of the plan's living plan page in Docs (forge 62m-2c), which its Plan keeper keeps current; set by gtm.planPage"
     }
   ],
   "indexes": [

@@ -447,7 +447,7 @@
     {
       "id": "onKeeper",
       "title": "A page keeper was set or removed",
-      "description": "Gives a page keeper's agent the Page member role on its page when it is set, and takes it back when it is removed, as the app (forge 62m-2a)",
+      "description": "Gives a page keeper's agent the Page member role on its page when it is set, as the app; a removed keeper's agent is retired and holds no role (forge 62m-2a)",
       "graph": "docs-onKeeper"
     },
     {

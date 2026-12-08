@@ -71,6 +71,8 @@ import { suggestionsOf } from './suggestions.ts'
 import { AiMenu } from './AiMenu.tsx'
 import type { AiRequest } from './aiActions.ts'
 import { CommentHighlights } from './commentHighlights.ts'
+import { KeeperChips, refreshKeeperChips } from './keeperChips.ts'
+import type { KeeperInfo } from './keepers.ts'
 import { CommentsPanel, pendingFrom, type PendingComment, type Person } from './CommentsPanel.tsx'
 import { SuggestionsPanel } from './SuggestionsPanel.tsx'
 import { ChipMenu } from './ChipMenu.tsx'
@@ -122,6 +124,9 @@ export interface RichTextViewProps {
   // Smart chips (forge 35b-4): the records typing @ offers beside the
   // comments' people and dates (pages, contacts)
   chips?: ChipChoice[]
+  // A page keeper's chips (forge 62m-2c): its name after the heading of
+  // each section it owns
+  keeper?: KeeperInfo
 }
 
 function useCollabState(session: CollabSession): CollabState {
@@ -153,6 +158,8 @@ export function RichTextView(p: RichTextViewProps) {
   const suggestingRef = useRef(suggesting)
   suggestingRef.current = suggesting
   const [activeComment, setActiveComment] = useState<string>()
+  const keeperRef = useRef(p.keeper)
+  keeperRef.current = p.keeper
 
   const editor = useEditor({
     extensions: [
@@ -166,6 +173,7 @@ export function RichTextView(p: RichTextViewProps) {
         },
       }),
       CommentHighlights.configure({ onClick: (id: string) => setActiveComment(id) }),
+      KeeperChips.configure({ keeper: () => keeperRef.current }),
       Pagination.configure({
         enabled: () => pagedRef.current,
         setup: () => setupRef.current,
@@ -207,6 +215,12 @@ export function RichTextView(p: RichTextViewProps) {
   useEffect(() => {
     editor?.setEditable(!locked)
   }, [editor, locked])
+
+  // The keeper's chips are drawn again when it changes
+  const keeperKey = JSON.stringify(p.keeper ?? null)
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) refreshKeeperChips(editor.view)
+  }, [editor, keeperKey])
 
   // Bound blocks write their live values back only for an editor who may
   // edit the page, never one who may only suggest (forge 62m-1b)
@@ -366,6 +380,10 @@ export function RichTextView(p: RichTextViewProps) {
               '& .rt-comment': { bgcolor: 'rgba(255,193,7,0.25)', borderBottom: '2px solid rgba(255,193,7,0.8)', cursor: 'pointer' },
               '& .rt-comment-active': { bgcolor: 'rgba(255,193,7,0.5)' },
               '& .rt-find': { bgcolor: 'warning.light', color: 'common.black' },
+              '& .rt-keeper-chip': {
+                ml: 1, px: 0.75, py: 0.125, borderRadius: 1, fontSize: '0.7rem', fontWeight: 500, verticalAlign: 'middle',
+                bgcolor: 'action.selected', color: 'text.secondary', userSelect: 'none', whiteSpace: 'nowrap', cursor: 'default',
+              },
               '& .rt-find-current': { bgcolor: 'warning.main' },
               // Remote cursors and selections (CollaborationCursor), in each person's colour
               '& .collaboration-cursor__caret': { position: 'relative', mx: '-1px', borderLeft: '1px solid', borderRight: '1px solid', wordBreak: 'normal', pointerEvents: 'none' },
