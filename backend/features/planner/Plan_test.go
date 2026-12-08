@@ -532,3 +532,16 @@ func TestStabilityNewMeeting(t *testing.T) {
 		}
 	}
 }
+
+// A block inside the freeze stays, unless a meeting now covers it.
+func TestFreezeGivesWayToMeetings(t *testing.T) {
+	in := Input{Now: monday.Add(55 * time.Minute), Profile: profile(), Tasks: []Task{{ID: "a", Title: "A", EstimateMinutes: 60}},
+		Previous: []Block{{Task: "a", Start: at(0, 9, 0), End: at(0, 10, 0)}}}
+	if bs := blocks(planOf(t, in), "a"); len(bs) != 1 || !bs[0].Start.Equal(at(0, 9, 0)) {
+		t.Fatalf("frozen block moved: %+v", bs)
+	}
+	in.Busy = []Busy{{Start: at(0, 9, 0), End: at(0, 9, 30), Meeting: true}}
+	if bs := blocks(planOf(t, in), "a"); len(bs) != 1 || !bs[0].Start.Equal(at(0, 9, 40)) {
+		t.Fatalf("block under a meeting: %+v", bs)
+	}
+}

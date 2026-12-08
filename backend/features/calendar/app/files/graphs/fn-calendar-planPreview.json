@@ -1,7 +1,7 @@
 {
   "id": "fn-calendar-planPreview",
   "name": "Preview my plan",
-  "description": "Plans the caller's tasks into their free time without writing anything (forge 46b), for a chat or agent that shows or explains a plan: their estimated, active, unfinished tasks in the Tasks app that are auto-scheduled (the task's autoSchedule on, or project and its project's on; a task without a project counts as on), or every one with all, placed by Plan schedule around the occurrences of the calendars they own (all-day ones count as busy but not as meetings) and their away periods, in their working hours (People profile, else Availability, else the calendar section's defaults) and planner profile. Args {from?, all?}. Gives the blocks (with task titles), each task's status and reasons, a summary and the window planned.",
+  "description": "Plans the caller's tasks into their free time without writing anything (forge 46b), for a chat or agent that shows or explains a plan: what Gather a plan's input finds for them (their auto-scheduled tasks, or every estimated one with all; their busy time, hours and planner profile; their Planner calendar's blocks as the previous plan), placed by Plan schedule. Args {from?, all?}. Gives the blocks (with task titles), each task's status and reasons, a summary and the window planned.",
   "kind": "function",
   "version": 1,
   "owner": "app:calendar",
@@ -39,221 +39,75 @@
       }
     },
     {
-      "id": "p",
-      "type": "records.get",
-      "title": "The caller's planner profile",
+      "id": "gather",
+      "type": "flow.callGraph",
       "position": {
         "x": 340,
         "y": 0
       },
       "config": {
-        "entity": "calPlanner"
-      }
-    },
-    {
-      "id": "win",
-      "type": "data.expression",
-      "title": "The window planned",
-      "position": {
-        "x": 680,
-        "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let s = (from ?? \"\") != \"\" ? from : now().UTC().Format(\"2006-01-02T15:04:05Z\");\nlet d = int(p?.planDays ?? 14);\n{from: s, to: date(s).UTC().Add(duration(string((d + 1) * 24) + \"h\")).Format(\"2006-01-02T15:04:05Z\")}"
-      }
-    },
-    {
-      "id": "hoursQuery",
-      "type": "data.expression",
-      "position": {
-        "x": 1020,
-        "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "{users: [me], from: win.from, to: win.to}"
-      }
-    },
-    {
-      "id": "hours",
-      "type": "live.runQuery",
-      "title": "Zone, hours and away periods from People (none without it)",
-      "position": {
-        "x": 1360,
-        "y": 0
-      },
-      "config": {
-        "query": "people.hours",
-        "quiet": true
-      }
-    },
-    {
-      "id": "availQuery",
-      "type": "data.expression",
-      "position": {
-        "x": 340,
-        "y": 200
-      },
-      "config": {
-        "type": "json",
-        "expr": "{filter: {field: \"user\", op: \"eq\", value: me}, limit: 1}"
-      }
-    },
-    {
-      "id": "avail",
-      "type": "records.query",
-      "title": "Their Availability",
-      "position": {
-        "x": 680,
-        "y": 200
-      },
-      "config": {
-        "entity": "calAvailability",
-        "quiet": true
-      }
-    },
-    {
-      "id": "defaults",
-      "type": "data.setting",
-      "position": {
-        "x": 0,
-        "y": 400
-      },
-      "config": {
-        "section": "calendar",
-        "path": "workingHours",
-        "type": "json"
-      }
-    },
-    {
-      "id": "calQuery",
-      "type": "data.expression",
-      "position": {
-        "x": 340,
-        "y": 400
-      },
-      "config": {
-        "type": "json",
-        "expr": "{filter: {field: \"owner\", op: \"eq\", value: me}, limit: 200}"
-      }
-    },
-    {
-      "id": "cals",
-      "type": "records.query",
-      "title": "The calendars they own",
-      "position": {
-        "x": 680,
-        "y": 400
-      },
-      "config": {
-        "entity": "calCalendar"
-      }
-    },
-    {
-      "id": "occQuery",
-      "type": "data.expression",
-      "position": {
-        "x": 1020,
-        "y": 200
-      },
-      "config": {
-        "type": "json",
-        "expr": "let ids = map(cals ?? [], string(#._id)); {filter: {\"and\": [{field: \"calendar\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, {field: \"start\", op: \"lt\", value: win.to}, {field: \"end\", op: \"gt\", value: win.from}]}, limit: 5000}"
-      }
-    },
-    {
-      "id": "occ",
-      "type": "records.query",
-      "title": "Their occurrences in the window",
-      "position": {
-        "x": 1360,
-        "y": 200
-      },
-      "config": {
-        "entity": "calOccurrence"
-      }
-    },
-    {
-      "id": "taskQuery",
-      "type": "data.expression",
-      "position": {
-        "x": 340,
-        "y": 600
-      },
-      "config": {
-        "type": "json",
-        "expr": "{filter: {field: \"assignees\", op: \"contains\", value: me == \"\" ? \"0\" : me}, limit: 500}"
-      }
-    },
-    {
-      "id": "tasks",
-      "type": "records.query",
-      "title": "Tasks assigned to them",
-      "position": {
-        "x": 680,
-        "y": 600
-      },
-      "config": {
-        "entity": "taskItem"
-      }
-    },
-    {
-      "id": "projects",
-      "type": "records.query",
-      "title": "Projects, for their weight and auto-scheduling",
-      "position": {
-        "x": 0,
-        "y": 600
-      },
-      "config": {
-        "entity": "tasksProject",
-        "quiet": true
-      }
-    },
-    {
-      "id": "blockerQuery",
-      "type": "data.expression",
-      "position": {
-        "x": 1020,
-        "y": 400
-      },
-      "config": {
-        "type": "json",
-        "expr": "let mine = map(tasks ?? [], string(#._id)); let ids = uniq(filter(flatten(map(tasks ?? [], map(#.blockedBy ?? [], string(#)))), # not in mine)); {filter: {field: \"_id\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, limit: 500}"
-      }
-    },
-    {
-      "id": "blockers",
-      "type": "records.query",
-      "title": "Their tasks' blockers that are not theirs",
-      "position": {
-        "x": 1360,
-        "y": 400
-      },
-      "config": {
-        "entity": "taskItem",
-        "quiet": true
-      }
-    },
-    {
-      "id": "input",
-      "type": "data.expression",
-      "title": "The planner's input",
-      "position": {
-        "x": 1700,
-        "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let prof = first(hours?.people ?? []);\nlet av = first(avail ?? []);\nlet zone = string(prof?.zone ?? \"\") != \"\" ? prof.zone : string(av?.zone ?? \"\") != \"\" ? av.zone : (defaults?.zone ?? \"UTC\");\nlet days = prof?.workingHours != nil ? prof.workingHours : av?.workingHours != nil ? av.workingHours : (defaults?.days ?? {});\nlet projById = fromPairs(map(projects ?? [], [string(#._id), #]));\nlet open = filter(tasks ?? [], (#.state ?? \"active\") == \"active\" \u0026\u0026 (#.completedAt ?? \"\") == \"\");\nlet planned = filter(open, let t = #; let a = t.autoSchedule ?? \"project\"; (planAll ?? false) || a == \"on\" || (a == \"project\" \u0026\u0026 (t.project == nil || string(t.project) == \"\" || (projById[string(t.project)]?.autoSchedule ?? false))));\nlet ids = map(planned, string(#._id));\n{\n  profile: {zone: zone, workingHours: days, focusWindows: p?.focusWindows ?? {}, windows: p?.windows ?? {}, maxMeetingMinutesPerDay: int(p?.maxMeetingMinutesPerDay ?? 0), breakMinutes: int(p?.breakMinutes ?? 10), planDays: int(p?.planDays ?? 14), freezeMinutes: int(p?.freezeMinutes ?? 30)},\n  busy: concat(map(filter(occ ?? [], (#.status ?? \"confirmed\") != \"cancelled\" \u0026\u0026 (#.transparency ?? \"opaque\") != \"transparent\"), ({start: #.start, end: #.end, meeting: !(#.allDay ?? false)})), map(prof?.away ?? [], ({start: #.start, end: #.end, meeting: false}))),\n  tasks: map(planned, let t = #; {id: string(t._id), title: t.title ?? \"\", estimateMinutes: int(t.estimateMinutes ?? 0), spentMinutes: int(t.spentMinutes ?? 0), minChunkMinutes: t.minChunkMinutes == nil ? nil : int(t.minChunkMinutes), due: t.due ?? \"\", deadlineKind: t.deadlineKind ?? \"soft\", priority: t.priority ?? \"\", projectWeight: int(projById[string(t.project ?? \"\")]?.priorityWeight ?? 3), start: t.start ?? \"\", hours: t.hours ?? \"\", blockedBy: map(t.blockedBy ?? [], string(#)), rank: string(t.rank ?? \"\")}),\n  others: map(filter(concat(tasks ?? [], blockers ?? []), string(#._id) not in ids), ({id: string(#._id), title: #.title ?? \"\", done: (#.completedAt ?? \"\") != \"\"}))\n}"
+        "graph": "fn-calendar-planInput",
+        "inputs": [
+          {
+            "id": "user",
+            "name": "user",
+            "type": "string",
+            "description": "The person's user id"
+          },
+          {
+            "id": "from",
+            "name": "from",
+            "type": "string",
+            "optional": true,
+            "description": "When the plan starts, RFC 3339; now when left out"
+          },
+          {
+            "id": "all",
+            "name": "all",
+            "type": "bool",
+            "optional": true,
+            "description": "Every estimated task, not only auto-scheduled ones"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "input",
+            "name": "input",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "window",
+            "name": "window",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "autoPlan",
+            "name": "autoPlan",
+            "type": "bool",
+            "optional": true
+          },
+          {
+            "id": "saved",
+            "name": "saved",
+            "type": "bool",
+            "optional": true
+          },
+          {
+            "id": "calendar",
+            "name": "calendar",
+            "type": "string",
+            "optional": true
+          }
+        ]
       }
     },
     {
       "id": "profileOf",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 680,
         "y": 0
       },
       "config": {
@@ -265,7 +119,7 @@
       "id": "busyOf",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 680,
         "y": 200
       },
       "config": {
@@ -277,7 +131,7 @@
       "id": "tasksOf",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 680,
         "y": 400
       },
       "config": {
@@ -289,7 +143,7 @@
       "id": "othersOf",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 680,
         "y": 600
       },
       "config": {
@@ -298,22 +152,46 @@
       }
     },
     {
+      "id": "previousOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.previous"
+      }
+    },
+    {
+      "id": "pinnedOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.pinned"
+      }
+    },
+    {
       "id": "nowOf",
       "type": "data.expression",
       "position": {
-        "x": 1020,
-        "y": 600
+        "x": 680,
+        "y": 1200
       },
       "config": {
         "type": "string",
-        "expr": "win.from"
+        "expr": "window.from"
       }
     },
     {
       "id": "plan",
       "type": "planner.plan",
       "position": {
-        "x": 2380,
+        "x": 1020,
         "y": 0
       }
     },
@@ -322,19 +200,19 @@
       "type": "data.expression",
       "title": "Blocks with their task's title",
       "position": {
-        "x": 2720,
+        "x": 1360,
         "y": 0
       },
       "config": {
         "type": "json",
-        "expr": "let titles = fromPairs(map(tasks ?? [], [string(#.task), #.title])); map(blocks ?? [], ({task: #.task, title: string(titles[#.task] ?? \"\"), chunk: #.chunk, start: #.start, end: #.end}))"
+        "expr": "let titles = fromPairs(map(tasks ?? [], [string(#.task), #.title])); map(blocks ?? [], ({task: #.task, title: string(titles[#.task] ?? \"\"), chunk: #.chunk, start: #.start, end: #.end, pinned: #.pinned ?? false}))"
       }
     },
     {
       "id": "ret",
       "type": "flow.return",
       "position": {
-        "x": 3060,
+        "x": 1700,
         "y": 0
       },
       "config": {
@@ -362,12 +240,22 @@
   "edges": [
     {
       "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "gather",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
         "node": "me",
         "pin": "user"
       },
       "to": {
-        "node": "p",
-        "pin": "id"
+        "node": "gather",
+        "pin": "user"
       }
     },
     {
@@ -376,238 +264,8 @@
         "pin": "from"
       },
       "to": {
-        "node": "win",
+        "node": "gather",
         "pin": "from"
-      }
-    },
-    {
-      "from": {
-        "node": "p",
-        "pin": "record"
-      },
-      "to": {
-        "node": "win",
-        "pin": "p"
-      }
-    },
-    {
-      "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "hoursQuery",
-        "pin": "me"
-      }
-    },
-    {
-      "from": {
-        "node": "win",
-        "pin": "value"
-      },
-      "to": {
-        "node": "hoursQuery",
-        "pin": "win"
-      }
-    },
-    {
-      "from": {
-        "node": "hoursQuery",
-        "pin": "value"
-      },
-      "to": {
-        "node": "hours",
-        "pin": "params"
-      }
-    },
-    {
-      "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "availQuery",
-        "pin": "me"
-      }
-    },
-    {
-      "from": {
-        "node": "availQuery",
-        "pin": "value"
-      },
-      "to": {
-        "node": "avail",
-        "pin": "query"
-      }
-    },
-    {
-      "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "calQuery",
-        "pin": "me"
-      }
-    },
-    {
-      "from": {
-        "node": "calQuery",
-        "pin": "value"
-      },
-      "to": {
-        "node": "cals",
-        "pin": "query"
-      }
-    },
-    {
-      "from": {
-        "node": "cals",
-        "pin": "records"
-      },
-      "to": {
-        "node": "occQuery",
-        "pin": "cals"
-      }
-    },
-    {
-      "from": {
-        "node": "win",
-        "pin": "value"
-      },
-      "to": {
-        "node": "occQuery",
-        "pin": "win"
-      }
-    },
-    {
-      "from": {
-        "node": "occQuery",
-        "pin": "value"
-      },
-      "to": {
-        "node": "occ",
-        "pin": "query"
-      }
-    },
-    {
-      "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "taskQuery",
-        "pin": "me"
-      }
-    },
-    {
-      "from": {
-        "node": "taskQuery",
-        "pin": "value"
-      },
-      "to": {
-        "node": "tasks",
-        "pin": "query"
-      }
-    },
-    {
-      "from": {
-        "node": "tasks",
-        "pin": "records"
-      },
-      "to": {
-        "node": "blockerQuery",
-        "pin": "tasks"
-      }
-    },
-    {
-      "from": {
-        "node": "blockerQuery",
-        "pin": "value"
-      },
-      "to": {
-        "node": "blockers",
-        "pin": "query"
-      }
-    },
-    {
-      "from": {
-        "node": "hours",
-        "pin": "data"
-      },
-      "to": {
-        "node": "input",
-        "pin": "hours"
-      }
-    },
-    {
-      "from": {
-        "node": "avail",
-        "pin": "records"
-      },
-      "to": {
-        "node": "input",
-        "pin": "avail"
-      }
-    },
-    {
-      "from": {
-        "node": "defaults",
-        "pin": "value"
-      },
-      "to": {
-        "node": "input",
-        "pin": "defaults"
-      }
-    },
-    {
-      "from": {
-        "node": "projects",
-        "pin": "records"
-      },
-      "to": {
-        "node": "input",
-        "pin": "projects"
-      }
-    },
-    {
-      "from": {
-        "node": "tasks",
-        "pin": "records"
-      },
-      "to": {
-        "node": "input",
-        "pin": "tasks"
-      }
-    },
-    {
-      "from": {
-        "node": "blockers",
-        "pin": "records"
-      },
-      "to": {
-        "node": "input",
-        "pin": "blockers"
-      }
-    },
-    {
-      "from": {
-        "node": "occ",
-        "pin": "records"
-      },
-      "to": {
-        "node": "input",
-        "pin": "occ"
-      }
-    },
-    {
-      "from": {
-        "node": "p",
-        "pin": "record"
-      },
-      "to": {
-        "node": "input",
-        "pin": "p"
       }
     },
     {
@@ -616,14 +274,14 @@
         "pin": "all"
       },
       "to": {
-        "node": "input",
-        "pin": "planAll"
+        "node": "gather",
+        "pin": "all"
       }
     },
     {
       "from": {
-        "node": "input",
-        "pin": "value"
+        "node": "gather",
+        "pin": "input"
       },
       "to": {
         "node": "profileOf",
@@ -632,8 +290,8 @@
     },
     {
       "from": {
-        "node": "input",
-        "pin": "value"
+        "node": "gather",
+        "pin": "input"
       },
       "to": {
         "node": "busyOf",
@@ -642,8 +300,8 @@
     },
     {
       "from": {
-        "node": "input",
-        "pin": "value"
+        "node": "gather",
+        "pin": "input"
       },
       "to": {
         "node": "tasksOf",
@@ -652,12 +310,42 @@
     },
     {
       "from": {
-        "node": "input",
-        "pin": "value"
+        "node": "gather",
+        "pin": "input"
       },
       "to": {
         "node": "othersOf",
         "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "previousOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "pinnedOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "nowOf",
+        "pin": "window"
       }
     },
     {
@@ -702,12 +390,22 @@
     },
     {
       "from": {
-        "node": "win",
+        "node": "previousOf",
         "pin": "value"
       },
       "to": {
-        "node": "nowOf",
-        "pin": "win"
+        "node": "plan",
+        "pin": "previous"
+      }
+    },
+    {
+      "from": {
+        "node": "pinnedOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pinned"
       }
     },
     {
@@ -742,7 +440,7 @@
     },
     {
       "from": {
-        "node": "call",
+        "node": "gather",
         "pin": "then"
       },
       "to": {
@@ -782,8 +480,8 @@
     },
     {
       "from": {
-        "node": "win",
-        "pin": "value"
+        "node": "gather",
+        "pin": "window"
       },
       "to": {
         "node": "ret",

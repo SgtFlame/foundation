@@ -40,6 +40,23 @@
       "description": "A room: a team calendar people book"
     },
     {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "planner for a person's Planner calendar (forge 46c), which the planner writes its blocks to and does not count as busy; calendar for every other",
+      "options": [
+        {
+          "id": "calendar",
+          "name": "Calendar"
+        },
+        {
+          "id": "planner",
+          "name": "Planner"
+        }
+      ],
+      "default": "calendar"
+    },
+    {
       "id": "connection",
       "name": "Connection",
       "type": "connection",

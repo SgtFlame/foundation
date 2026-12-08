@@ -1,0 +1,256 @@
+{
+  "id": "calendar-onBusyChanged",
+  "name": "Someone's busy time changed",
+  "description": "Plans a person's time again (forge 46c) when an occurrence on a calendar they own changes (made, moved or deleted, by a person or the app's syncs), but not on their Planner calendar, and only when they auto-plan: through Plan again soon.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "calOccurrence",
+        "events": [
+          "created",
+          "updated",
+          "deleted"
+        ],
+        "ownChanges": true
+      }
+    },
+    {
+      "id": "calId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string((record ?? old ?? {}).calendar ?? \"\")"
+      }
+    },
+    {
+      "id": "cal",
+      "type": "records.get",
+      "title": "Its calendar",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "calCalendar"
+      }
+    },
+    {
+      "id": "ownerId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "cal == nil || (cal.kind ?? \"calendar\") == \"planner\" ? \"\" : string(cal.owner ?? \"\")"
+      }
+    },
+    {
+      "id": "profile",
+      "type": "records.get",
+      "title": "The owner's planner profile",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "calPlanner"
+      }
+    },
+    {
+      "id": "users",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "ownerId != \"\" && (p?.autoPlan ?? false) ? [ownerId] : []"
+      }
+    },
+    {
+      "id": "any",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(users) > 0"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "queue",
+      "type": "flow.callGraph",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "graph": "calendar-queuePlan",
+        "inputs": [
+          {
+            "id": "users",
+            "name": "users",
+            "type": "json",
+            "description": "The people's user ids"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "count",
+            "name": "count",
+            "type": "number",
+            "optional": true
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "calId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "calId",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "calId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cal",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cal",
+        "pin": "record"
+      },
+      "to": {
+        "node": "ownerId",
+        "pin": "cal"
+      }
+    },
+    {
+      "from": {
+        "node": "ownerId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "profile",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "ownerId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "users",
+        "pin": "ownerId"
+      }
+    },
+    {
+      "from": {
+        "node": "profile",
+        "pin": "record"
+      },
+      "to": {
+        "node": "users",
+        "pin": "p"
+      }
+    },
+    {
+      "from": {
+        "node": "users",
+        "pin": "value"
+      },
+      "to": {
+        "node": "any",
+        "pin": "users"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "any",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "users",
+        "pin": "value"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "users"
+      }
+    }
+  ]
+}

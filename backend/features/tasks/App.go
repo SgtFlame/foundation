@@ -46,6 +46,17 @@ const (
 //go:embed app
 var appFiles embed.FS
 
+// Files are the app's definitions laid out as a sample app is (app.json,
+// entities/, graphs/), for Forge's starter, which seeds it before the
+// calendar app, whose planner role reads its tasks (forge 46c).
+func Files() fs.FS {
+	sub, err := fs.Sub(appFiles, "app")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
 // Document is the Tasks app as an export document, which SeedApp imports.
 func Document() (apps.Document, error) {
 	d := apps.Document{Format: apps.DocumentFormat, App: AppID, Version: 1, ExportedAt: time.Now().UTC()}

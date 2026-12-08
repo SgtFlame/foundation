@@ -1,0 +1,966 @@
+{
+  "id": "calendar-plan",
+  "name": "Plan a person's time",
+  "description": "Plans one person's tasks again and writes the plan, as a job (forge 46c): gathers their input (Gather a plan's input), places it with Plan schedule, keeping their Planner calendar's blocks where moving gains nothing and pinned blocks until they end, and sends calendar.plan.apply with the blocks and each task's status, granting the person Calendar writer on their Planner calendar (the app makes it, so no trigger does); with auto-plan off it clears their future blocks. Then notifies them once per task that became at risk or late (key planner:<task>:<status>:<due>). Enqueued by the app's triggers, keyed by the person (planner_<user>), so one person's plans run one at a time in every process; it reads everything fresh, so any number of triggers give one correct plan.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "user",
+            "type": "string",
+            "description": "The person's user id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gather",
+      "type": "flow.callGraph",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-calendar-planInput",
+        "inputs": [
+          {
+            "id": "user",
+            "name": "user",
+            "type": "string",
+            "description": "The person's user id"
+          },
+          {
+            "id": "from",
+            "name": "from",
+            "type": "string",
+            "optional": true,
+            "description": "When the plan starts, RFC 3339; now when left out"
+          },
+          {
+            "id": "all",
+            "name": "all",
+            "type": "bool",
+            "optional": true,
+            "description": "Every estimated task, not only auto-scheduled ones"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "input",
+            "name": "input",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "window",
+            "name": "window",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "autoPlan",
+            "name": "autoPlan",
+            "type": "bool",
+            "optional": true
+          },
+          {
+            "id": "saved",
+            "name": "saved",
+            "type": "bool",
+            "optional": true
+          },
+          {
+            "id": "calendar",
+            "name": "calendar",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "profileOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.profile"
+      }
+    },
+    {
+      "id": "busyOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.busy"
+      }
+    },
+    {
+      "id": "tasksOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.tasks"
+      }
+    },
+    {
+      "id": "othersOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.others"
+      }
+    },
+    {
+      "id": "previousOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.previous"
+      }
+    },
+    {
+      "id": "pinnedOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.pinned"
+      }
+    },
+    {
+      "id": "nowOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "window.from"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "planner.plan",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "write",
+      "type": "data.expression",
+      "title": "Whether there is anything to write",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "autoPlan || len(input.previous ?? []) + len(input.pinned ?? []) > 0"
+      }
+    },
+    {
+      "id": "ifWrite",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 200
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "title": "The plan to write (nothing with auto-plan off)",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\n{blocks: autoPlan ? blocks : [], tasks: autoPlan ? map(tasks ?? [], ({task: #.task, title: #.title, status: #.status, reasons: #.reasons ?? [], plannedMinutes: #.plannedMinutes ?? 0, end: #.end, due: string(dues[#.task] ?? \"\")})) : [], now: window.from, zone: input.profile.zone}"
+      }
+    },
+    {
+      "id": "apply",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "calendar.plan.apply"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "gEntity",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"calCalendar\""
+      }
+    },
+    {
+      "id": "gRole",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"calWriter\""
+      }
+    },
+    {
+      "id": "grant",
+      "type": "authz.grantRole",
+      "title": "The person writes their Planner calendar (once made by the app)",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "grantFail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "risks",
+      "type": "data.expression",
+      "title": "Tasks at risk or late",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\nautoPlan ? map(filter(tasks ?? [], #.status in [\"atRisk\", \"late\"]), ({task: #.task, title: #.title, status: #.status, reason: first(#.reasons ?? []) ?? \"\", due: string(dues[#.task] ?? \"\")})) : []"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each task at risk or late",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "nTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.status == \"late\" ? \"'\" + item.title + \"' will be late\" : \"'\" + item.title + \"' is at risk\""
+      }
+    },
+    {
+      "id": "nBody",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.reason"
+      }
+    },
+    {
+      "id": "nLink",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"workbench:taskItem/\" + item.task"
+      }
+    },
+    {
+      "id": "nKey",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"planner:\" + item.task + \":\" + item.status + \":\" + item.due"
+      }
+    },
+    {
+      "id": "nSubject",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"taskItem\", id: item.task}"
+      }
+    },
+    {
+      "id": "notify",
+      "type": "notify.send",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "kind": "planRisk",
+        "app": "calendar"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 1000
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "written",
+            "type": "bool"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "gather",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "gather",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "profileOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "busyOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "tasksOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "othersOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "previousOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "pinnedOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "nowOf",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "profileOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "profile"
+      }
+    },
+    {
+      "from": {
+        "node": "busyOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "busy"
+      }
+    },
+    {
+      "from": {
+        "node": "tasksOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "othersOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "others"
+      }
+    },
+    {
+      "from": {
+        "node": "previousOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "previous"
+      }
+    },
+    {
+      "from": {
+        "node": "pinnedOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pinned"
+      }
+    },
+    {
+      "from": {
+        "node": "nowOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "now"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "autoPlan"
+      },
+      "to": {
+        "node": "write",
+        "pin": "autoPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "write",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifWrite",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifWrite",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "args",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "args",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "autoPlan"
+      },
+      "to": {
+        "node": "args",
+        "pin": "autoPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "blocks"
+      },
+      "to": {
+        "node": "args",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "tasks"
+      },
+      "to": {
+        "node": "args",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "ifWrite",
+        "pin": "true"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "apply",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "apply",
+        "pin": "message"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "risks",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "autoPlan"
+      },
+      "to": {
+        "node": "risks",
+        "pin": "autoPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "tasks"
+      },
+      "to": {
+        "node": "risks",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "apply",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "gRole",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "gEntity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "calendar"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "grant",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "grantFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "grant",
+        "pin": "error"
+      },
+      "to": {
+        "node": "grantFail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "grant",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "risks",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nTitle",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nBody",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nLink",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nKey",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nSubject",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "nTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "nBody",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "nLink",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "nKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "nSubject",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "subject"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ifWrite",
+        "pin": "false"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "written"
+      }
+    }
+  ]
+}

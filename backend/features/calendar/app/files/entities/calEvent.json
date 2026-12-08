@@ -173,6 +173,18 @@
       "description": "The scheduling hold it belongs to (28h)"
     },
     {
+      "id": "taskBlock",
+      "name": "Task block",
+      "type": "json",
+      "description": "On a Planner calendar's event (forge 46c): the task block it is, {task, chunk}"
+    },
+    {
+      "id": "pinned",
+      "name": "Pinned",
+      "type": "bool",
+      "description": "A task block the person placed: the planner keeps it until it ends"
+    },
+    {
       "id": "ledBy",
       "name": "Led here by",
       "type": "json",

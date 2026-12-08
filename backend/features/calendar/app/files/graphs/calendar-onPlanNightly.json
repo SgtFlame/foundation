@@ -1,0 +1,181 @@
+{
+  "id": "calendar-onPlanNightly",
+  "name": "Plan every night",
+  "description": "Plans again, every hour, the time of each person who auto-plans and for whom it is now between 02:00 and 03:00 in their zone (their Availability's, else UTC), so everyone's plan starts the day fresh (forge 46c): through Plan again soon.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onSchedule",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "every": "1h"
+      }
+    },
+    {
+      "id": "pQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"autoPlan\", op: \"eq\", value: true}, limit: 1000}"
+      }
+    },
+    {
+      "id": "profiles",
+      "type": "records.query",
+      "title": "Who auto-plans",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "calPlanner"
+      }
+    },
+    {
+      "id": "aQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ids = map(profiles ?? [], string(#.user ?? #._id)); {filter: {field: \"user\", op: \"in\", value: len(ids) > 0 ? ids : [\"none\"]}, limit: 1000}"
+      }
+    },
+    {
+      "id": "avail",
+      "type": "records.query",
+      "title": "Their zones",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "calAvailability"
+      }
+    },
+    {
+      "id": "users",
+      "type": "data.expression",
+      "title": "Those for whom it is 2 at night",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let zones = fromPairs(map(avail ?? [], [string(#.user), (#.zone ?? \"\") != \"\" ? #.zone : \"UTC\"])); filter(map(profiles ?? [], string(#.user ?? #._id)), now().In(timezone(string(zones[#] ?? \"UTC\"))).Hour() == 2)"
+      }
+    },
+    {
+      "id": "queue",
+      "type": "flow.callGraph",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "graph": "calendar-queuePlan",
+        "inputs": [
+          {
+            "id": "users",
+            "name": "users",
+            "type": "json",
+            "description": "The people's user ids"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "count",
+            "name": "count",
+            "type": "number",
+            "optional": true
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "pQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "profiles",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "profiles",
+        "pin": "records"
+      },
+      "to": {
+        "node": "aQuery",
+        "pin": "profiles"
+      }
+    },
+    {
+      "from": {
+        "node": "aQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "avail",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "profiles",
+        "pin": "records"
+      },
+      "to": {
+        "node": "users",
+        "pin": "profiles"
+      }
+    },
+    {
+      "from": {
+        "node": "avail",
+        "pin": "records"
+      },
+      "to": {
+        "node": "users",
+        "pin": "avail"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "users",
+        "pin": "value"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "users"
+      }
+    }
+  ]
+}

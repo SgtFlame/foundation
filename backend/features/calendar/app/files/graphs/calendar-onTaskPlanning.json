@@ -1,0 +1,168 @@
+{
+  "id": "calendar-onTaskPlanning",
+  "name": "A task's planning changed",
+  "description": "Plans its people's time again (forge 46c) when a Tasks app task is made or deleted, or changes a field the planner reads (estimate, smallest block, spent, due and its kind, start, hours, priority, auto-schedule, blockers, project, assignees, status, state, completion): enqueues the planning job for its assignees, before and after, through Plan again soon.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem",
+        "events": [
+          "created",
+          "updated",
+          "deleted"
+        ]
+      }
+    },
+    {
+      "id": "users",
+      "type": "data.expression",
+      "title": "Its assignees before and after, if a planned field changed",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = record ?? {};\nlet o = old ?? {};\nlet fields = [\"estimateMinutes\", \"minChunkMinutes\", \"spentMinutes\", \"due\", \"deadlineKind\", \"start\", \"hours\", \"priority\", \"autoSchedule\", \"blockedBy\", \"project\", \"assignees\", \"status\", \"state\", \"completedAt\", \"title\"];\nlet changed = event != \"updated\" || any(fields, # in o);\nchanged ? uniq(map(concat(r.assignees ?? [], o.assignees ?? []), string(#))) : []"
+      }
+    },
+    {
+      "id": "any",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(users) > 0"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "queue",
+      "type": "flow.callGraph",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "graph": "calendar-queuePlan",
+        "inputs": [
+          {
+            "id": "users",
+            "name": "users",
+            "type": "json",
+            "description": "The people's user ids"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "count",
+            "name": "count",
+            "type": "number",
+            "optional": true
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "users",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "users",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "event"
+      },
+      "to": {
+        "node": "users",
+        "pin": "event"
+      }
+    },
+    {
+      "from": {
+        "node": "users",
+        "pin": "value"
+      },
+      "to": {
+        "node": "any",
+        "pin": "users"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "any",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "users",
+        "pin": "value"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "users"
+      }
+    }
+  ]
+}

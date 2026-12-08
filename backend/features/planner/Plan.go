@@ -158,8 +158,12 @@ func Plan(in Input) (Output, error) {
 			fixed = append(fixed, b)
 		}
 	}
+	var busyBlocks []Block // busy time: a frozen block over a new meeting still moves
+	for _, x := range in.Busy {
+		busyBlocks = append(busyBlocks, Block{Start: x.Start.UTC(), End: x.End.UTC()})
+	}
 	for _, b := range sortedBlocks(in.Previous) {
-		if b.End.After(now) && b.Start.Before(frozenUntil) && byID[b.Task] != nil && !overlapsAny(b, fixed) {
+		if b.End.After(now) && b.Start.Before(frozenUntil) && byID[b.Task] != nil && !overlapsAny(b, fixed) && !overlapsAny(b, busyBlocks) {
 			fixed = append(fixed, b)
 		}
 	}

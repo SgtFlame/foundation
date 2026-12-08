@@ -22,3 +22,6 @@ Built 2026-12-08.
 **`calendar.planPreview {from?, all?}`** (the Calendar app's tool, graph `fn-calendar-planPreview`, `Calendar.md` › *Changed in forge 46b*) gathers the input as the caller and returns the plan without writing it.
 
 Test: `go test ./features/planner/...` (table tests, property tests over generated weeks, stability when a task or a meeting is added, determinism, `BenchmarkPlan`: 200 tasks over 14 days in about 2 ms); forge's `go test ./features/starter/calendar -run TestPlanPreview`.
+
+## Changed in forge 46c: frozen blocks give way to meetings
+Built 2026-12-08 (`Calendar.md` › *Changed in forge 46c*). A previous block that starts within the freeze is kept only while it overlaps no busy time, so a meeting booked over it moves it like any other; pinned blocks stay whatever they overlap. The Calendar app now calls *Plan schedule* from the `calendar-plan` job, passing the *Planner* calendar's future blocks as `previous` and its pinned ones as `pinned`. Test: `go test ./features/planner -run TestFreezeGivesWayToMeetings`.
