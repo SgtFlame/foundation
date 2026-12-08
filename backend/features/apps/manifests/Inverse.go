@@ -66,6 +66,12 @@ func (c *decision) undo(command string, events []live.NewEvent) {
 			switch e.Type {
 			case EventNavSet:
 				inv = op("app.setNav", map[string]any{"nav": m.Nav})
+			case EventPhoneSet:
+				phone := apps.Phone{}
+				if m.Phone != nil {
+					phone = *m.Phone
+				}
+				inv = op("app.setPhone", map[string]any{"phone": phone})
 			case EventSettingsSet:
 				// An empty schema is none; schema is required
 				settings := map[string]any{"schema": m.Settings.Schema}

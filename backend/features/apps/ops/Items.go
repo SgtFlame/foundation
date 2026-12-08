@@ -197,6 +197,8 @@ func itemsOf(command string, raw json.RawMessage, add func(kind, key string)) {
 			fields("info")
 		case name == "setNav":
 			add("nav", "nav")
+		case name == "setPhone":
+			add("phone", "phone")
 		case name == "setSettingsSchema":
 			add("settings", "settings")
 		case name == "setSeed":

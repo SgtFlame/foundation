@@ -73,7 +73,7 @@ func (s *service) Open(args uiservice.OpenArgs) uiservice.OpenResponse {
 		}
 	}
 	sess, f := ui.Open(args.ServiceArgs, args.Session, *page, args.Params, rec, ui.Options{
-		Catalog: ui.Catalog(s.reg), Commander: commander{s.bus}, Graphs: s.graphs, Subs: s.subs, Store: s.store, Send: args.Send, Recorder: s.recorder,
+		Client: args.Client, Catalog: ui.Catalog(s.reg), Commander: commander{s.bus}, Graphs: s.graphs, Subs: s.subs, Store: s.store, Send: args.Send, Recorder: s.recorder,
 	})
 	if f != nil {
 		return fail(f)

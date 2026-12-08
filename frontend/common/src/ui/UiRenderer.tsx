@@ -12,6 +12,7 @@ import { useContributions } from '../workbench/extensions/index.ts'
 import { renderers, type RendererContribution } from './points.ts'
 import type { UiNode } from './types.ts'
 import type { UiSession } from './UiSession.ts'
+import { FormFactorContext } from './compact.ts'
 
 // How a design session's tree is drawn: 'select' wraps nodes and sends no
 // events, 'interact' wraps them and sends events
@@ -110,10 +111,13 @@ const NodeView = memo(function NodeView({ node, path, session, byType, design }:
 export function UiRenderer({ session, tree, design }: { session: UiSession; tree: UiNode; design?: DesignMode }) {
   const contributions = useContributions(renderers)
   const byType = useMemo(() => new Map(contributions.map((c) => [c.id, c])), [contributions])
+  const formFactor = useSyncExternalStore(session.subscribeFormFactor, session.getFormFactor)
   return (
-    <Box sx={{ height: '100%' }}>
-      <NodeView node={tree} path={[]} session={session} byType={byType} design={design} />
-    </Box>
+    <FormFactorContext.Provider value={formFactor}>
+      <Box sx={{ height: '100%' }}>
+        <NodeView node={tree} path={[]} session={session} byType={byType} design={design} />
+      </Box>
+    </FormFactorContext.Provider>
   )
 }
 

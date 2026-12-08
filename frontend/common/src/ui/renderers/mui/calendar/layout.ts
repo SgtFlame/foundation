@@ -390,3 +390,13 @@ export function itemsFrom(v: unknown): Item[] {
   }
   return out
 }
+
+// The views a phone offers (forge 87a-2): a day and the agenda; any wider
+// view the server asks for is shown as the agenda there.
+export const PHONE_VIEWS: View[] = ['day', 'agenda']
+
+// viewOn is the view drawn: on a phone, the server's when it fits, else
+// the agenda.
+export function viewOn(view: View, compact: boolean): View {
+  return !compact || PHONE_VIEWS.includes(view) ? view : 'agenda'
+}

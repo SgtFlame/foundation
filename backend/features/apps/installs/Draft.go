@@ -50,7 +50,11 @@ func draftShape(m apps.Manifest) string {
 		names = append(names, "q:"+q.Name)
 	}
 	slices.Sort(names)
-	return m.Frame + "|" + strings.Join(names, ",")
+	phoneFrame := ""
+	if m.Phone != nil {
+		phoneFrame = m.Phone.Frame
+	}
+	return m.Frame + "|" + phoneFrame + "|" + strings.Join(names, ",")
 }
 
 // onBranch is args reading definitions on branch b (forge 19b).
@@ -123,8 +127,7 @@ func draftPageOf(args features.ServiceArgs, d Deps, b live.Branch) (ui.Page, boo
 		},
 		suffix: suffix,
 	}
-	frame, declared := frameOf(args, d, m0.Frame, nil, true)
-	return mainPage(page, src, frame, declared), true, nil
+	return mainPage(page, src, framesOf(args, d, m0, nil, true)), true, nil
 }
 
 // draftGraph is the draft of the graph the app's draft names for one of

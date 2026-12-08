@@ -8,6 +8,8 @@
 import { live, newId } from '../live/LiveConnection.ts'
 import { newTraceId } from '../services/http/trace.ts'
 import { log } from '../logging/index.ts'
+import { formFactor as windowFormFactor, onFormFactor } from './formFactor.ts'
+import type { FormFactor } from './formFactorRule.ts'
 import { applyPatch, type UiAction, type UiNode, type UiOn, type UiPatch, type UiSubject } from './types.ts'
 
 const logger = log.In('ui')
@@ -66,11 +68,25 @@ export class UiSession {
   // Events sent while the connection was down, sent once the session has
   // reopened
   private queued: Record<string, unknown>[] = []
+  // The form factor the page is drawn for (forge 87a-1): the window's,
+  // unless the session was opened for one (a phone preview)
+  private formFactor: FormFactor
+  private readonly formListeners = new Set<() => void>()
 
-  constructor(id: string, page: string, params: unknown) {
+  constructor(id: string, page: string, params: unknown, opts: { formFactor?: FormFactor } = {}) {
     this.id = id
     this.page = page
     this.params = params
+    this.formFactor = opts.formFactor ?? windowFormFactor()
+    if (!opts.formFactor) {
+      this.offs.push(
+        onFormFactor(() => {
+          this.formFactor = windowFormFactor()
+          live.send({ type: 'ui.client', session: this.id, client: { formFactor: this.formFactor } })
+          for (const l of this.formListeners) l()
+        }),
+      )
+    }
     this.offs.push(
       live.on('ui.tree', (f) => {
         if (f.session !== this.id) return
@@ -114,10 +130,19 @@ export class UiSession {
   }
 
   private open() {
-    live.send({ type: 'ui.open', session: this.id, page: this.page, params: this.params ?? {}, trace: newTraceId() })
+    live.send({ type: 'ui.open', session: this.id, page: this.page, params: this.params ?? {}, client: { formFactor: this.formFactor }, trace: newTraceId() })
   }
 
   getState = () => this.state
+
+  getFormFactor = () => this.formFactor
+
+  subscribeFormFactor = (listener: () => void) => {
+    this.formListeners.add(listener)
+    return () => {
+      this.formListeners.delete(listener)
+    }
+  }
 
   // Performs client actions as this session's host would: a hosted page
   // (an app's panel, forge 40f) hands its actions to the page hosting it

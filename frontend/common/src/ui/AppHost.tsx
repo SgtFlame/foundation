@@ -25,6 +25,7 @@ import UiRenderer from './UiRenderer.tsx'
 // The Share dialog a page's Share button opens on one record (forge 07j)
 const ShareDialog = lazy(() => import('../components/share/ShareDialog.tsx'))
 import { UiSession, type UiSessionState } from './UiSession.ts'
+import type { FormFactor } from './formFactorRule.ts'
 
 const logger = log.In('ui').Tags('host')
 
@@ -32,10 +33,10 @@ const logger = log.In('ui').Tags('host')
 // session; it closes once nothing holds it, a moment after its last unmount
 const open = new Map<string, { session: UiSession; holders: number; closing?: ReturnType<typeof setTimeout> }>()
 
-function acquire(id: string, page: string, params: unknown): UiSession {
+function acquire(id: string, page: string, params: unknown, formFactor?: FormFactor): UiSession {
   let entry = open.get(id)
   if (!entry || entry.session.page !== page) {
-    const session = new UiSession(id, page, params)
+    const session = new UiSession(id, page, params, { formFactor })
     entry = { session, holders: 0 }
     open.set(id, entry)
   }
@@ -70,9 +71,12 @@ function joins(node: UiNode | undefined, object: string): boolean {
 
 export interface AppHostProps extends EditorProps<AppEditorObject> {
   page: string // "<appId>/<page>"
+  // The form factor the page is drawn for, when not the window's: Forge's
+  // phone preview (forge 87a-4)
+  formFactor?: FormFactor
 }
 
-function AppHost({ object, registry, tabId, page }: AppHostProps) {
+function AppHost({ object, registry, tabId, page, formFactor }: AppHostProps) {
   // A toast, with an action button (Undo) that runs a handler while it is
   // shown (forge 07o); key makes a new toast restart its timer
   const [toast, setToast] = useState<{
@@ -144,7 +148,7 @@ function AppHost({ object, registry, tabId, page }: AppHostProps) {
 
   // One session per tab, resumed by its id after a reload
   const id = (object.session || tabId).replace(/[^A-Za-z0-9_-]/g, '_')
-  const session = acquire(id, page, object.params)
+  const session = acquire(id, page, object.params, formFactor)
   useEffect(() => {
     session.setActionHandler((actions) => perform(session, actions))
     return () => session.setActionHandler(undefined)

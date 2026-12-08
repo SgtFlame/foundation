@@ -822,3 +822,9 @@ Each app projector generation a process resolves is written down under the famil
 ## Changed in forge 26l-2b
 
 An import no longer requires a tenant to have the `appParts` of an app the document names only in `requires.optionalApps`: the app imports and installs without them, and its graphs read those types quietly (Records.md › *Changed in forge 26l-2b*).
+
+## Changed in forge 87a: the manifest's `phone` section
+
+Built 2026-12-08 (forge part 87a). `apps.Manifest.Phone` (`apps/Phone.go`) says how the app is laid out on a phone: `nav`, up to five bottom tabs (`MaxPhoneTabs`; plain routes with titles), `home`, `pages` (a route's `prefab` or `variant` on a phone, `PhonePage`) and `frame`. It is set whole by `app.setPhone {phone}` (an op, undone by setting the previous section; `ops.Items` item `phone`), followed by route renames like `nav`, and checked by `apps.CheckManifest` (problems at `manifest.phone.nav[0].route`, `manifest.phone.pages[0].variant`…: a route that is no page, a prefab not the app's or wanting props the route does not give, a variant the page's prefab lacks, more than five tabs). Publishing pins the phone prefabs with the rest, and the linter counts a page reached by the phone nav or home as reached.
+
+The app runtime (`installs/Pages.go`, `mainPage`) reads the session's form factor: on a phone it opens at `PhoneHome()`, passes `PhoneNav()` to the frame, draws a page through `OnPhone` (the override's prefab or the page's prefab in the override's variant) and uses the phone frame when one is set; every frame gets the prop `formFactor`. A page without an override renders its desktop prefab with the compact renderers. Forge's starter *App frame* takes `formFactor` and is a top bar with `mui.bottomNav` tabs on a phone. Test a page on a phone with `ui.Options.Client` (`installs/phone_test.go`, `openOn`).

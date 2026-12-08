@@ -1,0 +1,1 @@
+| [ServerUI.md](ServerUI.md) › *Built in forge 87a*, [Apps.md](Apps.md) › *Changed in forge 87a* | Phone layouts: the session's form factor (`client.formFactor`), the manifest's `phone` section (`app.setPhone`), compact renderers and `mui.bottomNav`, the workbench and chat on a phone |

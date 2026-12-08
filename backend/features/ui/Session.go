@@ -134,6 +134,9 @@ type HandlerRunner interface {
 
 // Options are what a session runs with.
 type Options struct {
+	// Client is what the browser said about itself on opening (forge
+	// 87a-1); it replaces a resumed session's.
+	Client    Client
 	Catalog   map[string]Component
 	Commander Commander
 	Graphs    HandlerRunner // nil runs Go handlers only
@@ -192,6 +195,9 @@ func Open(args features.ServiceArgs, id string, page Page, params json.RawMessag
 		if s.state == nil {
 			s.state = map[string]any{}
 		}
+	}
+	if c := o.Client.Normal(); c.FormFactor != "" {
+		s.state[clientState] = c.value()
 	}
 	if page.Setup != nil {
 		h := &Handle{ServiceArgs: s.onBranch(args), Params: params, s: s, request: newID()}

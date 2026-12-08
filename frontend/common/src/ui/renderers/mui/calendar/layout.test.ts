@@ -95,3 +95,11 @@ test('items from props drop what is malformed', () => {
   assert.equal(got[0].id, '1')
   assert.equal(got[0].allDay, true)
 })
+
+test('a phone draws the day and the agenda, and wider views as the agenda', async () => {
+  const { viewOn } = await import('./layout.ts')
+  assert.equal(viewOn('week', true), 'agenda')
+  assert.equal(viewOn('month', true), 'agenda')
+  assert.equal(viewOn('day', true), 'day')
+  assert.equal(viewOn('week', false), 'week')
+})

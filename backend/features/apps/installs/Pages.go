@@ -48,7 +48,26 @@ const (
 // mui.list items ({id: route, primary, icon}), the selected item's route,
 // the presence object of the page's subject, and whether back and forward
 // go anywhere.
-var frameProps = []string{"title", "appName", "nav", "selected", "subject", "canBack", "canForward"}
+var frameProps = []string{"title", "appName", "nav", "selected", "subject", "canBack", "canForward", "formFactor"}
+
+// frames are the app's frames: on a desktop or tablet, and on a phone
+// (forge 87a-1), each with the props it declares; an empty id is none.
+type frames struct {
+	desk, phone           string
+	deskProps, phoneProps map[string]bool
+}
+
+// framesOf resolves a manifest's frames, the phone's when its phone
+// section names one (else the desktop frame is drawn on phones too).
+func framesOf(args features.ServiceArgs, d Deps, m apps.Manifest, pins map[string]int, draft bool) frames {
+	f := frames{}
+	f.desk, f.deskProps = frameOf(args, d, m.Frame, pins, draft)
+	f.phone, f.phoneProps = f.desk, f.deskProps
+	if m.Phone != nil && m.Phone.Frame != "" {
+		f.phone, f.phoneProps = frameOf(args, d, m.Phone.Frame, pins, draft)
+	}
+	return f
+}
 
 func contributePages(reg *extensions.Registry, deps func() Deps) {
 	ui.AppSources.Register(reg, ui.AppSource{
@@ -176,8 +195,7 @@ func pageOf(args features.ServiceArgs, d Deps, id string) (ui.Page, bool, error)
 		if m.HomeRoute() == "" {
 			return ui.Page{}, true, fmt.Errorf("the app %s has no page without params to open on", app)
 		}
-		frame, declared := frameOf(args, d, v.Manifest.Frame, v.Prefabs, false)
-		return mainPage(page, fixed(m), frame, declared), true, nil
+		return mainPage(page, fixed(m), framesOf(args, d, v.Manifest, v.Prefabs, false)), true, nil
 	}
 	if id, ok := strings.CutPrefix(name, apps.PanelPage); ok {
 		pn, ok := m.FindPanel(id)
@@ -380,12 +398,17 @@ func fixed(m apps.Manifest) manifestOf {
 // mainPage is the app's own tab: its frame (none when empty, with the
 // props it declares) around the page at the current route (the view
 // state's route), which navigation changes with the tab's own history.
-func mainPage(page ui.Page, src manifestOf, frame string, declared map[string]bool) ui.Page {
+// On a phone (forge 87a-1) the manifest's phone section picks the home,
+// the bottom tabs, each page's prefab or variant and the frame.
+func mainPage(page ui.Page, src manifestOf, fr frames) ui.Page {
 	// The page at a route; an unknown one (a page an upgrade removed) is home
-	at := func(m apps.Manifest, route string) (apps.Page, string, map[string]any) {
+	at := func(m apps.Manifest, route string, phone bool) (apps.Page, string, map[string]any) {
 		pg, params, ok := m.FindPage(route)
 		if !ok {
 			route = m.HomeRoute()
+			if phone {
+				route = m.PhoneHome()
+			}
 			pg, params, _ = m.FindPage(route)
 		}
 		props := map[string]any{}
@@ -414,12 +437,20 @@ func mainPage(page ui.Page, src manifestOf, frame string, declared map[string]bo
 	}
 	out := ui.AppPage(func(r *ui.Render) *ui.Node {
 		m := src.render(r)
+		formFactor := r.FormFactor()
+		phone := formFactor == ui.FormPhone
 		route, _ := r.State(stateRoute).(string)
-		pg, route, props := at(m, route)
+		pg, route, props := at(m, route, phone)
 		if pg.Prefab == "" {
 			return ui.ErrorNode("root", []ui.Problem{{Message: fmt.Sprintf("%s has no page without params to open on", m.Name), Fix: "add one with app.addPage"}})
 		}
-		content := &ui.Node{Type: ui.PrefabPrefix + pg.Prefab, Key: "page_" + pathKey(route), Props: props,
+		frame, declared, nav, variant := fr.desk, fr.deskProps, m.Nav, ""
+		drawn := pg
+		if phone {
+			frame, declared, nav = fr.phone, fr.phoneProps, m.PhoneNav()
+			drawn, variant = m.OnPhone(pg)
+		}
+		content := &ui.Node{Type: ui.PrefabPrefix + drawn.Prefab, Key: "page_" + pathKey(route), Props: props, Variant: variant,
 			On: map[string]ui.On{"navigate": {Handler: handlerNavigate}}}
 		if frame == "" {
 			content.Key = "root"
@@ -427,16 +458,19 @@ func mainPage(page ui.Page, src manifestOf, frame string, declared map[string]bo
 		}
 		back, _ := r.State(stateBack).([]any)
 		forward, _ := r.State(stateForward).([]any)
-		nav := []any{}
+		items := []any{}
 		selected := ""
-		for _, n := range m.Nav {
-			nav = append(nav, map[string]any{"id": n.Route, "primary": n.Title, "icon": n.Icon})
+		for _, n := range nav {
+			items = append(items, map[string]any{"id": n.Route, "primary": n.Title, "icon": n.Icon})
 			if n.Route == route {
 				selected = n.Route
 			}
 		}
-		all := map[string]any{"title": titleAt(m, pg, props), "appName": m.Name, "nav": nav, "selected": selected,
-			"subject": subjectAt(m, pg, route, props).Object, "canBack": len(back) > 0, "canForward": len(forward) > 0}
+		if formFactor == "" {
+			formFactor = ui.FormDesktop
+		}
+		all := map[string]any{"title": titleAt(m, pg, props), "appName": m.Name, "nav": items, "selected": selected,
+			"subject": subjectAt(m, pg, route, props).Object, "canBack": len(back) > 0, "canForward": len(forward) > 0, "formFactor": formFactor}
 		given := map[string]any{}
 		for _, p := range frameProps {
 			if declared[p] {
@@ -450,11 +484,11 @@ func mainPage(page ui.Page, src manifestOf, frame string, declared map[string]bo
 	out.Descriptor, out.App, out.Description, out.Title = page.Descriptor, page.App, page.Description, page.Title
 	out.Reach, out.Pins, out.Graph, out.AppCommands, out.AppQueries, out.Stale = page.Reach, page.Pins, page.Graph, page.AppCommands, page.AppQueries, page.Stale
 	out.Drafts, out.Branch, out.Queries = page.Drafts, page.Branch, page.Queries
-	out.Framed = frame != ""
+	out.Framed = fr.desk != ""
 	out.OnOpen = func(h *ui.Handle) error {
 		var p struct{ Route string }
 		_ = json.Unmarshal(h.Params, &p)
-		_, route, _ := at(src.handle(h), p.Route)
+		_, route, _ := at(src.handle(h), p.Route, h.FormFactor() == ui.FormPhone)
 		h.Set(stateRoute, route)
 		return nil
 	}
@@ -498,7 +532,7 @@ func mainPage(page ui.Page, src manifestOf, frame string, declared map[string]bo
 	out.Heading = func(r *ui.Render) (string, *ui.Subject) {
 		m := src.render(r)
 		route, _ := r.State(stateRoute).(string)
-		pg, route, props := at(m, route)
+		pg, route, props := at(m, route, r.FormFactor() == ui.FormPhone)
 		return m.Name + src.suffix, subjectAt(m, pg, route, props)
 	}
 	return out

@@ -428,6 +428,26 @@ func commandSpecs() []spec {
 			},
 		},
 		{
+			id: "app.setPhone", title: "Lay an app out on a phone", events: []string{EventPhoneSet},
+			description: "Sets how the app is laid out on a phone, replacing it whole (forge 87a-1): nav, up to five bottom tabs {title, route, icon?} (empty: the nav's first five); home, the route a phone opens on (empty: the app's home); pages, overrides by route {route, prefab?, variant?} drawing a page by another prefab taking the same route params or by a variant; frame, prefab.<id> around every page on a phone (empty: the app's frame). A page without an override renders its own prefab, drawn compactly. An empty object clears it.",
+			args:        `{"type":"object","properties":{"phone":{"type":"object","description":"The whole phone section","properties":{"nav":{"type":"array","description":"Bottom tabs, at most five, in order","items":{"type":"object","properties":{"title":{"type":"string"},"route":{"type":"string"},"icon":{"type":"string"}},"required":["title","route"]}},"home":{"type":"string","description":"The route a phone opens on, a page's without params"},"pages":{"type":"array","description":"Pages drawn differently on a phone, one per route","items":{"type":"object","properties":{"route":{"type":"string","description":"One of the app's pages' routes"},"prefab":{"type":"string","description":"The prefab a phone draws in its place"},"variant":{"type":"string","description":"A variant of the page's prefab (or of prefab)"}},"required":["route"]}},"frame":{"type":"string","description":"The prefab around every page on a phone, prefab.<id>"}}}},"required":["phone"]}`,
+			example:     `{"phone":{"nav":[{"title":"Mine","route":"/mine","icon":"person"},{"title":"All","route":"/all","icon":"list"}],"home":"/mine","pages":[{"route":"/all","variant":"compact"}]}}`,
+			decide: func(c *decision) ([]live.NewEvent, []live.Problem) {
+				a, problems := args[struct{ Phone apps.Phone }](c)
+				if problems != nil {
+					return nil, problems
+				}
+				var next *apps.Phone
+				if !a.Phone.Empty() {
+					next = &a.Phone
+				}
+				if equal(next, c.manifest().Phone) {
+					return nil, nil
+				}
+				return ev(EventPhoneSet, map[string]any{"phone": next}), nil
+			},
+		},
+		{
 			id: "app.setSettingsSchema", title: "Set an app's settings", events: []string{EventSettingsSet},
 			description: "Sets the app's settings, replacing them: a JSON Schema object (with title and description per property) and the defaults. Once the app is installed they are the configuration section app.<appId>, set per tenant and per user.",
 			args:        `{"type":"object","properties":{"schema":{"type":"object","description":"A JSON Schema with type object"},"defaults":{"type":"object","description":"Each setting's value until a tenant changes it, by key"}},"required":["schema"]}`,

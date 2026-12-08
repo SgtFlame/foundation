@@ -424,6 +424,8 @@ func (e *evaluator) read(r *Render, sc *scope, from string) (any, error) {
 		return getPath(e.app(), rest), nil
 	case "user":
 		return getPath(e.user(), rest), nil
+	case "client":
+		return r.Client(rest), nil
 	case "local":
 		return nil, nil // the browser's
 	}
@@ -464,7 +466,7 @@ func (e *evaluator) user() map[string]any {
 }
 
 // expression runs an "=" binding over props, state, queries, app, user,
-// slots and the rows, tracked by the names it reads (question 5).
+// slots, client and the rows, tracked by the names it reads (question 5).
 func (e *evaluator) expression(r *Render, sc *scope, src string) (any, error) {
 	inst := sc.inst
 	if inst == nil {
@@ -494,7 +496,12 @@ func (e *evaluator) expression(r *Render, sc *scope, src string) (any, error) {
 	if slices.ContainsFunc(reads, func(rd [2]string) bool { return rd[0] == "app" && rd[1] == "settings" }) {
 		app["settings"] = e.appSettings(r, "")
 	}
-	env := map[string]any{"props": inst.props, "state": state, "queries": queries, "app": app, "user": e.user(), "slots": slotsOf}
+	client := map[string]any{}
+	if slices.ContainsFunc(reads, func(rd [2]string) bool { return rd[0] == "client" }) {
+		c, _ := r.Client("").(map[string]any)
+		maps.Copy(client, c)
+	}
+	env := map[string]any{"props": inst.props, "state": state, "queries": queries, "app": app, "user": e.user(), "slots": slotsOf, "client": client}
 	if env["state"] == nil {
 		env["state"] = map[string]any{}
 	}

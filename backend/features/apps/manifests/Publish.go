@@ -231,6 +231,7 @@ func (c *decision) pin(m apps.Manifest) (apps.Version, []live.Problem) {
 	for _, p := range m.Panels {
 		queue = append(queue, p.Prefab)
 	}
+	queue = append(queue, m.PhonePrefabs()...) // forge 87a-1
 	used := map[string]ui.Prefab{}
 	for len(queue) > 0 {
 		id := queue[0]

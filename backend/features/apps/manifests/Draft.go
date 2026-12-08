@@ -52,6 +52,7 @@ const (
 	EventCreated     = "created"     // {manifest}
 	EventInfoSet     = "infoSet"     // Info
 	EventNavSet      = "navSet"      // {nav}
+	EventPhoneSet    = "phoneSet"    // {phone}, forge 87a-1
 	EventSettingsSet = "settingsSet" // {settings}
 	EventPublished   = "published"   // Published; the version itself is an event on its own target
 	EventManifestSet = "manifestSet" // {manifest}: the whole manifest replaced
@@ -121,7 +122,7 @@ var Lists = []List{
 		Props:    `"route":{"type":"string","description":"/mine, or /task/:id: its params become the prefab's props"},"prefab":{"type":"string","description":"The prefab's id"},"title":{"type":"string","description":"The page's title, in its header and tab"},"description":{"type":"string","description":"What the page shows and who it is for, for a model"}`,
 		Example:  `{"route":"/mine","prefab":"myTasks","title":"My tasks","description":"The open tasks assigned to the user"}`,
 		Update:   `{"route":"/mine","title":"Mine"}`,
-		Describe: "a route to a prefab; the route's params become the prefab's props. Renaming a route (rename) renames it in the navigation, home and editor kinds too"},
+		Describe: "a route to a prefab; the route's params become the prefab's props. Renaming a route (rename) renames it in the navigation, home, editor kinds and phone section too"},
 	{Item: "editorKind", Field: "editorKinds", Key: "kind", Title: "editor kind", Required: []string{"page", "title"},
 		Props:    `"kind":{"type":"string","description":"The kind's name, unique in the app, such as task"},"page":{"type":"string","description":"A page's route"},"title":{"type":"string","description":"A template over the page's data, such as {record.title}"},"icon":{"type":"string","description":"A Material icon name"},"subject":{"type":"object","description":"What the chat's workbench context says the tab shows: {type, label}, label a template"}`,
 		Example:  `{"kind":"task","page":"/task/:id","title":"{record.title}","subject":{"type":"task","label":"{record.title}"}}`,
@@ -332,18 +333,24 @@ func applyList(m *apps.Manifest, l List, typ string, data json.RawMessage) error
 }
 
 // renameRoute follows a page's new route in what names it: the home, the
-// navigation and the editor kinds.
+// navigation, the editor kinds and the phone section (forge 87a-1).
 func renameRoute(doc map[string]any, from, to string) {
-	if doc["home"] == from {
-		doc["home"] = to
-	}
-	for field, key := range map[string]string{"nav": "route", "editorKinds": "page"} {
-		items, _ := doc[field].([]any)
-		for _, it := range items {
-			if obj, ok := it.(map[string]any); ok && obj[key] == from {
-				obj[key] = to
+	follow := func(doc map[string]any, fields map[string]string) {
+		if doc["home"] == from {
+			doc["home"] = to
+		}
+		for field, key := range fields {
+			items, _ := doc[field].([]any)
+			for _, it := range items {
+				if obj, ok := it.(map[string]any); ok && obj[key] == from {
+					obj[key] = to
+				}
 			}
 		}
+	}
+	follow(doc, map[string]string{"nav": "route", "editorKinds": "page"})
+	if phone, ok := doc["phone"].(map[string]any); ok {
+		follow(phone, map[string]string{"nav": "route", "pages": "route"})
 	}
 }
 
@@ -400,6 +407,14 @@ func Apply(d *Draft, e live.Event) error {
 		var in struct{ Nav []apps.NavItem }
 		if in, err = decode[struct{ Nav []apps.NavItem }](e.Data); err == nil {
 			m.Nav = in.Nav
+		}
+	case EventPhoneSet:
+		var in struct{ Phone *apps.Phone }
+		if in, err = decode[struct{ Phone *apps.Phone }](e.Data); err == nil {
+			m.Phone = in.Phone
+			if m.Phone.Empty() {
+				m.Phone = nil
+			}
 		}
 	case EventPublished:
 		var p Published

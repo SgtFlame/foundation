@@ -53,7 +53,7 @@ func IsExpression(from string) bool { return strings.HasPrefix(from, "=") }
 // Expression roots a binding expression may read beside a repeat's row
 // names (forge 04b question 5). local is the browser's and cannot be
 // read on the server: bind local.<path> directly.
-var expressionRoots = []string{"props", "state", "queries", "app", "user", "slots"}
+var expressionRoots = []string{"props", "state", "queries", "app", "user", "slots", "client"}
 
 // expressionReads are the top-level names an expression reads, each with
 // the first member it reads when that is a constant (state.editing →

@@ -87,6 +87,20 @@ export interface AppRequires {
 }
 
 // An application (apps.Manifest)
+// How an app is laid out on a phone (forge 87a-1, app.setPhone)
+export interface AppPhonePage {
+  route: string
+  prefab?: string
+  variant?: string
+}
+
+export interface AppPhone {
+  nav?: AppNavItem[]
+  home?: string
+  pages?: AppPhonePage[]
+  frame?: string
+}
+
 export interface AppManifest {
   id: string
   name: string
@@ -96,6 +110,7 @@ export interface AppManifest {
   frame?: string // prefab.<id>; empty for the default frame
   pages: AppPage[]
   nav: AppNavItem[]
+  phone?: AppPhone
   editorKinds: AppEditorKind[]
   entities: string[]
   commands: AppCommand[]

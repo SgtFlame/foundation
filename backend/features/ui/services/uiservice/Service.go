@@ -48,7 +48,10 @@ type OpenArgs struct {
 	Session string
 	Page    string // "<appId>/<page>"
 	Params  json.RawMessage
-	Send    func(frame any)
+	// Client is what the browser says about itself: its form factor
+	// (forge 87a-1).
+	Client ui.Client
+	Send   func(frame any)
 }
 
 type OpenResponse struct {
