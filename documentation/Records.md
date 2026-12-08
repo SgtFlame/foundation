@@ -657,3 +657,6 @@ A `user` field (and `createdBy`) may be named in a query's `expand`, as a relati
 ## Changed in forge 26l-2b
 
 *Query* (`records.query`) takes `quiet`: a type that does not exist or that the run's principal may not read gives no records and `readable: false` (a new output, true otherwise) instead of failing the run. Use it for another app's types a graph reads only when they are installed (`requires.optionalApps`).
+
+## Built in forge 45e-1: *Format CSV*
+- ***Format CSV*** (`records.formatCsv`, `records/nodes/formatcsv.go`, pure, every kind): `rows` (records or any objects) and optional `columns` (`[{id, title}]`, an id a field or a dotted path such as `answers.<field id>`, or plain paths; every key but `_` ones, sorted, when left out) to `text`, CSV with a header line, and `count`. Lists are joined by `"; "`, yes/no is *Yes*/*No*, a file or related record is its name or title, other objects JSON. A cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a spreadsheet runs no formula from it. The text goes to *Download* (`ui.download`), so an export needs no file in the store. `FormatCSV(rows, columns, delimiter)` is the same in Go; `TestFormatCSV` covers quoting and the escaping.
