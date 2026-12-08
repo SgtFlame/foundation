@@ -17,8 +17,12 @@ const source = "planner"
 // PlanID is the Plan schedule node.
 const PlanID = "planner.plan"
 
-// Contribute registers the node.
+// CapacityID is the Capacity node (forge 47d-1).
+const CapacityID = "planner.capacity"
+
+// Contribute registers the nodes.
 func Contribute(reg *extensions.Registry) {
+	contributeCapacity(reg)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: PlanID, Source: source, Order: 480}, Title: "Plan schedule", Category: "Time",
 		Description: "Places a person's tasks in their free time, deterministically (the same input gives the same plan): tasks with the least slack to a hard due first, then priority times project weight, then due, then rank; each task's chunks in the earliest free time of its hours (work, any, or a named window of the profile), long chunks in focus windows first, with breaks between blocks, no new blocks on a day over the meeting cap, and every chunk after its blockers' last. Blocks of the previous plan that start within the freeze stay, later ones stay where moving them gains nothing, and pinned blocks stay until they end. Gives the blocks and, per task, a status (scheduled, atRisk, late, unplanned) with reasons a chat can explain. Writes nothing.",
@@ -137,4 +141,53 @@ func plain(v any) ([]any, error) {
 		return nil, err
 	}
 	return out, nil
+}
+
+func contributeCapacity(reg *extensions.Registry) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: CapacityID, Source: source, Order: 481}, Title: "Capacity", Category: "Time",
+		Description: "A person's load per week or day in their zone (forge 47d-1): their working hours in the window, the busy time within them (meetings, time off), what is left available, the minutes their planned blocks take, and planned as a percent of available (999 when something is planned with nothing available). Pure: give it the same profile and busy time Plan schedule reads, and the blocks it gave. Writes nothing.",
+		Example:     "Capacity of a person's next three weeks from their planner profile, busy time and planned blocks, for a workload heatmap",
+		Tags:        []string{"capacity", "workload", "load", "utilization", "planner", "working hours", "time"},
+		Sample:      cognition.Values{"loads": []any{map[string]any{"start": "2026-12-07", "workMinutes": 2400, "busyMinutes": 540, "availableMinutes": 1860, "plannedMinutes": 300, "percent": 16}}},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "profile", Name: "Profile", Type: "json", Optional: true, Description: "{zone, workingHours}, as Plan schedule reads it; UTC, 9 to 5 on weekdays for what is missing"},
+				{ID: "busy", Name: "Busy", Type: "json", Optional: true, Description: "Busy time: [{start, end}] in RFC 3339"},
+				{ID: "blocks", Name: "Blocks", Type: "json", Optional: true, Description: "Planned blocks: [{start, end}] in RFC 3339, such as Plan schedule's"},
+				{ID: "from", Name: "From", Type: "string", Description: "The window's start, RFC 3339; the first bucket starts on its day (its Monday for weeks)"},
+				{ID: "to", Name: "To", Type: "string", Description: "The window's end, RFC 3339; at most 60 days after from"},
+				{ID: "bucket", Name: "Bucket", Type: "string", Optional: true, Description: "week (the default, from Monday) or day"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("loads", "Loads", "json", "Per bucket: [{start (YYYY-MM-DD), workMinutes, busyMinutes, availableMinutes, plannedMinutes, percent}]"),
+			},
+		},
+		Run: func(_ *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var input planner.CapacityInput
+			for pin, into := range map[string]any{"profile": &input.Profile, "busy": &input.Busy, "blocks": &input.Blocks} {
+				if err := decode(in[pin], into); err != nil {
+					return nil, "", fmt.Errorf("%s: %w", pin, err)
+				}
+			}
+			for pin, into := range map[string]*time.Time{"from": &input.From, "to": &input.To} {
+				s, _ := cognition.Get[string](in, pin)
+				t, err := time.Parse(time.RFC3339, s)
+				if err != nil {
+					return nil, "", fmt.Errorf("%s: %q is not an RFC 3339 time", pin, s)
+				}
+				*into = t
+			}
+			input.Bucket, _ = cognition.Get[string](in, "bucket")
+			loads, err := planner.Capacity(input)
+			if err != nil {
+				return nil, "", err
+			}
+			out, err := plain(loads)
+			if err != nil {
+				return nil, "", err
+			}
+			return cognition.Values{"loads": out}, "", nil
+		},
+	})
 }

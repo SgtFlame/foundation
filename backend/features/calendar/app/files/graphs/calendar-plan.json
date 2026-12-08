@@ -1,7 +1,7 @@
 {
   "id": "calendar-plan",
   "name": "Plan a person's time",
-  "description": "Plans one person's tasks again and writes the plan, as a job (forge 46c): gathers their input (Gather a plan's input), places it with Plan schedule, keeping their Planner calendar's blocks where moving gains nothing and pinned blocks until they end, and sends calendar.plan.apply with the blocks and each task's status, granting the person Calendar writer on their Planner calendar (the app makes it, so no trigger does); with auto-plan off it clears their future blocks. Then notifies them once per task that became at risk or late (key planner:<task>:<status>:<due>). Enqueued by the app's triggers, keyed by the person (planner_<user>), so one person's plans run one at a time in every process; it reads everything fresh, so any number of triggers give one correct plan.",
+  "description": "Plans one person's tasks again and writes the plan, as a job (forge 46c): gathers their input (Gather a plan's input), places it with Plan schedule, keeping their Planner calendar's blocks where moving gains nothing and pinned blocks until they end, and sends calendar.plan.apply with the blocks and each task's status, granting the person Calendar writer on their Planner calendar (the app makes it, so no trigger does); with auto-plan off it clears their future blocks. Then notifies them once per task that became at risk or late (key planner:\u003ctask\u003e:\u003cstatus\u003e:\u003cdue\u003e), and once per week planned over 110% of their available time (key planner:\u003cuser\u003e:\u003cweek\u003e:over, forge 47d-1). It also gives calendar.plan.apply their load per week (Capacity), kept as calCapacity records. Enqueued by the app's triggers, keyed by the person (planner_\u003cuser\u003e), so one person's plans run one at a time in every process; it reads everything fresh, so any number of triggers give one correct plan.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:calendar",
@@ -190,7 +190,7 @@
       },
       "config": {
         "type": "bool",
-        "expr": "autoPlan || len(input.previous ?? []) + len(input.pinned ?? []) > 0"
+        "expr": "autoPlan || len(input.previous ?? []) + len(input.pinned ?? []) \u003e 0"
       }
     },
     {
@@ -206,19 +206,65 @@
       "type": "data.expression",
       "title": "The plan to write (nothing with auto-plan off)",
       "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\n{blocks: autoPlan ? blocks : [], tasks: autoPlan ? map(tasks ?? [], ({task: #.task, title: #.title, status: #.status, reasons: #.reasons ?? [], plannedMinutes: #.plannedMinutes ?? 0, end: #.end, due: string(dues[#.task] ?? \"\")})) : [], now: window.from, zone: input.profile.zone, capacity: loads ?? []}"
+      }
+    },
+    {
+      "id": "capBlocks",
+      "type": "data.expression",
+      "title": "The blocks capacity counts (none with auto-plan off)",
+      "position": {
         "x": 1360,
         "y": 0
       },
       "config": {
         "type": "json",
-        "expr": "let dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\n{blocks: autoPlan ? blocks : [], tasks: autoPlan ? map(tasks ?? [], ({task: #.task, title: #.title, status: #.status, reasons: #.reasons ?? [], plannedMinutes: #.plannedMinutes ?? 0, end: #.end, due: string(dues[#.task] ?? \"\")})) : [], now: window.from, zone: input.profile.zone}"
+        "expr": "autoPlan ? blocks ?? [] : []"
+      }
+    },
+    {
+      "id": "capFrom",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "window.from"
+      }
+    },
+    {
+      "id": "capTo",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "window.to"
+      }
+    },
+    {
+      "id": "capacity",
+      "type": "planner.capacity",
+      "title": "Their load per week (forge 47d-1)",
+      "position": {
+        "x": 1700,
+        "y": 0
       }
     },
     {
       "id": "apply",
       "type": "live.sendCommand",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 0
       },
       "config": {
@@ -229,7 +275,7 @@
       "id": "fail",
       "type": "jobs.fail",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -265,7 +311,7 @@
       "type": "authz.grantRole",
       "title": "The person writes their Planner calendar (once made by the app)",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 200
       }
     },
@@ -273,7 +319,7 @@
       "id": "grantFail",
       "type": "jobs.fail",
       "position": {
-        "x": 2380,
+        "x": 3060,
         "y": 0
       },
       "config": {
@@ -283,22 +329,22 @@
     {
       "id": "risks",
       "type": "data.expression",
-      "title": "Tasks at risk or late",
+      "title": "What to tell them",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 200
       },
       "config": {
         "type": "json",
-        "expr": "let dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\nautoPlan ? map(filter(tasks ?? [], #.status in [\"atRisk\", \"late\"]), ({task: #.task, title: #.title, status: #.status, reason: first(#.reasons ?? []) ?? \"\", due: string(dues[#.task] ?? \"\")})) : []"
+        "expr": "let dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\nlet taskNotes = autoPlan ? map(filter(tasks ?? [], #.status in [\"atRisk\", \"late\"]), ({title: #.status == \"late\" ? \"'\" + #.title + \"' will be late\" : \"'\" + #.title + \"' is at risk\", body: first(#.reasons ?? []) ?? \"\", link: \"workbench:taskItem/\" + #.task, key: \"planner:\" + #.task + \":\" + #.status + \":\" + string(dues[#.task] ?? \"\"), subject: {entity: \"taskItem\", id: #.task}})) : [];\nlet overNotes = autoPlan ? map(filter(loads ?? [], int(#.percent ?? 0) \u003e 110), ({title: \"Your week of \" + date(#.start).Format(\"Jan 2\") + \" is \" + (int(#.percent) \u003e= 999 ? \"planned with no time free\" : \"planned at \" + string(int(#.percent)) + \"%\"), body: \"Planned \" + string(int(int(#.plannedMinutes) / 60)) + \" h of \" + string(int(int(#.availableMinutes) / 60)) + \" h available. Move or hand off some work to fit it.\", link: \"\", key: \"planner:\" + user + \":\" + #.start + \":over\", subject: {entity: \"calCapacity\", id: user + \"_\" + #.start}})) : [];\nconcat(taskNotes, overNotes)"
       }
     },
     {
       "id": "each",
       "type": "flow.forEach",
-      "title": "Each task at risk or late",
+      "title": "Each task at risk or late, and each week over 110%",
       "position": {
-        "x": 2380,
+        "x": 3060,
         "y": 200
       }
     },
@@ -306,67 +352,67 @@
       "id": "nTitle",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 0
       },
       "config": {
         "type": "string",
-        "expr": "item.status == \"late\" ? \"'\" + item.title + \"' will be late\" : \"'\" + item.title + \"' is at risk\""
+        "expr": "item.title"
       }
     },
     {
       "id": "nBody",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 200
       },
       "config": {
         "type": "string",
-        "expr": "item.reason"
+        "expr": "item.body"
       }
     },
     {
       "id": "nLink",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 400
       },
       "config": {
         "type": "string",
-        "expr": "\"workbench:taskItem/\" + item.task"
+        "expr": "item.link"
       }
     },
     {
       "id": "nKey",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 600
       },
       "config": {
         "type": "string",
-        "expr": "\"planner:\" + item.task + \":\" + item.status + \":\" + item.due"
+        "expr": "item.key"
       }
     },
     {
       "id": "nSubject",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 800
       },
       "config": {
         "type": "json",
-        "expr": "{entity: \"taskItem\", id: item.task}"
+        "expr": "item.subject"
       }
     },
     {
       "id": "notify",
       "type": "notify.send",
       "position": {
-        "x": 3060,
+        "x": 3740,
         "y": 0
       },
       "config": {
@@ -378,7 +424,7 @@
       "id": "done",
       "type": "flow.return",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 1000
       },
       "config": {
@@ -640,6 +686,126 @@
       "to": {
         "node": "args",
         "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "autoPlan"
+      },
+      "to": {
+        "node": "capBlocks",
+        "pin": "autoPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "blocks"
+      },
+      "to": {
+        "node": "capBlocks",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "capFrom",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "capTo",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "profileOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "profile"
+      }
+    },
+    {
+      "from": {
+        "node": "busyOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "busy"
+      }
+    },
+    {
+      "from": {
+        "node": "capBlocks",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "capFrom",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "capTo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "capacity",
+        "pin": "loads"
+      },
+      "to": {
+        "node": "args",
+        "pin": "loads"
+      }
+    },
+    {
+      "from": {
+        "node": "capacity",
+        "pin": "loads"
+      },
+      "to": {
+        "node": "risks",
+        "pin": "loads"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "risks",
+        "pin": "user"
       }
     },
     {
