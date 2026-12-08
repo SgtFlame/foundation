@@ -1485,3 +1485,6 @@ Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62a-3*): the 🧭 G
 
 ## Forge 62m-1a: bound blocks
 Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-1a*): the `boundTable` and `boundFigure` nodes in `text/prosemirror` (their derived Markdown, plain text and HTML from the values they last wrote), `docs.Binding`, `docs.CheckBinding` and `docs.Written` (a binding checked and run as the caller), and the `docs.bind` tool suggesting one into a page. A bound block keeps its caption as inline content so suggestions can mark it; a new block kind that must be suggestable needs text too. Later parts draw these blocks in the editor (62m-1b) and give `docs.bind` to chat modes.
+
+## Forge 62m-1b: bound blocks in the editor
+Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-1b*): node views for `boundTable` and `boundFigure` that run their binding live as the reader, mark a reader without access *Restricted*, write the live values back for editors, edit a status through `record.update` with Undo, and the *Live table* and *Live figure* slash items with a source picker; Word export of bound blocks; `docs.bind` in the Writer mode. Keep `EditorContent` (now `StableEditorContent`) in one place in the tree: moving it loses every React node view.
