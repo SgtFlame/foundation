@@ -1,0 +1,251 @@
+{
+  "id": "docs-onKeeper",
+  "name": "A page keeper was set",
+  "description": "Gives a page keeper's agent the Page member role on its page, as the app, once (forge 62m-2a). docs.keep already refused anyone who may not change the page. Removing the keeper deletes its record, which retires its agent: a retired agent holds nothing, so there is nothing to take back.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsKeeper",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "agent",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(id ?? \"\")"
+      }
+    },
+    {
+      "id": "pageId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.page ?? \"\")"
+      }
+    },
+    {
+      "id": "entity",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"docsPage\""
+      }
+    },
+    {
+      "id": "role",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"pageMember\""
+      }
+    },
+    {
+      "id": "held",
+      "type": "authz.grants",
+      "title": "The page's grants",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "give?",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "agent != \"\" \u0026\u0026 pageId != \"\" \u0026\u0026 !any(grants ?? [], #.role == \"pageMember\" \u0026\u0026 string(#.agent ?? \"\") == agent)"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "give",
+      "type": "authz.grantRole",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pageId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "held",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "held",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give?",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give?",
+        "pin": "pageId"
+      }
+    },
+    {
+      "from": {
+        "node": "held",
+        "pin": "grants"
+      },
+      "to": {
+        "node": "give?",
+        "pin": "grants"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "give?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "give",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "role",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "record"
+      }
+    }
+  ]
+}
