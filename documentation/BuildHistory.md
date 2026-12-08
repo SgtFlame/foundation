@@ -1500,3 +1500,6 @@ Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2c*, `document
 
 ## Forge 62h-1a: content items and social posts
 Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62h-1a*): the gtm app's `gtmContentItem` and `gtmSocialPost`, proposals as one batch (`gtm.content.propose`, `approve`, `discard`), and the `contentCalendar` and `proposeContent` tools. The Content tab (62h-1b) and the content agent (62h-1c) build on them; a client's content carries its `crmCompany` in `company` (66a).
+
+## Forge 62h-1c: the Content writer
+Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62h-1c*): the 🖋️ Content writer chat mode (`gtmContentWriter`), the plan's content agent, proposing a batch of content with `gtm.proposeContent` and taking it back with the new `gtm.discardContent`. A mode focused on some of an app's kinds must come before a mode focused on all of them (`Order`), since the first mode that chooses a tab wins.
