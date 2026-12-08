@@ -1,0 +1,2 @@
+### Forge 47c-2: timesheets
+Built 2026-12-08 (`TimeTracking.md` › *Built in forge 47c-2*): `timetrack.submit`, `approve` and `reject` on `timeWeek`, the `onWeekChanged` trigger giving a week's entries its state (approving at once when `approval` is off), and the hourly `onLongTimers` trigger with `timetrack.expire` for timers past `maxHours`. Later parts: an entry's lock is its `state`, which only the week's trigger sets; to change a submitted week's time, reject it first.

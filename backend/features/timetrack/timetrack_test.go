@@ -19,7 +19,7 @@ func TestDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Parts.Entities) != 3 || len(d.Parts.Graphs) != 7 {
+	if len(d.Parts.Entities) != 3 || len(d.Parts.Graphs) != 14 {
 		t.Fatalf("%d entity types and %d graphs", len(d.Parts.Entities), len(d.Parts.Graphs))
 	}
 }
@@ -182,4 +182,106 @@ func TestTools(t *testing.T) {
 	if s := f.tool(user(bo), "timetrack.summary", map[string]any{"from": "2020-01-01"})["summary"].(map[string]any); fmt.Sprint(s["totalMinutes"]) != "0" {
 		t.Fatalf("Bo's summary: %v", s)
 	}
+}
+
+// entryState reads an entry's state once the triggers have had their say.
+func (f *fixture) entryState(id, want string) {
+	f.t.Helper()
+	eventually(f.t, "entry "+id+" "+want, 10*time.Second, func() bool {
+		f.settle()
+		return fmt.Sprint(f.get(timetrack.EntityEntry, id)["state"]) == want
+	})
+}
+
+// Forge 47c-2: a person submits a week, a Time manager approves it or
+// sends it back, and the week's entries follow its state, read-only to
+// their person while it is submitted or approved.
+func TestTimesheets(t *testing.T) {
+	f := setup(t)
+	f.setting(`{"approval": true}`)
+	f.grantApp(bo, "manager")
+	week := "2026-12-07"
+	wid := sid(ana) + "_" + week
+	f.okOn(ana, "timetrack.log", timetrack.EntityEntry, "e1", map[string]any{"title": "Review", "start": "2026-12-08T09:00:00Z", "minutes": 90})
+	f.okOn(ana, "timetrack.log", timetrack.EntityEntry, "e2", map[string]any{"title": "Email", "start": "2026-12-09T09:00:00Z", "minutes": 30})
+
+	f.refused(user(ana), "timetrack.submit", wid, map[string]any{"week": "2026-12-08"}, "Monday")
+	f.refused(user(ana), "timetrack.submit", sid(bo)+"_"+week, map[string]any{"week": week}, "the target is")
+	f.okOn(ana, "timetrack.submit", timetrack.EntityWeek, wid, map[string]any{"week": week})
+	if w := f.get(timetrack.EntityWeek, wid); w["state"] != "submitted" || fmt.Sprint(w["minutes"]) != "120" {
+		t.Fatalf("the submitted week: %v", w)
+	}
+	f.entryState("e1", "submitted")
+	f.entryState("e2", "submitted")
+	f.refused(user(ana), "record.update", "e1", map[string]any{"entity": timetrack.EntityEntry, "set": map[string]any{"minutes": 5}}, "row_rule")
+	f.refused(user(ana), "timetrack.log", "e3", map[string]any{"title": "Late", "start": "2026-12-10T09:00:00Z", "minutes": 30}, "submitted")
+	f.refused(user(ana), "timetrack.submit", wid, map[string]any{"week": week}, "submitted already")
+
+	// only a Time manager approves, and not their own week
+	f.refused(user(ana), "timetrack.approve", wid, map[string]any{}, "Time manager")
+	f.okOn(bo, "timetrack.approve", timetrack.EntityWeek, wid, map[string]any{})
+	if w := f.get(timetrack.EntityWeek, wid); w["state"] != "approved" || fmt.Sprint(w["approvedBy"]) != sid(bo) {
+		t.Fatalf("the approved week: %v", w)
+	}
+	f.entryState("e1", "approved")
+	f.refused(user(ana), "record.update", wid, map[string]any{"entity": timetrack.EntityWeek, "set": map[string]any{"state": "open"}}, "row_rule")
+
+	// sent back, the entries can change again and the week is submitted again
+	f.okOn(bo, "timetrack.reject", timetrack.EntityWeek, wid, map[string]any{"note": "Split the review"})
+	if w := f.get(timetrack.EntityWeek, wid); w["state"] != "open" || w["note"] != "Split the review" {
+		t.Fatalf("the week sent back: %v", w)
+	}
+	f.entryState("e1", "open")
+	f.okOn(ana, "record.update", timetrack.EntityEntry, "e1", map[string]any{"entity": timetrack.EntityEntry, "set": map[string]any{"minutes": 60}})
+	f.okOn(ana, "timetrack.submit", timetrack.EntityWeek, wid, map[string]any{"week": week})
+	if w := f.get(timetrack.EntityWeek, wid); w["state"] != "submitted" || fmt.Sprint(w["minutes"]) != "90" || w["note"] != "" {
+		t.Fatalf("the week submitted again: %v", w)
+	}
+
+	// a running timer keeps its week from being submitted
+	f.okOn(bo, "timetrack.start", timetrack.EntityTimer, sid(bo), map[string]any{"title": "Planning"})
+	now := time.Now().UTC()
+	monday := now.AddDate(0, 0, -((int(now.Weekday()) + 6) % 7)).Format("2006-01-02")
+	f.refused(user(bo), "timetrack.submit", sid(bo)+"_"+monday, map[string]any{"week": monday}, "timer")
+}
+
+// With approval off, a submitted week is approved at once.
+func TestSubmitWithoutApproval(t *testing.T) {
+	f := setup(t)
+	wid := sid(ana) + "_2026-12-07"
+	f.okOn(ana, "timetrack.log", timetrack.EntityEntry, "e1", map[string]any{"title": "Review", "start": "2026-12-08T09:00:00Z", "minutes": 90})
+	f.okOn(ana, "timetrack.submit", timetrack.EntityWeek, wid, map[string]any{"week": "2026-12-07"})
+	f.entryState("e1", "approved")
+	eventually(t, "the week approved", 5*time.Second, func() bool {
+		f.settle()
+		return f.get(timetrack.EntityWeek, wid)["state"] == "approved"
+	})
+}
+
+// A timer that ran past maxHours is stopped at maxHours and flagged; one
+// that has not is left alone.
+func TestExpire(t *testing.T) {
+	f := setup(t)
+	f.setting(`{"maxHours": 2}`)
+	f.okOn(ana, "timetrack.start", timetrack.EntityTimer, sid(ana), map[string]any{"title": "Forgot"})
+	f.refused(user(ana), "timetrack.expire", sid(ana), map[string]any{}, "less than 2 hours")
+	// move the entry's start back three hours, as if it had run since
+	run := f.running(ana)
+	svc := features.ServiceArgs{Ctx: user(ana).Ctx, Principal: features.ServicePrincipal(features.LocalTenantID)}
+	start := time.Now().UTC().Add(-3 * time.Hour)
+	if res := f.doAs(svc, "record.update", fmt.Sprint(run[0]["_id"]), map[string]any{"entity": timetrack.EntityEntry, "set": map[string]any{"start": start.Format(time.RFC3339)}}); res.Common.Code >= 300 {
+		t.Fatal(res.Common.Message)
+	}
+	f.settle()
+	f.okOn(ana, "timetrack.expire", timetrack.EntityTimer, sid(ana), map[string]any{})
+	e := f.get(timetrack.EntityEntry, fmt.Sprint(run[0]["_id"]))
+	if e["flagged"] != true || fmt.Sprint(e["minutes"]) != "120" || e["end"] != start.Add(2*time.Hour).Format("2006-01-02T15:04:05Z") {
+		t.Fatalf("the expired entry: %v", e)
+	}
+	if len(f.running(ana)) != 0 {
+		t.Fatal("still running")
+	}
+	// Bo cannot stop Ana's timer this way
+	f.okOn(ana, "timetrack.start", timetrack.EntityTimer, sid(ana), map[string]any{"title": "Again"})
+	f.refused(user(bo), "timetrack.expire", sid(ana), map[string]any{}, "")
 }

@@ -1,0 +1,206 @@
+{
+  "id": "timetrack-onLongTimers",
+  "name": "Stop forgotten timers",
+  "description": "Every hour (forge 47c-2), stops each timer that has run longer than the app's maxHours setting, through timetrack.expire, which ends its entry maxHours after it started and flags it for its person to check.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:timetrack",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onSchedule",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "every": "1h"
+      }
+    },
+    {
+      "id": "maxHours",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "timetrack",
+        "key": "maxHours"
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 5000}"
+      }
+    },
+    {
+      "id": "timers",
+      "type": "records.query",
+      "title": "Every timer",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeTimer"
+      }
+    },
+    {
+      "id": "users",
+      "type": "data.expression",
+      "title": "Those running too long",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let limit = maxHours == nil || maxHours \u003c 1 ? 10 : maxHours;\nmap(filter(timers ?? [], string(#.entry ?? \"\") != \"\" \u0026\u0026 string(#.startedAt ?? \"\") != \"\" \u0026\u0026 (now() - date(string(#.startedAt))).Hours() \u003e= limit), string(#._id))\n"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "each timer",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "uid",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item)"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{}"
+      }
+    },
+    {
+      "id": "stop",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "timetrack.expire"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "timers",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "maxHours",
+        "pin": "value"
+      },
+      "to": {
+        "node": "users",
+        "pin": "maxHours"
+      }
+    },
+    {
+      "from": {
+        "node": "timers",
+        "pin": "records"
+      },
+      "to": {
+        "node": "users",
+        "pin": "timers"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "users",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "uid",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "stop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "uid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stop",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stop",
+        "pin": "args"
+      }
+    }
+  ]
+}

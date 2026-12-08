@@ -10,6 +10,34 @@
   ],
   "commands": [
     {
+      "type": "approve",
+      "graph": "cmd-timetrack-approve",
+      "action": "entity:timeWeek.read",
+      "title": "Approve a timesheet",
+      "description": "Approves a submitted timesheet (forge 47c-2), its target <user id>_<Monday>: only a Time manager, and not their own. The week and its entries (through the onWeekChanged trigger) become approved, read-only to their person."
+    },
+    {
+      "type": "expire",
+      "graph": "cmd-timetrack-expire",
+      "action": "entity:timeTimer.update",
+      "title": "Stop a forgotten timer",
+      "description": "Stops a timer left running longer than the app's maxHours setting (forge 47c-2), its target the person's user id: the entry ends maxHours after it started, is flagged for its person to check, and the timer is cleared. Sent every hour by the onLongTimers trigger; refused while the timer has run less than that."
+    },
+    {
+      "type": "log",
+      "graph": "cmd-timetrack-log",
+      "action": "entity:timeEntry.create",
+      "title": "Log time",
+      "description": "Logs time the caller spent (forge 47c-1), its target the new entry's id: title, start (RFC 3339) and either end or minutes (1 to 1440), optionally a subject (entity and id), project, note, billable, and source manual (the default) or block with the planned block's event id. The entry counts in the week of its start."
+    },
+    {
+      "type": "reject",
+      "graph": "cmd-timetrack-reject",
+      "action": "entity:timeWeek.read",
+      "title": "Send a timesheet back",
+      "description": "Sends a timesheet back to its person (forge 47c-2), its target <user id>_<Monday>: only a Time manager; a submitted or approved week becomes open again with the note saying why, and its entries (through the onWeekChanged trigger) can be changed and submitted again."
+    },
+    {
       "type": "start",
       "graph": "cmd-timetrack-start",
       "action": "entity:timeEntry.create",
@@ -24,11 +52,11 @@
       "description": "Stops the caller's timer (forge 47c-1), its target their user id: the running entry gets its end and minutes (and note, when given), and the timer is cleared, in one commit. Refused with no_timer when none runs."
     },
     {
-      "type": "log",
-      "graph": "cmd-timetrack-log",
-      "action": "entity:timeEntry.create",
-      "title": "Log time",
-      "description": "Logs time the caller spent (forge 47c-1), its target the new entry's id: title, start (RFC 3339) and either end or minutes (1 to 1440), optionally a subject (entity and id), project, note, billable, and source manual (the default) or block with the planned block's event id. The entry counts in the week of its start."
+      "type": "submit",
+      "graph": "cmd-timetrack-submit",
+      "action": "entity:timeWeek.create",
+      "title": "Submit a timesheet",
+      "description": "Submits the caller's timesheet for a week (forge 47c-2), its target <their user id>_<the week's Monday>: the week's total is kept and its state becomes submitted; its entries follow (the onWeekChanged trigger), so their person can no longer change them. When the app's approval setting is off the week is approved at once; when on, it waits for a Time manager. Refused while a timer runs in the week or when it is already submitted."
     }
   ],
   "roles": [
@@ -47,7 +75,7 @@
       "id": "member",
       "title": "Member",
       "members": true,
-      "description": "Held by every member of the tenant without a grant: tracks their own time (the types' access rules keep each to their own entries, timer and timesheets)",
+      "description": "Held by every member of the tenant without a grant: tracks their own time and submits their own timesheets (the types' access rules keep each to their own entries, timer and timesheets)",
       "actions": [
         "entity:timeEntry.read",
         "entity:timeEntry.create",
@@ -57,7 +85,8 @@
         "entity:timeTimer.create",
         "entity:timeTimer.update",
         "entity:timeWeek.read",
-        "entity:timeWeek.create"
+        "entity:timeWeek.create",
+        "entity:timeWeek.update"
       ]
     }
   ],
@@ -89,6 +118,13 @@
       "title": "My time",
       "effect": "read",
       "description": "The caller's time from one date to another (YYYY-MM-DD; this week by default), grouped by subject, day or project (group): minutes and hours per group, the total, and the timer running now. For \"how much time did I spend on the launch this week?\"."
+    },
+    {
+      "name": "submitWeek",
+      "graph": "fn-timetrack-submitWeek",
+      "title": "Submit my timesheet",
+      "effect": "write",
+      "description": "Submits the caller's timesheet for a week (timetrack.submit): week, its Monday (YYYY-MM-DD; this week by default). Refused while a timer runs in it. For \"submit my timesheet\"."
     }
   ],
   "settings": {
@@ -119,5 +155,19 @@
       "mui",
       "record"
     ]
-  }
+  },
+  "triggers": [
+    {
+      "id": "onWeekChanged",
+      "title": "A timesheet changed",
+      "description": "Gives a week's entries its state when it is submitted, approved or sent back, and approves a submitted week at once when approval is off",
+      "graph": "timetrack-onWeekChanged"
+    },
+    {
+      "id": "onLongTimers",
+      "title": "Stop forgotten timers",
+      "description": "Every hour, stops timers that have run longer than maxHours and flags their entries",
+      "graph": "timetrack-onLongTimers"
+    }
+  ]
 }

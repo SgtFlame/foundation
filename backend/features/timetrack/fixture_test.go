@@ -25,6 +25,8 @@ import (
 	cognitionnodes "github.com/SgtFlame/foundation/backend/features/cognition/nodes"
 	"github.com/SgtFlame/foundation/backend/features/cognition/traces"
 	"github.com/SgtFlame/foundation/backend/features/config"
+	"github.com/SgtFlame/foundation/backend/features/config/services/configservice"
+	configimpl "github.com/SgtFlame/foundation/backend/features/config/services/configservice/impl"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/jobs"
@@ -65,6 +67,7 @@ type fixture struct {
 	pol    *authz.Policy
 	runner *jobs.Runner
 	svc    appservice.Service
+	cfg    configservice.Service
 	n      atomic.Int64
 }
 
@@ -176,6 +179,7 @@ func setup(t *testing.T) *fixture {
 	ui.ContributeAccess(reg)
 	ui.ContributePrefabAccess(reg)
 	jobs.ContributeAccess(reg)
+	config.ContributeAccess(reg)
 	notifications.ContributeAccess(reg)
 	pol := authz.NewPolicy(appDB, reg)
 	authz.Install(pol)
@@ -185,6 +189,8 @@ func setup(t *testing.T) *fixture {
 	}
 	f.pol = pol
 	installDep.Roles = pol
+	f.cfg = configimpl.New(configimpl.WithDB(gdb), configimpl.WithRegistry(reg), configimpl.WithChanges(config.NewChanges()))
+	installDep.Config = f.cfg
 	records.SetPlacement(installs.Placement(func() installs.Deps { return installDep }))
 	t.Cleanup(func() { records.SetPlacement(nil) })
 	authz.SetAgents(data.Agents{Deps: func() data.Deps { return dataDeps }})
@@ -357,5 +363,14 @@ func (f *fixture) refused(as features.ServiceArgs, typ, target string, a any, wa
 	raw, _ := json.Marshal(res)
 	if !strings.Contains(string(raw), want) {
 		f.t.Fatalf("%s on %s: %s, want %q", typ, target, raw, want)
+	}
+}
+
+// setting sets one of the app's settings for the tenant, as its Owner.
+func (f *fixture) setting(patch string) {
+	f.t.Helper()
+	res := f.cfg.Set(configservice.SetArgs{ServiceArgs: user(owner), Section: "app." + timetrack.AppID, Scope: configservice.ScopeTenant, Patch: json.RawMessage(patch)})
+	if res.Common.Code >= 300 {
+		f.t.Fatalf("setting %s: %s %v", patch, res.Common.Message, res.Errors)
 	}
 }

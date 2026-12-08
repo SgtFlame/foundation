@@ -12,7 +12,7 @@ Built 2026-12-08.
 |---|---|---|
 | `timeEntry` | `user`, `title`, the subject worked on (`subjectEntity`, `subjectId`; empty for other work), `project`, `start`, `end` (empty while the timer runs), `minutes`, `billable`, `note`, `source` (`timer`, `manual` or `block`, with `block` the planned block's event id), `week` (the Monday, UTC, of its start) and `state` (`open`, `submitted`, `approved`). Indexes `byUser` (user, start), `bySubject`, `byWeek` | A person reads their own; changes their own while `state` is `open`; a Time manager (or the tenant's Owner) reads and changes everyone's |
 | `timeTimer` | A person's timer, its id their user id: `entry` (the running entry's id, empty when stopped), `title`, `startedAt` | Their own; a Time manager reads all |
-| `timeWeek` | A person's timesheet, id `<user>_<Monday>`: `state`, `minutes`, `submittedAt`, `approvedBy`, `approvedAt`, `note`. Its commands come in 47c-2 | A person reads and makes their own; only a Time manager changes one |
+| `timeWeek` | A person's timesheet, id `<user>_<Monday>`: `state`, `minutes`, `submittedAt`, `approvedBy`, `approvedAt`, `note` | See *Built in forge 47c-2* |
 
 ### Commands
 
@@ -33,3 +33,16 @@ Entries may also be edited with `record.update` within the row rules. The comman
 ### Tests
 
 `go test ./features/timetrack`: `TestTimer` (one running entry, same subject twice, stop, refusals, others' time hidden, the manager reading it), `TestTwoDevicesStartOneTimer` (four starts at once leave one running entry and four entries), `TestLog` (minutes, end, week, refusals, submitted entries refused with `row_rule`) and `TestTools`.
+
+## Built in forge 47c-2
+
+Built 2026-12-08: timesheets and forgotten timers.
+
+- **`timetrack.submit {week}`**, its target `<user id>_<Monday>` (`timeWeek`): makes or reopens the caller's week as `submitted` with its total `minutes`; refused when `week` is not a Monday, the target is not the caller's, the week is not `open`, or an entry of the week still runs.
+- **`timetrack.approve`** and **`timetrack.reject {note}`** on the same target: a Time manager only (*Has role* `manager` on the tenant), never on their own week for approve. Approve needs a `submitted` week; reject reopens a submitted or approved one with its note.
+- **The `onWeekChanged` trigger** (as the app) gives every entry of the week the week's state, so the entries' row rule (their person changes only `open` ones) makes a submitted or approved week read-only. With the `approval` setting off it approves a submitted week at once.
+- `timetrack.start` and `timetrack.log` refuse an entry in a week that is not `open`.
+- `timeWeek` rules: a person makes their own week `open` or `submitted` and changes it while it is not `approved` (so they may withdraw a submitted week by setting it `open`); a Time manager changes any.
+- **Forgotten timers**: the `onLongTimers` trigger runs every hour and sends `timetrack.expire` (target the person's user id) for each timer running longer than `maxHours`. That command ends the entry `maxHours` after it started, sets `flagged` and adds a note, and clears the timer. It is refused (`timer_not_long`) while the timer is younger, and by the row rules for anyone but the person and the app.
+- Tool `timetrack.submitWeek {week?}` (this week by default).
+- Tests: `TestTimesheets` (submit, refusals, approval by a manager only, entries following, send back and submit again, a running timer refusing), `TestSubmitWithoutApproval`, `TestExpire`.

@@ -69,6 +69,12 @@
       "description": "What was done"
     },
     {
+      "id": "flagged",
+      "name": "Flagged",
+      "type": "bool",
+      "description": "Set when its timer ran past the app's maxHours and was stopped for its person to check"
+    },
+    {
       "id": "source",
       "name": "Source",
       "type": "enum",
