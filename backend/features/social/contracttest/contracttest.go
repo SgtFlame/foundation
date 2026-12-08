@@ -1,0 +1,152 @@
+// Package contracttest is the suite every social.publishing@1 type passes
+// (forge 62h-2a): the Social test server here, Bluesky and Mastodon against
+// their simulators in 62h-2b.
+package contracttest
+
+import (
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/SgtFlame/foundation/backend/features/connectors"
+	"github.com/SgtFlame/foundation/backend/features/social"
+)
+
+// Caller calls one social.publishing operation of the type under test.
+type Caller func(op string, args any) (json.RawMessage, error)
+
+// Options say what the suite may use.
+type Options struct {
+	// Engage has people like a post twice and repost it once at the
+	// network (the test server's engage); nil skips checking counts grow.
+	Engage func(id string) error
+	// NoImages skips the image step, for a recording without it.
+	NoImages bool
+	// Key is the prefix of the keys the suite publishes under; "ct" when
+	// empty. A real run passes a new one each time.
+	Key string
+}
+
+// PNG is a 1×1 transparent PNG, the image the suite attaches.
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+
+// Code is the connector error code of err, "" for another error.
+func Code(err error) string {
+	var ce *connectors.Error
+	if errors.As(err, &ce) {
+		return ce.Code
+	}
+	return ""
+}
+
+type metricsResult struct {
+	Metrics []social.Metrics `json:"metrics"`
+	Missing []string         `json:"missing"`
+}
+
+func count(n *int) int {
+	if n == nil {
+		return -1
+	}
+	return *n
+}
+
+// Run runs the suite: check and account.check sign in and give the limits;
+// a post is keyed (the same key gives the same post); a text past the
+// limit and too many images are invalid; images attach with their
+// descriptions; metrics read back the counts, growing as people engage;
+// delete is idempotent and a deleted post is missing from metrics.
+func Run(t *testing.T, call Caller, o Options) {
+	t.Helper()
+	if o.Key == "" {
+		o.Key = "ct"
+	}
+	must := func(op string, args any, into any) {
+		t.Helper()
+		raw, err := call(op, args)
+		if err != nil {
+			t.Fatalf("%s: %v", op, err)
+		}
+		if into != nil {
+			if err := json.Unmarshal(raw, into); err != nil {
+				t.Fatalf("%s: %v in %s", op, err, raw)
+			}
+		}
+	}
+	must("check", map[string]any{}, nil)
+	var acct social.Account
+	must("account.check", map[string]any{}, &acct)
+	if acct.Handle == "" || acct.MaxLength <= 0 || acct.MaxImages <= 0 {
+		t.Fatalf("account.check gave %+v", acct)
+	}
+
+	// Keyed: the same key twice is one post.
+	var p1, again social.Post
+	must("post.create", map[string]any{"key": o.Key + "-1", "text": "Hello from the contract suite #axiom"}, &p1)
+	if p1.ID == "" || p1.URL == "" || p1.Posted == "" || p1.Text != "Hello from the contract suite #axiom" {
+		t.Fatalf("post.create gave %+v", p1)
+	}
+	must("post.create", map[string]any{"key": o.Key + "-1", "text": "Hello from the contract suite #axiom"}, &again)
+	if again.ID != p1.ID {
+		t.Fatalf("the same key published twice: %s and %s", p1.ID, again.ID)
+	}
+
+	// Limits.
+	if _, err := call("post.create", map[string]any{"key": o.Key + "-long", "text": strings.Repeat("a", acct.MaxLength+1)}); Code(err) != connectors.CodeInvalid {
+		t.Fatalf("a text past %d characters: %v, want invalid", acct.MaxLength, err)
+	}
+	if !o.NoImages {
+		img := map[string]any{"name": "dot.png", "contentType": "image/png", "data": PNG, "alt": "A dot"}
+		many := make([]any, acct.MaxImages+1)
+		for i := range many {
+			many[i] = img
+		}
+		if _, err := call("post.create", map[string]any{"key": o.Key + "-many", "text": "too many", "images": many}); Code(err) != connectors.CodeInvalid {
+			t.Fatalf("%d images: %v, want invalid", len(many), err)
+		}
+		var withImage social.Post
+		must("post.create", map[string]any{"key": o.Key + "-img", "text": "With a picture", "images": []any{img}}, &withImage)
+		if len(withImage.Images) != 1 || withImage.Images[0].Alt != "A dot" {
+			t.Fatalf("the image did not attach with its description: %+v", withImage.Images)
+		}
+	}
+
+	// Metrics.
+	var m metricsResult
+	must("post.metrics", map[string]any{"ids": []string{p1.ID}}, &m)
+	if len(m.Metrics) != 1 || m.Metrics[0].ID != p1.ID || m.Metrics[0].At == "" {
+		t.Fatalf("post.metrics gave %+v", m)
+	}
+	if o.Engage != nil {
+		likes, reposts := count(m.Metrics[0].Likes), count(m.Metrics[0].Reposts)
+		if err := o.Engage(p1.ID); err != nil {
+			t.Fatal(err)
+		}
+		var after metricsResult
+		must("post.metrics", map[string]any{"ids": []string{p1.ID}}, &after)
+		if len(after.Metrics) != 1 || count(after.Metrics[0].Likes) != likes+2 || count(after.Metrics[0].Reposts) != reposts+1 {
+			t.Fatalf("after two likes and a repost: %+v, before %d likes and %d reposts", after, likes, reposts)
+		}
+	}
+	if _, err := call("post.metrics", map[string]any{"ids": []string{}}); Code(err) != connectors.CodeInvalid {
+		t.Fatalf("post.metrics with no ids: %v, want invalid", err)
+	}
+
+	// Delete, twice; then it is missing.
+	var del struct{ Deleted bool }
+	m = metricsResult{}
+	must("post.delete", map[string]any{"id": p1.ID}, &del)
+	if !del.Deleted {
+		t.Fatal("post.delete deleted nothing")
+	}
+	must("post.delete", map[string]any{"id": p1.ID}, &del)
+	if del.Deleted {
+		t.Fatal("deleting twice deleted twice")
+	}
+	m = metricsResult{}
+	must("post.metrics", map[string]any{"ids": []string{p1.ID}}, &m)
+	if len(m.Metrics) != 0 || len(m.Missing) != 1 || m.Missing[0] != p1.ID {
+		t.Fatalf("a deleted post's metrics: %+v", m)
+	}
+}
