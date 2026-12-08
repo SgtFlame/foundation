@@ -63,6 +63,13 @@
       "action": "entity:calTaskPlan.update",
       "title": "Write a person's plan",
       "description": "Writes a person's plan (target: their user id): their Planner calendar, its task blocks to match the blocks given, and a Task plan per task with its status and reasons, in one batch. Sent by the app's planning job."
+    },
+    {
+      "type": "block.set",
+      "graph": "cmd-calendar-block-set",
+      "action": "entity:calEvent.update",
+      "title": "Move or pin a planned block",
+      "description": "Moves or pins a task block on the caller's Planner calendar (target: the block's event id): start (keeping its length unless end is given), end, pinned (true when moved unless given). The plan is made again around it."
     }
   ],
   "roles": [
@@ -239,6 +246,12 @@
       "title": "Plan every night",
       "description": "Plans again at 02:00 in their zone the time of everyone who auto-plans",
       "graph": "calendar-onPlanNightly"
+    },
+    {
+      "id": "onBlockChanged",
+      "title": "A planned block changed",
+      "description": "Plans a person's time again when they move, pin, change or delete a block on their Planner calendar",
+      "graph": "calendar-onBlockChanged"
     }
   ],
   "tools": [
