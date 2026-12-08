@@ -1,0 +1,327 @@
+{
+  "id": "fn-clients-pipeline",
+  "name": "Add the Client work pipeline",
+  "description": "Makes the CRM's Client work pipeline at the id client-work (forge 66a), as the caller, once: Lead, Discovery call, Proposal sent, Won and Lost (crm.pipeline.create, Sales managers only). A deal won on it proposes its company as a client (the onDealWon trigger). Gives the pipeline's id, and whether it was made now.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "pid",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"client-work\""
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The pipeline, when it is made already",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmPipeline"
+      }
+    },
+    {
+      "id": "has",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "record != nil"
+      }
+    },
+    {
+      "id": "hasIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "madeNo",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "false"
+      }
+    },
+    {
+      "id": "there",
+      "type": "flow.return",
+      "title": "It was there",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "type": "string",
+            "description": "The pipeline's id"
+          },
+          {
+            "id": "made",
+            "type": "bool",
+            "description": "Whether it was made now"
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{name: \"Client work\", stages: [{name: \"Lead\", probability: 10, category: \"open\"}, {name: \"Discovery call\", probability: 25, category: \"open\"}, {name: \"Proposal sent\", probability: 60, category: \"open\"}, {name: \"Won\", probability: 100, category: \"won\"}, {name: \"Lost\", probability: 0, category: \"lost\"}]}"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "command": "crm.pipeline.create"
+      }
+    },
+    {
+      "id": "madeYes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Made",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "type": "string",
+            "description": "The pipeline's id"
+          },
+          {
+            "id": "made",
+            "type": "bool",
+            "description": "Whether it was made now"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "has",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "has",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "there",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "there",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "madeNo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "there",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "madeYes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

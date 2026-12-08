@@ -1,0 +1,556 @@
+{
+  "id": "cmd-clients-client-make",
+  "name": "clients.client.make",
+  "description": "Makes the target CRM company a client in one commit (forge 66a): a cwClient at the company's id with status onboarding, or its proposal taken, with a retainer line (cwRetainer \u003cclient\u003e-\u003ckind\u003e) per kind named. Refused when the company is a client already, or for a retainer kind it does not know.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:clients",
+  "spec": {
+    "command": "client.make",
+    "title": "Make a client",
+    "description": "Makes the target company (the target is the crmCompany's id) a client, status onboarding, with its approvers (crmContact ids), owner (a user id; the sender when left out), notes, start date and retainer ([{kind: post|article|newsletter|video|other, perMonth}]). A proposed client is taken. Refused when it is a client already.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The client's name, as its company is called"
+        },
+        "approvers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The crmContact ids of the client's people who approve drafts"
+        },
+        "owner": {
+          "type": "string",
+          "description": "The user id of the person who looks after it; the sender when left out"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Anything worth knowing about the client, in Markdown"
+        },
+        "startedAt": {
+          "type": "string",
+          "description": "When the work began, YYYY-MM-DD"
+        },
+        "retainer": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "The monthly quotas, [{kind, perMonth}]",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "post",
+                  "article",
+                  "newsletter",
+                  "video",
+                  "other"
+                ]
+              },
+              "perMonth": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "kind",
+              "perMonth"
+            ]
+          }
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "area": "rec",
+    "targetType": "cwClient",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let name = trim(string(args.name ?? \"\"));\nlet kinds = [\"post\", \"article\", \"newsletter\", \"video\", \"other\"];\nlet lines = args.retainer ?? [];\nlet bad = filter(lines, !((#.kind ?? \"\") in kinds) || float(#.perMonth ?? 0) \u003c= 0);\nlet st = state == nil ? \"\" : string(state.status ?? \"\");\nlet vals = {name: name, company: target, status: \"onboarding\",\n  approvers: args.approvers ?? [], owner: (args.owner ?? \"\") != \"\" ? args.owner : (state?.owner ?? \"\") != \"\" ? state.owner : user,\n  notes: args.notes ?? nil, startedAt: (args.startedAt ?? \"\") == \"\" ? nil : args.startedAt};\n{problem: state != nil \u0026\u0026 st != \"proposed\" ? \"\\\"\" + string(state.name ?? target) + \"\\\" is a client already\"\n   : name == \"\" ? \"name the client\"\n   : len(bad) \u003e 0 ? \"a retainer line needs a kind (post, article, newsletter, video or other) and a number a month above 0\"\n   : len(uniq(map(lines, #.kind))) \u003c len(lines) ? \"name each retainer kind once\" : \"\",\n isNew: state == nil, values: vals,\n lines: map(lines, ({id: target + \"-\" + #.kind, values: {client: target, kind: #.kind, perMonth: float(#.perMonth), from: (args.startedAt ?? \"\") == \"\" ? nil : args.startedAt}}))}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "decide.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "decide.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "isNew",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "decide.isNew",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "newIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "expr": "decide.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The client",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "take",
+      "type": "records.update",
+      "title": "The proposal, taken",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "lines",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "expr": "decide.lines",
+        "type": "json"
+      }
+    },
+    {
+      "id": "lineEach",
+      "type": "flow.forEach",
+      "title": "Each retainer line",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "lineId",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "lineV",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "lineMake",
+      "type": "records.create",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwRetainer"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "newIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isNew",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "isNew",
+        "pin": "value"
+      },
+      "to": {
+        "node": "newIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "newIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "newIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "take",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "take",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "take",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "then"
+      },
+      "to": {
+        "node": "lineEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "take",
+        "pin": "then"
+      },
+      "to": {
+        "node": "lineEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lines",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "lines",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lineEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "lineEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "lineMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "lineEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "lineId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "lineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lineMake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "lineEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "lineV",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "lineV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lineMake",
+        "pin": "values"
+      }
+    }
+  ]
+}

@@ -1,0 +1,552 @@
+{
+  "id": "clients-onDealWon",
+  "name": "A deal on the Client work pipeline was won",
+  "description": "When a deal on the Client work pipeline (crmPipeline client-work) moves to a won stage (forge 66a), proposes the deal's company as a client, as the app (clients.client.propose: a cwClient with status proposed, at the company's id, so once per company), and notifies the deal's owner, keyed clients:\u003ccompany\u003e:proposed. Nothing else is made until someone makes the client space (clients.makeSpace) or dismisses it.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmDeal",
+        "events": [
+          "created",
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "moved",
+      "type": "data.expression",
+      "title": "A Client work deal moved to another stage, with a company",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(record?.pipeline ?? \"\") == \"client-work\" \u0026\u0026 string(record?.stage ?? \"\") != \"\" \u0026\u0026 string(record?.stage ?? \"\") != string(old?.stage ?? \"\") \u0026\u0026 string(record?.company ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "movedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "stageId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.stage ?? \"\")"
+      }
+    },
+    {
+      "id": "stage",
+      "type": "records.get",
+      "title": "The deal's stage",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmStage"
+      }
+    },
+    {
+      "id": "companyId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.company ?? \"\")"
+      }
+    },
+    {
+      "id": "company",
+      "type": "records.get",
+      "title": "The deal's company",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "won",
+      "type": "data.expression",
+      "title": "The stage is a won one",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(stage?.category ?? \"\") == \"won\""
+      }
+    },
+    {
+      "id": "wonIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{name: string(company?.name ?? deal?.name ?? \"\"), deal: string(id ?? \"\"), owner: string(deal?.owner ?? \"\")}"
+      }
+    },
+    {
+      "id": "propose",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "clients.client.propose"
+      }
+    },
+    {
+      "id": "hasOwner",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(deal?.owner ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "ownerIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "recipients",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "[string(deal?.owner ?? \"\")]"
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Make a client space for \" + string(company?.name ?? deal?.name ?? \"\") + \"?\""
+      }
+    },
+    {
+      "id": "body",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"The deal \" + string(deal?.name ?? \"\") + \" was won. Make its client space (a project, pages and a space), or dismiss the proposal, in Clients.\""
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"workbench:cwClient/\" + companyId"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"clients:\" + companyId + \":proposed\""
+      }
+    },
+    {
+      "id": "notify",
+      "type": "notify.send",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "kind": "proposal",
+        "app": "clients"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "moved",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "moved",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "movedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "moved",
+        "pin": "value"
+      },
+      "to": {
+        "node": "movedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "stageId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "stageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stage",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "companyId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "companyId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "company",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "stage",
+        "pin": "record"
+      },
+      "to": {
+        "node": "won",
+        "pin": "stage"
+      }
+    },
+    {
+      "from": {
+        "node": "movedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "wonIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "won",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wonIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "company",
+        "pin": "record"
+      },
+      "to": {
+        "node": "args",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "args",
+        "pin": "deal"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "args",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wonIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "propose",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "companyId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "propose",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "propose",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "hasOwner",
+        "pin": "deal"
+      }
+    },
+    {
+      "from": {
+        "node": "propose",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ownerIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasOwner",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ownerIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "recipients",
+        "pin": "deal"
+      }
+    },
+    {
+      "from": {
+        "node": "company",
+        "pin": "record"
+      },
+      "to": {
+        "node": "title",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "title",
+        "pin": "deal"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "body",
+        "pin": "deal"
+      }
+    },
+    {
+      "from": {
+        "node": "companyId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "companyId"
+      }
+    },
+    {
+      "from": {
+        "node": "companyId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "key",
+        "pin": "companyId"
+      }
+    },
+    {
+      "from": {
+        "node": "ownerIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "recipients",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "key"
+      }
+    }
+  ]
+}

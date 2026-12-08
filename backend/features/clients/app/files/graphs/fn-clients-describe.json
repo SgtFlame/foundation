@@ -1,0 +1,430 @@
+{
+  "id": "fn-clients-describe",
+  "name": "Describe a client",
+  "description": "One client (forge 66a), by its id or a part of its name, as the caller may read it: its status, owner, approvers (with their names and emails), notes, retainer with the month's done and planned counts (YYYY-MM, this month when left out), the month's content items, and the ids of its Tasks project, Docs page and Nexus space.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its company's) or a part of its name"
+          },
+          {
+            "id": "month",
+            "type": "string",
+            "optional": true,
+            "description": "The month, YYYY-MM; this month (UTC) when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "range",
+      "type": "data.expression",
+      "title": "The month's range",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let m = trim(string(month ?? \"\"));\nlet mm = len(m) == 7 \u0026\u0026 m[4:5] == \"-\" ? m : date(clock).UTC().Format(\"2006-01\");\nlet y = int(mm[0:4]);\nlet n = int(mm[5:7]);\nlet ny = n == 12 ? y + 1 : y;\nlet nn = n == 12 ? 1 : n + 1;\n{month: mm, from: mm + \"-01T00:00:00Z\", to: string(ny) + \"-\" + (nn \u003c 10 ? \"0\" : \"\") + string(nn) + \"-01T00:00:00Z\",\n first: mm + \"-01\", last: string(ny) + \"-\" + (nn \u003c 10 ? \"0\" : \"\") + string(nn) + \"-01\"}"
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{sort: [{field: \"name\"}], limit: 500, expand: [\"approvers\"]}"
+      }
+    },
+    {
+      "id": "clients",
+      "type": "records.query",
+      "title": "The clients",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "found",
+      "type": "data.expression",
+      "title": "The one asked for",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let k = trim(string(client ?? \"\"));\nlet byId = filter(clients ?? [], string(#._id) == k);\nlen(byId) \u003e 0 ? byId[0] : k == \"\" ? nil : find(clients ?? [], lower(#.name ?? \"\") contains lower(k))"
+      }
+    },
+    {
+      "id": "lq",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {client: string(found?._id ?? \"-\")}, limit: 20}"
+      }
+    },
+    {
+      "id": "lines",
+      "type": "records.query",
+      "title": "Its retainer lines",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwRetainer"
+      }
+    },
+    {
+      "id": "iq",
+      "type": "data.expression",
+      "title": "The month's content items (gtm's, named here)",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmContentItem\", filter: {\"and\": [{field: \"date\", op: \"gte\", value: range.from}, {field: \"date\", op: \"lt\", value: range.to}]},\n fields: [\"title\", \"kind\", \"status\", \"date\", \"company\"], limit: 2000}"
+      }
+    },
+    {
+      "id": "items",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "shaped",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let its = map(filter(items ?? [], #.status != \"cancelled\"), { let k = #.kind == \"thread\" ? \"post\" : #.kind in [\"post\", \"article\", \"newsletter\", \"video\"] ? #.kind : \"other\";\n  ({id: #._id, title: #.title, kind: #.kind, status: #.status, date: #.date, company: string(#.company ?? \"\"), k: k, done: k == \"post\" ? #.status == \"published\" : #.status in [\"approved\", \"scheduled\", \"published\"]}) });\nfound == nil ? nil : map([found], {\n  let c = #; let mine = filter(its, #.company == string(c._id));\n    ({id: c._id, name: c.name, status: c.status ?? \"onboarding\", owner: c.owner, company: c.company, deal: c.deal,\n     project: c.project ?? \"\", home: c.home ?? \"\", space: c.space ?? \"\", notes: c.notes ?? \"\", startedAt: c.startedAt, endedAt: c.endedAt,\n     approvers: map(c._expanded?.approvers ?? [], ({id: #._id, name: #._title ?? #.name ?? \"\", email: #.email ?? \"\"})),\n     retainer: map(filter(lines ?? [], string(#.client) == string(c._id) \u0026\u0026 string(#.from ?? \"\") \u003c range.last \u0026\u0026 (string(#.until ?? \"\") == \"\" || string(#.until) \u003e= range.first)), { let l = #;\n       ({kind: l.kind, perMonth: l.perMonth, done: len(filter(mine, #.k == l.kind \u0026\u0026 #.done)), planned: len(filter(mine, #.k == l.kind))}) }),\n     items: map(mine, ({id: #.id, title: #.title, kind: #.kind, status: #.status, date: #.date}))})\n})[0]"
+      }
+    },
+    {
+      "id": "has",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "found != nil"
+      }
+    },
+    {
+      "id": "hasIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "json",
+            "description": "The client, {id, name, status, owner, company, deal, project, home, space, notes, startedAt, endedAt, approvers: [{id, name, email}], retainer: [{kind, perMonth, done, planned}], items: [{id, title, kind, status, date}]}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"There is no client \" + string(client ?? \"\") + \" that you may read.\""
+      }
+    },
+    {
+      "id": "missing",
+      "type": "flow.return",
+      "title": "No such client",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why there is none"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "month"
+      },
+      "to": {
+        "node": "range",
+        "pin": "month"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "range",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "clients",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "found",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "clients",
+        "pin": "records"
+      },
+      "to": {
+        "node": "found",
+        "pin": "clients"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lq",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "lq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lines",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "iq",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "iq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "value"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "lines",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "lines"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "value"
+      },
+      "to": {
+        "node": "has",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "has",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "why",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "missing",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "missing",
+        "pin": "error"
+      }
+    }
+  ]
+}

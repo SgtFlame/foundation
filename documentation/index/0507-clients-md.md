@@ -1,0 +1,1 @@
+| [Clients.md](Clients.md) › *Built in forge 66a-1* | The `clients` library app (forge 66a-1): clients over CRM companies with approvers and a retainer; Client manager and Client contributor; `client.propose`, `client.make`, the `onDealWon` trigger; the live `clients.progress` query; `clients.list`, `describe`, `makeSpace`, `pipeline` |
