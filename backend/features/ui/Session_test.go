@@ -129,3 +129,33 @@ func TestPatchesToTheFirstPlaceSendTheIndex(t *testing.T) {
 		t.Fatalf("patches: %s", raw)
 	}
 }
+
+// An event from a node in a primitive's slot (a dialog's actions) reaches
+// its handler: the slot's nodes are found by key path as children are
+// (forge 45f: the Forms Share dialog's Done).
+func TestEventsFromSlots(t *testing.T) {
+	f := &frames{}
+	args := features.ServiceArgs{Ctx: context.Background(), Principal: features.LocalPrincipal()}
+	page := Page{
+		Descriptor: extensions.Descriptor{ID: "t/main"}, App: "t",
+		OnOpen: func(h *Handle) error { h.Set("open", true); return nil },
+		Render: func(r *Render) *Node {
+			d := N("mui.dialog", "dialog").B("open", "state.open")
+			d.Slots = map[string][]*Node{"actions": {N("mui.button", "done").E("click", "close")}}
+			return N("box", "root", d)
+		},
+		Handlers: map[string]func(h *Handle) error{"close": func(h *Handle) error { h.Set("open", false); return nil }},
+	}
+	s, fail := Open(args, "s1", page, json.RawMessage(`{}`), nil, Options{Send: f.send})
+	if fail != nil {
+		t.Fatal(fail)
+	}
+	if n := f.got[0].(TreeFrame).Tree.At([]string{"dialog", "done"}); n == nil || n.Type != "mui.button" {
+		t.Fatalf("the slot's button by key path: %+v", n)
+	}
+	s.Event(args, "close", []string{"dialog", "done"}, nil)
+	p := f.last()
+	if len(p.Patches) != 1 || p.Patches[0].Props["open"] != false {
+		t.Fatalf("the click should close the dialog: %+v / %+v", p.Patches, f.got[len(f.got)-1])
+	}
+}
