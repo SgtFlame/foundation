@@ -1,0 +1,216 @@
+{
+  "id": "fn-calendar-moveBlock",
+  "name": "Move or pin a block",
+  "description": "Moves or pins one of the caller's planned task blocks (forge 46e), by its block id from calendar.myPlan: start (RFC 3339, keeping its length unless end is given), end, and pinned (true when moved unless given; false lets the planner move it again). The rest of their plan is made again around it within half a minute. Args {block, start?, end?, pinned?}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "block",
+            "type": "string",
+            "description": "The block's id, from calendar.myPlan"
+          },
+          {
+            "id": "start",
+            "type": "string",
+            "optional": true,
+            "description": "Its new start, RFC 3339"
+          },
+          {
+            "id": "end",
+            "type": "string",
+            "optional": true,
+            "description": "Its new end, RFC 3339"
+          },
+          {
+            "id": "pinned",
+            "type": "bool",
+            "optional": true,
+            "description": "Whether the planner must leave it where it is"
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "fromPairs(filter([[\"start\", start], [\"end\", end], [\"pinned\", pinned]], #[1] != nil \u0026\u0026 #[1] != \"\"))"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "calendar.block.set"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "true",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "moved",
+            "name": "moved",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "start"
+      },
+      "to": {
+        "node": "args",
+        "pin": "start"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "end"
+      },
+      "to": {
+        "node": "args",
+        "pin": "end"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "pinned"
+      },
+      "to": {
+        "node": "args",
+        "pin": "pinned"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "block"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "moved"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

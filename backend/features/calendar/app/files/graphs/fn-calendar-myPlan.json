@@ -1,0 +1,281 @@
+{
+  "id": "fn-calendar-myPlan",
+  "name": "Read my plan",
+  "description": "The caller's plan as the planner last wrote it (forge 46e), for a chat or agent that explains or changes it: the task blocks on their Planner calendar from from to to (now and the next 14 days when left out), each with its block id (to move or pin with calendar.moveBlock), task, title, start, end and pinned; and every task the plan places or could not, with its status (scheduled, atRisk, late, unplanned), the reasons for it, minutes planned, when it ends and its due date. Empty when they do not auto-plan.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "from",
+            "type": "string",
+            "optional": true,
+            "description": "From when, RFC 3339; now when left out"
+          },
+          {
+            "id": "to",
+            "type": "string",
+            "optional": true,
+            "description": "Until when, RFC 3339; 14 days after from when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "evQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {calendar: \"planner_\" + me}, limit: 2000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "events",
+      "type": "records.query",
+      "title": "Their blocks",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "calEvent"
+      }
+    },
+    {
+      "id": "tpQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {user: me}, limit: 1000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "plans",
+      "type": "records.query",
+      "title": "Their task plans",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "calTaskPlan"
+      }
+    },
+    {
+      "id": "shape",
+      "type": "data.expression",
+      "title": "The plan",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let f = (from ?? \"\") != \"\" ? date(from) : now();\nlet t = (to ?? \"\") != \"\" ? date(to) : f.Add(duration(\"336h\"));\nlet bs = filter(events ?? [], #.taskBlock != nil \u0026\u0026 date(string(#.end)) \u003e f \u0026\u0026 date(string(#.start)) \u003c t);\n{blocks: map(sortBy(bs, string(#.start)), ({block: string(#._id), task: string(#.taskBlock.task), title: string(#.title ?? \"\"), start: string(#.start), end: string(#.end), pinned: #.pinned ?? false})),\n tasks: map(plans ?? [], ({task: string(#.task), title: string(#.title ?? \"\"), status: string(#.status ?? \"\"), reasons: #.reasons ?? [], plannedMinutes: int(#.plannedMinutes ?? 0), end: string(#.end ?? \"\"), due: string(#.due ?? \"\")}))}\n"
+      }
+    },
+    {
+      "id": "blocksOf",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "shape.blocks",
+        "type": "json"
+      }
+    },
+    {
+      "id": "tasksOf",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "shape.tasks",
+        "type": "json"
+      }
+    },
+    {
+      "id": "return",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "blocks",
+            "name": "blocks",
+            "type": "json"
+          },
+          {
+            "id": "tasks",
+            "name": "tasks",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "evQuery",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "evQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "events",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "tpQuery",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "tpQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plans",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "to"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "events",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "events"
+      }
+    },
+    {
+      "from": {
+        "node": "plans",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "plans"
+      }
+    },
+    {
+      "from": {
+        "node": "shape",
+        "pin": "value"
+      },
+      "to": {
+        "node": "blocksOf",
+        "pin": "shape"
+      }
+    },
+    {
+      "from": {
+        "node": "shape",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tasksOf",
+        "pin": "shape"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "return",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "blocksOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "return",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "tasksOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "return",
+        "pin": "tasks"
+      }
+    }
+  ]
+}

@@ -366,6 +366,20 @@
       "title": "Preview my plan",
       "effect": "read",
       "description": "Plans the caller's auto-scheduled tasks (or every estimated task with all) into their free time over their planner profile's days, without writing anything: the blocks with task titles, each task's status (scheduled, atRisk, late, unplanned) with reasons to explain, and a summary. Args {from?, all?}."
+    },
+    {
+      "name": "myPlan",
+      "graph": "fn-calendar-myPlan",
+      "title": "Read my plan",
+      "effect": "read",
+      "description": "The caller's plan as last written: their planned task blocks (block id, task, title, start, end, pinned) from from to to (the next 14 days when left out), and every task's plan status (scheduled, atRisk, late, unplanned) with its reasons, minutes planned, end and due date. For \"what's on my plan?\" and \"why is the report tomorrow?\". Args {from?, to?}."
+    },
+    {
+      "name": "moveBlock",
+      "graph": "fn-calendar-moveBlock",
+      "title": "Move or pin a planned block",
+      "effect": "write",
+      "description": "Moves or pins one of the caller's planned task blocks by its block id from calendar.myPlan: start (RFC 3339, keeping its length unless end is given), end, pinned (true when moved unless given; false lets the planner move it). The rest of the plan is made again around it. Args {block, start?, end?, pinned?}."
     }
   ],
   "requires": {
