@@ -1467,3 +1467,6 @@ Built 2026-12-08 (`People.md` › *Built in forge 26l-3d*): `chat.composer` show
 
 ## Forge 45e-1: *Format CSV*
 Built 2026-12-08 (`documentation/Records.md` › *Built in forge 45e-1*). The pure node *Format CSV* (`records.formatCsv`) writes rows as CSV text with formula-injection escaping, for exports given to *Download*. Forge's Forms app exports a form's responses with it; invoicing (55) is the next user.
+
+## Forge 45e-2: *QR code* and `forms.share`
+Built 2026-12-08 (`documentation/ServerUI.md` › *Built in forge 45e-2*, `documentation/Forms.md` › *Built in forge 45e-2*). The primitive `mui.image` shows a data, https or own-path image. The pure node *QR code* (`ui.qrCode`) draws a text as an SVG QR code (`svg`, a `data:` `url`, `size`) through `features/ui/qrcode` (`rsc.io/qr`). The live query `forms.share` gives a form's public link at the tenant's public address (the forms section's new `publicUrl`, else the hooks' public base, else `--public-url`), its `embed.js` and `<iframe>` snippets and its QR code, with a `problem` when there is nothing to share yet. Forge's Forms app draws its Share dialog from it; review links (66c) and booking pages can reuse the QR code.
