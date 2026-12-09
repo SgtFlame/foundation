@@ -102,9 +102,9 @@ function AppHost({ object, registry, tabId, page, formFactor }: AppHostProps) {
             if (a.kind && a.id) registry.edit(new AppEditorObject({ kind: a.kind, id: a.id, name: a.name, helpText: a.helpText, params: a.params }))
             break
           case 'openLink':
-            // An https: link in a new browser tab (forge 26j-3e), else a
-            // workbench: link, through the subject openers (forge 15b)
-            if (a.url?.startsWith('https://')) window.open(a.url, '_blank', 'noopener,noreferrer')
+            // A web link in a new browser tab (forge 26j-3e; http: too since
+            // forge 63l-3), else a workbench: link, through the subject openers (forge 15b)
+            if (a.url && /^https?:\/\//.test(a.url)) window.open(a.url, '_blank', 'noopener,noreferrer')
             else if (a.url)
               void openWorkbenchLink(registry, a.url).then((opened) => {
                 if (!opened) setToast({ message: `Nothing here opens ${a.url}`, severity: 'warning', key: Date.now() })

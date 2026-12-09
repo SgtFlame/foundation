@@ -580,17 +580,17 @@ func Contribute(reg *extensions.Registry) {
 			h.OpenEditor(c.Kind, id, str(in, "name", id), c.HelpText, params)
 			return nil
 		})
-	effect(312, "ui.openLink", "Open link", "Opens a workbench: link in the browser through its subject openers (forge 15b), as a click on one in a chat reply does: workbench:graph/<id> opens a graph in the Blueprint Editor, workbench:file/<volumeId>/<path>?lines=3-9 a Volume file at its lines, workbench:chronicle/<id> a Chronicle entry. A link the browser cannot open shows why. An https: link opens in a new browser tab (forge 26j-3e: a bot's install page)", "Open link workbench:graph/agent-42 after customizing an agent's blueprint",
-		`{"type":"object","properties":{"link":{"type":"string","title":"Link","description":"A workbench: or https: link; used when the input is unconnected"}}}`,
-		[]cognition.Pin{{ID: "link", Name: "Link", Type: "string", Optional: true, Description: "The link, workbench:<type>/<id>?<where> or https://…; the config's when unconnected"}},
+	effect(312, "ui.openLink", "Open link", "Opens a workbench: link in the browser through its subject openers (forge 15b), as a click on one in a chat reply does: workbench:graph/<id> opens a graph in the Blueprint Editor, workbench:file/<volumeId>/<path>?lines=3-9 a Volume file at its lines, workbench:chronicle/<id> a Chronicle entry. A link the browser cannot open shows why. An https: or http: link opens in a new browser tab (forge 26j-3e: a bot's install page; forge 63l-3: a page company research read)", "Open link workbench:graph/agent-42 after customizing an agent's blueprint",
+		`{"type":"object","properties":{"link":{"type":"string","title":"Link","description":"A workbench:, https: or http: link; used when the input is unconnected"}}}`,
+		[]cognition.Pin{{ID: "link", Name: "Link", Type: "string", Optional: true, Description: "The link, workbench:<type>/<id>?<where>, https://… or http://…; the config's when unconnected"}},
 		func(h Host, x *cognition.Exec, in cognition.Values) error {
 			var c struct{ Link string }
 			if err := x.Config(&c); err != nil {
 				return err
 			}
 			link := str(in, "link", c.Link)
-			if !strings.HasPrefix(link, "workbench:") && !strings.HasPrefix(link, "https://") {
-				return fmt.Errorf("%q is not a workbench: or https: link", link)
+			if !strings.HasPrefix(link, "workbench:") && !strings.HasPrefix(link, "https://") && !strings.HasPrefix(link, "http://") {
+				return fmt.Errorf("%q is not a workbench: or web link", link)
 			}
 			h.Do(ui.Action{Type: "openLink", URL: link})
 			return nil

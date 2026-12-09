@@ -557,7 +557,7 @@ Forge's starter library builds on them: *Stat tile* (`statTile`, a live aggregat
 
 
 ## Changed in forge 26j-3e
-- *Open link* (`ui.openLink`) also takes an `https://` link, which the browser opens in a new tab (`window.open` with `noopener`), so a page can send a person to an outside install page (Messaging's *Chat bots*). Any other scheme is refused.
+- *Open link* (`ui.openLink`) also takes an `https://` link, which the browser opens in a new tab (`window.open` with `noopener`), so a page can send a person to an outside install page (Messaging's *Chat bots*). Since forge 63l-3 it takes `http://` too (a researched company's page may be plain HTTP, as the Web test site is). Any other scheme is refused.
 - *Download* (`ui.download`) takes an optional `url` (a `data:` or `https:` URL of the file, saved in place of the text, such as `data:application/zip;base64,…` for a Teams app package) and `fileName` as inputs. The browser saves a download without a URL from its text (a `Blob`); before, it read only the URL, so the text was never saved.
 
 ## Changed in forge 26j-1: scrolling a windowed list to a record

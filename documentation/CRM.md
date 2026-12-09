@@ -69,4 +69,4 @@ A company's website fills in what it does and its recent news, for sales calls. 
 
 Tests: Forge's `TestCompanyResearch` in `go test ./features/starter/crm`, against Foundation's Northwind Robotics test site (`webtest`) and a scripted model: two research rounds, a fact with no page behind it dropped, robots.txt honoured, news kept once, the rep's own value kept with a suggestion, the owner notified of a new release, call prep's passages, refusals without a website and for a person sending `saveResearch`.
 
-Not built (63l-3): the CRM screens (a website on *New company*, the *Research* card with suggestions to accept or dismiss and *Research again*), the walk and the golden test.
+Forge 63l-3 draws it in Forge's CRM (its `CRMApp.md` › *Built in forge 63l-3*): *New company* with a website, the *Research* card, and *Accept* on a suggestion, which sets the field and its `researchSources` entry (so research may refresh it later) and drops the suggestion.
