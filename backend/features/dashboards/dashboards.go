@@ -1,0 +1,254 @@
+// Package dashboards is the dashboards' query spec (forge 48a-1): what a
+// widget reads, checked against its entity type, and the aggregation it
+// becomes with its dashboard's filters (a date range and a person), so the
+// widget's live query, the dashboards.query tool and a scheduled report
+// read the same thing. The library app itself is dashboards/app.
+package dashboards
+
+import (
+	"encoding/json"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/records"
+	"github.com/SgtFlame/foundation/backend/features/records/data"
+)
+
+var log = logging.In("dashboards")
+
+// Spec is a widget's query (48's query spec): records.aggregate's request
+// plus the fields the dashboard's filters apply to. Never free SQL.
+type Spec struct {
+	Entity   string                     `json:"entity"`
+	Where    map[string]json.RawMessage `json:"where,omitempty"`
+	Filter   *data.Filter               `json:"filter,omitempty"`
+	GroupBy  string                     `json:"groupBy,omitempty"`
+	Bucket   *data.Bucket               `json:"bucket,omitempty"`
+	Measures []data.Aggregate           `json:"measures,omitempty"`
+	// DateField is the date or dateTime field the dashboard's date range
+	// applies to; the range is ignored without one.
+	DateField string `json:"dateField,omitempty"`
+	// OwnerField is the user relation field the dashboard's person applies
+	// to; the person is ignored without one.
+	OwnerField string `json:"ownerField,omitempty"`
+}
+
+// Filters are a dashboard's filters, as its record holds them.
+type Filters struct {
+	Range  string `json:"range,omitempty"`
+	Person string `json:"person,omitempty"`
+	Zone   string `json:"zone,omitempty"`
+}
+
+// Ranges are the date ranges a dashboard may follow.
+var Ranges = []string{"all", "last7", "last30", "thisMonth", "lastMonth", "thisQuarter", "thisYear"}
+
+// Range is the period a named range covers at now, in loc: from (included)
+// to to (excluded), and when it next moves (the next midnight in loc). ok
+// is false for all, or an unknown range.
+func Range(name string, now time.Time, loc *time.Location) (from, to, next time.Time, ok bool) {
+	now = now.In(loc)
+	y, m, d := now.Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, loc)
+	next = today.AddDate(0, 0, 1)
+	switch name {
+	case "last7":
+		return today.AddDate(0, 0, -6), next, next, true
+	case "last30":
+		return today.AddDate(0, 0, -29), next, next, true
+	case "thisMonth":
+		s := data.PeriodStart(now, "month")
+		return s, s.AddDate(0, 1, 0), next, true
+	case "lastMonth":
+		s := data.PeriodStart(now, "month")
+		return s.AddDate(0, -1, 0), s, next, true
+	case "thisQuarter":
+		s := data.PeriodStart(now, "quarter")
+		return s, s.AddDate(0, 3, 0), next, true
+	case "thisYear":
+		s := data.PeriodStart(now, "year")
+		return s, s.AddDate(1, 0, 0), next, true
+	}
+	return time.Time{}, time.Time{}, time.Time{}, false
+}
+
+// Request is the aggregation a widget's spec reads with its dashboard's
+// filters at now, checked against the entity type as args sees it: the
+// range ANDed on DateField (dates for a date field, UTC times for a
+// dateTime), the person on OwnerField, and a count when no measure is
+// given. next is when the range moves (zero when it never does).
+func Request(args features.ServiceArgs, d data.Deps, s Spec, f Filters, now time.Time) (q data.Aggregation, next time.Time, err error) {
+	bad := func(format string, a ...any) (data.Aggregation, time.Time, error) {
+		return q, next, log.Code("bad_spec").Errorf(format, a...)
+	}
+	if strings.TrimSpace(s.Entity) == "" {
+		return bad("name the entity type the widget reads")
+	}
+	e, problems := data.Entity(args, d.Projections, s.Entity)
+	if problems != nil {
+		return bad("%s", problems[0].Message)
+	}
+	field := func(id, what string, types ...string) (records.Field, error) {
+		fl, _, ok := e.FieldByID(id)
+		if !ok || fl.Hidden {
+			return fl, log.Code("bad_spec").Errorf("%s has no field %q (%s)", e.Name, id, what)
+		}
+		if len(types) > 0 && !slices.Contains(types, fl.Type) {
+			return fl, log.Code("bad_spec").Errorf("%s's %s is a %s field; the %s must be a %s field", e.Name, fl.Name, fl.Type, what, strings.Join(types, " or "))
+		}
+		return fl, nil
+	}
+	q = data.Aggregation{Entity: s.Entity, Where: s.Where, GroupBy: s.GroupBy, Bucket: s.Bucket, Aggregates: s.Measures}
+	if len(q.Aggregates) == 0 {
+		q.Aggregates = []data.Aggregate{{Op: "count"}}
+	}
+	if q.Bucket != nil && q.Bucket.Zone == "" {
+		b := *q.Bucket
+		b.Zone = f.Zone
+		q.Bucket = &b
+	}
+	var and []data.Filter
+	if s.Filter != nil {
+		and = append(and, *s.Filter)
+	}
+	loc := time.UTC
+	if f.Zone != "" {
+		l, err := time.LoadLocation(f.Zone)
+		if err != nil {
+			return bad("there is no time zone %q", f.Zone)
+		}
+		loc = l
+	}
+	if f.Range != "" && !slices.Contains(Ranges, f.Range) {
+		return bad("there is no date range %q; use one of %s", f.Range, strings.Join(Ranges, ", "))
+	}
+	if s.DateField != "" {
+		fl, err := field(s.DateField, "the date range's field", "date", "dateTime")
+		if err != nil {
+			return q, next, err
+		}
+		if from, to, n, ok := Range(f.Range, now, loc); ok {
+			next = n
+			v := func(t time.Time) json.RawMessage {
+				if fl.Type == "date" {
+					b, _ := json.Marshal(t.Format(time.DateOnly))
+					return b
+				}
+				b, _ := json.Marshal(t.UTC().Format(time.RFC3339))
+				return b
+			}
+			and = append(and, data.Filter{Field: fl.ID, Op: "gte", Value: v(from)}, data.Filter{Field: fl.ID, Op: "lt", Value: v(to)})
+		}
+	}
+	if s.OwnerField != "" {
+		fl, err := field(s.OwnerField, "the person's field", "relation", "user")
+		if err != nil {
+			return q, next, err
+		}
+		if f.Person != "" {
+			b, _ := json.Marshal(f.Person)
+			and = append(and, data.Filter{Field: fl.ID, Op: "eq", Value: b})
+		}
+	}
+	switch len(and) {
+	case 0:
+	case 1:
+		q.Filter = &and[0]
+	default:
+		q.Filter = &data.Filter{And: and}
+	}
+	return q, next, nil
+}
+
+// Labels names a relation groupBy's keys (forge 48a-1): the related
+// records' titles as args may read them, or a user's display name; other
+// keys, and those not found, are left out, so a chart shows them as they
+// are.
+func Labels(args features.ServiceArgs, d data.Deps, q data.Aggregation, groups []data.Group) map[string]string {
+	out := map[string]string{}
+	if q.GroupBy == "" || q.Bucket != nil {
+		return out
+	}
+	e, problems := data.Entity(args, d.Projections, q.Entity)
+	if problems != nil {
+		return out
+	}
+	f, _, ok := e.FieldByID(q.GroupBy)
+	if !ok {
+		return out
+	}
+	rel := ""
+	switch {
+	case f.Type == "user":
+		rel = records.UserEntity
+	case f.Type == "relation" && f.Relation != nil:
+		rel = f.Relation.Entity
+	case f.Type == "enum":
+		for _, o := range f.Options {
+			b, _ := json.Marshal(o.ID)
+			out[string(b)] = o.Name
+		}
+		return out
+	default:
+		return out
+	}
+	var ids []string
+	keyOf := map[string]string{} // id → the group's key JSON
+	for _, g := range groups {
+		var s string
+		if json.Unmarshal(g.Key, &s) != nil {
+			var n json.Number
+			if json.Unmarshal(g.Key, &n) != nil {
+				continue
+			}
+			s = n.String()
+		}
+		if s != "" {
+			ids = append(ids, s)
+			keyOf[s] = string(g.Key)
+		}
+	}
+	if len(ids) == 0 {
+		return out
+	}
+	if rel == records.UserEntity {
+		if d.Users == nil {
+			return out
+		}
+		var nums []uint64
+		for _, id := range ids {
+			if n, err := strconv.ParseUint(id, 10, 64); err == nil {
+				nums = append(nums, n)
+			}
+		}
+		for n, u := range d.Users(args.Principal.TenantID, nums) {
+			name := u.DisplayName
+			if name == "" {
+				name = u.Username
+			}
+			out[keyOf[strconv.FormatUint(n, 10)]] = name
+		}
+		return out
+	}
+	re, problems := data.Entity(args, d.Projections, rel)
+	if problems != nil {
+		return out
+	}
+	vals, _ := json.Marshal(ids)
+	res, err := data.Find(args, d, data.Query{Entity: rel, Filter: &data.Filter{Field: "_id", Op: "in", Value: vals}, Limit: len(ids)})
+	if err != nil {
+		return out
+	}
+	for _, r := range res.Records {
+		var id string
+		_ = json.Unmarshal(r["_id"], &id)
+		if k, ok := keyOf[id]; ok {
+			out[k] = records.TitleOf(re, r)
+		}
+	}
+	return out
+}

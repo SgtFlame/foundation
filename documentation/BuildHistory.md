@@ -1530,3 +1530,6 @@ Built 2026-12-08 (`documentation/Social.md` › *Built in forge 62h-2b*): the co
 
 ## Forge 62h-2c: scheduled posts publish
 Built 2026-12-09 (`documentation/GTM.md` › *Built in forge 62h-2c*): `gtm.post.schedule`/`unschedule`, the `gtm-publishPost` job (keyed `post.create`, the approval gate when `needsApproval`), hourly metrics as the app, and the node *Images for a post* (`social.images`). Later parts: publish a post only through `gtm.post.schedule` (or `gtm.content.approve`), never by calling `post.create` yourself, so the job id and the post key keep it to one publication; a dashboard reads the counts from `gtmSocialPost`.
+
+## Forge 48a-1: dashboards and time buckets
+Built 2026-12-09 (`documentation/Dashboards.md` › *Built in forge 48a-1*, `Records.md` › *Changed in forge 48a-1*): `records.aggregate`'s `bucket {unit, zone}` on a date `groupBy`; the `dashboards` library app (dashboards, widgets with a query spec, *Read widget*, the `dashboards.widget` query, maker/editor/viewer roles, tools, the `crmPipeline` template). Later parts: read a widget's numbers only through *Read widget* (or `dashboards.query`) as the viewer, never as the app; a report or summary agent (48b) reads the same spec, so a number in a report is the number on the dashboard.

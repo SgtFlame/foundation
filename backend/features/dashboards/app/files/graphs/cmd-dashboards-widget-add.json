@@ -1,0 +1,445 @@
+{
+  "id": "cmd-dashboards-widget-add",
+  "name": "dashboards.widget.add",
+  "description": "Adds a widget at the target to a dashboard (forge 48a-1), after its other widgets, with the dashboard's owner copied so the owner's rule reaches it. Refused for a dashboard the sender cannot see, an unknown kind or size, or a spec without an entity type; whether the spec fits its type is shown on the widget (and checked first by the dashboards.addWidget tool). A viewer's add is refused by the widget's rules.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:dashboards",
+  "spec": {
+    "command": "widget.add",
+    "title": "Add a widget",
+    "description": "Adds the target widget to a dashboard, after its others: args {dashboard, title, kind (stat, bar, line, area, pie, funnel, table), spec ({entity, where?, filter?, groupBy?, bucket?, measures?, dateField?, ownerField?}), size? (small, medium, large), note?}.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "dashboard": {
+          "type": "string",
+          "description": "The dashboard's id"
+        },
+        "title": {
+          "type": "string",
+          "description": "What the widget shows"
+        },
+        "kind": {
+          "type": "string",
+          "description": "How it is drawn: stat, bar, line, area, pie, funnel or table"
+        },
+        "spec": {
+          "type": "object",
+          "description": "The query spec: {entity, where?, filter?, groupBy?, bucket?: {unit, zone?}, measures?: [{op, field?, as?}], dateField?, ownerField?}"
+        },
+        "size": {
+          "type": "string",
+          "description": "small (a third of the width), medium (half, the default) or large (the whole width)"
+        },
+        "note": {
+          "type": "string",
+          "description": "What to read in it"
+        }
+      },
+      "required": [
+        "dashboard",
+        "title",
+        "kind",
+        "spec"
+      ]
+    },
+    "area": "rec",
+    "targetType": "dashWidget",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "dashId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.dashboard ?? \"\") == \"\" ? \"none\" : string(args.dashboard)"
+      }
+    },
+    {
+      "id": "dash",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "dashDashboard"
+      }
+    },
+    {
+      "id": "lastQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {dashboard: string(args.dashboard ?? \"\")}, sort: [{field: \"position\", desc: true}], limit: 1, fields: [\"position\"]}"
+      }
+    },
+    {
+      "id": "lastOnes",
+      "type": "records.query",
+      "title": "The last widget",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "dashWidget"
+      }
+    },
+    {
+      "id": "after",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "len(tail ?? []) == 0 ? \"\" : string(tail[0].position ?? \"\")"
+      }
+    },
+    {
+      "id": "endOf",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "rank",
+      "type": "records.rankBetween",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let kind = string(args.kind ?? \"\");\nlet size = string(args.size ?? \"\") == \"\" ? \"medium\" : string(args.size);\nlet title = trim(string(args.title ?? \"\"));\nlet entity = trim(string(args.spec?.entity ?? \"\"));\n{problem: state != nil ? \"there is already a widget \" + target\n   : dash == nil ? \"there is no dashboard \" + string(args.dashboard ?? \"\")\n   : title == \"\" ? \"give the widget a title\"\n   : !(kind in [\"stat\", \"bar\", \"line\", \"area\", \"pie\", \"funnel\", \"table\"]) ? \"a widget is a stat, bar, line, area, pie, funnel or table, not \" + kind\n   : !(size in [\"small\", \"medium\", \"large\"]) ? \"a widget is small, medium or large, not \" + size\n   : entity == \"\" ? \"the spec names no entity type\" : \"\",\n values: {dashboard: string(args.dashboard), title: title, kind: kind, spec: args.spec, size: size,\n   note: string(args.note ?? \"\") == \"\" ? nil : args.note, owner: dash?.owner, position: rank}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "decide.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "decide.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "decide.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The widget",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "entity": "dashWidget"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "dashId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "dashId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dash",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "lastQ",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "lastQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lastOnes",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "lastOnes",
+        "pin": "records"
+      },
+      "to": {
+        "node": "after",
+        "pin": "tail"
+      }
+    },
+    {
+      "from": {
+        "node": "endOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rank",
+        "pin": "before"
+      }
+    },
+    {
+      "from": {
+        "node": "after",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rank",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "dash",
+        "pin": "record"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "dash"
+      }
+    },
+    {
+      "from": {
+        "node": "rank",
+        "pin": "rank"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "rank"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}

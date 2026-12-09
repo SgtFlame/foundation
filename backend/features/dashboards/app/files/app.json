@@ -1,0 +1,133 @@
+{
+  "id": "dashboards",
+  "name": "Dashboards",
+  "icon": "dashboard",
+  "description": "The dashboards library app (forge 48a): a person's dashboards of widgets over any app's records (counts, sums and averages grouped by a field or by day, week, month, quarter or year), each widget read live as its viewer may read the records, with the dashboard's date range and person applied. Any member makes dashboards and shares them as editor or viewer; templates make a ready dashboard (the CRM pipeline). Forge's Dashboards app draws them.",
+  "entities": [
+    "dashDashboard",
+    "dashWidget"
+  ],
+  "commands": [
+    {
+      "type": "dashboard.create",
+      "graph": "cmd-dashboards-dashboard-create",
+      "action": "entity:dashDashboard.create",
+      "title": "Make a dashboard",
+      "description": "Makes the target dashboard, owned by the sender: args {title, description?, range?: all|last7|last30|thisMonth|lastMonth|thisQuarter|thisYear, zone?, template?}"
+    },
+    {
+      "type": "widget.add",
+      "graph": "cmd-dashboards-widget-add",
+      "action": "entity:dashWidget.create",
+      "title": "Add a widget",
+      "description": "Adds the target widget at the end of a dashboard the sender may change: args {dashboard, title, kind: stat|bar|line|area|pie|funnel|table, spec: {entity, where?, filter?, groupBy?, bucket?, measures?, dateField?, ownerField?}, size?: small|medium|large, note?}"
+    }
+  ],
+  "queries": [
+    {
+      "name": "widget",
+      "graph": "qry-dashboards-widget",
+      "title": "A widget's numbers",
+      "description": "A widget's groups as the viewer may read them, live: {groups: [{key, label, values}], problem, request}; params {id}"
+    }
+  ],
+  "roles": [
+    {
+      "id": "maker",
+      "title": "Dashboard maker",
+      "members": true,
+      "description": "Every member: makes dashboards and changes, shares and deletes their own and their widgets",
+      "actions": [
+        "entity:dashDashboard.*",
+        "entity:dashWidget.*"
+      ],
+      "rowRules": {
+        "dashDashboard": "string(record.owner ?? \"\") == principal.user",
+        "dashWidget": "string(record.owner ?? \"\") == principal.user"
+      }
+    },
+    {
+      "id": "editor",
+      "title": "Dashboard editor",
+      "description": "Granted on one dashboard by its Share: reads and changes it and adds, changes and removes its widgets",
+      "actions": [
+        "entity:dashDashboard.read",
+        "entity:dashDashboard.update",
+        "entity:dashWidget.*"
+      ],
+      "rowRules": {
+        "dashDashboard": "principal.hasRole('editor', record._id)",
+        "dashWidget": "principal.hasRole('editor', record.dashboard)"
+      }
+    },
+    {
+      "id": "viewer",
+      "title": "Dashboard viewer",
+      "description": "Granted on one dashboard by its Share: reads it and its widgets; each widget's numbers are still only the records the viewer may read",
+      "actions": [
+        "entity:dashDashboard.read",
+        "entity:dashWidget.read"
+      ],
+      "rowRules": {
+        "dashDashboard": "principal.hasRole('viewer', record._id)",
+        "dashWidget": "principal.hasRole('viewer', record.dashboard)"
+      }
+    },
+    {
+      "id": "admin",
+      "title": "Dashboards administrator",
+      "installer": true,
+      "description": "Reads and changes every dashboard and widget",
+      "actions": [
+        "entity:dashDashboard.*",
+        "entity:dashWidget.*"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "list",
+      "graph": "fn-dashboards-list",
+      "title": "List dashboards",
+      "effect": "read",
+      "description": "The dashboards the caller may read, by title: id, title, description, owner, range and zone"
+    },
+    {
+      "name": "describe",
+      "graph": "fn-dashboards-describe",
+      "title": "Describe a dashboard",
+      "effect": "read",
+      "description": "A dashboard (args {dashboard: its id}) with its widgets in order: each widget's title, kind, size, spec and note"
+    },
+    {
+      "name": "query",
+      "graph": "fn-dashboards-query",
+      "title": "Read a widget",
+      "effect": "read",
+      "description": "A widget's numbers now (args {widget: its id}), or a spec's (args {spec, dashboard?}) before adding it: [{key, label, values}] and any problem with the spec"
+    },
+    {
+      "name": "addWidget",
+      "graph": "fn-dashboards-addWidget",
+      "title": "Add a widget",
+      "effect": "write",
+      "description": "Adds a widget to a dashboard (args {dashboard, title, kind: stat|bar|line|area|pie|funnel|table, spec: {entity, where?, filter?, groupBy?, bucket?: {unit: day|week|month|quarter|year, zone?}, measures?: [{op: count|sum|avg|min|max, field?, as?}], dateField?, ownerField?}, size?, note?}), after reading the spec once: a spec that does not fit is not added and its problem is given"
+    },
+    {
+      "name": "fromTemplate",
+      "graph": "fn-dashboards-fromTemplate",
+      "title": "Make a dashboard from a template",
+      "effect": "write",
+      "description": "Makes a dashboard with a template's widgets (args {template: crmPipeline, title?, zone?}); gives its id and how many widgets it got"
+    }
+  ],
+  "requires": {
+    "primitives": [
+      "mui",
+      "record"
+    ],
+    "optionalApps": [
+      "crm"
+    ]
+  }
+}

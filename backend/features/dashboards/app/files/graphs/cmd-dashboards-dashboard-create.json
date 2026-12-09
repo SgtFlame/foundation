@@ -1,0 +1,287 @@
+{
+  "id": "cmd-dashboards-dashboard-create",
+  "name": "dashboards.dashboard.create",
+  "description": "Makes a dashboard at the target (forge 48a-1), owned by the sender, who then changes and shares it. Refused without a title or with an unknown date range.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:dashboards",
+  "spec": {
+    "command": "dashboard.create",
+    "title": "Make a dashboard",
+    "description": "Makes the target dashboard, owned by the sender: args {title, description?, range? (all, last7, last30, thisMonth, lastMonth, thisQuarter, thisYear), zone? (IANA), template?}.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "What the dashboard shows"
+        },
+        "description": {
+          "type": "string",
+          "description": "What it is for"
+        },
+        "range": {
+          "type": "string",
+          "description": "The date range its widgets follow: all (the default), last7, last30, thisMonth, lastMonth, thisQuarter or thisYear"
+        },
+        "zone": {
+          "type": "string",
+          "description": "The IANA time zone its dates and periods are read in; UTC when left out"
+        },
+        "template": {
+          "type": "string",
+          "description": "The template it is made from, when it is"
+        }
+      },
+      "required": [
+        "title"
+      ]
+    },
+    "area": "rec",
+    "targetType": "dashDashboard",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let title = trim(string(args.title ?? \"\"));\nlet rng = string(args.range ?? \"\") == \"\" ? \"all\" : string(args.range);\n{problem: state != nil ? \"there is already a dashboard \" + target\n   : title == \"\" ? \"give the dashboard a title\"\n   : !(rng in [\"all\", \"last7\", \"last30\", \"thisMonth\", \"lastMonth\", \"thisQuarter\", \"thisYear\"]) ? \"there is no date range \" + rng : \"\",\n values: {title: title, description: string(args.description ?? \"\") == \"\" ? nil : args.description, owner: user, range: rng,\n   zone: string(args.zone ?? \"\") == \"\" ? nil : args.zone, template: string(args.template ?? \"\") == \"\" ? nil : args.template}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "decide.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "decide.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "decide.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The dashboard",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "dashDashboard"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}

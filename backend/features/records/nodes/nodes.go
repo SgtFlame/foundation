@@ -420,9 +420,10 @@ func contributeReads(reg *extensions.Registry, deps func() data.Deps) {
 		Example:     "Aggregate task where {done: false} with count, for an \"N open\" label",
 		Config: json.RawMessage(`{"type":"object","properties":{` + entityConfig + `,` + queryProps + `,
   "groupBy":{"type":"string","title":"Group by","description":"A field id; one group of every record when left out"},
+  "bucket":{"type":"object","title":"Periods","description":"Cuts a date or dateTime group by into periods, each keyed by the date it starts on","properties":{"unit":{"type":"string","enum":["day","week","month","quarter","year"]},"zone":{"type":"string","description":"The IANA zone a dateTime is cut in; UTC when left out"}},"required":["unit"]},
   "aggregates":{"type":"array","title":"Aggregates","items":{"type":"object","properties":{"op":{"type":"string","enum":["count","sum","avg","min","max"]},"field":{"type":"string"},"as":{"type":"string"}},"required":["op"]}}}}`),
 		Pins: cognition.Pins{
-			In: []cognition.Pin{{ID: "request", Name: "Request", Type: cognition.Any, Optional: true, Description: "{entity, where, filter, groupBy, aggregates}, over the config"}},
+			In: []cognition.Pin{{ID: "request", Name: "Request", Type: cognition.Any, Optional: true, Description: "{entity, where, filter, groupBy, bucket, aggregates}, over the config"}},
 			Out: []cognition.Pin{cognition.DataPin("groups", "Groups", "json", "[{key, values}], ordered by key; values are keyed by each aggregate's as (count, sum_<field> …)"),
 				cognition.DataPin("values", "Values", "json", "The first group's values: the totals when there is no group by")},
 		},
@@ -473,3 +474,12 @@ func contributeReads(reg *extensions.Registry, deps func() data.Deps) {
 		},
 	})
 }
+
+// Watch notes, in a query graph, that the run read the records of types,
+// so the query runs again when one changes; elsewhere it does nothing. For
+// other features' nodes that read records (forge 48a-1's Read widget).
+func Watch(x *cognition.Exec, d data.Deps, types ...string) { watch(x, d, types...) }
+
+// MayRead is whether the run's principal may read the records of entity
+// (record.read on its type), as the record nodes check before a read.
+func MayRead(x *cognition.Exec, entity string) error { return mayRead(x, entity) }

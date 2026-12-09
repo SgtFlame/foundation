@@ -1,0 +1,100 @@
+{
+  "id": "dashDashboard",
+  "name": "Dashboard",
+  "owner": "app:dashboards",
+  "description": "A dashboard (forge 48a-1): a titled grid of widgets, each a live aggregate of records, with filters every widget may follow (a date range and a person). Its owner and those granted Dashboard editor on it change it; Dashboard viewer reads it. Made only by dashboards.dashboard.create, so its owner is who made it.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "What the dashboard shows",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "longText",
+      "description": "What it is for, for its readers and the Report Builder",
+      "searchable": true
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "relation",
+      "description": "Who made it: they change and share it",
+      "required": true,
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "range",
+      "name": "Date range",
+      "type": "enum",
+      "description": "The date range every widget with a dateField follows",
+      "options": [
+        {
+          "id": "all",
+          "name": "All time"
+        },
+        {
+          "id": "last7",
+          "name": "Last 7 days"
+        },
+        {
+          "id": "last30",
+          "name": "Last 30 days"
+        },
+        {
+          "id": "thisMonth",
+          "name": "This month"
+        },
+        {
+          "id": "lastMonth",
+          "name": "Last month"
+        },
+        {
+          "id": "thisQuarter",
+          "name": "This quarter"
+        },
+        {
+          "id": "thisYear",
+          "name": "This year"
+        }
+      ],
+      "default": "all"
+    },
+    {
+      "id": "person",
+      "name": "Person",
+      "type": "relation",
+      "description": "The person every widget with an ownerField follows; everyone's when empty",
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "zone",
+      "name": "Time zone",
+      "type": "text",
+      "description": "The IANA zone its dates and periods are read in; UTC when empty"
+    },
+    {
+      "id": "template",
+      "name": "Template",
+      "type": "text",
+      "description": "The template it was made from, when it was"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_owner",
+      "fields": [
+        "owner"
+      ]
+    }
+  ]
+}
