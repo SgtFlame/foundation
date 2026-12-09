@@ -23,7 +23,8 @@ import (
 type registrations struct{}
 
 func (registrations) Resolved(features.ServiceArgs, string) (json.RawMessage, error) {
-	return json.Marshal(map[string]oauth.Registration{oauthtest.ProviderID: {ClientID: oauthtest.ClientID, ClientSecret: oauthtest.ClientSecret}})
+	reg := oauth.Registration{ClientID: oauthtest.ClientID, ClientSecret: oauthtest.ClientSecret}
+	return json.Marshal(map[string]oauth.Registration{oauthtest.ProviderID: reg, oauthtest.ExchangeID: reg})
 }
 
 func codeOf(err error) string {
@@ -38,7 +39,8 @@ func oauthSetup(t *testing.T) (*fixture, *oauthtest.Server, oauth.Deps) {
 	f := setup(t)
 	prov := oauthtest.New(t)
 	connectors.ContributeOAuthProvider(f.reg, "test", prov.Provider())
-	connectors.ContributeBuiltins(f.reg, "test", nil, []connectors.Type{oauthtest.Type(connectorstest.ContractRef), oauthtest.ChoosingType(connectorstest.ContractRef)})
+	connectors.ContributeOAuthProvider(f.reg, "test", prov.ExchangeProvider())
+	connectors.ContributeBuiltins(f.reg, "test", nil, []connectors.Type{oauthtest.Type(connectorstest.ContractRef), oauthtest.ChoosingType(connectorstest.ContractRef), oauthtest.ExchangeType(connectorstest.ContractRef)})
 	oauth.ContributeSettings(f.reg)
 	od := oauth.Deps{Connections: func() connections.Deps { return *f.live }, PublicBase: "http://axiom.test/"}
 	f.live.Config, f.live.Extensions = registrations{}, f.reg
@@ -213,6 +215,46 @@ func TestOAuthRefresh(t *testing.T) {
 	now, _, _ := connections.Get(context.Background(), f.p, 1, c.ID)
 	if now.Status != connections.StatusOK {
 		t.Fatalf("after signing in again: %s %s", now.Status, now.LastError)
+	}
+}
+
+// A provider without refresh tokens: the sign-in keeps a long-lived token
+// traded for the one the code gave, and a token near its end is traded
+// again (forge 66d-2).
+func TestOAuthExchange(t *testing.T) {
+	f, prov, od := oauthSetup(t)
+	c := f.create(map[string]any{"type": "test.oauthExchange", "name": "Page", "settings": map[string]any{}})
+	if done := signIn(t, prov, od, c.ID); done.Account != "ann@example.com" {
+		t.Fatalf("done: %+v", done)
+	}
+	if n := prov.Exchanges.Load(); n != 1 {
+		t.Fatalf("exchanges after sign-in: %d", n)
+	}
+	token := func() string {
+		cur, _, _ := connections.Get(context.Background(), f.p, 1, c.ID)
+		raw, err := connections.Settings(context.Background(), *f.live, 1, cur)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var s map[string]any
+		_ = json.Unmarshal(raw, &s)
+		tok, _ := s["accessToken"].(string)
+		return tok
+	}
+	if tok := token(); !strings.HasPrefix(tok, "long-") || prov.Exchanges.Load() != 1 {
+		t.Fatalf("a fresh long-lived token %q was traded again (%d)", tok, prov.Exchanges.Load())
+	}
+	// A token within a week of its end is traded again
+	prov.LongLife = 3 * 24 * time.Hour
+	signIn(t, prov, od, c.ID)
+	prov.LongLife = 0
+	before := prov.Exchanges.Load()
+	first := token()
+	if prov.Exchanges.Load() != before+1 || !strings.HasPrefix(first, "long-") {
+		t.Fatalf("a token near its end was not traded: %d exchanges, %q", prov.Exchanges.Load()-before, first)
+	}
+	if again := token(); again != first || prov.Exchanges.Load() != before+1 {
+		t.Fatalf("the traded token was traded again: %q then %q", first, again)
 	}
 }
 

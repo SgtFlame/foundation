@@ -1,6 +1,6 @@
 // Package providers holds the OAuth providers Foundation knows (forge
 // 26a-2, documentation/Connectors.md › Built in forge 26a-2): Google,
-// Microsoft and Slack. Each is metadata only; connector types name one in
+// Microsoft, Slack and Meta (forge 66d-2). Each is metadata only; connector types name one in
 // Type.OAuth, or let a connection choose one (Type.OAuth.Field).
 package providers
 
@@ -14,7 +14,12 @@ const (
 	Google    = "google"
 	Microsoft = "microsoft"
 	Slack     = "slack"
+	Meta      = "meta"
 )
+
+// MetaGraph is the Graph API version Meta's sign-in and the social.meta
+// type speak (forge 66d-2).
+const MetaGraph = "v21.0"
 
 // Scopes the mail, calendar, chat and docs types ask for.
 const (
@@ -127,9 +132,38 @@ func SlackProvider() connectors.OAuthProvider {
 	}
 }
 
+// MetaProvider is Facebook Login for Business (forge 66d-2): no refresh
+// tokens, so the code's short-lived token is traded for a long-lived one
+// (60 days) with fb_exchange_token, and traded again before it ends; the
+// account is the person's name. Page tokens read with a long-lived token
+// do not expire.
+func MetaProvider() connectors.OAuthProvider {
+	return connectors.OAuthProvider{
+		ID: Meta, Title: "Facebook",
+		AuthorizeURL:   "https://www.facebook.com/" + MetaGraph + "/dialog/oauth",
+		TokenURL:       "https://graph.facebook.com/" + MetaGraph + "/oauth/access_token",
+		PKCE:           true,
+		ScopeSeparator: ",",
+		Scopes: map[string]string{
+			"pages_show_list":           "Lists the Facebook Pages the person manages",
+			"pages_read_engagement":     "Reads a Page's posts, their reactions and comments",
+			"pages_manage_posts":        "Publishes and deletes a Page's posts",
+			"read_insights":             "Reads a Page's insights (reach, impressions, followers)",
+			"business_management":       "Reaches Pages owned through a Meta Business account",
+			"instagram_basic":           "Reads the Instagram professional account linked to a Page",
+			"instagram_content_publish": "Publishes images and carousels to that Instagram account",
+			"instagram_manage_insights": "Reads that Instagram account's insights",
+		},
+		UserInfoURL:  "https://graph.facebook.com/" + MetaGraph + "/me?fields=id,name",
+		AccountField: "name",
+		Register:     "https://developers.facebook.com/apps",
+		Exchange:     &connectors.OAuthExchange{Grant: "fb_exchange_token", Param: "fb_exchange_token"},
+	}
+}
+
 // All are every provider here.
 func All() []connectors.OAuthProvider {
-	return []connectors.OAuthProvider{GoogleProvider(), MicrosoftProvider(), SlackProvider()}
+	return []connectors.OAuthProvider{GoogleProvider(), MicrosoftProvider(), SlackProvider(), MetaProvider()}
 }
 
 // Contribute registers them.

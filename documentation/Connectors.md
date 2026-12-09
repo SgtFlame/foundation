@@ -794,3 +794,9 @@ Each step is tried once, and a service that cannot be reached is logged. Tested 
 - **Slack** has no styles: its channels list as chat.
 
 `TestStyledChannels` (msgtest), `TestPostsSubjects` (Teams) and `TestForums` (Discord) run `RunStyles`.
+
+## Changed in forge 66d-2: long-lived tokens by exchange, and Meta
+
+A provider whose code gives a short-lived token and no refresh token sets `OAuthProvider.Exchange` (`connectors.OAuthExchange{Grant, Param}`): the sign-in trades the code's token for a long-lived one at the token endpoint (`grant_type=<Grant>&<Param>=<token>` with the client's id and secret), and `Tokens` exchanges the stored token again within `oauth.ExchangeBefore` (7 days) of its expiry when it holds no refresh token, once across processes as a refresh is. A token endpoint answering with an `error` object (Meta's) is read: code 190 is `invalid_grant`, which marks the connection `error`, other codes `oauth_exception`. `oauthtest` has `ExchangeProvider()`/`ExchangeType()` (provider `testx`, counting `Exchanges`).
+
+`providers.MetaProvider()` (`meta`, Facebook Login on Graph `v21.0`, PKCE, scopes joined by `,`, the account named by `/me?fields=id,name`) exchanges with `fb_exchange_token`; its tokens last about 60 days and a Page token read with one does not expire. `social.meta` signs in with it ([Social.md](Social.md) › *Built in forge 66d-2*).

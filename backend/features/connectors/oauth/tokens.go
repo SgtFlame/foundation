@@ -32,7 +32,7 @@ func (s Tokens) Access(ctx context.Context, cd connections.Deps, tenant uint64, 
 	if !ok {
 		return connections.Tokens{}, connectors.Errorf(connectors.CodeAuth, "connection %s is not signed in", c.Name).NotRetryable()
 	}
-	if !s.stale(t) {
+	if !s.stale(cd, t) {
 		return t, nil
 	}
 	lctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -47,7 +47,7 @@ func (s Tokens) Access(ctx context.Context, cd connections.Deps, tenant uint64, 
 		if t, _, _, err = connections.ReadTokens(ctx, cd, tenant, now); err != nil {
 			return connections.Tokens{}, err
 		}
-		if !s.stale(t) {
+		if !s.stale(cd, t) {
 			return t, nil
 		}
 	}
@@ -62,10 +62,23 @@ func (s Tokens) holder() string {
 }
 
 // stale reports whether t expires within RefreshBefore and can be
-// refreshed.
-func (s Tokens) stale(t connections.Tokens) bool {
-	return t.RefreshToken != "" && !t.ExpiresAt.IsZero() && s.Deps.now().Add(RefreshBefore).After(t.ExpiresAt)
+// refreshed: with its refresh token, or by trading it again when its
+// provider exchanges tokens (forge 66d-2).
+func (s Tokens) stale(cd connections.Deps, t connections.Tokens) bool {
+	if t.ExpiresAt.IsZero() {
+		return false
+	}
+	now := s.Deps.now()
+	if t.RefreshToken != "" {
+		return now.Add(RefreshBefore).After(t.ExpiresAt)
+	}
+	p, ok := connectors.OAuthProviderOf(cd.Extensions, t.Provider)
+	return ok && p.Exchange != nil && now.Add(ExchangeBefore).After(t.ExpiresAt) && now.Before(t.ExpiresAt)
 }
+
+// ExchangeBefore is how long before a long-lived token expires it is
+// traded again (Meta's last 60 days; forge 66d-2).
+const ExchangeBefore = 7 * 24 * time.Hour
 
 func (s Tokens) refresh(ctx context.Context, cd connections.Deps, tenant uint64, c connections.Connection, t connections.Tokens) (connections.Tokens, error) {
 	args := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipal(tenant)}
@@ -77,7 +90,11 @@ func (s Tokens) refresh(ctx context.Context, cd connections.Deps, tenant uint64,
 	if err != nil {
 		return connections.Tokens{}, connectors.Errorf(connectors.CodeAuth, "%s", err.Error()).NotRetryable()
 	}
-	next, _, terr := s.Deps.token(ctx, p, reg, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {t.RefreshToken}})
+	form := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {t.RefreshToken}}
+	if t.RefreshToken == "" && p.Exchange != nil {
+		form = url.Values{"grant_type": {p.Exchange.Grant}, p.Exchange.Param: {t.AccessToken}}
+	}
+	next, _, terr := s.Deps.token(ctx, p, reg, form)
 	if terr != nil {
 		if terr.Code == "invalid_grant" {
 			connections.SetStatus(ctx, cd, tenant, c.ID, connections.StatusError, connections.SignInAgain)

@@ -21,8 +21,15 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 )
 
-// ProviderID is the test provider's id.
-const ProviderID = "test"
+// ProviderID is the test provider's id; ExchangeID the same server as a
+// provider without refresh tokens, whose tokens are traded for long-lived
+// ones (Meta's way, forge 66d-2).
+const (
+	ProviderID = "test"
+	ExchangeID = "testx"
+	// ExchangeGrant is the grant ExchangeProvider trades tokens with.
+	ExchangeGrant = "fb_exchange_token"
+)
 
 // Client is the registered app the provider knows.
 const (
@@ -45,6 +52,10 @@ type Server struct {
 	Refreshes atomic.Int64
 	// Delay holds each token answer, to let refreshes race.
 	Delay time.Duration
+	// Exchanges counts tokens traded for long-lived ones; LongLife is a
+	// long-lived token's life (60 days when zero).
+	Exchanges atomic.Int64
+	LongLife  time.Duration
 
 	mu      sync.Mutex
 	n       int
@@ -72,6 +83,24 @@ func (s *Server) Provider() connectors.OAuthProvider {
 	return connectors.OAuthProvider{ID: ProviderID, Title: "Test provider", AuthorizeURL: s.URL + "/authorize", TokenURL: s.URL + "/token",
 		RevokeURL: s.URL + "/revoke", UserInfoURL: s.URL + "/userinfo", AccountField: "email", PKCE: true,
 		Scopes: map[string]string{"read": "Reads the test service", "write": "Changes the test service"}, Register: "https://example.com/apps"}
+}
+
+// ExchangeProvider is the same server as a provider without refresh
+// tokens: a sign-in's token is traded for a long-lived one, and traded
+// again before it expires (forge 66d-2).
+func (s *Server) ExchangeProvider() connectors.OAuthProvider {
+	p := s.Provider()
+	p.ID, p.Title, p.RevokeURL = ExchangeID, "Test exchanging provider", ""
+	p.Exchange = &connectors.OAuthExchange{Grant: ExchangeGrant, Param: ExchangeGrant}
+	return p
+}
+
+// ExchangeType signs in with ExchangeProvider.
+func ExchangeType(contract string) connectors.Type {
+	t := Type(contract)
+	t.ID, t.OAuth = "test.oauthExchange", &connectors.OAuth{Provider: ExchangeID, Scopes: []string{"read"}}
+	t.Meta.Title, t.Meta.Description = "Test OAuth exchange", "Signs in with the test exchanging provider. For tests only."
+	return t
 }
 
 // Consent is the person approving on the authorize page: it checks the
@@ -134,6 +163,23 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		delete(s.refresh, r.PostForm.Get("refresh_token")) // rotated
 		account = a
 		s.Refreshes.Add(1)
+	case ExchangeGrant:
+		a, ok := s.access[r.PostForm.Get(ExchangeGrant)]
+		if !ok {
+			fail(w, "invalid_grant")
+			return
+		}
+		s.Exchanges.Add(1)
+		s.n++
+		at := fmt.Sprintf("long-%d", s.n)
+		s.access[at] = a
+		life := s.LongLife
+		if life == 0 {
+			life = 60 * 24 * time.Hour
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": at, "token_type": "bearer", "expires_in": int(life.Seconds())})
+		return
 	default:
 		fail(w, "unsupported_grant_type")
 		return
