@@ -154,6 +154,9 @@ import CropLandscapeIcon from '@mui/icons-material/CropLandscape'
 import CropFreeIcon from '@mui/icons-material/CropFree'
 // Scheduled reports in the Dashboards app (forge 48b-2c)
 import ScheduleSendIcon from '@mui/icons-material/ScheduleSend'
+import PublicIcon from '@mui/icons-material/Public'
+import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
+import AddLinkIcon from '@mui/icons-material/AddLink'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
@@ -243,6 +246,9 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   group: GroupIcon,
   link: LinkIcon,
   link_off: LinkOffIcon,
+  public: PublicIcon, // a client's social account (forge 66d-5)
+  hourglass_empty: HourglassEmptyIcon,
+  add_link: AddLinkIcon,
   undo: UndoIcon,
   record_voice_over: RecordVoiceOverIcon,
   upload_file: UploadFileIcon,
