@@ -1,0 +1,3 @@
+## Forge 62b-1: audiences and consent
+
+The `gtm` app gains marketing profiles (`gtmProfile`, a CRM contact's lifecycle stage, moved forward by the `onContact` and `onDealStage` triggers), topics, consents kept as evidence and never changed, and suppressions; `gtm.mayEmail` and `gtm.segmentCount`'s `topic` read consent at the moment they are asked ([GTM.md](../GTM.md) › *Built in forge 62b-1*). Later parts (bulk sending, sequences, the preference centre) must ask `gtm.mayEmail`'s rule at the moment of sending, never a copy, and record every change of mind as a new `gtmConsent` through `gtm.consent.record`.

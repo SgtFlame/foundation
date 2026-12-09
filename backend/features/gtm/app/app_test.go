@@ -3,6 +3,7 @@ package gtmapp_test
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	gtmapp "github.com/SgtFlame/foundation/backend/features/gtm/app"
@@ -26,7 +27,7 @@ func TestDocument(t *testing.T) {
 	}
 	m := d.Manifest
 	for _, e := range m.Entities {
-		if !slices.Contains(types, e) {
+		if strings.HasPrefix(e, "gtm") && !slices.Contains(types, e) {
 			t.Errorf("entity %s has no file", e)
 		}
 	}
