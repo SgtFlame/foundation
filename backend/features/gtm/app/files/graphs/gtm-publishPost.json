@@ -1,7 +1,7 @@
 {
   "id": "gtm-publishPost",
   "name": "Publish a social post",
-  "description": "The job that publishes a scheduled social post at its time (forge 62h-2c), as the person who scheduled it, enqueued by gtm.post.schedule and gtm.content.approve with an id naming the post and the time. Does nothing when the post is no longer scheduled for that time. A post that needs approval is checked against the approval gate (approvals' fn-approvals-gate) now, and held with the reason when its latest approval does not cover it. Its images are read from Volumes, then social.publishing's post.create publishes it under the key gtm-<post>, so a retried job, or one run again after a restart, publishes it once. The post becomes published with its id, address and time, and its content item published; a refusal makes it failed with the reason; a busy or unreachable network fails the run, and the job tries again.",
+  "description": "The job that publishes a scheduled social post at its time (forge 62h-2c), as the person who scheduled it, enqueued by gtm.post.schedule and gtm.content.approve with an id naming the post and the time. Does nothing when the post is no longer scheduled for that time. A post that needs approval is checked against the approval gate (approvals' fn-approvals-gate) now, and held with the reason when its latest approval does not cover it. A connection one client's account holds publishes only that client's posts (clients' fn-clients-accountGate, forge 66d-3): another client's post, or one for no client, fails with the reason; without the clients app every post passes. Its images are read from Volumes, then social.publishing's post.create publishes it under the key gtm-<post>, so a retried job, or one run again after a restart, publishes it once. The post becomes published with its id, address and time, and its content item published; a refusal makes it failed with the reason; a busy or unreachable network fails the run, and the job tries again.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:gtm",
@@ -250,11 +250,120 @@
       }
     },
     {
-      "id": "files",
+      "id": "acct",
+      "type": "flow.callGraph",
+      "title": "The client account gate: a client's account publishes only that client's posts",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "graph": "fn-clients-accountGate",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The connection the post publishes through"
+          },
+          {
+            "id": "item",
+            "name": "item",
+            "type": "string",
+            "description": "The post's content item (gtmContentItem), or empty"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "allowed",
+            "name": "allowed",
+            "type": "bool",
+            "description": "Whether the post may publish through the connection"
+          },
+          {
+            "id": "reason",
+            "name": "reason",
+            "type": "string",
+            "description": "Why not, or empty"
+          },
+          {
+            "id": "client",
+            "name": "client",
+            "type": "string",
+            "description": "The client whose account the connection is, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "acctItem",
       "type": "data.expression",
       "position": {
         "x": 1020,
         "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.item"
+      }
+    },
+    {
+      "id": "acctIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "acctArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSocialPost\", set: {status: \"failed\", problem: \"Not published: \" + string(reason ?? \"\")}}"
+      }
+    },
+    {
+      "id": "acctFail",
+      "type": "live.sendCommand",
+      "title": "Another client's account",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "acctFailed",
+      "type": "flow.return",
+      "title": "Another client's account",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, held, failed or published"
+          }
+        ]
+      }
+    },
+    {
+      "id": "files",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
       },
       "config": {
         "type": "json",
@@ -266,7 +375,7 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 600
+        "y": 800
       },
       "config": {
         "type": "json",
@@ -298,7 +407,7 @@
       "id": "imgIf",
       "type": "flow.branch",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 200
       }
     },
@@ -319,7 +428,7 @@
       "type": "live.sendCommand",
       "title": "An image cannot be read",
       "position": {
-        "x": 3060,
+        "x": 3740,
         "y": 200
       },
       "config": {
@@ -343,7 +452,7 @@
       "type": "flow.return",
       "title": "Failed",
       "position": {
-        "x": 3400,
+        "x": 4080,
         "y": 0
       },
       "config": {
@@ -361,7 +470,7 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 800
+        "y": 1000
       },
       "config": {
         "type": "string",
@@ -373,7 +482,7 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 1000
+        "y": 1200
       },
       "config": {
         "type": "string",
@@ -385,7 +494,7 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 1200
+        "y": 1400
       },
       "config": {
         "type": "string",
@@ -397,7 +506,7 @@
       "type": "connector.call",
       "title": "Publish it",
       "position": {
-        "x": 3060,
+        "x": 3740,
         "y": 400
       },
       "config": {
@@ -478,7 +587,7 @@
       "id": "refusedArgs",
       "type": "data.expression",
       "position": {
-        "x": 3400,
+        "x": 4080,
         "y": 200
       },
       "config": {
@@ -491,7 +600,7 @@
       "type": "live.sendCommand",
       "title": "The network refused it",
       "position": {
-        "x": 3740,
+        "x": 4420,
         "y": 0
       },
       "config": {
@@ -503,7 +612,7 @@
       "type": "flow.return",
       "title": "Refused",
       "position": {
-        "x": 4080,
+        "x": 4760,
         "y": 0
       },
       "config": {
@@ -520,7 +629,7 @@
       "id": "doneArgs",
       "type": "data.expression",
       "position": {
-        "x": 3400,
+        "x": 4080,
         "y": 400
       },
       "config": {
@@ -533,7 +642,7 @@
       "type": "live.sendCommand",
       "title": "It is published",
       "position": {
-        "x": 3740,
+        "x": 4420,
         "y": 200
       },
       "config": {
@@ -545,7 +654,7 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 1400
+        "y": 1600
       },
       "config": {
         "type": "string",
@@ -580,7 +689,7 @@
       "id": "itemIf",
       "type": "flow.branch",
       "position": {
-        "x": 4080,
+        "x": 4760,
         "y": 200
       }
     },
@@ -601,7 +710,7 @@
       "type": "live.sendCommand",
       "title": "Its item is published",
       "position": {
-        "x": 4420,
+        "x": 5100,
         "y": 0
       },
       "config": {
@@ -625,7 +734,7 @@
       "type": "flow.return",
       "title": "Published",
       "position": {
-        "x": 4760,
+        "x": 5440,
         "y": 0
       },
       "config": {
@@ -936,7 +1045,7 @@
         "pin": "false"
       },
       "to": {
-        "node": "imgIf",
+        "node": "acct",
         "pin": "then"
       }
     },
@@ -946,8 +1055,158 @@
         "pin": "true"
       },
       "to": {
+        "node": "acct",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "acctItem",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "acct",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "acctItem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "acct",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "acct",
+        "pin": "then"
+      },
+      "to": {
+        "node": "acctIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "acct",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "acctIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "acct",
+        "pin": "failed"
+      },
+      "to": {
         "node": "imgIf",
         "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "acctIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "imgIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "acct",
+        "pin": "reason"
+      },
+      "to": {
+        "node": "acctArgs",
+        "pin": "reason"
+      }
+    },
+    {
+      "from": {
+        "node": "acctIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "acctFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "acctFail",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "acctArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "acctFail",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "acctFail",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "acctFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "acctFail",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "acctFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "failedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "acctFailed",
+        "pin": "status"
       }
     },
     {
@@ -1028,16 +1287,6 @@
       "to": {
         "node": "imgFailed",
         "pin": "status"
-      }
-    },
-    {
-      "from": {
-        "node": "plan",
-        "pin": "value"
-      },
-      "to": {
-        "node": "conn",
-        "pin": "plan"
       }
     },
     {

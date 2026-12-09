@@ -47,3 +47,15 @@ It has no events: metrics are pulled back on a schedule (62h-2c). Go types are `
 - Errors: Graph codes 190 and 102 are `auth`, 10 and 200 to 299 (permissions) `auth`, 4, 17, 32, 613 and 80000s `rateLimited`, 100/33 `notFound`, 1, 2 and transient ones `unavailable`, other codes `invalid`.
 
 `meta/metasim` is the pretend Graph API, written from Meta's references (the person's token for `/me/accounts`, the Page token elsewhere, unpublished photos attached once, an Instagram `image_url` it served, captions of at most 2,200, containers finished before publishing; `Engage`, `SetFollowers`, `Expire`, `Fail`). `contracttest.Options` gained `ImageRequired` (every post with an image, a bare post `invalid`) and `NoDelete` (`post.delete` `notSupported`); `social.meta` passes the suite for both networks. A real run with a test Page waits for Meta's app review and Dec 15.
+
+## Built in forge 66d-2b
+
+`social.ayrshare` (`features/social/ayrshare`) is LinkedIn through Ayrshare's social media API, a paid service that holds the LinkedIn sign-in (LinkedIn gives its page posting and page analytics APIs only to approved partners; the user, 2026-12-09: use a third-party API for LinkedIn even if it costs). A connection is one Ayrshare profile's LinkedIn account, a company page or a personal profile: settings `network` (`linkedin`), `profileKey` (the client's Ayrshare User Profile; the account's Primary Profile when empty) and the secret `apiKey`.
+
+- `account.check` reads `GET /api/user`'s `displayNames` entry for LinkedIn; none linked is `auth`. Limits: 3,000 characters, 9 images of at most 5 MB.
+- `post.create` uploads each image to `POST /api/media/upload` as a base64 data URI, then `POST /api/post` with `mediaUrls`, the descriptions as `linkedInOptions.altText` and the key as `idempotencyKey`, so Ayrshare refuses a second post under one key. The session and the connector ledger answer a key already published; a key Ayrshare refuses as used that neither knows is `conflict`, never a second post. A post's id is Ayrshare's post id (what delete and analytics take), its `url` LinkedIn's.
+- `post.delete` is `DELETE /api/post`; Ayrshare's codes 114 (not found) and 383 (already deleted) answer `deleted: false`.
+- `post.metrics` asks `POST /api/analytics/post` per post: `likeCount`, `commentCount`, `shareCount` (reposts), `impressionCount`, `clickCount`; an unknown post is missing.
+- `account.insights` gives today's followers only (`social.FollowersToday`): Ayrshare gives LinkedIn's lifetime totals (`followers.totalFollowerCount` for a page, `followersCount` for a person), not counts per day.
+
+Test against `ayrshare/ayrsharesim`, written from Ayrshare's API reference; it answers a used `idempotencyKey` with a 400 naming the key, which Ayrshare does not document, so the type reads the message. `TestReal` runs the suite against a real account with `AYRSHARE_API_KEY` (and `AYRSHARE_PROFILE_KEY`). Ayrshare reads only pages a page admin linked to it; no API reads LinkedIn pages one does not manage.

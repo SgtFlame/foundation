@@ -1,0 +1,578 @@
+{
+  "id": "fn-clients-addAccount",
+  "name": "Add a client account",
+  "description": "Makes a social.publishing connection one of a client's accounts (forge 66d-3), as the caller: reads the account from the network (account.check, through the connection, which the caller must be allowed to use), refuses a connection another client already holds, and keeps it on the client as a cwAccount matched on its connection, so adding it again refreshes the same account. Holding the connection on the client means only that client's posts (fn-clients-accountGate) and reports use it. The clients app's onAccount trigger then reads its last 30 days of counts. Gives the account's network and handle.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The social.publishing connection's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {connection: string(connection ?? \"\")}, limit: 20}"
+      }
+    },
+    {
+      "id": "holders",
+      "type": "records.query",
+      "title": "Accounts on this connection",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwAccount"
+      }
+    },
+    {
+      "id": "check",
+      "type": "data.expression",
+      "title": "Why it cannot be done",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let other = filter(holders ?? [], string(#.client ?? \"\") != string(cid ?? \"\"));\nclient == nil ? \"there is no client \" + string(cid ?? \"\") :\ntrim(string(connection ?? \"\")) == \"\" ? \"name the connection to add\" :\nlen(other) > 0 ? \"the connection is already the account of another client (\" + string(other[0].client) + \"); one connection is one client's\" : \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "why != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "read",
+      "type": "connector.call",
+      "title": "Read the account",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "contract": "social.publishing@1",
+        "operation": "account.check",
+        "outputs": [
+          {
+            "id": "network",
+            "name": "Network",
+            "type": "string",
+            "description": "The network, e.g. bluesky, mastodon"
+          },
+          {
+            "id": "handle",
+            "name": "Handle",
+            "type": "string",
+            "description": "The account's handle, e.g. axiom.bsky.social or @axiom@mastodon.social"
+          },
+          {
+            "id": "name",
+            "name": "Name",
+            "type": "string",
+            "description": "Its display name"
+          },
+          {
+            "id": "url",
+            "name": "Url",
+            "type": "string",
+            "description": "Its profile's address"
+          },
+          {
+            "id": "maxLength",
+            "name": "MaxLength",
+            "type": "number",
+            "description": "The longest post text the network takes, in characters"
+          },
+          {
+            "id": "maxImages",
+            "name": "MaxImages",
+            "type": "number",
+            "description": "How many images a post may carry"
+          }
+        ],
+        "connection": true,
+        "effect": "read",
+        "sample": {
+          "handle": "axiom.bsky.social",
+          "maxImages": 4,
+          "maxLength": 300,
+          "name": "Axiom",
+          "network": "bluesky",
+          "url": "https://bsky.app/profile/axiom.bsky.social"
+        },
+        "title": "Check the account"
+      }
+    },
+    {
+      "id": "readError",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"The network refused the account: \" + string(error?.message ?? \"an error\")"
+      }
+    },
+    {
+      "id": "notRead",
+      "type": "flow.return",
+      "title": "The account cannot be read",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "title": "The account, matched on its connection",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwAccount\", match: \"connection\", values: {client: string(cid), connection: string(conn), network: string(network ?? \"\"), handle: string(handle ?? \"\"), name: string(name ?? \"\"), url: string(url ?? \"\"), status: \"active\", problem: nil}}"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "command": "record.upsert"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Added",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "network",
+            "type": "string",
+            "description": "The account's network"
+          },
+          {
+            "id": "handle",
+            "type": "string",
+            "description": "The account's handle"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failedKeep",
+      "type": "flow.return",
+      "title": "Not kept on the client",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "q",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "holders",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "holders",
+        "pin": "records"
+      },
+      "to": {
+        "node": "check",
+        "pin": "holders"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "check",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "check",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "read",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "read",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "error"
+      },
+      "to": {
+        "node": "readError",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "notRead",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "readError",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notRead",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "args",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "args",
+        "pin": "conn"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "network"
+      },
+      "to": {
+        "node": "args",
+        "pin": "network"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "handle"
+      },
+      "to": {
+        "node": "args",
+        "pin": "handle"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "name"
+      },
+      "to": {
+        "node": "args",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "url"
+      },
+      "to": {
+        "node": "args",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "network"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "network"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "handle"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "handle"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failedKeep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failedKeep",
+        "pin": "error"
+      }
+    }
+  ]
+}

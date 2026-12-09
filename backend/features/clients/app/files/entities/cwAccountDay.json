@@ -1,0 +1,101 @@
+{
+  "id": "cwAccountDay",
+  "name": "Account day",
+  "owner": "app:clients",
+  "description": "One day of a client account's counts (forge 66d-3), kept by the daily insights job (clients-accountInsights) at the key <account>-<day>, so a retried job writes a day once and a later read of the same day replaces its counts. A count the network does not give is left empty.",
+  "titleField": "key",
+  "fields": [
+    {
+      "id": "key",
+      "name": "Key",
+      "type": "text",
+      "description": "<account>-<day>, the record's match key",
+      "required": true
+    },
+    {
+      "id": "account",
+      "name": "Account",
+      "type": "relation",
+      "description": "The account",
+      "relation": {
+        "entity": "cwAccount"
+      },
+      "required": true
+    },
+    {
+      "id": "client",
+      "name": "Client",
+      "type": "relation",
+      "description": "The account's client",
+      "relation": {
+        "entity": "cwClient"
+      },
+      "required": true
+    },
+    {
+      "id": "day",
+      "name": "Day",
+      "type": "date",
+      "description": "The day, in UTC",
+      "required": true
+    },
+    {
+      "id": "network",
+      "name": "Network",
+      "type": "text",
+      "description": "The account's network"
+    },
+    {
+      "id": "followers",
+      "name": "Followers",
+      "type": "number",
+      "description": "Followers at the end of the day"
+    },
+    {
+      "id": "reach",
+      "name": "Reach",
+      "type": "number",
+      "description": "Accounts that saw the account's content that day"
+    },
+    {
+      "id": "impressions",
+      "name": "Impressions",
+      "type": "number",
+      "description": "Times the account's content was shown that day"
+    },
+    {
+      "id": "engagements",
+      "name": "Engagements",
+      "type": "number",
+      "description": "Likes, comments, shares, saves and clicks that day"
+    },
+    {
+      "id": "profileViews",
+      "name": "Profile views",
+      "type": "number",
+      "description": "Visits to the profile that day"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_key",
+      "fields": [
+        "key"
+      ]
+    },
+    {
+      "id": "by_client",
+      "fields": [
+        "client",
+        "day"
+      ]
+    },
+    {
+      "id": "by_account",
+      "fields": [
+        "account",
+        "day"
+      ]
+    }
+  ]
+}

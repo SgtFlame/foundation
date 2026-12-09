@@ -6,6 +6,8 @@
   "entities": [
     "cwClient",
     "cwRetainer",
+    "cwAccount",
+    "cwAccountDay",
     "crmCompany",
     "crmContact",
     "crmDeal",
@@ -41,10 +43,12 @@
       "id": "manager",
       "title": "Client manager",
       "installer": true,
-      "description": "Runs the client work: changes every client and retainer, makes client spaces, and reads the CRM companies, contacts and deals and the content items that count toward a retainer",
+      "description": "Runs the client work: changes every client, retainer and client account, makes client spaces, and reads the CRM companies, contacts and deals and the content items that count toward a retainer",
       "actions": [
         "entity:cwClient.*",
         "entity:cwRetainer.*",
+        "entity:cwAccount.*",
+        "entity:cwAccountDay.*",
         "entity:crmCompany.read",
         "entity:crmContact.read",
         "entity:crmDeal.read",
@@ -56,14 +60,18 @@
     {
       "id": "contributor",
       "title": "Client contributor",
-      "description": "Granted on one client, for a subcontracted designer or writer: reads that client and its retainer, and no other client. Their reach into the client's content, tasks and pages comes from those apps' own roles, granted beside it",
+      "description": "Granted on one client, for a subcontracted designer or writer: reads that client, its retainer and its accounts' counts, and no other client. Their reach into the client's content, tasks and pages comes from those apps' own roles, granted beside it",
       "actions": [
         "entity:cwClient.read",
-        "entity:cwRetainer.read"
+        "entity:cwRetainer.read",
+        "entity:cwAccount.read",
+        "entity:cwAccountDay.read"
       ],
       "rowRules": {
         "cwClient": "principal.hasRole('contributor', [string(record._id ?? \"\")])",
-        "cwRetainer": "principal.hasRole('contributor', [string(record.client ?? \"\")])"
+        "cwRetainer": "principal.hasRole('contributor', [string(record.client ?? \"\")])",
+        "cwAccount": "principal.hasRole('contributor', [string(record.client ?? \"\")])",
+        "cwAccountDay": "principal.hasRole('contributor', [string(record.client ?? \"\")])"
       },
       "agentWarning": "An agent that is a Client contributor reads that client, its approvers and its retainer"
     }
@@ -110,6 +118,20 @@
       "title": "Add the Client work pipeline",
       "effect": "write",
       "description": "Makes the CRM's Client work pipeline (Lead, Discovery call, Proposal sent, Won, Lost) at the id client-work, once; a deal won on it proposes its company as a client. Sales managers only. Gives the pipeline's id"
+    },
+    {
+      "name": "addAccount",
+      "graph": "fn-clients-addAccount",
+      "title": "Add a client account",
+      "effect": "write",
+      "description": "Makes a social.publishing connection one of a client's accounts (args {client, connection}), as the caller: reads the account from the network (account.check), refuses a connection another client holds, and keeps it on the client (cwAccount), held so only that client's posts and reports use it; adding it again refreshes it. Its last 30 days of counts are read at once, then daily. Gives the account's network and handle"
+    },
+    {
+      "name": "accounts",
+      "graph": "fn-clients-accounts",
+      "title": "A client's accounts",
+      "effect": "read",
+      "description": "A client's social accounts (args {client, days?}) with their network, handle, followers and status, and each account's daily counts (followers, reach, impressions, engagements, profile views) for the last days (30 when left out, at most 93), oldest first"
     }
   ],
   "triggers": [
@@ -118,6 +140,18 @@
       "graph": "clients-onDealWon",
       "title": "A deal on the Client work pipeline was won",
       "description": "Proposes the deal's company as a client, as the app, and notifies the deal's owner, once per company"
+    },
+    {
+      "id": "onAccount",
+      "graph": "clients-onAccount",
+      "title": "A client account was added",
+      "description": "Reads a new client account's last 30 days of counts at once, as the app, by the insights job (forge 66d-3)"
+    },
+    {
+      "id": "onInsightsDay",
+      "graph": "clients-onInsightsDay",
+      "title": "Client accounts' daily counts",
+      "description": "Every day at 07:00 UTC, as the app, enqueues the insights job for each client account, once per account and day (forge 66d-3)"
     }
   ],
   "requires": {

@@ -58,6 +58,9 @@ func TestDocument(t *testing.T) {
 			}
 		}
 	}
+	// and the graphs other apps call: Go to market's publish job asks the
+	// account gate (forge 66d-3)
+	need = append(need, "fn-clients-accountGate")
 	for _, g := range graphs {
 		if !slices.Contains(need, g) {
 			t.Errorf("graph %s is not used", g)

@@ -1,0 +1,2 @@
+## Forge 66d-3: client accounts
+The `clients` app keeps a client's social accounts (`cwAccount`, a held `social.publishing@1` connection, added by `clients.addAccount`) and their daily counts (`cwAccountDay`, written by the keyed `clients-accountInsights` job as the app, daily and when an account is added), and Go to market's publish job asks `fn-clients-accountGate` so a client's account publishes only that client's posts ([Clients.md](Clients.md) › *Changed in forge 66d-3*). A report on a client's audience reads `cwAccountDay`, never the network.
