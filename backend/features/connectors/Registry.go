@@ -261,7 +261,7 @@ type ContractInfo struct {
 	Types    []string `json:"types"`  // the types implementing it
 	Online   bool     `json:"online"` // one of its types is online
 	// NeedsConnection is set when a call names a connection: some type
-	// implementing it needs one.
+	// implementing it needs one, or none implements it yet.
 	NeedsConnection bool `json:"needsConnection"`
 }
 
@@ -372,6 +372,12 @@ func (r *Registry) Catalog(ctx context.Context, tenant uint64) (Catalog, error) 
 	}
 	out := Catalog{Contracts: []ContractInfo{}, Types: []TypeInfo{}, Surfaces: []SurfaceEntry{}}
 	for _, c := range contracts {
+		// no type implements it here yet: a call names a connection unless
+		// a type says it needs none, so a graph's connection pin does not
+		// come and go with the adapters a process happens to hold
+		if len(c.Types) == 0 {
+			c.NeedsConnection = true
+		}
 		slices.Sort(c.Types)
 		out.Contracts = append(out.Contracts, *c)
 	}

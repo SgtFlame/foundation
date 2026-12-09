@@ -15,9 +15,8 @@ func init() {
 	Register(Feature{
 		Name: "dashboards",
 		Contribute: func(reg *extensions.Registry, env *Env) error {
-			dashboardsnodes.Contribute(reg, func() recordsdata.Deps { return env.RecordDeps() })
-			// Render chart (forge 48b-1a): PNGs drawn in a child of this program
-			dashboardsnodes.ContributeRender(reg, func() chart.Renderer {
+			// Render chart (forge 48b-1a) draws PNGs in a child of this program
+			dashboardsnodes.Contribute(reg, func() recordsdata.Deps { return env.RecordDeps() }, func() chart.Renderer {
 				if exe := env.Executable(); exe != "" {
 					return chart.Child(exe)
 				}

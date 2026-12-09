@@ -1,0 +1,2274 @@
+{
+  "id": "dashboards-sendReport",
+  "name": "Send a scheduled report",
+  "description": "The job that sends a scheduled report (forge 48b-1b), run as the report's owner, so every number is what they may read: enqueued by dashboards.report.save for the next send (id dash-rep-<report>-<period>-v<version>) and by dashboards.report.send to send now. A scheduled send that its report no longer plans (turned off, changed since, deleted) does nothing; one that runs plans the following send first, so a failed send never stops the schedule. Each widget is read with its dashboard's filters (Read widget) and drawn as a chart (Render chart); the charts are mailed inline through the owner's mail connection under the message id dash-rep-<report>-<period>@axiom.report, so a retried job mails once, and posted as images to the Nexus channel as one message whose id names the send. The report keeps when it went out and what failed.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:dashboards",
+  "variables": [
+    {
+      "id": "html",
+      "name": "HTML",
+      "type": "string"
+    },
+    {
+      "id": "atts",
+      "name": "Attachments",
+      "type": "json"
+    },
+    {
+      "id": "files",
+      "name": "Files",
+      "type": "json"
+    },
+    {
+      "id": "problems",
+      "name": "Problems",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "report",
+            "type": "string",
+            "description": "The scheduled report's id"
+          },
+          {
+            "id": "version",
+            "type": "number",
+            "description": "The schedule version the send was planned for"
+          },
+          {
+            "id": "period",
+            "type": "string",
+            "description": "The send's local date (yyyymmdd), or now"
+          },
+          {
+            "id": "at",
+            "type": "string",
+            "description": "When it was planned to go out, RFC 3339"
+          },
+          {
+            "id": "now",
+            "type": "bool",
+            "optional": true,
+            "description": "Sent now on request, outside the schedule"
+          }
+        ]
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The report",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "dashReport"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "Whether it goes out, and where",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = record;\nlet due = r != nil && ((asked ?? false) == true || (r.enabled ?? false) == true && int(r.version ?? 0) == int(version ?? -1) && string(r.nextPeriod ?? \"\") == string(period ?? \"\"));\nlet emails = r?.emails ?? [];\nlet key = \"dash-rep-\" + string(report) + \"-\" + string(period) + ((asked ?? false) == true ? \"-\" + string(date(string(at)).Unix()) : \"\");\n{due: due, chain: due && (asked ?? false) != true,\n mail: due && len(emails) > 0 && string(r?.connection ?? \"\") != \"\" && string(r?.from ?? \"\") != \"\",\n channel: due && string(r?.channel ?? \"\") != \"\",\n key: key, dashboard: string(r?.dashboard ?? \"none\"), title: string(r?.title ?? \"Report\"),\n label: date(string(at)).Format(\"Monday 2 January 2006\")}"
+      }
+    },
+    {
+      "id": "due",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.due"
+      }
+    },
+    {
+      "id": "dueIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "skippedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Not planned now",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped or sent"
+          }
+        ]
+      }
+    },
+    {
+      "id": "steps",
+      "type": "flow.sequence",
+      "title": "Plan the next send, then send this one",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "chain",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.chain"
+      }
+    },
+    {
+      "id": "chainIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "next",
+      "type": "dashboards.reportNext",
+      "title": "The following send",
+      "position": {
+        "x": 680,
+        "y": 200
+      }
+    },
+    {
+      "id": "hasNext",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(problem ?? \"\") == \"\""
+      }
+    },
+    {
+      "id": "nextIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "nextId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"dash-rep-\" + report + \"-\" + period + \"-v\" + string(int(record.version))"
+      }
+    },
+    {
+      "id": "nextInputs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{report: report, version: int(record.version), period: period, at: at, now: false}"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Plan the following send",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "graph": "dashboards-sendReport"
+      }
+    },
+    {
+      "id": "nextSet",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"dashReport\", set: {nextAt: at, nextPeriod: period}}"
+      }
+    },
+    {
+      "id": "planned",
+      "type": "live.sendCommand",
+      "title": "Note the following send",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "dashId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.dashboard"
+      }
+    },
+    {
+      "id": "dash",
+      "type": "records.get",
+      "title": "Its dashboard",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "dashDashboard"
+      }
+    },
+    {
+      "id": "wq",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {dashboard: plan.dashboard}, sort: [{field: \"position\"}], limit: 24}"
+      }
+    },
+    {
+      "id": "widgets",
+      "type": "records.query",
+      "title": "Its widgets, in order",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "entity": "dashWidget"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each widget",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "read",
+      "type": "dashboards.read",
+      "title": "Its numbers, as the owner",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "spec",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.spec"
+      }
+    },
+    {
+      "id": "w",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "number",
+        "expr": "720"
+      }
+    },
+    {
+      "id": "h",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "number",
+        "expr": "360"
+      }
+    },
+    {
+      "id": "render",
+      "type": "dashboards.render",
+      "title": "Its chart",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "drawn",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(png ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "drawnIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 0
+      }
+    },
+    {
+      "id": "problemsV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
+      "id": "problemsNext",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([problems ?? [], [string(item.title ?? \"A widget\") + \": \" + string(problem ?? \"\") + string(rp ?? \"\")]])"
+      }
+    },
+    {
+      "id": "addProblem",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
+      "id": "ways",
+      "type": "flow.sequence",
+      "title": "Keep it for each way out",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "mailOn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.mail"
+      }
+    },
+    {
+      "id": "mailIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4420,
+        "y": 0
+      }
+    },
+    {
+      "id": "upMail",
+      "type": "records.uploadFile",
+      "title": "The chart, for the mail",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "entity": "dashReport",
+        "encoding": "base64"
+      }
+    },
+    {
+      "id": "pngType",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"image/png\""
+      }
+    },
+    {
+      "id": "attsV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "variable": "atts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "attsNext",
+      "type": "data.expression",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([atts ?? [], [({file: file, name: name, contentType: \"image/png\", contentId: \"w\" + string(index), inline: true})]])"
+      }
+    },
+    {
+      "id": "addAtt",
+      "type": "data.setVariable",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "variable": "atts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "htmlV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "variable": "html",
+        "type": "string"
+      }
+    },
+    {
+      "id": "htmlNext",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "let t = replace(replace(replace(string(item.title ?? \"\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\");\n(html ?? \"\") + \"<h3 style=\\\"font-family:sans-serif;margin:24px 0 8px\\\">\" + t + \"</h3><img src=\\\"cid:w\" + string(index) + \"\\\" alt=\\\"\" + t + \"\\\" width=\\\"720\\\" style=\\\"max-width:100%;border:1px solid #e3e3e3;border-radius:8px\\\">\""
+      }
+    },
+    {
+      "id": "addHtml",
+      "type": "data.setVariable",
+      "position": {
+        "x": 5780,
+        "y": 0
+      },
+      "config": {
+        "variable": "html",
+        "type": "string"
+      }
+    },
+    {
+      "id": "chanOn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.channel"
+      }
+    },
+    {
+      "id": "chanIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4420,
+        "y": 200
+      }
+    },
+    {
+      "id": "upChan",
+      "type": "records.uploadFile",
+      "title": "The chart, for the channel",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage",
+        "encoding": "base64"
+      }
+    },
+    {
+      "id": "filesV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1600
+      },
+      "config": {
+        "variable": "files",
+        "type": "json"
+      }
+    },
+    {
+      "id": "filesNext",
+      "type": "data.expression",
+      "position": {
+        "x": 5100,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([files ?? [], [file]])"
+      }
+    },
+    {
+      "id": "addFile",
+      "type": "data.setVariable",
+      "position": {
+        "x": 5440,
+        "y": 200
+      },
+      "config": {
+        "variable": "files",
+        "type": "json"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.sequence",
+      "title": "Mail it, post it, note it",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "count": 3
+      }
+    },
+    {
+      "id": "mailOn2",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 2000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.mail && len(atts ?? []) > 0"
+      }
+    },
+    {
+      "id": "mailIf2",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 400
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record.connection)"
+      }
+    },
+    {
+      "id": "message",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 2200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{messageId: plan.key + \"@axiom.report\", from: {address: string(record.from)},\n to: map(record.emails ?? [], ({address: string(#)})),\n subject: plan.title + \" — \" + plan.label, format: \"html\",\n body: \"<div style=\\\"font-family:sans-serif\\\"><h2 style=\\\"margin:0 0 4px\\\">\" + replace(replace(plan.title, \"&\", \"&amp;\"), \"<\", \"&lt;\") + \"</h2><p style=\\\"color:#5f6368;margin:0 0 8px\\\">\" + plan.label + \"</p>\" + (html ?? \"\") + \"<p style=\\\"color:#5f6368;font-size:12px;margin-top:24px\\\">Sent by Axiom Dashboards.</p></div>\",\n attachments: atts}"
+      }
+    },
+    {
+      "id": "send",
+      "type": "connector.call",
+      "title": "Mail it",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "contract": "mail.transport@1",
+        "operation": "send",
+        "inputs": [
+          {
+            "id": "message",
+            "name": "Message",
+            "type": "json",
+            "description": "The message to send"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "accepted",
+            "name": "Accepted",
+            "type": "json",
+            "description": "The addresses the server accepted"
+          },
+          {
+            "id": "messageId",
+            "name": "MessageId",
+            "type": "string",
+            "description": "The sent message's Message-ID"
+          },
+          {
+            "id": "raw",
+            "name": "Raw",
+            "type": "json",
+            "description": "The MIME sent, in the tenant's file store, uploaded as the caller (for a Sent folder)"
+          },
+          {
+            "id": "rejected",
+            "name": "Rejected",
+            "type": "json",
+            "description": "The addresses it refused, each with the server's reason"
+          }
+        ],
+        "connection": true,
+        "effect": "send",
+        "sample": {
+          "accepted": [
+            "ana@example.com"
+          ],
+          "messageId": "r1.7f3a@example.org",
+          "raw": {
+            "contentType": "message/rfc822",
+            "id": "7340040",
+            "name": "message.eml",
+            "size": 2210
+          },
+          "rejected": []
+        },
+        "title": "Send a message"
+      }
+    },
+    {
+      "id": "sendProblemsV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1800
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
+      "id": "sendProblem",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([problems ?? [], [\"The mail was not sent: \" + string(error?.message ?? \"an error\")]])"
+      }
+    },
+    {
+      "id": "addSendProblem",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
+      "id": "chanOn2",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 2400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.channel && len(files ?? []) > 0"
+      }
+    },
+    {
+      "id": "chanIf2",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 600
+      }
+    },
+    {
+      "id": "postId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 2600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"dashrep-\" + replace(plan.key, \"dash-rep-\", \"\")"
+      }
+    },
+    {
+      "id": "postArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 2800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{channel: string(record.channel), text: \"📊 **\" + plan.title + \"**, \" + plan.label, files: files}"
+      }
+    },
+    {
+      "id": "post",
+      "type": "live.sendCommand",
+      "title": "Post it to the channel",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "command": "nexus.message.post"
+      }
+    },
+    {
+      "id": "postProblemsV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2000
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
+      "id": "postProblem",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([problems ?? [], [\"The channel post was refused: \" + string(message ?? \"\")]])"
+      }
+    },
+    {
+      "id": "addPostProblem",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
+      "id": "doneProblems",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2200
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
+      "id": "doneNow",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 2400
+      }
+    },
+    {
+      "id": "doneSet",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"dashReport\", set: {lastPeriod: (asked ?? false) == true ? nil : period, lastSentAt: time, lastProblem: len(problems ?? []) == 0 ? nil : join(problems, \"; \"), sends: int(record.sends ?? 0) + 1}}"
+      }
+    },
+    {
+      "id": "note",
+      "type": "live.sendCommand",
+      "title": "Note the send",
+      "position": {
+        "x": 2720,
+        "y": 800
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "sentStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"sent\""
+      }
+    },
+    {
+      "id": "sent",
+      "type": "flow.return",
+      "title": "Sent",
+      "position": {
+        "x": 3060,
+        "y": 800
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped or sent"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "report"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "report"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "version"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "version"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "period"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "at"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "now"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "asked"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "due",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "dueIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "due",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dueIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "dueIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skippedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "dueIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chain",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "chainIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "chain",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chainIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "next",
+        "pin": "schedule"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "at"
+      },
+      "to": {
+        "node": "next",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "hasNext",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "chainIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "nextIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasNext",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "report"
+      },
+      "to": {
+        "node": "nextId",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "period"
+      },
+      "to": {
+        "node": "nextId",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "nextId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "report"
+      },
+      "to": {
+        "node": "nextInputs",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "nextInputs",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "period"
+      },
+      "to": {
+        "node": "nextInputs",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "at"
+      },
+      "to": {
+        "node": "nextInputs",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "nextIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "nextId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "nextInputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "at"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "at"
+      },
+      "to": {
+        "node": "nextSet",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "period"
+      },
+      "to": {
+        "node": "nextSet",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "enqueue",
+        "pin": "then"
+      },
+      "to": {
+        "node": "planned",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "report"
+      },
+      "to": {
+        "node": "planned",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "nextSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "planned",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dashId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "dashId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dash",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wq",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "wq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "widgets",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widgets",
+        "pin": "records"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "spec",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "spec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "spec"
+      }
+    },
+    {
+      "from": {
+        "node": "dash",
+        "pin": "record"
+      },
+      "to": {
+        "node": "read",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "render",
+        "pin": "widget"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "render",
+        "pin": "groups"
+      }
+    },
+    {
+      "from": {
+        "node": "w",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "width"
+      }
+    },
+    {
+      "from": {
+        "node": "h",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "height"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "png"
+      },
+      "to": {
+        "node": "drawn",
+        "pin": "png"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "drawnIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "drawn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "drawnIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "drawnIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "addProblem",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "problemsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "problemsNext",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "problemsNext",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "problemsNext",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "problemsNext",
+        "pin": "rp"
+      }
+    },
+    {
+      "from": {
+        "node": "problemsNext",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addProblem",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "drawnIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ways",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mailOn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ways",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "mailIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mailOn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mailIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "mailIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "upMail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "name"
+      },
+      "to": {
+        "node": "upMail",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "pngType",
+        "pin": "value"
+      },
+      "to": {
+        "node": "upMail",
+        "pin": "contentType"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "png"
+      },
+      "to": {
+        "node": "upMail",
+        "pin": "content"
+      }
+    },
+    {
+      "from": {
+        "node": "upMail",
+        "pin": "then"
+      },
+      "to": {
+        "node": "addAtt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "attsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "attsNext",
+        "pin": "atts"
+      }
+    },
+    {
+      "from": {
+        "node": "upMail",
+        "pin": "file"
+      },
+      "to": {
+        "node": "attsNext",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "name"
+      },
+      "to": {
+        "node": "attsNext",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "index"
+      },
+      "to": {
+        "node": "attsNext",
+        "pin": "index"
+      }
+    },
+    {
+      "from": {
+        "node": "attsNext",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addAtt",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "addAtt",
+        "pin": "then"
+      },
+      "to": {
+        "node": "addHtml",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "htmlV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "htmlNext",
+        "pin": "html"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "htmlNext",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "index"
+      },
+      "to": {
+        "node": "htmlNext",
+        "pin": "index"
+      }
+    },
+    {
+      "from": {
+        "node": "htmlNext",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addHtml",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chanOn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ways",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "chanIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "chanOn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chanIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "chanIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "upChan",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "name"
+      },
+      "to": {
+        "node": "upChan",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "pngType",
+        "pin": "value"
+      },
+      "to": {
+        "node": "upChan",
+        "pin": "contentType"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "png"
+      },
+      "to": {
+        "node": "upChan",
+        "pin": "content"
+      }
+    },
+    {
+      "from": {
+        "node": "upChan",
+        "pin": "then"
+      },
+      "to": {
+        "node": "addFile",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "filesV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "filesNext",
+        "pin": "files"
+      }
+    },
+    {
+      "from": {
+        "node": "upChan",
+        "pin": "file"
+      },
+      "to": {
+        "node": "filesNext",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "filesNext",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addFile",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mailOn2",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "attsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mailOn2",
+        "pin": "atts"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "mailIf2",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mailOn2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mailIf2",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "message",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "message",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "htmlV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "message",
+        "pin": "html"
+      }
+    },
+    {
+      "from": {
+        "node": "attsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "message",
+        "pin": "atts"
+      }
+    },
+    {
+      "from": {
+        "node": "mailIf2",
+        "pin": "true"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "message",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "addSendProblem",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sendProblemsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sendProblem",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "error"
+      },
+      "to": {
+        "node": "sendProblem",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "sendProblem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addSendProblem",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chanOn2",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "filesV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chanOn2",
+        "pin": "files"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "chanIf2",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "chanOn2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chanIf2",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "filesV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "files"
+      }
+    },
+    {
+      "from": {
+        "node": "chanIf2",
+        "pin": "true"
+      },
+      "to": {
+        "node": "post",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "postArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "addPostProblem",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postProblemsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postProblem",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "message"
+      },
+      "to": {
+        "node": "postProblem",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "postProblem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addPostProblem",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "note",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "report"
+      },
+      "to": {
+        "node": "note",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "doneProblems",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneSet",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "doneNow",
+        "pin": "time"
+      },
+      "to": {
+        "node": "doneSet",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "period"
+      },
+      "to": {
+        "node": "doneSet",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "now"
+      },
+      "to": {
+        "node": "doneSet",
+        "pin": "asked"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "doneSet",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "doneSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "note",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "note",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "sent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "note",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "sent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sentStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sent",
+        "pin": "status"
+      }
+    }
+  ]
+}

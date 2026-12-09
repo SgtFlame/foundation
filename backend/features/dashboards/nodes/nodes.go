@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -28,9 +29,74 @@ const ReadID = "dashboards.read"
 // RenderID is the Render chart node's type id (forge 48b-1a).
 const RenderID = "dashboards.render"
 
-// ContributeRender registers Render chart; render gives the PNG renderer
+// NextID is the Next report time node's type id (forge 48b-1b).
+const NextID = "dashboards.reportNext"
+
+func contributeNext(reg *extensions.Registry) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: NextID, Source: "dashboards", Order: 970}, Title: "Next report time", Category: "Dashboards",
+		Description: "When a scheduled report next goes out after a time: its schedule ({frequency: daily|weekly|monthly, weekday: mon…sun, monthDay: 1…28, hour: 0…23, zone}, as a dashReport record holds it) read in its zone. Gives the time (RFC 3339, UTC), the period (the local date as yyyymmdd, naming that send for a job id) and a label for a subject line; a schedule that is not one gives problem.",
+		Example:     "Next report time of the dashReport record after now, into Enqueue job's runAt and an id dash-rep-<id>-<period>",
+		Tags:        []string{"dashboards", "report", "schedule", "time"},
+		Kinds:       []string{livenodes.KindCommand, livenodes.KindAction, livenodes.KindTrigger, livenodes.KindQuery, cognition.KindFunction, cognition.KindAgent, uinodes.KindHandler},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "schedule", Name: "Schedule", Type: "json", Description: "The schedule, or the dashReport record holding it"},
+				{ID: "after", Name: "After", Type: "string", Optional: true, Description: "The time to look after, RFC 3339; the clock when empty"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("at", "At", "string", "When it next goes out, RFC 3339 UTC; empty with a problem"),
+				cognition.DataPin("period", "Period", "string", "That send's local date, yyyymmdd"),
+				cognition.DataPin("label", "Label", "string", "That date written out, e.g. Monday 14 December 2026"),
+				cognition.DataPin("problem", "Problem", "string", "What is wrong with the schedule, or empty"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var s dashboards.Schedule
+			raw, _ := json.Marshal(in["schedule"])
+			var loose map[string]any
+			_ = json.Unmarshal(raw, &loose)
+			s.Frequency, _ = loose["frequency"].(string)
+			s.Weekday, _ = loose["weekday"].(string)
+			s.Zone, _ = loose["zone"].(string)
+			s.MonthDay = int(num(loose["monthDay"]))
+			s.Hour = int(num(loose["hour"]))
+			after := time.Now()
+			if v, _ := in["after"].(string); v != "" {
+				t, err := time.Parse(time.RFC3339Nano, v)
+				if err != nil {
+					return cognition.Values{"at": "", "period": "", "label": "", "problem": "after is not an RFC 3339 time"}, "", nil
+				}
+				after = t
+			}
+			at, period, label, err := s.Next(after)
+			if err != nil {
+				return cognition.Values{"at": "", "period": "", "label": "", "problem": err.Error()}, "", nil
+			}
+			return cognition.Values{"at": at.Format(time.RFC3339), "period": period, "label": label, "problem": ""}, "", nil
+		},
+	})
+}
+
+func num(v any) float64 {
+	switch n := v.(type) {
+	case float64:
+		return n
+	case int:
+		return float64(n)
+	case int64:
+		return float64(n)
+	case string:
+		var f float64
+		_, _ = fmt.Sscan(n, &f)
+		return f
+	}
+	return 0
+}
+
+// contributeRender registers Render chart; render gives the PNG renderer
 // (chart.Child of the server's program; chart.InProcess when nil).
-func ContributeRender(reg *extensions.Registry, render func() chart.Renderer) {
+func contributeRender(reg *extensions.Registry, render func() chart.Renderer) {
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: RenderID, Source: "dashboards", Order: 969}, Title: "Render chart", Category: "Dashboards",
 		Description: "Draws a dashboard widget's groups (from Read widget) as an image without a browser, for a report sent by mail or posted to a channel: the widget's kind (stat, bar, stackedBar, line, area, pie, funnel, table) and title, values formatted as its spec's format and currency say, in the dashboard palette. Gives the PNG as base64 (for Upload file with encoding base64) and the same chart as SVG. The PNG is drawn in a child process.",
@@ -114,8 +180,16 @@ func fileName(title string) string {
 	return n + ".png"
 }
 
-// Contribute registers the node; deps gives the records' dependencies.
-func Contribute(reg *extensions.Registry, deps func() data.Deps) {
+// Contribute registers the nodes; deps gives the records' dependencies and
+// render, when given, the PNG renderer of Render chart (a server's
+// chart.Child; in process when left out, as in tests).
+func Contribute(reg *extensions.Registry, deps func() data.Deps, render ...func() chart.Renderer) {
+	contributeNext(reg)
+	var r func() chart.Renderer
+	if len(render) > 0 {
+		r = render[0]
+	}
+	contributeRender(reg, r)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: ReadID, Source: "dashboards", Order: 968}, Title: "Read widget", Category: "Dashboards", Volatile: true,
 		Description: "Reads a dashboard widget's query spec ({entity, where?, filter?, groupBy?, bucket?, measures?, dateField?, ownerField?}) with its dashboard's filters (range, person, zone) as the run's principal, as records.aggregate does: the groups, the request it ran, and when the date range next moves. A spec that does not fit its entity type gives problem and no groups instead of failing. In a query graph it runs again when the records change; wire rerunAt to Rerun at for the range.",

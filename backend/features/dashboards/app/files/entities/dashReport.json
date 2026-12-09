@@ -1,0 +1,200 @@
+{
+  "id": "dashReport",
+  "name": "Scheduled report",
+  "owner": "app:dashboards",
+  "description": "A dashboard sent on a schedule (forge 48b-1b): each widget drawn as a chart (Render chart) and mailed through its owner's mail connection and posted to a Nexus channel, as its owner, so it shows what they may read. Made and changed only by dashboards.report.save, sent by the dashboards-sendReport job.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "dashboard",
+      "name": "Dashboard",
+      "type": "relation",
+      "description": "The dashboard it sends",
+      "required": true,
+      "relation": {
+        "entity": "dashDashboard"
+      }
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "The report's name, its mail's subject before the date",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "relation",
+      "description": "Who made it: it is read and sent as them, so it shows what they may read",
+      "required": true,
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "frequency",
+      "name": "Frequency",
+      "type": "enum",
+      "description": "How often it goes out",
+      "required": true,
+      "options": [
+        {
+          "id": "daily",
+          "name": "Every day"
+        },
+        {
+          "id": "weekly",
+          "name": "Every week"
+        },
+        {
+          "id": "monthly",
+          "name": "Every month"
+        }
+      ]
+    },
+    {
+      "id": "weekday",
+      "name": "Weekday",
+      "type": "enum",
+      "description": "The day a weekly report goes out",
+      "options": [
+        {
+          "id": "mon",
+          "name": "Monday"
+        },
+        {
+          "id": "tue",
+          "name": "Tuesday"
+        },
+        {
+          "id": "wed",
+          "name": "Wednesday"
+        },
+        {
+          "id": "thu",
+          "name": "Thursday"
+        },
+        {
+          "id": "fri",
+          "name": "Friday"
+        },
+        {
+          "id": "sat",
+          "name": "Saturday"
+        },
+        {
+          "id": "sun",
+          "name": "Sunday"
+        }
+      ]
+    },
+    {
+      "id": "monthDay",
+      "name": "Day of the month",
+      "type": "number",
+      "description": "The day (1 to 28) a monthly report goes out"
+    },
+    {
+      "id": "hour",
+      "name": "Hour",
+      "type": "number",
+      "description": "The hour (0 to 23) it goes out, in its zone",
+      "required": true
+    },
+    {
+      "id": "zone",
+      "name": "Time zone",
+      "type": "text",
+      "description": "The IANA time zone its hour is in; UTC when empty"
+    },
+    {
+      "id": "emails",
+      "name": "Email to",
+      "type": "tags",
+      "description": "The addresses it is mailed to"
+    },
+    {
+      "id": "connection",
+      "name": "Sent through",
+      "type": "connection",
+      "description": "The outgoing mail connection it is mailed through: its owner's own mailbox",
+      "contract": "mail.transport@1"
+    },
+    {
+      "id": "from",
+      "name": "Sent from",
+      "type": "text",
+      "description": "The address it comes from, one the connection may send as"
+    },
+    {
+      "id": "channel",
+      "name": "Nexus channel",
+      "type": "text",
+      "description": "The Nexus channel it is posted to (its id), as its owner"
+    },
+    {
+      "id": "summary",
+      "name": "Summary",
+      "type": "bool",
+      "description": "Write a short summary of what changed since the last one (48b-2)",
+      "default": false
+    },
+    {
+      "id": "enabled",
+      "name": "On",
+      "type": "bool",
+      "description": "Whether it goes out on its schedule",
+      "default": true
+    },
+    {
+      "id": "version",
+      "name": "Schedule version",
+      "type": "number",
+      "description": "Counts schedule changes: a send job planned for an earlier version does nothing"
+    },
+    {
+      "id": "nextAt",
+      "name": "Next send",
+      "type": "dateTime",
+      "description": "When it next goes out (UTC)"
+    },
+    {
+      "id": "nextPeriod",
+      "name": "Next period",
+      "type": "text",
+      "description": "The next send's local date (yyyymmdd)"
+    },
+    {
+      "id": "requestedAt",
+      "name": "Send asked",
+      "type": "dateTime",
+      "description": "When someone last asked to send it now (dashboards.report.send)"
+    },
+    {
+      "id": "lastPeriod",
+      "name": "Last period",
+      "type": "text",
+      "description": "The last send's local date (yyyymmdd)"
+    },
+    {
+      "id": "lastSentAt",
+      "name": "Last sent",
+      "type": "dateTime",
+      "description": "When it last went out (UTC)"
+    },
+    {
+      "id": "lastProblem",
+      "name": "Last problem",
+      "type": "text",
+      "description": "Why the last send failed in part or whole, or empty"
+    },
+    {
+      "id": "sends",
+      "name": "Sends",
+      "type": "number",
+      "description": "How many times it went out"
+    }
+  ]
+}
