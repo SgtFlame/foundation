@@ -1611,3 +1611,6 @@ Widgets may date and group by a record's `_createdAt`/`_updatedAt` (`dashboards.
 
 ## Forge 66d-1: account insights
 `social.publishing@1` gained `account.insights` (daily followers, reach, impressions, engagements and profile views, and the counts a network never gives), implemented by the Social test server (scripted by its control's `insights`), Bluesky and Mastodon (today's followers); the contract suite checks it ([Social.md](Social.md) › *Built in forge 66d-1*). A new `social.publishing` type implements it with `social.InsightRange`.
+
+## Forge 66d-2: Facebook and Instagram
+`social.meta` publishes to a Facebook Page or its Instagram professional account through the Graph API, passing the contract suite (new `ImageRequired` and `NoDelete` options) against `meta/metasim` ([Social.md](Social.md) › *Built in forge 66d-2*). OAuth providers may exchange a short-lived token for a long-lived one (`OAuthProvider.Exchange`), and Meta is a provider ([Connectors.md](Connectors.md) › *Changed in forge 66d-2*). A provider without refresh tokens sets `Exchange`; a social type whose network needs an image or cannot delete passes the suite with those options.
