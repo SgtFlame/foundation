@@ -1477,32 +1477,86 @@ Built 2026-12-08 (`documentation/ServerUI.md` › *Changed in forge 45f*), found
 ## Forge 62a-1: the `gtm` library app
 Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62a-1*). `features/gtm/app` is the go-to-market library app, laid out as `crm`'s and seeded by Forge's starter right after it, since it requires `crm`. Its ten entity types hold a plan and what hangs on it; *Marketer* changes them and *GTM viewer* reads them. Record writes are not ops, so a whole proposal is written as a draft plan in one commit (`plan.draft`) and taken back in one commit (`plan.discard`); later parts that let a model propose many records should do the same. A goal measures records as its reader may read them, through a quiet *Query*.
 
+## Forge 87a: phone layouts
+
+Built 2026-12-08 (`documentation/ServerUI.md` › *Built in forge 87a*, `documentation/Apps.md` › *Changed in forge 87a*). A UI session knows the browser's form factor (`ui.Client`, sent on `ui.open` and the `ui.client` frame; `client.formFactor` in bindings and expressions, `Render.FormFactor`); the manifest's `phone` section (`app.setPhone`: bottom tabs, home, per-route prefab or variant, frame) is checked, pinned at publish and used by the app runtime on a phone; common's renderers draw compact forms on a phone (tables as cards, stacked tabs, one-column boards, day and agenda calendars, full-screen dialogs, 44 px targets, `mui.bottomNav`), and the workbench on a phone is a top bar, a drawer and the chat. Later parts: a new primitive that lays things out side by side needs a compact form under `useCompact()`, and a phone page must not be wider than the screen.
+
+## Forge 46a: what the planner needs
+Built 2026-12-08 (`documentation/Tasks.md` › *Built in forge 46a*, `Calendar.md` › *Built in forge 46a*, `Records.md` › *Changed in forge 46a*). The Tasks app's tasks gain an estimate, smallest block, hard or soft deadline, auto-schedule (`project`, `on`, `off`), hours and blockers, its projects an auto-schedule switch and a priority weight, with `tasks.task.setPlanning`, `tasks.task.block`/`unblock` (cycles refused by the new *Follow relation* node) and `tasks.project.setPlanning`; the Calendar app gains each person's planner profile (`calPlanner`, `calendar.planner.update`) and tools for both. Later parts (46b onward) read these fields as they are named here and treat `autoSchedule: project` as the project's switch.
+
 ## Forge 62a-2: go-to-market Docs templates
 Built 2026-12-08 (`documentation/Docs.md` › *Changed in forge 62a-2*): *Positioning*, *Messaging*, *Battlecard*, *Ideal customer profile* and *Social media strategy* are built-in Docs templates. A new built-in template is a Markdown file in `features/docs/templates/` and a `docs.Templates` entry; `TestTemplates` in `docs/app/sharing_test.go` lists them in order.
+
+## Forge 46b: the scheduler
+Built 2026-12-08 (`documentation/Planner.md` › *Built in forge 46b*, `Calendar.md` › *Changed in forge 46b*). `features/planner` places a person's tasks in their free time, deterministically and with no I/O; *Plan schedule* (`planner.plan`) is the node, and `calendar.planPreview` gathers a person's input in a graph and previews the plan. Later parts call the node from graphs (46c's `fn-calendar-plan` gathers as the preview does, then applies), keep the input's shapes, and pass `previous` and `pinned` so plans stay stable.
 
 ## Forge 62a-3: the GTM strategist
 Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62a-3*): the 🧭 GTM strategist chat mode, `features/gtm/mode`, wired from `wiring/gtm.go`; `gtmChannel.kind` defaults to `outbound`, so a channel made with only a name is accepted. A mode for an installed app's tools names them `<appId>.<tool>` in its `toolList`, and its instructions head with `# Mode: <label>`.
 
+## Forge 46c: planned blocks and planning again
+Built 2026-12-08 (`documentation/Calendar.md` › *Changed in forge 46c*, `Planner.md` › *Changed in forge 46c*). The Calendar app writes each auto-planning person's plan as blocks on their *Planner* calendar and `calTaskPlan` rows in one `calendar.plan.apply` batch, from a keyed `calendar-plan` job its triggers enqueue in 20-second slots. Later parts read a person's plan from those blocks and rows (46d's *My plan*, 46e's chat), set `pinned` on a block to fix it, and enqueue `calendar-queuePlan` rather than run the plan themselves. The manifest names Tasks' `taskItem` and `tasksProject` in `entities`, so the Tasks app must be installed before Calendar.
+
 ## Forge 62m-1a: bound blocks
 Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-1a*): the `boundTable` and `boundFigure` nodes in `text/prosemirror` (their derived Markdown, plain text and HTML from the values they last wrote), `docs.Binding`, `docs.CheckBinding` and `docs.Written` (a binding checked and run as the caller), and the `docs.bind` tool suggesting one into a page. A bound block keeps its caption as inline content so suggestions can mark it; a new block kind that must be suggestable needs text too. Later parts draw these blocks in the editor (62m-1b) and give `docs.bind` to chat modes.
+
+## Forge 46d: moving and pinning planned blocks
+Built 2026-12-08 (`documentation/Calendar.md` › *Changed in forge 46d*). A person moves or pins a planned block only with `calendar.block.set`, and any change they make to a block plans their time again (`onBlockChanged`). Views and the chat (46e) send it rather than `record.update` on the block.
 
 ## Forge 62m-1b: bound blocks in the editor
 Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-1b*): node views for `boundTable` and `boundFigure` that run their binding live as the reader, mark a reader without access *Restricted*, write the live values back for editors, edit a status through `record.update` with Undo, and the *Live table* and *Live figure* slash items with a source picker; Word export of bound blocks; `docs.bind` in the Writer mode. Keep `EditorContent` (now `StableEditorContent`) in one place in the tree: moving it loses every React node view.
 
+## Forge 46e: the planner in chat, estimates and the morning briefing
+Built 2026-12-08 (`documentation/Planner.md`, `Calendar.md` and `Tasks.md` › *Changed in forge 46e*). The 🗓️ Planner chat mode reads a plan with `calendar.myPlan` and changes it only through `calendar.moveBlock`, the planner profile and the task tools; time off is an *Out of office* event, not a kind. `tasks.estimate` and the tenant setting `estimates` (off by default) suggest or set estimates for new tasks through `suggestedPlanning` and `tasks.task.answerEstimate`. The `onBriefing` trigger notifies people who set `briefing` once a day at 07:00 in their zone. Later parts explain plans from `calTaskPlan.reasons` and keep prompts in these graphs.
+
 ## Forge 62m-2a: page keepers, their record and writes
 Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2a*): the `docsKeeper` record (one a page, the record its agent), `docs.keep`, `docs.keeper.remove` and `docs.keeper.wrote`, the `onKeeper` trigger making the agent *Page member*; `prosemirror.Sections` and section replacement suggestions (Go and `suggestApply.ts`); `SuggestDoc`'s `Direct`; the `docs.keeper.describe` and `docs.keeper.write` tools. A retired agent now holds no role in `authz.HasRole`. Later parts write a keeper's sections only through `docs.keeper.write`, and decide whether a person changed a section only by its hash against the keeper's `written`.
+
+## Forge 46f: who has room, and asking someone to take a task
+Built 2026-12-08 (`documentation/Calendar.md` and `Tasks.md` › *Changed in forge 46f*). `calendar.suggestAssignees` plans each candidate with a task added, as the caller sees them; `tasks.task.proposeAssignee` and `tasks.task.answerAssignee` move a task to someone only when they say yes, and the Planner mode uses both. Later parts that hand work to people (capacity views, workload balancing) ask through `proposeAssignee` rather than assigning.
 
 ## Forge 62m-2b: page keepers' runs
 Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2b*): `docs-keeperRun` (the job, as the app) calls the keeper's agent graph `docs-keeperAgent` as the keeper; `docs.keeper.run`, the hourly `onKeeperHour` and `onKeeperMentioned` enqueue it with keyed job ids; the keeper answers a comment in its thread once and records its report; a section holding its pending suggestion is not written again. A stack that imports the docs app now needs the tool nodes (`llm.agent`, `tools.select`) and the authz nodes.
 
+### Forge 47a-1 and 47b-1: the timeline
+Built 2026-12-08. `mui.timeline` (`ui/components/timeline.go`, renderer `frontend/common/src/ui/renderers/mui/timeline/`, `ServerUI.md` › *Built in forge 47a-1*) draws records as bars with milestones, finish-to-start arrows and lanes, and reports drags as `mui.kanban` does. The Tasks app gains `taskItem.milestone` and `tasks.task.reschedule`, which shifts the tasks waiting on a task by the same working days in one batch (`Tasks.md` › *Changed in forge 47b*). Later parts: give a dated view's drags an app command when moving one record moves others; 47a-2 adds `records.find` windows for large projects.
+
 ## Forge 62m-2c: keeper chips and the living GTM plan
 Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2c*, `documentation/GTM.md` › *Built in forge 62m-2c*): keeper chips on a page's owned headings (`doc.richText`'s `keeper` prop), bound blocks from fenced Markdown (`docs.BoundFences`), and the gtm app's `gtm.planPage`, which makes a plan's living Docs page with live tables and a keeper that the *Plan reader* role, granted by the `onPlanPage` trigger, lets read the plan. A page a graph makes with live tables comes from Markdown fences, never hand-built ProseMirror.
+
+### Forge 47c-1: time tracking
+Built 2026-12-08. The `timetrack` library app (`features/timetrack`, `TimeTracking.md` › *Built in forge 47c-1*), seeded in every tenant by its wiring hook: `timeEntry`, `timeTimer` (one per person, id their user id) and `timeWeek`; `timetrack.start`, `stop` and `log`, a timer that runs one entry however many devices start one, because each start commits against the person's timer record; tools to start, stop, log and summarize. Later parts: 47c-2 submits and approves `timeWeek`s and stops timers past `maxHours`; 47c-3 reads entries for `taskItem.spentMinutes` (an optional app for Tasks).
 
 ## Forge 62h-1a: content items and social posts
 Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62h-1a*): the gtm app's `gtmContentItem` and `gtmSocialPost`, proposals as one batch (`gtm.content.propose`, `approve`, `discard`), and the `contentCalendar` and `proposeContent` tools. The Content tab (62h-1b) and the content agent (62h-1c) build on them; a client's content carries its `crmCompany` in `company` (66a).
 
+### Forge 47c-2: timesheets
+Built 2026-12-08 (`TimeTracking.md` › *Built in forge 47c-2*): `timetrack.submit`, `approve` and `reject` on `timeWeek`, the `onWeekChanged` trigger giving a week's entries its state (approving at once when `approval` is off), and the hourly `onLongTimers` trigger with `timetrack.expire` for timers past `maxHours`. Later parts: an entry's lock is its `state`, which only the week's trigger sets; to change a submitted week's time, reject it first.
+
+### Forge 47c-3: a task's time spent
+Built 2026-12-08 (`TimeTracking.md` › *Built in forge 47c-3*): the `timetrack` app's `onEntryChanged` trigger keeps `taskItem.spentMinutes` the sum of its entries, with Tasks as Time tracking's optional app and a *Task time* role held by the app. Later parts: keep the wiring's name order (tasks before timetrack); a library app that writes another's types names it in `optionalApps`, lists the types in its manifest's `entities`, and gives itself a role for them.
+
+### Forge 47c-4: what the time pages needed
+
+Built 2026-12-08 (`TimeTracking.md` › *Built in forge 47c-4*): `timeWeek.person`, `timetrack.Files()`, the `workbench.sideBarItem` point and two icons. Later work: put a small always-visible indicator in the side bar through `sideBarItems`, never by editing `SideBar.tsx`.
+
+### Forge 47b-2: the critical path and the portfolio
+
+Built 2026-12-08 (`Tasks.md` › *Changed in forge 47b-2*): the live queries `tasks.criticalPath` and `tasks.portfolio`, and the `view_timeline` icon. Later work: read a project's critical path from that query and don't compute it again. A Query graph cannot use *Call graph*, so logic a live page needs stays in the query.
+
+### Forge 47d-1: capacity per week
+
+Built 2026-12-08 (`Calendar.md` › *Changed in forge 47d-1*): the *Capacity* node (`planner.capacity`), the Calendar app's `calCapacity` records kept by the planning job and `calendar.plan.apply`, and the over-110% notification. Later work: read a person's load from `calCapacity` rather than planning again; the planner's notes are now generic (`{title, body, link, key, subject}`), so a new kind of warning is one more list in `calendar-plan`'s `risks`.
+
 ## Forge 62h-1c: the Content writer
 Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62h-1c*): the 🖋️ Content writer chat mode (`gtmContentWriter`), the plan's content agent, proposing a batch of content with `gtm.proposeContent` and taking it back with the new `gtm.discardContent`. A mode focused on some of an app's kinds must come before a mode focused on all of them (`Order`), since the first mode that chooses a tab wins.
+
+### Forge 47a-2: timeline windows
+
+Built 2026-12-09 (`ServerUI.md` › *Changed in forge 47a-2*): `mui.timeline` with `entity` inside a prefab is windowed by `ui/Window.go`, with lanes and the span from one grouped aggregate. Later work: give a timeline `entity` and its query props rather than `rows` from a query, and read `milestone` and `seq` from its `move` event rather than reading the record again.
+
+### Forge 47e: timelines, workload and timers in chat
+
+Built 2026-12-09 (`Planner.md`, `Tasks.md`, `Calendar.md` › *Changed in forge 47e*): the tools `tasks.reschedule` and `calendar.workload`, and the Planner mode given them and the time tracking tools. Later work: a mode that talks about load reads `calendar.workload` rather than planning again.
 
 ## Forge 66a-1: the clients library app
 Built 2026-12-08 (`documentation/Clients.md` › *Built in forge 66a-1*): the `clients` app with `cwClient` (its id the company's) and `cwRetainer`, the roles *Client manager* and *Client contributor*, `client.propose`/`client.make`, the `onDealWon` trigger on the `client-work` pipeline, and the `list`, `describe`, `makeSpace` and `pipeline` tools. Later parts: the Clients app's pages (66a-2), approvals (66b) and review links (66c) hang on the client; a retainer's progress is read from `gtmContentItem`, not projected.
