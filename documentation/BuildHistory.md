@@ -1663,3 +1663,7 @@ For later parts:
 - A job a person's command starts runs as that person; when its result must be written by the app alone, have the command change the record and a trigger (with `ownChanges`) enqueue the job, as `crm-onResearchAsked` does.
 - An installed tool's `passages` reach the caller as segments; its content carries only their count.
 - 63l-3 draws the research on the company tab and lets a person accept or dismiss `researchSuggestions` (by `record.update`, which leaves `researchSources` as it is).
+
+## Forge 63l-3: what the research screens needed
+
+Forge's CRM draws company research (its `CRMApp.md` › *Built in forge 63l-3*). Foundation gained only two small things: *Open link* (`ui.openLink`) opens `http://` links as well as `https://` (a company's source page may be plain HTTP), and the renderer's icon map has `travel_explore` (the *Research* button). Part 63l is done.
