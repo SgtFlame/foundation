@@ -1,0 +1,418 @@
+{
+  "id": "qry-gtm-contactMarketing",
+  "name": "contactMarketing",
+  "description": "One contact's marketing: its profile (stage, score, fit, source, first and last touch), whether its address or domain is suppressed, and each topic with the contact's latest consent for it (state, basis, how, when), read as the viewer. params {contact}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "query": "contactMarketing",
+    "title": "A contact's marketing",
+    "description": "A contact's lifecycle profile, suppression and latest consent per topic. params {contact}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "contact": {
+          "type": "string",
+          "description": "The CRM contact's id"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "contact",
+            "name": "contact",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(contact ?? \"\") == \"\" ? \"none\" : string(contact)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "profile",
+      "type": "records.get",
+      "title": "Its marketing profile",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmProfile"
+      }
+    },
+    {
+      "id": "person",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "topicsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "{limit: 200}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "topics",
+      "type": "records.query",
+      "title": "The topics",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmTopic"
+      }
+    },
+    {
+      "id": "consentsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "{where: {contact: cid}, limit: 2000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "consents",
+      "type": "records.query",
+      "title": "Its consents",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmConsent"
+      }
+    },
+    {
+      "id": "addr",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "expr": "lower(trim(string(person?.email ?? \"\")))",
+        "type": "string"
+      }
+    },
+    {
+      "id": "supEQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {value: addr == \"\" ? \"-\" : addr}, limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "supE",
+      "type": "records.query",
+      "title": "A suppression of the address",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSuppression",
+        "quiet": true
+      }
+    },
+    {
+      "id": "supDQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "let p = split(addr, \"@\"); {where: {value: len(p) == 2 ? p[1] : \"-\"}, limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "supD",
+      "type": "records.query",
+      "title": "A suppression of the domain",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSuppression",
+        "quiet": true
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let mine = sortBy(found ?? [], {string(#.at ?? \"\") + string(#._id)});\nlet latest = fromPairs(map(mine, {[string(#.topic), #]}));\nlet s = first(concat(byAddress ?? [], byDomain ?? []));\nlet ok = s == nil \u0026\u0026 addr != \"\";\n{contact: cid, email: addr,\n profile: prof == nil ? nil : {stage: string(prof.stage ?? \"\"), stageAt: string(prof.stageAt ?? \"\"), score: prof.score ?? 0, fit: prof.fit ?? 0, fitReason: string(prof.fitReason ?? \"\"),\n   source: string(prof.source ?? \"\"), firstTouch: string(prof.firstTouch ?? \"\"), firstTouchAt: string(prof.firstTouchAt ?? \"\"), lastTouch: string(prof.lastTouch ?? \"\"), lastTouchAt: string(prof.lastTouchAt ?? \"\")},\n suppressed: s == nil ? \"\" : string(s.reason ?? \"suppressed\"),\n suppressedValue: s == nil ? \"\" : string(s.value ?? \"\"),\n topics: map(sortBy(filter(ts ?? [], {string(#.status ?? \"active\") != \"retired\"}), {string(#.name ?? \"\")}), {\n   {id: #._id, name: string(#.name ?? \"\"), doubleOptIn: #.doubleOptIn == true,\n    state: latest[#._id] == nil ? \"none\" : string(latest[#._id].state ?? \"\"), basis: string(latest[#._id]?.basis ?? \"\"), how: string(latest[#._id]?.how ?? \"\"), at: string(latest[#._id]?.at ?? \"\"),\n    may: ok \u0026\u0026 latest[#._id] != nil \u0026\u0026 string(latest[#._id].state ?? \"\") == \"granted\" \u0026\u0026 string(latest[#._id].basis ?? \"consent\") == \"consent\"} })}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "profile",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "person",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "topicsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "topics",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consentsQ",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "consentsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "record"
+      },
+      "to": {
+        "node": "addr",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supEQ",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "supEQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supE",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supDQ",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "supDQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supD",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "profile",
+        "pin": "record"
+      },
+      "to": {
+        "node": "result",
+        "pin": "prof"
+      }
+    },
+    {
+      "from": {
+        "node": "topics",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "ts"
+      }
+    },
+    {
+      "from": {
+        "node": "consents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "supE",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "byAddress"
+      }
+    },
+    {
+      "from": {
+        "node": "supD",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "byDomain"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

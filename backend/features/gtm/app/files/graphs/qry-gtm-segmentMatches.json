@@ -1,0 +1,525 @@
+{
+  "id": "qry-gtm-segmentMatches",
+  "name": "segmentMatches",
+  "description": "The Segment builder's live answer for a segment: the contacts of its ideal customer profile (a CRM saved view; all contacts without one) narrowed by its rules (lifecycle stages, a lowest score, a source), as the viewer may read them, over at most 5000 contacts; with the rules' topic, also how many of them may get its marketing email now (latest consent granted with basis consent, address and domain not suppressed). Runs again when the segment's rules change. Gives count, consented (-1 without a topic), a sample of up to 10 matches and a problem. params {segment}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "query": "segmentMatches",
+    "title": "A segment's matches",
+    "description": "Count and sample of the contacts a segment's rules match, with how many may get its topic's email. params {segment}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "segment": {
+          "type": "string",
+          "description": "The segment's id"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "segment",
+            "name": "segment",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(segment ?? \"\") == \"\" ? \"none\" : string(segment)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "seg",
+      "type": "records.get",
+      "title": "The segment",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSegment"
+      }
+    },
+    {
+      "id": "rules",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "let r = s?.rules ?? {}; {view: string(s?.icp ?? \"\"), stages: r?.stages ?? [], minScore: float(r?.minScore ?? 0), source: string(r?.source ?? \"\"), topic: string(r?.topic ?? \"\"), missing: s == nil}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "view",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "rules.view",
+        "type": "string"
+      }
+    },
+    {
+      "id": "topic",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "rules.topic",
+        "type": "string"
+      }
+    },
+    {
+      "id": "vq",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {_id: string(view ?? \"\") == \"\" ? \"none\" : string(view)}, limit: 1}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "views",
+      "type": "records.query",
+      "title": "The saved view",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmSavedView",
+        "quiet": true
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "let v = first(found ?? []);\nlet named = string(view ?? \"\") != \"\";\n{problem: rs.missing ? \"there is no such segment\" : named && v == nil ? \"the saved view is gone or you may not read it\"\n  : v != nil && string(v.entity ?? \"\") != \"crmContact\" ? \"pick a saved view of contacts\" : \"\",\n query: v != nil && string(v.entity ?? \"\") == \"crmContact\" ? {where: v.where ?? {}, filter: v.filter, limit: 5000, expand: [\"company\"]} : {limit: named ? 1 : 5000, expand: [\"company\"]}}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.query",
+        "type": "json"
+      }
+    },
+    {
+      "id": "contacts",
+      "type": "records.query",
+      "title": "The view's contacts",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "{limit: 20000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "profiles",
+      "type": "records.query",
+      "title": "The marketing profiles",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmProfile"
+      }
+    },
+    {
+      "id": "tq",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "expr": "{where: {topic: string(topic ?? \"\") == \"\" ? \"-\" : string(topic)}, limit: 20000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "consents",
+      "type": "records.query",
+      "title": "The topic's consents",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmConsent"
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "expr": "{limit: string(topic ?? \"\") == \"\" ? 1 : 20000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "sups",
+      "type": "records.query",
+      "title": "The suppressions",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmSuppression"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let st = map(rs.stages ?? [], string(#));\nlet lowest = float(rs.minScore ?? 0);\nlet src = lower(trim(string(rs.source ?? \"\")));\nlet t = string(topic ?? \"\");\nlet prof = groupBy(profs ?? [], {string(#._id)});\nlet rows = map(plan.problem != \"\" ? [] : (people ?? []), {\n  let c = #; let p = first(prof[string(c._id)] ?? []);\n  {c: c, stage: string(p?.stage ?? \"\"), score: float(p?.score ?? 0), source: string(p?.source ?? \"\") != \"\" ? string(p.source) : string(c.source ?? \"\")} });\nlet hits = filter(rows, {(len(st) == 0 || #.stage in st) && #.score >= lowest && (src == \"\" || lower(#.source) contains src)});\nlet byContact = groupBy(sortBy(filter(found ?? [], {string(#.basis ?? \"consent\") == \"consent\"}), {string(#.at ?? \"\") + string(#._id)}), {string(#.contact)});\nlet blocked = map(supsIn ?? [], {string(#.value)});\nlet may = t == \"\" ? [] : filter(hits, {\n  let e = lower(trim(string(#.c.email ?? \"\"))); let p = split(e, \"@\");\n  let l = byContact[string(#.c._id)]; e != \"\" && l != nil && string(last(l).state) == \"granted\" && !(e in blocked) && !(len(p) == 2 && p[1] in blocked)});\n{problem: plan.problem, count: len(hits), consented: t == \"\" ? -1 : len(may), capped: len(people ?? []) >= 5000,\n sample: map(take(hits, 10), {{id: #.c._id, name: string(#.c.name ?? \"\"), email: string(#.c.email ?? \"\"), company: string(#.c._expanded?.company?._title ?? \"\"), stage: #.stage, score: #.score, source: #.source}})}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "segment"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "segment"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "seg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "rules",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "rules",
+        "pin": "value"
+      },
+      "to": {
+        "node": "view",
+        "pin": "rules"
+      }
+    },
+    {
+      "from": {
+        "node": "rules",
+        "pin": "value"
+      },
+      "to": {
+        "node": "topic",
+        "pin": "rules"
+      }
+    },
+    {
+      "from": {
+        "node": "view",
+        "pin": "value"
+      },
+      "to": {
+        "node": "vq",
+        "pin": "view"
+      }
+    },
+    {
+      "from": {
+        "node": "vq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "views",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "views",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "view",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "view"
+      }
+    },
+    {
+      "from": {
+        "node": "rules",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rs"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cq",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contacts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "profiles",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "topic",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tq",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "tq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "topic",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sups",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "contacts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "profiles",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "profs"
+      }
+    },
+    {
+      "from": {
+        "node": "consents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "sups",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "supsIn"
+      }
+    },
+    {
+      "from": {
+        "node": "rules",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "rs"
+      }
+    },
+    {
+      "from": {
+        "node": "topic",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}
