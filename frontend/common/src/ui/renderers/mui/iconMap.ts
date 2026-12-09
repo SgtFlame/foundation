@@ -135,6 +135,13 @@ import QuestionAnswerIcon from '@mui/icons-material/QuestionAnswer'
 import WorkspacesIcon from '@mui/icons-material/Workspaces'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
+// The Dashboards app (forge 48a-2)
+import AddChartIcon from '@mui/icons-material/Addchart'
+import InsightsIcon from '@mui/icons-material/Insights'
+import InsertChartIcon from '@mui/icons-material/InsertChart'
+import CropSquareIcon from '@mui/icons-material/CropSquare'
+import CropLandscapeIcon from '@mui/icons-material/CropLandscape'
+import CropFreeIcon from '@mui/icons-material/CropFree'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
@@ -260,6 +267,12 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   workspaces: WorkspacesIcon,
   expand_more: ExpandMoreIcon,
   chevron_right: ChevronRightIcon,
+  add_chart: AddChartIcon,
+  insights: InsightsIcon,
+  insert_chart: InsertChartIcon,
+  crop_square: CropSquareIcon,
+  crop_landscape: CropLandscapeIcon,
+  crop_free: CropFreeIcon,
 }
 
 // An icon by name, as a component for places that take one (the Editors view)
