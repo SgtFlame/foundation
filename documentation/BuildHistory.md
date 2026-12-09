@@ -1542,3 +1542,6 @@ Built 2026-12-09 (`documentation/Dashboards.md` › *Built in forge 48b-1b*): `d
 
 ## Forge 48b-2a: the Report Builder mode and the records behind a number
 `dashboards.Drill` and the *Widget records* node (`dashboards.drill`), the app's tools `dashboards.records` and `dashboards.scheduleReport`, and the 📊 Report Builder chat mode (`features/dashboards/mode`, `dashReportBuilder`), wired from `wiring/dashboards.go` ([Dashboards.md](Dashboards.md) › *Built in forge 48b-2a*). Later parts: drill down only through `Drill`, so a group's records are the ones its number counts.
+
+## Forge 48b-2b: the written summary of a scheduled report
+`dashboards-sendReport` asks the model for a short summary of what changed when a report's `summary` is on, comparing the numbers now with the report's new `lastValues`, and stores it as `lastSummary` ([Dashboards.md](Dashboards.md) › *Built in forge 48b-2b*). Later parts: compare with `lastValues`, never by reading the widgets again at an old time.
