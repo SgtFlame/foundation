@@ -51,6 +51,8 @@ type Server struct {
 	n       int
 	// Calls counts requests by method name.
 	Calls map[string]int
+	// Followers is the profile's followersCount.
+	Followers int
 }
 
 // New makes an empty server.
@@ -161,7 +163,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	switch nsid {
 	case "app.bsky.actor.getProfile":
-		writeJSON(w, 200, map[string]any{"did": DID, "handle": Handle, "displayName": "Axiom"})
+		writeJSON(w, 200, map[string]any{"did": DID, "handle": Handle, "displayName": "Axiom", "followersCount": s.Followers})
 	case "com.atproto.repo.getRecord":
 		p := s.posts[q.Get("rkey")]
 		if q.Get("repo") != DID || q.Get("collection") != "app.bsky.feed.post" || p == nil {

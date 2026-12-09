@@ -398,6 +398,21 @@ func (x *Session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 			x.handle = p.Handle
 		}
 		return json.Marshal(social.Account{Network: "bluesky", Handle: x.handle, Name: p.DisplayName, URL: x.app + "/profile/" + x.handle, MaxLength: MaxLength, MaxImages: MaxImages})
+	case "account.insights":
+		days, err := social.InsightRange(args)
+		if err != nil {
+			return nil, err
+		}
+		status, raw, h, err := x.call(http.MethodGet, "app.bsky.actor.getProfile", url.Values{"actor": {x.did}}, nil, "")
+		if err != nil {
+			return nil, err
+		}
+		if status != http.StatusOK {
+			return nil, failure(status, raw, h)
+		}
+		var p struct{ FollowersCount int }
+		_ = json.Unmarshal(raw, &p)
+		return json.Marshal(social.FollowersToday(days, x.o.now(), p.FollowersCount))
 	case "post.create":
 		return x.create(in.Key, in.Text, in.Images)
 	case "post.delete":

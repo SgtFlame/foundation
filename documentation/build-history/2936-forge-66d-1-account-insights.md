@@ -1,0 +1,2 @@
+## Forge 66d-1: account insights
+`social.publishing@1` gained `account.insights` (daily followers, reach, impressions, engagements and profile views, and the counts a network never gives), implemented by the Social test server (scripted by its control's `insights`), Bluesky and Mastodon (today's followers); the contract suite checks it ([Social.md](Social.md) › *Built in forge 66d-1*). A new `social.publishing` type implements it with `social.InsightRange`.

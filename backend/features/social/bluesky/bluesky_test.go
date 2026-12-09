@@ -141,3 +141,20 @@ func TestReal(t *testing.T) {
 	}
 	contracttest.Run(t, caller(x), contracttest.Options{Key: fmt.Sprintf("ct-%d", time.Now().UnixNano())})
 }
+
+// account.insights gives today's followers from the profile, and says the
+// other counts are not given (forge 66d-1).
+func TestInsightsFollowers(t *testing.T) {
+	sim, srv := server(t)
+	sim.Followers = 321
+	today := time.Now().UTC().Format(time.DateOnly)
+	raw, err := caller(session(t, srv, blueskysim.Password))("account.insights", map[string]any{"from": today, "until": today})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ins social.Insights
+	_ = json.Unmarshal(raw, &ins)
+	if len(ins.Days) != 1 || ins.Days[0].Followers == nil || *ins.Days[0].Followers != 321 || len(ins.Unsupported) != 4 {
+		t.Fatalf("insights gave %s", raw)
+	}
+}

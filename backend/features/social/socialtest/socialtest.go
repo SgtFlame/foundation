@@ -54,7 +54,7 @@ func ControlContract() connectors.Contract {
 	ok := json.RawMessage(`{"type":"object","properties":{"ok":{"type":"boolean","description":"Always true"}},"required":["ok"]}`)
 	return connectors.Contract{
 		ID: ControlID, Version: 1,
-		Meta: connectors.Meta{Title: "Social test server control", Description: "Makes the Social test server act like the outside world: people seeing, liking, reposting, replying to and clicking a post, the network taking a post down, and calls failing; and shows its posts with their counts and the faults still to happen. For tests only.", Tags: []string{"social", "publishing", "test"}},
+		Meta: connectors.Meta{Title: "Social test server control", Description: "Makes the Social test server act like the outside world: people seeing, liking, reposting, replying to and clicking a post, an account's daily insights, the network taking a post down, and calls failing; and shows its posts with their counts and the faults still to happen. For tests only.", Tags: []string{"social", "publishing", "test"}},
 		Operations: []connectors.Operation{
 			{
 				ID: "engage", Title: "People engage", Description: "Adds to a post's counts as if people saw, liked, reposted, replied to, quoted or clicked it.",
@@ -88,6 +88,20 @@ func ControlContract() connectors.Contract {
   "kind":{"type":"string","enum":["auth","notFound","conflict","invalid","rateLimited","unavailable","notSupported"],"description":"The error code; unavailable when left out"}},"required":["operation"]}`),
 				Result: ok, Examples: []connectors.Example{{Args: json.RawMessage(`{"operation":"post.create","times":2,"kind":"rateLimited"}`), Result: json.RawMessage(`{"ok":true}`)}},
 				Errors: []string{connectors.CodeInvalid},
+			},
+			{
+				ID: "insights", Title: "Set a day's insights", Description: "Sets the connection's account's followers, reach, impressions, engagements and profile views for a day, which account.insights then gives (forge 66d-1). A count left out stays as it was.",
+				Effect: connectors.EffectWrite,
+				Args: json.RawMessage(`{"type":"object","properties":{
+  "day":{"type":"string","description":"The day, 2006-01-02"},
+  "followers":{"type":"integer","description":"Followers at the end of the day"},
+  "reach":{"type":"integer","description":"Accounts reached"},
+  "impressions":{"type":"integer","description":"Impressions"},
+  "engagements":{"type":"integer","description":"Engagements"},
+  "profileViews":{"type":"integer","description":"Profile views"}},"required":["day"]}`),
+				Result:   json.RawMessage(`{"type":"object","properties":{"day":{"type":"string","description":"The day"},"followers":{"type":"integer","description":"Followers"},"reach":{"type":"integer","description":"Reach"},"impressions":{"type":"integer","description":"Impressions"},"engagements":{"type":"integer","description":"Engagements"},"profileViews":{"type":"integer","description":"Profile views"}},"required":["day"]}`),
+				Examples: []connectors.Example{{Args: json.RawMessage(`{"day":"2026-12-01","followers":1200,"reach":3400}`), Result: json.RawMessage(`{"day":"2026-12-01","followers":1200,"reach":3400}`)}},
+				Errors:   []string{connectors.CodeInvalid},
 			},
 			{
 				ID: "state", Title: "Show the state", Description: "The network's posts, newest first, with who published them, their counts and whether they are gone, and the faults still to happen.",
@@ -144,13 +158,15 @@ type network struct {
 	keys   map[string]*stored
 	faults map[string]*fault
 	next   int
+	// insights[handle][day] are the days account.insights gives.
+	insights map[string]map[string]*social.InsightDay
 }
 
 func (s *Server) network(tenant uint64, name string) *network {
 	k := fmt.Sprintf("%d/%s", tenant, name)
 	n := s.networks[k]
 	if n == nil {
-		n = &network{name: name, keys: map[string]*stored{}, faults: map[string]*fault{}}
+		n = &network{name: name, keys: map[string]*stored{}, faults: map[string]*fault{}, insights: map[string]map[string]*social.InsightDay{}}
 		s.networks[k] = n
 	}
 	return n
@@ -240,6 +256,19 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 			delete(n.faults, op)
 		}
 		return nil, errf(f.kind, "the test server failed %s as asked", op)
+	}
+	if op == "account.insights" {
+		days, err := social.InsightRange(args)
+		if err != nil {
+			return nil, err
+		}
+		out := social.Insights{Days: []social.InsightDay{}}
+		for _, d := range days {
+			if v := n.insights[x.handle][d]; v != nil {
+				out.Days = append(out.Days, *v)
+			}
+		}
+		return json.Marshal(out)
 	}
 	var in struct {
 		Key    string         `json:"key"`
@@ -339,6 +368,32 @@ func (x *session) control(n *network, op string, args json.RawMessage) (json.Raw
 		return nil, errf(connectors.CodeInvalid, "the arguments cannot be read: %v", err)
 	}
 	switch op {
+	case "insights":
+		var v social.InsightDay
+		_ = json.Unmarshal(args, &v)
+		if _, err := time.Parse(time.DateOnly, v.Day); err != nil {
+			return nil, errf(connectors.CodeInvalid, "day is a day like 2026-12-01")
+		}
+		days := n.insights[x.handle]
+		if days == nil {
+			days = map[string]*social.InsightDay{}
+			n.insights[x.handle] = days
+		}
+		d := days[v.Day]
+		if d == nil {
+			d = &social.InsightDay{Day: v.Day}
+			days[v.Day] = d
+		}
+		for _, f := range []struct {
+			to   **int
+			from *int
+		}{{&d.Followers, v.Followers}, {&d.Reach, v.Reach}, {&d.Impressions, v.Impressions}, {&d.Engagements, v.Engagements}, {&d.ProfileViews, v.ProfileViews}} {
+			if f.from != nil {
+				n := *f.from
+				*f.to = &n
+			}
+		}
+		return json.Marshal(d)
 	case "engage":
 		p := n.find(in.ID)
 		if p == nil || p.gone != "" {

@@ -42,6 +42,9 @@ func TestContractSuite(t *testing.T) {
 	contracttest.Run(t, caller(sess, social.ContractRef), contracttest.Options{Engage: func(id string) error {
 		_, err := control("engage", map[string]any{"id": id, "likes": 2, "reposts": 1})
 		return err
+	}, Insights: func(day string, followers int) error {
+		_, err := control("insights", map[string]any{"day": day, "followers": followers})
+		return err
 	}})
 }
 

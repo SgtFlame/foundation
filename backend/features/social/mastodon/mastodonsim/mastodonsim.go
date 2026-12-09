@@ -47,6 +47,8 @@ type failure struct{ times, status int }
 type Options struct {
 	MaxCharacters int
 	Processing    bool
+	// Followers is the account's followers_count.
+	Followers int
 }
 
 // Server is the pretend instance.
@@ -158,7 +160,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case route == "GET /api/v1/accounts/verify_credentials":
-		writeJSON(w, 200, map[string]any{"id": "1", "username": Username, "acct": Username, "display_name": "Axiom", "url": s.base + "/@" + Username})
+		writeJSON(w, 200, map[string]any{"id": "1", "username": Username, "acct": Username, "display_name": "Axiom", "url": s.base + "/@" + Username, "followers_count": s.o.Followers})
 	case route == "GET /api/v2/instance":
 		writeJSON(w, 200, map[string]any{"domain": "example", "configuration": map[string]any{
 			"statuses":          map[string]int{"max_characters": s.o.MaxCharacters, "max_media_attachments": 4, "characters_reserved_per_url": 23},
