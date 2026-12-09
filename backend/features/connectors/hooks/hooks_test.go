@@ -159,6 +159,9 @@ func (f *fixture) events() uint64 {
 func TestSchemes(t *testing.T) {
 	for _, scheme := range connectors.Receivers {
 		t.Run(scheme, func(t *testing.T) {
+			if scheme == verify.SNS {
+				t.Skip("signed with a certificate SNS serves: mail.ses verifies it and is tested in mailbulk/ses")
+			}
 			f := setup(t, scheme)
 			h := f.hook()
 			body := []byte(`{"id":"evt_1","jobId":"j1"}`)

@@ -62,8 +62,10 @@ type Send struct {
 }
 
 // Result is one recipient's outcome: accepted (a new message), duplicate
-// (its key was sent before; the first message's id) or rejected (with
-// why; the others in the batch still go).
+// (its key was sent before; the first message's id), rejected (with why;
+// the others in the batch still go) or deferred (not sent because the
+// provider asked to slow down part way: send it again later, under the
+// same key).
 type Result struct {
 	Key       string `json:"key"`
 	MessageID string `json:"messageId,omitempty"`
@@ -76,6 +78,7 @@ const (
 	Accepted  = "accepted"
 	Duplicate = "duplicate"
 	Rejected  = "rejected"
+	Deferred  = "deferred"
 )
 
 var field = regexp.MustCompile(`\{\{\s*([A-Za-z0-9_.]+)\s*\}\}`)
@@ -176,7 +179,7 @@ const recipientSchema = `{"type":"object","description":"One recipient","propert
 const resultSchema = `{"type":"object","description":"One recipient's outcome","properties":{
   "key":{"type":"string","description":"The recipient's key"},
   "messageId":{"type":"string","description":"The provider's message id"},
-  "status":{"type":"string","enum":["accepted","duplicate","rejected"],"description":"accepted: sent now; duplicate: its key was sent before (the first message's id); rejected: not sent"},
+  "status":{"type":"string","enum":["accepted","duplicate","rejected","deferred"],"description":"accepted: sent now; duplicate: its key was sent before (the first message's id); rejected: not sent; deferred: not sent yet because the provider asked to slow down, send again later"},
   "reason":{"type":"string","description":"Why it was rejected"}},"required":["key","status"]}`
 
 const notice = `"id":{"type":"string","description":"The event's id at the provider"},
@@ -194,9 +197,9 @@ func Contract() connectors.Contract {
 		Operations: []connectors.Operation{
 			{
 				ID: "identity.status", Title: "Check a sending domain", Description: "Whether the provider lets a domain send, whether its DKIM signing is verified, and the DNS records the provider asks the domain to publish.",
-				Effect: connectors.EffectRead,
-				Args:   obj(`"domain":{"type":"string","description":"The domain, e.g. news.example.com"}`, "domain"),
-				Result: json.RawMessage(IdentitySchema),
+				Effect:   connectors.EffectRead,
+				Args:     obj(`"domain":{"type":"string","description":"The domain, e.g. news.example.com"}`, "domain"),
+				Result:   json.RawMessage(IdentitySchema),
 				Examples: []connectors.Example{{Args: json.RawMessage(`{"domain":"ledgerly.test"}`), Result: json.RawMessage(`{"domain":"ledgerly.test","verified":true,"dkim":"verified","records":[{"type":"CNAME","name":"k1._domainkey.ledgerly.test","value":"k1.dkim.bulktest.invalid","purpose":"dkim"}]}`)}},
 				Errors:   append([]string{connectors.CodeInvalid, connectors.CodeAuth}, retryable...),
 			},
