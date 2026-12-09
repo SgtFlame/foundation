@@ -28,7 +28,7 @@
       "graph": "cmd-dashboards-report-save",
       "action": "entity:dashReport.create",
       "title": "Schedule a report",
-      "description": "Makes or changes the target scheduled report, owned by its maker and sent as them: args {dashboard, title?, frequency: daily|weekly|monthly, weekday?: mon\u2026sun, monthDay?: 1\u202628, hour: 0\u202623, zone?, emails?, connection? (mail.transport, needed with emails), from?, channel? (a Nexus channel id), summary?, enabled?}. Plans the next send at once."
+      "description": "Makes or changes the target scheduled report, owned by its maker and sent as them: args {dashboard, title?, frequency: daily|weekly|monthly, weekday?: mon…sun, monthDay?: 1…28, hour: 0…23, zone?, emails?, connection? (mail.transport, needed with emails), from?, channel? (a Nexus channel id), summary?, enabled?}. Plans the next send at once."
     },
     {
       "type": "report.send",
@@ -137,6 +137,20 @@
       "title": "Make a dashboard from a template",
       "effect": "write",
       "description": "Makes a dashboard with a template's widgets (args {template: crmPipeline, title?, zone?}); gives its id and how many widgets it got"
+    },
+    {
+      "name": "records",
+      "graph": "fn-dashboards-records",
+      "title": "Records behind a number",
+      "effect": "read",
+      "description": "The records behind one group of a widget (args {widget, key?: the group's key as query gives it, null for none, limit?}), with its dashboard's filters, as the caller may read them: {records, entity, more, problem}"
+    },
+    {
+      "name": "scheduleReport",
+      "graph": "fn-dashboards-scheduleReport",
+      "title": "Schedule a report",
+      "effect": "write",
+      "description": "Sends a dashboard on a schedule (args {dashboard, title?, frequency: daily|weekly|monthly, weekday?: mon..sun, monthDay?: 1..28, hour: 0..23, zone?, emails?, connection?: the caller's mail.transport connection, from?, channel?: a Nexus channel id, summary?}): mailed through the caller's connection and posted to the channel; gives {report, nextAt, problem}"
     }
   ],
   "requires": {

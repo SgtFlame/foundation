@@ -257,3 +257,93 @@ func Labels(args features.ServiceArgs, d data.Deps, q data.Aggregation, groups [
 	}
 	return out
 }
+
+// Drill is the query for the records behind one group of a widget (forge
+// 48b-2a): the widget's request with its dashboard's filters, narrowed to
+// the records whose groupBy value is key (key the group's key as Read
+// widget gives it: a value, an item of a list-like field, the date a
+// bucket starts on, or null for none). Without a groupBy every record the
+// widget counts is behind its one group. limit caps the page (100 when 0).
+func Drill(args features.ServiceArgs, d data.Deps, s Spec, f Filters, now time.Time, key json.RawMessage, limit int) (data.Query, error) {
+	agg, _, err := Request(args, d, s, f, now)
+	if err != nil {
+		return data.Query{}, err
+	}
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	q := data.Query{Entity: agg.Entity, Where: agg.Where, Limit: limit, Sort: []data.Sort{{Field: "_updatedAt", Desc: true}}}
+	var and []data.Filter
+	if agg.Filter != nil {
+		and = append(and, *agg.Filter)
+	}
+	if s.GroupBy != "" {
+		e, problems := data.Entity(args, d.Projections, s.Entity)
+		if problems != nil {
+			return q, log.Code("bad_spec").Errorf("%s", problems[0].Message)
+		}
+		fl, _, ok := e.FieldByID(s.GroupBy)
+		if !ok {
+			return q, log.Code("bad_spec").Errorf("%s has no field %q to group by", e.Name, s.GroupBy)
+		}
+		if len(key) == 0 {
+			key = json.RawMessage("null")
+		}
+		switch _, many := records.ItemOf(fl); {
+		case records.IsNull(key):
+			and = append(and, data.Filter{Field: fl.ID, Op: "eq", Value: json.RawMessage("null")})
+		case agg.Bucket != nil:
+			var day string
+			if json.Unmarshal(key, &day) != nil {
+				return q, log.Code("bad_key").Errorf("a period's key is the date it starts on")
+			}
+			loc := time.UTC
+			if agg.Bucket.Zone != "" {
+				if l, err := time.LoadLocation(agg.Bucket.Zone); err == nil {
+					loc = l
+				}
+			}
+			start, err := time.ParseInLocation(time.DateOnly, day, loc)
+			if err != nil {
+				return q, log.Code("bad_key").Errorf("a period's key is the date it starts on, not %q", day)
+			}
+			end := periodEnd(start, agg.Bucket.Unit)
+			v := func(t time.Time) json.RawMessage {
+				if fl.Type == "date" {
+					b, _ := json.Marshal(t.Format(time.DateOnly))
+					return b
+				}
+				b, _ := json.Marshal(t.UTC().Format(time.RFC3339))
+				return b
+			}
+			and = append(and, data.Filter{Field: fl.ID, Op: "gte", Value: v(start)}, data.Filter{Field: fl.ID, Op: "lt", Value: v(end)})
+		case many:
+			and = append(and, data.Filter{Field: fl.ID, Op: "contains", Value: key})
+		default:
+			and = append(and, data.Filter{Field: fl.ID, Op: "eq", Value: key})
+		}
+	}
+	switch len(and) {
+	case 0:
+	case 1:
+		q.Filter = &and[0]
+	default:
+		q.Filter = &data.Filter{And: and}
+	}
+	return q, nil
+}
+
+// periodEnd is when the period of unit starting at start ends.
+func periodEnd(start time.Time, unit string) time.Time {
+	switch unit {
+	case "week":
+		return start.AddDate(0, 0, 7)
+	case "month":
+		return start.AddDate(0, 1, 0)
+	case "quarter":
+		return start.AddDate(0, 3, 0)
+	case "year":
+		return start.AddDate(1, 0, 0)
+	}
+	return start.AddDate(0, 0, 1)
+}

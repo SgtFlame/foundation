@@ -190,6 +190,7 @@ func Contribute(reg *extensions.Registry, deps func() data.Deps, render ...func(
 		r = render[0]
 	}
 	contributeRender(reg, r)
+	contributeDrill(reg, deps)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: ReadID, Source: "dashboards", Order: 968}, Title: "Read widget", Category: "Dashboards", Volatile: true,
 		Description: "Reads a dashboard widget's query spec ({entity, where?, filter?, groupBy?, bucket?, measures?, dateField?, ownerField?}) with its dashboard's filters (range, person, zone) as the run's principal, as records.aggregate does: the groups, the request it ran, and when the date range next moves. A spec that does not fit its entity type gives problem and no groups instead of failing. In a query graph it runs again when the records change; wire rerunAt to Rerun at for the range.",
@@ -282,4 +283,80 @@ func labelOf(key any) string {
 
 func problem(p string) cognition.Values {
 	return cognition.Values{"groups": []any{}, "request": nil, "problem": p, "rerunAt": ""}
+}
+
+// DrillID is Widget records' type.
+const DrillID = "dashboards.drill"
+
+// contributeDrill registers Widget records (forge 48b-2a): the records
+// behind one group of a widget, as the run's principal reads them.
+func contributeDrill(reg *extensions.Registry, deps func() data.Deps) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: DrillID, Source: "dashboards", Order: 971}, Title: "Widget records", Category: "Dashboards", Volatile: true,
+		Description: "The records behind one group of a dashboard widget (a bar, a slice, a row), as the run's principal may read them: the widget's spec with its dashboard's filters, narrowed to the records whose groupBy value is the group's key (an item of a list field, the period a bucket starts on, or none for null), newest change first. A spec or key that does not fit gives problem and no records instead of failing.",
+		Example:     "Widget records of a dashWidget's spec, its dashDashboard and the key a person clicked, into a Record table",
+		Tags:        []string{"dashboards", "drill-down", "records"},
+		Kinds:       []string{livenodes.KindQuery, livenodes.KindAction, livenodes.KindTrigger, cognition.KindFunction, cognition.KindAgent},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "spec", Name: "Spec", Type: "json", Description: "The widget's query spec"},
+				{ID: "dashboard", Name: "Dashboard", Type: "json", Optional: true, Description: "The dashboard record (range, person, zone); no filters when empty"},
+				{ID: "key", Name: "Key", Type: "json", Optional: true, Description: "The group's key as Read widget gives it; null for the group of records without a value"},
+				{ID: "limit", Name: "Limit", Type: "number", Optional: true, Description: "At most this many records (100 when empty, at most 500)"},
+				{ID: "now", Name: "Now", Type: "string", Optional: true, Description: "The moment the range is read at, RFC 3339; the clock when empty"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("records", "Records", "json", "The records behind the group, newest change first"),
+				cognition.DataPin("entity", "Entity", "string", "The entity type they are records of"),
+				cognition.DataPin("more", "More", "bool", "Whether more records are behind the group than the limit"),
+				cognition.DataPin("problem", "Problem", "string", "Why they cannot be read, or empty"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			fail := func(p string) (cognition.Values, string, error) {
+				return cognition.Values{"records": []any{}, "entity": "", "more": false, "problem": p}, "", nil
+			}
+			var s dashboards.Spec
+			var f dashboards.Filters
+			raw, _ := json.Marshal(in["spec"])
+			if err := json.Unmarshal(raw, &s); err != nil {
+				return fail("the spec is not a query spec: " + err.Error())
+			}
+			raw, _ = json.Marshal(in["dashboard"])
+			_ = json.Unmarshal(raw, &f)
+			now := time.Now()
+			if v, _ := in["now"].(string); v != "" {
+				t, err := time.Parse(time.RFC3339Nano, v)
+				if err != nil {
+					return fail("now is not an RFC 3339 time")
+				}
+				now = t
+			}
+			limit := 0
+			if n, ok := in["limit"].(float64); ok {
+				limit = int(n)
+			}
+			key, _ := json.Marshal(in["key"])
+			d := deps().For(x.ServiceArgs)
+			recordsnodes.Watch(x, d, s.Entity)
+			if err := recordsnodes.MayRead(x, s.Entity); err != nil {
+				return fail("you may not read " + s.Entity)
+			}
+			q, err := dashboards.Drill(x.ServiceArgs, d, s, f, now, key, limit)
+			if err != nil {
+				return fail(err.Error())
+			}
+			res, err := data.Find(x.ServiceArgs, d, q)
+			if err != nil {
+				return fail(err.Error())
+			}
+			var recs []any
+			raw, _ = json.Marshal(res.Records)
+			_ = json.Unmarshal(raw, &recs)
+			if recs == nil {
+				recs = []any{}
+			}
+			return cognition.Values{"records": recs, "entity": s.Entity, "more": res.Next != "", "problem": ""}, "", nil
+		},
+	})
 }

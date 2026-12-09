@@ -1,0 +1,321 @@
+{
+  "id": "fn-dashboards-records",
+  "name": "Records behind a number",
+  "description": "The records behind one group of a widget as the caller may read them (forge 48b-2a): a bar, a slice or a row, by the group's key as dashboards.query gives it, with the widget's dashboard's filters. For an agent explaining a number, or a person drilling down.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:dashboards",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "widget",
+            "type": "string",
+            "description": "The widget's id"
+          },
+          {
+            "id": "key",
+            "type": "json",
+            "optional": true,
+            "description": "The group's key as dashboards.query gives it (null, or left out, for the group without a value or a widget without groups)"
+          },
+          {
+            "id": "limit",
+            "type": "number",
+            "optional": true,
+            "description": "At most this many records (100 when left out)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(widget ?? \"\") == \"\" ? \"none\" : string(widget)"
+      }
+    },
+    {
+      "id": "w",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "dashWidget"
+      }
+    },
+    {
+      "id": "did",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(w?.dashboard ?? \"\") == \"\" ? \"none\" : string(w.dashboard)"
+      }
+    },
+    {
+      "id": "dash",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "dashDashboard"
+      }
+    },
+    {
+      "id": "specE",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "w != nil ? w.spec : {}"
+      }
+    },
+    {
+      "id": "drill",
+      "type": "dashboards.drill",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "w == nil ? \"there is no widget \" + string(widget ?? \"\") + \" you may read\" : problem"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "records",
+            "type": "json",
+            "description": "The records behind the group, newest change first"
+          },
+          {
+            "id": "entity",
+            "type": "string",
+            "description": "The entity type they are records of"
+          },
+          {
+            "id": "more",
+            "type": "bool",
+            "description": "Whether more records are behind it than the limit"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why they cannot be read, or empty"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "widget"
+      },
+      "to": {
+        "node": "wid",
+        "pin": "widget"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w",
+        "pin": "record"
+      },
+      "to": {
+        "node": "did",
+        "pin": "w"
+      }
+    },
+    {
+      "from": {
+        "node": "did",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dash",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w",
+        "pin": "record"
+      },
+      "to": {
+        "node": "specE",
+        "pin": "w"
+      }
+    },
+    {
+      "from": {
+        "node": "specE",
+        "pin": "value"
+      },
+      "to": {
+        "node": "drill",
+        "pin": "spec"
+      }
+    },
+    {
+      "from": {
+        "node": "dash",
+        "pin": "record"
+      },
+      "to": {
+        "node": "drill",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "key"
+      },
+      "to": {
+        "node": "drill",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "limit"
+      },
+      "to": {
+        "node": "drill",
+        "pin": "limit"
+      }
+    },
+    {
+      "from": {
+        "node": "w",
+        "pin": "record"
+      },
+      "to": {
+        "node": "why",
+        "pin": "w"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "widget"
+      },
+      "to": {
+        "node": "why",
+        "pin": "widget"
+      }
+    },
+    {
+      "from": {
+        "node": "drill",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "why",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "drill",
+        "pin": "records"
+      },
+      "to": {
+        "node": "done",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "drill",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "done",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "drill",
+        "pin": "more"
+      },
+      "to": {
+        "node": "done",
+        "pin": "more"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "problem"
+      }
+    }
+  ]
+}
