@@ -41,13 +41,14 @@ type Site struct {
 // New makes a site.
 func New() *Site {
 	s := &Site{hits: map[string]*atomic.Int64{}}
-	for _, p := range paths {
+	for _, p := range Paths {
 		s.hits[p] = &atomic.Int64{}
 	}
 	return s
 }
 
-var paths = []string{"/", "/robots.txt", "/sitemap.xml", "/about", "/products", "/products/pallet-mover-x2", "/newsroom", "/feed.xml", "/careers", "/contact", "/big", "/brochure.pdf", "/moved", "/to-metadata", "/to-loopback", "/loop"}
+// Paths are the pages the site counts.
+var Paths = []string{"/", "/robots.txt", "/sitemap.xml", "/about", "/products", "/products/pallet-mover-x2", "/newsroom", "/feed.xml", "/careers", "/contact", "/big", "/brochure.pdf", "/moved", "/to-metadata", "/to-loopback", "/loop"}
 
 // Hits is how many times path was requested.
 func (s *Site) Hits(path string) int64 {
