@@ -153,13 +153,13 @@
           },
           {
             "id": "maxLength",
-            "name": "Max length",
+            "name": "MaxLength",
             "type": "number",
             "description": "The longest post text the network takes, in characters"
           },
           {
             "id": "maxImages",
-            "name": "Max images",
+            "name": "MaxImages",
             "type": "number",
             "description": "How many images a post may carry"
           }
