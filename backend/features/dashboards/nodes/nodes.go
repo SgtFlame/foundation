@@ -5,19 +5,114 @@
 package dashboardsnodes
 
 import (
+	"context"
+	"encoding/base64"
 	"encoding/json"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/dashboards"
+	"github.com/SgtFlame/foundation/backend/features/dashboards/chart"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
+	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
 )
 
 // ReadID is the Read widget node's type id.
 const ReadID = "dashboards.read"
+
+// RenderID is the Render chart node's type id (forge 48b-1a).
+const RenderID = "dashboards.render"
+
+// ContributeRender registers Render chart; render gives the PNG renderer
+// (chart.Child of the server's program; chart.InProcess when nil).
+func ContributeRender(reg *extensions.Registry, render func() chart.Renderer) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: RenderID, Source: "dashboards", Order: 969}, Title: "Render chart", Category: "Dashboards",
+		Description: "Draws a dashboard widget's groups (from Read widget) as an image without a browser, for a report sent by mail or posted to a channel: the widget's kind (stat, bar, stackedBar, line, area, pie, funnel, table) and title, values formatted as its spec's format and currency say, in the dashboard palette. Gives the PNG as base64 (for Upload file with encoding base64) and the same chart as SVG. The PNG is drawn in a child process.",
+		Example:     "Render chart of a dashWidget record and Read widget's groups, then Upload file for dashReport with encoding base64",
+		Tags:        []string{"dashboards", "chart", "image", "report", "png", "svg"},
+		Kinds:       []string{livenodes.KindAction, livenodes.KindTrigger, livenodes.KindConnectorOp, cognition.KindFunction, cognition.KindAgent, uinodes.KindHandler},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "widget", Name: "Widget", Type: "json", Description: "The dashWidget record: its kind, title and spec (measures, format, currency)"},
+				{ID: "groups", Name: "Groups", Type: "json", Description: "Read widget's groups: [{key, label, values}]"},
+				{ID: "width", Name: "Width", Type: "number", Optional: true, Description: "Its width in points (200 to 2000); 800 when empty. The PNG has twice as many pixels."},
+				{ID: "height", Name: "Height", Type: "number", Optional: true, Description: "Its height in points (120 to 2000); 400 when empty"},
+				{ID: "dark", Name: "Dark", Type: "bool", Optional: true, Description: "Draw on a dark background"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("png", "PNG", "string", "The chart as a PNG, base64; empty when it could not be drawn"),
+				cognition.DataPin("svg", "SVG", "string", "The chart as an SVG document"),
+				cognition.DataPin("name", "Name", "string", "A file name made from the title, e.g. pipeline-by-stage.png"),
+				cognition.DataPin("problem", "Problem", "string", "Why it could not be drawn, or empty"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var w struct {
+				Title string `json:"title"`
+				Kind  string `json:"kind"`
+				Spec  any    `json:"spec"`
+			}
+			raw, _ := json.Marshal(in["widget"])
+			_ = json.Unmarshal(raw, &w)
+			if s, ok := w.Spec.(string); ok { // a json field read as text
+				var v any
+				if json.Unmarshal([]byte(s), &v) == nil {
+					w.Spec = v
+				}
+			}
+			out := cognition.Values{"png": "", "svg": "", "name": fileName(w.Title), "problem": ""}
+			c, err := chart.FromJSON(w.Kind, w.Title, in["groups"], w.Spec)
+			if err != nil {
+				out["problem"] = err.Error()
+				return out, "", nil
+			}
+			if v, _ := cognition.Get[float64](in, "width"); v > 0 {
+				c.Width = int(v)
+			}
+			if v, _ := cognition.Get[float64](in, "height"); v > 0 {
+				c.Height = int(v)
+			}
+			c.Dark, _ = cognition.Get[bool](in, "dark")
+			out["svg"] = string(chart.SVG(c))
+			r := chart.Renderer(chart.InProcess)
+			if render != nil {
+				if got := render(); got != nil {
+					r = got
+				}
+			}
+			ctx := x.ServiceArgs.Context()
+			if ctx == nil {
+				ctx = context.Background()
+			}
+			b, err := r(ctx, c)
+			if err != nil {
+				out["problem"] = err.Error()
+				return out, "", nil
+			}
+			out["png"] = base64.StdEncoding.EncodeToString(b)
+			return out, "", nil
+		},
+	})
+}
+
+var unsafeName = regexp.MustCompile(`[^a-z0-9]+`)
+
+func fileName(title string) string {
+	n := strings.Trim(unsafeName.ReplaceAllString(strings.ToLower(title), "-"), "-")
+	if len(n) > 60 {
+		n = strings.Trim(n[:60], "-")
+	}
+	if n == "" {
+		n = "chart"
+	}
+	return n + ".png"
+}
 
 // Contribute registers the node; deps gives the records' dependencies.
 func Contribute(reg *extensions.Registry, deps func() data.Deps) {

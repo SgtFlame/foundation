@@ -14,3 +14,8 @@ The `dashboards` library app (`features/dashboards/app`, forge 48a): a person's 
 
 ## Changed in forge 48a-2
 - A spec's `format` (`number`, `money`, `percent`, `duration`) and `currency` say only how its numbers are shown (Forge's *Dashboard widget* passes them to `mui.chart` and `mui.metric`); the query ignores them. The `crmPipeline` template's amount widgets are `money`.
+
+## Built in forge 48b-1a
+- **Charts without a browser** (`features/dashboards/chart`, 048's question 2): `chart.FromGroups`/`FromJSON` make a `Chart` (x labels, a series per measure, `format`, `currency`, size, `dark`) of a widget's groups, and `chart.SVG` and `chart.PNG` draw the same layout (both measure text with the Go fonts) for every kind the browser draws: `stat`, `bar`, `stackedBar`, `line`, `area`, `pie`, `funnel` and `table`, in the dashboard palette, values formatted as `formatValue` does (counts always plain), at most 7 series plus *Other* and 500 points. A server draws PNGs only in a child of its own program (`chart.Child(exe)`, `FOUNDATION_CHART_CHILD`, checked first in `cli/main.go`: 10 seconds, 256 MB, two at a time); tests may use `chart.InProcess`.
+- ***Render chart*** (`dashboards.render`, `dashboardsnodes.ContributeRender`, wired with the child from `wiring/dashboards.go`): a `dashWidget` record (kind, title, spec) and Read widget's groups to `png` (base64, for *Upload file* with encoding `base64`), `svg`, a file `name` from the title and a `problem` (it never fails).
+- Tests: `features/dashboards/chart` (formats, every kind light and dark, escaping, limits, the child; `CHART_SAMPLES=<dir>` writes the images to look at), `features/dashboards/nodes` `TestRenderChart`.
