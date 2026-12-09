@@ -38,3 +38,7 @@ The `dashboards` library app (`features/dashboards/app`, forge 48a): a person's 
 
 ## Built in forge 48b-2c
 - **The records behind a group, live**: the query `dashboards.groupRecords {id, key}` (`qry-dashboards-groupRecords`) runs *Widget records* for a widget and a group's key given as JSON text (`null` for the group without a value; empty for none chosen, giving no records), as the viewer, running again when the records change: `{records, entity, more, problem}`. *Widget records* now gives each record its title as `_title`. Forge's Dashboards app lists a clicked group's records with it.
+
+## Built in forge 62j-1
+- **When a record came in**: a widget's `dateField` and `groupBy` may name the record's own `_createdAt` or `_updatedAt` (`dashboards.fieldOf`, over `data.MetaField`), so contacts count by when they were added, by week or month, without a date field of their own; *Widget records* narrows by them too.
+- **The Go to market template**: `dashboards.fromTemplate {template: "gtm"}` makes *Go to market* (last 30 days) with nine widgets: New contacts (stat), Contacts by source, New contacts by week, Pipeline by stage (funnel), Posts published by week, Engagement by network (likes, reposts, replies, impressions), Content by status, Campaigns by status, Spend by channel (`gtmBudgetLine`). Each reads as its viewer, so a person who may not read Go to market's records sees those widgets' problem, never their numbers.

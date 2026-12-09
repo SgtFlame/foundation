@@ -166,6 +166,13 @@ func (c *cond) eq(v, want json.RawMessage) bool {
 	return same(v, want)
 }
 
+// MetaField is one of the record's own fields a query may filter, sort and
+// group by (_id, _createdAt, _updatedAt), as a field of its type.
+func MetaField(id string) (records.Field, bool) {
+	f, ok := metaFields[id]
+	return f, ok
+}
+
 // fieldOf is a field a query names: a visible field, or a meta field.
 func fieldOf(e records.EntityType, id string) (records.Field, error) {
 	if f, ok := metaFields[id]; ok {

@@ -1,0 +1,2 @@
+## Forge 62j-1: the Go to market dashboard template
+Widgets may date and group by a record's `_createdAt`/`_updatedAt` (`dashboards.fieldOf`, `data.MetaField`), and `dashboards.fromTemplate` has a `gtm` template of nine widgets over the CRM's and Go to market's records ([Dashboards.md](Dashboards.md) › *Built in forge 62j-1*). A new template is one branch of the `widgets` expression in `fn-dashboards-fromTemplate` and a name in its `known` list.
