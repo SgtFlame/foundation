@@ -41,6 +41,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
+	"github.com/SgtFlame/foundation/backend/features/connectors/oauth"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 	kbtools "github.com/SgtFlame/foundation/backend/features/kb/tools"
@@ -125,6 +126,17 @@ type Env struct {
 	// once the config service is made (forge 45b-2b: public forms' branding
 	// and Turnstile key).
 	Config config.Reader
+	// OAuth is OAuth sign-in's deps (forge 66d-4a: a hand-off sign-in from
+	// a review page), set once the connections' deps are.
+	OAuth *oauth.Deps
+}
+
+// OAuthDeps is OAuth sign-in's deps, or empty ones.
+func (e *Env) OAuthDeps() oauth.Deps {
+	if e == nil || e.OAuth == nil {
+		return oauth.Deps{}
+	}
+	return *e.OAuth
 }
 
 // Knowledge is the knowledge base's root and services, or empty ones.

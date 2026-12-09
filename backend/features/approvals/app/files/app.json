@@ -7,6 +7,7 @@
     "apprRequest",
     "apprDecision",
     "apprLink",
+    "apprConnect",
     "gtmContentItem",
     "gtmSocialPost",
     "docsPage"
@@ -40,12 +41,16 @@
         "entity:apprDecision.create",
         "entity:apprLink.read",
         "entity:apprLink.create",
-        "entity:apprLink.update"
+        "entity:apprLink.update",
+        "entity:apprConnect.read",
+        "entity:apprConnect.create",
+        "entity:apprConnect.update"
       ],
       "rowRules": {
         "apprRequest": "string(record.requestedBy ?? \"\") == principal.user || principal.user in (record.approvers ?? [])",
         "apprDecision": "principal.user in (record.audience ?? []) || string(record.by ?? \"\") == principal.user",
-        "apprLink": "string(record.by ?? \"\") == principal.user"
+        "apprLink": "string(record.by ?? \"\") == principal.user",
+        "apprConnect": "string(record.by ?? \"\") == principal.user"
       }
     },
     {
@@ -57,6 +62,7 @@
         "entity:apprRequest.*",
         "entity:apprDecision.*",
         "entity:apprLink.*",
+        "entity:apprConnect.*",
         "entity:gtmContentItem.read",
         "entity:gtmSocialPost.read",
         "entity:docsPage.read"
@@ -66,13 +72,15 @@
       "id": "clientApprover",
       "title": "Client approver",
       "guests": true,
-      "description": "A client's reviewer, a guest of the tenant (forge 66c-1): reads only the requests naming them as an approver and the decisions on those, and decides them; never the subjects themselves",
+      "description": "A client's reviewer, a guest of the tenant (forge 66c-1): reads only the requests naming them as an approver and the decisions on those, and decides them; never the subjects themselves; and the requests to connect an account asked of them (forge 66d-4a)",
       "actions": [
         "entity:apprRequest.read",
         "entity:apprDecision.read",
-        "entity:apprDecision.create"
+        "entity:apprDecision.create",
+        "entity:apprConnect.read"
       ],
       "rowRules": {
+        "apprConnect": "string(record.guest ?? \"\") == principal.user",
         "apprRequest": "principal.user in (record.approvers ?? [])",
         "apprDecision": "principal.user in (record.audience ?? []) || string(record.by ?? \"\") == principal.user"
       }
@@ -113,6 +121,13 @@
       "title": "Make a review link",
       "effect": "write",
       "description": "Makes a review link for one guest approver (args {guest: user id, title, client?, connection?: an outgoing mail connection, from?, days?: 30 by default}), as the caller: the guest opens /r/<token>, gets a code by email through that connection, and decides the requests naming them. Gives the link's id, token, path and url (the full address, when this server's public address is set)"
+    },
+    {
+      "name": "askConnect",
+      "graph": "fn-approvals-askConnect",
+      "title": "Ask a guest to connect an account",
+      "effect": "write",
+      "description": "Asks a guest (a client's reviewer) to sign one of the tenant's connections in from their review page (args {guest: user id, connection: a tenant connection's id, title, client?, network?}), as the caller; an earlier request for the same connection still asked is withdrawn. Gives the request's id"
     },
     {
       "name": "revoke",

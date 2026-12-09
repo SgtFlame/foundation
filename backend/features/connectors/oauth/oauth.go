@@ -82,6 +82,9 @@ type state struct {
 	Redirect   string    `json:"redirect"`
 	Return     string    `json:"return,omitempty"`
 	At         time.Time `json:"at"`
+	// Handoff is set for a hand-off sign-in (forge 66d-4a): the SHA-256 of
+	// the nonce the browser that started it holds in its HandoffCookie.
+	Handoff string `json:"handoff,omitempty"`
 }
 
 func statesKV(ctx context.Context, js jetstream.JetStream, tenant uint64) (jetstream.KeyValue, error) {
@@ -116,6 +119,12 @@ type signInOf struct {
 }
 
 func lookup(args features.ServiceArgs, cd connections.Deps, id string) (signInOf, error) {
+	return lookupAs(args, cd, id, false)
+}
+
+// lookupAs finds a connection's sign-in; vouched skips the manage check,
+// for a hand-off whose caller checked who may sign it in.
+func lookupAs(args features.ServiceArgs, cd connections.Deps, id string, vouched bool) (signInOf, error) {
 	ctx, tenant := args.Context(), args.Principal.TenantID
 	c, ok, err := connections.Get(ctx, cd.Projections, tenant, id)
 	if err != nil {
@@ -124,8 +133,10 @@ func lookup(args features.ServiceArgs, cd connections.Deps, id string) (signInOf
 	if !ok {
 		return signInOf{}, log.Code("connection_not_found").Errorf("there is no connection %s", id)
 	}
-	if err := connections.CheckAccess(args, c, "manage"); err != nil {
-		return signInOf{}, err
+	if !vouched {
+		if err := connections.CheckAccess(args, c, "manage"); err != nil {
+			return signInOf{}, err
+		}
 	}
 	t, ok, err := cd.Registry.Type(ctx, tenant, c.Type)
 	if err != nil {
@@ -178,6 +189,60 @@ func Start(args features.ServiceArgs, d Deps, id, returnTo string) (string, erro
 	if args.Principal.Kind != features.PrincipalUser {
 		return "", log.Code("oauth_person_only").Errorf("only a person signs in")
 	}
+	return d.begin(args, cd, s, state{Connection: id, Tenant: args.Principal.TenantID, User: args.Principal.UserID}, returnTo, stateKey())
+}
+
+// HandoffCookie holds a hand-off sign-in's nonce in the browser that
+// started it, on the callback's path only.
+const HandoffCookie = "axiom_oauth_handoff"
+
+// HandoffPrefix starts a hand-off state's key, followed by the tenant:
+// the callback finds the tenant from the key, since no session says it.
+const HandoffPrefix = "h"
+
+// StartHandoff begins a sign-in for a connection on behalf of someone
+// without a session in the tenant, such as a client on their review page
+// (forge 66d-4a): the caller has checked that they may sign this
+// connection in. The tokens are kept as the tenant's service principal,
+// only for the browser holding nonce in HandoffCookie when it comes back.
+// returnTo is a route of this site to go back to.
+func StartHandoff(ctx context.Context, d Deps, tenant uint64, id, returnTo, nonce string) (string, error) {
+	if len(nonce) < 16 {
+		return "", log.Code("invalid_args").Errorf("a hand-off sign-in needs a nonce")
+	}
+	args := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipalFor(tenant, "oauth-handoff")}
+	cd := d.Connections()
+	s, err := lookupAs(args, cd, id, true)
+	if err != nil {
+		return "", err
+	}
+	if s.c.Owner != connections.OwnerTenant {
+		return "", log.Code("oauth_handoff_owner").Errorf("only a tenant connection is signed in on someone's behalf")
+	}
+	return d.begin(args, cd, s, state{Connection: id, Tenant: tenant, Handoff: digest(nonce)}, returnTo, HandoffPrefix+strconv.FormatUint(tenant, 10)+"_"+stateKey())
+}
+
+// HandoffTenant is the tenant a hand-off state's key names.
+func HandoffTenant(key string) (uint64, bool) {
+	rest, ok := strings.CutPrefix(key, HandoffPrefix)
+	if !ok {
+		return 0, false
+	}
+	t, _, ok := strings.Cut(rest, "_")
+	if !ok {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(t, 10, 64)
+	return n, err == nil && n > 0
+}
+
+func digest(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}
+
+// begin stores a sign-in's state under key and gives the authorize URL.
+func (d Deps) begin(args features.ServiceArgs, cd connections.Deps, s signInOf, st state, returnTo, key string) (string, error) {
 	reg, err := registration(args, cd, s.provider)
 	if err != nil {
 		return "", err
@@ -192,13 +257,11 @@ func Start(args features.ServiceArgs, d Deps, id, returnTo string) (string, erro
 	if returnTo != "" && (!strings.HasPrefix(returnTo, "/") || strings.HasPrefix(returnTo, "//")) {
 		returnTo = "" // only a route of this site
 	}
-	st := state{Connection: id, Tenant: args.Principal.TenantID, User: args.Principal.UserID, Provider: s.provider.ID,
-		Verifier: random(32), Redirect: base + CallbackPath, Return: returnTo, At: d.now().UTC()}
+	st.Provider, st.Verifier, st.Redirect, st.Return, st.At = s.provider.ID, random(32), base+CallbackPath, returnTo, d.now().UTC()
 	kv, err := statesKV(args.Context(), cd.Projections.JetStream(), st.Tenant)
 	if err != nil {
 		return "", log.Wrap(err)
 	}
-	key := stateKey()
 	raw, _ := json.Marshal(st)
 	if _, err := kv.Create(args.Context(), key, raw); err != nil {
 		return "", log.Wrap(err)
@@ -246,6 +309,25 @@ type Done struct {
 // the principal's own, trades the code for tokens and keeps them on the
 // connection. providerError is the provider's error parameter, if any.
 func Finish(args features.ServiceArgs, d Deps, key, code, providerError string) (Done, error) {
+	return finish(args, d, key, code, providerError, "")
+}
+
+// FinishHandoff takes the provider's answer to a hand-off sign-in: the
+// state names the tenant, and nonce, the HandoffCookie of the browser that
+// came back, must be the one that started it.
+func FinishHandoff(ctx context.Context, d Deps, key, code, providerError, nonce string) (Done, error) {
+	tenant, ok := HandoffTenant(key)
+	if !ok {
+		return Done{}, log.Code("oauth_state_unknown").Errorf("this sign-in is unknown, finished or expired: start it again")
+	}
+	if nonce == "" {
+		return Done{}, log.Code("oauth_state_other").Errorf("this sign-in was started in another browser: start it again here")
+	}
+	args := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipalFor(tenant, "oauth-handoff")}
+	return finish(args, d, key, code, providerError, nonce)
+}
+
+func finish(args features.ServiceArgs, d Deps, key, code, providerError, nonce string) (Done, error) {
 	ctx, cd := args.Context(), d.Connections()
 	kv, err := statesKV(ctx, cd.Projections.JetStream(), args.Principal.TenantID)
 	if err != nil {
@@ -262,7 +344,13 @@ func Finish(args features.ServiceArgs, d Deps, key, code, providerError string) 
 	if err := json.Unmarshal(e.Value(), &st); err != nil {
 		return Done{}, log.Wrap(err)
 	}
-	if args.Principal.Kind != features.PrincipalUser || st.User != args.Principal.UserID || st.Tenant != args.Principal.TenantID {
+	handoff := st.Handoff != ""
+	switch {
+	case handoff != (nonce != ""):
+		return Done{}, log.Code("oauth_state_other").Errorf("someone else started this sign-in")
+	case handoff && (st.Handoff != digest(nonce) || st.Tenant != args.Principal.TenantID):
+		return Done{}, log.Code("oauth_state_other").Errorf("this sign-in was started in another browser: start it again there")
+	case !handoff && (args.Principal.Kind != features.PrincipalUser || st.User != args.Principal.UserID || st.Tenant != args.Principal.TenantID):
 		return Done{}, log.Code("oauth_state_other").Errorf("someone else started this sign-in")
 	}
 	// Spent at the revision read: a second tab finishing it too fails here
@@ -273,7 +361,7 @@ func Finish(args features.ServiceArgs, d Deps, key, code, providerError string) 
 	if providerError != "" {
 		return done, log.Code("oauth_denied").Errorf("the sign-in was refused: %s", providerError)
 	}
-	s, err := lookup(args, cd, st.Connection)
+	s, err := lookupAs(args, cd, st.Connection, handoff)
 	if err != nil {
 		return done, err
 	}

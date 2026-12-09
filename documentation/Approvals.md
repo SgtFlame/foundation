@@ -49,3 +49,11 @@ Tests: `go test ./features/approvals/public` (the code flow across two processes
 - `approvals.link` also gives `url` from it, and leaves `connection` empty when none is given.
 - `approvals.revoke {guest?, client?}` (graph `fn-approvals-revoke`) revokes the caller's links that still work for a guest, a client or both, leaving other people's, and gives their ids.
 - The review page lists a waiting request the guest already decided at its version under *Decided* (*You approved it*, *You asked for changes*), read from their own `apprDecision`s, so a second decision right after a first never posts the first request again while `onDecision` folds it, and a request under `all` stops waiting for them once they decided. A refused decision is logged with its reason.
+
+## Changed in forge 66d-4b: connect requests
+
+A client may be asked to sign their own social account in from their review link, so the freelancer never holds the client's password. `apprConnect` is one such request: `title`, `guest` (the reviewer asked), `by`, `connection` (a tenant connection), `client`, `network`, `status` (`asked`, `connected`, `withdrawn`), `account` and `connectedAt`. `approvals.askConnect {guest, connection, title, client?, network?}` (`fn-approvals-askConnect`, as the caller) withdraws the caller's earlier asked requests for the connection and makes the request; a member makes and changes only their own, a manager all, the Client approver reads those naming them, and only the app marks one connected.
+
+The review page lists the guest's asked requests under *Connect your accounts*, each with a *Connect* link (`GET /r/<token>/connect/<request>`, a navigation since the page's CSP allows forms only to itself): after checking the session and that the request names this guest, it starts a hand-off sign-in (`oauth.StartHandoff`, Connectors.md › *Changed in forge 66d-4a*) with a fresh nonce in the cookie and returns to `/r/<token>?oauth=done`. When the page next sees a request's connection signed in, it marks the request `connected` as the approvals app (command id `review-connected-<request>`, so once) and shows it as connected. Tested by `public` `TestConnectAccount`.
+
+Since 66d-4b Forge's starter seeds `approvals` before `clients`, whose manifest reads `apprConnect`.

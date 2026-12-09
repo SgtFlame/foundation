@@ -782,7 +782,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// tasks, …): a new feature adds a file there, not lines here
 		var gitMirrors volumeservice.Mirrors // the mirrored Volumes (forge 24e), set once the file events exist
 		var imageProvider providers.Images   // set once the AI provider is made (forge 35f-7)
-		wiringEnv = &wiring.Env{ConnectorDeps: &connectorDeps, ConnectionDeps: &connectionDeps, Files: &transcriptFiles, Images: &imageProvider, Locator: loc, Records: &recordDeps, Mirrors: &gitMirrors, KB: &kbToolDeps}
+		wiringEnv = &wiring.Env{ConnectorDeps: &connectorDeps, ConnectionDeps: &connectionDeps, OAuth: &oauthDeps, Files: &transcriptFiles, Images: &imageProvider, Locator: loc, Records: &recordDeps, Mirrors: &gitMirrors, KB: &kbToolDeps}
 		if err := wiring.ContributeAll(registry, wiringEnv); err != nil {
 			return err
 		}
@@ -1403,7 +1403,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		}}
 		router.POST(hooks.Path+":id", gin.WrapH(hookServer))
 		wiring.RoutesAll(router, wiringEnv) // features' public routes, outside /api/v1 (features/wiring: forms at /f/)
-		oauth.Register(api, func() oauth.Deps { return oauthDeps }) // the OAuth callback (forge 26a-1)
+		oauth.Register(public, func() oauth.Deps { return oauthDeps }) // the OAuth callback (forge 26a-1), public since 66d-4a
 
 		identityHandler := &identityhandlers.IdentityHandler{}
 		identityHandler.Register(public, identityService)

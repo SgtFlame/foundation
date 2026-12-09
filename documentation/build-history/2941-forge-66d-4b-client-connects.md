@@ -1,0 +1,2 @@
+## Forge 66d-4b: a client connects their account
+The approvals app's `apprConnect` asks a client's reviewer to sign a tenant connection in from their review link (*Connect*, a hand-off sign-in), and the clients app's `askConnect` makes the connection and a waiting account, made active by `onConnected` once signed in ([Approvals.md](Approvals.md), [Clients.md](Clients.md) › *Changed in forge 66d-4b*). Forge's starter seeds `approvals` before `clients`.

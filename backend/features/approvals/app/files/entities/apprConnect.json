@@ -1,0 +1,108 @@
+{
+  "id": "apprConnect",
+  "name": "Connect request",
+  "owner": "app:approvals",
+  "description": "A request that a guest (a client's reviewer) sign one of the tenant's connections in, such as the client's Facebook Page (forge 66d-4a): made by fn-approvals-askConnect as the person asking; the guest's review page shows a Connect button that starts the network's sign-in on their behalf, and marks it connected once the connection holds the sign-in. Only a tenant connection can be signed in this way; the guest never sees its tokens.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "What to connect, such as Harbor Bakery's Facebook Page",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "guest",
+      "name": "Guest",
+      "type": "relation",
+      "description": "The guest asked to sign in",
+      "required": true,
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "by",
+      "name": "Asked by",
+      "type": "relation",
+      "description": "Who asked",
+      "required": true,
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "connection",
+      "name": "Connection",
+      "type": "connection",
+      "description": "The tenant connection to sign in",
+      "required": true
+    },
+    {
+      "id": "client",
+      "name": "Client",
+      "type": "text",
+      "description": "The client it is for (a cwClient's id), when it is one"
+    },
+    {
+      "id": "network",
+      "name": "Network",
+      "type": "text",
+      "description": "The network, for the page's wording: facebook, instagram, linkedin, \u2026"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "asked until the guest signs in; connected once the connection holds a sign-in; withdrawn by the asker",
+      "options": [
+        {
+          "id": "asked",
+          "name": "Asked"
+        },
+        {
+          "id": "connected",
+          "name": "Connected"
+        },
+        {
+          "id": "withdrawn",
+          "name": "Withdrawn"
+        }
+      ],
+      "default": "asked"
+    },
+    {
+      "id": "account",
+      "name": "Account",
+      "type": "text",
+      "description": "Who signed in, as the network says"
+    },
+    {
+      "id": "connectedAt",
+      "name": "Connected",
+      "type": "dateTime",
+      "description": "When the guest signed in"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_guest",
+      "fields": [
+        "guest"
+      ]
+    },
+    {
+      "id": "by_connection",
+      "fields": [
+        "connection"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || (string(record.by ?? '') == principal.user && string(record.status ?? 'asked') == 'asked')",
+    "update": "principal.kind == 'app' || (string(record.by ?? '') == principal.user && record.status != 'connected')",
+    "delete": "principal.kind == 'app' || principal.owner"
+  }
+}
