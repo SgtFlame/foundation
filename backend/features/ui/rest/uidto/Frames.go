@@ -1,6 +1,10 @@
 package uidto
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/SgtFlame/foundation/backend/features/ui"
+)
 
 // The ui.* frames the browser sends on the live connection; the server's
 // (ui.tree, ui.patch, ui.error) are ui.TreeFrame, ui.PatchFrame and
@@ -12,7 +16,15 @@ type OpenFrame struct {
 	Session string          `json:"session"`
 	Page    string          `json:"page"`
 	Params  json.RawMessage `json:"params,omitempty"`
+	Client  ui.Client       `json:"client,omitempty"`
 	Trace   string          `json:"trace,omitempty"`
+}
+
+// ClientFrame → ui.client: what the browser says about itself changed
+// (its form factor, forge 87a-1).
+type ClientFrame struct {
+	Session string    `json:"session"`
+	Client  ui.Client `json:"client"`
 }
 
 // EventFrame → ui.event: a component event on the node at Path.

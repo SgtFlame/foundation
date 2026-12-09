@@ -126,6 +126,18 @@
       ]
     },
     {
+      "id": "autoSchedule",
+      "name": "Auto-schedule",
+      "type": "bool",
+      "description": "Whether the planner places its tasks in their assignees' time, for tasks that leave it to the project (forge 46a)"
+    },
+    {
+      "id": "priorityWeight",
+      "name": "Priority weight",
+      "type": "number",
+      "description": "1 to 5 (3 when left out): a project that matters more wins the planner's ties"
+    },
+    {
       "id": "archived",
       "name": "Archived",
       "type": "bool",

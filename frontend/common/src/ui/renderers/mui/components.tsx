@@ -9,6 +9,8 @@ import {
   Autocomplete,
   Avatar,
   Badge,
+  BottomNavigation,
+  BottomNavigationAction,
   Box,
   Button,
   Card,
@@ -70,6 +72,10 @@ import { FieldInput } from '../record/FieldEditor.tsx'
 import { isComputed, same } from '../record/fields.ts'
 import { useUserNames } from '../../../components/undo/UndoButtons.tsx'
 import { fileText } from './fileText.ts'
+import { useCompact } from '../../compact.ts'
+
+// The least a finger can hit on a phone (forge 87a-2)
+const TOUCH = 44
 
 type P = RendererProps
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
@@ -389,8 +395,9 @@ export function MuiAutocomplete(p: P) {
 }
 
 export function MuiButton(p: P) {
+  const compact = useCompact()
   return (
-    <Button variant={(p.props.variant as 'text') ?? 'text'} color={(p.props.color as 'primary') ?? 'primary'} disabled={!!p.props.disabled}
+    <Button sx={compact ? { minHeight: TOUCH } : undefined} variant={(p.props.variant as 'text') ?? 'text'} color={(p.props.color as 'primary') ?? 'primary'} disabled={!!p.props.disabled}
       startIcon={p.props.icon ? <NamedIcon name={str(p.props.icon)} /> : undefined} onClick={() => p.emit('click')}>
       {str(p.props.label)}
     </Button>
@@ -399,10 +406,11 @@ export function MuiButton(p: P) {
 
 export function MuiIconButton(p: P) {
   const title = str(p.props.title)
+  const compact = useCompact()
   return (
     <Tooltip title={title}>
       <span>
-        <IconButton aria-label={title} size="small" color={(p.props.color as 'default') ?? 'default'} disabled={!!p.props.disabled} onClick={() => p.emit('click')}>
+        <IconButton aria-label={title} size={compact ? 'medium' : 'small'} sx={compact ? { minWidth: TOUCH, minHeight: TOUCH } : undefined} color={(p.props.color as 'default') ?? 'default'} disabled={!!p.props.disabled} onClick={() => p.emit('click')}>
           <NamedIcon name={str(p.props.icon)} fontSize="small" />
         </IconButton>
       </span>
@@ -456,8 +464,9 @@ interface ListItemDef {
 
 export function MuiList(p: P) {
   const items = (p.props.items as ListItemDef[]) ?? []
+  const compact = useCompact()
   return (
-    <List dense={!!p.props.dense} disablePadding>
+    <List dense={!!p.props.dense && !compact} disablePadding>
       {items.map((i) =>
         i.header ? (
           <ListSubheader key={i.id} disableSticky sx={{ bgcolor: 'transparent', lineHeight: 2.5, mt: 1 }}>
@@ -467,7 +476,7 @@ export function MuiList(p: P) {
           <ListItemButton
             key={i.id}
             selected={p.props.selected === i.id}
-            sx={i.indent ? { pl: 2 + 2 * Math.min(Math.max(i.indent, 0), 3) } : undefined}
+            sx={{ ...(i.indent ? { pl: 2 + 2 * Math.min(Math.max(i.indent, 0), 3) } : {}), ...(compact ? { minHeight: TOUCH + 4 } : {}) }}
             onClick={() => p.emit('select', { id: i.id })}
             onDoubleClick={() => p.emit('open', { id: i.id })}
           >
@@ -486,6 +495,30 @@ export function MuiList(p: P) {
         ),
       )}
     </List>
+  )
+}
+
+// mui.bottomNav: a phone's bottom tabs (forge 87a-2)
+export function MuiBottomNav(p: P) {
+  const items = ((p.props.items as ListItemDef[]) ?? []).slice(0, 5)
+  return (
+    <Paper square elevation={3} sx={{ pb: 'env(safe-area-inset-bottom)' }}>
+      <BottomNavigation showLabels value={str(p.props.selected) || false} onChange={(_, id: string) => p.emit('select', { id })}>
+        {items.map((i) => (
+          <BottomNavigationAction
+            key={i.id}
+            value={i.id}
+            label={i.primary ?? i.id}
+            sx={{ minWidth: 0, minHeight: TOUCH + 12 }}
+            icon={
+              <Badge badgeContent={i.count || 0} color="primary" max={99}>
+                <NamedIcon name={i.icon || 'circle'} />
+              </Badge>
+            }
+          />
+        ))}
+      </BottomNavigation>
+    </Paper>
   )
 }
 
@@ -599,6 +632,76 @@ function EditorCell({ column, field, row, rowKey, emit }: { column: Column; fiel
 }
 
 export function MuiTable(p: P) {
+  // A phone draws the rows as cards (forge 87a-2)
+  if (useCompact()) return <TableCards {...p} />
+  return <TableGrid {...p} />
+}
+
+// TableCards draws a table's rows as a list of cards: the first column as
+// the card's title, the others as label and value, actions at its foot.
+function TableCards(p: P) {
+  const columns = (p.props.columns as Column[]) ?? []
+  const rows = (p.props.rows as Record<string, unknown>[]) ?? []
+  const rowKey = str(p.props.rowKey) || 'id'
+  const selection = (p.props.selection as string) ?? 'none'
+  const selected = new Set(((p.props.selected as unknown[]) ?? []).map(String))
+  const total = (p.props.total as number) ?? rows.length
+  const scroller = useRef<HTMLDivElement>(null)
+  const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => 96, overscan: 6 })
+  const items = virtual.getVirtualItems()
+  const last = items[items.length - 1]
+  if (last && last.index >= rows.length - 1 && rows.length < total && p.handles('page')) {
+    queueMicrotask(() => p.emit('page', { offset: rows.length }))
+  }
+  const [head, ...rest] = columns.filter((c) => c.type !== 'actions')
+  const actions = columns.filter((c) => c.type === 'actions')
+  const tap = (key: string) => {
+    if (selection === 'none') {
+      p.emit('open', { key })
+      return
+    }
+    const next = selection === 'single' ? [key] : selected.has(key) ? [...selected].filter((k) => k !== key) : [...selected, key]
+    p.emit('select', { selected: next })
+  }
+  return (
+    <Box ref={scroller} data-compact="table" sx={{ height: (p.props.height as number) ?? '100%', minHeight: 240, overflow: 'auto' }}>
+      <Box sx={{ height: virtual.getTotalSize(), position: 'relative' }}>
+        {items.map((v) => {
+          const row = rows[v.index]
+          const key = str(row[rowKey] ?? v.index)
+          return (
+            <div key={key} data-index={v.index} ref={virtual.measureElement} style={{ position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${v.start}px)`, padding: '4px 0' }}>
+              <Paper variant="outlined" onClick={() => tap(key)} sx={{ p: 1.5, minHeight: TOUCH, cursor: 'pointer', borderColor: selected.has(key) ? 'primary.main' : undefined }}>
+                {head && (
+                  <Typography variant="subtitle2" component="div" noWrap>
+                    <TableCellValue column={head} row={row} rowKey={key} emit={p.emit} />
+                  </Typography>
+                )}
+                {rest.map((c) => (
+                  <Stack key={c.field} direction="row" spacing={1} sx={{ alignItems: 'baseline', minWidth: 0 }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ flex: '0 0 auto' }}>
+                      {c.title ?? c.field}
+                    </Typography>
+                    <Box sx={{ minWidth: 0, flex: 1, typography: 'body2', overflow: 'hidden' }} onClick={(e) => c.editable && e.stopPropagation()}>
+                      <TableCellValue column={c} row={row} rowKey={key} emit={p.emit} />
+                    </Box>
+                  </Stack>
+                ))}
+                {actions.map((c) => (
+                  <Box key={c.field} sx={{ pt: 0.5 }} onClick={(e) => e.stopPropagation()}>
+                    <TableCellValue column={c} row={row} rowKey={key} emit={p.emit} />
+                  </Box>
+                ))}
+              </Paper>
+            </div>
+          )
+        })}
+      </Box>
+    </Box>
+  )
+}
+
+function TableGrid(p: P) {
   const columns = (p.props.columns as Column[]) ?? []
   const rows = (p.props.rows as Record<string, unknown>[]) ?? []
   const rowKey = str(p.props.rowKey) || 'id'
@@ -662,12 +765,14 @@ export function MuiTable(p: P) {
 }
 
 export function MuiTabs(p: P) {
+  const compact = useCompact()
   const tabs = (p.props.tabs as { value: string; label?: string }[]) ?? []
   const [own, setOwn] = useState(tabs[0]?.value)
   const selected = (p.props.selected as string) ?? own
   return (
-    <Box>
-      <Tabs value={selected ?? false} onChange={(_, v: string) => { setOwn(v); p.emit('change', { value: v }) }}>
+    // never wider than its place: a phone scrolls the tabs instead (forge 87a-2)
+    <Box sx={{ minWidth: 0, maxWidth: '100%' }}>
+      <Tabs value={selected ?? false} variant={compact ? 'scrollable' : 'standard'} scrollButtons={compact ? 'auto' : false} onChange={(_, v: string) => { setOwn(v); p.emit('change', { value: v }) }}>
         {tabs.map((t) => (
           <Tab key={t.value} value={t.value} label={t.label ?? t.value} />
         ))}
@@ -679,8 +784,10 @@ export function MuiTabs(p: P) {
 
 export function MuiDialog(p: P) {
   const actions = p.slot('actions')
+  // Full screen on a phone (forge 87a-2)
+  const compact = useCompact()
   return (
-    <Dialog open={!!p.props.open} onClose={() => p.emit('close')} maxWidth={(p.props.maxWidth as 'sm') ?? 'sm'} fullWidth>
+    <Dialog open={!!p.props.open} onClose={() => p.emit('close')} maxWidth={(p.props.maxWidth as 'sm') ?? 'sm'} fullWidth fullScreen={compact}>
       {p.props.title !== undefined && <DialogTitle>{str(p.props.title)}</DialogTitle>}
       {/* room above the first field's outlined label, which DialogContent's padding under a title clips */}
       <DialogContent><Box sx={{ pt: 1 }}>{p.children}</Box></DialogContent>
@@ -690,9 +797,10 @@ export function MuiDialog(p: P) {
 }
 
 export function MuiDrawer(p: P) {
+  const compact = useCompact()
   return (
     <Drawer open={!!p.props.open} anchor={(p.props.anchor as 'right') ?? 'right'} onClose={() => p.emit('close')}>
-      <Box sx={{ width: (p.props.width as number) ?? 360, p: 2 }}>{p.children}</Box>
+      <Box sx={{ width: compact ? '100vw' : ((p.props.width as number) ?? 360), maxWidth: '100vw', p: 2 }}>{p.children}</Box>
     </Drawer>
   )
 }

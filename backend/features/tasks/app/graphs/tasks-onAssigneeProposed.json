@@ -1,0 +1,290 @@
+{
+  "id": "tasks-onAssigneeProposed",
+  "name": "Someone is asked to take a task",
+  "description": "Notifies, as the app, the person a task's proposedAssignee asks to take it (forge 46f), once per proposal (key tasks:\u003ctask\u003e:\u003cperson\u003e:asked:\u003cat\u003e), with the reason given; never the person who asked.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:tasks",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem",
+        "events": [
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = record ?? {};\nlet p = r.proposedAssignee;\nlet to = string(p?.user ?? \"\");\nlet title = string(r.title ?? \"\");\nlet why = string(p?.why ?? \"\");\n{send: p != nil \u0026\u0026 to != \"\" \u0026\u0026 to != string(p?.by ?? \"\"),\n recipients: [to],\n title: \"Can you take '\" + (len(title) \u003e 120 ? title[:120] + \"…\" : title) + \"'?\",\n body: why != \"\" ? why : \"Open the task to take it or decline.\",\n link: \"workbench:taskItem/\" + id,\n key: \"tasks:\" + id + \":\" + to + \":asked:\" + string(p?.at ?? \"\")}"
+      }
+    },
+    {
+      "id": "send",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.send"
+      }
+    },
+    {
+      "id": "ifSend",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "recipients",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.recipients"
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.title"
+      }
+    },
+    {
+      "id": "body",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.body"
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.link"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "notify",
+      "type": "notify.send",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "kind": "assignProposal",
+        "app": "tasks"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recipients",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "title",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "body",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "key",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifSend",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifSend",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSend",
+        "pin": "true"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "recipients",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "key"
+      }
+    }
+  ]
+}

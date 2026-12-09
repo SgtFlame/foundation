@@ -1,0 +1,338 @@
+{
+  "id": "cmd-tasks-project-setPlanning",
+  "name": "tasks.project.setPlanning",
+  "description": "Sets how the planner treats a project's tasks (forge 46a), its target the project: autoSchedule (whether tasks that leave it to the project are planned) and priorityWeight (1 to 5; a project that matters more wins the planner's ties); only the fields given change, and null clears one.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:tasks",
+  "spec": {
+    "command": "project.setPlanning",
+    "title": "Set a project's planning",
+    "description": "Sets autoSchedule (true or false) and priorityWeight (1 to 5) on a project (the target), for the planner.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "autoSchedule": {
+          "type": "boolean",
+          "description": "Whether its tasks that leave it to the project are planned"
+        },
+        "priorityWeight": {
+          "type": "number",
+          "description": "1 to 5 (3 when cleared): a project that matters more wins ties"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "tasksProject",
+    "projection": "records.record",
+    "action": "entity:tasksProject.update",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "let a = args ?? {};\nlet given = filter([\"autoSchedule\", \"priorityWeight\"], # in a);\nlet w = a.priorityWeight;\nlet okW = w == nil || (type(w) in [\"int\", \"float\"] \u0026\u0026 int(w) == w \u0026\u0026 w \u003e= 1 \u0026\u0026 w \u003c= 5);\nlet okA = a.autoSchedule == nil || type(a.autoSchedule) == \"bool\";\nlet set = fromPairs(map(given, [#, # == \"priorityWeight\" \u0026\u0026 w != nil ? int(w) : a[#]]));\nlet changed = fromPairs(filter(toPairs(set), state == nil || string(state[#[0]] ?? \"\") != string(#[1] ?? \"\")));\n{problem: state == nil ? \"there is no project \" + target\n   : len(given) == 0 ? \"give autoSchedule or priorityWeight\"\n   : !okA ? \"autoSchedule is true or false\"\n   : !okW ? \"priorityWeight is a whole number from 1 to 5\" : \"\",\n empty: len(changed) == 0, changed: changed, expect: state?._seq}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "empty",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.empty",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifEmpty",
+      "type": "flow.branch",
+      "title": "Nothing changes?",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "changed",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.changed",
+        "type": "json"
+      }
+    },
+    {
+      "id": "expect",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "expr": "int(plan.expect ?? 0)",
+        "type": "number"
+      }
+    },
+    {
+      "id": "update",
+      "type": "records.update",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "tasksProject"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "empty",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifEmpty",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifEmpty",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "changed",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "expect",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifEmpty",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "update",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "changed",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "expect",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "expect"
+      }
+    }
+  ]
+}

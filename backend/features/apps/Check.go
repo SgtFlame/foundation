@@ -68,6 +68,7 @@ func CheckManifest(m Manifest, env Env) []live.Problem {
 	c.info()
 	c.pages()
 	c.nav()
+	c.phone()
 	c.editorKinds()
 	c.entities()
 	c.commands()
@@ -116,18 +117,23 @@ func (c *check) info() {
 		c.add("name", "an app needs a name", "set one with app.setInfo {name}")
 	}
 	if c.m.Frame != "" {
-		id, ok := strings.CutPrefix(c.m.Frame, "prefab.")
-		switch {
-		case !ok:
-			c.add("frame", fmt.Sprintf("%q is not a prefab", c.m.Frame), "use prefab.<id>, or leave it empty for the default frame")
-		default:
-			if p, ok := c.prefab(id); !ok {
-				c.add("frame", fmt.Sprintf("there is no prefab %q", id), "make it first, or leave the frame empty for the default")
-			} else {
-				c.owned("frame", "the prefab "+id, p.Owner)
-				if _, ok := p.Slots[FrameSlot]; !ok {
-					c.add("frame", fmt.Sprintf("the prefab %s has no %s slot for the pages", id, FrameSlot), "declare a page slot with prefab.setInterface, where the current page goes")
-				}
+		c.frame("frame", c.m.Frame)
+	}
+}
+
+// frame checks a frame: a prefab with a page slot.
+func (c *check) frame(path, frame string) {
+	id, ok := strings.CutPrefix(frame, "prefab.")
+	switch {
+	case !ok:
+		c.add(path, fmt.Sprintf("%q is not a prefab", frame), "use prefab.<id>, or leave it empty for the default frame")
+	default:
+		if p, ok := c.prefab(id); !ok {
+			c.add(path, fmt.Sprintf("there is no prefab %q", id), "make it first, or leave the frame empty for the default")
+		} else {
+			c.owned(path, "the prefab "+id, p.Owner)
+			if _, ok := p.Slots[FrameSlot]; !ok {
+				c.add(path, fmt.Sprintf("the prefab %s has no %s slot for the pages", id, FrameSlot), "declare a page slot with prefab.setInterface, where the current page goes")
 			}
 		}
 	}

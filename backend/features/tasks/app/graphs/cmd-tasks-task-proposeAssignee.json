@@ -1,0 +1,385 @@
+{
+  "id": "cmd-tasks-task-proposeAssignee",
+  "name": "tasks.task.proposeAssignee",
+  "description": "Asks a person to take a task (forge 46f), its target the task: user is who is asked (not already an assignee), from the assignee they would take it from (empty: they join the assignees), why a short reason shown to them. Kept on the task as proposedAssignee {user, by, from, why, at} and proposedTo until they answer with tasks.task.answerAssignee or someone asks another; nobody is assigned without saying yes. Refused for a done or archived task.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:tasks",
+  "spec": {
+    "command": "task.proposeAssignee",
+    "title": "Ask someone to take a task",
+    "description": "Asks user to take the target task, from the assignee from (empty: as one more assignee), with a short why; they accept or decline with tasks.task.answerAssignee.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "user": {
+          "type": "string",
+          "description": "The user id of the person asked"
+        },
+        "from": {
+          "type": "string",
+          "description": "The assignee they would take it from; empty adds them"
+        },
+        "why": {
+          "type": "string",
+          "description": "A short reason, such as 'has 6 free hours before Thursday'"
+        }
+      },
+      "required": [
+        "user"
+      ]
+    },
+    "area": "rec",
+    "targetType": "taskItem",
+    "projection": "records.record",
+    "action": "entity:taskItem.update",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "let a = args ?? {};\nlet u = string(a.user ?? \"\");\nlet rep = string(a.from ?? \"\");\nlet why = trim(string(a.why ?? \"\"));\nlet current = map(state?.assignees ?? [], string(#));\nlet done = string(state?.completedAt ?? \"\") != \"\" || string(state?.state ?? \"active\") != \"active\";\n{problem: state == nil ? \"there is no task \" + target : me == \"\" ? \"only a person asks someone to take a task\" : u == \"\" ? \"say who is asked in user\" : u in current ? \"they are already an assignee\" : rep != \"\" \u0026\u0026 !(rep in current) ? \"from names someone who is not an assignee\" : done ? \"the task is done or archived\" : len(why) \u003e 300 ? \"keep why under 300 characters\" : \"\",\n changed: [{id: target, set: {proposedAssignee: {user: u, by: me, from: rep, why: why, at: now().UTC().Format(\"2006-01-02T15:04:05Z07:00\")}, proposedTo: u}, expect: state?._seq ?? 0}]}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "w1list",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.changed ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1",
+      "type": "flow.forEach",
+      "title": "update taskItem (changed)",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "w1id",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w1w",
+      "type": "records.update",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem"
+      }
+    },
+    {
+      "id": "w1s",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1x",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.expect",
+        "type": "number"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1s",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1s",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1x",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1x",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1w",
+        "pin": "expect"
+      }
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { Box, CircularProgress, IconButton, Stack, Tooltip, Typography } from '@
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { useContributions } from '../../workbench/extensions/index.ts'
-import { sideViews } from '../../workbench/points.ts'
+import { sideBarItems, sideViews } from '../../workbench/points.ts'
 import { onOpenSideView } from '../../workbench/sideView.ts'
 import type { EditorRegistry } from './EditorRegistry.ts'
 import AccountMenu from '../../session/AccountMenu.tsx'
@@ -50,9 +50,11 @@ function rememberCollapsed(ids: string[]) {
 
 // The left side bar: a vertical tab per workbench.sideView contribution,
 // and the open view beside them. Clicking the open view's tab hides it; a
-// collapsible view's chevron narrows it to its icons.
-function SideBar({ registry }: { registry: EditorRegistry }) {
+// collapsible view's chevron narrows it to its icons. wide fills the
+// width it is given (a phone's drawer, forge 87a-3).
+function SideBar({ registry, wide }: { registry: EditorRegistry; wide?: boolean }) {
   const views = useContributions(sideViews)
+  const items = useContributions(sideBarItems)
   // undefined: not chosen yet (the first view); null: hidden
   const [chosen, setChosen] = useState<string | null | undefined>(remembered)
   const open = chosen === null ? undefined : (views.find((v) => v.id === chosen) ?? views[0])
@@ -79,7 +81,7 @@ function SideBar({ registry }: { registry: EditorRegistry }) {
   }
 
   return (
-    <Stack direction="row" sx={{ flexShrink: 0, borderRight: 1, borderColor: 'divider' }}>
+    <Stack direction="row" sx={{ flexShrink: 0, borderRight: 1, borderColor: 'divider', ...(wide ? { flex: 1, minWidth: 0 } : {}) }}>
       <Stack sx={{ py: 0.5, borderRight: open ? 1 : 0, borderColor: 'divider' }}>
       <Stack role="tablist" aria-orientation="vertical" aria-label="Side views" sx={{ flex: 1 }}>
         {views.map((v) => (
@@ -96,12 +98,17 @@ function SideBar({ registry }: { registry: EditorRegistry }) {
           </Tooltip>
         ))}
       </Stack>
+      {items.map((it) => (
+        <Suspense key={it.id} fallback={null}>
+          <it.component registry={registry} />
+        </Suspense>
+      ))}
       <NotificationBell registry={registry} />
       <WorkspaceMenu />
       <AccountMenu registry={registry} />
       </Stack>
       {open && (
-        <Stack role="tabpanel" aria-label={open.title} sx={{ width: collapsed ? undefined : (open.width ?? 260), minHeight: 0 }}>
+        <Stack role="tabpanel" aria-label={open.title} sx={{ width: collapsed ? undefined : wide ? undefined : (open.width ?? 260), flex: wide ? 1 : undefined, minWidth: 0, minHeight: 0 }}>
           <Stack direction="row" sx={{ alignItems: 'center', justifyContent: collapsed ? 'center' : undefined, pl: collapsed ? 0 : 1.5, pt: 0.5 }}>
             {!collapsed && (
               <Typography variant="overline" sx={{ flex: 1, color: 'text.secondary' }}>

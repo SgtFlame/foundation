@@ -1,0 +1,72 @@
+{
+  "id": "calPlanner",
+  "name": "Planner profile",
+  "owner": "app:calendar",
+  "description": "A person's planner preferences (forge 46a): focus windows, a daily meeting cap, breaks, how far ahead to plan and whether to; its id is the person's user id. Working hours stay in Availability.",
+  "titleField": "user",
+  "fields": [
+    {
+      "id": "user",
+      "name": "Person",
+      "type": "relation",
+      "description": "Whose",
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "focusWindows",
+      "name": "Focus windows",
+      "type": "json",
+      "description": "{mon: [{start, end}], …} in their zone: preferred for blocks of 60 minutes or more"
+    },
+    {
+      "id": "maxMeetingMinutesPerDay",
+      "name": "Meeting cap",
+      "type": "number",
+      "description": "Minutes of meetings a day past which the planner adds no blocks that day (none: no cap)"
+    },
+    {
+      "id": "breakMinutes",
+      "name": "Break",
+      "type": "number",
+      "description": "Minutes kept free between blocks (10 when left out)"
+    },
+    {
+      "id": "planDays",
+      "name": "Plan ahead",
+      "type": "number",
+      "description": "How many days ahead to plan (14 when left out)"
+    },
+    {
+      "id": "freezeMinutes",
+      "name": "Freeze",
+      "type": "number",
+      "description": "Blocks starting within this many minutes are not moved (30 when left out)"
+    },
+    {
+      "id": "autoPlan",
+      "name": "Auto-plan",
+      "type": "bool",
+      "description": "Whether the planner keeps their plan on their Planner calendar"
+    },
+    {
+      "id": "briefing",
+      "name": "Morning briefing",
+      "type": "bool",
+      "description": "Whether they get a notification at 07:00 in their zone with the day's planned blocks and the tasks at risk (forge 46e)"
+    },
+    {
+      "id": "windows",
+      "name": "Named windows",
+      "type": "json",
+      "description": "{Evenings: {mon: [{start, end}], …}, …}: windows a task's hours may name"
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || string(record.user) == string(principal.user)",
+    "create": "principal.kind == 'app' || string(record.user) == string(principal.user)",
+    "update": "principal.kind == 'app' || string(record.user) == string(principal.user)",
+    "delete": "principal.kind == 'app' || string(record.user) == string(principal.user)"
+  }
+}

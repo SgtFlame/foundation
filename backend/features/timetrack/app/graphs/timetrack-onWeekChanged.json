@@ -1,0 +1,387 @@
+{
+  "id": "timetrack-onWeekChanged",
+  "name": "A timesheet changed",
+  "description": "Keeps a week's entries in its state (forge 47c-2) when a timesheet is submitted, approved or sent back: each entry of that person's week gets the week's state, so a submitted or approved week's entries are read-only to their person. A week submitted while the app's approval setting is off is approved at once.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:timetrack",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeWeek",
+        "events": [
+          "created",
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "approval",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "timetrack",
+        "key": "approval"
+      }
+    },
+    {
+      "id": "want",
+      "type": "data.expression",
+      "title": "The state its entries take",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let w = record ?? {};\nlet st = string(w.state ?? \"open\");\n{week: string(w.week ?? \"\"), user: string(w.user ?? \"\"), id: string(w._id ?? \"\"), auto: st == \"submitted\" \u0026\u0026 !(approval ?? false), state: st == \"submitted\" \u0026\u0026 !(approval ?? false) ? \"approved\" : st}\n"
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {week: want.week, user: want.user}, limit: 1000}"
+      }
+    },
+    {
+      "id": "rows",
+      "type": "records.query",
+      "title": "The week's entries",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeEntry"
+      }
+    },
+    {
+      "id": "todo",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(rows ?? [], string(#.state ?? \"open\") != want.state)"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "each entry in another state",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item._id)"
+      }
+    },
+    {
+      "id": "eargs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"timeEntry\", set: {state: want.state}}"
+      }
+    },
+    {
+      "id": "set",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "isAuto",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "want.auto"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "wargs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"timeWeek\", set: {state: \"approved\", approvedAt: now().UTC().Format(\"2006-01-02T15:04:05Z\")}}"
+      }
+    },
+    {
+      "id": "wid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "want.id"
+      }
+    },
+    {
+      "id": "approve",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "want",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "approval",
+        "pin": "value"
+      },
+      "to": {
+        "node": "want",
+        "pin": "approval"
+      }
+    },
+    {
+      "from": {
+        "node": "want",
+        "pin": "value"
+      },
+      "to": {
+        "node": "q",
+        "pin": "want"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "todo",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "want",
+        "pin": "value"
+      },
+      "to": {
+        "node": "todo",
+        "pin": "want"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "todo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "want",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eargs",
+        "pin": "want"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "set",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "eargs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "want",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isAuto",
+        "pin": "want"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isAuto",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "approve",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "want",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wid",
+        "pin": "want"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "approve",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "wargs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "approve",
+        "pin": "args"
+      }
+    }
+  ]
+}

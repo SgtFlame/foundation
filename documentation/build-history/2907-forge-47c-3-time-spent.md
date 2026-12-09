@@ -1,0 +1,2 @@
+### Forge 47c-3: a task's time spent
+Built 2026-12-08 (`TimeTracking.md` › *Built in forge 47c-3*): the `timetrack` app's `onEntryChanged` trigger keeps `taskItem.spentMinutes` the sum of its entries, with Tasks as Time tracking's optional app and a *Task time* role held by the app. Later parts: keep the wiring's name order (tasks before timetrack); a library app that writes another's types names it in `optionalApps`, lists the types in its manifest's `entities`, and gives itself a role for them.

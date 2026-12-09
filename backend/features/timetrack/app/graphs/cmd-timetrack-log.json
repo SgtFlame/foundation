@@ -1,0 +1,450 @@
+{
+  "id": "cmd-timetrack-log",
+  "name": "timetrack.log",
+  "description": "Logs time the caller spent (forge 47c-1), its target the new entry's id: title, start (RFC 3339) and either end or minutes (1 to 1440), optionally a subject (entity and id), project, note, billable, and source manual (the default) or block with the planned block's event id. The entry counts in the week of its start.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:timetrack",
+  "spec": {
+    "command": "log",
+    "title": "Log time",
+    "description": "Logs time the caller spent, its target the new entry's id: title, start and end or minutes, with an optional subject (entity, id), project, note, billable, source (manual or block) and block.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "What the time was spent on"
+        },
+        "start": {
+          "type": "string",
+          "description": "When it started, RFC 3339, such as 2026-12-08T09:00:00-06:00"
+        },
+        "end": {
+          "type": "string",
+          "description": "When it ended, RFC 3339; give end or minutes"
+        },
+        "minutes": {
+          "type": "number",
+          "description": "How long, in minutes (1 to 1440), when end is not given"
+        },
+        "entity": {
+          "type": "string",
+          "description": "The entity type of the record worked on, such as taskItem"
+        },
+        "id": {
+          "type": "string",
+          "description": "The id of the record worked on"
+        },
+        "project": {
+          "type": "string",
+          "description": "The project's id, for reports"
+        },
+        "note": {
+          "type": "string",
+          "description": "What was done"
+        },
+        "billable": {
+          "type": "boolean",
+          "description": "Whether the time may be billed to a client"
+        },
+        "source": {
+          "type": "string",
+          "description": "manual (the default) or block, for time from a planned block"
+        },
+        "block": {
+          "type": "string",
+          "description": "The planned block's calendar event id, with source block"
+        }
+      },
+      "required": [
+        "title",
+        "start"
+      ]
+    },
+    "area": "rec",
+    "targetType": "timeEntry",
+    "projection": "records.record",
+    "action": "entity:timeEntry.create",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "wkId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let rfc = \"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$\"; let at = type(args?.start) == \"string\" \u0026\u0026 args.start matches rfc ? date(args.start).UTC() : nil; let dayNo = {Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6}; at == nil ? \"none\" : me + \"_\" + at.AddDate(0, 0, -dayNo[at.Weekday().String()]).Format(\"2006-01-02\")\n"
+      }
+    },
+    {
+      "id": "wk",
+      "type": "records.get",
+      "title": "The week's timesheet",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeWeek"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "let rfc = \"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$\";\nlet a = args ?? {};\nlet title = trim(string(a.title ?? \"\"));\nlet ent = trim(string(a.entity ?? \"\"));\nlet sid = trim(string(a.id ?? \"\"));\nlet src = string(a.source ?? \"manual\");\nlet okStart = type(a.start) == \"string\" \u0026\u0026 a.start matches rfc;\nlet okEnd = a.end == nil || (type(a.end) == \"string\" \u0026\u0026 a.end matches rfc);\nlet okMins = a.minutes == nil || (a.minutes \u003e= 1 \u0026\u0026 a.minutes \u003c= 1440);\nlet s = okStart ? date(a.start).UTC() : nil;\nlet e = !okStart || !okEnd ? nil : a.end != nil ? date(a.end).UTC() : a.minutes != nil ? s.Add(duration(string(int(a.minutes)) + \"m\")) : nil;\nlet mins = e == nil ? 0 : int((e - s).Minutes() + 0.5);\nlet dayNo = {Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6};\nlet monday = s == nil ? \"\" : s.AddDate(0, 0, -dayNo[s.Weekday().String()]).Format(\"2006-01-02\");\n{problem: wk != nil \u0026\u0026 string(wk.state ?? \"open\") != \"open\" ? \"the week's timesheet is \" + string(wk.state) + \"; ask a Time manager to send it back first\"\n    : me == \"\" ? \"only a person logs time\"\n    : state != nil ? \"there is an entry \" + target + \" already; log with a new id\"\n    : title == \"\" ? \"give the title of what the time was spent on\"\n    : !okStart ? \"start is an instant, RFC 3339, such as 2026-12-08T09:00:00-06:00\"\n    : !okEnd ? \"end is an instant, RFC 3339, such as 2026-12-08T10:30:00-06:00\"\n    : !okMins ? \"minutes is from 1 to 1440\"\n    : e == nil ? \"give end or minutes\"\n    : mins \u003c 1 ? \"the entry ends after it starts\"\n    : mins \u003e 1440 ? \"an entry is at most 24 hours; log longer work as several\"\n    : (ent == \"\") != (sid == \"\") ? \"give both entity and id for a subject, or neither\"\n    : !(src in [\"manual\", \"block\"]) ? \"source is manual or block\"\n    : src == \"block\" \u0026\u0026 trim(string(a.block ?? \"\")) == \"\" ? \"give the planned block's event id with source block\" : \"\",\n made: s == nil || e == nil ? [] : [{id: target, values: {user: me, title: len(title) \u003e 200 ? title[:200] : title, subjectEntity: ent, subjectId: sid, project: trim(string(a.project ?? \"\")),\n    start: s.Format(\"2006-01-02T15:04:05Z\"), end: e.Format(\"2006-01-02T15:04:05Z\"), minutes: mins, billable: a.billable ?? false,\n    note: string(a.note ?? \"\"), source: src, block: trim(string(a.block ?? \"\")), week: monday, state: \"open\"}}]}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0list",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.made ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "create timeEntry (made)",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0id",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0w",
+      "type": "records.create",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeEntry"
+      }
+    },
+    {
+      "id": "w0v",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "wkId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "wkId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "wkId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wk",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wk",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "wk"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0v",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0v",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "values"
+      }
+    }
+  ]
+}

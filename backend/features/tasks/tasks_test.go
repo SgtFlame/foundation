@@ -49,6 +49,7 @@ import (
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
 	"github.com/SgtFlame/foundation/backend/features/tasks"
 	"github.com/SgtFlame/foundation/backend/features/tools"
+	toolsnodes "github.com/SgtFlame/foundation/backend/features/tools/nodes"
 	"github.com/SgtFlame/foundation/backend/features/ui"
 	uicomponents "github.com/SgtFlame/foundation/backend/features/ui/components"
 	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
@@ -95,6 +96,7 @@ func setup(t *testing.T) *fixture {
 	reg.Declare(livenodes.TriggerEvents, tools.Tools, tools.Sources, connectors.Contracts, connectors.Types)
 	cognitionnodes.Contribute(reg)
 	calendarnodes.Contribute(reg)
+	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Registry: reg} }) // Ask model, which Estimate a task uses (forge 46e)
 	uinodes.Contribute(reg)
 	if err := uicomponents.Contribute(reg); err != nil {
 		t.Fatal(err)

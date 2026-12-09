@@ -414,6 +414,7 @@ func steps() []step {
 		// Apps
 		s("app.setInfo", "tasks", m{"description": "Tasks for people", "frame": ""}),
 		s("app.setNav", "tasks", m{"nav": []m{{"title": "All tasks", "route": "/all"}}}),
+		s("app.setPhone", "tasks", m{"phone": m{"nav": []m{{"title": "All", "route": "/all"}}, "home": "/all"}}),
 		s("app.setSettingsSchema", "tasks", m{"schema": m{"type": "object", "properties": m{"days": m{"type": "integer"}}}, "defaults": m{"days": 7}}),
 		s("app.addPage", "tasks", m{"route": "/row", "prefab": "row", "index": 0}),
 		s("app.updatePage", "tasks", m{"route": "/all", "title": "Everything", "rename": "/everything"}),

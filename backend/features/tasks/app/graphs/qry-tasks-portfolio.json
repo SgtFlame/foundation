@@ -1,0 +1,166 @@
+{
+  "id": "qry-tasks-portfolio",
+  "name": "portfolio",
+  "description": "The projects the viewer sees, for a portfolio timeline (forge 47b-2): a bar per project from its first task's start to its last task's due, and its milestones, each row with group (the project's name) and project. Gives {rows, projects}. params {}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:tasks",
+  "spec": {
+    "query": "portfolio",
+    "title": "Portfolio",
+    "description": "The projects the viewer sees as timeline rows (forge 47b-2): a bar per project from its first start to its last due, plus its milestones, each with group (the project's name). Gives {rows, projects}.",
+    "params": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "{sort: [{field: \"name\"}], limit: 200}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "projects",
+      "type": "records.query",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "tasksProject",
+        "quiet": true
+      }
+    },
+    {
+      "id": "tq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "expr": "{limit: 5000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "tasks",
+      "type": "records.query",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "taskItem",
+        "quiet": true
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let dated = filter(tasks ?? [], #.state != \"proposed\" \u0026\u0026 (string(#.due ?? \"\") != \"\" || string(#.start ?? \"\") != \"\"));\nlet bars = map(projects ?? [], { let p = #; let ts = filter(dated, string(#.project) == string(p._id)); let starts = sort(map(ts, string(#.start ?? \"\") != \"\" ? string(#.start) : string(#.due))); let ends = sort(map(ts, string(#.due ?? \"\") != \"\" ? string(#.due) : string(#.start))); ({_id: \"project_\" + string(p._id), project: string(p._id), title: string(p.name ?? \"\"), group: string(p.name ?? \"\"), start: len(starts) \u003e 0 ? starts[0] : nil, end: len(ends) \u003e 0 ? ends[len(ends) - 1] : nil, milestone: false, tasks: len(ts), done: len(filter(ts, #.state == \"done\"))}) });\nlet names = fromPairs(map(projects ?? [], [string(#._id), string(#.name ?? \"\")]));\nlet marks = map(filter(dated, #.milestone == true \u0026\u0026 names[string(#.project)] != nil), ({_id: string(#._id), project: string(#.project), title: string(#.title ?? \"\"), group: names[string(#.project)], start: string(#.due ?? \"\") != \"\" ? string(#.due) : string(#.start), end: nil, milestone: true}));\n{rows: concat(filter(bars, #.start != nil), marks), projects: bars}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "projects",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "tq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tasks",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "projects",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "projects"
+      }
+    },
+    {
+      "from": {
+        "node": "tasks",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

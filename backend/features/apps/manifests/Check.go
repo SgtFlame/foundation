@@ -299,8 +299,9 @@ func Lint(doc apps.Document) []live.Problem {
 		path := "manifest.pages[" + pg.Route + "]"
 		fixed, _, _ := strings.Cut(pg.Route, ":")
 		_, kind := m.KindFor(pg.Route)
-		inNav := slices.ContainsFunc(m.Nav, func(n apps.NavItem) bool { return n.Route == pg.Route })
-		if !inNav && !kind && pg.Route != m.HomeRoute() && !strings.Contains(text, `"`+fixed) {
+		inNav := slices.ContainsFunc(m.Nav, func(n apps.NavItem) bool { return n.Route == pg.Route }) ||
+			slices.ContainsFunc(m.PhoneNav(), func(n apps.NavItem) bool { return n.Route == pg.Route })
+		if !inNav && !kind && pg.Route != m.HomeRoute() && pg.Route != m.PhoneHome() && !strings.Contains(text, `"`+fixed) {
 			warn(path, fmt.Sprintf("nothing reaches the page %s: it is not home, in the nav or an editor kind, and no part navigates to it", pg.Route), "add it to the nav with app.setNav, or navigate to it from a page")
 		}
 		if pg.Description == "" {

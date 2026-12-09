@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Box, Button, Collapse, Link, Stack, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
+import { Box, Button, Collapse, Link, SwipeableDrawer, Stack, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
 import type { RoundSegment } from '../../services/Conversation.ts'
+import { useFormFactor } from '../../ui/formFactor.ts'
 
 const fixed = (n: number, digits = 2) => (Number.isFinite(n) ? n.toFixed(digits) : '–')
 
@@ -16,17 +17,8 @@ function lines(s: RoundSegment): string {
 function RoundSources({ segments, onOpen }: { segments: readonly RoundSegment[]; onOpen?: (segment: RoundSegment) => void }) {
   const [open, setOpen] = useState<'sources' | 'context'>()
   const toggle = (which: 'sources' | 'context') => setOpen((o) => (o === which ? undefined : which))
-  return (
-    <Box>
-      <Stack direction="row" spacing={0.5}>
-        <Button size="small" variant={open === 'sources' ? 'contained' : 'text'} onClick={() => toggle('sources')} aria-expanded={open === 'sources'}>
-          Sources ({segments.length})
-        </Button>
-        <Button size="small" variant={open === 'context' ? 'contained' : 'text'} onClick={() => toggle('context')} aria-expanded={open === 'context'}>
-          Context
-        </Button>
-      </Stack>
-      <Collapse in={open === 'sources'} unmountOnExit>
+  const phone = useFormFactor() === 'phone'
+  const sourceList = (
         <Stack spacing={1} sx={{ mt: 1 }}>
           {segments.map((s) => (
             <Box key={s.number} sx={{ pl: 1, borderLeft: 2, borderColor: 'divider' }}>
@@ -56,8 +48,8 @@ function RoundSources({ segments, onOpen }: { segments: readonly RoundSegment[];
             </Box>
           ))}
         </Stack>
-      </Collapse>
-      <Collapse in={open === 'context'} unmountOnExit>
+  )
+  const contextTable = (
         <Box sx={{ mt: 1, overflowX: 'auto' }}>
           <Table size="small" aria-label="Why each segment was injected" sx={{ '& th': { whiteSpace: 'nowrap' } }}>
             <TableHead>
@@ -112,7 +104,33 @@ function RoundSources({ segments, onOpen }: { segments: readonly RoundSegment[];
             </TableBody>
           </Table>
         </Box>
-      </Collapse>
+  )
+  return (
+    <Box>
+      <Stack direction="row" spacing={0.5}>
+        <Button size="small" variant={open === 'sources' ? 'contained' : 'text'} onClick={() => toggle('sources')} aria-expanded={open === 'sources'}>
+          Sources ({segments.length})
+        </Button>
+        <Button size="small" variant={open === 'context' ? 'contained' : 'text'} onClick={() => toggle('context')} aria-expanded={open === 'context'}>
+          Context
+        </Button>
+      </Stack>
+      {phone ? (
+        // A phone shows them as a sheet over the transcript (forge 87a-3)
+        <SwipeableDrawer anchor="bottom" open={!!open} onOpen={() => {}} onClose={() => setOpen(undefined)} slotProps={{ paper: { sx: { maxHeight: '80dvh', borderTopLeftRadius: 12, borderTopRightRadius: 12, p: 2 } } }}>
+          <Typography variant="subtitle2">{open === 'context' ? 'Context' : `Sources (${segments.length})`}</Typography>
+          {open === 'context' ? contextTable : sourceList}
+        </SwipeableDrawer>
+      ) : (
+        <>
+          <Collapse in={open === 'sources'} unmountOnExit>
+            {sourceList}
+          </Collapse>
+          <Collapse in={open === 'context'} unmountOnExit>
+            {contextTable}
+          </Collapse>
+        </>
+      )}
     </Box>
   )
 }

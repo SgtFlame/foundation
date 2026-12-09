@@ -1,0 +1,145 @@
+{
+  "id": "qry-tasks-criticalPath",
+  "name": "criticalPath",
+  "description": "A project's critical path (forge 47b-2): the chain of tasks that sets when its latest milestone (else its latest task) can finish, found by walking back from it through blockedBy to the blocker that ends last, each step. Tasks without dates are left out. Gives {target, end, tasks: [ids, last first], titles}. params {project}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:tasks",
+  "spec": {
+    "query": "criticalPath",
+    "title": "A project's critical path",
+    "description": "A project's critical path (forge 47b-2): the chain of tasks that sets when its latest milestone (else its latest task) can finish, walking back through blockedBy to the blocker that ends last. Gives {target, end, tasks, titles}. params {project}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "project",
+            "name": "project",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {project: (project ?? \"\") == \"\" ? \"none\" : project}, limit: 5000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "tasks",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem",
+        "quiet": true
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rows = map(filter(tasks ?? [], #.state != \"proposed\" \u0026\u0026 (string(#.due ?? \"\") != \"\" || string(#.start ?? \"\") != \"\")), { let t = #; ({id: string(t._id), title: string(t.title ?? \"\"), milestone: t.milestone == true, end: string(t.due ?? \"\") != \"\" ? string(t.due) : string(t.start), by: map(t.blockedBy ?? [], string(#))}) });\nlet byId = fromPairs(map(rows, [#.id, #]));\nlet ms = filter(rows, #.milestone);\nlet pool = len(ms) \u003e 0 ? ms : rows;\nlet goal = len(pool) == 0 ? nil : sortBy(pool, #.end, \"desc\")[0];\nlet walk = goal == nil ? {path: []} : reduce(1..200, let a = #acc; a.done ? a : (let c = byId[a.cur]; let preds = filter(map(c.by, byId[#]), # != nil \u0026\u0026 !(#.id in a.path)); len(preds) == 0 ? ({path: a.path, cur: a.cur, done: true}) : (let p = sortBy(preds, #.end, \"desc\")[0]; ({path: concat(a.path, [p.id]), cur: p.id, done: false}))), {path: [goal.id], cur: goal.id, done: false});\n{target: goal?.id ?? \"\", end: goal?.end ?? \"\", tasks: walk.path, titles: map(walk.path, byId[#].title)}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "project"
+      },
+      "to": {
+        "node": "tq",
+        "pin": "project"
+      }
+    },
+    {
+      "from": {
+        "node": "tq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tasks",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "tasks",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

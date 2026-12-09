@@ -69,6 +69,12 @@
       "description": "When it is due"
     },
     {
+      "id": "milestone",
+      "name": "Milestone",
+      "type": "bool",
+      "description": "A milestone: a point in time the project works towards, drawn as a diamond on the timeline at its due date (forge 47b)"
+    },
+    {
       "id": "start",
       "name": "Start",
       "type": "date",
@@ -255,6 +261,96 @@
       "description": "The card's id in the project's tracker, kept beside outside so the sync finds a task by its card"
     },
     {
+      "id": "estimateMinutes",
+      "name": "Estimate",
+      "type": "number",
+      "description": "How many minutes the task takes, for the planner (forge 46a); none leaves it unplanned"
+    },
+    {
+      "id": "minChunkMinutes",
+      "name": "Smallest block",
+      "type": "number",
+      "description": "The shortest block the planner may split it into, in minutes (30 when left out; 0 keeps it in one block)"
+    },
+    {
+      "id": "deadlineKind",
+      "name": "Deadline",
+      "type": "enum",
+      "description": "Whether the due date is hard (must be met) or soft (better met), for the planner",
+      "options": [
+        {
+          "id": "soft",
+          "name": "Soft"
+        },
+        {
+          "id": "hard",
+          "name": "Hard"
+        }
+      ],
+      "default": "soft"
+    },
+    {
+      "id": "autoSchedule",
+      "name": "Auto-schedule",
+      "type": "enum",
+      "description": "Whether the planner places it in its assignees' time: as its project says, on or off",
+      "options": [
+        {
+          "id": "project",
+          "name": "As the project"
+        },
+        {
+          "id": "on",
+          "name": "On"
+        },
+        {
+          "id": "off",
+          "name": "Off"
+        }
+      ],
+      "default": "project"
+    },
+    {
+      "id": "hours",
+      "name": "Hours",
+      "type": "text",
+      "description": "When it may be planned: work (working hours, when left out), any, or the name of a window of the assignee's planner profile (Evenings)"
+    },
+    {
+      "id": "blockedBy",
+      "name": "Blocked by",
+      "type": "relation",
+      "description": "Tasks that must be done first; the planner places it after them",
+      "relation": {
+        "entity": "taskItem",
+        "many": true
+      }
+    },
+    {
+      "id": "suggestedPlanning",
+      "name": "Suggested estimate",
+      "type": "json",
+      "description": "The estimate the estimator suggests (forge 46e): {estimateMinutes, minChunkMinutes, priority, why, at}, until its people accept or dismiss it with tasks.task.answerEstimate"
+    },
+    {
+      "id": "proposedAssignee",
+      "name": "Asked to take it",
+      "type": "json",
+      "description": "Someone asked to take the task (forge 46f): {user, by, from (the assignee they would take it from, empty to join), why, at}, until they answer with tasks.task.answerAssignee"
+    },
+    {
+      "id": "proposedTo",
+      "name": "Asked of",
+      "type": "text",
+      "description": "The user id of the person asked to take it, kept beside proposedAssignee so a person finds what they are asked to take"
+    },
+    {
+      "id": "spentMinutes",
+      "name": "Time spent",
+      "type": "number",
+      "description": "Minutes already spent on it, which the planner takes off the estimate"
+    },
+    {
       "id": "completedAt",
       "name": "Completed",
       "type": "dateTime",
@@ -300,6 +396,12 @@
       "id": "byOutside",
       "fields": [
         "outsideId"
+      ]
+    },
+    {
+      "id": "byBlocker",
+      "fields": [
+        "blockedBy"
       ]
     }
   ],

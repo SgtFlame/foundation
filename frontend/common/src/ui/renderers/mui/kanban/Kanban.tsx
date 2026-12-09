@@ -11,6 +11,7 @@ import { Badge, Box, IconButton, Paper, Tooltip, Typography, alpha, useTheme, ty
 import AddIcon from '@mui/icons-material/Add'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { RendererProps } from '../../../points.ts'
+import { useCompact } from '../../../compact.ts'
 import { HOLD_MS, between, layout, live, placedFrom, step, unmoved, type Hold, type Placed } from './kanbanHold.ts'
 
 interface Column {
@@ -70,6 +71,8 @@ export default function Kanban(p: RendererProps) {
   const busy = (p.props.busy ?? {}) as Record<string, { name?: string }[]>
   const cardHeight = num(p.props.cardHeight, 72)
   const columnWidth = num(p.props.columnWidth, 280)
+  // A phone shows one column at a time, swiped between (forge 87a-2)
+  const compact = useCompact()
   const height = typeof p.props.height === 'number' ? p.props.height : undefined
   const titleField = str(p.props.titleField) || 'title'
 
@@ -259,13 +262,23 @@ export default function Kanban(p: RendererProps) {
   return (
     <Box
       ref={board}
-      sx={{ display: 'flex', gap: 1.5, overflowX: 'auto', height: height ?? '100%', minHeight: 0, p: 0.5, ...((p.props.sx as object) ?? {}) }}
+      data-compact={compact ? 'kanban' : undefined}
+      sx={{
+        display: 'flex',
+        gap: 1.5,
+        overflowX: 'auto',
+        height: height ?? '100%',
+        minHeight: 0,
+        p: 0.5,
+        ...(compact ? { scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain' } : {}),
+        ...((p.props.sx as object) ?? {}),
+      }}
     >
       {columns.map((col, ci) => {
         const items = drawn[col.id] ?? []
         const shown = col.count ?? items.length
         const over = col.limit !== undefined && shown > col.limit
-        if (collapsed.has(col.id)) {
+        if (collapsed.has(col.id) && !compact) {
           return (
             <Paper key={col.id} variant="outlined" data-kanban-column={col.id} sx={{ width: 44, flex: '0 0 auto', py: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
               <Badge badgeContent={shown} color={over ? 'error' : 'default'} max={9999} />
@@ -280,8 +293,9 @@ export default function Kanban(p: RendererProps) {
             key={col.id}
             variant="outlined"
             sx={{
-              width: columnWidth,
+              width: compact ? 'calc(100% - 24px)' : columnWidth,
               flex: '0 0 auto',
+              scrollSnapAlign: compact ? 'start' : undefined,
               display: 'flex',
               flexDirection: 'column',
               minHeight: 0,
@@ -351,7 +365,7 @@ export default function Kanban(p: RendererProps) {
           })()}
         </Box>
       )}
-      <Box aria-live="assertive" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+      <Box aria-live="assertive" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
         {said}
       </Box>
     </Box>

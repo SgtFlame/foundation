@@ -1,0 +1,156 @@
+{
+  "id": "calendar-onBlockChanged",
+  "name": "A planned block changed",
+  "description": "Plans a person's time again (forge 46d) when they move, pin, unpin, change or delete a block on their Planner calendar (the app's own writes, the plan itself, are left out), through Plan again soon.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "calEvent",
+        "events": [
+          "updated",
+          "deleted"
+        ]
+      }
+    },
+    {
+      "id": "users",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let cal = string((record ?? old ?? {}).calendar ?? \"\");\nhasPrefix(cal, \"planner_\") ? [cal[8:]] : []\n"
+      }
+    },
+    {
+      "id": "any",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "len(users) \u003e 0",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "queue",
+      "type": "flow.callGraph",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "graph": "calendar-queuePlan",
+        "inputs": [
+          {
+            "id": "users",
+            "name": "users",
+            "type": "json",
+            "description": "The people's user ids"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "count",
+            "name": "count",
+            "type": "number",
+            "optional": true
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "users",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "users",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "users",
+        "pin": "value"
+      },
+      "to": {
+        "node": "any",
+        "pin": "users"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "any",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "users",
+        "pin": "value"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "users"
+      }
+    }
+  ]
+}

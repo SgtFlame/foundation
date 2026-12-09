@@ -36,7 +36,10 @@ import {
   at,
   type Item,
   type View,
+  PHONE_VIEWS,
+  viewOn,
 } from './layout.ts'
+import { useCompact } from '../../../compact.ts'
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'day', label: 'Day' },
@@ -109,7 +112,10 @@ export function Calendar({ props, emit, handles }: RendererProps) {
   const busy = (props.busy ?? {}) as Record<string, { name?: string }[]>
 
   // The view and date: the server's, changed here by the toolbar
-  const [view, setView] = useState<View>(isView(props.view) ? props.view : 'week')
+  // A phone shows a day or the agenda (forge 87a-2)
+  const compact = useCompact()
+  const [chosen, setView] = useState<View>(isView(props.view) ? props.view : 'week')
+  const view = viewOn(chosen, compact)
   const [date, setDate] = useState<string>(str(props.date) || todayIn(zone))
   useEffect(() => {
     if (isView(props.view)) setView(props.view)
@@ -285,7 +291,7 @@ export function Calendar({ props, emit, handles }: RendererProps) {
             {title(view, days, date)}
           </Typography>
           <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, v) => v && go(v as View, date)}>
-            {VIEWS.map((v) => (
+            {VIEWS.filter((v) => !compact || PHONE_VIEWS.includes(v.id)).map((v) => (
               <ToggleButton key={v.id} value={v.id} sx={{ px: 1, py: 0.25, textTransform: 'none' }}>
                 {v.label}
               </ToggleButton>

@@ -1,0 +1,319 @@
+{
+  "id": "timetrack-onEntryChanged",
+  "name": "Keep tasks' time spent",
+  "description": "Keeps a task's spentMinutes (Tasks' taskItem, which the planner takes off the estimate) the sum of its time entries' minutes (forge 47c-3), when an entry on it is made, changed, moved to another task or deleted (old holds only the values a change replaced, so a moved entry's earlier task is old.subjectId). Runs only while Tasks is installed.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:timetrack",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeEntry",
+        "ownChanges": true
+      }
+    },
+    {
+      "id": "ids",
+      "type": "data.expression",
+      "title": "The tasks it touches",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let now1 = record != nil \u0026\u0026 string(record.subjectEntity ?? \"\") == \"taskItem\" ? [string(record.subjectId ?? \"\")] : [];\nlet wasEntity = string(old?.subjectEntity ?? record?.subjectEntity ?? \"\");\nlet was = old != nil \u0026\u0026 old.subjectId != nil \u0026\u0026 wasEntity == \"taskItem\" ? [string(old.subjectId)] : [];\nuniq(filter(concat(now1, was), # != \"\"))\n"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "each task",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "tid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item)"
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {subjectId: string(item)}, limit: 5000}"
+      }
+    },
+    {
+      "id": "rows",
+      "type": "records.query",
+      "title": "Its entries",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "timeEntry"
+      }
+    },
+    {
+      "id": "task",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "taskItem"
+      }
+    },
+    {
+      "id": "want",
+      "type": "data.expression",
+      "title": "Minutes spent",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "number",
+        "expr": "sum(map(filter(rows ?? [], string(#.subjectEntity ?? \"\") == \"taskItem\"), int(#.minutes ?? 0)))"
+      }
+    },
+    {
+      "id": "differs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "task != nil \u0026\u0026 int(task.spentMinutes ?? 0) != want"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"taskItem\", set: {spentMinutes: want}}"
+      }
+    },
+    {
+      "id": "set",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "tid",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "q",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "task",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "want",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "task",
+        "pin": "record"
+      },
+      "to": {
+        "node": "differs",
+        "pin": "task"
+      }
+    },
+    {
+      "from": {
+        "node": "want",
+        "pin": "value"
+      },
+      "to": {
+        "node": "differs",
+        "pin": "want"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "differs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "set",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "want",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "want"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "args"
+      }
+    }
+  ]
+}

@@ -1,0 +1,301 @@
+{
+  "id": "fn-timetrack-log",
+  "name": "Log time",
+  "description": "Logs time the caller spent (timetrack.log, forge 47c-1): title, start (RFC 3339 with their offset) and end or minutes, and optionally a subject (entity and id), project, note and billable. For \"log 90 minutes on the launch plan this morning\".",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:timetrack",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "title",
+            "type": "string",
+            "description": "What the time was spent on"
+          },
+          {
+            "id": "start",
+            "type": "string",
+            "description": "When it started, RFC 3339 with the person's offset"
+          },
+          {
+            "id": "end",
+            "type": "string",
+            "optional": true,
+            "description": "When it ended, RFC 3339; give end or minutes"
+          },
+          {
+            "id": "minutes",
+            "type": "number",
+            "optional": true,
+            "description": "How long, in minutes, when end is not given"
+          },
+          {
+            "id": "entity",
+            "type": "string",
+            "optional": true,
+            "description": "The entity type of the record worked on, such as taskItem"
+          },
+          {
+            "id": "id",
+            "type": "string",
+            "optional": true,
+            "description": "The id of the record worked on"
+          },
+          {
+            "id": "project",
+            "type": "string",
+            "optional": true,
+            "description": "The project's id"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "optional": true,
+            "description": "What was done"
+          },
+          {
+            "id": "billable",
+            "type": "bool",
+            "optional": true,
+            "description": "Whether the time may be billed to a client"
+          }
+        ]
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let base = {title: title ?? \"\", start: start ?? \"\", entity: entity ?? \"\", id: id ?? \"\", project: project ?? \"\", note: note ?? \"\", billable: billable ?? false, source: \"manual\"};\nend != nil \u0026\u0026 end != \"\" ? fromPairs(concat(toPairs(base), [[\"end\", end]])) : minutes != nil \u0026\u0026 minutes \u003e 0 ? fromPairs(concat(toPairs(base), [[\"minutes\", minutes]])) : base\n"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "timetrack.log"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "entry",
+            "name": "entry",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "args",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "start"
+      },
+      "to": {
+        "node": "args",
+        "pin": "start"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "end"
+      },
+      "to": {
+        "node": "args",
+        "pin": "end"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "minutes"
+      },
+      "to": {
+        "node": "args",
+        "pin": "minutes"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "args",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "args",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "project"
+      },
+      "to": {
+        "node": "args",
+        "pin": "project"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "note"
+      },
+      "to": {
+        "node": "args",
+        "pin": "note"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "billable"
+      },
+      "to": {
+        "node": "args",
+        "pin": "billable"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "entry"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

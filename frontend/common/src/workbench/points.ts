@@ -77,6 +77,18 @@ export const sideViews = defineExtensionPoint<SideViewContribution>(
   'Views in the left side bar, such as Editors and Chronicles',
 )
 
+// A small item at the foot of the side bar, above the notification bell
+// (forge 47c-4: Time tracking's running timer). It draws nothing when it
+// has nothing to show, and stays narrow: the side bar is 48 px wide.
+export interface SideBarItemContribution extends Contribution {
+  component: ComponentType<{ registry: EditorRegistry }> // usually lazy(() => import(...))
+}
+
+export const sideBarItems = defineExtensionPoint<SideBarItemContribution>(
+  'workbench.sideBarItem',
+  'Small items at the foot of the side bar, such as a running timer',
+)
+
 // A command, such as opening an editor. A command with a section is listed
 // in the Editors side view under that section.
 export interface CommandContribution extends Contribution {

@@ -24,6 +24,8 @@ import { bordersJson, syncBorders } from './borders.ts'
 import { createFactory } from './ComponentFactory.tsx'
 import { EditorRegistry } from './EditorRegistry.ts'
 import SideBar from './SideBar.tsx'
+import PhoneShell from './PhoneShell.tsx'
+import { useFormFactor } from '../../ui/formFactor.ts'
 
 const wbLog = log.In('workbench').Tags('layout')
 
@@ -288,14 +290,22 @@ function Workbench() {
     [registry],
   )
 
+  // A phone draws one editor at a time (forge 87a-3)
+  const phone = useFormFactor() === 'phone'
   const target = asking && workspaces.get().workspaces.find((w) => w.id === asking.to)
   return (
     <WorkbenchContextProvider>
       <main style={{ display: 'flex', flexGrow: 1, minHeight: 0 }}>
-        <SideBar registry={registry} />
-        <div style={{ position: 'relative', flexGrow: 1 }}>
-          <Layout model={model} factory={factory} />
-        </div>
+        {phone ? (
+          <PhoneShell model={model} registry={registry} factory={factory} />
+        ) : (
+          <>
+            <SideBar registry={registry} />
+            <div style={{ position: 'relative', flexGrow: 1 }}>
+              <Layout model={model} factory={factory} />
+            </div>
+          </>
+        )}
       </main>
       <WorkspaceWindowsDialog />
       {asking && (

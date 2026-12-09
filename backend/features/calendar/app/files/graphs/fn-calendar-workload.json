@@ -1,0 +1,150 @@
+{
+  "id": "fn-calendar-workload",
+  "name": "Read the team's workload",
+  "description": "Each person's load per week as the planner last wrote it (forge 47e, from the calCapacity records the planning job keeps), for a chat or agent asked who is overloaded or who has room: from the week holding from (this week when left out) for weeks weeks (3 when left out), a row per person and week with their name, the week's Monday, working, busy, available, planned and unplaced minutes and the percent of their available time the work takes (over 100 is overloaded; over 110 they were warned). People who do not auto-plan have no rows.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "from",
+            "type": "string",
+            "optional": true,
+            "description": "A day in the first week, YYYY-MM-DD; today when left out"
+          },
+          {
+            "id": "weeks",
+            "type": "int",
+            "optional": true,
+            "description": "How many weeks, 1 to 12; 3 when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "{limit: 2000, expand: [\"user\"]}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "caps",
+      "type": "records.query",
+      "title": "Capacity rows",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "calCapacity"
+      }
+    },
+    {
+      "id": "shape",
+      "type": "data.expression",
+      "title": "The weeks",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let d = (from ?? \"\") != \"\" ? date(from) : now();\nlet wd = int(d.Weekday());\nlet mon = d.Add(duration(string(-24 * ((wd + 6) % 7)) + \"h\"));\nlet n = weeks == nil || weeks \u003c 1 ? 3 : (weeks \u003e 12 ? 12 : weeks);\nlet wFrom = mon.Format(\"2006-01-02\");\nlet wTo = mon.Add(duration(string(24 * 7 * n) + \"h\")).Format(\"2006-01-02\");\nlet rows = filter(caps ?? [], string(#.week) \u003e= wFrom \u0026\u0026 string(#.week) \u003c wTo);\nmap(sortBy(rows, string(#.week) + \" \" + string(#.user)), ({user: string(#.user), name: string(#._expanded?.user?._title ?? #.user), week: string(#.week), workMinutes: int(#.workMinutes ?? 0), busyMinutes: int(#.busyMinutes ?? 0), availableMinutes: int(#.availableMinutes ?? 0), plannedMinutes: int(#.plannedMinutes ?? 0), unplacedMinutes: int(#.unplacedMinutes ?? 0), percent: int(#.percent ?? 0)}))\n"
+      }
+    },
+    {
+      "id": "return",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "weeks",
+            "type": "json",
+            "description": "A row per person and week"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "caps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "weeks"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "weeks"
+      }
+    },
+    {
+      "from": {
+        "node": "caps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "caps"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "return",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shape",
+        "pin": "value"
+      },
+      "to": {
+        "node": "return",
+        "pin": "weeks"
+      }
+    }
+  ]
+}

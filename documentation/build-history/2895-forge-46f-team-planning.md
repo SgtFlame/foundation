@@ -1,0 +1,2 @@
+## Forge 46f: who has room, and asking someone to take a task
+Built 2026-12-08 (`documentation/Calendar.md` and `Tasks.md` › *Changed in forge 46f*). `calendar.suggestAssignees` plans each candidate with a task added, as the caller sees them; `tasks.task.proposeAssignee` and `tasks.task.answerAssignee` move a task to someone only when they say yes, and the Planner mode uses both. Later parts that hand work to people (capacity views, workload balancing) ask through `proposeAssignee` rather than assigning.

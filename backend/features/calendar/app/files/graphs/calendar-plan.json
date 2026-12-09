@@ -1,0 +1,1185 @@
+{
+  "id": "calendar-plan",
+  "name": "Plan a person's time",
+  "description": "Plans one person's tasks again and writes the plan, as a job (forge 46c): gathers their input (Gather a plan's input), places it with Plan schedule, keeping their Planner calendar's blocks where moving gains nothing and pinned blocks until they end, and sends calendar.plan.apply with the blocks and each task's status, granting the person Calendar writer on their Planner calendar (the app makes it, so no trigger does); with auto-plan off it clears their future blocks. Then notifies them once per task that became at risk or late (key planner:\u003ctask\u003e:\u003cstatus\u003e:\u003cdue\u003e), and once per week planned over 110% of their available time, counting the work due that week it could not place, (key planner:\u003cuser\u003e:\u003cweek\u003e:over, forge 47d-1). It also gives calendar.plan.apply their load per week (Capacity), kept as calCapacity records. Enqueued by the app's triggers, keyed by the person (planner_\u003cuser\u003e), so one person's plans run one at a time in every process; it reads everything fresh, so any number of triggers give one correct plan.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "user",
+            "type": "string",
+            "description": "The person's user id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gather",
+      "type": "flow.callGraph",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-calendar-planInput",
+        "inputs": [
+          {
+            "id": "user",
+            "name": "user",
+            "type": "string",
+            "description": "The person's user id"
+          },
+          {
+            "id": "from",
+            "name": "from",
+            "type": "string",
+            "optional": true,
+            "description": "When the plan starts, RFC 3339; now when left out"
+          },
+          {
+            "id": "all",
+            "name": "all",
+            "type": "bool",
+            "optional": true,
+            "description": "Every estimated task, not only auto-scheduled ones"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "input",
+            "name": "input",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "window",
+            "name": "window",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "autoPlan",
+            "name": "autoPlan",
+            "type": "bool",
+            "optional": true
+          },
+          {
+            "id": "saved",
+            "name": "saved",
+            "type": "bool",
+            "optional": true
+          },
+          {
+            "id": "calendar",
+            "name": "calendar",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "profileOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.profile"
+      }
+    },
+    {
+      "id": "busyOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.busy"
+      }
+    },
+    {
+      "id": "tasksOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.tasks"
+      }
+    },
+    {
+      "id": "othersOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.others"
+      }
+    },
+    {
+      "id": "previousOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.previous"
+      }
+    },
+    {
+      "id": "pinnedOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.pinned"
+      }
+    },
+    {
+      "id": "nowOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "window.from"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "planner.plan",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "write",
+      "type": "data.expression",
+      "title": "Whether there is anything to write",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "autoPlan || len(input.previous ?? []) + len(input.pinned ?? []) \u003e 0"
+      }
+    },
+    {
+      "id": "ifWrite",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 200
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "title": "The plan to write (nothing with auto-plan off)",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\n{blocks: autoPlan ? blocks : [], tasks: autoPlan ? map(tasks ?? [], ({task: #.task, title: #.title, status: #.status, reasons: #.reasons ?? [], plannedMinutes: #.plannedMinutes ?? 0, end: #.end, due: string(dues[#.task] ?? \"\")})) : [], now: window.from, zone: input.profile.zone, capacity: loads ?? []}"
+      }
+    },
+    {
+      "id": "capBlocks",
+      "type": "data.expression",
+      "title": "The blocks capacity counts (none with auto-plan off)",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "autoPlan ? blocks ?? [] : []"
+      }
+    },
+    {
+      "id": "capUnplaced",
+      "type": "data.expression",
+      "title": "The work the plan could not place, by due date",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let left = fromPairs(map(input.tasks ?? [], [#.id, max(int(#.estimateMinutes ?? 0) - int(#.spentMinutes ?? 0), 0)]));\nlet dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\nautoPlan ? filter(map(tasks ?? [], ({task: #.task, minutes: int(left[#.task] ?? 0) - int(#.plannedMinutes ?? 0), due: string(dues[#.task] ?? \"\")})), #.minutes \u003e 0) : []"
+      }
+    },
+    {
+      "id": "capFrom",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "window.from"
+      }
+    },
+    {
+      "id": "capTo",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "window.to"
+      }
+    },
+    {
+      "id": "capacity",
+      "type": "planner.capacity",
+      "title": "Their load per week (forge 47d-1)",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "apply",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "calendar.plan.apply"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "gEntity",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"calCalendar\""
+      }
+    },
+    {
+      "id": "gRole",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"calWriter\""
+      }
+    },
+    {
+      "id": "grant",
+      "type": "authz.grantRole",
+      "title": "The person writes their Planner calendar (once made by the app)",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "grantFail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "risks",
+      "type": "data.expression",
+      "title": "What to tell them",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\nlet taskNotes = autoPlan ? map(filter(tasks ?? [], #.status in [\"atRisk\", \"late\"]), ({title: #.status == \"late\" ? \"'\" + #.title + \"' will be late\" : \"'\" + #.title + \"' is at risk\", body: first(#.reasons ?? []) ?? \"\", link: \"workbench:taskItem/\" + #.task, key: \"planner:\" + #.task + \":\" + #.status + \":\" + string(dues[#.task] ?? \"\"), subject: {entity: \"taskItem\", id: #.task}})) : [];\nlet overNotes = autoPlan ? map(filter(loads ?? [], int(#.percent ?? 0) \u003e 110), ({title: \"Your week of \" + date(#.start).Format(\"Jan 2\") + \" is \" + (int(#.percent) \u003e= 999 ? \"planned with no time free\" : \"planned at \" + string(int(#.percent)) + \"%\"), body: \"Planned \" + string(int((int(#.plannedMinutes) + int(#.unplacedMinutes ?? 0)) / 60)) + \" h of \" + string(int(int(#.availableMinutes) / 60)) + \" h available. Move or hand off some work to fit it.\", link: \"\", key: \"planner:\" + user + \":\" + #.start + \":over\", subject: {entity: \"calCapacity\", id: user + \"_\" + #.start}})) : [];\nconcat(taskNotes, overNotes)"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each task at risk or late, and each week over 110%",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "nTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.title"
+      }
+    },
+    {
+      "id": "nBody",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.body"
+      }
+    },
+    {
+      "id": "nLink",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.link"
+      }
+    },
+    {
+      "id": "nKey",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.key"
+      }
+    },
+    {
+      "id": "nSubject",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.subject"
+      }
+    },
+    {
+      "id": "notify",
+      "type": "notify.send",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "kind": "planRisk",
+        "app": "calendar"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 3400,
+        "y": 1000
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "written",
+            "type": "bool"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "gather",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "gather",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "profileOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "busyOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "tasksOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "othersOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "previousOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "pinnedOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "nowOf",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "profileOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "profile"
+      }
+    },
+    {
+      "from": {
+        "node": "busyOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "busy"
+      }
+    },
+    {
+      "from": {
+        "node": "tasksOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "othersOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "others"
+      }
+    },
+    {
+      "from": {
+        "node": "previousOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "previous"
+      }
+    },
+    {
+      "from": {
+        "node": "pinnedOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pinned"
+      }
+    },
+    {
+      "from": {
+        "node": "nowOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "now"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "autoPlan"
+      },
+      "to": {
+        "node": "write",
+        "pin": "autoPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "write",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifWrite",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifWrite",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "args",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "args",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "autoPlan"
+      },
+      "to": {
+        "node": "args",
+        "pin": "autoPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "blocks"
+      },
+      "to": {
+        "node": "args",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "tasks"
+      },
+      "to": {
+        "node": "args",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "autoPlan"
+      },
+      "to": {
+        "node": "capBlocks",
+        "pin": "autoPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "blocks"
+      },
+      "to": {
+        "node": "capBlocks",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "capFrom",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "capTo",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "profileOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "profile"
+      }
+    },
+    {
+      "from": {
+        "node": "busyOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "busy"
+      }
+    },
+    {
+      "from": {
+        "node": "capBlocks",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "capFrom",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "capTo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "capUnplaced",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "autoPlan"
+      },
+      "to": {
+        "node": "capUnplaced",
+        "pin": "autoPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "tasks"
+      },
+      "to": {
+        "node": "capUnplaced",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "capUnplaced",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "unplaced"
+      }
+    },
+    {
+      "from": {
+        "node": "capacity",
+        "pin": "loads"
+      },
+      "to": {
+        "node": "args",
+        "pin": "loads"
+      }
+    },
+    {
+      "from": {
+        "node": "capacity",
+        "pin": "loads"
+      },
+      "to": {
+        "node": "risks",
+        "pin": "loads"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "risks",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "ifWrite",
+        "pin": "true"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "apply",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "apply",
+        "pin": "message"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "risks",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "autoPlan"
+      },
+      "to": {
+        "node": "risks",
+        "pin": "autoPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "tasks"
+      },
+      "to": {
+        "node": "risks",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "apply",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "gRole",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "gEntity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "calendar"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "grant",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "grantFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "grant",
+        "pin": "error"
+      },
+      "to": {
+        "node": "grantFail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "grant",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "risks",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nTitle",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nBody",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nLink",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nKey",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "nSubject",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "user"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "nTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "nBody",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "nLink",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "nKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "nSubject",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "subject"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ifWrite",
+        "pin": "false"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "written"
+      }
+    }
+  ]
+}

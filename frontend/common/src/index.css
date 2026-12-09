@@ -54,6 +54,9 @@
   /* a fixed height, so the workbench's panels scroll inside it rather than
      growing the page */
   height: 100svh;
+  /* follows the on-screen keyboard where the viewport resizes for it, so
+     the chat's composer stays above it on a phone (forge 87a-3) */
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;

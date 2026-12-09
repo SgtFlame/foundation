@@ -54,7 +54,10 @@ type Manifest struct {
 	// 26d-1).
 	Ephemeral []Ephemeral `json:"ephemeral"`
 	// Panels are views the app places in other apps' pages (forge 40f).
-	Panels   []Panel  `json:"panels"`
+	Panels []Panel `json:"panels"`
+	// Phone is how the app is laid out on a phone (forge 87a-1); nil
+	// draws its pages compactly in its own frame.
+	Phone    *Phone   `json:"phone,omitempty"`
 	Requires Requires `json:"requires"`
 	Version  int      `json:"version"` // the published version; 0 in a draft never published
 }

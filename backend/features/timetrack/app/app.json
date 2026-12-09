@@ -1,0 +1,192 @@
+{
+  "id": "timetrack",
+  "name": "Time tracking",
+  "icon": "timer",
+  "description": "The time people spend on tasks and other work (forge 47c): a timer per person (one running entry, however many devices start one), time logged by hand or from a planned block, each entry counted in its week for timesheets, billable or not. Each person sees and changes only their own time; a Time manager sees everyone's. A library app Tasks, the planner and Invoicing read.",
+  "entities": [
+    "timeEntry",
+    "timeTimer",
+    "timeWeek",
+    "taskItem"
+  ],
+  "commands": [
+    {
+      "type": "approve",
+      "graph": "cmd-timetrack-approve",
+      "action": "entity:timeWeek.read",
+      "title": "Approve a timesheet",
+      "description": "Approves a submitted timesheet (forge 47c-2), its target <user id>_<Monday>: only a Time manager, and not their own. The week and its entries (through the onWeekChanged trigger) become approved, read-only to their person."
+    },
+    {
+      "type": "expire",
+      "graph": "cmd-timetrack-expire",
+      "action": "entity:timeTimer.update",
+      "title": "Stop a forgotten timer",
+      "description": "Stops a timer left running longer than the app's maxHours setting (forge 47c-2), its target the person's user id: the entry ends maxHours after it started, is flagged for its person to check, and the timer is cleared. Sent every hour by the onLongTimers trigger; refused while the timer has run less than that."
+    },
+    {
+      "type": "log",
+      "graph": "cmd-timetrack-log",
+      "action": "entity:timeEntry.create",
+      "title": "Log time",
+      "description": "Logs time the caller spent (forge 47c-1), its target the new entry's id: title, start (RFC 3339) and either end or minutes (1 to 1440), optionally a subject (entity and id), project, note, billable, and source manual (the default) or block with the planned block's event id. The entry counts in the week of its start."
+    },
+    {
+      "type": "reject",
+      "graph": "cmd-timetrack-reject",
+      "action": "entity:timeWeek.read",
+      "title": "Send a timesheet back",
+      "description": "Sends a timesheet back to its person (forge 47c-2), its target <user id>_<Monday>: only a Time manager; a submitted or approved week becomes open again with the note saying why, and its entries (through the onWeekChanged trigger) can be changed and submitted again."
+    },
+    {
+      "type": "start",
+      "graph": "cmd-timetrack-start",
+      "action": "entity:timeEntry.create",
+      "title": "Start a timer",
+      "description": "Starts the caller's timer (forge 47c-1), its target their user id: stops the entry running, if any (its end and minutes set), and starts a new one on title, optionally a subject (entity and id, such as a taskItem), a project, a note and billable, in one commit. Starting the subject already running does nothing. A person has one running entry however many devices start one."
+    },
+    {
+      "type": "stop",
+      "graph": "cmd-timetrack-stop",
+      "action": "entity:timeEntry.create",
+      "title": "Stop the timer",
+      "description": "Stops the caller's timer (forge 47c-1), its target their user id: the running entry gets its end and minutes (and note, when given), and the timer is cleared, in one commit. Refused with no_timer when none runs."
+    },
+    {
+      "type": "submit",
+      "graph": "cmd-timetrack-submit",
+      "action": "entity:timeWeek.create",
+      "title": "Submit a timesheet",
+      "description": "Submits the caller's timesheet for a week (forge 47c-2), its target <their user id>_<the week's Monday>: the week's total is kept and its state becomes submitted; its entries follow (the onWeekChanged trigger), so their person can no longer change them. When the app's approval setting is off the week is approved at once; when on, it waits for a Time manager. Refused while a timer runs in the week or when it is already submitted."
+    }
+  ],
+  "roles": [
+    {
+      "id": "manager",
+      "title": "Time manager",
+      "installer": true,
+      "description": "Reads everyone's time and timesheets and changes them, approved ones too; approves and sends back timesheets",
+      "actions": [
+        "entity:timeEntry.*",
+        "entity:timeTimer.*",
+        "entity:timeWeek.*"
+      ]
+    },
+    {
+      "id": "member",
+      "title": "Member",
+      "members": true,
+      "description": "Held by every member of the tenant without a grant: tracks their own time and submits their own timesheets (the types' access rules keep each to their own entries, timer and timesheets)",
+      "actions": [
+        "entity:timeEntry.read",
+        "entity:timeEntry.create",
+        "entity:timeEntry.update",
+        "entity:timeEntry.delete",
+        "entity:timeTimer.read",
+        "entity:timeTimer.create",
+        "entity:timeTimer.update",
+        "entity:timeWeek.read",
+        "entity:timeWeek.create",
+        "entity:timeWeek.update"
+      ]
+    },
+    {
+      "id": "taskTime",
+      "title": "Task time",
+      "description": "Held by the app itself (not given to people): reads tasks and keeps their time spent, while Tasks is installed",
+      "actions": [
+        "entity:taskItem.read",
+        "entity:taskItem.update"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "startTimer",
+      "graph": "fn-timetrack-start",
+      "title": "Start a timer",
+      "effect": "write",
+      "description": "Starts the caller's timer on what they work on (timetrack.start): title, and optionally the record worked on (entity and id, such as a taskItem from the Tasks tools), project, note and billable; the timer running stops first. For \"start a timer on the launch plan\"."
+    },
+    {
+      "name": "stopTimer",
+      "graph": "fn-timetrack-stop",
+      "title": "Stop the timer",
+      "effect": "write",
+      "description": "Stops the caller's running timer (timetrack.stop), with an optional note of what was done. For \"stop my timer\"."
+    },
+    {
+      "name": "logTime",
+      "graph": "fn-timetrack-log",
+      "title": "Log time",
+      "effect": "write",
+      "description": "Logs time the caller spent (timetrack.log): title, start (RFC 3339 with their offset) and end or minutes, optionally the record worked on (entity and id), project, note and billable. For \"log 90 minutes on the launch plan this morning\"."
+    },
+    {
+      "name": "summary",
+      "graph": "fn-timetrack-summary",
+      "title": "My time",
+      "effect": "read",
+      "description": "The caller's time from one date to another (YYYY-MM-DD; this week by default), grouped by subject, day or project (group): minutes and hours per group, the total, and the timer running now. For \"how much time did I spend on the launch this week?\"."
+    },
+    {
+      "name": "submitWeek",
+      "graph": "fn-timetrack-submitWeek",
+      "title": "Submit my timesheet",
+      "effect": "write",
+      "description": "Submits the caller's timesheet for a week (timetrack.submit): week, its Monday (YYYY-MM-DD; this week by default). Refused while a timer runs in it. For \"submit my timesheet\"."
+    }
+  ],
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "approval": {
+          "type": "boolean",
+          "title": "Approve timesheets",
+          "description": "Whether submitted timesheets wait for a Time manager's approval; approved weeks are read-only to their person"
+        },
+        "maxHours": {
+          "type": "number",
+          "title": "Longest timer, hours",
+          "description": "A timer left running longer than this is stopped and flagged for its person to check",
+          "min": 1,
+          "max": 24
+        }
+      }
+    },
+    "defaults": {
+      "approval": false,
+      "maxHours": 10
+    }
+  },
+  "requires": {
+    "primitives": [
+      "mui",
+      "record"
+    ],
+    "optionalApps": [
+      "tasks"
+    ]
+  },
+  "triggers": [
+    {
+      "id": "onWeekChanged",
+      "title": "A timesheet changed",
+      "description": "Gives a week's entries its state when it is submitted, approved or sent back, and approves a submitted week at once when approval is off",
+      "graph": "timetrack-onWeekChanged"
+    },
+    {
+      "id": "onLongTimers",
+      "title": "Stop forgotten timers",
+      "description": "Every hour, stops timers that have run longer than maxHours and flags their entries",
+      "graph": "timetrack-onLongTimers"
+    },
+    {
+      "id": "onEntryChanged",
+      "title": "Keep tasks' time spent",
+      "description": "While Tasks is installed: keeps each task's spentMinutes the sum of its time entries, which the planner takes off the estimate",
+      "graph": "timetrack-onEntryChanged"
+    }
+  ]
+}

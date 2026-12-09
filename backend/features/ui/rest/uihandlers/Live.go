@@ -72,7 +72,7 @@ func ContributeLive(reg *extensions.Registry, service func() uiservice.Service) 
 
 	live.Extensions.Register(reg, live.Extension{
 		Descriptor: extensions.Descriptor{ID: "ui", Source: "ui"},
-		Frames:     []string{"ui.open", "ui.event", "ui.close"},
+		Frames:     []string{"ui.open", "ui.event", "ui.client", "ui.close"},
 		Attach: func(c live.Conn) live.ConnHandler {
 			return &uiConn{c: c, service: service(), sessions: map[string]*ui.Session{}}
 		},
@@ -104,7 +104,7 @@ func (u *uiConn) Handle(frameType string, raw json.RawMessage) {
 		// Opening waits for the page's queries, so it does not hold up the
 		// connection's other frames
 		go func() {
-			resp := u.service.Open(uiservice.OpenArgs{ServiceArgs: u.args(f.Trace), Session: f.Session, Page: f.Page, Params: f.Params, Send: u.c.Send})
+			resp := u.service.Open(uiservice.OpenArgs{ServiceArgs: u.args(f.Trace), Session: f.Session, Page: f.Page, Params: f.Params, Client: f.Client, Send: u.c.Send})
 			if resp.Common.Code >= 300 {
 				u.c.Send(ui.ErrorFrame{Type: "ui.error", Session: f.Session, Code: resp.Common.Code, Message: resp.Common.Message, ErrorCode: resp.Common.ErrorCode})
 				return
@@ -122,6 +122,14 @@ func (u *uiConn) Handle(frameType string, raw json.RawMessage) {
 			u.service.Event(uiservice.EventArgs{ServiceArgs: u.args(f.Trace), Session: s, Handler: f.Handler, Path: f.Path, Payload: f.Payload})
 		} else {
 			u.c.Send(ui.ErrorFrame{Type: "ui.error", Session: f.Session, Code: 404, Message: "this session is not open", ErrorCode: "session_not_open"})
+		}
+	case "ui.client":
+		var f uidto.ClientFrame
+		if json.Unmarshal(raw, &f) != nil {
+			return
+		}
+		if s := u.session(f.Session); s != nil {
+			s.SetClient(f.Client)
 		}
 	case "ui.close":
 		var f uidto.CloseFrame

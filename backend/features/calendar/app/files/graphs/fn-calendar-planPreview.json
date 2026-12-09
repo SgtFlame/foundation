@@ -1,0 +1,492 @@
+{
+  "id": "fn-calendar-planPreview",
+  "name": "Preview my plan",
+  "description": "Plans the caller's tasks into their free time without writing anything (forge 46b), for a chat or agent that shows or explains a plan: what Gather a plan's input finds for them (their auto-scheduled tasks, or every estimated one with all; their busy time, hours and planner profile; their Planner calendar's blocks as the previous plan), placed by Plan schedule. Args {from?, all?}. Gives the blocks (with task titles), each task's status and reasons, a summary and the window planned.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:calendar",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "from",
+            "type": "string",
+            "optional": true,
+            "description": "When the plan starts, RFC 3339; now when left out"
+          },
+          {
+            "id": "all",
+            "type": "bool",
+            "optional": true,
+            "description": "Plan every estimated task, not only auto-scheduled ones"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "gather",
+      "type": "flow.callGraph",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-calendar-planInput",
+        "inputs": [
+          {
+            "id": "user",
+            "name": "user",
+            "type": "string",
+            "description": "The person's user id"
+          },
+          {
+            "id": "from",
+            "name": "from",
+            "type": "string",
+            "optional": true,
+            "description": "When the plan starts, RFC 3339; now when left out"
+          },
+          {
+            "id": "all",
+            "name": "all",
+            "type": "bool",
+            "optional": true,
+            "description": "Every estimated task, not only auto-scheduled ones"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "input",
+            "name": "input",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "window",
+            "name": "window",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "autoPlan",
+            "name": "autoPlan",
+            "type": "bool",
+            "optional": true
+          },
+          {
+            "id": "saved",
+            "name": "saved",
+            "type": "bool",
+            "optional": true
+          },
+          {
+            "id": "calendar",
+            "name": "calendar",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "profileOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.profile"
+      }
+    },
+    {
+      "id": "busyOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.busy"
+      }
+    },
+    {
+      "id": "tasksOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.tasks"
+      }
+    },
+    {
+      "id": "othersOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.others"
+      }
+    },
+    {
+      "id": "previousOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.previous"
+      }
+    },
+    {
+      "id": "pinnedOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "input.pinned"
+      }
+    },
+    {
+      "id": "nowOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "window.from"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "planner.plan",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "titled",
+      "type": "data.expression",
+      "title": "Blocks with their task's title",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let titles = fromPairs(map(tasks ?? [], [string(#.task), #.title])); map(blocks ?? [], ({task: #.task, title: string(titles[#.task] ?? \"\"), chunk: #.chunk, start: #.start, end: #.end, pinned: #.pinned ?? false}))"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "blocks",
+            "type": "json"
+          },
+          {
+            "id": "tasks",
+            "type": "json"
+          },
+          {
+            "id": "summary",
+            "type": "json"
+          },
+          {
+            "id": "window",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "gather",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "gather",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "gather",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "all"
+      },
+      "to": {
+        "node": "gather",
+        "pin": "all"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "profileOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "busyOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "tasksOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "othersOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "previousOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "pinnedOf",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "nowOf",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "profileOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "profile"
+      }
+    },
+    {
+      "from": {
+        "node": "busyOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "busy"
+      }
+    },
+    {
+      "from": {
+        "node": "tasksOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "othersOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "others"
+      }
+    },
+    {
+      "from": {
+        "node": "previousOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "previous"
+      }
+    },
+    {
+      "from": {
+        "node": "pinnedOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pinned"
+      }
+    },
+    {
+      "from": {
+        "node": "nowOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "now"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "blocks"
+      },
+      "to": {
+        "node": "titled",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "tasks"
+      },
+      "to": {
+        "node": "titled",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "titled",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "tasks"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "summary"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "summary"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "window"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "window"
+      }
+    }
+  ]
+}

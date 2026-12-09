@@ -1,0 +1,86 @@
+{
+  "id": "calCapacity",
+  "name": "Capacity",
+  "owner": "app:calendar",
+  "description": "A person's load for one week (forge 47d-1), written by the planner with their plan: their working minutes from the plan's start to the week's end, the busy minutes within them, what is available, the minutes their task blocks take, and planned as a percent of available. Its id is <user>_<Monday>. Calendar users read everyone's, as free/busy-level numbers that name no meeting or task; only the app writes it.",
+  "titleField": "week",
+  "fields": [
+    {
+      "id": "user",
+      "name": "Person",
+      "type": "relation",
+      "relation": {
+        "entity": "user"
+      },
+      "description": "Whose week it is"
+    },
+    {
+      "id": "week",
+      "name": "Week",
+      "type": "text",
+      "description": "The week's Monday, YYYY-MM-DD, in the person's zone"
+    },
+    {
+      "id": "workMinutes",
+      "name": "Working minutes",
+      "type": "number",
+      "description": "Their working hours in the week from when it was planned"
+    },
+    {
+      "id": "busyMinutes",
+      "name": "Busy minutes",
+      "type": "number",
+      "description": "Meetings and time off within their working hours"
+    },
+    {
+      "id": "availableMinutes",
+      "name": "Available minutes",
+      "type": "number",
+      "description": "Working minutes less busy minutes: the time tasks may take"
+    },
+    {
+      "id": "plannedMinutes",
+      "name": "Planned minutes",
+      "type": "number",
+      "description": "The minutes their planned task blocks take in the week"
+    },
+    {
+      "id": "unplacedMinutes",
+      "name": "Unplaced minutes",
+      "type": "number",
+      "description": "Work due that week the planner could not place (forge 47d-1), counted in percent"
+    },
+    {
+      "id": "percent",
+      "name": "Load",
+      "type": "number",
+      "description": "Planned plus unplaced as a percent of available; 999 when something is planned with nothing available"
+    },
+    {
+      "id": "plannedAt",
+      "name": "Planned at",
+      "type": "dateTime",
+      "description": "When the plan these numbers come from was made"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "byUser",
+      "fields": [
+        "user"
+      ]
+    },
+    {
+      "id": "byWeek",
+      "fields": [
+        "week"
+      ]
+    }
+  ],
+  "access": {
+    "read": "true",
+    "create": "principal.kind == 'app'",
+    "update": "principal.kind == 'app'",
+    "delete": "principal.kind == 'app'"
+  }
+}

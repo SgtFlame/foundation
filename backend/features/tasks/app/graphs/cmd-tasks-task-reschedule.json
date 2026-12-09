@@ -1,0 +1,523 @@
+{
+  "id": "cmd-tasks-task-reschedule",
+  "name": "tasks.task.reschedule",
+  "description": "Moves a task (the target) to a new start and due date, as a timeline drag does (forge 47b), and shifts the tasks waiting on it (those it blocks, directly or through others) later by the same number of working days, in one batch, unless alone. Dependents never move earlier: moving a task earlier moves only it. Refused with deadline_conflict, naming each task, when a task with a hard deadline would get a new due date.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:tasks",
+  "spec": {
+    "command": "task.reschedule",
+    "title": "Reschedule a task and what waits on it",
+    "description": "Moves a task (the target) to a new start and due date (YYYY-MM-DD; give either or both) and shifts the tasks it blocks, directly or through others, later by the same working days in one batch, unless alone is true; refused with deadline_conflict when a task with a hard deadline would get a new due date.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "description": "The task's new start date, YYYY-MM-DD"
+        },
+        "due": {
+          "type": "string",
+          "description": "The task's new due date, YYYY-MM-DD"
+        },
+        "alone": {
+          "type": "boolean",
+          "description": "Move only this task, leaving the tasks that wait on it where they are"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "taskItem",
+    "projection": "records.record",
+    "action": "entity:taskItem.update",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {project: state?.project ?? \"\", state: \"active\"}, limit: 2000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "rows",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "let ok = {s: trim(string(args.start ?? \"\")), d: trim(string(args.due ?? \"\"))};\nlet ymd = \"^[0-9]{4}-[0-9]{2}-[0-9]{2}$\";\nlet weekend = [\"Saturday\", \"Sunday\"];\nlet t = state;\nlet others = filter(rows ?? [], string(#._id) != target);\nlet closure = args.alone ?? false ? [target] : reduce(1..30, let ids = #acc; concat(ids, map(filter(others, !(string(#._id) in ids) \u0026\u0026 any(#.blockedBy ?? [], string(#) in ids)), string(#._id))), [target]);\nlet deps = filter(others, string(#._id) in closure);\nlet oldAt = ok.s != \"\" \u0026\u0026 string(t?.start ?? \"\") != \"\" ? string(t.start) : string(t?.due ?? \"\");\nlet newAt = ok.s != \"\" \u0026\u0026 string(t?.start ?? \"\") != \"\" ? ok.s : ok.d;\nlet days = oldAt == \"\" || newAt == \"\" || !(newAt matches ymd) ? 0 : int((date(newAt) - date(oldAt)).Hours() / 24);\nlet work = days \u003c= 0 ? 0 : len(filter(0..(days - 1), !(date(oldAt).AddDate(0, 0, #).Weekday().String() in weekend)));\nlet shift = work \u003c= 0 ? [] : map(deps, let r = #; {r: r, s: string(r.start ?? \"\"), d: string(r.due ?? \"\")});\nlet moveBy = work;\nlet ahead = 2 * work + 10;\nlet shifted = map(shift, let x = #; {id: string(x.r._id), title: x.r.title, hard: x.r.deadlineKind == \"hard\" \u0026\u0026 x.d != \"\", expect: x.r._seq,\n    set: fromPairs(filter([[\"start\", x.s == \"\" ? nil : filter(map(1..ahead, date(x.s).AddDate(0, 0, #)), !(#.Weekday().String() in weekend))[moveBy - 1].Format(\"2006-01-02\")],\n                           [\"due\", x.d == \"\" ? nil : filter(map(1..ahead, date(x.d).AddDate(0, 0, #)), !(#.Weekday().String() in weekend))[moveBy - 1].Format(\"2006-01-02\")]], #[1] != nil))});\nlet own = fromPairs(filter([[\"start\", ok.s == \"\" ? nil : ok.s], [\"due\", ok.d == \"\" ? nil : ok.d]], #[1] != nil));\nlet ownHard = t?.deadlineKind == \"hard\" \u0026\u0026 ok.d != \"\" \u0026\u0026 ok.d != string(t?.due ?? \"\");\nlet hard = concat(ownHard ? [string(t?.title ?? \"\")] : [], map(filter(shifted, #.hard), string(#.title)));\n{problem: t == nil ? \"there is no task \" + target\n    : ok.s == \"\" \u0026\u0026 ok.d == \"\" ? \"give a new start or due date\"\n    : ok.s != \"\" \u0026\u0026 !(ok.s matches ymd) ? \"start must be a date, YYYY-MM-DD\"\n    : ok.d != \"\" \u0026\u0026 !(ok.d matches ymd) ? \"due must be a date, YYYY-MM-DD\"\n    : ok.s != \"\" \u0026\u0026 ok.d != \"\" \u0026\u0026 ok.s \u003e ok.d ? \"the start is after the due date\" : \"\",\n hard: len(hard) \u003e 0,\n why: \"a hard deadline would move: '\" + join(hard, \"', '\") + \"'\",\n writes: concat([{id: target, set: own, expect: t?._seq}], filter(shifted, len(#.set) \u003e 0))}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "isHard",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.hard",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifHard",
+      "type": "flow.branch",
+      "title": "Would a hard deadline move?",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "hardWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.why",
+        "type": "string"
+      }
+    },
+    {
+      "id": "noHard",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "code": "deadline_conflict",
+        "path": "args.due",
+        "fix": "Move the task alone, change its deadline to soft first, or pick dates that keep the hard due date"
+      }
+    },
+    {
+      "id": "wlist",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "expr": "plan.writes ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "update each task",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "wid",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "wset",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "wexp",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "expr": "int(item.expect ?? 0)",
+        "type": "number"
+      }
+    },
+    {
+      "id": "write",
+      "type": "records.update",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isHard",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifHard",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isHard",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifHard",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hardWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifHard",
+        "pin": "true"
+      },
+      "to": {
+        "node": "noHard",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hardWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noHard",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wlist",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifHard",
+        "pin": "false"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wlist",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "wid",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "write",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "write",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "wset",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "wset",
+        "pin": "value"
+      },
+      "to": {
+        "node": "write",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "wexp",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "wexp",
+        "pin": "value"
+      },
+      "to": {
+        "node": "write",
+        "pin": "expect"
+      }
+    }
+  ]
+}

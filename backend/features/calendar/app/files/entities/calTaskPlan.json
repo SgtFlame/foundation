@@ -1,0 +1,92 @@
+{
+  "id": "calTaskPlan",
+  "name": "Task plan",
+  "owner": "app:calendar",
+  "description": "How a person's task stands in their plan (forge 46c), written by the planner with its blocks: its status and the reasons for it. Its id is <task>_u<user>; only the person and the app read it.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "user",
+      "name": "Person",
+      "type": "relation",
+      "description": "Whose plan",
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "task",
+      "name": "Task",
+      "type": "text",
+      "description": "The Tasks app task's id"
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "The task's title when planned"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "scheduled, atRisk (past a soft due, on a hard due's last day or only partly placed), late (cannot meet a hard due) or unplanned",
+      "options": [
+        {
+          "id": "scheduled",
+          "name": "Scheduled"
+        },
+        {
+          "id": "atRisk",
+          "name": "At risk"
+        },
+        {
+          "id": "late",
+          "name": "Late"
+        },
+        {
+          "id": "unplanned",
+          "name": "Unplanned"
+        }
+      ]
+    },
+    {
+      "id": "reasons",
+      "name": "Reasons",
+      "type": "json",
+      "description": "Why, as short phrases the chat explains, such as after 'Draft outline' (blocked)"
+    },
+    {
+      "id": "plannedMinutes",
+      "name": "Planned minutes",
+      "type": "number",
+      "description": "Minutes placed in blocks"
+    },
+    {
+      "id": "end",
+      "name": "Ends",
+      "type": "dateTime",
+      "description": "When its last block ends"
+    },
+    {
+      "id": "due",
+      "name": "Due",
+      "type": "text",
+      "description": "The task's due date when planned (YYYY-MM-DD)"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "byUser",
+      "fields": [
+        "user"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || string(record.user) == string(principal.user)",
+    "create": "principal.kind == 'app'",
+    "update": "principal.kind == 'app'",
+    "delete": "principal.kind == 'app'"
+  }
+}

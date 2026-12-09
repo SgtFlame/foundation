@@ -53,6 +53,12 @@ type page struct {
 
 func (f *fixture) open(id string, params any) *page {
 	f.t.Helper()
+	return f.openOn(id, params, ui.Client{})
+}
+
+// openOn opens a page as a browser of the client's form factor would.
+func (f *fixture) openOn(id string, params any, client ui.Client) *page {
+	f.t.Helper()
 	src := ui.AppSources.All(f.reg)[0]
 	pg, mine, err := src.Page(args(), id)
 	if !mine || err != nil {
@@ -65,7 +71,7 @@ func (f *fixture) open(id string, params any) *page {
 	a := args()
 	a.Ctx = ctx
 	runner := uinodes.Runner{Deps: func() uinodes.Deps { return uinodes.Deps{Engine: f.eng} }}
-	s, fail := ui.Open(a, "s-"+strings.ReplaceAll(id, "/", "-"), pg, raw, nil, ui.Options{Catalog: ui.Catalog(f.reg), Subs: f.subs, Graphs: runner,
+	s, fail := ui.Open(a, "s-"+strings.ReplaceAll(id, "/", "-")+client.FormFactor, pg, raw, nil, ui.Options{Client: client, Catalog: ui.Catalog(f.reg), Subs: f.subs, Graphs: runner,
 		Send: func(fr any) { p.frames <- fr }})
 	if fail != nil {
 		f.t.Fatal(fail.Message)

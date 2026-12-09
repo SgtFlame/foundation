@@ -26,6 +26,9 @@ func TestDocument(t *testing.T) {
 	}
 	m := d.Manifest
 	for _, e := range m.Entities {
+		if e == "taskItem" || e == "tasksProject" { // the Tasks app's, which its planner role reads (forge 46c)
+			continue
+		}
 		if !slices.Contains(types, e) {
 			t.Errorf("entity %s has no file", e)
 		}
@@ -45,11 +48,11 @@ func TestDocument(t *testing.T) {
 			t.Errorf("graph %s has no file", g)
 		}
 	}
-	// and the jobs its graphs enqueue
+	// and the jobs its graphs enqueue and the graphs they call
 	for _, g := range d.Parts.Graphs {
 		for _, n := range g.Graph.Nodes {
 			var c struct{ Graph string }
-			if n.Type == "jobs.enqueue" && json.Unmarshal(n.Config, &c) == nil {
+			if (n.Type == "jobs.enqueue" || n.Type == "flow.callGraph") && json.Unmarshal(n.Config, &c) == nil {
 				need = append(need, c.Graph)
 			}
 		}

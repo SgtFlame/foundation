@@ -69,6 +69,62 @@
       "action": "entity:taskItem.update",
       "title": "Dismiss a proposed task",
       "description": "Archives a task an agent proposed (the target)."
+    },
+    {
+      "type": "task.setPlanning",
+      "graph": "cmd-tasks-task-setPlanning",
+      "action": "entity:taskItem.update",
+      "title": "Set a task's planning",
+      "description": "Sets how the planner treats a task (the target): estimateMinutes, minChunkMinutes (0 keeps it whole), deadlineKind (hard or soft), autoSchedule (project, on or off) and hours (work, any or a window of the planner profile); only the fields given change, and null clears one."
+    },
+    {
+      "type": "task.block",
+      "graph": "cmd-tasks-task-block",
+      "action": "entity:taskItem.update",
+      "title": "Block a task by another",
+      "description": "Marks a task (the target) as blocked by the task by, so the planner places it after that one; refused with blocked_cycle, naming each task, when that would make a cycle."
+    },
+    {
+      "type": "task.unblock",
+      "graph": "cmd-tasks-task-unblock",
+      "action": "entity:taskItem.update",
+      "title": "Unblock a task",
+      "description": "Takes the task by off the tasks blocking a task (the target)."
+    },
+    {
+      "type": "task.reschedule",
+      "graph": "cmd-tasks-task-reschedule",
+      "action": "entity:taskItem.update",
+      "title": "Reschedule a task and what waits on it",
+      "description": "Moves a task (the target) to a new start and due date and shifts the tasks it blocks, directly or through others, later by the same working days in one batch, unless alone; refused with deadline_conflict when a hard deadline would move."
+    },
+    {
+      "type": "project.setPlanning",
+      "graph": "cmd-tasks-project-setPlanning",
+      "action": "entity:tasksProject.update",
+      "title": "Set a project's planning",
+      "description": "Sets autoSchedule (true or false) and priorityWeight (1 to 5) on a project (the target), for the planner."
+    },
+    {
+      "type": "task.answerEstimate",
+      "graph": "cmd-tasks-task-answerEstimate",
+      "action": "entity:taskItem.update",
+      "title": "Accept or dismiss a suggested estimate",
+      "description": "Accepts (accept true) or dismisses the estimate the estimator suggested for the target task; accepting sets its estimate, its chunk size and, when it has none, its priority, so the planner places it."
+    },
+    {
+      "type": "task.proposeAssignee",
+      "graph": "cmd-tasks-task-proposeAssignee",
+      "action": "entity:taskItem.update",
+      "title": "Ask someone to take a task",
+      "description": "Asks a person (user) to take a task (the target), from an assignee (from) or as one more, with a short why; they are notified and accept or decline."
+    },
+    {
+      "type": "task.answerAssignee",
+      "graph": "cmd-tasks-task-answerAssignee",
+      "action": "entity:taskItem.update",
+      "title": "Take or decline a task you were asked to take",
+      "description": "The person asked takes the task (accept true) or declines; the proposal is cleared either way."
     }
   ],
   "queries": [
@@ -81,6 +137,16 @@
       "name": "myDay",
       "graph": "qry-tasks-myDay",
       "description": "The viewer's unfinished tasks due by today, their others, and the proposals for them. params {today?}"
+    },
+    {
+      "name": "criticalPath",
+      "graph": "qry-tasks-criticalPath",
+      "description": "A project's critical path: the chain of tasks, through blockedBy, that sets when its latest milestone (else latest task) finishes. params {project}; gives {target, end, tasks, titles}"
+    },
+    {
+      "name": "portfolio",
+      "graph": "qry-tasks-portfolio",
+      "description": "The viewer's projects as timeline rows: a bar per project from first start to last due, plus its milestones, grouped by project. Gives {rows, projects}"
     }
   ],
   "roles": [
@@ -241,6 +307,18 @@
       "title": "A repeating task was completed",
       "description": "Makes the next occurrence of a repeating task (part 30k)",
       "graph": "tasks-onCompleted"
+    },
+    {
+      "id": "onEstimate",
+      "title": "A task needs an estimate",
+      "description": "Estimates a new task that has none when the estimates setting is suggest or accept: sets it, or proposes it for the task's people to accept",
+      "graph": "tasks-onEstimate"
+    },
+    {
+      "id": "onAssigneeProposed",
+      "title": "Someone is asked to take a task",
+      "description": "Notifies the person asked to take a task, once per proposal",
+      "graph": "tasks-onAssigneeProposed"
     }
   ],
   "tools": [
@@ -271,6 +349,41 @@
       "title": "Comment on a task",
       "effect": "write",
       "description": "Adds a Markdown comment to a task, as the caller; an agent's run comments only on the tasks it is about."
+    },
+    {
+      "name": "setPlanning",
+      "graph": "fn-tasks-setPlanning",
+      "title": "Set a task's planning",
+      "effect": "write",
+      "description": "Sets how the planner treats a task: estimateMinutes, minChunkMinutes (0 keeps it whole), deadlineKind (hard or soft), autoSchedule (project, on or off), hours (work, any or a window of the planner profile), and clear to clear fields; gives back what they were before. For \"this takes about two hours, in 30-minute blocks\"."
+    },
+    {
+      "name": "block",
+      "graph": "fn-tasks-block",
+      "title": "Block a task by another",
+      "effect": "write",
+      "description": "Marks a task as blocked by another so the planner places it after that one, or with unblock true takes that one off; refused, naming each task, when it would make a cycle. For \"the launch post waits for the screenshots\"."
+    },
+    {
+      "name": "reschedule",
+      "graph": "fn-tasks-reschedule",
+      "title": "Reschedule a task",
+      "effect": "write",
+      "description": "Moves a task to a new start and due date (YYYY-MM-DD) and shifts the tasks waiting on it later by the same working days in one change, unless alone is true; refused when a hard deadline would move. For \"push the homepage copy two days later\"."
+    },
+    {
+      "name": "estimate",
+      "graph": "fn-tasks-estimate",
+      "title": "Estimate a task",
+      "effect": "read",
+      "description": "Suggests how long a task takes from its title, description and checklist and its project's finished tasks: estimateMinutes, minChunkMinutes, a priority and a one-line why. Writes nothing: set it with tasks.setPlanning when the person agrees. Args {task}."
+    },
+    {
+      "name": "proposeAssignee",
+      "graph": "fn-tasks-proposeAssignee",
+      "title": "Ask someone to take a task",
+      "effect": "write",
+      "description": "Asks a person to take a task: user (who), from (the assignee they would take it from; empty adds them) and a short why. They take it or decline; nobody is assigned without saying yes. Use calendar.suggestAssignees first to find who has room. Args {task, user, from?, why?}."
     }
   ],
   "requires": {
@@ -278,5 +391,34 @@
       "mui",
       "record"
     ]
+  },
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "estimates": {
+          "type": "enum",
+          "title": "Estimates for new tasks",
+          "description": "Whether a new task without an estimate gets one from the model: off, suggested for its people to accept, or set at once",
+          "options": [
+            {
+              "value": "off",
+              "label": "Off"
+            },
+            {
+              "value": "suggest",
+              "label": "Suggest"
+            },
+            {
+              "value": "accept",
+              "label": "Set at once"
+            }
+          ]
+        }
+      }
+    },
+    "defaults": {
+      "estimates": "off"
+    }
   }
 }

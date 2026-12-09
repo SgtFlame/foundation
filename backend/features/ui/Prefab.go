@@ -502,7 +502,7 @@ func (c *prefabCheck) node(n *Node, parent []string) {
 			}
 		}
 	}
-	if Windowed(n.Type) || n.Type == KanbanType {
+	if WindowedNode(n) || n.Type == KanbanType {
 		// A virtualList's row template reads its record under as (a
 		// board's card template too, forge 30b)
 		as, _ := n.Props["as"].(string)
@@ -794,7 +794,7 @@ func (c *prefabCheck) bind(path, from string) {
 	}
 	var ok bool
 	switch root {
-	case "local", "app", "user":
+	case "local", "app", "user", "client":
 		return
 	case "props":
 		ok = c.declared(c.p.Props, from, "props.")
@@ -803,7 +803,7 @@ func (c *prefabCheck) bind(path, from string) {
 	case "slots":
 		ok = c.declared(c.p.Slots, from, "slots.")
 	default:
-		c.add(path, fmt.Sprintf("%q is not a binding a prefab can read", from), "bind to props.<prop>, state.<value>, slots.<slot>, query:<name>, presence:<binding>, local.<path>, app.<setting>, user.<field>, a repeat's row, or an expression starting with =")
+		c.add(path, fmt.Sprintf("%q is not a binding a prefab can read", from), "bind to props.<prop>, state.<value>, slots.<slot>, query:<name>, presence:<binding>, local.<path>, app.<setting>, user.<field>, client.formFactor, a repeat's row, or an expression starting with =")
 		return
 	}
 	if !ok {

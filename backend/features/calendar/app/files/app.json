@@ -8,7 +8,12 @@
     "calEvent",
     "calOccurrence",
     "calHold",
-    "calAvailability"
+    "calAvailability",
+    "calPlanner",
+    "calTaskPlan",
+    "calCapacity",
+    "taskItem",
+    "tasksProject"
   ],
   "commands": [
     {
@@ -45,6 +50,27 @@
       "action": "entity:calEvent.update",
       "title": "Mirror an outside event",
       "description": "Mirrors one outside event (calendar.events@1's shape) into the target event record of a connected calendar: args {calendar, event, removed?, series?}; made when new, changed when its etag moved, deleted when removed; sent by the app's sync job"
+    },
+    {
+      "type": "planner.update",
+      "graph": "cmd-calendar-planner-update",
+      "action": "entity:calPlanner.read",
+      "title": "Update your planner profile",
+      "description": "Changes the caller's own planner profile (target: their user id): focusWindows, maxMeetingMinutesPerDay, breakMinutes, planDays, freezeMinutes, autoPlan and windows in set; null clears one. Makes it on its first change."
+    },
+    {
+      "type": "plan.apply",
+      "graph": "cmd-calendar-plan-apply",
+      "action": "entity:calTaskPlan.update",
+      "title": "Write a person's plan",
+      "description": "Writes a person's plan (target: their user id): their Planner calendar, its task blocks to match the blocks given, and a Task plan per task with its status and reasons, in one batch. Sent by the app's planning job."
+    },
+    {
+      "type": "block.set",
+      "graph": "cmd-calendar-block-set",
+      "action": "entity:calEvent.update",
+      "title": "Move or pin a planned block",
+      "description": "Moves or pins a task block on the caller's Planner calendar (target: the block's event id): start (keeping its length unless end is given), end, pinned (true when moved unless given). The plan is made again around it."
     }
   ],
   "roles": [
@@ -58,7 +84,10 @@
         "entity:calEvent.*",
         "entity:calOccurrence.*",
         "entity:calHold.*",
-        "entity:calAvailability.*"
+        "entity:calAvailability.*",
+        "entity:calPlanner.*",
+        "entity:calTaskPlan.*",
+        "entity:calCapacity.*"
       ],
       "rowRules": {
         "calCalendar": "true"
@@ -73,7 +102,10 @@
         "entity:calEvent.*",
         "entity:calOccurrence.read",
         "entity:calHold.*",
-        "entity:calAvailability.*"
+        "entity:calAvailability.*",
+        "entity:calPlanner.*",
+        "entity:calTaskPlan.read",
+        "entity:calCapacity.read"
       ]
     },
     {
@@ -124,6 +156,17 @@
         "calOccurrence": "principal.hasRole('calFreeBusy', record.calendar)",
         "calAvailability": "true"
       }
+    },
+    {
+      "id": "planner",
+      "title": "Planner",
+      "description": "What the app itself needs to plan people's time (forge 46c): reads the Tasks app's tasks and projects, and writes Task plans. The app holds it; people need Calendar user instead.",
+      "actions": [
+        "entity:taskItem.read",
+        "entity:tasksProject.read",
+        "entity:calTaskPlan.*",
+        "entity:calCapacity.*"
+      ]
     }
   ],
   "triggers": [
@@ -180,6 +223,45 @@
       "title": "Release expired holds",
       "description": "Every hour, releases the open holds whose expiry has passed",
       "graph": "calendar-onHoldsExpire"
+    },
+    {
+      "id": "onTaskPlanning",
+      "title": "A task's planning changed",
+      "description": "Plans its assignees' time again when a Tasks app task is made, deleted or changes a field the planner reads",
+      "graph": "calendar-onTaskPlanning",
+      "needs": [
+        "tasks"
+      ]
+    },
+    {
+      "id": "onPlannerChanged",
+      "title": "A planner profile changed",
+      "description": "Plans a person's time again when their planner profile changes",
+      "graph": "calendar-onPlannerChanged"
+    },
+    {
+      "id": "onBusyChanged",
+      "title": "Someone's busy time changed",
+      "description": "Plans a person's time again when an occurrence on a calendar they own changes, if they auto-plan",
+      "graph": "calendar-onBusyChanged"
+    },
+    {
+      "id": "onPlanNightly",
+      "title": "Plan every night",
+      "description": "Plans again at 02:00 in their zone the time of everyone who auto-plans",
+      "graph": "calendar-onPlanNightly"
+    },
+    {
+      "id": "onBlockChanged",
+      "title": "A planned block changed",
+      "description": "Plans a person's time again when they move, pin, change or delete a block on their Planner calendar",
+      "graph": "calendar-onBlockChanged"
+    },
+    {
+      "id": "onBriefing",
+      "title": "Morning briefing",
+      "description": "At 07:00 in their zone, tells each person who asked for it what is planned today and which tasks are at risk",
+      "graph": "calendar-onBriefing"
     }
   ],
   "tools": [
@@ -273,12 +355,64 @@
       "title": "Answer an invitation",
       "effect": "write",
       "description": "Sets the caller's own answer to an event they are invited to: accepted, declined or tentative, with an optional comment"
+    },
+    {
+      "name": "plannerProfile",
+      "graph": "fn-calendar-plannerProfile",
+      "title": "My planner profile",
+      "effect": "read",
+      "description": "Reads the caller's planner profile with its defaults (focus windows, meeting cap, breaks, how far ahead and whether to plan, named windows) and their zone and working hours, for planning their time."
+    },
+    {
+      "name": "setPlannerProfile",
+      "graph": "fn-calendar-setPlannerProfile",
+      "title": "Change my planner profile",
+      "effect": "write",
+      "description": "Changes the caller's planner profile: set holds any of focusWindows, maxMeetingMinutesPerDay, breakMinutes, planDays, freezeMinutes, autoPlan and windows; null clears one. For \"keep my mornings for focus\" or \"no more than four hours of meetings a day\"."
+    },
+    {
+      "name": "planPreview",
+      "graph": "fn-calendar-planPreview",
+      "title": "Preview my plan",
+      "effect": "read",
+      "description": "Plans the caller's auto-scheduled tasks (or every estimated task with all) into their free time over their planner profile's days, without writing anything: the blocks with task titles, each task's status (scheduled, atRisk, late, unplanned) with reasons to explain, and a summary. Args {from?, all?}."
+    },
+    {
+      "name": "myPlan",
+      "graph": "fn-calendar-myPlan",
+      "title": "Read my plan",
+      "effect": "read",
+      "description": "The caller's plan as last written: their planned task blocks (block id, task, title, start, end, pinned) from from to to (the next 14 days when left out), and every task's plan status (scheduled, atRisk, late, unplanned) with its reasons, minutes planned, end and due date. For \"what's on my plan?\" and \"why is the report tomorrow?\". Args {from?, to?}."
+    },
+    {
+      "name": "moveBlock",
+      "graph": "fn-calendar-moveBlock",
+      "title": "Move or pin a planned block",
+      "effect": "write",
+      "description": "Moves or pins one of the caller's planned task blocks by its block id from calendar.myPlan: start (RFC 3339, keeping its length unless end is given), end, pinned (true when moved unless given; false lets the planner move it). The rest of the plan is made again around it. Args {block, start?, end?, pinned?}."
+    },
+    {
+      "name": "suggestAssignees",
+      "graph": "fn-calendar-suggestAssignees",
+      "title": "Who has room for a task",
+      "effect": "read",
+      "description": "Finds who could take a task and still finish it in time: for each candidate (people given, else the project's people), their plan as you can see it with the task added, giving its status for them, when it would be done and how many of their other tasks would then be at risk, best first. Writes nothing: ask the person with tasks.proposeAssignee. Args {task, people?}."
+    },
+    {
+      "name": "workload",
+      "graph": "fn-calendar-workload",
+      "title": "Read the team's workload",
+      "effect": "read",
+      "description": "Each person's planned work against their free time per week, from the week holding from (this week) for weeks weeks (3): name, week, available, planned and unplaced minutes and the percent (over 100 is overloaded). For \"who is overloaded next week?\" or \"who has room in January?\"."
     }
   ],
   "requires": {
     "primitives": [
       "mui",
       "record"
+    ],
+    "optionalApps": [
+      "tasks"
     ]
   }
 }

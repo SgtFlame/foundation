@@ -89,6 +89,9 @@ func named(m apps.Manifest) map[string][]string {
 	for _, p := range m.Panels {
 		add("prefab", p.Prefab)
 	}
+	for _, id := range m.PhonePrefabs() {
+		add("prefab", id)
+	}
 	for _, c := range m.Commands {
 		add("graph", c.Graph)
 	}

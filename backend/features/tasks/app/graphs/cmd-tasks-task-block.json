@@ -1,0 +1,549 @@
+{
+  "id": "cmd-tasks-task-block",
+  "name": "tasks.task.block",
+  "description": "Marks a task (the target) as blocked by another (by), so the planner places it after that one is done (forge 46a). Refused with blocked_cycle, naming each task, when by is already blocked, directly or through others, by the target; a blocker in another project must be one the caller may read. Blocking by a task already listed changes nothing.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:tasks",
+  "spec": {
+    "command": "task.block",
+    "title": "Block a task by another",
+    "description": "Marks a task (the target) as blocked by the task by, so the planner places it after that one; refused with blocked_cycle, naming each task, when that would make a cycle.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "type": "string",
+          "description": "The id of the task that must be done first"
+        }
+      },
+      "required": [
+        "by"
+      ]
+    },
+    "area": "rec",
+    "targetType": "taskItem",
+    "projection": "records.record",
+    "action": "entity:taskItem.update",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "byId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "trim(string(args.by ?? \"\"))",
+        "type": "string"
+      }
+    },
+    {
+      "id": "blocker",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem"
+      }
+    },
+    {
+      "id": "chain",
+      "type": "records.follow",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "taskItem",
+        "field": "blockedBy"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "let names = map(pathRecords ?? [], # == nil ? \"a task you cannot see\" : \"'\" + string(#.title) + \"'\");\nlet have = map(state?.blockedBy ?? [], string(#));\n{problem: state == nil ? \"there is no task \" + target\n   : byId == \"\" ? \"say which task blocks it in by\"\n   : byId == target ? \"a task cannot be blocked by itself\"\n   : blocker == nil ? \"there is no task \" + byId : \"\",\n cycle: state != nil \u0026\u0026 blocker != nil \u0026\u0026 byId != target \u0026\u0026 reached,\n why: \"blocking \" + \"'\" + string(state?.title ?? \"\") + \"' by '\" + string(blocker?.title ?? \"\") + \"' would make a cycle: \" + join(concat(names, [first(names) ?? \"\"]), \" is blocked by \") ,\n already: byId in have,\n items: [byId], expect: state?._seq}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "cycle",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.cycle",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifCycle",
+      "type": "flow.branch",
+      "title": "Would it make a cycle?",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "cycleWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.why",
+        "type": "string"
+      }
+    },
+    {
+      "id": "noCycle",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "code": "blocked_cycle",
+        "path": "args.by",
+        "fix": "Unblock one of the tasks named first, or block the other way round"
+      }
+    },
+    {
+      "id": "already",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "expr": "plan.already",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifAlready",
+      "type": "flow.branch",
+      "title": "Already blocked by it?",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "items",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "expr": "plan.items",
+        "type": "json"
+      }
+    },
+    {
+      "id": "expect",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "expr": "int(plan.expect ?? 0)",
+        "type": "number"
+      }
+    },
+    {
+      "id": "add",
+      "type": "records.addTo",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem",
+        "field": "blockedBy"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "byId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "byId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "blocker",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "byId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chain",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "chain",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "byId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "byId"
+      }
+    },
+    {
+      "from": {
+        "node": "blocker",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "blocker"
+      }
+    },
+    {
+      "from": {
+        "node": "chain",
+        "pin": "reached"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "reached"
+      }
+    },
+    {
+      "from": {
+        "node": "chain",
+        "pin": "pathRecords"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pathRecords"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cycle",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifCycle",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cycle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifCycle",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cycleWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCycle",
+        "pin": "true"
+      },
+      "to": {
+        "node": "noCycle",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cycleWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noCycle",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "already",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCycle",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifAlready",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "already",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifAlready",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "expect",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifAlready",
+        "pin": "false"
+      },
+      "to": {
+        "node": "add",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "add",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "expect",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "expect"
+      }
+    }
+  ]
+}

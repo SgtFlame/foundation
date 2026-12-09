@@ -1,0 +1,554 @@
+{
+  "id": "fn-tasks-setPlanning",
+  "name": "Set a task's planning",
+  "description": "Sets how the planner treats a task, as the caller (tasks.task.setPlanning, forge 46a): estimateMinutes, minChunkMinutes (0 keeps it whole), deadlineKind (hard or soft), autoSchedule (project, on or off) and hours (work, any or a window of the planner profile); clear lists fields to clear. Gives back the planning fields as they were before, to put back. An agent's run confined to some records changes only a task among them or of a project among them.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:tasks",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "task",
+            "type": "string",
+            "description": "The task's id"
+          },
+          {
+            "id": "estimateMinutes",
+            "type": "number",
+            "optional": true,
+            "description": "How many minutes it takes"
+          },
+          {
+            "id": "minChunkMinutes",
+            "type": "number",
+            "optional": true,
+            "description": "The shortest block it may be split into, in minutes; 0 keeps it in one block"
+          },
+          {
+            "id": "deadlineKind",
+            "type": "string",
+            "optional": true,
+            "description": "hard or soft, against its due date"
+          },
+          {
+            "id": "autoSchedule",
+            "type": "string",
+            "optional": true,
+            "description": "project, on or off"
+          },
+          {
+            "id": "hours",
+            "type": "string",
+            "optional": true,
+            "description": "work, any, or the name of a window of the assignee's planner profile"
+          },
+          {
+            "id": "clear",
+            "type": "json",
+            "optional": true,
+            "description": "Names of fields to clear, such as [\"estimateMinutes\"]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "tid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "(task ?? \"\") == \"\" ? \"none\" : task",
+        "type": "string"
+      }
+    },
+    {
+      "id": "t",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "taskItem"
+      }
+    },
+    {
+      "id": "check",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let inside = len(reach ?? []) == 0 || any(reach, (#.entity == \"taskItem\" \u0026\u0026 string(#.id) == tid) || (#.entity == \"tasksProject\" \u0026\u0026 string(#.id) == string(t?.project ?? \"\")));\nt == nil ? \"there is no task \" + tid + \" you may see\" : !inside ? \"this run may change only the tasks it is about\" : \"\""
+      }
+    },
+    {
+      "id": "outside",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "check != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let given = {estimateMinutes: estimateMinutes, minChunkMinutes: minChunkMinutes, deadlineKind: deadlineKind, autoSchedule: autoSchedule, hours: hours};\nlet set = filter(toPairs(given), #[1] != nil \u0026\u0026 #[1] != \"\");\nlet cleared = map(filter(clear ?? [], # in keys(given)), [#, nil]);\nfromPairs(concat(set, cleared))"
+      }
+    },
+    {
+      "id": "before",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "t == nil ? {} : {estimateMinutes: t.estimateMinutes, minChunkMinutes: t.minChunkMinutes, deadlineKind: t.deadlineKind, autoSchedule: t.autoSchedule, hours: t.hours}"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "tasks.task.setPlanning"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "no",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "false"
+      }
+    },
+    {
+      "id": "produced",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"taskItem\", id: tid}"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "changed",
+            "type": "bool"
+          },
+          {
+            "id": "previous",
+            "type": "json"
+          },
+          {
+            "id": "produced",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "changed",
+            "type": "bool"
+          },
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kept",
+      "type": "flow.return",
+      "title": "Outside the run",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "changed",
+            "type": "bool"
+          },
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "task"
+      },
+      "to": {
+        "node": "tid",
+        "pin": "task"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "t",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "reach"
+      },
+      "to": {
+        "node": "check",
+        "pin": "reach"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "check",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "t",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outside",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "outside",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "no",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "changed"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "estimateMinutes"
+      },
+      "to": {
+        "node": "args",
+        "pin": "estimateMinutes"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "minChunkMinutes"
+      },
+      "to": {
+        "node": "args",
+        "pin": "minChunkMinutes"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "deadlineKind"
+      },
+      "to": {
+        "node": "args",
+        "pin": "deadlineKind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "autoSchedule"
+      },
+      "to": {
+        "node": "args",
+        "pin": "autoSchedule"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "hours"
+      },
+      "to": {
+        "node": "args",
+        "pin": "hours"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "clear"
+      },
+      "to": {
+        "node": "args",
+        "pin": "clear"
+      }
+    },
+    {
+      "from": {
+        "node": "t",
+        "pin": "record"
+      },
+      "to": {
+        "node": "before",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "changed"
+      }
+    },
+    {
+      "from": {
+        "node": "before",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "previous"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "produced",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "produced",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "produced"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "no",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "changed"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

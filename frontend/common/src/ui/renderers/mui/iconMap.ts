@@ -17,6 +17,13 @@ import TableChartIcon from '@mui/icons-material/TableChart'
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth'
 import EventIcon from '@mui/icons-material/Event'
 import EventNoteIcon from '@mui/icons-material/EventNote'
+// My plan's block card (forge 46d)
+import EventBusyIcon from '@mui/icons-material/EventBusy'
+import RedoIcon from '@mui/icons-material/Redo'
+// Time tracking (forge 47c-4)
+import TimerIcon from '@mui/icons-material/Timer'
+import ViewTimelineIcon from '@mui/icons-material/ViewTimeline'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 // Infrastructure (forge 20g)
 import DashboardIcon from '@mui/icons-material/Dashboard'
 import DnsIcon from '@mui/icons-material/Dns'
@@ -88,7 +95,10 @@ import DescriptionIcon from '@mui/icons-material/Description'
 import EditIcon from '@mui/icons-material/Edit'
 import ErrorIcon from '@mui/icons-material/Error'
 import FolderIcon from '@mui/icons-material/Folder'
+import TodayIcon from '@mui/icons-material/Today'
+import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone'
 import HelpIcon from '@mui/icons-material/Help'
+import HelpOutlineIcon from '@mui/icons-material/HelpOutlineOutlined'
 import HomeIcon from '@mui/icons-material/Home'
 import InfoIcon from '@mui/icons-material/Info'
 import InboxIcon from '@mui/icons-material/Inbox'
@@ -155,7 +165,10 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   edit: EditIcon,
   error: ErrorIcon,
   folder: FolderIcon,
+  today: TodayIcon,
+  phone_iphone: PhoneIphoneIcon,
   help: HelpIcon,
+  help_outline: HelpOutlineIcon,
   home: HomeIcon,
   info: InfoIcon,
   inbox: InboxIcon,
@@ -240,12 +253,17 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   rocket_launch: RocketLaunchIcon,
   hub: HubIcon,
   approval: ApprovalIcon,
+  timer: TimerIcon,
+  view_timeline: ViewTimelineIcon,
+  chevron_left: ChevronLeftIcon,
   stop: StopIcon,
   pause: PauseIcon,
   cancel: CancelIcon,
   calendar_month: CalendarMonthIcon,
   event: EventIcon,
   event_note: EventNoteIcon,
+  event_busy: EventBusyIcon,
+  redo: RedoIcon,
   notes: NotesIcon,
   title: TitleIcon,
   format_list_bulleted: FormatListBulletedIcon,
