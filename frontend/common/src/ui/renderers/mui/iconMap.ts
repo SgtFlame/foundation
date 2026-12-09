@@ -159,6 +159,7 @@ import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
 import AddLinkIcon from '@mui/icons-material/AddLink'
 import SummarizeIcon from '@mui/icons-material/Summarize'
 import MarkEmailReadIcon from '@mui/icons-material/MarkEmailRead'
+import TravelExploreIcon from '@mui/icons-material/TravelExplore'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
@@ -253,6 +254,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add_link: AddLinkIcon,
   summarize: SummarizeIcon,
   mark_email_read: MarkEmailReadIcon,
+  travel_explore: TravelExploreIcon, // company research (forge 63l-3)
   undo: UndoIcon,
   record_voice_over: RecordVoiceOverIcon,
   upload_file: UploadFileIcon,
