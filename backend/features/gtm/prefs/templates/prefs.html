@@ -1,0 +1,75 @@
+{{define "prefs.html"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Email preferences</title>
+<style>
+:root { color-scheme: light dark; --bg: #f7f7f8; --card: #fff; --text: #1d1d1f; --muted: #5f6368; --line: #dadce0; --accent: #1a73e8; --ok: #188038; --warn: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #121212; --card: #1e1e1e; --text: #e8eaed; --muted: #9aa0a6; --line: #3c4043; --accent: #8ab4f8; --ok: #81c995; --warn: #f28b82; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+.muted { color: var(--muted); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 12px 0; }
+.topic { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); }
+.topic:first-child { border-top: none; }
+.topic input { width: 20px; height: 20px; margin-top: 3px; flex: none; }
+.topic label { font-weight: 600; display: block; }
+.msg { border-radius: 8px; padding: 10px 12px; margin: 12px 0; border: 1px solid var(--line); }
+.msg.ok { border-color: var(--ok); }
+.msg.err { border-color: var(--warn); color: var(--warn); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--bg); cursor: pointer; }
+button.secondary { background: transparent; color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+{{if eq .State "gone"}}
+  <h1>This link does not work</h1>
+  <p class="muted">It may have expired. Use the link in a newer email from us.</p>
+  {{if .Error}}<div class="msg err" role="alert">{{.Error}}</div>{{end}}
+{{else if eq .State "confirm"}}
+  <h1>Confirm your subscription</h1>
+  <p class="muted">{{if .Email}}For {{.Email}}{{end}}</p>
+  <div class="card">
+    <strong>{{.Topic.Name}}</strong>
+    {{if .Topic.Description}}<p class="muted">{{.Topic.Description}}</p>{{end}}
+    {{if .Topic.Shown}}<p>{{.Topic.Shown}}</p>{{end}}
+    <form method="post" action="/prefs/{{.Token}}/confirm/{{.Topic.ID}}">
+      <div class="row"><button type="submit">Confirm</button></div>
+    </form>
+  </div>
+{{else}}
+  <h1>Email preferences</h1>
+  <p class="muted">{{if .Name}}{{.Name}}{{end}}{{if .Email}} · {{.Email}}{{end}}</p>
+  {{if .Message}}<div class="msg ok" role="status">{{.Message}}</div>{{end}}
+  {{if .Error}}<div class="msg err" role="alert">{{.Error}}</div>{{end}}
+  <form method="post" action="/prefs/{{.Token}}">
+    <div class="card">
+      {{range .Topics}}
+      <div class="topic">
+        <input type="checkbox" id="t-{{.ID}}" name="topic" value="{{.ID}}"{{if eq .State "granted"}} checked{{end}}>
+        <div>
+          <label for="t-{{.ID}}">{{.Name}}{{if eq .State "pending"}} <span class="muted">(waiting for you to confirm)</span>{{end}}</label>
+          {{if .Description}}<div class="muted">{{.Description}}</div>{{end}}
+        </div>
+      </div>
+      {{else}}
+      <p class="muted">There is nothing to subscribe to right now.</p>
+      {{end}}
+    </div>
+    <div class="row">
+      <button type="submit" name="action" value="save">Save my choices</button>
+      <button type="submit" name="action" value="all" class="secondary">Unsubscribe from everything</button>
+    </div>
+  </form>
+{{end}}
+</main>
+</body>
+</html>
+{{end}}

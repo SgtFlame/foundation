@@ -22,7 +22,8 @@
     "gtmSuppression",
     "crmContact",
     "crmDeal",
-    "crmStage"
+    "crmStage",
+    "formsSubmission"
   ],
   "commands": [
     {
@@ -188,12 +189,13 @@
     {
       "id": "lifecycleKeeper",
       "title": "Lifecycle keeper",
-      "description": "Held by the Go to market app itself (forge 62b-1) so its triggers can read new contacts and deals and keep marketing profiles' stages; grant it to no one",
+      "description": "Held by the Go to market app itself (forge 62b-1) so its triggers can read new contacts, deals and form submissions and keep marketing profiles and sign-ups' consents; grant it to no one",
       "actions": [
         "entity:crmContact.read",
         "entity:crmDeal.read",
         "entity:crmStage.read",
-        "entity:gtmProfile.*"
+        "entity:gtmProfile.*",
+        "entity:formsSubmission.read"
       ],
       "agentWarning": "A Lifecycle keeper reads every CRM contact, deal and stage"
     }
@@ -308,6 +310,12 @@
       "graph": "gtm-onDealStage",
       "title": "A deal moved",
       "description": "Moves the lifecycle stage of a deal's contacts forward, as the app: an open deal makes them opportunities, a won one customers (forge 62b-1)"
+    },
+    {
+      "id": "onFormSubmission",
+      "graph": "gtm-onFormSubmission",
+      "title": "Someone signed up on a form",
+      "description": "When a form that subscribes to a topic is submitted, records the contact's consent as the app: pending with a confirmation email when the topic asks for double opt-in, else granted (forge 62b-2)"
     }
   ],
   "requires": {
@@ -321,7 +329,8 @@
     "optionalApps": [
       "tasks",
       "approvals",
-      "clients"
+      "clients",
+      "forms"
     ]
   }
 }
