@@ -397,6 +397,13 @@
       "title": "Who has room for a task",
       "effect": "read",
       "description": "Finds who could take a task and still finish it in time: for each candidate (people given, else the project's people), their plan as you can see it with the task added, giving its status for them, when it would be done and how many of their other tasks would then be at risk, best first. Writes nothing: ask the person with tasks.proposeAssignee. Args {task, people?}."
+    },
+    {
+      "name": "workload",
+      "graph": "fn-calendar-workload",
+      "title": "Read the team's workload",
+      "effect": "read",
+      "description": "Each person's planned work against their free time per week, from the week holding from (this week) for weeks weeks (3): name, week, available, planned and unplaced minutes and the percent (over 100 is overloaded). For \"who is overloaded next week?\" or \"who has room in January?\"."
     }
   ],
   "requires": {

@@ -365,6 +365,13 @@
       "description": "Marks a task as blocked by another so the planner places it after that one, or with unblock true takes that one off; refused, naming each task, when it would make a cycle. For \"the launch post waits for the screenshots\"."
     },
     {
+      "name": "reschedule",
+      "graph": "fn-tasks-reschedule",
+      "title": "Reschedule a task",
+      "effect": "write",
+      "description": "Moves a task to a new start and due date (YYYY-MM-DD) and shifts the tasks waiting on it later by the same working days in one change, unless alone is true; refused when a hard deadline would move. For \"push the homepage copy two days later\"."
+    },
+    {
       "name": "estimate",
       "graph": "fn-tasks-estimate",
       "title": "Estimate a task",

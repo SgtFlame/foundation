@@ -98,6 +98,7 @@ import FolderIcon from '@mui/icons-material/Folder'
 import TodayIcon from '@mui/icons-material/Today'
 import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone'
 import HelpIcon from '@mui/icons-material/Help'
+import HelpOutlineIcon from '@mui/icons-material/HelpOutlineOutlined'
 import HomeIcon from '@mui/icons-material/Home'
 import InfoIcon from '@mui/icons-material/Info'
 import InboxIcon from '@mui/icons-material/Inbox'
@@ -158,6 +159,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   today: TodayIcon,
   phone_iphone: PhoneIphoneIcon,
   help: HelpIcon,
+  help_outline: HelpOutlineIcon,
   home: HomeIcon,
   info: InfoIcon,
   inbox: InboxIcon,

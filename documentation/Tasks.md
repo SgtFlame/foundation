@@ -219,3 +219,6 @@ Built 2026-12-08. Nobody is assigned a task without saying yes: `tasks.task.prop
 - Both queries take no `record.read` action and read with *Query*'s `quiet`. A page that holds them, such as a project's page, still opens for someone who may not read tasks (they get an empty answer). An app query marked `record.read` refuses such a person outright through the app's reach.
 - The server-driven UI's icons gain `view_timeline`.
 - Test: `go test ./features/tasks -run TestCriticalPathAndPortfolio`.
+
+## Changed in forge 47e (the reschedule tool)
+Built 2026-12-09. The `tasks.reschedule {task, start?, due?, alone?}` tool (graph `fn-tasks-reschedule`, write) sends `tasks.task.reschedule` as the caller, so a chat or agent moves a task and shifts the tasks waiting on it by the same working days in one change; it keeps to an agent run's `reach`, as `tasks.block` does, and a hard deadline's refusal comes back as the tool's error. Test: forge's golden test `timeline-workload-timer`.
