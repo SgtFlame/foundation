@@ -6,6 +6,7 @@ package main
 import (
 	"github.com/SgtFlame/foundation/backend/cli/cmd"
 	"github.com/SgtFlame/foundation/backend/features/calendar/ical"
+	"github.com/SgtFlame/foundation/backend/features/dashboards/chart"
 	"github.com/SgtFlame/foundation/backend/features/text"
 	"github.com/SgtFlame/foundation/backend/features/text/docx"
 )
@@ -25,6 +26,11 @@ func main() {
 	// A child started to read one Word document (forge 35d-1)
 	if docx.ChildRequested() {
 		docx.ServeChild()
+		return
+	}
+	// A child started to draw one chart as a PNG (forge 48b-1a)
+	if chart.ChildRequested() {
+		chart.ServeChild()
 		return
 	}
 	cmd.Execute()

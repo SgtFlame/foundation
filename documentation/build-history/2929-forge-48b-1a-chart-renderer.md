@@ -1,0 +1,2 @@
+## Forge 48b-1a: charts drawn without a browser
+Built 2026-12-09 (`documentation/Dashboards.md` › *Built in forge 48b-1a*): `features/dashboards/chart` (SVG and PNG of a widget's groups, PNG in a child process) and the *Render chart* node. Later parts: draw a widget for mail or chat only through *Render chart* (or `chart.Child`), never a headless browser; a program serving it checks `chart.ChildRequested` first in `main`, and so does a test binary whose graphs render charts (its `TestMain`).
