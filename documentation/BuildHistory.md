@@ -1608,3 +1608,6 @@ The `dashboards.groupRecords` query and titles on *Widget records*' records, for
 
 ## Forge 62j-1: the Go to market dashboard template
 Widgets may date and group by a record's `_createdAt`/`_updatedAt` (`dashboards.fieldOf`, `data.MetaField`), and `dashboards.fromTemplate` has a `gtm` template of nine widgets over the CRM's and Go to market's records ([Dashboards.md](Dashboards.md) › *Built in forge 62j-1*). A new template is one branch of the `widgets` expression in `fn-dashboards-fromTemplate` and a name in its `known` list.
+
+## Forge 66d-1: account insights
+`social.publishing@1` gained `account.insights` (daily followers, reach, impressions, engagements and profile views, and the counts a network never gives), implemented by the Social test server (scripted by its control's `insights`), Bluesky and Mastodon (today's followers); the contract suite checks it ([Social.md](Social.md) › *Built in forge 66d-1*). A new `social.publishing` type implements it with `social.InsightRange`.
