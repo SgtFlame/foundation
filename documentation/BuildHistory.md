@@ -1626,3 +1626,15 @@ A tenant connection can be signed in by someone without a session (`oauth.StartH
 
 ## Forge 66d-4b: a client connects their account
 The approvals app's `apprConnect` asks a client's reviewer to sign a tenant connection in from their review link (*Connect*, a hand-off sign-in), and the clients app's `askConnect` makes the connection and a waiting account, made active by `onConnected` once signed in ([Approvals.md](Approvals.md), [Clients.md](Clients.md) › *Changed in forge 66d-4b*). Forge's starter seeds `approvals` before `clients`.
+
+## Forge 66e-1: monthly client reports
+The clients app's `cwReport` holds a client's month of numbers, read from its account days and published posts by `clients.makeReport`, which makes the report's page under the client's *Reports* from the monthly report template with figures bound to the report; `clients.reports.schedule` enqueues the monthly job as its sender, at the next 1st in the client's zone ([Clients.md](Clients.md) › *Changed in forge 66e-1*). Docs' *Create page file* takes `written` to write a page's bound values as it is made (`docs.WriteBound`, [Docs.md](Docs.md)).
+
+## Forge 66e-2: the report agent
+The clients app's `clients-reportWriter` agent graph writes a monthly report's *What happened*, *What worked* and *Next month* from the report's numbers and posts, leaving out a section that states a number it did not read; `clients.makeReport` puts them on the new page as suggestions by *Report writer* through Create page file's new `suggest` ([Clients.md](Clients.md) › *Changed in forge 66e-2*, [Docs.md](Docs.md)).
+
+## Forge 66e-3: sending a report to the client
+`clients.sendReport` shares a report's page, once its suggestions are settled, with the client's reviewers as an `apprShare` copy they read on their review page (`/r/<token>/s/<share>`, printable, or as a Word file), marks the report sent and mails the approvers fresh links; Docs gained *Read page document* (`docs.readPage`) ([Clients.md](Clients.md), [Approvals.md](Approvals.md) › *Changed in forge 66e-3*, [Docs.md](Docs.md)).
+
+## Forge 66e-4: the Clients dashboard
+`dashboards.fromTemplate` gained the `clients` template (approvals waiting, posts, engagement and content by client, followers from the monthly reports, reports by status), and the shared icon map `summarize` and `mark_email_read` for the Clients app's Results tab ([Dashboards.md](Dashboards.md) › *Changed in forge 66e-4*).
