@@ -12,7 +12,7 @@ import (
 func TestRenderChart(t *testing.T) {
 	reg := extensions.NewRegistry()
 	reg.Declare(cognition.Nodes)
-	ContributeRender(reg, nil)
+	contributeRender(reg, nil)
 	var node cognition.NodeType
 	for _, n := range cognition.Nodes.All(reg) {
 		if n.ID == RenderID {

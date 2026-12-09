@@ -2,10 +2,11 @@
   "id": "dashboards",
   "name": "Dashboards",
   "icon": "dashboard",
-  "description": "The dashboards library app (forge 48a): a person's dashboards of widgets over any app's records (counts, sums and averages grouped by a field or by day, week, month, quarter or year), each widget read live as its viewer may read the records, with the dashboard's date range and person applied. Any member makes dashboards and shares them as editor or viewer; templates make a ready dashboard (the CRM pipeline). Forge's Dashboards app draws them.",
+  "description": "The dashboards library app (forge 48a): a person's dashboards of widgets over any app's records (counts, sums and averages grouped by a field or by day, week, month, quarter or year), each widget read live as its viewer may read the records, with the dashboard's date range and person applied. Any member makes dashboards and shares them as editor or viewer; templates make a ready dashboard (the CRM pipeline). Scheduled reports send a dashboard's widgets as charts by mail and to a Nexus channel, as their maker (forge 48b-1b). Forge's Dashboards app draws them.",
   "entities": [
     "dashDashboard",
-    "dashWidget"
+    "dashWidget",
+    "dashReport"
   ],
   "commands": [
     {
@@ -21,6 +22,20 @@
       "action": "entity:dashWidget.create",
       "title": "Add a widget",
       "description": "Adds the target widget at the end of a dashboard the sender may change: args {dashboard, title, kind: stat|bar|line|area|pie|funnel|table, spec: {entity, where?, filter?, groupBy?, bucket?, measures?, dateField?, ownerField?}, size?: small|medium|large, note?}"
+    },
+    {
+      "type": "report.save",
+      "graph": "cmd-dashboards-report-save",
+      "action": "entity:dashReport.create",
+      "title": "Schedule a report",
+      "description": "Makes or changes the target scheduled report, owned by its maker and sent as them: args {dashboard, title?, frequency: daily|weekly|monthly, weekday?: mon\u2026sun, monthDay?: 1\u202628, hour: 0\u202623, zone?, emails?, connection? (mail.transport, needed with emails), from?, channel? (a Nexus channel id), summary?, enabled?}. Plans the next send at once."
+    },
+    {
+      "type": "report.send",
+      "graph": "cmd-dashboards-report-send",
+      "action": "entity:dashReport.update",
+      "title": "Send a report now",
+      "description": "Sends the target scheduled report now, as its owner, leaving its schedule as it is: args {}."
     }
   ],
   "queries": [
@@ -36,14 +51,16 @@
       "id": "maker",
       "title": "Dashboard maker",
       "members": true,
-      "description": "Every member: makes dashboards and changes, shares and deletes their own and their widgets",
+      "description": "Every member: makes dashboards and changes, shares and deletes their own and their widgets; schedules reports of dashboards they may read",
       "actions": [
         "entity:dashDashboard.*",
-        "entity:dashWidget.*"
+        "entity:dashWidget.*",
+        "entity:dashReport.*"
       ],
       "rowRules": {
         "dashDashboard": "string(record.owner ?? \"\") == principal.user",
-        "dashWidget": "string(record.owner ?? \"\") == principal.user"
+        "dashWidget": "string(record.owner ?? \"\") == principal.user",
+        "dashReport": "string(record.owner ?? \"\") == principal.user"
       }
     },
     {
@@ -77,10 +94,11 @@
       "id": "admin",
       "title": "Dashboards administrator",
       "installer": true,
-      "description": "Reads and changes every dashboard and widget",
+      "description": "Reads and changes every dashboard, widget and scheduled report",
       "actions": [
         "entity:dashDashboard.*",
-        "entity:dashWidget.*"
+        "entity:dashWidget.*",
+        "entity:dashReport.*"
       ]
     }
   ],
@@ -127,7 +145,8 @@
       "record"
     ],
     "optionalApps": [
-      "crm"
+      "crm",
+      "nexus"
     ]
   }
 }

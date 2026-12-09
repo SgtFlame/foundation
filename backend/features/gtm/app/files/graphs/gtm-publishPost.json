@@ -1,7 +1,7 @@
 {
   "id": "gtm-publishPost",
   "name": "Publish a social post",
-  "description": "The job that publishes a scheduled social post at its time (forge 62h-2c), as the person who scheduled it, enqueued by gtm.post.schedule and gtm.content.approve with an id naming the post and the time. Does nothing when the post is no longer scheduled for that time. A post that needs approval is checked against the approval gate (approvals' fn-approvals-gate) now, and held with the reason when its latest approval does not cover it. Its images are read from Volumes, then social.publishing's post.create publishes it under the key gtm-\u003cpost\u003e, so a retried job, or one run again after a restart, publishes it once. The post becomes published with its id, address and time, and its content item published; a refusal makes it failed with the reason; a busy or unreachable network fails the run, and the job tries again.",
+  "description": "The job that publishes a scheduled social post at its time (forge 62h-2c), as the person who scheduled it, enqueued by gtm.post.schedule and gtm.content.approve with an id naming the post and the time. Does nothing when the post is no longer scheduled for that time. A post that needs approval is checked against the approval gate (approvals' fn-approvals-gate) now, and held with the reason when its latest approval does not cover it. Its images are read from Volumes, then social.publishing's post.create publishes it under the key gtm-<post>, so a retried job, or one run again after a restart, publishes it once. The post becomes published with its id, address and time, and its content item published; a refusal makes it failed with the reason; a busy or unreachable network fails the run, and the job tries again.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:gtm",
@@ -50,7 +50,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let p = record;\nlet due = p != nil \u0026\u0026 string(p.status ?? \"\") == \"scheduled\" \u0026\u0026 string(p.scheduledAt ?? \"\") != \"\" \u0026\u0026 string(at ?? \"\") != \"\"\n  \u0026\u0026 date(string(p.scheduledAt)).Unix() == date(string(at)).Unix();\n{due: due, approval: due \u0026\u0026 (p.needsApproval ?? false) == true,\n connection: string(p?.connection ?? \"\"), text: string(p?.text ?? \"\"), key: \"gtm-\" + string(post ?? \"\"),\n item: string(p?.item ?? \"\"), files: p?.images ?? [], alts: p?.alts ?? []}"
+        "expr": "let p = record;\nlet due = p != nil && string(p.status ?? \"\") == \"scheduled\" && string(p.scheduledAt ?? \"\") != \"\" && string(at ?? \"\") != \"\"\n  && date(string(p.scheduledAt)).Unix() == date(string(at)).Unix();\n{due: due, approval: due && (p.needsApproval ?? false) == true,\n connection: string(p?.connection ?? \"\"), text: string(p?.text ?? \"\"), key: \"gtm-\" + string(post ?? \"\"),\n item: string(p?.item ?? \"\"), files: p?.images ?? [], alts: p?.alts ?? []}"
       }
     },
     {
@@ -405,13 +405,6 @@
         "operation": "post.create",
         "inputs": [
           {
-            "id": "images",
-            "name": "Images",
-            "type": "json",
-            "optional": true,
-            "description": "Images to attach, in order"
-          },
-          {
             "id": "key",
             "name": "Key",
             "type": "string",
@@ -422,6 +415,13 @@
             "name": "Text",
             "type": "string",
             "description": "The post's text; links and hashtags as written"
+          },
+          {
+            "id": "images",
+            "name": "Images",
+            "type": "json",
+            "optional": true,
+            "description": "Images to attach, in order"
           }
         ],
         "outputs": [
@@ -432,10 +432,10 @@
             "description": "The post's id at the network"
           },
           {
-            "id": "images",
-            "name": "Images",
-            "type": "json",
-            "description": "Its images"
+            "id": "url",
+            "name": "Url",
+            "type": "string",
+            "description": "Where anyone reads it"
           },
           {
             "id": "key",
@@ -444,32 +444,32 @@
             "description": "The key it was published with"
           },
           {
-            "id": "posted",
-            "name": "Posted",
-            "type": "string",
-            "description": "When it was published, RFC 3339"
-          },
-          {
             "id": "text",
             "name": "Text",
             "type": "string",
             "description": "Its text"
           },
           {
-            "id": "url",
-            "name": "Url",
+            "id": "images",
+            "name": "Images",
+            "type": "json",
+            "description": "Its images"
+          },
+          {
+            "id": "posted",
+            "name": "Posted",
             "type": "string",
-            "description": "Where anyone reads it"
+            "description": "When it was published, RFC 3339"
           }
         ],
         "connection": true,
         "effect": "send",
         "sample": {
           "id": "p-1",
-          "url": "https://bsky.app/profile/axiom.bsky.social/post/p-1",
           "key": "gtm-42",
+          "posted": "2026-12-10T15:00:00Z",
           "text": "Axiom is live.",
-          "posted": "2026-12-10T15:00:00Z"
+          "url": "https://bsky.app/profile/axiom.bsky.social/post/p-1"
         },
         "title": "Publish a post"
       }
@@ -573,7 +573,7 @@
       },
       "config": {
         "type": "bool",
-        "expr": "record != nil \u0026\u0026 string(record.status ?? \"\") in [\"approved\", \"scheduled\"]"
+        "expr": "record != nil && string(record.status ?? \"\") in [\"approved\", \"scheduled\"]"
       }
     },
     {
