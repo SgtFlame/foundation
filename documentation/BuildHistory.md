@@ -1679,3 +1679,7 @@ Forge's CRM draws company research (its `CRMApp.md` › *Built in forge 63l-3*).
 ## Forge 62c-1a: the bulk email contract and its test server
 
 `mail.bulk@1` (`features/mailbulk`), the Bulk mail test server `bulktest.mail` with `bulktest.control@1`, `bulktest.call` and `bulktest.state`, and `mailbulk/contracttest` ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1a*). A later provider type (SES in 62c-1b, Postmark and SendGrid in 62c-2) implements only the contract and passes the suite against a simulator; a sender keys each batch and each recipient, so a retry sends nobody twice, and reads bounces and complaints from the contract's events, never from the provider's own API.
+
+## Forge 62c-1b: Amazon SES and domain checks
+
+`mail.ses` (`features/mailbulk/ses`: SES v2 with Signature Version 4, events through SNS under the new callback scheme `sns`), its simulator `ses/sessim`, the result status `deferred`, and `mailbulk/dnscheck` ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1b*). A sender must send `deferred` recipients again under a new batch key; a callback scheme verified by a certificate the service serves (not a shared secret) is the type's own work, and `connectors/hooks`' scheme test skips it. Read DNS only through a `dnscheck.Resolver`.
