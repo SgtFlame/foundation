@@ -2,7 +2,7 @@
   "id": "gtmTopic",
   "name": "Topic",
   "owner": "app:gtm",
-  "description": "Something people subscribe to (forge 62b-1), such as the newsletter or product news. Marketing email to a topic goes only to contacts whose latest consent for it is granted (basis consent) and whose address is not suppressed.",
+  "description": "Something people subscribe to (forge 62b-1), such as the newsletter or product news. Marketing email to a topic goes only to contacts whose latest consent for it is granted (basis consent) and whose address is not suppressed. A sign-up on one of its forms (forge 62b-2) records consent: pending with a confirmation email through its mail connection when it asks for double opt-in, else granted.",
   "titleField": "name",
   "fields": [
     {
@@ -48,6 +48,36 @@
         }
       ],
       "default": "active"
+    },
+    {
+      "id": "forms",
+      "name": "Sign-up forms",
+      "type": "list",
+      "description": "The forms whose submissions subscribe the contact they make (form ids)",
+      "items": {
+        "id": "item",
+        "name": "Form",
+        "type": "text"
+      }
+    },
+    {
+      "id": "consentField",
+      "name": "Consent field",
+      "type": "text",
+      "description": "The form field (its id) that must be ticked for a submission to subscribe; empty when every submission does"
+    },
+    {
+      "id": "connection",
+      "name": "Mail connection",
+      "type": "connection",
+      "description": "The outgoing mail connection double opt-in confirmations are sent through",
+      "contract": "mail.transport@1"
+    },
+    {
+      "id": "from",
+      "name": "From",
+      "type": "text",
+      "description": "The address confirmations come from"
     }
   ],
   "indexes": []
