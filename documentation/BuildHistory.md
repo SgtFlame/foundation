@@ -1539,3 +1539,6 @@ Built 2026-12-09 (`documentation/Dashboards.md` › *Built in forge 48b-1a*): `f
 
 ## Forge 48b-1b: scheduled reports
 Built 2026-12-09 (`documentation/Dashboards.md` › *Built in forge 48b-1b*): `dashReport`, `dashboards.report.save|send`, *Next report time* and the `dashboards-sendReport` job (charts by mail inline and to a Nexus channel, as the owner). Later parts: change a report's schedule only through `dashboards.report.save`, which plans the next send under a new version (a job planned for an older version does nothing); a summary (48b-2) is written inside the send job, before the mail is built, as the owner.
+
+## Forge 48b-2a: the Report Builder mode and the records behind a number
+`dashboards.Drill` and the *Widget records* node (`dashboards.drill`), the app's tools `dashboards.records` and `dashboards.scheduleReport`, and the 📊 Report Builder chat mode (`features/dashboards/mode`, `dashReportBuilder`), wired from `wiring/dashboards.go` ([Dashboards.md](Dashboards.md) › *Built in forge 48b-2a*). Later parts: drill down only through `Drill`, so a group's records are the ones its number counts.
