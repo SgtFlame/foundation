@@ -1,0 +1,251 @@
+{
+  "id": "cmd-crm-company-research",
+  "name": "crm.company.research",
+  "description": "Starts researching the target company from its website (forge 63l-2): sets its website when given (and its domain when empty), and marks it running; the crm-onResearchAsked trigger then enqueues the research job as the app (so the job may save research), keyed by the company, the day and its run count, so pressing twice while it runs starts one job and pressing again after it is done starts another. Refused when the company has no website or domain.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:crm",
+  "spec": {
+    "command": "company.research",
+    "title": "Research a company from its website",
+    "description": "Reads the target company's website (website, else https://\u003cdomain\u003e; the website arg replaces it) and fills what it does, its offerings, headquarters, founding year and recent press releases and news, without overwriting what a person typed. Runs as a background job; the company's researchState is running until it is done or failed.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "website": {
+          "type": "string",
+          "description": "The company's website, such as https://example.com; its website (or domain) when left out"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "crmCompany",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "title": "What it becomes",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let c = state;\nlet given = trim(string(args?.website ?? \"\"));\nlet site = given != \"\" ? given : trim(string(c?.website ?? \"\")) != \"\" ? trim(string(c.website)) : trim(string(c?.domain ?? \"\")) != \"\" ? \"https://\" + trim(string(c.domain)) : \"\";\nlet full = site == \"\" || site contains \"://\" ? site : \"https://\" + site;\nlet host = lower(split(split(split(full, \"://\")[-1], \"/\")[0], \":\")[0]);\nlet bare = host startsWith \"www.\" ? host[4:] : host;\nlet running = string(c?.researchState ?? \"\") == \"running\";\nlet runs = int(c?.researchRuns ?? 0) + (running ? 0 : 1);\n{problem: c == nil ? \"there is no company \" + target\n   : full == \"\" ? \"give the company a website first\"\n   : !(host contains \".\") ? full + \" is not a website\" : \"\",\n set: fromPairs(filter([[\"website\", full], [\"researchState\", \"running\"], [\"researchNote\", \"\"], [\"researchRuns\", runs], [\"domain\", trim(string(c?.domain ?? \"\")) == \"\" ? bare : nil]], #[1] != nil))}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "decide.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "decide.set"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "It is running",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    }
+  ]
+}

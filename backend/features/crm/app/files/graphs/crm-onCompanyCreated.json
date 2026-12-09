@@ -1,0 +1,132 @@
+{
+  "id": "crm-onCompanyCreated",
+  "name": "A company with a website was made",
+  "description": "When a person makes a company with a website or domain and the app's researchOnCreate setting is on (forge 63l-2), starts its research (crm.company.research) as the app.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:crm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "onCreate",
+      "type": "apps.setting",
+      "title": "Research new companies",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "crm",
+        "key": "researchOnCreate"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "title": "It has a website, and new companies are researched",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "(onCreate ?? true) != false \u0026\u0026 record != nil \u0026\u0026 (trim(string(record?.website ?? \"\")) != \"\" || trim(string(record?.domain ?? \"\")) != \"\")"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Research it",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "command": "crm.company.research"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "go",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "onCreate",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "onCreate"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    }
+  ]
+}

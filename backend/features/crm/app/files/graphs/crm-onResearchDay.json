@@ -1,0 +1,262 @@
+{
+  "id": "crm-onResearchDay",
+  "name": "Companies with open deals are researched again",
+  "description": "Every day at 06:00 UTC, when the app's researchMonthly setting is on (forge 63l-2), researches again (crm.company.research, as the app) the companies with an active deal in an open stage whose research is more than 30 days old, at most 50 a day; a new press release found then notifies the company's owner.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:crm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onSchedule",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "at": "06:00"
+      }
+    },
+    {
+      "id": "monthly",
+      "type": "apps.setting",
+      "title": "Research again monthly",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "crm",
+        "key": "researchMonthly"
+      }
+    },
+    {
+      "id": "stQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"category\", op: \"eq\", value: \"open\"}, fields: [\"category\"], limit: 500}"
+      }
+    },
+    {
+      "id": "stages",
+      "type": "records.query",
+      "title": "The open stages",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmStage"
+      }
+    },
+    {
+      "id": "dQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ids = map(stages ?? [], string(#._id)); {filter: {field: \"stage\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, fields: [\"company\", \"state\"], limit: 5000}"
+      }
+    },
+    {
+      "id": "deals",
+      "type": "records.query",
+      "title": "Their deals",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmDeal"
+      }
+    },
+    {
+      "id": "cQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ids = uniq(filter(map(filter(deals ?? [], string(#?.state ?? \"active\") == \"active\"), string(#?.company ?? \"\")), # != \"\")); {filter: {field: \"_id\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, fields: [\"website\", \"domain\", \"researchedAt\", \"researchState\"], limit: 5000}"
+      }
+    },
+    {
+      "id": "companies",
+      "type": "records.query",
+      "title": "Their companies",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "due",
+      "type": "data.expression",
+      "title": "Those researched over 30 days ago",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let cut = date(time).Add(duration(\"-720h\"));\n(monthly ?? true) == false ? [] : map(filter(companies ?? [], (trim(string(#?.website ?? \"\")) != \"\" || trim(string(#?.domain ?? \"\")) != \"\") \u0026\u0026 string(#?.researchState ?? \"\") != \"running\" \u0026\u0026 #?.researchedAt != nil \u0026\u0026 date(string(#.researchedAt)) \u003c cut)[:50], string(#._id))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each company",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Research it again",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "crm.company.research"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "stQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stages",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "stages",
+        "pin": "records"
+      },
+      "to": {
+        "node": "dQuery",
+        "pin": "stages"
+      }
+    },
+    {
+      "from": {
+        "node": "dQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deals",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "deals",
+        "pin": "records"
+      },
+      "to": {
+        "node": "cQuery",
+        "pin": "deals"
+      }
+    },
+    {
+      "from": {
+        "node": "cQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "companies",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "companies",
+        "pin": "records"
+      },
+      "to": {
+        "node": "due",
+        "pin": "companies"
+      }
+    },
+    {
+      "from": {
+        "node": "monthly",
+        "pin": "value"
+      },
+      "to": {
+        "node": "due",
+        "pin": "monthly"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "time"
+      },
+      "to": {
+        "node": "due",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "due",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    }
+  ]
+}

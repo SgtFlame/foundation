@@ -2,7 +2,7 @@
   "id": "crmCompany",
   "name": "Company",
   "owner": "app:crm",
-  "description": "A company of the CRM library app (forge 40d): a customer, prospect or partner. Sales reps change the companies they own (and shared ones, with no owner); Sales managers change every one and reassign them. Invoicing, Support and Forms use it as their customer, requester or target.",
+  "description": "A company of the CRM library app (forge 40d): a customer, prospect or partner. Sales reps change the companies they own (and shared ones, with no owner); Sales managers change every one and reassign them. Invoicing, Support and Forms use it as their customer, requester or target. Research (forge 63l-2) fills what it does, its offerings, headquarters and founding year from its website, and keeps its recent press releases and news as crmCompanyNews.",
   "titleField": "name",
   "storage": {
     "projection": "sql"
@@ -67,6 +67,96 @@
       "name": "Tags",
       "type": "tags",
       "description": "Free-form tags"
+    },
+    {
+      "id": "website",
+      "name": "Website",
+      "type": "text",
+      "description": "Its website, such as https://example.com; research reads it (forge 63l-2)"
+    },
+    {
+      "id": "summary",
+      "name": "What it does",
+      "type": "longText",
+      "description": "What the company does, for whom and how it sells, as Markdown; filled by research from its website unless a person wrote it"
+    },
+    {
+      "id": "offerings",
+      "name": "Offerings",
+      "type": "tags",
+      "description": "Its products or services, as research found them"
+    },
+    {
+      "id": "headquarters",
+      "name": "Headquarters",
+      "type": "text",
+      "description": "Its head office's city and region or country"
+    },
+    {
+      "id": "founded",
+      "name": "Founded",
+      "type": "text",
+      "description": "The year it was founded"
+    },
+    {
+      "id": "researchState",
+      "name": "Research",
+      "type": "enum",
+      "description": "Where its research from its website stands",
+      "options": [
+        {
+          "id": "idle",
+          "name": "Not researched"
+        },
+        {
+          "id": "running",
+          "name": "Researching"
+        },
+        {
+          "id": "done",
+          "name": "Researched"
+        },
+        {
+          "id": "failed",
+          "name": "Failed"
+        }
+      ]
+    },
+    {
+      "id": "researchedAt",
+      "name": "Researched at",
+      "type": "dateTime",
+      "description": "When research last finished"
+    },
+    {
+      "id": "researchNote",
+      "name": "Research note",
+      "type": "text",
+      "description": "Why research failed, or what it left out, in plain words"
+    },
+    {
+      "id": "researchRuns",
+      "name": "Research runs",
+      "type": "number",
+      "description": "How many times research was started; keys its job, so pressing twice while it runs starts it once"
+    },
+    {
+      "id": "researchPages",
+      "name": "Pages read",
+      "type": "number",
+      "description": "How many of its pages the last research read"
+    },
+    {
+      "id": "researchSources",
+      "name": "Research sources",
+      "type": "json",
+      "description": "Per field research wrote: {url, at, value}, the page it came from and the value it wrote, so research never overwrites a value a person typed"
+    },
+    {
+      "id": "researchSuggestions",
+      "name": "Research suggestions",
+      "type": "json",
+      "description": "Per field a person wrote that research found otherwise: {value, url, at}, for the rep to accept or dismiss"
     }
   ],
   "indexes": [

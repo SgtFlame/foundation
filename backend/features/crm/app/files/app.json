@@ -2,9 +2,10 @@
   "id": "crm",
   "name": "CRM",
   "icon": "handshake",
-  "description": "The CRM library app (forge 40d): companies, contacts, pipelines with their stages, deals moving through them, activities on their timelines and saved views, with the Sales rep and Sales manager roles and the tools chat and agents use. Forge's CRM app (40e) requires it for its pages; Invoicing, Support, the Nexus and Forms use its companies and contacts.",
+  "description": "The CRM library app (forge 40d): companies, contacts, pipelines with their stages, deals moving through them, activities on their timelines and saved views, with the Sales rep and Sales manager roles and the tools chat and agents use. Forge's CRM app (40e) requires it for its pages; Invoicing, Support, the Nexus and Forms use its companies and contacts. Research (forge 63l-2) fills a company from its own website: what it does and its recent press releases and news.",
   "entities": [
     "crmCompany",
+    "crmCompanyNews",
     "crmContact",
     "crmPipeline",
     "crmStage",
@@ -47,6 +48,20 @@
       "action": "entity:crmDeal.update",
       "title": "Reassign a record",
       "description": "Gives the target company, contact, deal or activity a new owner: args {entity, owner}; Sales managers only"
+    },
+    {
+      "type": "company.research",
+      "graph": "cmd-crm-company-research",
+      "action": "entity:crmCompany.update",
+      "title": "Research a company from its website",
+      "description": "Researches the target company from its website in the background (args {website?}, replacing its website when given) and fills what it does, its offerings, headquarters, founding year and recent news, never overwriting what a person typed"
+    },
+    {
+      "type": "company.saveResearch",
+      "graph": "cmd-crm-company-saveResearch",
+      "action": "entity:crmCompany.update",
+      "title": "Save a company's research",
+      "description": "Writes what research found for the target company and its new news items in one commit; sent by the CRM app's research job only"
     }
   ],
   "queries": [
@@ -74,6 +89,7 @@
       "description": "Uses the CRM, changes every company, contact, deal and activity, reassigns them (record.reassign) and makes pipelines",
       "actions": [
         "entity:crmCompany.*",
+        "entity:crmCompanyNews.*",
         "entity:crmContact.*",
         "entity:crmPipeline.*",
         "entity:crmStage.*",
@@ -88,6 +104,7 @@
       "description": "Uses the CRM: reads every record, and changes the companies, contacts, deals and activities they own and shared ones with no owner",
       "actions": [
         "entity:crmCompany.*",
+        "entity:crmCompanyNews.*",
         "entity:crmContact.*",
         "entity:crmPipeline.*",
         "entity:crmStage.*",
@@ -141,11 +158,80 @@
       "description": "Imports up to 500 contacts as one batch, matched on email, so importing again updates them"
     },
     {
+      "name": "researchCompany",
+      "graph": "fn-crm-researchCompany",
+      "title": "Research a company",
+      "effect": "write",
+      "description": "Starts researching a company from its website (by id, else by its website's domain, else making it with the name and website given); the results (what it does, offerings, headquarters, founded, recent news) land on the company within a minute"
+    },
+    {
+      "name": "callPrep",
+      "graph": "fn-crm-callPrep",
+      "title": "Prepare for a call",
+      "effect": "read",
+      "description": "What to know before calling a company: what it does, its news of the last 90 days with why each matters, its active deals and latest activities, each a citable passage"
+    },
+    {
       "name": "agentOptions",
       "graph": "fn-crm-agentOptions",
       "title": "Agent options",
       "effect": "read",
       "description": "What the CRM gives agents: its tools and what each does, its records, proposals and how an agent gets access"
+    }
+  ],
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "researchOnCreate": {
+          "type": "boolean",
+          "title": "Research new companies",
+          "description": "Research a company from its website as soon as it is made with one"
+        },
+        "researchMonthly": {
+          "type": "boolean",
+          "title": "Research open deals' companies monthly",
+          "description": "Research again, every 30 days, the companies with an active deal, notifying their owner of each new press release"
+        },
+        "researchMonths": {
+          "type": "integer",
+          "title": "Months of news",
+          "description": "How far back research keeps a company's news",
+          "minimum": 1,
+          "maximum": 36
+        }
+      }
+    },
+    "defaults": {
+      "researchOnCreate": true,
+      "researchMonthly": true,
+      "researchMonths": 12
+    }
+  },
+  "triggers": [
+    {
+      "id": "onCompanyCreated",
+      "title": "A company with a website was made",
+      "description": "Researches it from its website when researchOnCreate is on (forge 63l-2)",
+      "graph": "crm-onCompanyCreated"
+    },
+    {
+      "id": "onResearchDay",
+      "title": "Open deals' companies are researched again",
+      "description": "Every day at 06:00 UTC, researches again the companies with an active deal researched over 30 days ago, when researchMonthly is on",
+      "graph": "crm-onResearchDay"
+    },
+    {
+      "id": "onCompanyNews",
+      "title": "A new press release on a company",
+      "description": "Notifies the company's owner of a new press release research found on a company it researched before",
+      "graph": "crm-onCompanyNews"
+    },
+    {
+      "id": "onResearchAsked",
+      "title": "Research asked for a company",
+      "description": "Enqueues the research job as the app when a company's research starts",
+      "graph": "crm-onResearchAsked"
     }
   ]
 }
