@@ -1,0 +1,491 @@
+{
+  "id": "fn-dashboards-scheduleReport",
+  "name": "Schedule a report",
+  "description": "Makes a scheduled report of a dashboard as the caller, its owner (forge 48b-2a): sent daily, weekly or monthly at an hour in a time zone, by mail through the caller's mail connection and to a Nexus channel, with an optional summary of what changed. Gives the report's id and when it first goes out, or why it was refused.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:dashboards",
+  "variables": [
+    {
+      "id": "rid",
+      "name": "Report",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "dashboard",
+            "type": "string",
+            "description": "The dashboard's id"
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "optional": true,
+            "description": "The report's name; the dashboard's title when left out"
+          },
+          {
+            "id": "frequency",
+            "type": "string",
+            "description": "daily, weekly or monthly"
+          },
+          {
+            "id": "weekday",
+            "type": "string",
+            "optional": true,
+            "description": "For weekly: mon, tue, wed, thu, fri, sat or sun"
+          },
+          {
+            "id": "monthDay",
+            "type": "number",
+            "optional": true,
+            "description": "For monthly: the day, 1 to 28"
+          },
+          {
+            "id": "hour",
+            "type": "number",
+            "description": "The hour it goes out, 0 to 23"
+          },
+          {
+            "id": "zone",
+            "type": "string",
+            "optional": true,
+            "description": "IANA time zone such as America/Chicago; UTC when left out"
+          },
+          {
+            "id": "emails",
+            "type": "json",
+            "optional": true,
+            "description": "The addresses to mail it to"
+          },
+          {
+            "id": "connection",
+            "type": "string",
+            "optional": true,
+            "description": "The caller's outgoing mail connection (mail.transport@1), needed with emails"
+          },
+          {
+            "id": "from",
+            "type": "string",
+            "optional": true,
+            "description": "The address it comes from, needed with emails"
+          },
+          {
+            "id": "channel",
+            "type": "string",
+            "optional": true,
+            "description": "The Nexus channel id to post it to"
+          },
+          {
+            "id": "summary",
+            "type": "bool",
+            "optional": true,
+            "description": "Whether to add a short written summary of what changed since the last send"
+          }
+        ]
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "variable": "rid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "ridV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "rid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{dashboard: string(dashboard ?? \"\"), title: string(title ?? \"\"), frequency: string(frequency ?? \"\"), weekday: string(weekday ?? \"\"), monthDay: monthDay ?? 0, hour: hour ?? 0, zone: string(zone ?? \"\"), emails: emails ?? [], connection: string(connection ?? \"\"), from: string(from ?? \"\"), channel: string(channel ?? \"\"), summary: summary ?? false, enabled: true}"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "dashboards.report.save"
+      }
+    },
+    {
+      "id": "next",
+      "type": "dashboards.reportNext",
+      "position": {
+        "x": 680,
+        "y": 200
+      }
+    },
+    {
+      "id": "okOut",
+      "type": "flow.return",
+      "title": "Scheduled",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "report",
+            "type": "string",
+            "description": "The report's id, when made"
+          },
+          {
+            "id": "nextAt",
+            "type": "string",
+            "description": "When it first goes out, RFC 3339"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it was refused, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "report",
+            "type": "string",
+            "description": "The report's id, when made"
+          },
+          {
+            "id": "nextAt",
+            "type": "string",
+            "description": "When it first goes out, RFC 3339"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it was refused, or empty"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ridV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "dashboard"
+      },
+      "to": {
+        "node": "args",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "args",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "frequency"
+      },
+      "to": {
+        "node": "args",
+        "pin": "frequency"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "weekday"
+      },
+      "to": {
+        "node": "args",
+        "pin": "weekday"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "monthDay"
+      },
+      "to": {
+        "node": "args",
+        "pin": "monthDay"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "hour"
+      },
+      "to": {
+        "node": "args",
+        "pin": "hour"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "zone"
+      },
+      "to": {
+        "node": "args",
+        "pin": "zone"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "emails"
+      },
+      "to": {
+        "node": "args",
+        "pin": "emails"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "args",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "args",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "args",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "summary"
+      },
+      "to": {
+        "node": "args",
+        "pin": "summary"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "schedule"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ridV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "at"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "nextAt"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "nextAt"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "problem"
+      }
+    }
+  ]
+}

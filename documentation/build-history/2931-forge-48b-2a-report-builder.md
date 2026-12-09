@@ -1,0 +1,2 @@
+## Forge 48b-2a: the Report Builder mode and the records behind a number
+`dashboards.Drill` and the *Widget records* node (`dashboards.drill`), the app's tools `dashboards.records` and `dashboards.scheduleReport`, and the 📊 Report Builder chat mode (`features/dashboards/mode`, `dashReportBuilder`), wired from `wiring/dashboards.go` ([Dashboards.md](Dashboards.md) › *Built in forge 48b-2a*). Later parts: drill down only through `Drill`, so a group's records are the ones its number counts.
