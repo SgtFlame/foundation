@@ -1,0 +1,379 @@
+{
+  "id": "gtm-onMetricsHour",
+  "name": "Social posts' metrics",
+  "description": "Every hour, as the app (forge 62h-2c), reads back the likes, reposts, replies, impressions and clicks of each social post published in the last 30 days through its own connection (social.publishing's post.metrics) and writes them on the post with when they were read. A post the network no longer has keeps its last counts; a network that fails is tried again next hour.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onSchedule",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "every": "1h"
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {status: \"published\"}, limit: 500}"
+      }
+    },
+    {
+      "id": "posts",
+      "type": "records.query",
+      "title": "Published posts",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSocialPost"
+      }
+    },
+    {
+      "id": "recent",
+      "type": "data.expression",
+      "title": "Published in the last 30 days, with an id and a connection",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(posts ?? [], string(#.postId ?? \"\") != \"\" \u0026\u0026 string(#.connection ?? \"\") != \"\" \u0026\u0026 string(#.publishedAt ?? \"\") != \"\"\n  \u0026\u0026 date(time).Sub(date(string(#.publishedAt))).Hours() \u003c= 720)"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each post",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.connection)"
+      }
+    },
+    {
+      "id": "ids",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "[string(item.postId)]"
+      }
+    },
+    {
+      "id": "read",
+      "type": "connector.call",
+      "title": "Read its counts",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "contract": "social.publishing@1",
+        "operation": "post.metrics",
+        "catchRetryable": true,
+        "inputs": [
+          {
+            "id": "ids",
+            "name": "Ids",
+            "type": "json",
+            "description": "The posts' ids"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "metrics",
+            "name": "Metrics",
+            "type": "json",
+            "description": "Each post's counts"
+          },
+          {
+            "id": "missing",
+            "name": "Missing",
+            "type": "json",
+            "description": "Ids of posts that are gone"
+          }
+        ],
+        "connection": true,
+        "effect": "read",
+        "sample": {
+          "metrics": [
+            {
+              "id": "p-1",
+              "likes": 12,
+              "reposts": 3,
+              "replies": 2,
+              "at": "2026-12-11T09:00:00Z"
+            }
+          ]
+        },
+        "title": "Read posts' metrics"
+      }
+    },
+    {
+      "id": "has",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(metrics ?? []) \u003e 0"
+      }
+    },
+    {
+      "id": "hasIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let m = metrics[0];\n{entity: \"gtmSocialPost\", set: {likes: m.likes, reposts: m.reposts, replies: m.replies, impressions: m.impressions, clicks: m.clicks, metricsAt: m.at}}"
+      }
+    },
+    {
+      "id": "postId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item._id)"
+      }
+    },
+    {
+      "id": "write",
+      "type": "live.sendCommand",
+      "title": "Write them on the post",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "posts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "posts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "recent",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "time"
+      },
+      "to": {
+        "node": "recent",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "recent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "read",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "ids"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "metrics"
+      },
+      "to": {
+        "node": "has",
+        "pin": "metrics"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "then"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "has",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "metrics"
+      },
+      "to": {
+        "node": "args",
+        "pin": "metrics"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "postId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "write",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "write",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "write",
+        "pin": "args"
+      }
+    }
+  ]
+}

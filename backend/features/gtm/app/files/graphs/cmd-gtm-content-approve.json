@@ -1,14 +1,14 @@
 {
   "id": "cmd-gtm-content-approve",
   "name": "gtm.content.approve",
-  "description": "Approves the target content item and its social posts in one commit: scheduled at its date when it has one, else approved. Refused for an item already published or cancelled.",
+  "description": "Approves the target content item and its social posts in one commit: scheduled at its date when it has one, else approved. A scheduled post that has a connection gets its publish job (gtm-publishPost) at its time in the same commit (forge 62h-2c). Refused for an item already published or cancelled.",
   "kind": "command",
   "version": 1,
   "owner": "app:gtm",
   "spec": {
     "command": "content.approve",
     "title": "Approve content",
-    "description": "Approves the target content item (a proposal or a draft) and its social posts: they become scheduled when the item has a date, else approved. Marketers only.",
+    "description": "Approves the target content item (a proposal or a draft) and its social posts: they become scheduled when the item has a date, else approved; a scheduled post with a connection publishes at its time. Marketers only.",
     "args": {
       "type": "object",
       "properties": {}
@@ -175,6 +175,87 @@
       },
       "config": {
         "entity": "gtmSocialPost"
+      }
+    },
+    {
+      "id": "pub",
+      "type": "data.expression",
+      "title": "Whether it publishes by itself",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let at = string(postSet.scheduledAt ?? \"\");\n{go: postSet.status == \"scheduled\" \u0026\u0026 at != \"\" \u0026\u0026 string(item.connection ?? \"\") != \"\",\n id: at == \"\" ? \"\" : \"gtm-pub-\" + string(item._id) + \"-\" + string(date(at).Unix()), at: at,\n inputs: {post: string(item._id), at: at}}"
+      }
+    },
+    {
+      "id": "pubGo",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "pub.go"
+      }
+    },
+    {
+      "id": "pubIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "pubId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "pub.id"
+      }
+    },
+    {
+      "id": "pubAt",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "pub.at"
+      }
+    },
+    {
+      "id": "pubInputs",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "pub.inputs"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Publish it at its time",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-publishPost"
       }
     }
   ],
@@ -397,6 +478,126 @@
       "to": {
         "node": "postKeep",
         "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "postSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pub",
+        "pin": "postSet"
+      }
+    },
+    {
+      "from": {
+        "node": "postEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "pub",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "pub",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pubGo",
+        "pin": "pub"
+      }
+    },
+    {
+      "from": {
+        "node": "postKeep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "pubIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pubGo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pubIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "pub",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pubId",
+        "pin": "pub"
+      }
+    },
+    {
+      "from": {
+        "node": "pub",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pubAt",
+        "pin": "pub"
+      }
+    },
+    {
+      "from": {
+        "node": "pub",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pubInputs",
+        "pin": "pub"
+      }
+    },
+    {
+      "from": {
+        "node": "pubIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pubId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "pubAt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "pubInputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
       }
     }
   ]

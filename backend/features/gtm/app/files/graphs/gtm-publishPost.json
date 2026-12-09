@@ -1,0 +1,1364 @@
+{
+  "id": "gtm-publishPost",
+  "name": "Publish a social post",
+  "description": "The job that publishes a scheduled social post at its time (forge 62h-2c), as the person who scheduled it, enqueued by gtm.post.schedule and gtm.content.approve with an id naming the post and the time. Does nothing when the post is no longer scheduled for that time. A post that needs approval is checked against the approval gate (approvals' fn-approvals-gate) now, and held with the reason when its latest approval does not cover it. Its images are read from Volumes, then social.publishing's post.create publishes it under the key gtm-\u003cpost\u003e, so a retried job, or one run again after a restart, publishes it once. The post becomes published with its id, address and time, and its content item published; a refusal makes it failed with the reason; a busy or unreachable network fails the run, and the job tries again.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "post",
+            "type": "string",
+            "description": "The social post's id"
+          },
+          {
+            "id": "at",
+            "type": "string",
+            "description": "The time it was scheduled for, RFC 3339"
+          }
+        ]
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The post",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSocialPost"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "Whether it is still due",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let p = record;\nlet due = p != nil \u0026\u0026 string(p.status ?? \"\") == \"scheduled\" \u0026\u0026 string(p.scheduledAt ?? \"\") != \"\" \u0026\u0026 string(at ?? \"\") != \"\"\n  \u0026\u0026 date(string(p.scheduledAt)).Unix() == date(string(at)).Unix();\n{due: due, approval: due \u0026\u0026 (p.needsApproval ?? false) == true,\n connection: string(p?.connection ?? \"\"), text: string(p?.text ?? \"\"), key: \"gtm-\" + string(post ?? \"\"),\n item: string(p?.item ?? \"\"), files: p?.images ?? [], alts: p?.alts ?? []}"
+      }
+    },
+    {
+      "id": "due",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.due"
+      }
+    },
+    {
+      "id": "dueIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "skippedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Not due",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, held, failed or published"
+          }
+        ]
+      }
+    },
+    {
+      "id": "needs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.approval"
+      }
+    },
+    {
+      "id": "needsIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "ent",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"gtmSocialPost\""
+      }
+    },
+    {
+      "id": "gate",
+      "type": "flow.callGraph",
+      "title": "The approval gate, now",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-approvals-gate",
+        "inputs": [
+          {
+            "id": "entity",
+            "name": "entity",
+            "type": "string",
+            "description": "The subject's entity type: gtmContentItem, gtmSocialPost or docsPage"
+          },
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "description": "The subject's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "approved",
+            "name": "approved",
+            "type": "bool",
+            "description": "Whether it may publish now"
+          },
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string",
+            "description": "The latest request's status: none, waiting, approved, changes, stale or cancelled"
+          },
+          {
+            "id": "request",
+            "name": "request",
+            "type": "string",
+            "description": "The latest request's id, or empty"
+          },
+          {
+            "id": "reason",
+            "name": "reason",
+            "type": "string",
+            "description": "Why it may not publish, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gateIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "heldArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSocialPost\", set: {status: \"held\", problem: \"Held for approval: \" + string(reason ?? \"\")}}"
+      }
+    },
+    {
+      "id": "hold",
+      "type": "live.sendCommand",
+      "title": "Held for approval",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "heldStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"held\""
+      }
+    },
+    {
+      "id": "held",
+      "type": "flow.return",
+      "title": "Held",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, held, failed or published"
+          }
+        ]
+      }
+    },
+    {
+      "id": "files",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.files"
+      }
+    },
+    {
+      "id": "alts",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.alts"
+      }
+    },
+    {
+      "id": "images",
+      "type": "social.images",
+      "title": "Its images, from Volumes",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "imgBad",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(problem ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "imgIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "imgArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSocialPost\", set: {status: \"failed\", problem: string(problem)}}"
+      }
+    },
+    {
+      "id": "imgFail",
+      "type": "live.sendCommand",
+      "title": "An image cannot be read",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "failedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed\""
+      }
+    },
+    {
+      "id": "imgFailed",
+      "type": "flow.return",
+      "title": "Failed",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, held, failed or published"
+          }
+        ]
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.connection"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "text",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.text"
+      }
+    },
+    {
+      "id": "publish",
+      "type": "connector.call",
+      "title": "Publish it",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "contract": "social.publishing@1",
+        "operation": "post.create",
+        "inputs": [
+          {
+            "id": "images",
+            "name": "Images",
+            "type": "json",
+            "optional": true,
+            "description": "Images to attach, in order"
+          },
+          {
+            "id": "key",
+            "name": "Key",
+            "type": "string",
+            "description": "Our id for the post, the idempotency key"
+          },
+          {
+            "id": "text",
+            "name": "Text",
+            "type": "string",
+            "description": "The post's text; links and hashtags as written"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "Id",
+            "type": "string",
+            "description": "The post's id at the network"
+          },
+          {
+            "id": "images",
+            "name": "Images",
+            "type": "json",
+            "description": "Its images"
+          },
+          {
+            "id": "key",
+            "name": "Key",
+            "type": "string",
+            "description": "The key it was published with"
+          },
+          {
+            "id": "posted",
+            "name": "Posted",
+            "type": "string",
+            "description": "When it was published, RFC 3339"
+          },
+          {
+            "id": "text",
+            "name": "Text",
+            "type": "string",
+            "description": "Its text"
+          },
+          {
+            "id": "url",
+            "name": "Url",
+            "type": "string",
+            "description": "Where anyone reads it"
+          }
+        ],
+        "connection": true,
+        "effect": "send",
+        "sample": {
+          "id": "p-1",
+          "url": "https://bsky.app/profile/axiom.bsky.social/post/p-1",
+          "key": "gtm-42",
+          "text": "Axiom is live.",
+          "posted": "2026-12-10T15:00:00Z"
+        },
+        "title": "Publish a post"
+      }
+    },
+    {
+      "id": "refusedArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSocialPost\", set: {status: \"failed\", problem: \"The network refused it: \" + string(error?.message ?? \"an error\")}}"
+      }
+    },
+    {
+      "id": "refuse",
+      "type": "live.sendCommand",
+      "title": "The network refused it",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, held, failed or published"
+          }
+        ]
+      }
+    },
+    {
+      "id": "doneArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSocialPost\", set: {status: \"published\", postId: id, url: url, publishedAt: (posted ?? \"\") == \"\" ? nil : posted, problem: nil}}"
+      }
+    },
+    {
+      "id": "done",
+      "type": "live.sendCommand",
+      "title": "It is published",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "itemId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.item == \"\" ? \"none\" : plan.item"
+      }
+    },
+    {
+      "id": "itemGet",
+      "type": "records.get",
+      "title": "Its content item",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmContentItem"
+      }
+    },
+    {
+      "id": "itemPlan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "record != nil \u0026\u0026 string(record.status ?? \"\") in [\"approved\", \"scheduled\"]"
+      }
+    },
+    {
+      "id": "itemIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4080,
+        "y": 200
+      }
+    },
+    {
+      "id": "itemArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmContentItem\", set: {status: \"published\"}}"
+      }
+    },
+    {
+      "id": "itemDone",
+      "type": "live.sendCommand",
+      "title": "Its item is published",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "publishedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"published\""
+      }
+    },
+    {
+      "id": "published",
+      "type": "flow.return",
+      "title": "Published",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, held, failed or published"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "at"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "due",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "dueIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "due",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dueIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "dueIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skippedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "dueIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "needsIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "needs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needsIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "needsIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "reason"
+      },
+      "to": {
+        "node": "heldArgs",
+        "pin": "reason"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "then"
+      },
+      "to": {
+        "node": "gateIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "approved"
+      },
+      "to": {
+        "node": "gateIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "gateIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "hold",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "hold",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "heldArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hold",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "hold",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "held",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hold",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "held",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "heldStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "held",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "files",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "alts",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "files",
+        "pin": "value"
+      },
+      "to": {
+        "node": "images",
+        "pin": "files"
+      }
+    },
+    {
+      "from": {
+        "node": "alts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "images",
+        "pin": "alts"
+      }
+    },
+    {
+      "from": {
+        "node": "images",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "imgBad",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "needsIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "imgIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "gateIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "imgIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "imgBad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "imgIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "images",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "imgArgs",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "imgIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "imgFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "imgFail",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "imgArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "imgFail",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "imgFail",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "imgFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "imgFail",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "imgFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "failedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "imgFailed",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "key",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "text",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "imgIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "publish",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "publish",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "publish",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "text",
+        "pin": "value"
+      },
+      "to": {
+        "node": "publish",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "images",
+        "pin": "images"
+      },
+      "to": {
+        "node": "publish",
+        "pin": "images"
+      }
+    },
+    {
+      "from": {
+        "node": "publish",
+        "pin": "error"
+      },
+      "to": {
+        "node": "refusedArgs",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "publish",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "refuse",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refuse",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "failedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "publish",
+        "pin": "id"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "publish",
+        "pin": "url"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "publish",
+        "pin": "posted"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "posted"
+      }
+    },
+    {
+      "from": {
+        "node": "publish",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "post"
+      },
+      "to": {
+        "node": "done",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "doneArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "itemId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "itemId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "itemGet",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "itemGet",
+        "pin": "record"
+      },
+      "to": {
+        "node": "itemPlan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "done",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "itemIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "itemPlan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "itemIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "itemIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "itemDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "itemId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "itemDone",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "itemArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "itemDone",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "itemDone",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "published",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "itemDone",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "published",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "itemIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "published",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "publishedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "published",
+        "pin": "status"
+      }
+    }
+  ]
+}
