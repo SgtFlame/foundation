@@ -9,6 +9,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/dashboards/chart"
 	"github.com/SgtFlame/foundation/backend/features/text"
 	"github.com/SgtFlame/foundation/backend/features/text/docx"
+	"github.com/SgtFlame/foundation/backend/features/web/read"
 )
 
 func main() {
@@ -31,6 +32,11 @@ func main() {
 	// A child started to draw one chart as a PNG (forge 48b-1a)
 	if chart.ChildRequested() {
 		chart.ServeChild()
+		return
+	}
+	// A child started to read one web page, feed or sitemap (forge 63l-1)
+	if read.ChildRequested() {
+		read.ServeChild()
 		return
 	}
 	cmd.Execute()

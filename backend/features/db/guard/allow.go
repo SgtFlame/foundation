@@ -70,6 +70,7 @@ var Allow = []Row{
 	{Package: "features/connectors/hooks", Owner: "connectors", Storage: "connector KV (cx_hooks, cx_hook_rates)", Imports: []string{jsImp}},
 	{Package: "features/connectors/oauth", Owner: "connectors", Storage: "connector KV (cx_oauth_<tenant>)", Imports: []string{jsImp}},
 	{Package: "features/mailstore", Owner: "mailstore", Storage: "mailboxes Axiom keeps (KV and object store mailstore_<tenant>, forge 26c-2)", Imports: []string{jsImp}},
+	{Package: "features/web", Owner: "web", Storage: "fetched pages, robots.txt and per-site turns (KV web_<tenant>, forge 63l-1)", Imports: []string{jsImp}},
 
 	// Buses and routing across processes (21f-2): a durable bus's stream,
 	// and the routes of tenants' calls to dedicated servers.
