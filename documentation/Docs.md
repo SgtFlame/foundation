@@ -353,3 +353,7 @@ A **page keeper** is an agent that keeps a page current: it owns some of the pag
 ## Changed in forge 66e-2: pages made with suggestions
 
 - *Create page file* takes `suggest` (`[{section, markdown}]` filling the body of the section under that top-level heading, or `[{after, markdown}]` adding blocks after a block) and `suggestedBy`: the new page starts with that text as the run's suggestions (`prosemirror.Suggest`, ids `made-<page>.<n>`), under the name given (else the person's), which its people accept or reject like any other; an item that cannot be placed is named in `problems`.
+
+## Changed in forge 66e-3: reading a page's document
+
+- *Read page document* (`docs.readPage`, function, agent, action, trigger and handler graphs) reads a page's document as it is now as the run's principal, who must be able to read the page (`docs.MayPage`; a page role reads the file as the docs service): its ProseMirror `doc`, its `markdown` with suggestions rejected, and `suggestions`, whether it holds any nobody accepted or rejected. A graph that freezes or sends a page (Clients' `clients.sendReport`) reads it here, never the file.

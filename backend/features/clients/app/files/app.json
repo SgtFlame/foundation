@@ -168,6 +168,13 @@
       "title": "Turn a client's monthly reports on or off",
       "effect": "write",
       "description": "Turns a client's monthly reports on or off (args {client, on, zone?}): on, last month's report is made on the 1st of each month at 06:00 in the zone (UTC when left out), as the caller, until turned off. Gives when the next one is made"
+    },
+    {
+      "name": "sendReport",
+      "graph": "fn-clients-sendReport",
+      "title": "Send a monthly report to the client",
+      "effect": "external",
+      "description": "Sends a client their monthly report (args {report: a cwReport's id, note?}), as the caller: refused while its page holds suggestions; shares the page as it is now with the client's reviewers on their review pages (to read, print or download as Word), marks the report sent so its numbers never change, and emails each approver a fresh review link. Gives the share's id and the emails that did not go"
     }
   ],
   "triggers": [

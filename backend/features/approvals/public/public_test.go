@@ -102,7 +102,7 @@ func setup(t *testing.T) *fixture {
 	}}
 	f.deps = &deps
 	entityDeps = entities.Deps{Projections: f.p, OnPublish: func(a features.ServiceArgs) error { return data.Follow(a, deps) }}
-	for _, name := range []string{"apprLink", "apprRequest", "apprConnect"} {
+	for _, name := range []string{"apprLink", "apprRequest", "apprConnect", "apprShare"} {
 		raw, err := os.ReadFile(filepath.Join("../app/files/entities", name+".json"))
 		if err != nil {
 			t.Fatal(err)
@@ -427,5 +427,64 @@ func TestConnectAccount(t *testing.T) {
 	}
 	if _, body := get(t, priya, srv.URL+"/r/"+token+"?oauth=access_denied"); !strings.Contains(body, "did not finish") {
 		t.Errorf("a refused sign-in's message: %s", body)
+	}
+}
+
+// A document shared with the guest is listed on their page, opens as a
+// page to read or print and as a Word file, only with the code; one
+// shared with someone else, revoked, or for another client is not.
+func TestSharedDocument(t *testing.T) {
+	f := setup(t)
+	srv := f.serve()
+	token := f.link("lnk1", map[string]any{"client": "bean"})
+	doc := map[string]any{"format": 1, "doc": map[string]any{"type": "doc", "content": []any{
+		map[string]any{"type": "heading", "attrs": map[string]any{"level": 1}, "content": []any{map[string]any{"type": "text", "text": "November in short"}}},
+		map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": "Followers grew <fast>."}}},
+	}}}
+	share := func(id string, v map[string]any) {
+		base := map[string]any{"title": "Bean There, November 2026 report", "guests": []string{fmt.Sprint(guestID)}, "by": "1", "client": "bean",
+			"entity": "docsPage", "record": "pg" + id, "doc": doc, "note": "Here is November.", "sharedAt": "2026-12-01T12:00:00Z", "revoked": false}
+		for k, x := range v {
+			base[k] = x
+		}
+		f.ok("record.create", id, map[string]any{"entity": "apprShare", "values": base})
+	}
+	share("sh1", nil)
+	share("sh2", map[string]any{"title": "Someone else's report", "guests": []string{"8"}})
+	share("sh3", map[string]any{"title": "A revoked report", "revoked": true})
+	share("sh4", map[string]any{"title": "Another client's report", "client": "other"})
+	time.Sleep(300 * time.Millisecond)
+
+	priya := browser()
+	if _, body := get(t, priya, srv.URL+"/r/"+token+"/s/sh1"); strings.Contains(body, "November in short") {
+		t.Fatalf("a shared document without the code: %s", body)
+	}
+	if _, body := get(t, priya, srv.URL+"/r/"+token+"/s/sh1/docx"); strings.HasPrefix(body, "PK") || !strings.Contains(body, "Email me a code") {
+		t.Fatalf("a Word file without the code: %.200s", body)
+	}
+	post(t, priya, srv.URL+"/r/"+token+"/code", nil)
+	post(t, priya, srv.URL+"/r/"+token+"/verify", url.Values{"code": {f.lastCode()}})
+	_, body := get(t, priya, srv.URL+"/r/"+token)
+	if !strings.Contains(body, "Shared with you") || !strings.Contains(body, "Bean There, November 2026 report") || !strings.Contains(body, "Sent December 1, 2026") ||
+		strings.Contains(body, "Someone else") || strings.Contains(body, "revoked") || strings.Contains(body, "Another client") {
+		t.Fatalf("the page's shared documents: %s", body)
+	}
+	code, body := get(t, priya, srv.URL+"/r/"+token+"/s/sh1")
+	if code != 200 || !strings.Contains(body, "<h1>November in short</h1>") || !strings.Contains(body, "Followers grew &lt;fast&gt;.") || !strings.Contains(body, "Here is November.") || !strings.Contains(body, "@media print") {
+		t.Fatalf("the shared document (%d): %s", code, body)
+	}
+	for _, id := range []string{"sh2", "sh3", "sh4", "nope"} {
+		if code, body := get(t, priya, srv.URL+"/r/"+token+"/s/"+id); code != http.StatusNotFound || strings.Contains(body, "November in short") {
+			t.Errorf("%s opened (%d)", id, code)
+		}
+	}
+	res, err := priya.Get(srv.URL + "/r/" + token + "/s/sh1/docx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 200 || !strings.HasPrefix(string(b), "PK") || !strings.Contains(res.Header.Get("Content-Disposition"), `filename="Bean There November 2026 report.docx"`) {
+		t.Fatalf("the Word file: %d %q %d bytes", res.StatusCode, res.Header.Get("Content-Disposition"), len(b))
 	}
 }
