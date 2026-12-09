@@ -1,0 +1,242 @@
+{
+  "id": "fn-clients-accounts",
+  "name": "A client's accounts",
+  "description": "A client's social accounts (forge 66d-3), as the caller may read them, with their network, handle, profile, followers, status and problem, and each account's daily counts (cwAccountDay: followers, reach, impressions, engagements, profile views) for the last days (30 when left out, at most 93), oldest first.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "days",
+            "type": "number",
+            "description": "How many days back, 30 when left out, at most 93"
+          }
+        ]
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "range",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = int(days ?? 0);\nlet back = n \u003c 1 ? 30 : n \u003e 93 ? 93 : n;\n{from: date(clock).UTC().AddDate(0, 0, -back).Format(\"2006-01-02\")}"
+      }
+    },
+    {
+      "id": "aq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {client: string(client ?? \"\")}, limit: 50}"
+      }
+    },
+    {
+      "id": "accounts",
+      "type": "records.query",
+      "title": "The client's accounts",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwAccount"
+      }
+    },
+    {
+      "id": "dq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {client: string(client ?? \"\")}, filter: {field: \"day\", op: \"gte\", value: range.from}, sort: [{field: \"day\"}], limit: 5000}"
+      }
+    },
+    {
+      "id": "days",
+      "type": "records.query",
+      "title": "Their days",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwAccountDay"
+      }
+    },
+    {
+      "id": "shape",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(accounts ?? [], { let a = #;\n  ({id: a._id, network: a.network ?? \"\", handle: a.handle ?? \"\", name: a.name ?? \"\", url: a.url ?? \"\", connection: a.connection, status: a.status ?? \"active\", problem: a.problem ?? \"\", followers: a.followers, lastDay: a.lastDay,\n    days: map(filter(days ?? [], string(#.account) == string(a._id)), ({day: #.day, followers: #.followers, reach: #.reach, impressions: #.impressions, engagements: #.engagements, profileViews: #.profileViews}))}) })"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "title": "The accounts",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "accounts",
+            "type": "json",
+            "description": "Each account: id, network, handle, name, url, connection, status, problem, followers, lastDay and days [{day, followers, reach, impressions, engagements, profileViews}]"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "days"
+      },
+      "to": {
+        "node": "range",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "range",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "aq",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "aq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "accounts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "dq",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dq",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "dq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "days",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "accounts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "accounts"
+      }
+    },
+    {
+      "from": {
+        "node": "days",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shape",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "accounts"
+      }
+    }
+  ]
+}

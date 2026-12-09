@@ -64,3 +64,7 @@ The go-to-market library app (forge iteration 62, `forge/documentation/plans/062
 - **Metrics.** The trigger `onMetricsHour` runs hourly as the app and reads `post.metrics` for the posts published in the last 30 days through each post's connection (an app may use a connection its own record holds), writing the counts and `metricsAt`.
 - `requires.optionalApps` now names `approvals`.
 - Tests: Forge's `starter/crm` `TestGTMPublish` (against the Social test server); `go test ./features/social/nodes`.
+
+## Changed in forge 66d-3: client accounts
+
+`clients` is among the app's optional apps: the publish job (`gtm-publishPost`) asks the clients app's account gate (`fn-clients-accountGate`) right before publishing, and a post whose connection is another client's account (or a client's account, for a post of no client) fails with the reason ([Clients.md](Clients.md) › *Changed in forge 66d-3*). Without the clients app every post passes.

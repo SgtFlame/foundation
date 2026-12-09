@@ -1,0 +1,288 @@
+{
+  "id": "fn-clients-accountGate",
+  "name": "May a post use this account",
+  "description": "Whether a social post may publish through a connection (forge 66d-3): a connection a client account (cwAccount) holds is that client's alone, so a post whose content item is for another company, or for none, is refused with the reason; a connection no client holds is allowed. Go to market's publish job (gtm-publishPost) asks it, as the person who scheduled the post, right before publishing.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The connection the post publishes through"
+          },
+          {
+            "id": "item",
+            "type": "string",
+            "description": "The post's content item (gtmContentItem), or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {connection: string(connection ?? \"\")}, limit: 20}"
+      }
+    },
+    {
+      "id": "holders",
+      "type": "records.query",
+      "title": "Client accounts on this connection",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwAccount"
+      }
+    },
+    {
+      "id": "itemId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item ?? \"\") == \"\" ? \"none\" : string(item)"
+      }
+    },
+    {
+      "id": "getItem",
+      "type": "records.get",
+      "title": "The content item",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmContentItem"
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let company = string(record?.company ?? \"\");\nlet mine = filter(holders ?? [], string(#.client ?? \"\") == company);\nlen(holders ?? []) == 0 ? {allowed: true, reason: \"\", client: \"\"} :\nlen(mine) \u003e 0 ? {allowed: true, reason: \"\", client: company} :\n{allowed: false, client: string(holders[0].client),\n reason: \"the account \" + string(holders[0].handle ?? holders[0]._id) + \" is another client's (\" + string(holders[0].client) + \"); \" + (company == \"\" ? \"this post is for no client\" : \"this post is for \" + company)}"
+      }
+    },
+    {
+      "id": "allowed",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "decide.allowed"
+      }
+    },
+    {
+      "id": "reason",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.reason"
+      }
+    },
+    {
+      "id": "client",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.client"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "title": "Decided",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "allowed",
+            "type": "bool",
+            "description": "Whether the post may publish through the connection"
+          },
+          {
+            "id": "reason",
+            "type": "string",
+            "description": "Why not, or empty"
+          },
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client whose account the connection is, or empty"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "q",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "holders",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "item"
+      },
+      "to": {
+        "node": "itemId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "itemId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "getItem",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "holders",
+        "pin": "records"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "holders"
+      }
+    },
+    {
+      "from": {
+        "node": "getItem",
+        "pin": "record"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "allowed",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reason",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "client",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "allowed",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "allowed"
+      }
+    },
+    {
+      "from": {
+        "node": "reason",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "reason"
+      }
+    },
+    {
+      "from": {
+        "node": "client",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "client"
+      }
+    }
+  ]
+}

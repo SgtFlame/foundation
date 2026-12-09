@@ -1,0 +1,95 @@
+{
+  "id": "cwAccount",
+  "name": "Client account",
+  "owner": "app:clients",
+  "description": "One of a client's social accounts (forge 66d-3): a social.publishing@1 connection the client record holds, so only that client's posts and reports use it. clients.addAccount adds one after reading the account from the network; one connection is one client's. Its daily counts are kept in cwAccountDay by a daily job.",
+  "titleField": "handle",
+  "fields": [
+    {
+      "id": "client",
+      "name": "Client",
+      "type": "relation",
+      "description": "The client whose account it is",
+      "relation": {
+        "entity": "cwClient"
+      },
+      "required": true
+    },
+    {
+      "id": "connection",
+      "name": "Connection",
+      "type": "connection",
+      "description": "The social.publishing connection the account is reached through; a tenant connection held here, so only this client's posts and reports use it",
+      "contract": "social.publishing@1",
+      "required": true
+    },
+    {
+      "id": "network",
+      "name": "Network",
+      "type": "text",
+      "description": "The network, as the connection says: facebook, instagram, bluesky, mastodon"
+    },
+    {
+      "id": "handle",
+      "name": "Handle",
+      "type": "text",
+      "description": "The account's handle",
+      "searchable": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The account's display name"
+    },
+    {
+      "id": "url",
+      "name": "Profile",
+      "type": "text",
+      "description": "The account's profile address"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "active while its counts are read; error when the network refused the last read (problem says why)",
+      "options": [
+        {
+          "id": "active",
+          "name": "Active"
+        },
+        {
+          "id": "error",
+          "name": "Error"
+        }
+      ],
+      "default": "active"
+    },
+    {
+      "id": "problem",
+      "name": "Problem",
+      "type": "text",
+      "description": "Why the last read failed"
+    },
+    {
+      "id": "followers",
+      "name": "Followers",
+      "type": "number",
+      "description": "Followers on the last day read"
+    },
+    {
+      "id": "lastDay",
+      "name": "Last day",
+      "type": "date",
+      "description": "The last day whose counts were read"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_client",
+      "fields": [
+        "client"
+      ]
+    }
+  ]
+}

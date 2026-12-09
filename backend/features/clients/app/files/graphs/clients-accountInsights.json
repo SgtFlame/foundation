@@ -1,0 +1,862 @@
+{
+  "id": "clients-accountInsights",
+  "name": "Read a client account's counts",
+  "description": "The job that reads one client account's daily counts (forge 66d-3), as the app, through the connection the account holds: social.publishing's account.insights from days ago until today (UTC), each day kept as a cwAccountDay at the key <account>-<day> by one record.upsert, so a retried job writes each day once and a later read replaces a day's counts. The account keeps its last day, its followers then, and status active; a network that refuses (a sign-in that no longer works) makes it error with the reason; a busy or unreachable network fails the run, and the job tries again. Enqueued by the onAccount (30 days) and onInsightsDay (7 days) triggers.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "account",
+            "type": "string",
+            "description": "The client account's id (cwAccount)"
+          },
+          {
+            "id": "days",
+            "type": "number",
+            "description": "How many days back to read, 1 to 92"
+          }
+        ]
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The account",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwAccount"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "The range and the connection",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = int(days ?? 7);\nlet back = n < 1 ? 1 : n > 92 ? 92 : n;\nlet today = date(clock).UTC();\n{ok: record != nil && string(record?.connection ?? \"\") != \"\", connection: string(record?.connection ?? \"\"), client: string(record?.client ?? \"\"), network: string(record?.network ?? \"\"),\n from: today.AddDate(0, 0, -back).Format(\"2006-01-02\"), until: today.Format(\"2006-01-02\")}"
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "ok",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.ok"
+      }
+    },
+    {
+      "id": "okIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "goneStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "gone",
+      "type": "flow.return",
+      "title": "No such account",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, error or read"
+          },
+          {
+            "id": "days",
+            "type": "number",
+            "description": "How many days were kept"
+          }
+        ]
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.connection"
+      }
+    },
+    {
+      "id": "from",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.from"
+      }
+    },
+    {
+      "id": "until",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.until"
+      }
+    },
+    {
+      "id": "read",
+      "type": "connector.call",
+      "title": "Read its counts",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "contract": "social.publishing@1",
+        "operation": "account.insights",
+        "inputs": [
+          {
+            "id": "from",
+            "name": "From",
+            "type": "string",
+            "description": "The first day, 2006-01-02"
+          },
+          {
+            "id": "until",
+            "name": "Until",
+            "type": "string",
+            "description": "The last day, 2006-01-02; at most 93 days after from"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "days",
+            "name": "Days",
+            "type": "json",
+            "description": "The days the network has counts for, oldest first"
+          },
+          {
+            "id": "unsupported",
+            "name": "Unsupported",
+            "type": "json",
+            "description": "Counts this network never gives: followers, reach, impressions, engagements or profileViews"
+          }
+        ],
+        "connection": true,
+        "effect": "read",
+        "sample": {
+          "days": [
+            {
+              "day": "2026-12-01",
+              "engagements": 210,
+              "followers": 1200,
+              "impressions": 5100,
+              "profileViews": 45,
+              "reach": 3400
+            },
+            {
+              "day": "2026-12-02",
+              "engagements": 180,
+              "followers": 1210,
+              "impressions": 4300,
+              "profileViews": 38,
+              "reach": 2900
+            }
+          ]
+        },
+        "title": "Read the account's insights"
+      }
+    },
+    {
+      "id": "errArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwAccount\", set: {status: \"error\", problem: \"The network refused the read: \" + string(error?.message ?? \"an error\")}}"
+      }
+    },
+    {
+      "id": "markError",
+      "type": "live.sendCommand",
+      "title": "The account is in error",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "errStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"error\""
+      }
+    },
+    {
+      "id": "zero",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "number",
+        "expr": "0"
+      }
+    },
+    {
+      "id": "errored",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, error or read"
+          },
+          {
+            "id": "days",
+            "type": "number",
+            "description": "How many days were kept"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rows",
+      "type": "data.expression",
+      "title": "A row per day",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(filter(days ?? [], string(#.day ?? \"\") != \"\"), ({key: account + \"-\" + string(#.day), account: account, client: plan.client, day: string(#.day), network: plan.network,\n  followers: #.followers, reach: #.reach, impressions: #.impressions, engagements: #.engagements, profileViews: #.profileViews}))"
+      }
+    },
+    {
+      "id": "any",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(rows) > 0"
+      }
+    },
+    {
+      "id": "anyIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "upArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwAccountDay\", match: \"key\", rows: rows}"
+      }
+    },
+    {
+      "id": "keepDays",
+      "type": "live.sendCommand",
+      "title": "Keep each day",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "record.upsert"
+      }
+    },
+    {
+      "id": "accArgs",
+      "type": "data.expression",
+      "title": "The account's last day and followers",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "let withF = filter(rows, #.followers != nil);\nlen(rows) == 0 ? {entity: \"cwAccount\", set: {status: \"active\", problem: nil}} :\nlen(withF) > 0 ? {entity: \"cwAccount\", set: {status: \"active\", problem: nil, lastDay: rows[len(rows) - 1].day, followers: withF[len(withF) - 1].followers}} :\n{entity: \"cwAccount\", set: {status: \"active\", problem: nil, lastDay: rows[len(rows) - 1].day}}"
+      }
+    },
+    {
+      "id": "markRead",
+      "type": "live.sendCommand",
+      "title": "The account was read",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "count",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 800
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(len(rows))"
+      }
+    },
+    {
+      "id": "readStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"read\""
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Read",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, error or read"
+          },
+          {
+            "id": "days",
+            "type": "number",
+            "description": "How many days were kept"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "account"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "days"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "gone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "goneStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "gone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "zero",
+        "pin": "value"
+      },
+      "to": {
+        "node": "gone",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "from",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "until",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "read",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "from",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "until",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "until"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "error"
+      },
+      "to": {
+        "node": "errArgs",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "markError",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "account"
+      },
+      "to": {
+        "node": "markError",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "errArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markError",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "markError",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "errored",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "markError",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "errored",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "errStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errored",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "zero",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errored",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "days"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "account"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "account"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "value"
+      },
+      "to": {
+        "node": "any",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "then"
+      },
+      "to": {
+        "node": "anyIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "any",
+        "pin": "value"
+      },
+      "to": {
+        "node": "anyIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "value"
+      },
+      "to": {
+        "node": "upArgs",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "anyIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keepDays",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "upArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepDays",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "value"
+      },
+      "to": {
+        "node": "accArgs",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "keepDays",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "markRead",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "anyIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "markRead",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "account"
+      },
+      "to": {
+        "node": "markRead",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "accArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markRead",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "markRead",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "markRead",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "readStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "days"
+      }
+    }
+  ]
+}
