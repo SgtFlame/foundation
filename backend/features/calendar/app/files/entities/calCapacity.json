@@ -45,10 +45,16 @@
       "description": "The minutes their planned task blocks take in the week"
     },
     {
+      "id": "unplacedMinutes",
+      "name": "Unplaced minutes",
+      "type": "number",
+      "description": "Work due that week the planner could not place (forge 47d-1), counted in percent"
+    },
+    {
       "id": "percent",
       "name": "Load",
       "type": "number",
-      "description": "Planned as a percent of available; 999 when something is planned with nothing available"
+      "description": "Planned plus unplaced as a percent of available; 999 when something is planned with nothing available"
     },
     {
       "id": "plannedAt",

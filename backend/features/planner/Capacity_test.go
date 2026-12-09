@@ -42,6 +42,15 @@ func TestCapacity(t *testing.T) {
 		t.Errorf("weeks:\n got %+v\nwant %+v", got, want)
 	}
 
+	// work the plan left out counts in its due date's week, or the first
+	// when it has none or is overdue; after the window, not at all
+	in.Unplaced = []Unplaced{{Task: "d", Minutes: 2000, Due: "2026-12-11"}, {Task: "e", Minutes: 60}, {Task: "f", Minutes: 30, Due: "2026-12-16"}, {Task: "g", Minutes: 999, Due: "2027-01-05"}}
+	got, _ = Capacity(in)
+	if len(got) != 2 || got[0].Unplaced != 2060 || got[0].Percent != 127 || got[1].Unplaced != 30 || got[1].Percent != 5 {
+		t.Errorf("unplaced work: %+v", got)
+	}
+	in.Unplaced = nil
+
 	// by day, from Wednesday noon: Wednesday counts its afternoon only
 	in.Bucket, in.From, in.To = "day", at(2, 12, 0), at(4, 0, 0)
 	got, _ = Capacity(in)

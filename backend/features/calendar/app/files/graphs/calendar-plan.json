@@ -1,7 +1,7 @@
 {
   "id": "calendar-plan",
   "name": "Plan a person's time",
-  "description": "Plans one person's tasks again and writes the plan, as a job (forge 46c): gathers their input (Gather a plan's input), places it with Plan schedule, keeping their Planner calendar's blocks where moving gains nothing and pinned blocks until they end, and sends calendar.plan.apply with the blocks and each task's status, granting the person Calendar writer on their Planner calendar (the app makes it, so no trigger does); with auto-plan off it clears their future blocks. Then notifies them once per task that became at risk or late (key planner:\u003ctask\u003e:\u003cstatus\u003e:\u003cdue\u003e), and once per week planned over 110% of their available time (key planner:\u003cuser\u003e:\u003cweek\u003e:over, forge 47d-1). It also gives calendar.plan.apply their load per week (Capacity), kept as calCapacity records. Enqueued by the app's triggers, keyed by the person (planner_\u003cuser\u003e), so one person's plans run one at a time in every process; it reads everything fresh, so any number of triggers give one correct plan.",
+  "description": "Plans one person's tasks again and writes the plan, as a job (forge 46c): gathers their input (Gather a plan's input), places it with Plan schedule, keeping their Planner calendar's blocks where moving gains nothing and pinned blocks until they end, and sends calendar.plan.apply with the blocks and each task's status, granting the person Calendar writer on their Planner calendar (the app makes it, so no trigger does); with auto-plan off it clears their future blocks. Then notifies them once per task that became at risk or late (key planner:\u003ctask\u003e:\u003cstatus\u003e:\u003cdue\u003e), and once per week planned over 110% of their available time, counting the work due that week it could not place, (key planner:\u003cuser\u003e:\u003cweek\u003e:over, forge 47d-1). It also gives calendar.plan.apply their load per week (Capacity), kept as calCapacity records. Enqueued by the app's triggers, keyed by the person (planner_\u003cuser\u003e), so one person's plans run one at a time in every process; it reads everything fresh, so any number of triggers give one correct plan.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:calendar",
@@ -228,6 +228,19 @@
       }
     },
     {
+      "id": "capUnplaced",
+      "type": "data.expression",
+      "title": "The work the plan could not place, by due date",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let left = fromPairs(map(input.tasks ?? [], [#.id, max(int(#.estimateMinutes ?? 0) - int(#.spentMinutes ?? 0), 0)]));\nlet dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\nautoPlan ? filter(map(tasks ?? [], ({task: #.task, minutes: int(left[#.task] ?? 0) - int(#.plannedMinutes ?? 0), due: string(dues[#.task] ?? \"\")})), #.minutes \u003e 0) : []"
+      }
+    },
+    {
       "id": "capFrom",
       "type": "data.expression",
       "position": {
@@ -336,7 +349,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\nlet taskNotes = autoPlan ? map(filter(tasks ?? [], #.status in [\"atRisk\", \"late\"]), ({title: #.status == \"late\" ? \"'\" + #.title + \"' will be late\" : \"'\" + #.title + \"' is at risk\", body: first(#.reasons ?? []) ?? \"\", link: \"workbench:taskItem/\" + #.task, key: \"planner:\" + #.task + \":\" + #.status + \":\" + string(dues[#.task] ?? \"\"), subject: {entity: \"taskItem\", id: #.task}})) : [];\nlet overNotes = autoPlan ? map(filter(loads ?? [], int(#.percent ?? 0) \u003e 110), ({title: \"Your week of \" + date(#.start).Format(\"Jan 2\") + \" is \" + (int(#.percent) \u003e= 999 ? \"planned with no time free\" : \"planned at \" + string(int(#.percent)) + \"%\"), body: \"Planned \" + string(int(int(#.plannedMinutes) / 60)) + \" h of \" + string(int(int(#.availableMinutes) / 60)) + \" h available. Move or hand off some work to fit it.\", link: \"\", key: \"planner:\" + user + \":\" + #.start + \":over\", subject: {entity: \"calCapacity\", id: user + \"_\" + #.start}})) : [];\nconcat(taskNotes, overNotes)"
+        "expr": "let dues = fromPairs(map(input.tasks ?? [], [#.id, #.due ?? \"\"]));\nlet taskNotes = autoPlan ? map(filter(tasks ?? [], #.status in [\"atRisk\", \"late\"]), ({title: #.status == \"late\" ? \"'\" + #.title + \"' will be late\" : \"'\" + #.title + \"' is at risk\", body: first(#.reasons ?? []) ?? \"\", link: \"workbench:taskItem/\" + #.task, key: \"planner:\" + #.task + \":\" + #.status + \":\" + string(dues[#.task] ?? \"\"), subject: {entity: \"taskItem\", id: #.task}})) : [];\nlet overNotes = autoPlan ? map(filter(loads ?? [], int(#.percent ?? 0) \u003e 110), ({title: \"Your week of \" + date(#.start).Format(\"Jan 2\") + \" is \" + (int(#.percent) \u003e= 999 ? \"planned with no time free\" : \"planned at \" + string(int(#.percent)) + \"%\"), body: \"Planned \" + string(int((int(#.plannedMinutes) + int(#.unplacedMinutes ?? 0)) / 60)) + \" h of \" + string(int(int(#.availableMinutes) / 60)) + \" h available. Move or hand off some work to fit it.\", link: \"\", key: \"planner:\" + user + \":\" + #.start + \":over\", subject: {entity: \"calCapacity\", id: user + \"_\" + #.start}})) : [];\nconcat(taskNotes, overNotes)"
       }
     },
     {
@@ -776,6 +789,46 @@
       "to": {
         "node": "capacity",
         "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "input"
+      },
+      "to": {
+        "node": "capUnplaced",
+        "pin": "input"
+      }
+    },
+    {
+      "from": {
+        "node": "gather",
+        "pin": "autoPlan"
+      },
+      "to": {
+        "node": "capUnplaced",
+        "pin": "autoPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "tasks"
+      },
+      "to": {
+        "node": "capUnplaced",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "capUnplaced",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capacity",
+        "pin": "unplaced"
       }
     },
     {
