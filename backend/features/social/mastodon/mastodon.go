@@ -276,6 +276,18 @@ func (x *Session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 			return nil, err
 		}
 		return json.Marshal(social.Account{Network: "mastodon", Handle: "@" + a.Username + "@" + x.host, Name: a.DisplayName, URL: a.URL, MaxLength: l.maxLength, MaxImages: l.maxImages})
+	case "account.insights":
+		days, err := social.InsightRange(args)
+		if err != nil {
+			return nil, err
+		}
+		var a struct {
+			Followers int `json:"followers_count"`
+		}
+		if _, err := x.jsonCall(http.MethodGet, "/api/v1/accounts/verify_credentials", nil, &a, nil); err != nil {
+			return nil, err
+		}
+		return json.Marshal(social.FollowersToday(days, x.o.now(), a.Followers))
 	case "post.create":
 		return x.create(in.Key, in.Text, in.Images)
 	case "post.delete":

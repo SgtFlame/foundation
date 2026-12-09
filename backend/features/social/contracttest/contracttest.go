@@ -6,8 +6,10 @@ package contracttest
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/social"
@@ -23,6 +25,10 @@ type Options struct {
 	Engage func(id string) error
 	// NoImages skips the image step, for a recording without it.
 	NoImages bool
+	// Insights sets the account's followers for a day at the network (the
+	// test server's insights); nil checks only the shape of what
+	// account.insights gives (forge 66d-1).
+	Insights func(day string, followers int) error
 	// Key is the prefix of the keys the suite publishes under; "ct" when
 	// empty. A real run passes a new one each time.
 	Key string
@@ -53,6 +59,7 @@ func count(n *int) int {
 }
 
 // Run runs the suite: check and account.check sign in and give the limits;
+// account.insights checks its range and gives days within it;
 // a post is keyed (the same key gives the same post); a text past the
 // limit and too many images are invalid; images attach with their
 // descriptions; metrics read back the counts, growing as people engage;
@@ -79,6 +86,44 @@ func Run(t *testing.T, call Caller, o Options) {
 	must("account.check", map[string]any{}, &acct)
 	if acct.Handle == "" || acct.MaxLength <= 0 || acct.MaxImages <= 0 {
 		t.Fatalf("account.check gave %+v", acct)
+	}
+
+	// Insights: a range is checked, the days given are among those asked
+	// for, and unsupported names only known counts.
+	day := func(back int) string { return time.Now().UTC().AddDate(0, 0, -back).Format(time.DateOnly) }
+	if _, err := call("account.insights", map[string]any{"from": day(0), "until": day(1)}); Code(err) != connectors.CodeInvalid {
+		t.Fatalf("account.insights with until before from: %v, want invalid", err)
+	}
+	if _, err := call("account.insights", map[string]any{"from": day(social.MaxInsightDays), "until": day(0)}); Code(err) != connectors.CodeInvalid {
+		t.Fatalf("account.insights over %d days: %v, want invalid", social.MaxInsightDays, err)
+	}
+	if o.Insights != nil {
+		if err := o.Insights(day(1), 1234); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var ins social.Insights
+	must("account.insights", map[string]any{"from": day(6), "until": day(0)}, &ins)
+	for _, d := range ins.Days {
+		if d.Day < day(6) || d.Day > day(0) {
+			t.Fatalf("account.insights gave %s outside the days asked for", d.Day)
+		}
+	}
+	for _, u := range ins.Unsupported {
+		if !slices.Contains(social.InsightFields, u) {
+			t.Fatalf("account.insights says %q is unsupported, which is no count", u)
+		}
+	}
+	if o.Insights != nil {
+		found := false
+		for _, d := range ins.Days {
+			if d.Day == day(1) && d.Followers != nil && *d.Followers == 1234 {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("account.insights did not give the day set: %+v", ins)
+		}
 	}
 
 	// Keyed: the same key twice is one post.

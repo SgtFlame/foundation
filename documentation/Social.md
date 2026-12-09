@@ -31,3 +31,7 @@ It has no events: metrics are pulled back on a schedule (62h-2c). Go types are `
 ## Changed in forge 62h-2c
 
 *Images for a post* (`social.images`, `features/social/nodes`, contributed by `wiring/social.go` with the knowledge base root) reads Volume files as `post.create`'s images: `files` (`{volumeId, path}` items) and `alts` give `images` (`{name, contentType, data, alt}`, base64) or a `problem`. It checks that the run's principal may read each Volume (`docs.MayUse`), and takes PNG, JPEG, GIF and WebP up to 16 MB each. The Go to market app publishes scheduled posts with it (`documentation/GTM.md` › *Built in forge 62h-2c*).
+
+## Built in forge 66d-1
+
+**Account insights**: `social.publishing@1` has `account.insights {from, until}` (days, at most `social.MaxInsightDays`, 93): the days the network has counts for (`social.InsightDay`: `followers`, `reach`, `impressions`, `engagements`, `profileViews`, each left out when not given) and `unsupported`, the counts the network never gives. `social.InsightRange` checks the range for every type. Networks that keep no history give today's followers alone (`social.FollowersToday`): Bluesky from `app.bsky.actor.getProfile`'s `followersCount`, Mastodon from `verify_credentials`' `followers_count`. The Social test server gives the days scripted with its control's `insights {day, followers?, reach?, impressions?, engagements?, profileViews?}` for the connection's account. `contracttest.Run` checks the range and the shape, and with `Options.Insights` a day set at the network.

@@ -118,3 +118,19 @@ func TestReal(t *testing.T) {
 	}
 	contracttest.Run(t, caller(t, &httptest.Server{URL: inst}, tok), contracttest.Options{Key: fmt.Sprintf("ct-%d", time.Now().UnixNano())})
 }
+
+// account.insights gives today's followers from verify_credentials
+// (forge 66d-1).
+func TestInsightsFollowers(t *testing.T) {
+	_, srv := instance(t, mastodonsim.Options{Followers: 77})
+	today := time.Now().UTC().Format(time.DateOnly)
+	raw, err := caller(t, srv, mastodonsim.Token)("account.insights", map[string]any{"from": today, "until": today})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ins social.Insights
+	_ = json.Unmarshal(raw, &ins)
+	if len(ins.Days) != 1 || ins.Days[0].Followers == nil || *ins.Days[0].Followers != 77 {
+		t.Fatalf("insights gave %s", raw)
+	}
+}
