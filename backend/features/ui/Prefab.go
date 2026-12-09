@@ -502,7 +502,7 @@ func (c *prefabCheck) node(n *Node, parent []string) {
 			}
 		}
 	}
-	if Windowed(n.Type) || n.Type == KanbanType {
+	if WindowedNode(n) || n.Type == KanbanType {
 		// A virtualList's row template reads its record under as (a
 		// board's card template too, forge 30b)
 		as, _ := n.Props["as"].(string)

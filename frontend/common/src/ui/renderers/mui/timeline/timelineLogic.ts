@@ -60,12 +60,15 @@ export interface Item {
   milestone: boolean
   color: string
   group: string
+  groupKey: string // the group field's raw value: a relation's id (forge 47a-2)
   version: unknown
   dateOnly: boolean
   links: string[] // the items it follows (linkField)
 }
 
 export interface Fields {
+  highlight?: unknown // ids drawn in highlightColor (forge 47a-2)
+  highlightColor?: unknown
   startField?: unknown
   endField?: unknown
   durationField?: unknown
@@ -105,49 +108,132 @@ function labelOf(v: unknown): string {
   return str(v)
 }
 
-// itemsFrom reads the rows: those without a start are left out; a row
-// without an end lasts its duration (in minutes, durationField), else a
-// day for a date and nothing for a time; a milestone has no length.
-export function itemsFrom(rows: unknown, f: Fields): Item[] {
+// itemOf reads one row (forge 47a-2: one at a time for a window): none
+// without a start or a date end; a row without an end lasts its duration (in minutes,
+// durationField), else a day for a date and nothing for a time; a
+// milestone has no length. A group field's label is its expanded
+// record's title when the row has one (_expanded).
+export function itemOf(r: Record<string, unknown>, i: number, f: Fields): Item | undefined {
   const start = str(f.startField) || 'start'
   const end = str(f.endField)
   const duration = str(f.durationField)
   const label = str(f.labelField) || 'title'
+  const id = str(r._id ?? r.id) || String(i)
+  const milestone = !!f.milestoneField && r[str(f.milestoneField)] === true
+  const e = end ? dayOf(r[end]) : undefined
+  // a milestone sits on its end when it has one (a task's due), and a row
+  // with only an end is a day long at it (forge 47a-2)
+  const s = milestone ? (e ?? dayOf(r[start])) : (dayOf(r[start]) ?? (e?.dateOnly ? e : undefined))
+  if (!s) return undefined
+  let endDay: number
+  // a dated milestone sits at the end of its day, after the work due that day
+  if (milestone) endDay = s.dateOnly ? s.day + 1 : s.day
+  else if (e) endDay = e.dateOnly ? e.day + 1 : e.day
+  else if (duration && typeof r[duration] === 'number') endDay = s.day + (r[duration] as number) / 1440
+  else endDay = s.dateOnly ? s.day + 1 : s.day
+  if (endDay < s.day) endDay = s.day
+  const g = str(f.groupField)
+  const expanded = (r._expanded ?? {}) as Record<string, unknown>
+  return {
+    id,
+    label: labelOf(r[label]) || str(r._title) || id,
+    start: milestone ? endDay : s.day,
+    end: endDay,
+    milestone,
+    color: Array.isArray(f.highlight) && f.highlight.map(str).includes(id) ? str(f.highlightColor) || 'warning' : f.colorField ? labelOf(r[str(f.colorField)]) : '',
+    group: g ? labelOf(expanded[g] ?? r[g]) : '',
+    groupKey: g ? idsOf(r[g]).join(',') : '',
+    version: r._seq,
+    dateOnly: s.dateOnly,
+    links: f.linkField ? idsOf(r[str(f.linkField)]) : [],
+  }
+}
+
+// itemsFrom reads the rows, leaving out those without a start.
+export function itemsFrom(rows: unknown, f: Fields): Item[] {
   const out: Item[] = []
   const seen = new Set<string>()
   rowsOf(rows).forEach((r, i) => {
-    const id = str(r._id ?? r.id) || String(i)
-    if (seen.has(id)) return
-    const s = dayOf(r[start])
-    if (!s) return
-    seen.add(id)
-    const milestone = !!f.milestoneField && r[str(f.milestoneField)] === true
-    const e = end ? dayOf(r[end]) : undefined
-    let endDay: number
-    // a dated milestone sits at the end of its day, after the work due that day
-    if (milestone) endDay = s.dateOnly ? s.day + 1 : s.day
-    else if (e) endDay = e.dateOnly ? e.day + 1 : e.day
-    else if (duration && typeof r[duration] === 'number') endDay = s.day + (r[duration] as number) / 1440
-    else endDay = s.dateOnly ? s.day + 1 : s.day
-    if (endDay < s.day) endDay = s.day
-    out.push({
-      id,
-      label: labelOf(r[label]) || str(r._title) || id,
-      start: milestone ? endDay : s.day,
-      end: endDay,
-      milestone,
-      color: f.colorField ? labelOf(r[str(f.colorField)]) : '',
-      group: f.groupField ? labelOf(r[str(f.groupField)]) : '',
-      version: r._seq,
-      dateOnly: s.dateOnly,
-      links: f.linkField ? idsOf(r[str(f.linkField)]) : [],
-    })
+    const it = itemOf(r, i, f)
+    if (!it || seen.has(it.id)) return
+    seen.add(it.id)
+    out.push(it)
   })
   return out
 }
 
-// A row is what one line of the timeline shows: a lane's header or an item.
-export type Row = { kind: 'group'; group: string; count: number; collapsed: boolean } | { kind: 'item'; item: Item }
+// A row is what one line of the timeline shows: a lane's header or an
+// item; in a window (forge 47a-2) items carry their record's index, and a
+// record the window does not hold (or that has no start) is a slot.
+export type Row =
+  | { kind: 'group'; group: string; count: number; collapsed: boolean; key?: string }
+  | { kind: 'item'; item: Item; index?: number }
+  | { kind: 'slot'; index: number }
+
+// A lane of a window: its group value and how many records it holds.
+export interface Lane {
+  key: string
+  count: number
+}
+
+export function lanesOf(v: unknown): Lane[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  return v.map((l) => {
+    const o = (l ?? {}) as Record<string, unknown>
+    return { key: idOf(o.key), count: typeof o.count === 'number' ? o.count : 0 }
+  })
+}
+
+// windowRows lays out every record of a window (forge 47a-2): count
+// records in the order the server sorted them, lanes (when grouped) each
+// a header then its records, those from offset on held in loaded (by
+// index; undefined for a record without a start). A collapsed lane shows
+// its header alone. A lane's label is the label of a record of it the
+// window holds, else its key, or None.
+export function windowRows(count: number, offset: number, loaded: (Item | undefined)[], lanes: Lane[] | undefined, collapsed: Set<string>): Row[] {
+  const at = (i: number): Row => {
+    const it = i >= offset && i < offset + loaded.length ? loaded[i - offset] : undefined
+    return it ? { kind: 'item', item: it, index: i } : { kind: 'slot', index: i }
+  }
+  const out: Row[] = []
+  if (!lanes) {
+    for (let i = 0; i < count; i++) out.push(at(i))
+    return out
+  }
+  const labels = new Map<string, string>()
+  for (const it of loaded) if (it && !labels.has(it.groupKey)) labels.set(it.groupKey, it.group)
+  let i = 0
+  for (const l of lanes) {
+    const c = collapsed.has(l.key)
+    out.push({ kind: 'group', group: labels.get(l.key) || (l.key ? '…' : ''), count: l.count, collapsed: c, key: l.key })
+    if (!c) for (let j = 0; j < l.count; j++) out.push(at(i + j))
+    i += l.count
+  }
+  return out
+}
+
+// recordRange is the record indexes the rows first to last show, for the
+// window event; the next record after them when they show none (collapsed
+// lanes), undefined when there is none.
+export function recordRange(rows: Row[], first: number, last: number): { first: number; last: number } | undefined {
+  let lo = Infinity
+  let hi = -Infinity
+  for (let d = Math.max(0, first); d <= Math.min(rows.length - 1, last); d++) {
+    const r = rows[d]
+    if (r.kind === 'group') continue
+    const i = r.kind === 'slot' ? r.index : (r.index ?? -1)
+    if (i < 0) continue
+    lo = Math.min(lo, i)
+    hi = Math.max(hi, i)
+  }
+  if (lo !== Infinity) return { first: lo, last: hi }
+  for (let d = last + 1; d < rows.length; d++) {
+    const r = rows[d]
+    if (r.kind === 'slot') return { first: r.index, last: r.index }
+    if (r.kind === 'item' && r.index !== undefined) return { first: r.index, last: r.index }
+  }
+  return undefined
+}
 
 // rowsFor puts items in lanes by group, lanes in the order their first
 // item came, items in the order they came; collapsed lanes show only

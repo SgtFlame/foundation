@@ -8,6 +8,9 @@ import {
   held,
   isWorking,
   itemsFrom,
+  itemOf,
+  recordRange,
+  windowRows,
   linksFrom,
   live,
   moved,
@@ -130,4 +133,20 @@ test('working days default to Monday to Friday', () => {
   assert.equal(isWorking(D('2026-12-12')), false)
   assert.equal(isWorking(D('2026-12-11')), true)
   assert.equal(isWorking(D('2026-12-12'), [6]), true)
+})
+
+// Forge 47a-2: a window's rows
+test('windowRows lays out every record, lanes first, slots where not held', () => {
+  const f = { startField: 'start', endField: 'due', groupField: 'lane', labelField: 'title' }
+  const rec = (id: string, lane: string) => itemOf({ _id: id, title: id, lane, start: '2027-01-01', _expanded: { lane: { _title: lane.toUpperCase() } } }, 0, f)
+  const loaded = [rec('b2', 'b'), rec('b3', 'b'), undefined]
+  const rows = windowRows(6, 2, loaded, [{ key: 'a', count: 2 }, { key: 'b', count: 4 }], new Set())
+  assert.deepEqual(rows.map((r) => (r.kind === 'group' ? 'g:' + r.group : r.kind === 'slot' ? 's' + r.index : 'i' + r.index)), ['g:…', 's0', 's1', 'g:B', 'i2', 'i3', 's4', 's5'])
+  assert.deepEqual(recordRange(rows, 2, 5), { first: 1, last: 3 })
+  // a collapsed lane: its header alone; a range of headers looks ahead
+  const folded = windowRows(6, 2, loaded, [{ key: 'a', count: 2 }, { key: 'b', count: 4 }], new Set(['a']))
+  assert.equal(folded.length, 6)
+  assert.deepEqual(recordRange(folded, 0, 1), { first: 2, last: 2 })
+  // ungrouped: one row per record
+  assert.equal(windowRows(3, 0, [], undefined, new Set()).length, 3)
 })

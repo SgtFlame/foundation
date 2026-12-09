@@ -173,7 +173,7 @@ func (e *evaluator) expand(r *Render, sc *scope, n *Node, path []string, key str
 		return []*Node{e.instance(r, sc, n, path, key)}
 	case n.Type == KanbanType:
 		return []*Node{e.kanban(r, sc, n, path, key)}
-	case Windowed(n.Type):
+	case WindowedNode(n):
 		return []*Node{e.window(r, sc, n, path, key)}
 	}
 	return []*Node{e.primitive(r, sc, n, path, key)}

@@ -634,4 +634,16 @@ Built 2026-12-08 (forge part 87a, phone layouts). A UI session knows the browser
 
   Dates go back as dates, and times as RFC 3339 times in UTC.
 - **Renderer**: `src/ui/renderers/mui/timeline/`. The pure logic is in `timelineLogic.ts`, tested by `yarn test`. It covers days and pixels at each zoom, lanes, links, arrow routes, and holds. A dropped bar is held where it fell until its record's `_seq` changes or 5 s pass, as on the board. Rows are windowed and positioned by inline style. Arrows are one SVG over the rows in view, and an arrow whose target starts before its source ends is red.
-- **Not yet** (47a-2): rows by `records.find` windows inside a prefab.
+- **Windows** (47a-2): see *Changed in forge 47a-2* below.
+
+## Changed in forge 47a-2: timeline windows
+
+Built 2026-12-09 (forge part 47a-2). Inside a prefab, a `mui.timeline` given `entity` (a prop or a binding) is windowed like `mui.virtualGrid` (`ui.WindowedNode`, `ui/Window.go`). The props it reads are `entity`, `where`, `filter`, `sort`, `expand` and `pageSize`.
+
+- **The query**: the server holds `records.find` pages after cursors in a window about three screens tall. The default sort is the group field, then the start field, then `_id`, so the rows of a lane are together.
+- **The count**: one `records.aggregate`, grouped by the group field, gives each lane's count and the whole span (the earliest start and the latest start and end). The renderer gets `lanes` (`[{key, count}]`), `count`, `offset`, `spanFrom`, `spanTo` and the records as `rows`, so its scale and scroll height are right before every row has loaded.
+- **The browser** (`windowRows`, `recordRange` in `timelineLogic.ts`) lays out the lanes' headers and a slot per record not yet loaded (drawn as `…`), and sends `window {first, last}` near the window's edge, at most every 100 ms. A collapsed lane takes no rows.
+- **Events**: `move` also carries `milestone` and `seq`, and `resize` carries `seq`, so a graph needs no other read of the record. The props `highlight` (record ids) and `highlightColor` colour bars over `colorField`.
+- **Limits**: lanes come in the order of their group keys (a relation's ids, not its order); arrows join only records that have loaded; a windowed group field holds one value.
+- **Frame rate**: 2,000 tasks in 4 lanes, on a production build (`vite build` and `vite preview`), scrolled at 10 and 60 rows a second: 60 and 59 fps, 95th percentile frame 16.7 and 16.8 ms, no frame showing a slot not yet loaded; jumping to the end loads in about 220 ms (forge `walks/47a.json`).
+- Test: `go test ./features/ui/prefabs -run TestATimelineWindowsItsRecords` and `yarn test` in `frontend/common`.

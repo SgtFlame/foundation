@@ -18,19 +18,24 @@ import {
   HOLD_MS,
   ZOOMS,
   dayAt,
+  dayOf,
   held,
   isWorking,
+  itemOf,
   itemsFrom,
+  lanesOf,
   linksFrom,
   live,
   moved,
   pathOf,
+  recordRange,
   route,
   rowsFor,
   snap,
   span,
   ticks,
   todayOf,
+  windowRows,
   xOf,
   zoomOf,
   type Hold,
@@ -75,10 +80,20 @@ export default function Timeline(p: RendererProps) {
   const theme = useTheme()
   const compact = useCompact()
   const props = p.props
-  const items0 = useMemo(
-    () => itemsFrom(props.rows, props),
+  // A window (forge 47a-2): the server holds the records near the screen
+  // and says how many there are, where they start and each lane's count
+  const windowed = typeof props.count === 'number' && typeof props.offset === 'number'
+  const count = windowed ? (props.count as number) : 0
+  const offset = windowed ? (props.offset as number) : 0
+  const loaded = useMemo(
+    () => (windowed && Array.isArray(props.rows) ? (props.rows as Record<string, unknown>[]).map((r, i) => itemOf(r ?? {}, offset + i, props)) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.rows, props.startField, props.endField, props.durationField, props.milestoneField, props.groupField, props.labelField, props.colorField, props.linkField],
+    [windowed, offset, props.rows, props.startField, props.endField, props.durationField, props.milestoneField, props.groupField, props.labelField, props.colorField, props.linkField, props.highlight, props.highlightColor],
+  )
+  const items0 = useMemo(
+    () => (windowed ? loaded.filter((x): x is Item => !!x) : itemsFrom(props.rows, props)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [windowed, loaded, props.rows, props.startField, props.endField, props.durationField, props.milestoneField, props.groupField, props.labelField, props.colorField, props.linkField, props.highlight, props.highlightColor],
   )
   const [zoom, setZoom] = useState<Zoom>(zoomOf(props.zoom))
   useEffect(() => setZoom(zoomOf(props.zoom)), [props.zoom])
@@ -106,10 +121,21 @@ export default function Timeline(p: RendererProps) {
   const items = useMemo(() => held(items0, holds), [items0, holds])
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const links = useMemo(() => linksFrom(props.links, items), [props.links, items])
-  const rows = useMemo(() => rowsFor(items, !!str(props.groupField), collapsed), [items, props.groupField, collapsed])
+  const heldLoaded = useMemo(() => (windowed ? loaded.map((x) => (x ? byId.get(x.id) ?? x : undefined)) : []), [windowed, loaded, byId])
+  const rows = useMemo(
+    () => (windowed ? windowRows(count, offset, heldLoaded, str(props.groupField) ? lanesOf(props.lanes) ?? [] : undefined, collapsed) : rowsFor(items, !!str(props.groupField), collapsed)),
+    [windowed, count, offset, heldLoaded, props.lanes, items, props.groupField, collapsed],
+  )
   const today = useMemo(() => todayOf(props.today, Date.now()), [props.today])
   const [view, setView] = useState({ left: 0, width: 800 })
-  const spanned = useMemo(() => span(items0, zoom, today), [items0, zoom, today])
+  const spanned = useMemo(() => {
+    // a window's scale covers every record, not only those held
+    const edges = [props.spanFrom, props.spanTo].map((v) => {
+      const d = dayOf(v)
+      return d ? ({ start: d.day, end: d.day + (d.dateOnly ? 1 : 0) } as Item) : undefined
+    }).filter((x): x is Item => !!x)
+    return span([...items0, ...edges], zoom, today)
+  }, [items0, zoom, today, props.spanFrom, props.spanTo])
   const from = spanned.from
   // the scale runs at least to the right edge of the view
   const to = Math.max(spanned.to, Math.ceil(dayAt(Math.max(0, view.width - labelWidth), from, zoom)))
@@ -199,8 +225,8 @@ export default function Timeline(p: RendererProps) {
     if (at.start === it.start && at.end === it.end) return
     const out = moved(it, at.start, at.end)
     setHolds((h) => [...h.filter((x) => x.id !== it.id), { id: it.id, start: at.start, end: at.end, version: items0.find((x) => x.id === it.id)?.version, at: Date.now() }])
-    if (d.mode === 'move') p.emit('move', { ...out, alt: d.alt })
-    else p.emit('resize', { id: out.id, end: out.end })
+    if (d.mode === 'move') p.emit('move', { ...out, alt: d.alt, milestone: it.milestone, seq: it.version })
+    else p.emit('resize', { id: out.id, end: out.end, seq: it.version })
   }
 
   const onKey = (e: KeyboardEvent) => {
@@ -219,6 +245,37 @@ export default function Timeline(p: RendererProps) {
   const first = vitems[0]?.index ?? 0
   const last = vitems[vitems.length - 1]?.index ?? -1
   const totalHeight = virtual.getTotalSize()
+
+  // window: the records shown, when they near the edge of those held (or
+  // on first sight, so the server sizes it to the screen); at most every
+  // 100 ms (as the windowed lists do)
+  const sent = useRef('')
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const lastSent = useRef(0)
+  const emitRef = useRef(p.emit)
+  emitRef.current = p.emit
+  const shownRange = windowed ? recordRange(rows, first, last) : undefined
+  useEffect(() => {
+    if (!windowed || !shownRange || !p.handles('window')) return
+    const { first: a, last: b } = shownRange
+    const margin = Math.ceil((b - a + 1) / 2)
+    const end = offset + loaded.length
+    const near = (a < offset + margin && offset > 0) || (b > end - 1 - margin && end < count) || a < offset || b >= end
+    const key = `${a}:${b}`
+    if ((!near && sent.current !== '') || sent.current === key) return
+    const send = () => {
+      sent.current = key
+      lastSent.current = Date.now()
+      emitRef.current('window', { first: a, last: b })
+    }
+    clearTimeout(timer.current)
+    const wait = 100 - (Date.now() - lastSent.current)
+    if (wait <= 0) send()
+    else timer.current = setTimeout(send, wait)
+    // p.handles is stable for the node
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [windowed, shownRange?.first, shownRange?.last, offset, loaded.length, count])
+  useEffect(() => () => clearTimeout(timer.current), [])
   const ppd = xOf(1, 0, zoom)
 
   // Non-working days in view, shaded at day and week zoom
@@ -319,7 +376,7 @@ export default function Timeline(p: RendererProps) {
             const top = HEAD + v.start
             if (r.kind === 'group') {
               return (
-                <Box key={'g:' + r.group} style={{ position: 'absolute', top, left: 0, height: ROW, width: labelWidth + width }} sx={{ bgcolor: alpha(theme.palette.text.primary, 0.05), borderBottom: 1, borderColor: 'divider' }}>
+                <Box key={'g:' + (r.key ?? r.group)} style={{ position: 'absolute', top, left: 0, height: ROW, width: labelWidth + width }} sx={{ bgcolor: alpha(theme.palette.text.primary, 0.05), borderBottom: 1, borderColor: 'divider' }}>
                   <Box
                     style={{ position: 'sticky', left: 0, width: labelWidth, height: ROW, boxSizing: 'border-box' }}
                     sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 0.5, cursor: 'pointer', bgcolor: 'background.paper', borderRight: 1, borderColor: 'divider' }}
@@ -327,9 +384,10 @@ export default function Timeline(p: RendererProps) {
                     aria-expanded={!r.collapsed}
                     onClick={() =>
                       setCollapsed((c) => {
+                        const k = r.key ?? r.group
                         const n = new Set(c)
-                        if (n.has(r.group)) n.delete(r.group)
-                        else n.add(r.group)
+                        if (n.has(k)) n.delete(k)
+                        else n.add(k)
                         return n
                       })
                     }
@@ -340,6 +398,18 @@ export default function Timeline(p: RendererProps) {
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
                       {r.count}
+                    </Typography>
+                  </Box>
+                </Box>
+              )
+            }
+            if (r.kind === 'slot') {
+              // a record the window does not hold yet, or one without a start
+              return (
+                <Box key={'s:' + r.index} style={{ position: 'absolute', top, left: 0, height: ROW, width: labelWidth + width }} sx={{ borderBottom: 1, borderColor: alpha(theme.palette.divider, 0.4) }}>
+                  <Box style={{ position: 'sticky', left: 0, width: labelWidth, height: ROW, zIndex: 2, boxSizing: 'border-box' }} sx={{ display: 'flex', alignItems: 'center', px: 1, bgcolor: 'background.paper', borderRight: 1, borderColor: 'divider' }}>
+                    <Typography variant="body2" color="text.disabled">
+                      {props.loading || r.index < offset || r.index >= offset + loaded.length ? '…' : 'No start'}
                     </Typography>
                   </Box>
                 </Box>

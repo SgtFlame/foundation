@@ -33,6 +33,7 @@ import (
 const (
 	VirtualListType = "mui.virtualList"
 	VirtualGridType = "mui.virtualGrid"
+	TimelineType    = "mui.timeline"
 	windowHandler   = "window:"
 	windowState     = "_window_"
 	defaultPage     = 50
@@ -42,6 +43,20 @@ const (
 
 // Windowed reports whether a component type is a windowed collection.
 func Windowed(typ string) bool { return typ == VirtualListType || typ == VirtualGridType }
+
+// WindowedNode reports whether a node is drawn through a window: a
+// windowed collection, or a mui.timeline given an entity in place of rows
+// (forge 47a-2).
+func WindowedNode(n *Node) bool {
+	if Windowed(n.Type) {
+		return true
+	}
+	if n.Type != TimelineType {
+		return false
+	}
+	_, bound := n.Bind["entity"]
+	return n.Props["entity"] != nil || bound
+}
 
 // windowParams are the props that make a window's query.
 var windowParams = []string{"entity", "where", "filter", "sort", "fields", "expand"}
@@ -75,6 +90,25 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 	entity, _ := params["entity"].(string)
 	if entity == "" {
 		return ErrorNode(key, []Problem{{Message: n.Type + " needs an entity"}})
+	}
+	timeline := n.Type == TimelineType
+	groupField, startField, endField := "", "", ""
+	if timeline {
+		// A timeline's lanes are its group field's values in sort order, so
+		// the window is sorted by the group first (forge 47a-2)
+		groupField, _ = e.boundValue(r, out, "groupField").(string)
+		startField, _ = e.boundValue(r, out, "startField").(string)
+		endField, _ = e.boundValue(r, out, "endField").(string)
+		if startField == "" {
+			startField = "start"
+		}
+		if params["sort"] == nil {
+			sort := []any{}
+			if groupField != "" {
+				sort = append(sort, map[string]any{"field": groupField})
+			}
+			params["sort"] = append(sort, map[string]any{"field": startField}, map[string]any{"field": "_id"})
+		}
 	}
 	size := intProp(out.Props["pageSize"], defaultPage)
 	size = min(max(size, 1), maxPage)
@@ -214,6 +248,17 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 	}
 	// The total, for the scrollbar
 	countParams := map[string]any{"entity": entity, "aggregates": []any{map[string]any{"op": "count"}}}
+	if timeline {
+		// and per lane: its count, and the span the scale must cover
+		aggs := []any{map[string]any{"op": "count"}, map[string]any{"op": "min", "field": startField, "as": "from"}, map[string]any{"op": "max", "field": startField, "as": "lastStart"}}
+		if endField != "" {
+			aggs = append(aggs, map[string]any{"op": "max", "field": endField, "as": "to"})
+		}
+		countParams["aggregates"] = aggs
+		if groupField != "" {
+			countParams["groupBy"] = groupField
+		}
+	}
 	for _, p := range []string{"where", "filter"} {
 		if v, ok := params[p]; ok {
 			countParams[p] = v
@@ -228,7 +273,30 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 	if q := s.queries[here+"#count"]; q != nil {
 		q.lazy = true
 	}
-	if got != nil {
+	var lanes []any
+	var spanFrom, spanTo any
+	if got != nil && timeline {
+		total := 0
+		groups, _ := getPath(got, "groups").([]any)
+		for _, g := range groups {
+			n, _ := getPath(g, "values.count").(float64)
+			total += int(n)
+			lanes = append(lanes, map[string]any{"key": getPath(g, "key"), "count": int(n)})
+			for _, v := range []any{getPath(g, "values.from")} {
+				if v != nil && (spanFrom == nil || fmt.Sprint(v) < fmt.Sprint(spanFrom)) {
+					spanFrom = v
+				}
+			}
+			for _, v := range []any{getPath(g, "values.to"), getPath(g, "values.lastStart")} {
+				if v != nil && (spanTo == nil || fmt.Sprint(v) > fmt.Sprint(spanTo)) {
+					spanTo = v
+				}
+			}
+		}
+		if total >= offset+len(rows) {
+			count = total
+		}
+	} else if got != nil {
 		if n, ok := getPath(got, "groups.0.values.count").(float64); ok && int(n) >= offset+len(rows) {
 			count = int(n)
 		}
@@ -284,6 +352,20 @@ func (e *evaluator) windowed(r *Render, sc *scope, n *Node, path []string, key s
 	out.On["window"] = On{Handler: windowHandler + statePath, Payload: map[string]any{"first": "event.first", "last": "event.last"}}
 	if n.Type == VirtualGridType {
 		out.Props["rows"] = rows
+		return out
+	}
+	if timeline {
+		delete(out.Props, "entity")
+		delete(out.Bind, "entity")
+		delete(out.Bind, "rows")
+		out.Props["rows"] = rows
+		if groupField != "" {
+			if lanes == nil {
+				lanes = []any{}
+			}
+			out.Props["lanes"] = lanes
+		}
+		out.P("spanFrom", spanFrom, "spanTo", spanTo)
 		return out
 	}
 	// A virtualList's rows: its template once per record
