@@ -1,0 +1,955 @@
+{
+  "id": "gtm-sendEvent",
+  "name": "Take a bulk email event",
+  "description": "The job taking one mail.bulk event (forge 62c-1c), as the app, keyed by the message: the send's recipient with that message id becomes delivered (unless it already bounced or complained), bounced with the reason or complained, or keeps when it was first opened and clicked and the last link. A permanent bounce or a complaint suppresses the address at once (bounced or complained), whatever send it came from. After a bounce or complaint, once 100 of the send's emails went, the send pauses itself when the share of bounces or complaints passes its limits.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "kind",
+            "type": "string",
+            "description": "delivered, bounced, complained, opened or clicked"
+          },
+          {
+            "id": "messageId",
+            "type": "string",
+            "description": "The provider's message id"
+          },
+          {
+            "id": "to",
+            "type": "string",
+            "description": "The recipient's address"
+          },
+          {
+            "id": "at",
+            "type": "string",
+            "description": "When it happened, RFC 3339"
+          },
+          {
+            "id": "bounceType",
+            "type": "string",
+            "description": "A bounce's type, permanent or transient"
+          },
+          {
+            "id": "reason",
+            "type": "string",
+            "description": "A bounce's reason"
+          },
+          {
+            "id": "url",
+            "type": "string",
+            "description": "The link a click followed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rowQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {messageId: string(messageId ?? \"\") == \"\" ? \"-\" : string(messageId)}, limit: 1}"
+      }
+    },
+    {
+      "id": "rows",
+      "type": "records.query",
+      "title": "The send's recipient",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSendTo"
+      }
+    },
+    {
+      "id": "addr",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "lower(trim(string(to ?? \"\")))"
+      }
+    },
+    {
+      "id": "supQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {value: addr == \"\" ? \"-\" : addr}, limit: 1}"
+      }
+    },
+    {
+      "id": "sups",
+      "type": "records.query",
+      "title": "Whether it is suppressed already",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSuppression"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What changes",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = first(records ?? []);\nlet st = string(r?.status ?? \"\");\nlet k = string(kind ?? \"\");\nlet set = k == \"delivered\" ? (st in [\"bounced\", \"complained\"] ? nil : {status: \"delivered\"})\n  : k == \"bounced\" ? (string(bounceType ?? \"\") == \"permanent\" ? {status: \"bounced\", reason: string(reason ?? \"\")} : {reason: \"Bounced for now: \" + string(reason ?? \"\")})\n  : k == \"complained\" ? {status: \"complained\"}\n  : k == \"opened\" ? (string(r?.openedAt ?? \"\") == \"\" ? {openedAt: at} : nil)\n  : k == \"clicked\" ? (string(r?.clickedAt ?? \"\") == \"\" ? {clickedAt: at, lastUrl: string(url ?? \"\")} : {lastUrl: string(url ?? \"\")})\n  : nil;\nlet suppress = ((k == \"bounced\" \u0026\u0026 string(bounceType ?? \"\") == \"permanent\") || k == \"complained\") \u0026\u0026 addr != \"\" \u0026\u0026 len(already ?? []) == 0;\n{row: r == nil ? \"\" : string(r._id), send: string(r?.send ?? \"\"), set: r == nil ? nil : set,\n suppress: suppress, why: k == \"complained\" ? \"complained\" : \"bounced\",\n check: r != nil \u0026\u0026 k in [\"bounced\", \"complained\"]}"
+      }
+    },
+    {
+      "id": "hasSet",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.set != nil"
+      }
+    },
+    {
+      "id": "setIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "rowId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.row"
+      }
+    },
+    {
+      "id": "setArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSendTo\", set: plan.set}"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "title": "Keep it on the recipient",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "doSup",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.suppress"
+      }
+    },
+    {
+      "id": "supIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "supId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "supArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{value: addr, reason: plan.why, note: \"From the provider: \" + string(kind) + (string(reason ?? \"\") != \"\" ? \" (\" + string(reason) + \")\" : \"\")}"
+      }
+    },
+    {
+      "id": "suppress",
+      "type": "live.sendCommand",
+      "title": "Suppress the address",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.suppress"
+      }
+    },
+    {
+      "id": "check",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.check"
+      }
+    },
+    {
+      "id": "checkIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "sendId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.send == \"\" ? \"none\" : plan.send"
+      }
+    },
+    {
+      "id": "send",
+      "type": "records.get",
+      "title": "The send",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSend"
+      }
+    },
+    {
+      "id": "allQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {send: plan.send == \"\" ? \"-\" : plan.send}, limit: 20000}"
+      }
+    },
+    {
+      "id": "all",
+      "type": "records.query",
+      "title": "Its recipients",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmSendTo"
+      }
+    },
+    {
+      "id": "judge",
+      "type": "data.expression",
+      "title": "Whether it passed its limits",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let sent = filter(recips ?? [], {string(#.status ?? \"\") in [\"sent\", \"delivered\", \"bounced\", \"complained\"]});\nlet n = len(sent);\nlet b = len(filter(sent, {string(#.status) == \"bounced\"}));\nlet c = len(filter(sent, {string(#.status) == \"complained\"}));\nlet bl = float(record?.bounceLimit ?? 5); let cl = float(record?.complaintLimit ?? 0.1);\nlet br = n == 0 ? 0.0 : 100.0 * float(b) / float(n); let cr = n == 0 ? 0.0 : 100.0 * float(c) / float(n);\nlet over = n \u003e= 100 \u0026\u0026 (br \u003e bl || cr \u003e cl);\n{pause: over \u0026\u0026 string(record?.status ?? \"\") == \"sending\",\n reason: br \u003e bl ? sprintf(\"%.1f%% of %d emails bounced, past the %.1f%% limit: clean the list before resuming\", br, n, bl)\n   : sprintf(\"%.2f%% of %d emails were marked as spam, past the %.2f%% limit: check who it goes to before resuming\", cr, n, cl)}"
+      }
+    },
+    {
+      "id": "pause",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "judge.pause"
+      }
+    },
+    {
+      "id": "pauseIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 0
+      }
+    },
+    {
+      "id": "pauseArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{reason: judge.reason}"
+      }
+    },
+    {
+      "id": "pauseIt",
+      "type": "live.sendCommand",
+      "title": "Pause the send",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.send.pause"
+      }
+    },
+    {
+      "id": "doneStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"done\""
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Done",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "Always done"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "messageId"
+      },
+      "to": {
+        "node": "rowQ",
+        "pin": "messageId"
+      }
+    },
+    {
+      "from": {
+        "node": "rowQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "to"
+      },
+      "to": {
+        "node": "addr",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supQ",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "supQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sups",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "sups",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "already"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "bounceType"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "bounceType"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "reason"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "reason"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "at"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "url"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasSet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "setIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rowId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "setIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rowId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "setArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "supIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "supIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "setIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "supIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doSup",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "doSup",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "supIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "suppress",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "supId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "suppress",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supArgs",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "supArgs",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "reason"
+      },
+      "to": {
+        "node": "supArgs",
+        "pin": "reason"
+      }
+    },
+    {
+      "from": {
+        "node": "supArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "suppress",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "suppress",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "checkIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "suppress",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "checkIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "supIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "checkIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "check",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "checkIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sendId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "sendId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "allQ",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "allQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "all",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "records"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "recips"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "record"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pause",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "checkIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "pauseIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pause",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pauseIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "pauseIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "pauseIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sendId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pauseIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pauseArgs",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "pauseArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pauseIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "pauseIt",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pauseIt",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pauseIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "checkIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doneStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    }
+  ]
+}

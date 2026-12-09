@@ -1,0 +1,422 @@
+{
+  "id": "cmd-gtm-send-schedule",
+  "name": "gtm.send.schedule",
+  "description": "Schedules the target email send (forge 62c-1c): checks it has a topic, a mail.bulk connection, a from address, a subject and a body, sets sendAt, raises its generation, makes it scheduled and enqueues its first batch (gtm-sendBatch) at that time, keyed by the send so its batches run one at a time, in the same commit. Refused for a send already sending, sent or cancelled.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "send.schedule",
+    "title": "Schedule an email send",
+    "description": "Schedules the target email send (gtmSend) to start at at (UTC, RFC 3339; its sendAt when left out; now when neither). Each batch of up to 50 goes only to contacts of its segment whose latest consent for its topic is granted and whose address is not suppressed, checked as the batch goes. Marketers only.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "description": "When it starts, UTC, RFC 3339; its sendAt, or now, when left out"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "gtmSend",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "title": "What it becomes",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let s = state;\nlet st = string(s?.status ?? \"\");\nlet at = trim(string(args?.at ?? \"\")) != \"\" ? trim(string(args.at)) : string(s?.sendAt ?? \"\") != \"\" ? string(s.sendAt) : now().UTC().Format(\"2006-01-02T15:04:05Z\");\nlet from = trim(string(s?.from ?? \"\"));\nlet gen = int(s?.generation ?? 0) + 1;\n{problem: s == nil ? \"there is no email send \" + target\n   : st in [\"sending\", \"sent\", \"cancelled\"] ? \"it is already \" + st\n   : st == \"paused\" ? \"it is paused: resume it instead\"\n   : string(s.topic ?? \"\") == \"\" ? \"choose its topic: only contacts who consented to it get it\"\n   : string(s.connection ?? \"\") == \"\" ? \"choose the bulk email connection it goes through\"\n   : !(from matches \"^[^@ ]+@[^@ ]+\\\\.[^@ ]+$\") ? \"give it a from address on a domain the connection verified\"\n   : trim(string(s.subject ?? \"\")) == \"\" ? \"give it a subject\"\n   : trim(string(s.html ?? \"\")) == \"\" \u0026\u0026 trim(string(s.text ?? \"\")) == \"\" ? \"give it a body\"\n   : !(at matches \"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}\") ? \"the time \" + at + \" is not RFC 3339\" : \"\",\n at: at, gen: gen,\n set: {status: \"scheduled\", sendAt: at, generation: gen, problem: nil}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "decide.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "decide.set"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "It is scheduled",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSend"
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "title": "One job per send, run and batch",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"gtm-send-\" + target + \"-g\" + string(decide.gen) + \"-b1\""
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{send: target, generation: decide.gen, batch: 1}"
+      }
+    },
+    {
+      "id": "runAt",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.at"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"gtm-send-\" + target"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Its first batch, at its time",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-sendBatch"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runAt",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "key",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "runAt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "key"
+      }
+    }
+  ]
+}

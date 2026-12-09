@@ -1,0 +1,224 @@
+{
+  "id": "gtm-onBulkBounced",
+  "name": "Bulk email event: bounced",
+  "description": "Takes mail.bulk's bounced event from any bulk email connection (forge 62c-1c): enqueues gtm-sendEvent as the app, once per event, keyed by the message so one message's events are taken in turn.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "connector.on",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "contract": "mail.bulk@1",
+        "event": "bounced",
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "id": "messageId",
+            "name": "messageId",
+            "type": "string"
+          },
+          {
+            "id": "to",
+            "name": "to",
+            "type": "string"
+          },
+          {
+            "id": "at",
+            "name": "at",
+            "type": "string"
+          },
+          {
+            "id": "type",
+            "name": "type",
+            "type": "string"
+          },
+          {
+            "id": "reason",
+            "name": "reason",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{kind: \"bounced\", messageId: messageId, to: to, at: at, bounceType: btype, reason: reason}"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"gtm-msg-\" + messageId"
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"gtm-evt-\" + connection + \"-\" + id"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Take the event",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-sendEvent"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "messageId"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "messageId"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "to"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "at"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "type"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "btype"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "reason"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "reason"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "messageId"
+      },
+      "to": {
+        "node": "key",
+        "pin": "messageId"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    }
+  ]
+}

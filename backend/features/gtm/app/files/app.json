@@ -27,7 +27,9 @@
     "gtmScoreRule",
     "gtmScoreEvent",
     "crmActivity",
-    "crmCompany"
+    "crmCompany",
+    "gtmSend",
+    "gtmSendTo"
   ],
   "commands": [
     {
@@ -106,6 +108,34 @@
       "action": "entity:gtmProfile.update",
       "title": "Set a lifecycle stage",
       "description": "Sets the lifecycle stage of the target contact's marketing profile, making the profile when it has none: args {stage, source?, force?}; only forward unless force"
+    },
+    {
+      "type": "send.schedule",
+      "graph": "cmd-gtm-send-schedule",
+      "action": "entity:gtmSend.update",
+      "title": "Schedule an email send",
+      "description": "Schedules the target email send to start at args.at (its sendAt, or now): checks it has a topic, a connection, a from address, a subject and a body, makes it scheduled and enqueues its first batch"
+    },
+    {
+      "type": "send.pause",
+      "graph": "cmd-gtm-send-pause",
+      "action": "entity:gtmSend.update",
+      "title": "Pause an email send",
+      "description": "Pauses the target scheduled or sending email send: no further batch goes until it is resumed; args {reason?}"
+    },
+    {
+      "type": "send.resume",
+      "graph": "cmd-gtm-send-resume",
+      "action": "entity:gtmSend.update",
+      "title": "Resume an email send",
+      "description": "Resumes the target paused email send from where it stopped, checking consents again"
+    },
+    {
+      "type": "send.cancel",
+      "graph": "cmd-gtm-send-cancel",
+      "action": "entity:gtmSend.update",
+      "title": "Cancel an email send",
+      "description": "Cancels the target email send that has not finished: nothing more is sent"
     }
   ],
   "roles": [
@@ -132,7 +162,9 @@
         "entity:gtmConsent.*",
         "entity:gtmSuppression.*",
         "entity:gtmScoreRule.*",
-        "entity:gtmScoreEvent.read"
+        "entity:gtmScoreEvent.read",
+        "entity:gtmSend.*",
+        "entity:gtmSendTo.read"
       ]
     },
     {
@@ -157,7 +189,9 @@
         "entity:gtmConsent.read",
         "entity:gtmSuppression.read",
         "entity:gtmScoreRule.read",
-        "entity:gtmScoreEvent.read"
+        "entity:gtmScoreEvent.read",
+        "entity:gtmSend.read",
+        "entity:gtmSendTo.read"
       ]
     },
     {
@@ -210,7 +244,9 @@
         "entity:gtmScoreEvent.*",
         "entity:gtmConsent.read",
         "entity:gtmSegment.read",
-        "entity:gtmPersona.read"
+        "entity:gtmPersona.read",
+        "entity:gtmSend.*",
+        "entity:gtmSendTo.*"
       ],
       "agentWarning": "A Lifecycle keeper reads every CRM contact, company, deal, stage and activity"
     }
@@ -374,6 +410,36 @@
       "graph": "gtm-onFitAsked",
       "title": "A contact changed",
       "description": "When fitScoring is on, scores a new or changed contact's fit against the segments in the background (forge 62b-4)"
+    },
+    {
+      "id": "onBulkDelivered",
+      "graph": "gtm-onBulkDelivered",
+      "title": "An email was delivered",
+      "description": "Marks the send's recipient delivered (forge 62c-1c)"
+    },
+    {
+      "id": "onBulkBounced",
+      "graph": "gtm-onBulkBounced",
+      "title": "An email bounced",
+      "description": "Marks the send's recipient bounced, suppresses the address on a permanent bounce and pauses the send past its bounce limit (forge 62c-1c)"
+    },
+    {
+      "id": "onBulkComplained",
+      "graph": "gtm-onBulkComplained",
+      "title": "An email was marked as spam",
+      "description": "Marks the send's recipient complained, suppresses the address and pauses the send past its complaint limit (forge 62c-1c)"
+    },
+    {
+      "id": "onBulkOpened",
+      "graph": "gtm-onBulkOpened",
+      "title": "An email was opened",
+      "description": "Keeps when the send's recipient first opened it (forge 62c-1c)"
+    },
+    {
+      "id": "onBulkClicked",
+      "graph": "gtm-onBulkClicked",
+      "title": "A link in an email was followed",
+      "description": "Keeps when the send's recipient first followed a link, and which (forge 62c-1c)"
     }
   ],
   "requires": {
@@ -416,11 +482,29 @@
           "type": "boolean",
           "title": "Score fit with AI",
           "description": "Ask the model how well each new or changed contact fits the plans' segments and personas (0 to 100, with why); each scoring is one model call"
+        },
+        "postalAddress": {
+          "type": "string",
+          "title": "Postal address",
+          "description": "The business's postal address, printed at the foot of every marketing email as the law asks (CAN-SPAM); sends are refused without it"
+        },
+        "dailyCap": {
+          "type": "integer",
+          "title": "Daily sends per connection",
+          "description": "At most this many marketing emails a UTC day through one connection, shared by every send; 0 for no cap"
+        },
+        "perSecond": {
+          "type": "number",
+          "title": "Sends per second",
+          "description": "At most this many marketing emails a second through one connection (Amazon SES starts at 1 a second in its sandbox, 14 after); 0 for no pace"
         }
       }
     },
     "defaults": {
-      "fitScoring": false
+      "fitScoring": false,
+      "postalAddress": "",
+      "dailyCap": 10000,
+      "perSecond": 10
     }
   }
 }
