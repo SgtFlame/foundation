@@ -1,0 +1,1 @@
+| [BulkMail.md](BulkMail.md) | Bulk email: `mail.bulk@1` (sending domains, keyed sends with merge fields and per-recipient headers, delivery, bounce, complaint, open and click events), the Bulk mail test server `bulktest.mail`, the contract suite (forge 62c-1a) |
