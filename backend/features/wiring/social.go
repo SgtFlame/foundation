@@ -8,6 +8,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/social"
 	"github.com/SgtFlame/foundation/backend/features/social/bluesky"
 	"github.com/SgtFlame/foundation/backend/features/social/mastodon"
+	socialnodes "github.com/SgtFlame/foundation/backend/features/social/nodes"
 	"github.com/SgtFlame/foundation/backend/features/social/socialtest"
 )
 
@@ -22,6 +23,7 @@ func init() {
 			social.Contribute(reg)
 			connectors.ContributeBuiltins(reg, "social", nil, []connectors.Type{bluesky.Type(), mastodon.Type()})
 			socialtest.Contribute(reg)
+			socialnodes.Contribute(reg, func() string { return env.Knowledge().Root }) // Images for a post (62h-2c)
 			socialtest.ContributeLive(reg, func() connections.Deps { return env.Connections() }) // socialtest.call, for forge socialtest
 			return nil
 		},

@@ -2,7 +2,7 @@
   "id": "gtmSocialPost",
   "name": "Social post",
   "owner": "app:gtm",
-  "description": "A content item's text for one social network (forge 62h-1), with its images from Volumes and its schedule; published by hand until 62h-2 publishes it.",
+  "description": "A content item's text for one social network (forge 62h-1), with its images from Volumes and its schedule; published at its time through its connection by a keyed job (62h-2c), held when it needs approval and its latest approval does not cover it, its likes, reposts, replies, impressions and clicks read back every hour.",
   "titleField": "text",
   "fields": [
     {
@@ -91,6 +91,10 @@
           "name": "Scheduled"
         },
         {
+          "id": "held",
+          "name": "Held for approval"
+        },
+        {
           "id": "published",
           "name": "Published"
         },
@@ -126,7 +130,84 @@
       "id": "url",
       "name": "Published at",
       "type": "text",
-      "description": "Where it was published"
+      "description": "Where it was published: its address at the network"
+    },
+    {
+      "id": "connection",
+      "name": "Connection",
+      "type": "connection",
+      "description": "The social.publishing connection it is published through (the account)",
+      "contract": "social.publishing@1"
+    },
+    {
+      "id": "needsApproval",
+      "name": "Needs approval",
+      "type": "bool",
+      "description": "Publish only while its latest approval covers it as it is now",
+      "default": false
+    },
+    {
+      "id": "alts",
+      "name": "Image descriptions",
+      "type": "list",
+      "description": "Each image's description for people who cannot see it, in the images' order",
+      "items": {
+        "type": "text"
+      }
+    },
+    {
+      "id": "postId",
+      "name": "Post id",
+      "type": "text",
+      "description": "Its id at the network once published (an at:// URI on Bluesky, a status id on Mastodon)"
+    },
+    {
+      "id": "publishedAt",
+      "name": "Published",
+      "type": "dateTime",
+      "description": "When it was published (UTC)"
+    },
+    {
+      "id": "problem",
+      "name": "Problem",
+      "type": "text",
+      "description": "Why it failed or is held"
+    },
+    {
+      "id": "likes",
+      "name": "Likes",
+      "type": "number",
+      "description": "Likes (favourites), as last read"
+    },
+    {
+      "id": "reposts",
+      "name": "Reposts",
+      "type": "number",
+      "description": "Reposts (boosts), as last read"
+    },
+    {
+      "id": "replies",
+      "name": "Replies",
+      "type": "number",
+      "description": "Replies, as last read"
+    },
+    {
+      "id": "impressions",
+      "name": "Impressions",
+      "type": "number",
+      "description": "Times it was shown, where the network tells"
+    },
+    {
+      "id": "clicks",
+      "name": "Clicks",
+      "type": "number",
+      "description": "Link clicks, where the network tells"
+    },
+    {
+      "id": "metricsAt",
+      "name": "Metrics read",
+      "type": "dateTime",
+      "description": "When its counts were last read (UTC)"
     }
   ],
   "indexes": [
@@ -146,6 +227,12 @@
       "id": "by_batch",
       "fields": [
         "batch"
+      ]
+    },
+    {
+      "id": "by_status",
+      "fields": [
+        "status"
       ]
     }
   ]

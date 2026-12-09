@@ -51,7 +51,7 @@
       "graph": "cmd-gtm-content-approve",
       "action": "entity:gtmContentItem.update",
       "title": "Approve content",
-      "description": "Approves the target content item and its social posts: scheduled when it has a date, else approved"
+      "description": "Approves the target content item and its social posts: scheduled when it has a date, else approved; a scheduled post with a connection publishes at its time (forge 62h-2c)"
     },
     {
       "type": "content.discard",
@@ -59,6 +59,20 @@
       "action": "entity:gtmContentItem.delete",
       "title": "Discard proposals",
       "description": "Deletes the proposals of the target batch still waiting for review, with their social posts, in one commit"
+    },
+    {
+      "type": "post.schedule",
+      "graph": "cmd-gtm-post-schedule",
+      "action": "entity:gtmSocialPost.update",
+      "title": "Schedule a social post",
+      "description": "Schedules the target social post to publish at its time through its connection, enqueuing the publish job in the same commit (forge 62h-2c): args {at?, connection?, needsApproval?}; Marketers only"
+    },
+    {
+      "type": "post.unschedule",
+      "graph": "cmd-gtm-post-unschedule",
+      "action": "entity:gtmSocialPost.update",
+      "title": "Unschedule a social post",
+      "description": "Takes the target social post off the schedule: it becomes approved and its publish job does nothing (forge 62h-2c)"
     }
   ],
   "roles": [
@@ -214,6 +228,12 @@
       "graph": "gtm-onPlanPage",
       "title": "A plan's living page was linked",
       "description": "Gives the keeper of a plan's living page the Plan reader role on the plan, as the app, once (forge 62m-2c)"
+    },
+    {
+      "id": "onMetricsHour",
+      "graph": "gtm-onMetricsHour",
+      "title": "Social posts' metrics",
+      "description": "Every hour, as the app, reads back the likes, reposts, replies, impressions and clicks of the posts published in the last 30 days through their connections (forge 62h-2c)"
     }
   ],
   "requires": {
@@ -225,7 +245,8 @@
       "crm"
     ],
     "optionalApps": [
-      "tasks"
+      "tasks",
+      "approvals"
     ]
   }
 }

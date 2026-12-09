@@ -1,0 +1,2 @@
+## Forge 62h-2c: scheduled posts publish
+Built 2026-12-09 (`documentation/GTM.md` › *Built in forge 62h-2c*): `gtm.post.schedule`/`unschedule`, the `gtm-publishPost` job (keyed `post.create`, the approval gate when `needsApproval`), hourly metrics as the app, and the node *Images for a post* (`social.images`). Later parts: publish a post only through `gtm.post.schedule` (or `gtm.content.approve`), never by calling `post.create` yourself, so the job id and the post key keep it to one publication; a dashboard reads the counts from `gtmSocialPost`.
