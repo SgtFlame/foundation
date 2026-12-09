@@ -111,7 +111,7 @@
       "graph": "fn-dashboards-addWidget",
       "title": "Add a widget",
       "effect": "write",
-      "description": "Adds a widget to a dashboard (args {dashboard, title, kind: stat|bar|line|area|pie|funnel|table, spec: {entity, where?, filter?, groupBy?, bucket?: {unit: day|week|month|quarter|year, zone?}, measures?: [{op: count|sum|avg|min|max, field?, as?}], dateField?, ownerField?}, size?, note?}), after reading the spec once: a spec that does not fit is not added and its problem is given"
+      "description": "Adds a widget to a dashboard (args {dashboard, title, kind: stat|bar|line|area|pie|funnel|table, spec: {entity, where?, filter?, groupBy?, bucket?: {unit: day|week|month|quarter|year, zone?}, measures?: [{op: count|sum|avg|min|max, field?, as?}], dateField?, ownerField?, format?: number|money|percent|duration, currency?}, size?, note?}), after reading the spec once: a spec that does not fit is not added and its problem is given"
     },
     {
       "name": "fromTemplate",
