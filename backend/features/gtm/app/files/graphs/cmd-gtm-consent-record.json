@@ -1,0 +1,437 @@
+{
+  "id": "cmd-gtm-consent-record",
+  "name": "gtm.consent.record",
+  "description": "Records a contact's consent for a topic as a new gtmConsent at the target id (forge 62b-1): granted, withdrawn or pending, with its basis, how and where it was given, the words shown (the topic's consent text when none is given), the time and who recorded it. Consents are evidence: nothing changes or deletes one, and a contact's consent for a topic is its latest. Refused for a missing contact or topic, an unknown state, or a grant of a retired topic.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "consent.record",
+    "title": "Record consent",
+    "description": "Records a contact's consent for a topic as new evidence (the target is the new consent's id): state granted, withdrawn or pending; basis consent (the default) or legitimateInterest; how form, page, preferences, confirmation, import, manual (the default) or conversation. Marketers only.",
+    "args": {
+      "type": "object",
+      "required": [
+        "contact",
+        "topic",
+        "state"
+      ],
+      "properties": {
+        "contact": {
+          "type": "string",
+          "description": "The CRM contact's id"
+        },
+        "topic": {
+          "type": "string",
+          "description": "The topic's id"
+        },
+        "state": {
+          "type": "string",
+          "description": "granted, withdrawn or pending"
+        },
+        "basis": {
+          "type": "string",
+          "description": "consent (the default) or legitimateInterest"
+        },
+        "how": {
+          "type": "string",
+          "description": "form, page, preferences, confirmation, import, manual (the default) or conversation"
+        },
+        "source": {
+          "type": "string",
+          "description": "The form, page or import it came from"
+        },
+        "shown": {
+          "type": "string",
+          "description": "The words the person saw; the topic's consent text when left out"
+        },
+        "note": {
+          "type": "string",
+          "description": "Anything else worth keeping"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "gtmConsent",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "contactId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args?.contact ?? \"\")"
+      }
+    },
+    {
+      "id": "contact",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "topicId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args?.topic ?? \"\")"
+      }
+    },
+    {
+      "id": "topic",
+      "type": "records.get",
+      "title": "The topic",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmTopic"
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let st = string(args?.state ?? \"\");\nlet basis = string(args?.basis ?? \"\") == \"\" ? \"consent\" : string(args.basis);\nlet how = string(args?.how ?? \"\") == \"\" ? \"manual\" : string(args.how);\nlet shown = string(args?.shown ?? \"\") != \"\" ? string(args.shown) : string(topic?.shown ?? \"\");\n{problem: state != nil ? \"there is already a consent \" + target\n   : contact == nil ? \"there is no contact \" + string(args?.contact ?? \"\")\n   : topic == nil ? \"there is no topic \" + string(args?.topic ?? \"\")\n   : !(st in [\"granted\", \"withdrawn\", \"pending\"]) ? \"the state must be granted, withdrawn or pending\"\n   : !(basis in [\"consent\", \"legitimateInterest\"]) ? \"the basis must be consent or legitimateInterest\"\n   : !(how in [\"form\", \"page\", \"preferences\", \"confirmation\", \"import\", \"manual\", \"conversation\"]) ? \"how must be form, page, preferences, confirmation, import, manual or conversation\"\n   : st != \"withdrawn\" \u0026\u0026 string(topic?.status ?? \"active\") == \"retired\" ? \"the topic \" + string(topic.name) + \" is retired\" : \"\",\n values: {contact: string(args?.contact ?? \"\"), topic: string(args?.topic ?? \"\"), state: st, basis: basis, how: how,\n   source: string(args?.source ?? \"\"), shown: shown, note: string(args?.note ?? \"\"), at: clock,\n   by: string(kind ?? \"\") == \"user\" \u0026\u0026 string(me ?? \"\") != \"\" ? string(me) : nil}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "decide.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "decide.values"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The consent",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmConsent"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "contactId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "contactId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contact",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "topicId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "topicId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "topic",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "contact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "topic",
+        "pin": "record"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}

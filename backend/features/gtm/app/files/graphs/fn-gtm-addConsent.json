@@ -1,0 +1,379 @@
+{
+  "id": "fn-gtm-addConsent",
+  "name": "Record consent",
+  "description": "Records a contact's consent for a topic (forge 62b-1) as new evidence through gtm.consent.record, as the caller, with a new id: granted, withdrawn or pending; basis consent or legitimateInterest; how and where. Gives the consent's id and a summary, or why it was refused.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "variables": [
+    {
+      "id": "made",
+      "name": "Made",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "contact",
+            "type": "string",
+            "description": "The CRM contact's id"
+          },
+          {
+            "id": "topic",
+            "type": "string",
+            "description": "The topic's id"
+          },
+          {
+            "id": "state",
+            "type": "string",
+            "description": "granted, withdrawn or pending"
+          },
+          {
+            "id": "basis",
+            "type": "string",
+            "optional": true,
+            "description": "consent (the default) or legitimateInterest (one-to-one outreach only)"
+          },
+          {
+            "id": "how",
+            "type": "string",
+            "optional": true,
+            "description": "form, page, preferences, confirmation, import, manual (the default) or conversation"
+          },
+          {
+            "id": "source",
+            "type": "string",
+            "optional": true,
+            "description": "The form, page or import it came from"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "optional": true,
+            "description": "Anything else worth keeping, such as what the person said"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "title": "Keep the new id",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "variable": "made",
+        "type": "string"
+      }
+    },
+    {
+      "id": "madeV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "made",
+        "type": "string"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{contact: string(contact ?? \"\"), topic: string(topic ?? \"\"), state: string(state ?? \"\"), basis: string(basis ?? \"\"), how: string(how ?? \"\"), source: string(source ?? \"\"), note: string(note ?? \"\")}"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.consent.record"
+      }
+    },
+    {
+      "id": "summary",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Recorded consent \" + string(state ?? \"\") + \" for contact \" + string(contact ?? \"\") + \" on topic \" + string(topic ?? \"\")"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Recorded",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "consent",
+            "type": "string",
+            "description": "The new consent's id"
+          },
+          {
+            "id": "summary",
+            "type": "string",
+            "description": "What was recorded"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "args",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "topic"
+      },
+      "to": {
+        "node": "args",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "state"
+      },
+      "to": {
+        "node": "args",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "basis"
+      },
+      "to": {
+        "node": "args",
+        "pin": "basis"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "how"
+      },
+      "to": {
+        "node": "args",
+        "pin": "how"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "source"
+      },
+      "to": {
+        "node": "args",
+        "pin": "source"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "note"
+      },
+      "to": {
+        "node": "args",
+        "pin": "note"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "madeV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "state"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "topic"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "madeV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "consent"
+      }
+    },
+    {
+      "from": {
+        "node": "summary",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "summary"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "error"
+      }
+    }
+  ]
+}

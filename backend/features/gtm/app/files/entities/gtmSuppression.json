@@ -1,0 +1,81 @@
+{
+  "id": "gtmSuppression",
+  "name": "Suppression",
+  "owner": "app:gtm",
+  "description": "An address or a whole domain no marketing email may go to (forge 62b-1): unsubscribed from everything, bounced, complained or added by hand. Checked at the moment of sending, whatever the consents say.",
+  "titleField": "value",
+  "fields": [
+    {
+      "id": "value",
+      "name": "Address or domain",
+      "type": "text",
+      "description": "The lowercased email address, or a domain such as example.com",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "address or domain",
+      "options": [
+        {
+          "id": "address",
+          "name": "Address"
+        },
+        {
+          "id": "domain",
+          "name": "Domain"
+        }
+      ],
+      "required": true,
+      "default": "address"
+    },
+    {
+      "id": "reason",
+      "name": "Reason",
+      "type": "enum",
+      "description": "Why it is suppressed",
+      "options": [
+        {
+          "id": "unsubscribed",
+          "name": "Unsubscribed"
+        },
+        {
+          "id": "bounced",
+          "name": "Bounced"
+        },
+        {
+          "id": "complained",
+          "name": "Complained"
+        },
+        {
+          "id": "manual",
+          "name": "By hand"
+        }
+      ],
+      "required": true,
+      "default": "manual"
+    },
+    {
+      "id": "at",
+      "name": "At",
+      "type": "dateTime",
+      "description": "When it was suppressed"
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "text",
+      "description": "Anything else worth keeping"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_value",
+      "fields": [
+        "value"
+      ]
+    }
+  ]
+}

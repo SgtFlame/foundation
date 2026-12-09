@@ -1,0 +1,54 @@
+{
+  "id": "gtmTopic",
+  "name": "Topic",
+  "owner": "app:gtm",
+  "description": "Something people subscribe to (forge 62b-1), such as the newsletter or product news. Marketing email to a topic goes only to contacts whose latest consent for it is granted (basis consent) and whose address is not suppressed.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The topic's name, such as Newsletter",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "longText",
+      "description": "What subscribers get and how often, as shown in the preference centre"
+    },
+    {
+      "id": "shown",
+      "name": "Consent text",
+      "type": "longText",
+      "description": "The words shown where people subscribe; kept on each consent as evidence"
+    },
+    {
+      "id": "doubleOptIn",
+      "name": "Double opt-in",
+      "type": "bool",
+      "description": "Whether a sign-up waits for the person to confirm by email before it counts",
+      "default": true
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "active, or retired (no longer offered; nothing new is granted)",
+      "options": [
+        {
+          "id": "active",
+          "name": "Active"
+        },
+        {
+          "id": "retired",
+          "name": "Retired"
+        }
+      ],
+      "default": "active"
+    }
+  ],
+  "indexes": []
+}

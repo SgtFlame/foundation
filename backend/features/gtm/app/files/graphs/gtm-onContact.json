@@ -1,0 +1,89 @@
+{
+  "id": "gtm-onContact",
+  "name": "A contact was added",
+  "description": "When a CRM contact is added (forge 62b-1), makes its marketing profile as the app (gtm.profile.stage at the contact's id): a subscriber when its source is newsletter, else a lead, with the contact's source as the lead source. A contact that already has a profile keeps it.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let src = string(record?.source ?? \"\");\n{stage: lower(src) == \"newsletter\" ? \"subscriber\" : \"lead\", source: src}"
+      }
+    },
+    {
+      "id": "stage",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.profile.stage"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "args",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "stage",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "stage",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stage",
+        "pin": "args"
+      }
+    }
+  ]
+}

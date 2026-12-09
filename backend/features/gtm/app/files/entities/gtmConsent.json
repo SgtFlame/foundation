@@ -1,0 +1,154 @@
+{
+  "id": "gtmConsent",
+  "name": "Consent",
+  "owner": "app:gtm",
+  "description": "One piece of evidence about a contact and a topic (forge 62b-1): granted, withdrawn or pending (waiting for a double opt-in confirmation), when, how, from which form or page, and the words shown. Never changed or deleted: a contact's consent for a topic is its latest record, read at the moment it is asked (gtm.mayEmail).",
+  "titleField": "state",
+  "fields": [
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The CRM contact it is about",
+      "relation": {
+        "entity": "crmContact"
+      },
+      "required": true
+    },
+    {
+      "id": "topic",
+      "name": "Topic",
+      "type": "relation",
+      "description": "The topic it is about",
+      "relation": {
+        "entity": "gtmTopic"
+      },
+      "required": true
+    },
+    {
+      "id": "state",
+      "name": "State",
+      "type": "enum",
+      "description": "granted, withdrawn, or pending until a double opt-in is confirmed",
+      "options": [
+        {
+          "id": "granted",
+          "name": "Granted"
+        },
+        {
+          "id": "withdrawn",
+          "name": "Withdrawn"
+        },
+        {
+          "id": "pending",
+          "name": "Pending"
+        }
+      ],
+      "required": true,
+      "default": "granted"
+    },
+    {
+      "id": "basis",
+      "name": "Basis",
+      "type": "enum",
+      "description": "consent (counts for marketing email to the topic) or legitimateInterest (one-to-one business outreach only; never counts for bulk sends)",
+      "options": [
+        {
+          "id": "consent",
+          "name": "Consent"
+        },
+        {
+          "id": "legitimateInterest",
+          "name": "Legitimate interest"
+        }
+      ],
+      "default": "consent"
+    },
+    {
+      "id": "how",
+      "name": "How",
+      "type": "enum",
+      "description": "How it was given: a form, a page, the preference centre, a confirmation link, an import, by hand, or in a conversation",
+      "options": [
+        {
+          "id": "form",
+          "name": "Form"
+        },
+        {
+          "id": "page",
+          "name": "Page"
+        },
+        {
+          "id": "preferences",
+          "name": "Preference centre"
+        },
+        {
+          "id": "confirmation",
+          "name": "Confirmation link"
+        },
+        {
+          "id": "import",
+          "name": "Import"
+        },
+        {
+          "id": "manual",
+          "name": "By hand"
+        },
+        {
+          "id": "conversation",
+          "name": "Conversation"
+        }
+      ],
+      "default": "manual"
+    },
+    {
+      "id": "source",
+      "name": "Source",
+      "type": "text",
+      "description": "The form, page or import it came from"
+    },
+    {
+      "id": "shown",
+      "name": "Words shown",
+      "type": "longText",
+      "description": "The consent text the person saw"
+    },
+    {
+      "id": "at",
+      "name": "At",
+      "type": "dateTime",
+      "description": "When it was given",
+      "required": true
+    },
+    {
+      "id": "by",
+      "name": "Recorded by",
+      "type": "user",
+      "description": "The person who recorded it, empty when the contact gave it themselves"
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "text",
+      "description": "Anything else worth keeping, such as what the person said"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_contact",
+      "fields": [
+        "contact"
+      ]
+    },
+    {
+      "id": "by_topic",
+      "fields": [
+        "topic"
+      ]
+    }
+  ],
+  "access": {
+    "update": "false",
+    "delete": "false"
+  }
+}
