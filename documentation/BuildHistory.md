@@ -1620,3 +1620,9 @@ The `clients` app keeps a client's social accounts (`cwAccount`, a held `social.
 
 ## Forge 66d-2b: LinkedIn through Ayrshare
 `social.ayrshare` publishes to and reads a LinkedIn company page or personal profile linked to an Ayrshare profile, passing the contract suite against `ayrshare/ayrsharesim` ([Social.md](Social.md) › *Built in forge 66d-2b*). The post key is Ayrshare's `idempotencyKey`; a used key unknown to the session and ledger is `conflict`. Its insights are today's followers only.
+
+## Forge 66d-4a: hand-off sign-ins
+A tenant connection can be signed in by someone without a session (`oauth.StartHandoff`/`FinishHandoff`, the state keyed by tenant and bound to the starting browser by a nonce cookie, tokens kept as the service principal; the OAuth callback is on the public route group), [Connectors.md](Connectors.md) › *Changed in forge 66d-4a*. A page that starts one checks who may sign the connection in first.
+
+## Forge 66d-4b: a client connects their account
+The approvals app's `apprConnect` asks a client's reviewer to sign a tenant connection in from their review link (*Connect*, a hand-off sign-in), and the clients app's `askConnect` makes the connection and a waiting account, made active by `onConnected` once signed in ([Approvals.md](Approvals.md), [Clients.md](Clients.md) › *Changed in forge 66d-4b*). Forge's starter seeds `approvals` before `clients`.
