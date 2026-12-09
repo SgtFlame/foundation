@@ -98,8 +98,8 @@ func Request(args features.ServiceArgs, d data.Deps, s Spec, f Filters, now time
 		return bad("%s", problems[0].Message)
 	}
 	field := func(id, what string, types ...string) (records.Field, error) {
-		fl, _, ok := e.FieldByID(id)
-		if !ok || fl.Hidden {
+		fl, ok := fieldOf(e, id)
+		if !ok {
 			return fl, log.Code("bad_spec").Errorf("%s has no field %q (%s)", e.Name, id, what)
 		}
 		if len(types) > 0 && !slices.Contains(types, fl.Type) {
@@ -282,7 +282,7 @@ func Drill(args features.ServiceArgs, d data.Deps, s Spec, f Filters, now time.T
 		if problems != nil {
 			return q, log.Code("bad_spec").Errorf("%s", problems[0].Message)
 		}
-		fl, _, ok := e.FieldByID(s.GroupBy)
+		fl, ok := fieldOf(e, s.GroupBy)
 		if !ok {
 			return q, log.Code("bad_spec").Errorf("%s has no field %q to group by", e.Name, s.GroupBy)
 		}
@@ -346,4 +346,14 @@ func periodEnd(start time.Time, unit string) time.Time {
 		return start.AddDate(1, 0, 0)
 	}
 	return start.AddDate(0, 0, 1)
+}
+
+// fieldOf is a visible field of a widget's type, or the record's own
+// _createdAt or _updatedAt (forge 62j-1: contacts by when they came in).
+func fieldOf(e records.EntityType, id string) (records.Field, bool) {
+	if id == data.MetaCreatedAt || id == data.MetaUpdatedAt {
+		return data.MetaField(id)
+	}
+	fl, _, ok := e.FieldByID(id)
+	return fl, ok && !fl.Hidden
 }
