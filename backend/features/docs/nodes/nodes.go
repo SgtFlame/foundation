@@ -28,6 +28,8 @@ const (
 	MayUseVolumeID   = "docs.mayUseVolume"
 	VisiblePagesID   = "docs.visiblePages"
 	TemplatesID      = "docs.templates"
+	// Reading a page's document (forge 66e-3)
+	ReadPageID = "docs.readPage"
 	// Versions (forge 35b-4)
 	SnapshotPageID   = "docs.snapshotPage"
 	RemoveSnapshotID = "docs.removeSnapshot"
@@ -50,13 +52,14 @@ var filePin = func(id, name, description string, optional bool) cognition.Pin {
 func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 	contributeVersions(reg, deps)
 	contributeFiles(reg, deps)
+	contributeRead(reg, deps)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: CreatePageFileID, Source: source, Order: 1200}, Title: "Create page file", Category: "Docs",
 		Description: "Makes a page's document file, pages/<page>.doc.json in a Volume, as the run's principal (who needs volume.write on it): empty, or a copy of a template page's document. Run it before the page's record is made, so a page never names a file that does not exist (forge 35a-2).",
 		Example:     "Create page file in the args' volume for a New id, copying the template's file, then send docs.page.add",
 		Tags:        []string{"docs", "page", "volume", "file", "document"},
 		Kinds:       effectKinds, Effects: true, External: true,
-		Sample: cognition.Values{"file": map[string]any{"volumeId": "7340032000", "path": "pages/7340032001.doc.json"}},
+		Sample: cognition.Values{"file": map[string]any{"volumeId": "7340032000", "path": "pages/7340032001.doc.json"}, "problems": []any{}},
 		Pins: cognition.Pins{
 			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
 				cognition.DataPin("volume", "Volume", "string", "The Volume's id"),
@@ -65,9 +68,13 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 				{ID: "template", Name: "Built-in template", Type: "string", Optional: true, Description: "A built-in template's id (builtin:sop, builtin:meeting-notes, builtin:project-brief, builtin:policy) when from is unconnected"},
 				{ID: "document", Name: "Document", Type: "json", Optional: true, Description: "A document file {format: 1, doc} or a bare ProseMirror doc (Read Word document's document) used when neither from nor template gives one (forge 35d-1)"},
 				{ID: "markdown", Name: "Markdown", Type: "string", Optional: true, Description: "Markdown read into the document when neither from, template nor document gives one; an empty document when nothing does"},
-				filePin("parent", "Parent", "The parent page's record: who holds Member on it or an ancestor may make its subpages' files without volume.write (forge 35a-3)", true)},
+				filePin("parent", "Parent", "The parent page's record: who holds Member on it or an ancestor may make its subpages' files without volume.write (forge 35a-3)", true),
+				{ID: "written", Name: "Write bound values", Type: "bool", Optional: true, Description: "Run each bound table's and figure's binding once as the run's principal and keep its values in the file (forge 66e-1), so the page holds its numbers before anyone opens it"},
+				{ID: "suggest", Name: "Suggestions", Type: "json", Optional: true, Description: "Text the page starts with as the run's suggestions, which its people accept or reject (forge 66e-2): [{section, markdown}] fills the body of the section whose top-level heading reads section, [{after, markdown}] adds blocks after the block holding that text (at the end when empty); an item that cannot be placed is left out and named in problems"},
+				{ID: "suggestedBy", Name: "Suggested by", Type: "string", Optional: true, Description: "The name the suggestions show, such as Report writer; the run's person's when empty"}},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
-				filePin("file", "File", "The new file {volumeId, path}, for the page's file field", false)},
+				filePin("file", "File", "The new file {volumeId, path}, for the page's file field", false),
+				{ID: "problems", Name: "Problems", Type: "json", Description: "With Write bound values, the bound blocks whose binding failed and why; empty otherwise"}},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
 			volume, _ := cognition.Get[string](in, "volume")
@@ -99,6 +106,39 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 			} else if markdown != "" {
 				content = docs.MarkdownDocument(markdown)
 			}
+			var problems []string
+			if written, _ := cognition.Get[bool](in, "written"); written && content != nil {
+				if doc, err := prosemirror.Parse(content); err == nil {
+					doc, problems = docs.WriteBound(x.ServiceArgs, d.Records, doc)
+					if raw, err := json.Marshal(prosemirror.File{Format: prosemirror.Format, Doc: doc}); err == nil {
+						content = raw
+					}
+				}
+			}
+			if items := suggestionsOf(in["suggest"]); len(items) > 0 && content != nil {
+				if doc, err := prosemirror.Parse(content); err == nil {
+					name, _ := cognition.Get[string](in, "suggestedBy")
+					by := suggestedBy(x, d, name, page)
+					for i, it := range items {
+						blocks := prosemirror.SuggestedBlocks(it.Markdown, by.Edit(i))
+						if len(blocks) == 0 {
+							continue
+						}
+						next, err := prosemirror.Suggest(doc, []prosemirror.SuggestEdit{{Section: it.Section, After: it.After, Blocks: blocks}}, by.Edit(i))
+						if err != nil {
+							problems = append(problems, fmt.Sprintf("suggestion %d: %v", i+1, err))
+							continue
+						}
+						doc = next
+					}
+					if raw, err := json.Marshal(prosemirror.File{Format: prosemirror.Format, Doc: doc}); err == nil {
+						content = raw
+					}
+				}
+			}
+			if problems == nil {
+				problems = []string{}
+			}
 			args := x.ServiceArgs
 			// A Member of the parent page makes its subpage's file as the docs
 			// service: the page command still decides whether the page is added
@@ -110,7 +150,7 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 			if err != nil {
 				return nil, "", err
 			}
-			return cognition.Values{"file": map[string]any{"volumeId": f.VolumeID, "path": f.Path}}, cognition.Then, nil
+			return cognition.Values{"file": map[string]any{"volumeId": f.VolumeID, "path": f.Path}, "problems": problems}, cognition.Then, nil
 		},
 	})
 	cognition.Nodes.Register(reg, cognition.NodeType{
@@ -394,4 +434,102 @@ func isEmpty(v any) bool {
 		return len(x) == 0
 	}
 	return false
+}
+
+// suggestion is one item of Create page file's suggest pin.
+type suggestion struct {
+	Section  string `json:"section"`
+	After    string `json:"after"`
+	Markdown string `json:"markdown"`
+}
+
+func suggestionsOf(v any) []suggestion {
+	if v == nil {
+		return nil
+	}
+	raw, _ := json.Marshal(v)
+	var out []suggestion
+	_ = json.Unmarshal(raw, &out)
+	return out
+}
+
+// suggestedBy is whose suggestions a page made by the run starts with: the
+// run's person (or agent, or app) under the name given, else their own.
+func suggestedBy(x *cognition.Exec, d docs.Deps, name, page string) prosemirror.SuggestedBy {
+	p := x.Principal
+	by := prosemirror.SuggestedBy{Time: time.Now().UnixMilli(), ID: "made-" + page, Name: name}
+	switch {
+	case p.Kind == features.PrincipalAgent:
+		by.Author = fmt.Sprintf("agent:%d", p.AgentID)
+	case p.UserID != 0:
+		by.Author = fmt.Sprint(p.UserID)
+		if by.Name == "" && d.Records.Users != nil {
+			if u, ok := d.Records.Users(p.TenantID, []uint64{p.UserID})[p.UserID]; ok {
+				by.Name = u.DisplayName
+				if by.Name == "" {
+					by.Name = u.Username
+				}
+			}
+		}
+	case p.App != "":
+		by.Author = "app:" + p.App
+		if by.Name == "" {
+			by.Name = p.App
+		}
+	}
+	return by
+}
+
+// contributeRead registers Read page document (forge 66e-3): a page's
+// document as it is now, for a graph that freezes or sends it.
+func contributeRead(reg *extensions.Registry, deps func() docs.Deps) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: ReadPageID, Source: source, Order: 1205}, Title: "Read page document", Category: "Docs",
+		Description: "Reads a page's document as it is now, as the run's principal (who must be able to read the page): the ProseMirror doc, its Markdown, and whether it holds suggestions nobody has accepted or rejected yet. For a graph that freezes a page to send it (forge 66e-3).",
+		Example:     "Read page document of the report's page, refuse when it has suggestions, then share its doc",
+		Tags:        []string{"docs", "page", "document", "read", "markdown"},
+		Kinds:       versionKinds, Effects: true, External: true,
+		Sample:      cognition.Values{"doc": map[string]any{"type": "doc", "content": []any{map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": "Hello"}}}}}, "markdown": "Hello\n", "suggestions": false},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
+				filePin("page", "Page", "The page's record ({_id, volume, file, ancestors}), as Get record gives it", false)},
+			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
+				filePin("doc", "Document", "The page's ProseMirror doc", false),
+				cognition.DataPin("markdown", "Markdown", "string", "The document as Markdown, its suggestions rejected"),
+				cognition.DataPin("suggestions", "Has suggestions", "bool", "Whether it holds suggestions nobody has accepted or rejected")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			page := recordOf(in["page"])
+			if page == nil {
+				return nil, "", fmt.Errorf("give the page's record")
+			}
+			f, ok := fileOf(page["file"])
+			if !ok {
+				return nil, "", fmt.Errorf("the page has no document file")
+			}
+			volume, _ := page["volume"].(string)
+			if !docs.MayPage(x.Context(), x.Principal, volume, page, "read") {
+				return nil, "", fmt.Errorf("you may not read this page")
+			}
+			args := x.ServiceArgs
+			if !docs.MayUse(x.Context(), x.Principal, f.VolumeID, "read") {
+				// a page role reads the file as the docs service, as Create page file writes
+				args = features.ServiceArgs{Ctx: x.Context(), Principal: features.ServicePrincipalFor(x.Principal.TenantID, "docs"), Meta: x.Meta}
+			}
+			raw, err := deps().ReadPageFile(args, f)
+			if err != nil {
+				return nil, "", err
+			}
+			doc, err := prosemirror.Parse(raw)
+			if err != nil {
+				return nil, "", err
+			}
+			plain := prosemirror.RejectSuggestions(doc)
+			a, _ := json.Marshal(doc)
+			b, _ := json.Marshal(plain)
+			var out map[string]any
+			_ = json.Unmarshal(a, &out)
+			return cognition.Values{"doc": out, "markdown": prosemirror.Markdown(plain), "suggestions": string(a) != string(b)}, cognition.Then, nil
+		},
+	})
 }

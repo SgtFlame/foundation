@@ -85,3 +85,35 @@ func TestCheckBinding(t *testing.T) {
 		t.Errorf("defaults %+v %v", b, err)
 	}
 }
+
+// WriteBound writes each top-level bound block's values into a document
+// made from Markdown fences, and names a block whose binding fails.
+func TestWriteBound(t *testing.T) {
+	d := campaigns(t)
+	md := "# Plan\n\n```boundFigure\n{\"title\": \"Campaigns\", \"binding\": {\"entity\": \"campaign\"}}\n```\n\n" +
+		"```boundTable\n{\"title\": \"Live\", \"binding\": {\"entity\": \"campaign\", \"where\": {\"status\": \"live\"}}}\n```\n\n" +
+		"```boundFigure\n{\"title\": \"Broken\", \"binding\": {\"entity\": \"nope\"}}\n```\n"
+	var file prosemirror.File
+	if err := json.Unmarshal(docs.MarkdownDocument(md), &file); err != nil {
+		t.Fatal(err)
+	}
+	doc, problems := docs.WriteBound(local(), d, file.Doc)
+	if len(problems) != 1 || !strings.Contains(problems[0], "nope") {
+		t.Errorf("problems %v", problems)
+	}
+	var figure, table prosemirror.Node
+	for _, n := range doc.Content {
+		switch {
+		case n.Type == prosemirror.BoundFigure && figure.Type == "":
+			figure = n
+		case n.Type == prosemirror.BoundTable:
+			table = n
+		}
+	}
+	if w := prosemirror.Written(figure); w.Value != "4" || w.At == "" {
+		t.Errorf("the figure wrote %+v", w)
+	}
+	if w := prosemirror.Written(table); len(w.Rows) != 2 {
+		t.Errorf("the table wrote %+v", w)
+	}
+}

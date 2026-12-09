@@ -1,0 +1,1288 @@
+{
+  "id": "fn-clients-sendReport",
+  "name": "Send a monthly report to the client",
+  "description": "Sends a client their monthly report (forge 66e-3), as the caller: refuses while the report's page holds suggestions nobody accepted or rejected, shares the page as it is now with the client's reviewers on their review pages (approvals.share, a copy they read as a page or a Word file), marks the report sent (its numbers then never change), and emails each of the client's approvers a fresh review link saying the report is ready (clients.sendReview). Gives the share's id and any approver the email did not reach.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "variables": [
+    {
+      "id": "problems",
+      "name": "Problems",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "report",
+            "type": "string",
+            "description": "The report's id (a cwReport's)"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "optional": true,
+            "description": "A note for the client, shown above the report and in the email"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getReport",
+      "type": "records.get",
+      "title": "The report",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwReport"
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(report?.client ?? \"\")"
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "pid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(report?.page ?? \"\")"
+      }
+    },
+    {
+      "id": "getPage",
+      "type": "records.get",
+      "title": "The report's page",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "check",
+      "type": "data.expression",
+      "title": "Why it cannot be sent",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "report == nil ? \"there is no report \" + string(rid ?? \"\")\n: page == nil ? \"the report has no page to send; make it again\"\n: client == nil ? \"the report's client is gone\"\n: len(client.reviewers ?? []) == 0 ? \"invite the client's approvers first: send them a review link on the client's Approvals tab\"\n: string(user ?? \"\") == \"\" ? \"a person sends a report\" : \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "why != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "read",
+      "type": "docs.readPage",
+      "title": "The page as it is now",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "suggIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "suggWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"accept or reject the suggestions on the report's page first, so the client reads what you chose\""
+      }
+    },
+    {
+      "id": "pending",
+      "type": "flow.return",
+      "title": "Suggestions left",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(report.name ?? \"Monthly report\")"
+      }
+    },
+    {
+      "id": "guests",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(client.reviewers ?? [], string(#))"
+      }
+    },
+    {
+      "id": "file",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "({format: 1, doc: doc})"
+      }
+    },
+    {
+      "id": "ent",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"docsPage\""
+      }
+    },
+    {
+      "id": "share",
+      "type": "flow.callGraph",
+      "title": "Share it with the client's reviewers",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "graph": "fn-approvals-share",
+        "inputs": [
+          {
+            "id": "title",
+            "name": "title",
+            "type": "string",
+            "description": "What it is, such as Harbor Bakery, November 2026 report"
+          },
+          {
+            "id": "guests",
+            "name": "guests",
+            "type": "json",
+            "description": "The guests who may read it (user ids)"
+          },
+          {
+            "id": "doc",
+            "name": "doc",
+            "type": "json",
+            "description": "The document as sent: a document file {format: 1, doc}"
+          },
+          {
+            "id": "client",
+            "name": "client",
+            "type": "string",
+            "optional": true,
+            "description": "The client it is for (a cwClient's id)"
+          },
+          {
+            "id": "entity",
+            "name": "entity",
+            "type": "string",
+            "optional": true,
+            "description": "The entity type of what it was made from, such as docsPage"
+          },
+          {
+            "id": "record",
+            "name": "record",
+            "type": "string",
+            "optional": true,
+            "description": "The record it was made from; sharing it again replaces the copy"
+          },
+          {
+            "id": "note",
+            "name": "note",
+            "type": "string",
+            "optional": true,
+            "description": "A note shown above the document"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was refused"
+          },
+          {
+            "id": "share",
+            "name": "share",
+            "type": "string",
+            "optional": true,
+            "description": "The share's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shared",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(error ?? \"\") == \"\" \u0026\u0026 string(share ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "sharedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 0
+      }
+    },
+    {
+      "id": "notShared",
+      "type": "flow.return",
+      "title": "Not shared",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "notSharedWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the report was not shared: \" + string(error ?? \"no share was made\")"
+      }
+    },
+    {
+      "id": "sargs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "({entity: \"cwReport\", set: {status: \"sent\", sentAt: clock}})"
+      }
+    },
+    {
+      "id": "mark",
+      "type": "live.sendCommand",
+      "title": "Mark it sent",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "markWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the report was shared but not marked sent: \" + string(message ?? \"refused\")"
+      }
+    },
+    {
+      "id": "notMarked",
+      "type": "flow.return",
+      "title": "Not marked sent",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "start",
+      "type": "data.setVariable",
+      "title": "No problems yet",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "[]"
+      }
+    },
+    {
+      "id": "approvers",
+      "type": "data.expression",
+      "title": "The client's approvers",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(client?.approvers ?? [], string(#))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Email each approver",
+      "position": {
+        "x": 4760,
+        "y": 200
+      }
+    },
+    {
+      "id": "contact",
+      "type": "data.expression",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item)"
+      }
+    },
+    {
+      "id": "mailNote",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "let n = trim(string(note ?? \"\"));\n(n != \"\" ? n + \"\\n\\n\" : \"\") + \"Your report, \" + title + \", is ready. Open your review page below and choose Read, or download it as a Word file.\""
+      }
+    },
+    {
+      "id": "mail",
+      "type": "flow.callGraph",
+      "title": "Send a client a review link",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-clients-sendReview",
+        "inputs": [
+          {
+            "id": "client",
+            "name": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "contact",
+            "name": "contact",
+            "type": "string",
+            "description": "The CRM contact to send it to, one of the client's approvers"
+          },
+          {
+            "id": "note",
+            "name": "note",
+            "type": "string",
+            "optional": true,
+            "description": "A note to put above the link"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was refused"
+          },
+          {
+            "id": "user",
+            "name": "user",
+            "type": "string",
+            "optional": true,
+            "description": "The guest's user id"
+          },
+          {
+            "id": "link",
+            "name": "link",
+            "type": "string",
+            "optional": true,
+            "description": "The link's id"
+          },
+          {
+            "id": "url",
+            "name": "url",
+            "type": "string",
+            "optional": true,
+            "description": "The link's address"
+          }
+        ]
+      }
+    },
+    {
+      "id": "problemsV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
+      "id": "more",
+      "type": "data.expression",
+      "position": {
+        "x": 5780,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "string(error ?? \"\") == \"\" ? (so ?? []) : flatten([so ?? [], [string(error)]])"
+      }
+    },
+    {
+      "id": "note2",
+      "type": "data.setVariable",
+      "title": "Note the problem",
+      "position": {
+        "x": 6120,
+        "y": 0
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Sent",
+      "position": {
+        "x": 5100,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "share",
+            "type": "string",
+            "description": "The share's id"
+          },
+          {
+            "id": "problems",
+            "type": "json",
+            "description": "The emails that did not go, by why"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "report"
+      },
+      "to": {
+        "node": "getReport",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getReport",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getReport",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "getPage",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getReport",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "getPage",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "report"
+      },
+      "to": {
+        "node": "check",
+        "pin": "rid"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "check",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "read",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "getPage",
+        "pin": "record"
+      },
+      "to": {
+        "node": "read",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "then"
+      },
+      "to": {
+        "node": "suggIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "suggestions"
+      },
+      "to": {
+        "node": "suggIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "suggIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "pending",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "suggWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pending",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "getReport",
+        "pin": "record"
+      },
+      "to": {
+        "node": "title",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "guests",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "doc"
+      },
+      "to": {
+        "node": "file",
+        "pin": "doc"
+      }
+    },
+    {
+      "from": {
+        "node": "suggIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "share",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "share",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "guests",
+        "pin": "value"
+      },
+      "to": {
+        "node": "share",
+        "pin": "guests"
+      }
+    },
+    {
+      "from": {
+        "node": "file",
+        "pin": "value"
+      },
+      "to": {
+        "node": "share",
+        "pin": "doc"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "share",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "ent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "share",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "share",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "note"
+      },
+      "to": {
+        "node": "share",
+        "pin": "note"
+      }
+    },
+    {
+      "from": {
+        "node": "share",
+        "pin": "error"
+      },
+      "to": {
+        "node": "shared",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "share",
+        "pin": "share"
+      },
+      "to": {
+        "node": "shared",
+        "pin": "share"
+      }
+    },
+    {
+      "from": {
+        "node": "share",
+        "pin": "then"
+      },
+      "to": {
+        "node": "sharedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shared",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sharedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "sharedIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "notShared",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "share",
+        "pin": "error"
+      },
+      "to": {
+        "node": "notSharedWhy",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "notSharedWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notShared",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "sargs",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "sharedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "report"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "sargs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "mark",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "notMarked",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mark",
+        "pin": "message"
+      },
+      "to": {
+        "node": "markWhy",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "markWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notMarked",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "mark",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "approvers",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "approvers",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "contact",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "contact",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "note"
+      },
+      "to": {
+        "node": "mailNote",
+        "pin": "note"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mailNote",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "mailNote",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "note"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "then"
+      },
+      "to": {
+        "node": "note2",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "problemsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "more",
+        "pin": "so"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "error"
+      },
+      "to": {
+        "node": "more",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "more",
+        "pin": "value"
+      },
+      "to": {
+        "node": "note2",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "share",
+        "pin": "share"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "share"
+      }
+    },
+    {
+      "from": {
+        "node": "problemsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "problems"
+      }
+    }
+  ]
+}

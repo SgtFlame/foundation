@@ -49,11 +49,12 @@ func TestDocument(t *testing.T) {
 			t.Errorf("graph %s has no file", g)
 		}
 	}
-	// and the jobs its graphs enqueue
+	// and the jobs its graphs enqueue and the graphs they call (the report
+	// agent, forge 66e-2)
 	for _, g := range d.Parts.Graphs {
 		for _, n := range g.Graph.Nodes {
 			var c struct{ Graph string }
-			if n.Type == "jobs.enqueue" && json.Unmarshal(n.Config, &c) == nil {
+			if (n.Type == "jobs.enqueue" || n.Type == "flow.callGraph") && json.Unmarshal(n.Config, &c) == nil {
 				need = append(need, c.Graph)
 			}
 		}

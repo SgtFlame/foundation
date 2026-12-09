@@ -137,6 +137,8 @@ func Register(router gin.IRouter, deps func() Deps) {
 	router.POST(Path+":token/code", s.sendCode)
 	router.POST(Path+":token/verify", s.verify)
 	router.GET(Path+":token/connect/:request", s.connect)
+	router.GET(Path+":token/s/:share", s.document)
+	router.GET(Path+":token/s/:share/docx", s.word)
 }
 
 //go:embed templates/*.html
@@ -338,6 +340,8 @@ type view struct {
 	// Connect are the requests to connect an account asked of the guest,
 	// Connected those done (forge 66d-4a).
 	Connect, Connected []connectView
+	// Shared are the documents shared with the guest (forge 66e-3).
+	Shared []shareView
 }
 
 type connectView struct {
@@ -427,6 +431,7 @@ func (s *Server) page(c *gin.Context, d Deps, l Link, p features.Principal, stat
 	}
 	v.Waiting, v.Decided = requests(ctx, d, l, p)
 	v.Connect, v.Connected = connects(ctx, d, l, p)
+	v.Shared = shares(ctx, d, l, p)
 	render(c, status, v)
 }
 

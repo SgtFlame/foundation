@@ -1,0 +1,615 @@
+{
+  "id": "clients-monthlyReport",
+  "name": "Make a client's monthly report on the 1st",
+  "description": "The monthly report job (forge 66e-1), run as the person who turned the client's reports on (clients.scheduleReports): on the 1st at 06:00 in the client's zone it makes last month's report with fn-clients-makeReport, then enqueues itself for the next 1st at the id cw-rep-\u003cclient\u003e-\u003cperiod\u003e-v\u003cversion\u003e, so a retried job makes one page and enqueues the next once. A job of an earlier schedule (another version), or of a client whose reports were turned off, does nothing.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "version",
+            "type": "number",
+            "description": "The schedule's version it was enqueued for"
+          },
+          {
+            "id": "period",
+            "type": "string",
+            "description": "The local date it runs on, yyyymmdd; the report is for the month before"
+          }
+        ]
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let p = string(period ?? \"\");\nlet y = len(p) \u003e= 6 ? int(p[0:4]) : 0;\nlet m = len(p) \u003e= 6 ? int(p[4:6]) : 0;\nlet py = m == 1 ? y - 1 : y;\nlet pm = m == 1 ? 12 : m - 1;\nlet z = trim(string(client?.reportsZone ?? \"\")) != \"\" ? trim(string(client.reportsZone)) : \"UTC\";\n{ok: client != nil \u0026\u0026 (client?.reportsOn ?? false) \u0026\u0026 int(client?.reportsVersion ?? 0) == int(version ?? -1) \u0026\u0026 y \u003e 0,\n client: string(client?._id ?? \"\"), version: int(version ?? 0),\n month: string(py) + \"-\" + (pm \u003c 10 ? \"0\" : \"\") + string(pm),\n schedule: {frequency: \"monthly\", monthDay: 1, hour: 6, zone: z}}"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.ok"
+      }
+    },
+    {
+      "id": "okIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "skippedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Not this schedule's",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, or what making the report gave: made, refreshed, sent, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "begin",
+      "type": "flow.sequence",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "clientId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.client"
+      }
+    },
+    {
+      "id": "month",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.month"
+      }
+    },
+    {
+      "id": "make",
+      "type": "flow.callGraph",
+      "title": "Make last month's report",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-clients-makeReport",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "client",
+            "name": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "month",
+            "name": "month",
+            "type": "string",
+            "optional": true,
+            "description": "The month, YYYY-MM; last month (UTC) when left out"
+          },
+          {
+            "id": "write",
+            "name": "write",
+            "type": "bool",
+            "optional": true,
+            "description": "Have the report agent write What happened, What worked and Next month as suggestions when the page is made; true when left out"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was refused"
+          },
+          {
+            "id": "report",
+            "name": "report",
+            "type": "string",
+            "optional": true,
+            "description": "The report's id (cwReport)"
+          },
+          {
+            "id": "page",
+            "name": "page",
+            "type": "string",
+            "optional": true,
+            "description": "Its page's id"
+          },
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string",
+            "optional": true,
+            "description": "made (its page made now), refreshed (a draft's numbers read again) or sent (sent already, kept as it was)"
+          },
+          {
+            "id": "problems",
+            "name": "problems",
+            "type": "json",
+            "optional": true,
+            "description": "The page's bound blocks whose values could not be written, and why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "schedule",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.schedule"
+      }
+    },
+    {
+      "id": "next",
+      "type": "dashboards.reportNext",
+      "title": "The next 1st",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"cw-rep-\" + plan.client + \"-\" + period + \"-v\" + string(plan.version)"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{client: plan.client, version: float(plan.version), period: period}"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Next month's",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "graph": "clients-monthlyReport"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(status ?? \"\") != \"\" ? string(status) : \"failed: \" + string(error ?? \"\")"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Made",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, or what making the report gave: made, refreshed, sent, or failed: why"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "version"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "version"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "period"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skippedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "begin",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "clientId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "month",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "begin",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "clientId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "month",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "month"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "schedule",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "schedule",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "schedule"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "next",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "period"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "period"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "begin",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "at"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "status"
+      },
+      "to": {
+        "node": "status",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "error"
+      },
+      "to": {
+        "node": "status",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "enqueue",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    }
+  ]
+}
