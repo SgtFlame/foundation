@@ -1,0 +1,3 @@
+## Forge 62b-4: lead scoring and the AI fit score
+
+`gtmScoreRule` and `gtmScoreEvent` (id `<rule>-<source>`, made only by the app) score a contact once per rule and source, summed into `gtmProfile.score`; the AI fit score is the keyed `gtm-fitContact` job over the agent graph `gtm-fitter`, run only while the `fitScoring` setting is on ([GTM.md](../GTM.md) › *Built in forge 62b-4*). A later part that wants a contact scored adds a rule kind and a trigger making score events, never writes `score` itself. The strategist reads consent with `gtm.mayEmail` and records it with `gtm.addConsent`. `TestDocument` counts a graph reached only through *Call graph* as used.

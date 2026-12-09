@@ -23,7 +23,11 @@
     "crmContact",
     "crmDeal",
     "crmStage",
-    "formsSubmission"
+    "formsSubmission",
+    "gtmScoreRule",
+    "gtmScoreEvent",
+    "crmActivity",
+    "crmCompany"
   ],
   "commands": [
     {
@@ -109,7 +113,7 @@
       "id": "marketer",
       "title": "Marketer",
       "installer": true,
-      "description": "Plans go to market: changes every plan, segment, persona, offer, channel, competitor, goal, budget line, campaign and decision, and the audiences: marketing profiles, topics, consents (recorded, never changed) and suppressions",
+      "description": "Plans go to market: changes every plan, segment, persona, offer, channel, competitor, goal, budget line, campaign and decision, and the audiences: marketing profiles, topics, consents (recorded, never changed), suppressions and scoring rules",
       "actions": [
         "entity:gtmPlan.*",
         "entity:gtmSegment.*",
@@ -126,7 +130,9 @@
         "entity:gtmProfile.*",
         "entity:gtmTopic.*",
         "entity:gtmConsent.*",
-        "entity:gtmSuppression.*"
+        "entity:gtmSuppression.*",
+        "entity:gtmScoreRule.*",
+        "entity:gtmScoreEvent.read"
       ]
     },
     {
@@ -149,7 +155,9 @@
         "entity:gtmProfile.read",
         "entity:gtmTopic.read",
         "entity:gtmConsent.read",
-        "entity:gtmSuppression.read"
+        "entity:gtmSuppression.read",
+        "entity:gtmScoreRule.read",
+        "entity:gtmScoreEvent.read"
       ]
     },
     {
@@ -189,15 +197,22 @@
     {
       "id": "lifecycleKeeper",
       "title": "Lifecycle keeper",
-      "description": "Held by the Go to market app itself (forge 62b-1) so its triggers can read new contacts, deals and form submissions and keep marketing profiles and sign-ups' consents; grant it to no one",
+      "description": "Held by the Go to market app itself (forge 62b-1, 62b-4) so its triggers can read new contacts, companies, deals, activities and form submissions, keep marketing profiles, sign-ups' consents and lead scores, and score fit against the segments; grant it to no one",
       "actions": [
         "entity:crmContact.read",
         "entity:crmDeal.read",
         "entity:crmStage.read",
         "entity:gtmProfile.*",
-        "entity:formsSubmission.read"
+        "entity:formsSubmission.read",
+        "entity:crmActivity.read",
+        "entity:crmCompany.read",
+        "entity:gtmScoreRule.read",
+        "entity:gtmScoreEvent.*",
+        "entity:gtmConsent.read",
+        "entity:gtmSegment.read",
+        "entity:gtmPersona.read"
       ],
-      "agentWarning": "A Lifecycle keeper reads every CRM contact, deal and stage"
+      "agentWarning": "A Lifecycle keeper reads every CRM contact, company, deal, stage and activity"
     }
   ],
   "tools": [
@@ -284,6 +299,13 @@
       "title": "May we email them?",
       "effect": "read",
       "description": "Whether marketing email for a topic may go to a contact now: their latest consent for the topic is granted and their address and domain are not suppressed, with the reason"
+    },
+    {
+      "name": "topics",
+      "graph": "fn-gtm-topics",
+      "title": "Topics",
+      "effect": "read",
+      "description": "The topics people subscribe to, with each one's id, name, status, double opt-in and consent text"
     }
   ],
   "triggers": [
@@ -316,6 +338,42 @@
       "graph": "gtm-onFormSubmission",
       "title": "Someone signed up on a form",
       "description": "When a form that subscribes to a topic is submitted, records the contact's consent as the app: pending with a confirmation email when the topic asks for double opt-in, else granted (forge 62b-2)"
+    },
+    {
+      "id": "onScoreForm",
+      "graph": "gtm-onScoreForm",
+      "title": "A form was submitted",
+      "description": "Scores the contact a form submission made by the active form rules (forge 62b-4)"
+    },
+    {
+      "id": "onScoreActivity",
+      "graph": "gtm-onScoreActivity",
+      "title": "An activity was logged",
+      "description": "Scores an activity's contact by the active activity rules (forge 62b-4)"
+    },
+    {
+      "id": "onScoreStage",
+      "graph": "gtm-onScoreStage",
+      "title": "A stage was reached",
+      "description": "Scores a contact reaching a lifecycle stage by the active stage rules (forge 62b-4)"
+    },
+    {
+      "id": "onScoreConsent",
+      "graph": "gtm-onScoreConsent",
+      "title": "A topic was granted",
+      "description": "Scores a contact granting a topic by the active consent rules (forge 62b-4)"
+    },
+    {
+      "id": "onScoreEvent",
+      "graph": "gtm-onScoreEvent",
+      "title": "Points were given",
+      "description": "Keeps a contact's score the sum of its score events, and its first and last touch (forge 62b-4)"
+    },
+    {
+      "id": "onFitAsked",
+      "graph": "gtm-onFitAsked",
+      "title": "A contact changed",
+      "description": "When fitScoring is on, scores a new or changed contact's fit against the segments in the background (forge 62b-4)"
     }
   ],
   "requires": {
@@ -349,5 +407,20 @@
       "graph": "qry-gtm-topicCounts",
       "description": "Each topic with its granted, pending, withdrawn and reachable counts, for the Audiences tab: params {}"
     }
-  ]
+  ],
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "fitScoring": {
+          "type": "boolean",
+          "title": "Score fit with AI",
+          "description": "Ask the model how well each new or changed contact fits the plans' segments and personas (0 to 100, with why); each scoring is one model call"
+        }
+      }
+    },
+    "defaults": {
+      "fitScoring": false
+    }
+  }
 }

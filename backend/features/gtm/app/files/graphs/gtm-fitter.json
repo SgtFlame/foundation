@@ -1,0 +1,295 @@
+{
+  "id": "gtm-fitter",
+  "name": "Fit scorer",
+  "description": "The fit scorer (forge 62b-4), an editable agent graph: given a contact (name, title, email domain, company) and the plans' segments and personas, asks the model how well the contact fits the ideal customer, 0 to 100, which segment it fits best, and why in a sentence or two. A segment it names that was not given is dropped; the fit is kept within 0 to 100.",
+  "kind": "agent",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "facts",
+            "type": "json",
+            "description": "{contact: {name, title, domain, company: {name, industry, size, website, summary}}, segments: [{id, name, description, pains}], personas: [{name, role, segment}]}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "system",
+      "type": "data.expression",
+      "title": "The scorer's instructions",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"You score how well one business contact fits a company's ideal customer profile, from its go-to-market segments and personas. \" +\n\"Answer with fit, a whole number from 0 (no fit at all) to 100 (exactly the customer described); segment, the id of the segment the contact fits best, or empty when none fits; \" +\n\"and reason, one or two plain sentences a marketer can check, naming the facts you used. Use only the facts given; when they say too little, give a low fit and say what is missing.\""
+      }
+    },
+    {
+      "id": "prompt",
+      "type": "data.expression",
+      "title": "The contact and the segments",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Contact:\\n\" + toJSON(facts?.contact ?? {}) + \"\\n\\nSegments:\\n\" + toJSON(facts?.segments ?? []) + \"\\n\\nPersonas:\\n\" + toJSON(facts?.personas ?? [])"
+      }
+    },
+    {
+      "id": "schema",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{type: \"object\", properties: {fit: {type: \"integer\"}, segment: {type: \"string\"}, reason: {type: \"string\"}}, required: [\"fit\", \"reason\"]}"
+      }
+    },
+    {
+      "id": "ask",
+      "type": "llm.complete",
+      "title": "Score the fit",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "feature": "gtm-fit"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "title": "Kept within bounds",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let v = value ?? {};\nlet ids = map(facts?.segments ?? [], string(#.id));\nlet n = float(v?.fit ?? 0);\n{fit: n \u003c 0 ? 0.0 : n \u003e 100 ? 100.0 : n, segment: string(v?.segment ?? \"\") in ids ? string(v.segment) : \"\", reason: trim(string(v?.reason ?? \"\"))}"
+      }
+    },
+    {
+      "id": "fit",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "number",
+        "expr": "out.fit"
+      }
+    },
+    {
+      "id": "segment",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "out.segment"
+      }
+    },
+    {
+      "id": "reason",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "out.reason"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "fit",
+            "type": "number",
+            "description": "How well it fits, 0 to 100"
+          },
+          {
+            "id": "segment",
+            "type": "string",
+            "description": "The id of the segment it fits best, or empty"
+          },
+          {
+            "id": "reason",
+            "type": "string",
+            "description": "Why, in a sentence or two"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "facts"
+      },
+      "to": {
+        "node": "prompt",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "system",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "system"
+      }
+    },
+    {
+      "from": {
+        "node": "prompt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "prompt"
+      }
+    },
+    {
+      "from": {
+        "node": "schema",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "jsonSchema"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "facts"
+      },
+      "to": {
+        "node": "out",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fit",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segment",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reason",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fit",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "fit"
+      }
+    },
+    {
+      "from": {
+        "node": "segment",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "segment"
+      }
+    },
+    {
+      "from": {
+        "node": "reason",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "reason"
+      }
+    }
+  ]
+}
