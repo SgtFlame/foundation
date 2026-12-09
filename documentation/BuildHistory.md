@@ -1675,3 +1675,7 @@ Forge's CRM draws company research (its `CRMApp.md` › *Built in forge 63l-3*).
 ## Forge 62b-4: lead scoring and the AI fit score
 
 `gtmScoreRule` and `gtmScoreEvent` (id `<rule>-<source>`, made only by the app) score a contact once per rule and source, summed into `gtmProfile.score`; the AI fit score is the keyed `gtm-fitContact` job over the agent graph `gtm-fitter`, run only while the `fitScoring` setting is on ([GTM.md](../GTM.md) › *Built in forge 62b-4*). A later part that wants a contact scored adds a rule kind and a trigger making score events, never writes `score` itself. The strategist reads consent with `gtm.mayEmail` and records it with `gtm.addConsent`. `TestDocument` counts a graph reached only through *Call graph* as used.
+
+## Forge 62c-1a: the bulk email contract and its test server
+
+`mail.bulk@1` (`features/mailbulk`), the Bulk mail test server `bulktest.mail` with `bulktest.control@1`, `bulktest.call` and `bulktest.state`, and `mailbulk/contracttest` ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1a*). A later provider type (SES in 62c-1b, Postmark and SendGrid in 62c-2) implements only the contract and passes the suite against a simulator; a sender keys each batch and each recipient, so a retry sends nobody twice, and reads bounces and complaints from the contract's events, never from the provider's own API.
