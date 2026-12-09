@@ -1,7 +1,7 @@
 {
   "id": "cmd-calendar-plan-apply",
   "name": "calendar.plan.apply",
-  "description": "Writes a person's plan (forge 46c; the target: their user id, whose planner profile it is): makes their Planner calendar (planner_\u003cuser\u003e) when they have none, then makes, changes and deletes its task blocks to match the blocks given, in one batch (a block's event id is pb_\u003cuser\u003e_\u003ctask\u003e_\u003cstart as yyyymmddhhmm\u003e, so a retry or two processes writing the same plan agree), leaving blocks that have ended; and keeps a Task plan (\u003ctask\u003e_u\u003cuser\u003e) per task with its status and reasons, deleting those of tasks no longer planned; and (forge 47d) a Capacity row per week of capacity given (\u003cuser\u003e_\u003cweek start\u003e). Sent by the app's planning job; running it twice changes nothing.",
+  "description": "Writes a person's plan (forge 46c; the target: their user id, whose planner profile it is): makes their Planner calendar (planner_\u003cuser\u003e) when they have none, then makes, changes and deletes its task blocks to match the blocks given, in one batch (a block's event id is pb_\u003cuser\u003e_\u003ctask\u003e_\u003cstart as yyyymmddhhmm\u003e, so a retry or two processes writing the same plan agree), leaving blocks that have ended; and keeps a Task plan (\u003ctask\u003e_u\u003cuser\u003e) per task with its status and reasons, deleting those of tasks no longer planned; and (forge 47d) a Capacity row per week of capacity given (\u003cuser\u003e_\u003cweek start\u003e), deleting their rows for weeks no longer given. Sent by the app's planning job; running it twice changes nothing.",
   "kind": "command",
   "version": 1,
   "owner": "app:calendar",
@@ -177,7 +177,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let zone = (args?.zone ?? \"\") != \"\" ? args.zone : \"UTC\";\nlet titles = fromPairs(map(args?.tasks ?? [], [string(#.task), #.title ?? \"\"]));\nlet have = filter(existing ?? [], #.taskBlock != nil);\nlet want = map(args?.blocks ?? [], { let b = #; let same = find(have, string(.taskBlock?.task ?? \"\") == string(b.task) \u0026\u0026 date(string(.start)) == date(string(b.start))); ({id: same != nil ? string(same._id) : \"pb_\" + target + \"_\" + string(b.task) + \"_\" + replace(replace(replace(string(b.start)[0:16], \"-\", \"\"), \":\", \"\"), \"T\", \"\"), values: {calendar: calId, title: string(titles[string(b.task)] ?? \"Task\"), start: b.start, end: b.end, zone: zone, allDay: false, status: \"confirmed\", transparency: \"opaque\", taskBlock: {task: string(b.task), chunk: int(b.chunk ?? 1)}, pinned: b.pinned ?? false}}) });\nlet wantIds = map(want, #.id);\nlet haveIds = map(have, string(#._id));\nlet tpWant = map(args?.tasks ?? [], ({id: string(#.task) + \"_u\" + target, values: {user: target, task: string(#.task), title: #.title ?? \"\", status: #.status, reasons: #.reasons ?? [], plannedMinutes: int(#.plannedMinutes ?? 0), end: #.end, due: #.due ?? \"\"}}));\nlet tpIds = map(tpWant, #.id);\nlet tpHaveIds = map(plans ?? [], string(#._id));\nlet capWant = map(args?.capacity ?? [], ({id: target + \"_\" + string(#.start), values: {user: target, week: string(#.start), workMinutes: int(#.workMinutes ?? 0), busyMinutes: int(#.busyMinutes ?? 0), availableMinutes: int(#.availableMinutes ?? 0), plannedMinutes: int(#.plannedMinutes ?? 0), percent: int(#.percent ?? 0), plannedAt: args.now}}));\nlet capHaveIds = map(caps ?? [], string(#._id));\n{calCreates: cal == nil ? [{id: calId, values: {name: \"Planner\", owner: target, kind: \"planner\", zone: zone, color: \"#7E57C2\"}}] : [],\n eventCreates: filter(want, !(#.id in haveIds)),\n eventUpdates: filter(map(have, { let h = #; let w = find(want, {.id == string(h._id)}); w == nil || ((h.title ?? \"\") == w.values.title \u0026\u0026 (h.pinned ?? false) == w.values.pinned \u0026\u0026 h.taskBlock?.chunk == w.values.taskBlock.chunk \u0026\u0026 date(string(h.end)) == date(string(w.values.end))) ? nil : ({id: string(h._id), set: {title: w.values.title, pinned: w.values.pinned, taskBlock: w.values.taskBlock, end: w.values.end}}) }), # != nil),\n eventDeletes: map(filter(have, !(string(#._id) in wantIds) \u0026\u0026 string(#.end) \u003e args.now), ({id: string(#._id)})),\n planCreates: filter(tpWant, !(#.id in tpHaveIds)),\n planUpdates: filter(map(plans ?? [], { let h = #; let w = find(tpWant, {.id == string(h._id)}); w == nil || (h.status == w.values.status \u0026\u0026 toJSON(h.reasons ?? []) == toJSON(w.values.reasons) \u0026\u0026 int(h.plannedMinutes ?? 0) == w.values.plannedMinutes \u0026\u0026 string(h.end ?? \"\") == string(w.values.end ?? \"\") \u0026\u0026 (h.title ?? \"\") == w.values.title \u0026\u0026 (h.due ?? \"\") == w.values.due) ? nil : ({id: string(h._id), set: w.values}) }), # != nil),\n planDeletes: map(filter(plans ?? [], !(string(#._id) in tpIds)), ({id: string(#._id)})),\n capCreates: filter(capWant, !(#.id in capHaveIds)),\n capUpdates: filter(map(caps ?? [], { let h = #; let w = find(capWant, {.id == string(h._id)}); w == nil || (int(h.workMinutes ?? 0) == w.values.workMinutes \u0026\u0026 int(h.busyMinutes ?? 0) == w.values.busyMinutes \u0026\u0026 int(h.availableMinutes ?? 0) == w.values.availableMinutes \u0026\u0026 int(h.plannedMinutes ?? 0) == w.values.plannedMinutes \u0026\u0026 int(h.percent ?? 0) == w.values.percent) ? nil : ({id: string(h._id), set: w.values}) }), # != nil)}"
+        "expr": "let zone = (args?.zone ?? \"\") != \"\" ? args.zone : \"UTC\";\nlet titles = fromPairs(map(args?.tasks ?? [], [string(#.task), #.title ?? \"\"]));\nlet have = filter(existing ?? [], #.taskBlock != nil);\nlet want = map(args?.blocks ?? [], { let b = #; let same = find(have, string(.taskBlock?.task ?? \"\") == string(b.task) \u0026\u0026 date(string(.start)) == date(string(b.start))); ({id: same != nil ? string(same._id) : \"pb_\" + target + \"_\" + string(b.task) + \"_\" + replace(replace(replace(string(b.start)[0:16], \"-\", \"\"), \":\", \"\"), \"T\", \"\"), values: {calendar: calId, title: string(titles[string(b.task)] ?? \"Task\"), start: b.start, end: b.end, zone: zone, allDay: false, status: \"confirmed\", transparency: \"opaque\", taskBlock: {task: string(b.task), chunk: int(b.chunk ?? 1)}, pinned: b.pinned ?? false}}) });\nlet wantIds = map(want, #.id);\nlet haveIds = map(have, string(#._id));\nlet tpWant = map(args?.tasks ?? [], ({id: string(#.task) + \"_u\" + target, values: {user: target, task: string(#.task), title: #.title ?? \"\", status: #.status, reasons: #.reasons ?? [], plannedMinutes: int(#.plannedMinutes ?? 0), end: #.end, due: #.due ?? \"\"}}));\nlet tpIds = map(tpWant, #.id);\nlet tpHaveIds = map(plans ?? [], string(#._id));\nlet capWant = map(args?.capacity ?? [], ({id: target + \"_\" + string(#.start), values: {user: target, week: string(#.start), workMinutes: int(#.workMinutes ?? 0), busyMinutes: int(#.busyMinutes ?? 0), availableMinutes: int(#.availableMinutes ?? 0), plannedMinutes: int(#.plannedMinutes ?? 0), percent: int(#.percent ?? 0), plannedAt: args.now}}));\nlet capHaveIds = map(caps ?? [], string(#._id));\n{calCreates: cal == nil ? [{id: calId, values: {name: \"Planner\", owner: target, kind: \"planner\", zone: zone, color: \"#7E57C2\"}}] : [],\n eventCreates: filter(want, !(#.id in haveIds)),\n eventUpdates: filter(map(have, { let h = #; let w = find(want, {.id == string(h._id)}); w == nil || ((h.title ?? \"\") == w.values.title \u0026\u0026 (h.pinned ?? false) == w.values.pinned \u0026\u0026 h.taskBlock?.chunk == w.values.taskBlock.chunk \u0026\u0026 date(string(h.end)) == date(string(w.values.end))) ? nil : ({id: string(h._id), set: {title: w.values.title, pinned: w.values.pinned, taskBlock: w.values.taskBlock, end: w.values.end}}) }), # != nil),\n eventDeletes: map(filter(have, !(string(#._id) in wantIds) \u0026\u0026 string(#.end) \u003e args.now), ({id: string(#._id)})),\n planCreates: filter(tpWant, !(#.id in tpHaveIds)),\n planUpdates: filter(map(plans ?? [], { let h = #; let w = find(tpWant, {.id == string(h._id)}); w == nil || (h.status == w.values.status \u0026\u0026 toJSON(h.reasons ?? []) == toJSON(w.values.reasons) \u0026\u0026 int(h.plannedMinutes ?? 0) == w.values.plannedMinutes \u0026\u0026 string(h.end ?? \"\") == string(w.values.end ?? \"\") \u0026\u0026 (h.title ?? \"\") == w.values.title \u0026\u0026 (h.due ?? \"\") == w.values.due) ? nil : ({id: string(h._id), set: w.values}) }), # != nil),\n planDeletes: map(filter(plans ?? [], !(string(#._id) in tpIds)), ({id: string(#._id)})),\n capDeletes: len(capWant) == 0 ? [] : map(filter(caps ?? [], !(string(#._id) in map(capWant, #.id))), ({id: string(#._id)})),\n capCreates: filter(capWant, !(#.id in capHaveIds)),\n capUpdates: filter(map(caps ?? [], { let h = #; let w = find(capWant, {.id == string(h._id)}); w == nil || (int(h.workMinutes ?? 0) == w.values.workMinutes \u0026\u0026 int(h.busyMinutes ?? 0) == w.values.busyMinutes \u0026\u0026 int(h.availableMinutes ?? 0) == w.values.availableMinutes \u0026\u0026 int(h.plannedMinutes ?? 0) == w.values.plannedMinutes \u0026\u0026 int(h.percent ?? 0) == w.values.percent) ? nil : ({id: string(h._id), set: w.values}) }), # != nil)}"
       }
     },
     {
@@ -658,6 +658,50 @@
       "config": {
         "expr": "item.set",
         "type": "json"
+      }
+    },
+    {
+      "id": "c9list",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1800
+      },
+      "config": {
+        "expr": "plan.capDeletes ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "c9",
+      "type": "flow.forEach",
+      "title": "delete calCapacity (capDeletes)",
+      "position": {
+        "x": 5100,
+        "y": 600
+      }
+    },
+    {
+      "id": "c9id",
+      "type": "data.expression",
+      "position": {
+        "x": 5440,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "c9w",
+      "type": "records.delete",
+      "position": {
+        "x": 5780,
+        "y": 0
+      },
+      "config": {
+        "entity": "calCapacity"
       }
     }
   ],
@@ -1490,6 +1534,66 @@
       "to": {
         "node": "c8w",
         "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "c9list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "c8",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "c9",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "c9list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "c9",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "c9",
+        "pin": "item"
+      },
+      "to": {
+        "node": "c9id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "c9",
+        "pin": "body"
+      },
+      "to": {
+        "node": "c9w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "c9id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "c9w",
+        "pin": "id"
       }
     }
   ]
