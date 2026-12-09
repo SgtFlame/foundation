@@ -1,0 +1,2 @@
+## Forge 66d-2b: LinkedIn through Ayrshare
+`social.ayrshare` publishes to and reads a LinkedIn company page or personal profile linked to an Ayrshare profile, passing the contract suite against `ayrshare/ayrsharesim` ([Social.md](Social.md) › *Built in forge 66d-2b*). The post key is Ayrshare's `idempotencyKey`; a used key unknown to the session and ledger is `conflict`. Its insights are today's followers only.
