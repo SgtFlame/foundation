@@ -1,0 +1,522 @@
+{
+  "id": "gtm-fitContact",
+  "name": "Score a contact's fit",
+  "description": "The fit job (forge 62b-4), run as the Go to market app, keyed by the contact and its change (gtm-onFitAsked enqueues it): reads the contact, its company and the plans' segments and personas, asks the fit scorer (gtm-fitter) how well the contact fits, and sets the contact's marketing profile's fit and why. A contact whose profile is not made yet is tried again shortly.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "contact",
+            "type": "string",
+            "description": "The CRM contact's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "person",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "coId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(person?.company ?? \"\") == \"\" ? \"none\" : string(person.company)"
+      }
+    },
+    {
+      "id": "company",
+      "type": "records.get",
+      "title": "Its company",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "profile",
+      "type": "records.get",
+      "title": "Its marketing profile",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmProfile"
+      }
+    },
+    {
+      "id": "segQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 50}"
+      }
+    },
+    {
+      "id": "segments",
+      "type": "records.query",
+      "title": "The segments",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmSegment"
+      }
+    },
+    {
+      "id": "perQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 100}"
+      }
+    },
+    {
+      "id": "personas",
+      "type": "records.query",
+      "title": "The personas",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "entity": "gtmPersona"
+      }
+    },
+    {
+      "id": "ready",
+      "type": "data.expression",
+      "title": "It has a profile",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "person != nil \u0026\u0026 profile != nil"
+      }
+    },
+    {
+      "id": "readyIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 200
+      }
+    },
+    {
+      "id": "later",
+      "type": "jobs.fail",
+      "title": "Try again once the profile is made",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "laterWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the contact has no marketing profile yet\""
+      }
+    },
+    {
+      "id": "laterAfter",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"10s\""
+      }
+    },
+    {
+      "id": "facts",
+      "type": "data.expression",
+      "title": "What the scorer reads",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let e = lower(trim(string(person?.email ?? \"\")));\nlet at = split(e, \"@\");\n{contact: {name: string(person?.name ?? \"\"), title: string(person?.title ?? \"\"), domain: len(at) == 2 ? at[1] : \"\",\n  company: company == nil ? nil : {name: string(company?.name ?? \"\"), industry: string(company?.industry ?? \"\"), size: string(company?.size ?? \"\"), website: string(company?.website ?? \"\"), summary: string(company?.summary ?? \"\")}},\n segments: map(segs ?? [], {{id: string(#._id), name: string(#.name ?? \"\"), description: string(#.description ?? \"\"), pains: string(#.pains ?? \"\")}}),\n personas: map(pers ?? [], {{name: string(#.name ?? \"\"), role: string(#.role ?? \"\"), segment: string(#.segment ?? \"\")}})}"
+      }
+    },
+    {
+      "id": "scorer",
+      "type": "flow.callGraph",
+      "title": "The fit scorer scores it",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-fitter",
+        "inputs": [
+          {
+            "id": "facts",
+            "name": "facts",
+            "type": "json",
+            "description": "{contact: {name, title, domain, company: {name, industry, size, website, summary}}, segments: [{id, name, description, pains}], personas: [{name, role, segment}]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "fit",
+            "name": "fit",
+            "type": "number",
+            "optional": true,
+            "description": "How well it fits, 0 to 100"
+          },
+          {
+            "id": "segment",
+            "name": "segment",
+            "type": "string",
+            "optional": true,
+            "description": "The id of the segment it fits best, or empty"
+          },
+          {
+            "id": "reason",
+            "name": "reason",
+            "type": "string",
+            "optional": true,
+            "description": "Why, in a sentence or two"
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let name = first(map(filter(segs ?? [], {string(#._id) == string(segment ?? \"\")}), string(#.name ?? \"\")));\n{entity: \"gtmProfile\", set: {fit: float(fit ?? 0), fitReason: (name == nil ? \"\" : \"Fits \" + name + \". \") + string(reason ?? \"\")}}"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Set its fit",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "person",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "profile",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "record"
+      },
+      "to": {
+        "node": "coId",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "coId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "company",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "segQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segments",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "perQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "personas",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "record"
+      },
+      "to": {
+        "node": "ready",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "profile",
+        "pin": "record"
+      },
+      "to": {
+        "node": "ready",
+        "pin": "profile"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "readyIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ready",
+        "pin": "value"
+      },
+      "to": {
+        "node": "readyIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "readyIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "later",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "laterWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "later",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "laterAfter",
+        "pin": "value"
+      },
+      "to": {
+        "node": "later",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "record"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "company",
+        "pin": "record"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "segments",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "segs"
+      }
+    },
+    {
+      "from": {
+        "node": "personas",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "pers"
+      }
+    },
+    {
+      "from": {
+        "node": "readyIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "scorer",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "scorer",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "scorer",
+        "pin": "fit"
+      },
+      "to": {
+        "node": "args",
+        "pin": "fit"
+      }
+    },
+    {
+      "from": {
+        "node": "scorer",
+        "pin": "segment"
+      },
+      "to": {
+        "node": "args",
+        "pin": "segment"
+      }
+    },
+    {
+      "from": {
+        "node": "scorer",
+        "pin": "reason"
+      },
+      "to": {
+        "node": "args",
+        "pin": "reason"
+      }
+    },
+    {
+      "from": {
+        "node": "segments",
+        "pin": "records"
+      },
+      "to": {
+        "node": "args",
+        "pin": "segs"
+      }
+    },
+    {
+      "from": {
+        "node": "scorer",
+        "pin": "then"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    }
+  ]
+}
