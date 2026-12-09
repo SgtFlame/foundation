@@ -1646,3 +1646,7 @@ The clients app's `clients-reportWriter` agent graph writes a monthly report's *
 ## Forge 62b-1: audiences and consent
 
 The `gtm` app gains marketing profiles (`gtmProfile`, a CRM contact's lifecycle stage, moved forward by the `onContact` and `onDealStage` triggers), topics, consents kept as evidence and never changed, and suppressions; `gtm.mayEmail` and `gtm.segmentCount`'s `topic` read consent at the moment they are asked ([GTM.md](../GTM.md) › *Built in forge 62b-1*). Later parts (bulk sending, sequences, the preference centre) must ask `gtm.mayEmail`'s rule at the moment of sending, never a copy, and record every change of mind as a new `gtmConsent` through `gtm.consent.record`.
+
+## Forge 63l-1: reading web pages
+
+`features/web` adds `web.pages@1` (read, discover, feed, check) and the in-process `web.fetch` type ([Web.md](../Web.md) › *Built in forge 63l-1*): an SSRF guard on every address and redirect, robots.txt, one request per site at a time across processes (KV `web_<tenant>`, which also caches pages a day), at most 2 MB of readable types, and HTML, feeds and sitemaps parsed only in a child (`FOUNDATION_WEB_CHILD`). Nodes *Read web page*, *Find site pages*, *Read feed*; the `web.read` tool cites the page (`Location.Link` an `https` URL, opened in a new tab). Later parts (63l-2 company research, 63i) read the web only through this contract; tests run against `features/web/webtest`, and `FOUNDATION_WEB_ALLOW_HOSTS` lets development reach it.
