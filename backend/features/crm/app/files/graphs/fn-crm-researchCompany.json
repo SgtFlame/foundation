@@ -1,0 +1,776 @@
+{
+  "id": "fn-crm-researchCompany",
+  "name": "Research a company",
+  "description": "Starts researching a company from its website (forge 63l-2), as the caller: the company named (with website replacing its own when given), else the company whose domain is the website's, else a new company with that name and website owned by the caller. Research runs as a background job (crm.company.research); its results land on the company (summary, offerings, headquarters, founded, its recent news) when it is done, which takes a minute.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:crm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "company",
+            "type": "string",
+            "optional": true,
+            "description": "The company's id, when it is in the CRM"
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "optional": true,
+            "description": "The company's name, for a company not yet in the CRM"
+          },
+          {
+            "id": "website",
+            "type": "string",
+            "optional": true,
+            "description": "Its website, such as https://example.com; needed for a new company, and replaces a known company's own when given"
+          }
+        ]
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "hostOf",
+      "type": "data.expression",
+      "title": "The website's domain",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let w = trim(string(website ?? \"\"));\nlet h = w == \"\" ? \"\" : lower(split(split(split(w contains \"://\" ? w : \"https://\" + w, \"://\")[-1], \"/\")[0], \":\")[0]);\nh startsWith \"www.\" ? h[4:] : h"
+      }
+    },
+    {
+      "id": "dQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {domain: host != \"\" ? host : \"none\"}, limit: 1}"
+      }
+    },
+    {
+      "id": "byDomain",
+      "type": "records.query",
+      "title": "A company with that domain",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "Which company",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let given = trim(string(company ?? \"\"));\nlet found = first(byDomain ?? []);\nlet w = trim(string(website ?? \"\"));\ngiven != \"\" ? {id: given, make: false, problem: \"\"}\n  : found != nil ? {id: string(found._id), make: false, problem: \"\"}\n  : trim(string(name ?? \"\")) == \"\" || w == \"\" ? {id: \"\", make: false, problem: \"give the company's id, or its name and website\"}\n  : {id: fresh, make: true, problem: \"\", args: {entity: \"crmCompany\", values: {name: trim(string(name)), website: w, domain: host, owner: string(user ?? \"\")}}}"
+      }
+    },
+    {
+      "id": "refusedB",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "refusedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "early",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "makeB",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.make"
+      }
+    },
+    {
+      "id": "makeIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "makeArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "title": "Make the company",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "rArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "trim(string(website ?? \"\")) != \"\" ? {website: trim(string(website))} : {}"
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Research it",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "command": "crm.company.research"
+      }
+    },
+    {
+      "id": "startAfterMake",
+      "type": "live.sendCommand",
+      "title": "Research the new company",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "crm.company.research"
+      }
+    },
+    {
+      "id": "made",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.make"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"running\""
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Started",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "company",
+            "type": "string",
+            "description": "The company's id"
+          },
+          {
+            "id": "made",
+            "type": "bool",
+            "description": "Whether a new company was made"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "running: the results land on the company when the job is done"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedStart",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedAfter",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "website"
+      },
+      "to": {
+        "node": "hostOf",
+        "pin": "website"
+      }
+    },
+    {
+      "from": {
+        "node": "hostOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dQuery",
+        "pin": "host"
+      }
+    },
+    {
+      "from": {
+        "node": "dQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "byDomain",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "website"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "website"
+      }
+    },
+    {
+      "from": {
+        "node": "byDomain",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "byDomain"
+      }
+    },
+    {
+      "from": {
+        "node": "hostOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "host"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "fresh"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedB",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "refusedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedB",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "early",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "early",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeB",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "makeIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "makeB",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "makeIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "makeArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "startAfterMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "startAfterMake",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "makeIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "website"
+      },
+      "to": {
+        "node": "rArgs",
+        "pin": "website"
+      }
+    },
+    {
+      "from": {
+        "node": "rArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "startAfterMake",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedStart",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedStart",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "startAfterMake",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedAfter",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "startAfterMake",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedAfter",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "made",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "made",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "status"
+      }
+    }
+  ]
+}

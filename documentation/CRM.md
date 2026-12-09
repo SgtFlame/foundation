@@ -54,3 +54,19 @@ Not built:
 - A default pipeline seeded per tenant: a library app has no seed records yet, so 40e's first open or a manager makes one.
 - A per-tenant currency: amounts are USD.
 - An `entity:<type>.read` action for an app's queries.
+
+## Built in forge 63l-2: company research from its website
+
+A company's website fills in what it does and its recent news, for sales calls. Everything is blueprints in the `crm` app; pages are read only through `web.pages@1` ([Web.md](Web.md)).
+
+- **Fields on `crmCompany`:** `website`, `summary`, `offerings` (tags), `headquarters`, `founded`, and the research's own: `researchState` (idle, running, done, failed), `researchedAt`, `researchNote`, `researchRuns`, `researchPages`, `researchSources` (per field: the value research wrote, the page it came from and when) and `researchSuggestions` (values research found for fields a person had typed).
+- **`crmCompanyNews`:** a press release, news item, blog post, event or hiring post found on the site (`company`, `title`, `url`, `date`, `kind`, `summary`, `whyItMatters`, `source`, `foundAt`, `announce`), indexed by company and date.
+- **`crm.company.research {website?}`** (command): sets the website (and the domain when empty) and marks the company running; refused without a website or domain. The trigger `crm-onResearchAsked` then enqueues the job `crm-researchCompany` **as the app**, keyed `crm-research-<company>-<day>-<run>`, so a second press while it runs starts nothing.
+- **The job** finds the site's pages (`web.discover`), reads at most 8 (home, about, products, services, customers, pricing, the newsroom), reads its feed, gathers dated news items from the feed, the sitemap and the newsroom's links (reading up to 4 that lack a date or text), and calls the agent graph `crm-researcher` (`llm.complete`, feature `crm-research`, a JSON schema). The agent's output keeps only facts whose source URL is a page it was given and news whose URL was among the items; the rest is `dropped` and named in `researchNote`.
+- **`crm.company.saveResearch`** (command, only the app may send it) writes a field when it is blank or still holds the value research last wrote (`researchSources`); otherwise the value becomes a suggestion and the person's value stays. News is created once per URL. A press release dated in the last 30 days, found on a company researched before, is marked `announce`, and the trigger `crm-onCompanyNews` notifies the company's owner once (key `crm:<company>:news:<item>`).
+- **Triggers:** `crm-onCompanyCreated` researches a new company that has a website or domain (setting `researchOnCreate`, on by default); `crm-onResearchDay` researches, daily at 06:00, up to 50 companies with active deals whose research is over 30 days old (setting `researchMonthly`). `researchMonths` (12) is how far back news counts.
+- **Tools:** `crm.researchCompany {company?, name?, website?}` finds the company (by id, else by domain) or makes one owned by the caller, and starts research; `crm.callPrep {company}` gives the summary, facts, news of the last 90 days, open deals and the latest activities, with passages the chat cites (each fact links to the page it came from).
+
+Tests: Forge's `TestCompanyResearch` in `go test ./features/starter/crm`, against Foundation's Northwind Robotics test site (`webtest`) and a scripted model: two research rounds, a fact with no page behind it dropped, robots.txt honoured, news kept once, the rep's own value kept with a suggestion, the owner notified of a new release, call prep's passages, refusals without a website and for a person sending `saveResearch`.
+
+Not built (63l-3): the CRM screens (a website on *New company*, the *Research* card with suggestions to accept or dismiss and *Research again*), the walk and the golden test.
