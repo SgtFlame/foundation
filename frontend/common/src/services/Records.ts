@@ -108,6 +108,9 @@ export interface AggregateRecordsRequest {
   where?: Record<string, unknown>
   filter?: RecordFilter
   groupBy?: string
+  // cuts a date or dateTime groupBy into periods, keyed by the date each
+  // starts on (weeks start Monday; a dateTime is cut in zone, UTC by default)
+  bucket?: { unit: 'day' | 'week' | 'month' | 'quarter' | 'year'; zone?: string }
   aggregates: { op: 'count' | 'sum' | 'avg' | 'min' | 'max'; field?: string; as?: string }[]
 }
 

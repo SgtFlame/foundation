@@ -1,0 +1,184 @@
+{
+  "id": "fn-dashboards-describe",
+  "name": "Describe a dashboard",
+  "description": "One dashboard the caller may read (forge 48a-1) with its widgets in order: each widget's id, title, kind, size, note and query spec.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:dashboards",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "dashboard",
+            "type": "string",
+            "description": "The dashboard's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "did",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(dashboard ?? \"\") == \"\" ? \"none\" : string(dashboard)"
+      }
+    },
+    {
+      "id": "dash",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "dashDashboard"
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {dashboard: string(dashboard ?? \"\")}, sort: [{field: \"position\"}], limit: 200}"
+      }
+    },
+    {
+      "id": "widgets",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "dashWidget"
+      }
+    },
+    {
+      "id": "shaped",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "d == nil ? {found: false} : {found: true, id: d._id, title: d.title, description: d.description ?? \"\", owner: d.owner, range: d.range ?? \"all\", person: d.person ?? \"\", zone: d.zone ?? \"\",\n  widgets: map(rows ?? [], ({id: #._id, title: #.title, kind: #.kind, size: #.size ?? \"medium\", note: #.note ?? \"\", spec: #.spec}))}"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "dashboard",
+            "type": "json",
+            "description": "{found, id, title, description, owner, range, person, zone, widgets: [{id, title, kind, size, note, spec}]}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "dashboard"
+      },
+      "to": {
+        "node": "did",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "did",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dash",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "dashboard"
+      },
+      "to": {
+        "node": "q",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "widgets",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "dash",
+        "pin": "record"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "widgets",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "dashboard"
+      }
+    }
+  ]
+}

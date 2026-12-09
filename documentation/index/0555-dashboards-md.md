@@ -1,0 +1,1 @@
+| [Dashboards.md](Dashboards.md) › *Built in forge 48a-1* | The `dashboards` library app (forge 48a-1): dashboards of widgets over any app's records, *Read widget* with the dashboard's date range and person, `dashboards.widget`, maker, editor and viewer roles, tools, the CRM pipeline template; time buckets in `records.aggregate` |
