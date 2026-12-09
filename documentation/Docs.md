@@ -345,3 +345,7 @@ A **page keeper** is an agent that keeps a page current: it owns some of the pag
 - **Keeper chips.** `doc.richText` takes a `keeper` prop (`{name, sections, mode}`); the rich-text editor (`editors/richtext/keeperChips.ts`, `keepers.ts`) puts a *🤖 <name>* chip after each top-level heading whose text is one of the keeper's sections, its tooltip saying whether the keeper suggests or rewrites. It is a decoration, never part of the document. Forge's Docs page binds it while the page has a keeper that is on.
 - **Bound fences.** `docs.MarkdownDocument` (templates, and `docs.createPageFile`'s Markdown) turns a top-level fenced block whose language is `boundTable` or `boundFigure` and whose text is `{"binding": …, "title": …}` into that bound block (`docs.BoundFences`), so a graph can make a page with live tables from Markdown. The binding is checked when the block is first run, as the reader, like any other.
 - Tests: `docs` `TestBoundFences`; common `keepers.test.ts`.
+
+## Changed in forge 66e-1: pages made with their bound values
+
+- *Create page file* takes `written`: each top-level bound table and figure in the new document is run once as the run's principal (`docs.WriteBound`, over `docs.Written`) and keeps its values in the file, so a page a graph makes (the clients app's monthly report) holds its numbers before anyone opens it; the node gives the blocks whose binding failed as `problems`.

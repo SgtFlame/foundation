@@ -56,7 +56,7 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 		Example:     "Create page file in the args' volume for a New id, copying the template's file, then send docs.page.add",
 		Tags:        []string{"docs", "page", "volume", "file", "document"},
 		Kinds:       effectKinds, Effects: true, External: true,
-		Sample: cognition.Values{"file": map[string]any{"volumeId": "7340032000", "path": "pages/7340032001.doc.json"}},
+		Sample: cognition.Values{"file": map[string]any{"volumeId": "7340032000", "path": "pages/7340032001.doc.json"}, "problems": []any{}},
 		Pins: cognition.Pins{
 			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
 				cognition.DataPin("volume", "Volume", "string", "The Volume's id"),
@@ -65,9 +65,11 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 				{ID: "template", Name: "Built-in template", Type: "string", Optional: true, Description: "A built-in template's id (builtin:sop, builtin:meeting-notes, builtin:project-brief, builtin:policy) when from is unconnected"},
 				{ID: "document", Name: "Document", Type: "json", Optional: true, Description: "A document file {format: 1, doc} or a bare ProseMirror doc (Read Word document's document) used when neither from nor template gives one (forge 35d-1)"},
 				{ID: "markdown", Name: "Markdown", Type: "string", Optional: true, Description: "Markdown read into the document when neither from, template nor document gives one; an empty document when nothing does"},
-				filePin("parent", "Parent", "The parent page's record: who holds Member on it or an ancestor may make its subpages' files without volume.write (forge 35a-3)", true)},
+				filePin("parent", "Parent", "The parent page's record: who holds Member on it or an ancestor may make its subpages' files without volume.write (forge 35a-3)", true),
+				{ID: "written", Name: "Write bound values", Type: "bool", Optional: true, Description: "Run each bound table's and figure's binding once as the run's principal and keep its values in the file (forge 66e-1), so the page holds its numbers before anyone opens it"}},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
-				filePin("file", "File", "The new file {volumeId, path}, for the page's file field", false)},
+				filePin("file", "File", "The new file {volumeId, path}, for the page's file field", false),
+				{ID: "problems", Name: "Problems", Type: "json", Description: "With Write bound values, the bound blocks whose binding failed and why; empty otherwise"}},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
 			volume, _ := cognition.Get[string](in, "volume")
@@ -99,6 +101,18 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 			} else if markdown != "" {
 				content = docs.MarkdownDocument(markdown)
 			}
+			var problems []string
+			if written, _ := cognition.Get[bool](in, "written"); written && content != nil {
+				if doc, err := prosemirror.Parse(content); err == nil {
+					doc, problems = docs.WriteBound(x.ServiceArgs, d.Records, doc)
+					if raw, err := json.Marshal(prosemirror.File{Format: prosemirror.Format, Doc: doc}); err == nil {
+						content = raw
+					}
+				}
+			}
+			if problems == nil {
+				problems = []string{}
+			}
 			args := x.ServiceArgs
 			// A Member of the parent page makes its subpage's file as the docs
 			// service: the page command still decides whether the page is added
@@ -110,7 +124,7 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 			if err != nil {
 				return nil, "", err
 			}
-			return cognition.Values{"file": map[string]any{"volumeId": f.VolumeID, "path": f.Path}}, cognition.Then, nil
+			return cognition.Values{"file": map[string]any{"volumeId": f.VolumeID, "path": f.Path}, "problems": problems}, cognition.Then, nil
 		},
 	})
 	cognition.Nodes.Register(reg, cognition.NodeType{

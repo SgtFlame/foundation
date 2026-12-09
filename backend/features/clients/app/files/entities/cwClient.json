@@ -135,6 +135,30 @@
       "name": "Ended",
       "type": "date",
       "description": "When the work ended"
+    },
+    {
+      "id": "reportsOn",
+      "name": "Monthly reports",
+      "type": "bool",
+      "description": "Make last month's report on the 1st of each month (forge 66e-1), as the person who turned it on"
+    },
+    {
+      "id": "reportsZone",
+      "name": "Reports' time zone",
+      "type": "text",
+      "description": "The zone the 1st is read in, such as Europe/London; UTC when empty"
+    },
+    {
+      "id": "reportsVersion",
+      "name": "Reports' schedule version",
+      "type": "number",
+      "description": "Raised by each change of the schedule, so a job of an earlier one does nothing"
+    },
+    {
+      "id": "reportsPage",
+      "name": "Reports page",
+      "type": "text",
+      "description": "The id of the client's Reports page, which its monthly reports go under"
     }
   ],
   "indexes": [

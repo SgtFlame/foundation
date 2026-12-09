@@ -8,13 +8,15 @@
     "cwRetainer",
     "cwAccount",
     "cwAccountDay",
+    "cwReport",
     "crmCompany",
     "crmContact",
     "crmDeal",
     "crmStage",
     "crmPipeline",
     "gtmContentItem",
-    "apprConnect"
+    "apprConnect",
+    "gtmSocialPost"
   ],
   "commands": [
     {
@@ -30,6 +32,13 @@
       "action": "entity:cwClient.create",
       "title": "Make a client",
       "description": "Makes the target company (the target is its id) a client in one commit, or takes its proposal: args {name, approvers?, owner?, notes?, retainer?: [{kind, perMonth}]}; status onboarding, with a retainer line per kind; refused when it is a client already. clients.makeSpace sends it first"
+    },
+    {
+      "type": "reports.schedule",
+      "graph": "cmd-clients-reports-schedule",
+      "action": "entity:cwClient.update",
+      "title": "Schedule a client's monthly reports",
+      "description": "Turns the target client's monthly reports on or off (args {on, zone?}): on, last month's report is made on the 1st of each month at 06:00 in the zone, as the sender, by the clients-monthlyReport job, until turned off"
     }
   ],
   "queries": [
@@ -50,12 +59,14 @@
         "entity:cwRetainer.*",
         "entity:cwAccount.*",
         "entity:cwAccountDay.*",
+        "entity:cwReport.*",
         "entity:crmCompany.read",
         "entity:crmContact.read",
         "entity:crmDeal.read",
         "entity:crmStage.read",
         "entity:crmPipeline.read",
         "entity:gtmContentItem.read",
+        "entity:gtmSocialPost.read",
         "entity:apprConnect.read"
       ]
     },
@@ -67,13 +78,15 @@
         "entity:cwClient.read",
         "entity:cwRetainer.read",
         "entity:cwAccount.read",
-        "entity:cwAccountDay.read"
+        "entity:cwAccountDay.read",
+        "entity:cwReport.read"
       ],
       "rowRules": {
         "cwClient": "principal.hasRole('contributor', [string(record._id ?? \"\")])",
         "cwRetainer": "principal.hasRole('contributor', [string(record.client ?? \"\")])",
         "cwAccount": "principal.hasRole('contributor', [string(record.client ?? \"\")])",
-        "cwAccountDay": "principal.hasRole('contributor', [string(record.client ?? \"\")])"
+        "cwAccountDay": "principal.hasRole('contributor', [string(record.client ?? \"\")])",
+        "cwReport": "principal.hasRole('contributor', [string(record.client ?? \"\")])"
       },
       "agentWarning": "An agent that is a Client contributor reads that client, its approvers and its retainer"
     }
@@ -141,6 +154,20 @@
       "title": "A client's accounts",
       "effect": "read",
       "description": "A client's social accounts (args {client, days?}) with their network, handle, followers and status, and each account's daily counts (followers, reach, impressions, engagements, profile views) for the last days (30 when left out, at most 93), oldest first"
+    },
+    {
+      "name": "makeReport",
+      "graph": "fn-clients-makeReport",
+      "title": "Make a client's monthly report",
+      "effect": "write",
+      "description": "Makes or refreshes a client's report for a month (args {client, month?: YYYY-MM, last month when left out}), as the caller: reads the month's numbers from the client's account days and published posts into a cwReport, and makes its page under the client's Reports from the monthly report template, with live figures and the best posts bound to it; a draft's numbers are read again, a sent report's never. Needs the client's Docs pages. Gives the report's and the page's ids"
+    },
+    {
+      "name": "scheduleReports",
+      "graph": "fn-clients-scheduleReports",
+      "title": "Turn a client's monthly reports on or off",
+      "effect": "write",
+      "description": "Turns a client's monthly reports on or off (args {client, on, zone?}): on, last month's report is made on the 1st of each month at 06:00 in the zone (UTC when left out), as the caller, until turned off. Gives when the next one is made"
     }
   ],
   "triggers": [

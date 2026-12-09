@@ -303,3 +303,38 @@ func BoundNode(typ, caption string, b Binding, w prosemirror.BoundWritten) prose
 	}
 	return n
 }
+
+// WriteBound runs each top-level bound block's binding once as the caller
+// and keeps its values in the block (forge 66e-1), as the editor does when
+// a reader opens the page: a page a graph makes (a monthly report) then
+// holds its numbers before anyone opens it. A block whose binding fails
+// keeps no values and its problem is given, in the document's order.
+func WriteBound(args features.ServiceArgs, d data.Deps, doc prosemirror.Node) (prosemirror.Node, []string) {
+	var problems []string
+	for i, n := range doc.Content {
+		if n.Type != prosemirror.BoundTable && n.Type != prosemirror.BoundFigure {
+			continue
+		}
+		raw, _ := json.Marshal(n.Attrs["binding"])
+		var b Binding
+		if json.Unmarshal(raw, &b) != nil || b.Entity == "" {
+			problems = append(problems, fmt.Sprintf("block %d has no binding", i))
+			continue
+		}
+		w, err := Written(args, d, n.Type, b)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("block %d (%s): %v", i, b.Entity, err))
+			continue
+		}
+		var written map[string]any
+		raw, _ = json.Marshal(w)
+		_ = json.Unmarshal(raw, &written)
+		attrs := map[string]any{}
+		for k, v := range n.Attrs {
+			attrs[k] = v
+		}
+		attrs["written"] = written
+		doc.Content[i].Attrs = attrs
+	}
+	return doc, problems
+}
