@@ -623,8 +623,7 @@
             "name": "dropped",
             "type": "json",
             "optional": true,
-            "description": "What it said that had no page behind it",
-            "in plain words": null
+            "description": "What it said that had no page behind it, in plain words"
           }
         ]
       }
