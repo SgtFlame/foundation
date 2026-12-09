@@ -54,6 +54,10 @@ type fixture struct {
 	now   time.Time
 	codes []string
 	got   []decided
+	// signedIn is the connections holding a sign-in, by id → account;
+	// started the hand-off sign-ins started (connection, return, nonce).
+	signedIn map[string]string
+	started  [][3]string
 }
 
 func args() features.ServiceArgs {
@@ -98,7 +102,7 @@ func setup(t *testing.T) *fixture {
 	}}
 	f.deps = &deps
 	entityDeps = entities.Deps{Projections: f.p, OnPublish: func(a features.ServiceArgs) error { return data.Follow(a, deps) }}
-	for _, name := range []string{"apprLink", "apprRequest"} {
+	for _, name := range []string{"apprLink", "apprRequest", "apprConnect"} {
 		raw, err := os.ReadFile(filepath.Join("../app/files/entities", name+".json"))
 		if err != nil {
 			t.Fatal(err)
@@ -134,6 +138,18 @@ func (f *fixture) serve() *httptest.Server {
 				f.codes = append(f.codes, code)
 				f.mu.Unlock()
 				return nil
+			},
+			SignIn: func(_ context.Context, tenant uint64, connection, returnTo, nonce string) (string, error) {
+				f.mu.Lock()
+				defer f.mu.Unlock()
+				f.started = append(f.started, [3]string{connection, returnTo, nonce})
+				return "https://provider.example/authorize?state=h1_x", nil
+			},
+			SignedIn: func(_ context.Context, tenant uint64, connection string) (string, bool) {
+				f.mu.Lock()
+				defer f.mu.Unlock()
+				a, ok := f.signedIn[connection]
+				return a, ok
 			}}
 	})
 	srv := httptest.NewServer(router)
@@ -339,4 +355,77 @@ func TestTenantOfToken(t *testing.T) {
 		}
 	}
 	_ = versionRe
+}
+
+// A client connects an account from their review page (forge 66d-4a):
+// only after the code, only the requests asked of them, by a link that
+// starts the network's sign-in with a nonce cookie for the callback; once
+// the connection holds the sign-in the page says so and marks the request
+// connected.
+func TestConnectAccount(t *testing.T) {
+	f := setup(t)
+	srv := f.serve()
+	token := f.link("lnk1", nil)
+	f.ok("record.create", "cn1", map[string]any{"entity": "apprConnect", "values": map[string]any{"title": "Bean There's Facebook Page", "guest": fmt.Sprint(guestID), "by": "1",
+		"connection": "5151", "network": "facebook", "status": "asked"}})
+	f.ok("record.create", "cn2", map[string]any{"entity": "apprConnect", "values": map[string]any{"title": "Someone else's page", "guest": "8", "by": "1",
+		"connection": "5252", "status": "asked"}})
+	time.Sleep(300 * time.Millisecond)
+
+	priya := &http.Client{Jar: browser().Jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if code, _ := get(t, priya, srv.URL+"/r/"+token+"/connect/cn1"); code != http.StatusUnauthorized || len(f.started) != 0 {
+		t.Fatalf("connecting without the code: %d %v", code, f.started)
+	}
+	post(t, priya, srv.URL+"/r/"+token+"/code", nil)
+	code, body := post(t, priya, srv.URL+"/r/"+token+"/verify", url.Values{"code": {f.lastCode()}})
+	if code != http.StatusSeeOther && code != 200 {
+		t.Fatalf("verify: %d", code)
+	}
+	_, body = get(t, priya, srv.URL+"/r/"+token)
+	if !strings.Contains(body, "Connect your accounts") || !strings.Contains(body, "Bean There&#39;s Facebook Page") || strings.Contains(body, "Someone else") || !strings.Contains(body, "/r/"+token+"/connect/cn1") {
+		t.Fatalf("the page's connect requests: %s", body)
+	}
+	if code, _ := get(t, priya, srv.URL+"/r/"+token+"/connect/cn2"); code != http.StatusNotFound || len(f.started) != 0 {
+		t.Fatalf("connecting another guest's request: %d %v", code, f.started)
+	}
+	res, err := priya.Get(srv.URL + "/r/" + token + "/connect/cn1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "https://provider.example/authorize?state=h1_x" {
+		t.Fatalf("connect: %d to %s", res.StatusCode, res.Header.Get("Location"))
+	}
+	if len(f.started) != 1 || f.started[0][0] != "5151" || f.started[0][1] != "/r/"+token || len(f.started[0][2]) < 16 {
+		t.Fatalf("started %v", f.started)
+	}
+	cookie := ""
+	for _, c := range res.Cookies() {
+		if c.Name == "axiom_oauth_handoff" {
+			cookie = c.Value
+			if c.Path != "/api/v1/connectors/oauth/callback" || !c.HttpOnly {
+				t.Errorf("the nonce cookie: %+v", c)
+			}
+		}
+	}
+	if cookie != f.started[0][2] {
+		t.Fatalf("the cookie %q is not the nonce %q", cookie, f.started[0][2])
+	}
+
+	// Back from the network, signed in
+	f.mu.Lock()
+	f.signedIn = map[string]string{"5151": "Bean There"}
+	f.mu.Unlock()
+	_, body = get(t, priya, srv.URL+"/r/"+token+"?oauth=done")
+	if !strings.Contains(body, "Connected. Thank you.") || !strings.Contains(body, "Connected as Bean There") || strings.Contains(body, "/connect/cn1") {
+		t.Fatalf("after signing in: %s", body)
+	}
+	time.Sleep(300 * time.Millisecond)
+	r, _, err := data.Get(args(), *f.deps, "apprConnect", "cn1")
+	if err != nil || string(r["status"]) != `"connected"` || string(r["account"]) != `"Bean There"` {
+		t.Fatalf("the request after signing in: %v %v", r, err)
+	}
+	if _, body := get(t, priya, srv.URL+"/r/"+token+"?oauth=access_denied"); !strings.Contains(body, "did not finish") {
+		t.Errorf("a refused sign-in's message: %s", body)
+	}
 }

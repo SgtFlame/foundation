@@ -102,6 +102,12 @@ type Deps struct {
 	Limits Limits
 	// Now is the clock (time.Now when nil), for tests.
 	Now func() time.Time
+	// SignIn starts a hand-off sign-in of a tenant connection for the
+	// browser holding nonce, coming back to returnTo (oauth.StartHandoff,
+	// forge 66d-4a); without it connect requests are not offered.
+	SignIn func(ctx context.Context, tenant uint64, connection, returnTo, nonce string) (string, error)
+	// SignedIn tells whether a connection holds a sign-in now, and as whom.
+	SignedIn func(ctx context.Context, tenant uint64, connection string) (account string, ok bool)
 }
 
 // Link is a review link as its record holds it.
@@ -130,6 +136,7 @@ func Register(router gin.IRouter, deps func() Deps) {
 	router.POST(Path+":token", s.decide)
 	router.POST(Path+":token/code", s.sendCode)
 	router.POST(Path+":token/verify", s.verify)
+	router.GET(Path+":token/connect/:request", s.connect)
 }
 
 //go:embed templates/*.html
@@ -328,6 +335,14 @@ func newCode() string {
 type view struct {
 	Title, Token, State, Email, Error, Message string
 	Waiting, Decided                           []requestView
+	// Connect are the requests to connect an account asked of the guest,
+	// Connected those done (forge 66d-4a).
+	Connect, Connected []connectView
+}
+
+type connectView struct {
+	ID, Title, Network, Account string
+	connection                  string
 }
 
 type requestView struct {
@@ -403,7 +418,15 @@ func (s *Server) page(c *gin.Context, d Deps, l Link, p features.Principal, stat
 	case "all":
 		v.Message = "Everything waiting was approved. Thank you."
 	}
+	switch c.Query("oauth") {
+	case "":
+	case "done":
+		v.Message = "Connected. Thank you."
+	default:
+		v.Error = "The sign-in did not finish. Try Connect again."
+	}
 	v.Waiting, v.Decided = requests(ctx, d, l, p)
+	v.Connect, v.Connected = connects(ctx, d, l, p)
 	render(c, status, v)
 }
 

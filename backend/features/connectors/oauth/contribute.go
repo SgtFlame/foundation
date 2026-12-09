@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"strings"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
@@ -44,7 +45,7 @@ func statusOf(err error) uint16 {
 	switch code {
 	case "connection_not_found":
 		return http.StatusNotFound
-	case "forbidden", "oauth_state_other", "oauth_person_only":
+	case "forbidden", "oauth_state_other", "oauth_person_only", "oauth_handoff_owner":
 		return http.StatusForbidden
 	case "oauth_not_supported", "oauth_not_registered", "oauth_no_redirect", "oauth_state_unknown", "oauth_denied", "oauth_provider_changed", "invalid_args":
 		return http.StatusBadRequest
@@ -54,12 +55,22 @@ func statusOf(err error) uint16 {
 	return http.StatusInternalServerError
 }
 
-// Register serves the callback under router (the /api/v1 group of signed-in
-// users), at /connectors/oauth/callback.
+// Register serves the callback under router (the public /api/v1 group:
+// a person's sign-in is finished only by their session, a hand-off one
+// (forge 66d-4a) only by the browser holding its HandoffCookie), at
+// /connectors/oauth/callback.
 func Register(router gin.IRouter, deps func() Deps) {
 	router.GET("/connectors/oauth/callback", func(c *gin.Context) {
 		args := rest.Args(c)
-		done, err := Finish(args, deps(), c.Query("state"), c.Query("code"), c.Query("error"))
+		var done Done
+		var err error
+		if key := c.Query("state"); strings.HasPrefix(key, HandoffPrefix) {
+			nonce, _ := c.Cookie(HandoffCookie)
+			http.SetCookie(c.Writer, &http.Cookie{Name: HandoffCookie, Value: "", Path: CallbackPath, MaxAge: -1, HttpOnly: true, Secure: c.Request.TLS != nil, SameSite: http.SameSiteLaxMode})
+			done, err = FinishHandoff(c.Request.Context(), deps(), key, c.Query("code"), c.Query("error"), nonce)
+		} else {
+			done, err = Finish(args, deps(), key, c.Query("code"), c.Query("error"))
+		}
 		page := result{Connection: done.Connection, Account: done.Account, Return: done.Return}
 		status := http.StatusOK
 		if err != nil {
@@ -104,3 +115,10 @@ var callbackPage = template.Must(template.New("callback").Parse(`<!doctype html>
   }
 })();
 </script></body></html>`))
+
+// SetHandoffCookie gives the browser a hand-off sign-in's nonce, sent back
+// only to the callback (SameSite Lax, since the provider's redirect is a
+// top-level navigation from another site).
+func SetHandoffCookie(w http.ResponseWriter, secure bool, nonce string) {
+	http.SetCookie(w, &http.Cookie{Name: HandoffCookie, Value: nonce, Path: CallbackPath, MaxAge: int(StateTTL.Seconds()), HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode})
+}

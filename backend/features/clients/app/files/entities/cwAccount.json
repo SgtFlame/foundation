@@ -52,8 +52,12 @@
       "id": "status",
       "name": "Status",
       "type": "enum",
-      "description": "active while its counts are read; error when the network refused the last read (problem says why)",
+      "description": "waiting while the client is asked to sign it in (forge 66d-4b); active while its counts are read; error when the network refused the last read (problem says why)",
       "options": [
+        {
+          "id": "waiting",
+          "name": "Waiting for the client"
+        },
         {
           "id": "active",
           "name": "Active"

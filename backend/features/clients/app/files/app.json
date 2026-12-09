@@ -13,7 +13,8 @@
     "crmDeal",
     "crmStage",
     "crmPipeline",
-    "gtmContentItem"
+    "gtmContentItem",
+    "apprConnect"
   ],
   "commands": [
     {
@@ -54,7 +55,8 @@
         "entity:crmDeal.read",
         "entity:crmStage.read",
         "entity:crmPipeline.read",
-        "entity:gtmContentItem.read"
+        "entity:gtmContentItem.read",
+        "entity:apprConnect.read"
       ]
     },
     {
@@ -127,6 +129,13 @@
       "description": "Makes a social.publishing connection one of a client's accounts (args {client, connection}), as the caller: reads the account from the network (account.check), refuses a connection another client holds, and keeps it on the client (cwAccount), held so only that client's posts and reports use it; adding it again refreshes it. Its last 30 days of counts are read at once, then daily. Gives the account's network and handle"
     },
     {
+      "name": "askConnect",
+      "graph": "fn-clients-askConnect",
+      "title": "Ask a client to connect an account",
+      "effect": "write",
+      "description": "Asks a client to sign their own account in from their review link (args {client, network: facebook|instagram, guest?: a reviewer's user id, the client's first reviewer when left out}), as the caller: makes a tenant connection for the network, keeps it on the client as a waiting account, and asks the reviewer through the approvals app; once they sign in, the account is read and its counts follow. Needs the approvals app and an invited reviewer. Gives the connection's and the request's ids"
+    },
+    {
       "name": "accounts",
       "graph": "fn-clients-accounts",
       "title": "A client's accounts",
@@ -152,6 +161,12 @@
       "graph": "clients-onInsightsDay",
       "title": "Client accounts' daily counts",
       "description": "Every day at 07:00 UTC, as the app, enqueues the insights job for each client account, once per account and day (forge 66d-3)"
+    },
+    {
+      "id": "onConnected",
+      "graph": "clients-onConnected",
+      "title": "A client connected an account",
+      "description": "When a client signs in an account asked of them (an approvals connect request turning connected), reads the account from the network and makes the client's waiting account active, as the app (forge 66d-4b)"
     }
   ],
   "requires": {
