@@ -1642,3 +1642,7 @@ The clients app's `clients-reportWriter` agent graph writes a monthly report's *
 ## Forge 66f: the gate judges a post by its item
 
 `approvals.gate` (`fn-approvals-gate`) judges a social post with no requests of its own by its content item, since clients approve items and a publish gates the post ([Approvals.md](../Approvals.md) › *Changed in forge 66f*). A publish needing approval now goes out once the client approved the post's item.
+
+## Forge 62b-1: audiences and consent
+
+The `gtm` app gains marketing profiles (`gtmProfile`, a CRM contact's lifecycle stage, moved forward by the `onContact` and `onDealStage` triggers), topics, consents kept as evidence and never changed, and suppressions; `gtm.mayEmail` and `gtm.segmentCount`'s `topic` read consent at the moment they are asked ([GTM.md](../GTM.md) › *Built in forge 62b-1*). Later parts (bulk sending, sequences, the preference centre) must ask `gtm.mayEmail`'s rule at the moment of sending, never a copy, and record every change of mind as a new `gtmConsent` through `gtm.consent.record`.
