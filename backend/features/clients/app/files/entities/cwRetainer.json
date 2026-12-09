@@ -1,0 +1,76 @@
+{
+  "id": "cwRetainer",
+  "name": "Retainer line",
+  "owner": "app:clients",
+  "description": "One line of a client's retainer (forge 66a): how many of one kind of deliverable a month, from a date until a date. Its id is <client>-<kind>. Done counts come from the client's content items (gtmContentItem by company): a post or thread once published, other kinds once approved.",
+  "titleField": "kind",
+  "fields": [
+    {
+      "id": "client",
+      "name": "Client",
+      "type": "relation",
+      "description": "The client it is for",
+      "relation": {
+        "entity": "cwClient"
+      },
+      "required": true
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What is delivered: posts (threads count as posts), articles, newsletters, videos or other",
+      "options": [
+        {
+          "id": "post",
+          "name": "Posts"
+        },
+        {
+          "id": "article",
+          "name": "Articles"
+        },
+        {
+          "id": "newsletter",
+          "name": "Newsletters"
+        },
+        {
+          "id": "video",
+          "name": "Videos"
+        },
+        {
+          "id": "other",
+          "name": "Other"
+        }
+      ],
+      "required": true,
+      "default": "post"
+    },
+    {
+      "id": "perMonth",
+      "name": "Per month",
+      "type": "number",
+      "description": "How many a month",
+      "required": true
+    },
+    {
+      "id": "from",
+      "name": "From",
+      "type": "date",
+      "description": "The first month it counts"
+    },
+    {
+      "id": "until",
+      "name": "Until",
+      "type": "date",
+      "description": "The last day it counts, when it ends"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_client",
+      "fields": [
+        "client"
+      ]
+    }
+  ]
+}

@@ -65,7 +65,8 @@ func (s *service) SuggestDoc(args collabservice.SuggestDocArgs) collabservice.Su
 		if err != nil {
 			return fail(sa.Fail(http.StatusInternalServerError, log.Wrap(err)))
 		}
-		next, err := suggestFile(raw, args.Edits, args.By)
+		direct := args.Direct && !readOnly
+		next, err := suggestFile(raw, args.Edits, args.By, direct)
 		if err != nil {
 			return fail(sa.Fail(http.StatusConflict, log.Code("edit_failed").Errorf("%s", err)))
 		}
@@ -75,7 +76,7 @@ func (s *service) SuggestDoc(args collabservice.SuggestDocArgs) collabservice.Su
 			}
 			return fail(sa.Fail(http.StatusInternalServerError, log.Wrap(err)))
 		}
-		return collabservice.SuggestDocResponse{Common: features.OK()}
+		return collabservice.SuggestDocResponse{Common: features.OK(), Direct: direct}
 	}
 	s.mu.Unlock()
 
@@ -99,7 +100,7 @@ func (s *service) SuggestDoc(args collabservice.SuggestDocArgs) collabservice.Su
 
 // suggestFile is a document file with edits suggested in its doc, what it
 // keeps beside the doc (page setup, headers and footers) unchanged.
-func suggestFile(raw []byte, edits []prosemirror.SuggestEdit, by prosemirror.SuggestedBy) ([]byte, error) {
+func suggestFile(raw []byte, edits []prosemirror.SuggestEdit, by prosemirror.SuggestedBy, direct bool) ([]byte, error) {
 	doc, err := prosemirror.Parse(raw)
 	if err != nil {
 		return nil, err
@@ -107,6 +108,9 @@ func suggestFile(raw []byte, edits []prosemirror.SuggestEdit, by prosemirror.Sug
 	next, err := prosemirror.Suggest(doc, edits, by)
 	if err != nil {
 		return nil, err
+	}
+	if direct {
+		next = prosemirror.AcceptSuggestions(next, prosemirror.SuggestionsBy(by))
 	}
 	fields := map[string]json.RawMessage{}
 	if json.Unmarshal(raw, &fields) != nil || fields["format"] == nil {

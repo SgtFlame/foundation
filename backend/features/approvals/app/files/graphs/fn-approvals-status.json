@@ -1,0 +1,280 @@
+{
+  "id": "fn-approvals-status",
+  "name": "Approval status",
+  "description": "A subject's approvals (forge 66b), as the caller: the gate's answer (fn-approvals-gate), the latest request with its approvers, what it shows and its decisions, newest first.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:approvals",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "entity",
+            "type": "string",
+            "description": "The subject's entity type: gtmContentItem, gtmSocialPost or docsPage"
+          },
+          {
+            "id": "id",
+            "type": "string",
+            "description": "The subject record's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gate",
+      "type": "flow.callGraph",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-approvals-gate",
+        "inputs": [
+          {
+            "id": "entity",
+            "name": "entity",
+            "type": "string",
+            "description": "The subject's entity type: gtmContentItem, gtmSocialPost or docsPage"
+          },
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "description": "The subject record's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "approved",
+            "name": "approved",
+            "type": "bool",
+            "optional": true,
+            "description": "Whether it may publish now"
+          },
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string",
+            "optional": true,
+            "description": "The latest request's status: none, waiting, approved, changes, withdrawn or stale"
+          },
+          {
+            "id": "request",
+            "name": "request",
+            "type": "string",
+            "optional": true,
+            "description": "The latest request's id, empty when none"
+          },
+          {
+            "id": "reason",
+            "name": "reason",
+            "type": "string",
+            "optional": true,
+            "description": "Why it may not publish, empty when it may"
+          }
+        ]
+      }
+    },
+    {
+      "id": "req",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "apprRequest"
+      }
+    },
+    {
+      "id": "dq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprDecision\", where: {request: string(request ?? \"\")}, sort: [{field: \"_createdAt\", desc: true}], limit: 100}"
+      }
+    },
+    {
+      "id": "decs",
+      "type": "records.query",
+      "title": "Its decisions",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "shape",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{approved: approved ?? false, status: status ?? \"none\", reason: reason ?? \"\",\n request: req == nil ? nil : {id: req._id, title: req.title, version: req.version, shown: req.shown, rule: req.rule, status: req.status,\n   requestedBy: string(req.requestedBy ?? \"\"), approvers: req.approvers ?? [], approvedBy: req.approvedBy ?? [], due: req.due, note: req.note, group: req.group},\n decisions: map(decs ?? [], ({by: string(#.by ?? \"\"), verdict: #.verdict, comment: #.comment ?? \"\", version: #.version, outcome: #.outcome ?? \"\", at: #._createdAt}))}"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "approval",
+            "type": "json",
+            "description": "{approved, status, reason, request: {id, title, version, shown, rule, status, requestedBy, approvers, approvedBy, due, note, group}, decisions: [{by, verdict, comment, version, outcome, at}]}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "request"
+      },
+      "to": {
+        "node": "req",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "request"
+      },
+      "to": {
+        "node": "dq",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "dq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "approved"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "approved"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "status"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "reason"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "reason"
+      }
+    },
+    {
+      "from": {
+        "node": "req",
+        "pin": "record"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "req"
+      }
+    },
+    {
+      "from": {
+        "node": "decs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shape",
+        "pin": "decs"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shape",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "approval"
+      }
+    }
+  ]
+}

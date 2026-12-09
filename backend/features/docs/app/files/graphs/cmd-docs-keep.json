@@ -1,0 +1,564 @@
+{
+  "id": "cmd-docs-keep",
+  "name": "docs.keep",
+  "description": "Sets a page keeper on the target page, or changes only the fields given (forge 62m-2a): its name, the sections it owns by heading, its sources, its mode, schedule and instructions. Refused unless the sender may change the page, or when the page is in the trash.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:docs",
+  "spec": {
+    "command": "keep",
+    "title": "Keep a page current",
+    "description": "Sets a page keeper on the target page (the page's id), or changes only the fields given: args {name?, sections? [headings it owns], sources? [{kind: entity|page|tasks|git|channel|chronicle, ...}], mode? (suggest, the default, or edit), schedule? (off, daily or weekdays), hour? (0 to 23), zone? (a time zone; the sender's), instructions?, level? (fast, standard or deep), enabled?}. The keeper is an agent made Page member of the page; give it roles on its sources with the Share dialog.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Its name; Page keeper when left out"
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The headings of the sections it owns, as they read on the page"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "What it reads: [{kind: entity, entity, where?, filter?}, {kind: page, page}, {kind: tasks, project}, {kind: git, connection, repository}, {kind: channel, channel}, {kind: chronicle, entries}]"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "suggest",
+            "edit"
+          ],
+          "description": "suggest: every change a suggestion; edit: a section nobody changed since it last wrote it is rewritten directly"
+        },
+        "schedule": {
+          "type": "string",
+          "enum": [
+            "off",
+            "daily",
+            "weekdays"
+          ],
+          "description": "When it runs on its own"
+        },
+        "hour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 23,
+          "description": "The hour it runs at, in zone"
+        },
+        "zone": {
+          "type": "string",
+          "description": "The time zone its hour is in, such as America/Chicago; the sender's when left out"
+        },
+        "instructions": {
+          "type": "string",
+          "description": "What to write and how, in the page's voice"
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "fast",
+            "standard",
+            "deep"
+          ],
+          "description": "The chat level it runs at"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether it runs"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "docsKeeper",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "pageId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(target ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "page",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "volumeId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(page?.volume ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "write",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "\"write\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "may",
+      "type": "docs.mayUseVolume",
+      "title": "May change the page",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "let pid = string(target ?? \"\");\nlet given = fromPairs(filter(toPairs(args ?? {}), #[0] in [\"name\", \"sections\", \"sources\", \"mode\", \"schedule\", \"hour\", \"zone\", \"instructions\", \"level\", \"enabled\"]));\nlet secs = args.sections ?? [];\n{problem: pid == \"\" ? \"name the page to keep\"\n  : page == nil ? \"there is no page \" + pid\n  : page.trashedAt != nil ? \"the page is in the trash\"\n  : !may ? \"you may not change page \" + pid\n  : meKind != \"user\" ? \"only a person sets a page keeper\"\n  : len(secs) \u003e 20 ? \"a keeper owns at most 20 sections\"\n  : any(secs, len(string(#)) == 0 || len(string(#)) \u003e 200) ? \"a section's heading is 1 to 200 characters\"\n  : len(string(args.name ?? \"\")) \u003e 100 ? \"a keeper's name is at most 100 characters\"\n  : string(args.zone ?? \"\") != \"\" \u0026\u0026 string(timezone(string(args.zone))) == \"\" ? \"no such time zone\" : \"\",\n create: state == nil,\n values: state == nil ? fromPairs(concat(toPairs({page: pid, volume: string(page?.volume ?? \"\"), scope: concat([pid], map(page?.ancestors ?? [], string(#))),\n     name: \"Page keeper\", mode: \"suggest\", schedule: \"off\", hour: 8, level: \"standard\", enabled: true, setBy: meUser, zone: \"UTC\", written: {}}), toPairs(given))) : given}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "isNew",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.create",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "which",
+      "type": "flow.branch",
+      "title": "Made or changed",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "create",
+      "type": "records.create",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsKeeper"
+      }
+    },
+    {
+      "id": "update",
+      "type": "records.update",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsKeeper"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "pageId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "page",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "volumeId",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "volumeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "may",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "value"
+      },
+      "to": {
+        "node": "may",
+        "pin": "access"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "may",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "may",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "may"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "meUser"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "meKind"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isNew",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "which",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isNew",
+        "pin": "value"
+      },
+      "to": {
+        "node": "which",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "which",
+        "pin": "true"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "create",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "which",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "update",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "set"
+      }
+    }
+  ]
+}

@@ -10,7 +10,8 @@
     "docsVersion",
     "docsDatabase",
     "docsView",
-    "docsProject"
+    "docsProject",
+    "docsKeeper"
   ],
   "commands": [
     {
@@ -124,6 +125,34 @@
       "action": "entity:docsProject.delete",
       "title": "Stop a writing project",
       "description": "Removes the target project; its pages are kept and use the general Writer"
+    },
+    {
+      "type": "keep",
+      "graph": "cmd-docs-keep",
+      "action": "entity:docsKeeper.update",
+      "title": "Keep a page current",
+      "description": "Sets a page keeper on the target page (forge 62m-2a), or changes only the fields given: args {name?, sections? [headings it owns], sources?, mode? (suggest or edit), schedule? (off, daily or weekdays), hour?, zone?, instructions?, level?, enabled?}; the keeper is an agent made Page member of the page"
+    },
+    {
+      "type": "keeper.remove",
+      "graph": "cmd-docs-keeper-remove",
+      "action": "entity:docsKeeper.delete",
+      "title": "Stop keeping a page current",
+      "description": "Removes the target page's keeper; the text it wrote stays"
+    },
+    {
+      "type": "keeper.run",
+      "graph": "cmd-docs-keeper-run",
+      "action": "entity:docsKeeper.update",
+      "title": "Run a page keeper now",
+      "description": "Asks the target page's keeper to bring its sections up to date now (forge 62m-2b): one job, as the keeper"
+    },
+    {
+      "type": "keeper.wrote",
+      "graph": "cmd-docs-keeper-wrote",
+      "action": "entity:docsKeeper.update",
+      "title": "Record a keeper's writing",
+      "description": "Records the hash of each section the target page's keeper wrote, when, and its report; only the keeper itself sends it"
     }
   ],
   "queries": [
@@ -267,7 +296,8 @@
         "entity:docsDatabase.*",
         "entity:docsView.*",
         "entity:docsDatabase.define",
-        "entity:docsProject.*"
+        "entity:docsProject.*",
+        "entity:docsKeeper.*"
       ]
     },
     {
@@ -282,7 +312,8 @@
         "entity:docsDatabase.*",
         "entity:docsView.*",
         "entity:docsDatabase.define",
-        "entity:docsProject.*"
+        "entity:docsProject.*",
+        "entity:docsKeeper.*"
       ]
     },
     {
@@ -305,7 +336,11 @@
         "entity:docsProject.read",
         "entity:docsProject.create",
         "entity:docsProject.update",
-        "entity:docsProject.delete"
+        "entity:docsProject.delete",
+        "entity:docsKeeper.read",
+        "entity:docsKeeper.create",
+        "entity:docsKeeper.update",
+        "entity:docsKeeper.delete"
       ],
       "rowRules": {
         "docsPage": "principal.hasRole('pageMember', concat([record._id ?? \"\"], record.ancestors ?? []))",
@@ -313,7 +348,8 @@
         "docsVersion": "principal.hasRole('pageMember', record.scope ?? [])",
         "docsDatabase": "principal.hasRole('pageMember', record.scope ?? [])",
         "docsView": "principal.hasRole('pageMember', record.scope ?? [])",
-        "docsProject": "principal.hasRole('pageMember', record.scope ?? [])"
+        "docsProject": "principal.hasRole('pageMember', record.scope ?? [])",
+        "docsKeeper": "principal.hasRole('pageMember', record.scope ?? [])"
       },
       "agentWarning": "An agent that is a member may change the page and every page under it"
     },
@@ -326,14 +362,16 @@
         "entity:docsComment.*",
         "entity:docsDatabase.read",
         "entity:docsView.read",
-        "entity:docsProject.read"
+        "entity:docsProject.read",
+        "entity:docsKeeper.read"
       ],
       "rowRules": {
         "docsPage": "principal.hasRole('pageCommenter', concat([record._id ?? \"\"], record.ancestors ?? []))",
         "docsComment": "principal.hasRole('pageCommenter', record.scope ?? [])",
         "docsDatabase": "principal.hasRole('pageCommenter', record.scope ?? [])",
         "docsView": "principal.hasRole('pageCommenter', record.scope ?? [])",
-        "docsProject": "principal.hasRole('pageCommenter', record.scope ?? [])"
+        "docsProject": "principal.hasRole('pageCommenter', record.scope ?? [])",
+        "docsKeeper": "principal.hasRole('pageCommenter', record.scope ?? [])"
       }
     },
     {
@@ -345,14 +383,16 @@
         "entity:docsComment.read",
         "entity:docsDatabase.read",
         "entity:docsView.read",
-        "entity:docsProject.read"
+        "entity:docsProject.read",
+        "entity:docsKeeper.read"
       ],
       "rowRules": {
         "docsPage": "principal.hasRole('pageGuest', concat([record._id ?? \"\"], record.ancestors ?? []))",
         "docsComment": "principal.hasRole('pageGuest', record.scope ?? [])",
         "docsDatabase": "principal.hasRole('pageGuest', record.scope ?? [])",
         "docsView": "principal.hasRole('pageGuest', record.scope ?? [])",
-        "docsProject": "principal.hasRole('pageGuest', record.scope ?? [])"
+        "docsProject": "principal.hasRole('pageGuest', record.scope ?? [])",
+        "docsKeeper": "principal.hasRole('pageGuest', record.scope ?? [])"
       }
     }
   ],
@@ -403,6 +443,30 @@
       "title": "A page was saved",
       "description": "Keeps a version of a page as it is saved, at most every versionMinutes, and thins its unnamed versions as they age (forge 35b-4)",
       "graph": "docs-onSaved"
+    },
+    {
+      "id": "onKeeper",
+      "title": "A page keeper was set or removed",
+      "description": "Gives a page keeper's agent the Page member role on its page when it is set, as the app; a removed keeper's agent is retired and holds no role (forge 62m-2a)",
+      "graph": "docs-onKeeper"
+    },
+    {
+      "id": "onKeeperHour",
+      "title": "Page keepers' hour",
+      "description": "Every hour, runs the page keepers whose schedule is due at this hour in their zone, once each (forge 62m-2b)",
+      "graph": "docs-onKeeperHour"
+    },
+    {
+      "id": "onKeeperAsked",
+      "title": "A page keeper was asked to run",
+      "description": "Runs a page keeper when docs.keeper.run asks it to (forge 62m-2b)",
+      "graph": "docs-onKeeperAsked"
+    },
+    {
+      "id": "onKeeperMentioned",
+      "title": "A comment mentioned a page keeper",
+      "description": "Runs a page's keeper when a person's comment on it mentions the keeper, so it answers in the comment's thread (forge 62m-2b)",
+      "graph": "docs-onKeeperMentioned"
     }
   ],
   "requires": {}

@@ -1,0 +1,239 @@
+{
+  "id": "gtmSocialPost",
+  "name": "Social post",
+  "owner": "app:gtm",
+  "description": "A content item's text for one social network (forge 62h-1), with its images from Volumes and its schedule; published at its time through its connection by a keyed job (62h-2c), held when it needs approval and its latest approval does not cover it, its likes, reposts, replies, impressions and clicks read back every hour.",
+  "titleField": "text",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "item",
+      "name": "Content item",
+      "type": "relation",
+      "description": "The content item it carries",
+      "relation": {
+        "entity": "gtmContentItem"
+      },
+      "required": true
+    },
+    {
+      "id": "network",
+      "name": "Network",
+      "type": "enum",
+      "description": "The network it is written for",
+      "options": [
+        {
+          "id": "bluesky",
+          "name": "Bluesky"
+        },
+        {
+          "id": "mastodon",
+          "name": "Mastodon"
+        },
+        {
+          "id": "linkedin",
+          "name": "LinkedIn"
+        },
+        {
+          "id": "x",
+          "name": "X"
+        }
+      ],
+      "required": true,
+      "default": "bluesky"
+    },
+    {
+      "id": "text",
+      "name": "Text",
+      "type": "longText",
+      "description": "The post's text, within the network's length",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "images",
+      "name": "Images",
+      "type": "list",
+      "description": "Images from Volumes, in order",
+      "items": {
+        "type": "volumeFile"
+      }
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "Where it is",
+      "options": [
+        {
+          "id": "proposed",
+          "name": "Proposed"
+        },
+        {
+          "id": "draft",
+          "name": "Draft"
+        },
+        {
+          "id": "approved",
+          "name": "Approved"
+        },
+        {
+          "id": "scheduled",
+          "name": "Scheduled"
+        },
+        {
+          "id": "held",
+          "name": "Held for approval"
+        },
+        {
+          "id": "published",
+          "name": "Published"
+        },
+        {
+          "id": "failed",
+          "name": "Failed"
+        }
+      ],
+      "default": "draft"
+    },
+    {
+      "id": "scheduledAt",
+      "name": "Scheduled at",
+      "type": "dateTime",
+      "description": "When it goes out (UTC)"
+    },
+    {
+      "id": "company",
+      "name": "Client",
+      "type": "relation",
+      "description": "The client company it is for, as its item's",
+      "relation": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "batch",
+      "name": "Proposal batch",
+      "type": "text",
+      "description": "The batch of proposals it came in"
+    },
+    {
+      "id": "url",
+      "name": "Published at",
+      "type": "text",
+      "description": "Where it was published: its address at the network"
+    },
+    {
+      "id": "connection",
+      "name": "Connection",
+      "type": "connection",
+      "description": "The social.publishing connection it is published through (the account)",
+      "contract": "social.publishing@1"
+    },
+    {
+      "id": "needsApproval",
+      "name": "Needs approval",
+      "type": "bool",
+      "description": "Publish only while its latest approval covers it as it is now",
+      "default": false
+    },
+    {
+      "id": "alts",
+      "name": "Image descriptions",
+      "type": "list",
+      "description": "Each image's description for people who cannot see it, in the images' order",
+      "items": {
+        "type": "text"
+      }
+    },
+    {
+      "id": "postId",
+      "name": "Post id",
+      "type": "text",
+      "description": "Its id at the network once published (an at:// URI on Bluesky, a status id on Mastodon)"
+    },
+    {
+      "id": "publishedAt",
+      "name": "Published",
+      "type": "dateTime",
+      "description": "When it was published (UTC)"
+    },
+    {
+      "id": "problem",
+      "name": "Problem",
+      "type": "text",
+      "description": "Why it failed or is held"
+    },
+    {
+      "id": "likes",
+      "name": "Likes",
+      "type": "number",
+      "description": "Likes (favourites), as last read"
+    },
+    {
+      "id": "reposts",
+      "name": "Reposts",
+      "type": "number",
+      "description": "Reposts (boosts), as last read"
+    },
+    {
+      "id": "replies",
+      "name": "Replies",
+      "type": "number",
+      "description": "Replies, as last read"
+    },
+    {
+      "id": "impressions",
+      "name": "Impressions",
+      "type": "number",
+      "description": "Times it was shown, where the network tells"
+    },
+    {
+      "id": "clicks",
+      "name": "Clicks",
+      "type": "number",
+      "description": "Link clicks, where the network tells"
+    },
+    {
+      "id": "metricsAt",
+      "name": "Metrics read",
+      "type": "dateTime",
+      "description": "When its counts were last read (UTC)"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    },
+    {
+      "id": "by_item",
+      "fields": [
+        "item"
+      ]
+    },
+    {
+      "id": "by_batch",
+      "fields": [
+        "batch"
+      ]
+    },
+    {
+      "id": "by_status",
+      "fields": [
+        "status"
+      ]
+    }
+  ]
+}

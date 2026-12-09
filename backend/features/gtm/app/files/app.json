@@ -13,7 +13,9 @@
     "gtmGoal",
     "gtmBudgetLine",
     "gtmCampaign",
-    "gtmDecision"
+    "gtmDecision",
+    "gtmContentItem",
+    "gtmSocialPost"
   ],
   "commands": [
     {
@@ -36,6 +38,41 @@
       "action": "entity:gtmPlan.delete",
       "title": "Discard a draft plan",
       "description": "Deletes the target draft plan and every record of it in one commit"
+    },
+    {
+      "type": "content.propose",
+      "graph": "cmd-gtm-content-propose",
+      "action": "entity:gtmContentItem.create",
+      "title": "Propose content",
+      "description": "Makes a batch of proposed content items with their social posts in one commit (forge 62h-1); the target is the batch's id and its first item's"
+    },
+    {
+      "type": "content.approve",
+      "graph": "cmd-gtm-content-approve",
+      "action": "entity:gtmContentItem.update",
+      "title": "Approve content",
+      "description": "Approves the target content item and its social posts: scheduled when it has a date, else approved; a scheduled post with a connection publishes at its time (forge 62h-2c)"
+    },
+    {
+      "type": "content.discard",
+      "graph": "cmd-gtm-content-discard",
+      "action": "entity:gtmContentItem.delete",
+      "title": "Discard proposals",
+      "description": "Deletes the proposals of the target batch still waiting for review, with their social posts, in one commit"
+    },
+    {
+      "type": "post.schedule",
+      "graph": "cmd-gtm-post-schedule",
+      "action": "entity:gtmSocialPost.update",
+      "title": "Schedule a social post",
+      "description": "Schedules the target social post to publish at its time through its connection, enqueuing the publish job in the same commit (forge 62h-2c): args {at?, connection?, needsApproval?}; Marketers only"
+    },
+    {
+      "type": "post.unschedule",
+      "graph": "cmd-gtm-post-unschedule",
+      "action": "entity:gtmSocialPost.update",
+      "title": "Unschedule a social post",
+      "description": "Takes the target social post off the schedule: it becomes approved and its publish job does nothing (forge 62h-2c)"
     }
   ],
   "roles": [
@@ -54,7 +91,9 @@
         "entity:gtmGoal.*",
         "entity:gtmBudgetLine.*",
         "entity:gtmCampaign.*",
-        "entity:gtmDecision.*"
+        "entity:gtmDecision.*",
+        "entity:gtmContentItem.*",
+        "entity:gtmSocialPost.*"
       ]
     },
     {
@@ -71,8 +110,44 @@
         "entity:gtmGoal.read",
         "entity:gtmBudgetLine.read",
         "entity:gtmCampaign.read",
-        "entity:gtmDecision.read"
+        "entity:gtmDecision.read",
+        "entity:gtmContentItem.read",
+        "entity:gtmSocialPost.read"
       ]
+    },
+    {
+      "id": "planReader",
+      "title": "Plan reader",
+      "description": "Granted on one plan (forge 62m-2c): reads that plan and its segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions, and changes none of them. The plan's page keeper holds it.",
+      "actions": [
+        "entity:gtmPlan.read",
+        "entity:gtmSegment.read",
+        "entity:gtmPersona.read",
+        "entity:gtmOffer.read",
+        "entity:gtmChannel.read",
+        "entity:gtmCompetitor.read",
+        "entity:gtmGoal.read",
+        "entity:gtmBudgetLine.read",
+        "entity:gtmCampaign.read",
+        "entity:gtmDecision.read",
+        "entity:gtmContentItem.read",
+        "entity:gtmSocialPost.read"
+      ],
+      "rowRules": {
+        "gtmPlan": "principal.hasRole('planReader', [string(record._id ?? \"\")])",
+        "gtmSegment": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmPersona": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmOffer": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmChannel": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmCompetitor": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmGoal": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmBudgetLine": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmCampaign": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmDecision": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmContentItem": "principal.hasRole('planReader', [string(record.plan ?? \"\")])",
+        "gtmSocialPost": "principal.hasRole('planReader', [string(record.plan ?? \"\")])"
+      },
+      "agentWarning": "An agent that is a Plan reader reads the whole plan and every record of it"
     }
   ],
   "tools": [
@@ -117,6 +192,48 @@
       "title": "Discard a draft plan",
       "effect": "write",
       "description": "Removes a draft plan and every record of it in one commit"
+    },
+    {
+      "name": "planPage",
+      "graph": "fn-gtm-planPage",
+      "title": "Make a plan's living page",
+      "effect": "write",
+      "description": "Makes a plan's living plan page in a Docs Volume (args {plan, volume}): Where it stands from the plan's summary, live tables of its campaigns and decisions, Links and Still open, kept current daily by a Plan keeper that reads only that plan; gives the page's id, or the page the plan has already"
+    },
+    {
+      "name": "contentCalendar",
+      "graph": "fn-gtm-contentCalendar",
+      "title": "Content calendar",
+      "effect": "read",
+      "description": "The content items of a plan from one date to another (UTC), each with its social posts; for one client company, or the business's own (company \"own\"), or all"
+    },
+    {
+      "name": "proposeContent",
+      "graph": "fn-gtm-proposeContent",
+      "title": "Propose content",
+      "effect": "write",
+      "description": "Proposes a batch of content items for a plan, each with its text for each social network, in one commit (status proposed); a marketer approves each or discards the batch whole. Gives the batch's id"
+    },
+    {
+      "name": "discardContent",
+      "graph": "fn-gtm-discardContent",
+      "title": "Discard proposed content",
+      "effect": "write",
+      "description": "Removes a batch of content proposals whole (args {batch}): its items still proposed, with their social posts; approved or reworked items stay"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "onPlanPage",
+      "graph": "gtm-onPlanPage",
+      "title": "A plan's living page was linked",
+      "description": "Gives the keeper of a plan's living page the Plan reader role on the plan, as the app, once (forge 62m-2c)"
+    },
+    {
+      "id": "onMetricsHour",
+      "graph": "gtm-onMetricsHour",
+      "title": "Social posts' metrics",
+      "description": "Every hour, as the app, reads back the likes, reposts, replies, impressions and clicks of the posts published in the last 30 days through their connections (forge 62h-2c)"
     }
   ],
   "requires": {
@@ -128,7 +245,8 @@
       "crm"
     ],
     "optionalApps": [
-      "tasks"
+      "tasks",
+      "approvals"
     ]
   }
 }

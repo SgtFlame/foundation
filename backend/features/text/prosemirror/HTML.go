@@ -99,6 +99,8 @@ func (h *htmlRenderer) block(b *strings.Builder, n Node) {
 			b.WriteString("</li>")
 		}
 		b.WriteString("</ol>")
+	case BoundTable, BoundFigure:
+		h.bound(b, n)
 	case "table":
 		b.WriteString("<table>")
 		for _, row := range n.Content {

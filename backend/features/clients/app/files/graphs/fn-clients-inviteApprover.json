@@ -1,0 +1,588 @@
+{
+  "id": "fn-clients-inviteApprover",
+  "name": "Invite a client approver",
+  "description": "Makes one of a client's CRM contacts an approver who decides by a review link (forge 66c-1), as the caller: adds the contact's email as a guest of the tenant (identity.addGuest, an Owner or Administrator only), grants them the approvals app's Client approver role on the tenant, which reads only the requests naming them, and keeps them on the client as a reviewer and the contact as an approver. Doing it again changes nothing. Gives the guest's user id.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "contact",
+            "type": "string",
+            "description": "The CRM contact to invite, one of the client's people"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "getContact",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "check",
+      "type": "data.expression",
+      "title": "Why it cannot be done",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "client == nil ? \"there is no client \" + string(cid ?? \"\") : person == nil ? \"there is no contact \" + string(pid ?? \"\") : trim(string(person.email ?? \"\")) == \"\" ? string(person.name ?? \"the contact\") + \" has no email address\" : \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "why != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "email",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(person.email ?? \"\"))"
+      }
+    },
+    {
+      "id": "name",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(person.name ?? \"\")"
+      }
+    },
+    {
+      "id": "guest",
+      "type": "identity.addGuest",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "role",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"clientApprover\""
+      }
+    },
+    {
+      "id": "grant",
+      "type": "authz.grantRole",
+      "title": "Client approver on the tenant",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "title": "The client with the reviewer and the approver",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rs = map(client.reviewers ?? [], string(#));\nlet aps = map(client.approvers ?? [], string(#));\n{entity: \"cwClient\", set: {reviewers: user in rs ? rs : flatten([rs, [user]]), approvers: pid in aps ? aps : flatten([aps, [pid]])}}"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Invited",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "user",
+            "type": "string",
+            "description": "The guest's user id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failedGuest",
+      "type": "flow.return",
+      "title": "Not added as a guest",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failedGrant",
+      "type": "flow.return",
+      "title": "Not granted",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failedKeep",
+      "type": "flow.return",
+      "title": "Not kept on the client",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "getContact",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "getContact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "check",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "check",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "getContact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "email",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "getContact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "name",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "guest",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "email",
+        "pin": "value"
+      },
+      "to": {
+        "node": "guest",
+        "pin": "email"
+      }
+    },
+    {
+      "from": {
+        "node": "name",
+        "pin": "value"
+      },
+      "to": {
+        "node": "guest",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "guest",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failedGuest",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "guest",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failedGuest",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "guest",
+        "pin": "then"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "guest",
+        "pin": "user"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "role",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grant",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "grant",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failedGrant",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "grant",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failedGrant",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "set",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "guest",
+        "pin": "user"
+      },
+      "to": {
+        "node": "set",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "set",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "grant",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "guest",
+        "pin": "user"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failedKeep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failedKeep",
+        "pin": "error"
+      }
+    }
+  ]
+}

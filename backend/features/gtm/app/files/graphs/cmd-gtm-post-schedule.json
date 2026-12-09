@@ -1,0 +1,398 @@
+{
+  "id": "cmd-gtm-post-schedule",
+  "name": "gtm.post.schedule",
+  "description": "Schedules the target social post to publish at its time through its connection (forge 62h-2c): sets scheduledAt, the connection and needsApproval when given, makes it scheduled and enqueues the publish job (gtm-publishPost) at that time, keyed by the post and the time, in the same commit. Refused for a proposal, a published post, or one with no time or no connection.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "post.schedule",
+    "title": "Schedule a social post",
+    "description": "Schedules the target social post (gtmSocialPost) to publish at at (UTC, RFC 3339; its scheduledAt when left out; now or earlier publishes at once) through connection (a social.publishing connection the caller may use; its own when left out). needsApproval holds it unless its latest approval covers it when it publishes. Rescheduling replaces the earlier time. Marketers only.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "description": "When it publishes, UTC, RFC 3339; the post's scheduledAt when left out"
+        },
+        "connection": {
+          "type": "string",
+          "description": "The social.publishing connection's id (the account); the post's when left out"
+        },
+        "needsApproval": {
+          "type": "boolean",
+          "description": "Publish only while its latest approval covers it; the post's setting when left out"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "gtmSocialPost",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "title": "What it becomes",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let p = state;\nlet at = trim(string(args.at ?? \"\")) != \"\" ? trim(string(args.at)) : string(p?.scheduledAt ?? \"\");\nlet conn = trim(string(args.connection ?? \"\")) != \"\" ? trim(string(args.connection)) : string(p?.connection ?? \"\");\nlet st = string(p?.status ?? \"\");\n{problem: p == nil ? \"there is no social post \" + target\n   : st == \"published\" ? \"it is already published\"\n   : st == \"proposed\" ? \"approve the proposal first\"\n   : at == \"\" ? \"give it a time to publish\"\n   : !(at matches \"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}\") ? \"the time \" + at + \" is not RFC 3339\"\n   : conn == \"\" ? \"choose the account it is published through (a social publishing connection)\"\n   : trim(string(p.text ?? \"\")) == \"\" \u0026\u0026 len(p.images ?? []) == 0 ? \"it has no text\" : \"\",\n at: at,\n set: {status: \"scheduled\", scheduledAt: at, connection: conn, problem: nil,\n       needsApproval: args.needsApproval != nil ? args.needsApproval : (p?.needsApproval ?? false)}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "decide.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "decide.set"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "It is scheduled",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSocialPost"
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "title": "One job per post and time",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"gtm-pub-\" + target + \"-\" + string(date(decide.at).Unix())"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{post: target, at: decide.at}"
+      }
+    },
+    {
+      "id": "runAt",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.at"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Publish it at its time",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-publishPost"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runAt",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "runAt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "runAt"
+      }
+    }
+  ]
+}

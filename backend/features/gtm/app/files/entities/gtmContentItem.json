@@ -1,0 +1,205 @@
+{
+  "id": "gtmContentItem",
+  "name": "Content item",
+  "owner": "app:gtm",
+  "description": "A piece of content on the plan's calendar (forge 62h-1): a post, thread, newsletter, article or video with its date, campaign, channel and status. Its social posts hold the text for each network. The content agent proposes items in batches (status proposed, gtm.content.propose); a marketer approves them (gtm.content.approve) or discards a batch whole (gtm.content.discard).",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "type": "relation",
+      "description": "The go-to-market plan it belongs to",
+      "relation": {
+        "entity": "gtmPlan"
+      },
+      "required": true
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "What it is about, in a few words",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What sort of content it is",
+      "options": [
+        {
+          "id": "post",
+          "name": "Post"
+        },
+        {
+          "id": "thread",
+          "name": "Thread"
+        },
+        {
+          "id": "newsletter",
+          "name": "Newsletter"
+        },
+        {
+          "id": "article",
+          "name": "Article"
+        },
+        {
+          "id": "video",
+          "name": "Video"
+        }
+      ],
+      "required": true,
+      "default": "post"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "Where it is: proposed by the content agent and waiting for review, a draft being written, approved, scheduled at its date, published or cancelled",
+      "options": [
+        {
+          "id": "idea",
+          "name": "Idea"
+        },
+        {
+          "id": "proposed",
+          "name": "Proposed"
+        },
+        {
+          "id": "draft",
+          "name": "Draft"
+        },
+        {
+          "id": "approved",
+          "name": "Approved"
+        },
+        {
+          "id": "scheduled",
+          "name": "Scheduled"
+        },
+        {
+          "id": "published",
+          "name": "Published"
+        },
+        {
+          "id": "cancelled",
+          "name": "Cancelled"
+        }
+      ],
+      "default": "idea"
+    },
+    {
+      "id": "position",
+      "name": "Position",
+      "type": "rank",
+      "description": "Its place in its status's column",
+      "scope": "status"
+    },
+    {
+      "id": "date",
+      "name": "Date",
+      "type": "dateTime",
+      "description": "When it goes out (UTC), shown in the viewer's zone"
+    },
+    {
+      "id": "campaign",
+      "name": "Campaign",
+      "type": "relation",
+      "description": "The campaign it is part of",
+      "relation": {
+        "entity": "gtmCampaign"
+      }
+    },
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "relation",
+      "description": "The channel it goes out on",
+      "relation": {
+        "entity": "gtmChannel"
+      }
+    },
+    {
+      "id": "company",
+      "name": "Client",
+      "type": "relation",
+      "description": "The client company it is for; empty for the business's own marketing (forge 66)",
+      "relation": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "user",
+      "description": "The person who writes or approves it"
+    },
+    {
+      "id": "body",
+      "name": "Body",
+      "type": "markdown",
+      "description": "The draft: a post's text, an article's outline or a video's script",
+      "searchable": true
+    },
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "text",
+      "description": "The id of an article's Docs page"
+    },
+    {
+      "id": "batch",
+      "name": "Proposal batch",
+      "type": "text",
+      "description": "The id of the batch of proposals it came in, which gtm.content.discard removes whole"
+    },
+    {
+      "id": "url",
+      "name": "Published at",
+      "type": "text",
+      "description": "Where it was published"
+    },
+    {
+      "id": "color",
+      "name": "Colour",
+      "type": "formula",
+      "description": "The theme colour the content calendar draws it in, by kind (forge 62h-1b)",
+      "formula": "kind == \"post\" ? \"primary\" : kind == \"thread\" ? \"info\" : kind == \"newsletter\" ? \"success\" : kind == \"article\" ? \"secondary\" : \"warning\""
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_plan",
+      "fields": [
+        "plan"
+      ]
+    },
+    {
+      "id": "by_status",
+      "fields": [
+        "status",
+        "position"
+      ]
+    },
+    {
+      "id": "by_date",
+      "fields": [
+        "date"
+      ]
+    },
+    {
+      "id": "by_batch",
+      "fields": [
+        "batch"
+      ]
+    },
+    {
+      "id": "by_company",
+      "fields": [
+        "company"
+      ]
+    }
+  ]
+}

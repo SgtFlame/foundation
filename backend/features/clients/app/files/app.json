@@ -1,0 +1,139 @@
+{
+  "id": "clients",
+  "name": "Clients",
+  "icon": "work",
+  "description": "The clients library app (forge 66a): the clients a freelancer or studio works for, each a CRM company with the people who approve drafts, a retainer of monthly quotas and a client space (a Tasks project, a Docs page tree, a private Nexus space). A won deal on the Client work pipeline proposes a client; Make client space makes the rest. Forge's Clients app requires it for its pages.",
+  "entities": [
+    "cwClient",
+    "cwRetainer",
+    "crmCompany",
+    "crmContact",
+    "crmDeal",
+    "crmStage",
+    "crmPipeline",
+    "gtmContentItem"
+  ],
+  "commands": [
+    {
+      "type": "client.propose",
+      "graph": "cmd-clients-client-propose",
+      "action": "entity:cwClient.create",
+      "title": "Propose a client",
+      "description": "Proposes the target company (the target is its id) as a client: a cwClient with status proposed, args {name, deal?, owner?}; refused when the company is a client already. A won deal on the Client work pipeline sends it"
+    },
+    {
+      "type": "client.make",
+      "graph": "cmd-clients-client-make",
+      "action": "entity:cwClient.create",
+      "title": "Make a client",
+      "description": "Makes the target company (the target is its id) a client in one commit, or takes its proposal: args {name, approvers?, owner?, notes?, retainer?: [{kind, perMonth}]}; status onboarding, with a retainer line per kind; refused when it is a client already. clients.makeSpace sends it first"
+    }
+  ],
+  "queries": [
+    {
+      "name": "progress",
+      "graph": "qry-clients-progress",
+      "description": "The clients with their retainer lines' done and planned counts for a month and the month's content items, live: params {month?, client?}"
+    }
+  ],
+  "roles": [
+    {
+      "id": "manager",
+      "title": "Client manager",
+      "installer": true,
+      "description": "Runs the client work: changes every client and retainer, makes client spaces, and reads the CRM companies, contacts and deals and the content items that count toward a retainer",
+      "actions": [
+        "entity:cwClient.*",
+        "entity:cwRetainer.*",
+        "entity:crmCompany.read",
+        "entity:crmContact.read",
+        "entity:crmDeal.read",
+        "entity:crmStage.read",
+        "entity:crmPipeline.read",
+        "entity:gtmContentItem.read"
+      ]
+    },
+    {
+      "id": "contributor",
+      "title": "Client contributor",
+      "description": "Granted on one client, for a subcontracted designer or writer: reads that client and its retainer, and no other client. Their reach into the client's content, tasks and pages comes from those apps' own roles, granted beside it",
+      "actions": [
+        "entity:cwClient.read",
+        "entity:cwRetainer.read"
+      ],
+      "rowRules": {
+        "cwClient": "principal.hasRole('contributor', [string(record._id ?? \"\")])",
+        "cwRetainer": "principal.hasRole('contributor', [string(record.client ?? \"\")])"
+      },
+      "agentWarning": "An agent that is a Client contributor reads that client, its approvers and its retainer"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list",
+      "graph": "fn-clients-list",
+      "title": "List clients",
+      "effect": "read",
+      "description": "The clients with their status and, for a month (YYYY-MM, this month when left out), each retainer line's done and planned counts from the client's content items; proposed clients are listed too"
+    },
+    {
+      "name": "describe",
+      "graph": "fn-clients-describe",
+      "title": "Describe a client",
+      "effect": "read",
+      "description": "One client (by id or a part of its name) with its approvers, retainer and the month's progress (YYYY-MM, this month when left out), and the ids of its Tasks project, Docs page and Nexus space"
+    },
+    {
+      "name": "makeSpace",
+      "graph": "fn-clients-makeSpace",
+      "title": "Make a client space",
+      "effect": "write",
+      "description": "Makes a CRM company a client with its client space, as the caller, each part once (args {company, name?, retainer?: [{kind, perMonth}], approvers?, volume?, skipSpace?}): the client and its retainer, a Tasks project with the onboarding tasks, a Docs page with Brand voice, Strategy and Reports in the Volume named, and a private Nexus space; what is not installed, or already made, is skipped. Takes a proposed client too. Gives what it made and skipped"
+    },
+    {
+      "name": "inviteApprover",
+      "graph": "fn-clients-inviteApprover",
+      "title": "Invite a client approver",
+      "effect": "write",
+      "description": "Makes one of a client's CRM contacts (args {client, contact}) an approver who decides by a review link, without an account: adds their email as a guest of the tenant (Owners and Administrators only), grants them the approvals app's Client approver role, which reads only the requests naming them, and keeps them on the client as a reviewer. Needs the approvals app. Gives the guest's user id"
+    },
+    {
+      "name": "sendReview",
+      "graph": "fn-clients-sendReview",
+      "title": "Send a client a review link",
+      "effect": "external",
+      "description": "Emails one of a client's approvers (args {client, contact, note?}) a review link from the caller's own mailbox, through the client's reviewConnection from its reviewFrom address: invites the contact as a guest reviewer first when needed, and revokes the links the caller sent them for this client before. They open it, get a code by email and approve or ask for changes on the requests naming them. Needs the approvals app and a public address. Gives the guest's user id, the link's id and its address"
+    },
+    {
+      "name": "pipeline",
+      "graph": "fn-clients-pipeline",
+      "title": "Add the Client work pipeline",
+      "effect": "write",
+      "description": "Makes the CRM's Client work pipeline (Lead, Discovery call, Proposal sent, Won, Lost) at the id client-work, once; a deal won on it proposes its company as a client. Sales managers only. Gives the pipeline's id"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "onDealWon",
+      "graph": "clients-onDealWon",
+      "title": "A deal on the Client work pipeline was won",
+      "description": "Proposes the deal's company as a client, as the app, and notifies the deal's owner, once per company"
+    }
+  ],
+  "requires": {
+    "primitives": [
+      "mui",
+      "record"
+    ],
+    "apps": [
+      "crm",
+      "gtm"
+    ],
+    "optionalApps": [
+      "tasks",
+      "docs",
+      "nexus",
+      "approvals"
+    ]
+  }
+}

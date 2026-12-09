@@ -2,7 +2,8 @@
 // docs.suggest), straight to the room's Y.XmlFragment, so no editor is
 // needed: the found text gets the deletion mark and stays, the replacement
 // follows it with the insertion mark (keeping the found text's other
-// marks), and blocks are added after the top-level block holding a text.
+// marks), and blocks are added after the top-level block holding a text,
+// or replace a section's body (forge 62m-2a: a page keeper's write).
 // The server does the same to a file nobody has open
 // (backend/features/text/prosemirror/Suggest.go); keep the two in step.
 //
@@ -16,6 +17,7 @@ export interface SuggestEdit {
   find?: string
   replace?: string
   after?: string
+  section?: string
   blocks?: Record<string, unknown>[]
 }
 
@@ -99,7 +101,10 @@ export function applySuggestions(schema: Schema, fragment: Y.XmlFragment, edits:
       } catch (err) {
         return `edit ${i + 1}: ${(err as Error).message}`
       }
-      if (e.after) {
+      if (e.section) {
+        const at = locateSection(fragment, e.section)
+        if (typeof at === 'string') return `edit ${i + 1}: ${at}`
+      } else if (e.after) {
         const at = locate(fragment, e.after)
         if (typeof at === 'string') return `edit ${i + 1}: ${at}`
       }
@@ -111,7 +116,8 @@ export function applySuggestions(schema: Schema, fragment: Y.XmlFragment, edits:
   const doc = fragment.doc
   const run = () => {
     for (const [i, e] of edits.entries()) {
-      if (e.blocks) addBlocks(fragment, e.after, blocks[i])
+      if (e.blocks && e.section) replaceSection(fragment, e.section, blocks[i], { ...by, id: `${by.id}.${i + 1}` })
+      else if (e.blocks) addBlocks(fragment, e.after, blocks[i])
       // Each edit is its own suggestion, <id>.<n>, as on the server
       else replace(fragment, e.find!, e.replace ?? '', { ...by, id: `${by.id}.${i + 1}` })
     }
@@ -176,6 +182,60 @@ function addBlocks(fragment: Y.XmlFragment, after: string | undefined, nodes: No
     index = fragment.toArray().indexOf(top as Y.XmlElement) + 1
   }
   fragment.insert(index, nodes.map(typeOf))
+}
+
+function headingLevel(el: Y.XmlElement | Y.XmlText | Y.XmlHook): number | undefined {
+  if (!(el instanceof Y.XmlElement) || el.nodeName !== 'heading') return undefined
+  return Number(el.getAttribute('level') ?? 1)
+}
+
+// The top-level section whose heading reads heading (with suggestions
+// rejected): its heading's index and its body's end, as the server's
+// prosemirror.Sections finds it
+function locateSection(fragment: Y.XmlFragment, heading: string): { index: number; end: number } | string {
+  const want = heading.trim()
+  const kids = fragment.toArray()
+  const found: { index: number; end: number }[] = []
+  for (const [i, k] of kids.entries()) {
+    const level = headingLevel(k)
+    if (level === undefined || visibleText(k as Y.XmlElement).trim() !== want || want === '') continue
+    let end = kids.length
+    for (let j = i + 1; j < kids.length; j++) {
+      const l = headingLevel(kids[j])
+      if (l !== undefined && l <= level && visibleText(kids[j] as Y.XmlElement).trim() !== '') {
+        end = j
+        break
+      }
+    }
+    found.push({ index: i, end })
+  }
+  if (found.length === 0) return `there is no section headed "${clip(want)}"`
+  if (found.length > 1) return `${found.length} sections are headed "${clip(want)}"`
+  return found[0]
+}
+
+function replaceSection(fragment: Y.XmlFragment, heading: string, nodes: Node[], by: SuggestedBy) {
+  const at = locateSection(fragment, heading)
+  if (typeof at === 'string') return
+  const del = { [deletionMark]: { author: by.author, name: by.name, time: by.time, id: by.id } }
+  const mark = (el: Y.XmlElement) => {
+    for (const k of el.toArray()) {
+      if (k instanceof Y.XmlElement) mark(k)
+      else if (k instanceof Y.XmlText) {
+        let r = 0
+        const formats: [number, number][] = []
+        for (const op of k.toDelta() as { insert: unknown; attributes?: Attrs }[]) {
+          const len = typeof op.insert === 'string' ? op.insert.length : 1
+          if (typeof op.insert === 'string' && !op.attributes?.[insertionMark] && !op.attributes?.[deletionMark]) formats.push([r, len])
+          r += len
+        }
+        for (const [i, len] of formats) k.format(i, len, del)
+      }
+    }
+  }
+  const kids = fragment.toArray()
+  for (let j = at.index + 1; j < at.end; j++) if (kids[j] instanceof Y.XmlElement) mark(kids[j] as Y.XmlElement)
+  fragment.insert(at.end, nodes.map(typeOf))
 }
 
 // A node as y-prosemirror keeps it: an element per node, a Y.XmlText per

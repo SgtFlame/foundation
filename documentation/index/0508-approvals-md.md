@@ -1,0 +1,1 @@
+| [Approvals.md](Approvals.md) › *Built in forge 66b-1* | The `approvals` library app (forge 66b-1): requests over a content item, social post or Docs page as it is now, decisions under `any` or `all`, `version_changed`, stale on edit, the gate; `approvals.ask`, `gate`, `status`, `waiting` |

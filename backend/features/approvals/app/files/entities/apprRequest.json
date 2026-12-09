@@ -1,0 +1,169 @@
+{
+  "id": "apprRequest",
+  "name": "Approval request",
+  "owner": "app:approvals",
+  "description": "A request to approve one version of something (forge 66b): a content item, a social post or a Docs page, as it was when asked (version, and shown, the text the approvers see). Approvers decide with approvals.request.decide; the onDecision trigger folds their decisions into status. A change to the subject's text afterwards marks a waiting or approved request stale, so only the version approved can publish (fn-approvals-gate).",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "entity",
+      "name": "Subject type",
+      "type": "text",
+      "description": "The subject's entity type: gtmContentItem (a content item: its title and body), gtmSocialPost (a post: its network and text) or docsPage (a Docs page: its saved content)",
+      "required": true
+    },
+    {
+      "id": "record",
+      "name": "Subject",
+      "type": "text",
+      "description": "The subject record's id",
+      "required": true
+    },
+    {
+      "id": "version",
+      "name": "Version",
+      "type": "number",
+      "description": "The subject's record sequence (_seq) when it was asked"
+    },
+    {
+      "id": "shown",
+      "name": "What was asked",
+      "type": "longText",
+      "description": "The subject's text as asked, which the approvers see and the gate compares (a Docs page's content hash)"
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "What it is, for lists and notifications",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "requestedBy",
+      "name": "Asked by",
+      "type": "relation",
+      "description": "Who asked",
+      "required": true,
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "approvers",
+      "name": "Approvers",
+      "type": "relation",
+      "description": "The people who decide (user ids)",
+      "relation": {
+        "entity": "user",
+        "many": true
+      }
+    },
+    {
+      "id": "rule",
+      "name": "Rule",
+      "type": "enum",
+      "description": "any: one approval approves it; all: every approver must approve",
+      "options": [
+        {
+          "id": "any",
+          "name": "Any approver"
+        },
+        {
+          "id": "all",
+          "name": "All approvers"
+        }
+      ],
+      "default": "any"
+    },
+    {
+      "id": "due",
+      "name": "Due",
+      "type": "dateTime",
+      "description": "When an answer is wanted"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "waiting for decisions; approved; changes asked for; withdrawn by the asker; stale when the subject changed after it was asked",
+      "options": [
+        {
+          "id": "waiting",
+          "name": "Waiting"
+        },
+        {
+          "id": "approved",
+          "name": "Approved"
+        },
+        {
+          "id": "changes",
+          "name": "Changes asked"
+        },
+        {
+          "id": "withdrawn",
+          "name": "Withdrawn"
+        },
+        {
+          "id": "stale",
+          "name": "Changed since asked"
+        }
+      ],
+      "default": "waiting"
+    },
+    {
+      "id": "group",
+      "name": "Group",
+      "type": "text",
+      "description": "Requests asked together share a group (a batch of posts), so they are seen together"
+    },
+    {
+      "id": "approvedBy",
+      "name": "Approved by",
+      "type": "relation",
+      "description": "The approvers who approved this version (user ids)",
+      "relation": {
+        "entity": "user",
+        "many": true
+      }
+    },
+    {
+      "id": "decidedAt",
+      "name": "Decided",
+      "type": "dateTime",
+      "description": "When it was approved or changes were asked"
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "longText",
+      "description": "The last decision's comment, or why it went stale"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_subject",
+      "fields": [
+        "entity",
+        "record"
+      ]
+    },
+    {
+      "id": "by_status",
+      "fields": [
+        "status"
+      ]
+    },
+    {
+      "id": "by_group",
+      "fields": [
+        "group"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || (record.status == 'waiting' && len(record.approvedBy ?? []) == 0 && string(record.requestedBy ?? '') == principal.user)",
+    "update": "principal.kind == 'app'",
+    "delete": "principal.kind == 'app' || principal.owner"
+  }
+}

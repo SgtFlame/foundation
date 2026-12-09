@@ -1,0 +1,951 @@
+{
+  "id": "fn-gtm-planPage",
+  "name": "Make a plan's living page",
+  "description": "Makes a go-to-market plan's living plan page in a Docs Volume, as the caller, once (forge 62m-2c): a page with Where it stands (the plan's summary, as the GTM strategist wrote it), Launch order, Decisions and Start now (live tables of the plan's campaigns and decisions), Links and Still open; then a daily Plan keeper on it owning Where it stands, Links and Still open, reading the plan's campaigns, goals and decisions; then links the page from the plan (planPage), which gives the keeper the Plan reader role on the plan. A plan that has its page already gives that page. Gives the page's id.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "plan",
+            "type": "string",
+            "description": "The plan's id"
+          },
+          {
+            "id": "volume",
+            "type": "string",
+            "description": "The Docs Volume the page goes in (kb.volumes)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The plan",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmPlan"
+      }
+    },
+    {
+      "id": "existing",
+      "type": "data.expression",
+      "title": "Its page, when it has one",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(record?.planPage ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "problem",
+      "type": "data.expression",
+      "title": "Why it cannot be made",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "record == nil ? \"There is no plan \" + string(plan ?? \"\") + \".\" : string(volume ?? \"\") == \"\" ? \"Name the Docs Volume the plan's page goes in.\" : \"\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "has",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "existing != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "hasIf",
+      "type": "flow.branch",
+      "title": "It has its page",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "giveExisting",
+      "type": "flow.return",
+      "title": "Its page",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "type": "string",
+            "description": "The page's id"
+          },
+          {
+            "id": "made",
+            "type": "bool",
+            "description": "Whether it was made now"
+          }
+        ]
+      }
+    },
+    {
+      "id": "madeNo",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "false",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "expr": "problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "pageId",
+      "type": "data.expression",
+      "title": "The new page's id, read once",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "string(fresh)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "markdown",
+      "type": "data.expression",
+      "title": "The page's first text, with its live tables as bound fences",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "let id = string(record?._id ?? plan);\nlet summary = trim(string(record?.summary ?? \"\"));\nlet fence = \"```boundTable\\n\";\nlet launch = fence + toJSON({title: \"The plan's campaigns in launch order\", binding: {entity: \"gtmCampaign\", where: {plan: id}, sort: [{field: \"position\"}], columns: [\"name\", \"status\", \"start\", \"end\", \"owner\"], status: \"status\"}}) + \"\\n```\";\nlet decisions = fence + toJSON({title: \"Decisions\", binding: {entity: \"gtmDecision\", where: {plan: id}, columns: [\"question\", \"choice\", \"decidedAt\"]}}) + \"\\n```\";\nlet soon = fence + toJSON({title: \"Planned campaigns, soonest first\", binding: {entity: \"gtmCampaign\", where: {plan: id, status: \"planned\"}, sort: [{field: \"start\"}], columns: [\"name\", \"start\", \"owner\"], limit: 5}}) + \"\\n```\";\nlet pages = filter([[\"Positioning\", string(record?.positioningPage ?? \"\")], [\"Messaging\", string(record?.messagingPage ?? \"\")]], #[1] != \"\");\n\"## Where it stands\\n\\n\" + (summary != \"\" ? summary : \"What the plan is for, and where it is against its goals.\") +\n\"\\n\\n## Launch order\\n\\n\" + launch +\n\"\\n\\n## Decisions\\n\\n\" + decisions +\n\"\\n\\n## Start now\\n\\n\" + soon +\n\"\\n\\n## Links\\n\\n\" + (len(pages) \u003e 0 ? join(map(pages, \"- [\" + #[0] + \"](\" + (hasPrefix(#[1], \"workbench:\") || hasPrefix(#[1], \"http\") ? #[1] : \"workbench:docsPage/\" + #[1]) + \")\"), \"\\n\") : \"Pages and pull requests about the plan.\") +\n\"\\n\\n## Still open\\n\\nThe questions without a decision yet, and campaigns without a start or an owner.\\n\"\n"
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "expr": "\"Plan: \" + string(record?.name ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "file",
+      "type": "docs.createPageFile",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "addArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{volume: volume, parent: \"\", title: title, file: file}"
+      }
+    },
+    {
+      "id": "add",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "docs.page.add"
+      }
+    },
+    {
+      "id": "undo",
+      "type": "docs.removePageFile",
+      "title": "Remove the file again",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "addRefused",
+      "type": "flow.return",
+      "title": "The page was refused",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "keepArgs",
+      "type": "data.expression",
+      "title": "A daily Plan keeper over the plan's records",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "let id = string(record?._id ?? plan);\nlet name = string(record?.name ?? \"\");\n{name: \"Plan keeper\", sections: [\"Where it stands\", \"Links\", \"Still open\"], mode: \"suggest\", schedule: \"daily\", hour: 8,\n sources: [{kind: \"entity\", entity: \"gtmPlan\", where: {_id: id}}, {kind: \"entity\", entity: \"gtmGoal\", where: {plan: id}}, {kind: \"entity\", entity: \"gtmCampaign\", where: {plan: id}}, {kind: \"entity\", entity: \"gtmDecision\", where: {plan: id}}],\n instructions: \"This page is the living go-to-market plan of \" + name + \" (gtmPlan \" + id + \"). Read the plan, its goals, campaigns and decisions with records.query, each where plan is \" + id + \".\\n\\n- Where it stands: lead with where the plan is against its goals (each goal's target) and which campaigns are active, then one line on what changed since your last run. At most two short paragraphs.\\n- Links: a bulleted list of the plan's positioning and messaging pages and of the pages its campaigns name, each a link with one line on what it is.\\n- Still open: a bulleted list of the decisions without a choice yet and of planned campaigns without a start date or an owner.\\n\\nThe tables under Launch order, Decisions and Start now stay live by themselves: never copy their rows.\"}\n"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "command": "docs.keep"
+      }
+    },
+    {
+      "id": "linkArgs",
+      "type": "data.expression",
+      "title": "Links the page from the plan",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmPlan\", set: {planPage: pageId}}"
+      }
+    },
+    {
+      "id": "link",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "planId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "expr": "string(record?._id ?? plan)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "linkRefused",
+      "type": "flow.return",
+      "title": "The link was refused",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "type": "string",
+            "description": "The page's id"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "madeYes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "expr": "true",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Made",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "type": "string",
+            "description": "The page's id"
+          },
+          {
+            "id": "made",
+            "type": "bool",
+            "description": "Whether it was made now"
+          }
+        ]
+      }
+    },
+    {
+      "id": "keepRefused",
+      "type": "flow.return",
+      "title": "The keeper was refused",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "type": "string",
+            "description": "The page's id"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "existing",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "existing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "has",
+        "pin": "existing"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "has",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "giveExisting",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "existing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "giveExisting",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "madeNo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "giveExisting",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "pageId",
+        "pin": "fresh"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "markdown",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "markdown",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "title",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "file",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "file",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "markdown",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "addArgs",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addArgs",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "file",
+        "pin": "file"
+      },
+      "to": {
+        "node": "addArgs",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "file",
+        "pin": "then"
+      },
+      "to": {
+        "node": "add",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "addArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "undo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "file",
+        "pin": "file"
+      },
+      "to": {
+        "node": "undo",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "undo",
+        "pin": "then"
+      },
+      "to": {
+        "node": "addRefused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "message"
+      },
+      "to": {
+        "node": "addRefused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "keepArgs",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "keepArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "keepArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkArgs",
+        "pin": "pageId"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "link",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "planId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "planId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "planId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "linkArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "madeYes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "keepRefused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepRefused",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "message"
+      },
+      "to": {
+        "node": "keepRefused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "linkRefused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkRefused",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "message"
+      },
+      "to": {
+        "node": "linkRefused",
+        "pin": "error"
+      }
+    }
+  ]
+}

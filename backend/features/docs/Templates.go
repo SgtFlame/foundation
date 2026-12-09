@@ -8,7 +8,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 )
 
-// The built-in templates (forge 35a-3): SOP, Meeting notes, Project brief
+// The built-in templates (forge 35a-3; go-to-market pages, forge 62a-2): SOP, Meeting notes, Project brief
 // and Policy, kept as Markdown and read into documents when a page is made
 // from one. createPage takes them as builtin:<id>; a tenant's own
 // templates are its pages marked template.
@@ -44,6 +44,12 @@ var Templates = []Template{
 	{ID: BuiltinPrefix + "release-notes", Title: "Release notes", Icon: "🏷️", Description: "A release: what is new, changed and fixed", file: "release-notes.md", Kind: "releaseNotes"},
 	{ID: BuiltinPrefix + "adr", Title: "Decision record", Icon: "⚖️", Description: "An architecture decision: status, context, decision and consequences", file: "adr.md", Kind: "adr"},
 	{ID: BuiltinPrefix + "house-style", Title: "House style", Icon: "🖋️", Description: "A short style guide the technical writer follows: voice, structure, words and accuracy", file: "house-style.md"},
+	// Go-to-market pages (forge 62a-2), so agents cite a plan's positioning and messaging
+	{ID: BuiltinPrefix + "positioning", Title: "Positioning", Icon: "🎯", Description: "Who it is for, their problem, the category, what it does, the alternative and why us", file: "positioning.md"},
+	{ID: BuiltinPrefix + "messaging", Title: "Messaging", Icon: "📣", Description: "One line, a short description, the message pillars with proof, and messages by persona", file: "messaging.md"},
+	{ID: BuiltinPrefix + "battlecard", Title: "Battlecard", Icon: "⚔️", Description: "A competitor: where they win, where we win, objections and answers, questions and proof", file: "battlecard.md"},
+	{ID: BuiltinPrefix + "icp", Title: "Ideal customer profile", Icon: "🧭", Description: "Who they are, why they buy, triggers, who decides, who is not a fit and how to find them", file: "icp.md"},
+	{ID: BuiltinPrefix + "social-media-strategy", Title: "Social media strategy", Icon: "📱", Description: "Goals, audience, networks, content pillars, voice, schedule and measures", file: "social-media-strategy.md"},
 }
 
 // HouseStyle is the built-in house style's Markdown (forge 35f-2), which
@@ -69,10 +75,46 @@ func BuiltinTemplate(id string) (Template, []byte, bool) {
 }
 
 // MarkdownDocument is a document file read from Markdown
-// (prosemirror.FromMarkdown).
+// (prosemirror.FromMarkdown), with its bound fences made bound blocks
+// (BoundFences).
 func MarkdownDocument(md string) []byte {
-	raw, _ := json.Marshal(prosemirror.File{Format: prosemirror.Format, Doc: prosemirror.FromMarkdown(md)})
+	raw, _ := json.Marshal(prosemirror.File{Format: prosemirror.Format, Doc: BoundFences(prosemirror.FromMarkdown(md))})
 	return raw
+}
+
+// BoundFences makes each top-level code block fenced as boundTable or
+// boundFigure (forge 62m-2c) a bound block of that type: its text is
+// {binding, title?}, the binding as docs.Binding takes it and the title
+// the block's caption. A fence that is not such an object stays a code
+// block. So a template or a graph writing Markdown (the GTM plan page)
+// can start a page with live tables, which the editor fills as its reader.
+func BoundFences(doc prosemirror.Node) prosemirror.Node {
+	for i, n := range doc.Content {
+		if n.Type != "codeBlock" {
+			continue
+		}
+		typ, _ := n.Attrs["language"].(string)
+		if typ != prosemirror.BoundTable && typ != prosemirror.BoundFigure {
+			continue
+		}
+		var code strings.Builder
+		for _, c := range n.Content {
+			code.WriteString(c.Text)
+		}
+		var spec struct {
+			Binding map[string]any `json:"binding"`
+			Title   string         `json:"title"`
+		}
+		if json.Unmarshal([]byte(code.String()), &spec) != nil || spec.Binding == nil {
+			continue
+		}
+		b := prosemirror.Node{Type: typ, Attrs: map[string]any{"binding": spec.Binding}}
+		if t := strings.TrimSpace(spec.Title); t != "" {
+			b.Content = []prosemirror.Node{{Type: "text", Text: t}}
+		}
+		doc.Content[i] = b
+	}
+	return doc
 }
 
 // LinkPrefix starts a link to a page (a pageLink block's href, a link

@@ -1,0 +1,793 @@
+{
+  "id": "docs-keeperRun",
+  "name": "Run a page keeper",
+  "description": "The job a page keeper runs in (forge 62m-2b), as the app, enqueued by its schedule (docs-onKeeperHour), by docs.keeper.run (docs-onKeeperAsked) or by a comment that mentions it (docs-onKeeperMentioned): reads the keeper and the page (a keeper disabled or removed, or a page in the trash, does nothing), and the comment with its thread when one woke it, then calls docs-keeperAgent as the keeper, its reach the page alone. Its answer to a comment is posted with the id keeper-\u003ccomment\u003e, so a retried job answers once.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:docs",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "type": "string",
+            "description": "The page whose keeper runs"
+          },
+          {
+            "id": "reason",
+            "type": "string",
+            "description": "schedule, demand or comment"
+          },
+          {
+            "id": "comment",
+            "type": "string",
+            "description": "The comment that woke it, when one did"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "(page ?? \"\") == \"\" ? \"none\" : page"
+      }
+    },
+    {
+      "id": "keeper",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsKeeper"
+      }
+    },
+    {
+      "id": "pageRec",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "docsPage"
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "(comment ?? \"\") == \"\" ? \"none\" : comment"
+      }
+    },
+    {
+      "id": "com",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "docsComment"
+      }
+    },
+    {
+      "id": "threadId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "com == nil ? \"none\" : string(com.thread ?? \"\") != \"\" ? string(com.thread) : cid"
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {thread: threadId}, limit: 30}"
+      }
+    },
+    {
+      "id": "replies",
+      "type": "records.query",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "docsComment"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let k = keeper;\nlet ok = k != nil \u0026\u0026 (k.enabled ?? true) \u0026\u0026 pageRec != nil \u0026\u0026 pageRec.trashedAt == nil \u0026\u0026 ((comment ?? \"\") == \"\" || (com != nil \u0026\u0026 string(com.page ?? \"\") == pid));\n{ok: ok, name: string(k?.name ?? \"Page keeper\"), instructions: string(k?.instructions ?? \"\"), level: string(k?.level ?? \"standard\"),\n replyId: \"keeper-\" + cid,\n reach: {entity: \"docsPage\", id: pid},\n facts: {title: string(pageRec?.title ?? \"\"), sections: k?.sections ?? [], sources: k?.sources ?? [], mode: string(k?.mode ?? \"suggest\"),\n         reason: string(reason ?? \"demand\"), lastRunAt: string(k?.lastRunAt ?? \"\"), report: string(k?.report ?? \"\"),\n         comment: com == nil ? nil : {id: cid, thread: threadId, author: string(com.author ?? \"\"), body: string(com.body ?? \"\"), quote: string(com.quote ?? \"\"),\n           replies: map(filter(replies ?? [], string(#._id) != cid \u0026\u0026 string(#._id) != threadId), ({author: string(#.author ?? \"\"), body: string(#.body ?? \"\")}))}}}"
+      }
+    },
+    {
+      "id": "ok?",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.ok"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "skippedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pName",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.name"
+      }
+    },
+    {
+      "id": "pInstructions",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.instructions"
+      }
+    },
+    {
+      "id": "pLevel",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.level"
+      }
+    },
+    {
+      "id": "pFacts",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.facts"
+      }
+    },
+    {
+      "id": "pReply",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.replyId"
+      }
+    },
+    {
+      "id": "pReach",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.reach"
+      }
+    },
+    {
+      "id": "run",
+      "type": "flow.callGraph",
+      "title": "The keeper, as the keeper",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "graph": "docs-keeperAgent",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "name",
+            "name": "name",
+            "type": "string",
+            "description": "The keeper's name"
+          },
+          {
+            "id": "instructions",
+            "name": "instructions",
+            "type": "string",
+            "description": "Its instructions"
+          },
+          {
+            "id": "level",
+            "name": "level",
+            "type": "string",
+            "description": "Its chat level"
+          },
+          {
+            "id": "page",
+            "name": "page",
+            "type": "string",
+            "description": "The page it keeps (its own id)"
+          },
+          {
+            "id": "facts",
+            "name": "facts",
+            "type": "json",
+            "description": "What it works from: {title: the page's title, sections: [headings it owns], sources: [{kind, ...}], mode (suggest or edit), reason (schedule, demand or comment), lastRunAt, report (its last report), comment: {id, thread, author, body, quote, replies: [{author, body}]} when a comment woke it}"
+          },
+          {
+            "id": "replyId",
+            "name": "replyId",
+            "type": "string",
+            "description": "The id its answer to a comment is posted with, so a retried run answers once"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "reply",
+            "name": "reply",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "calls",
+            "name": "calls",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "usage",
+            "name": "usage",
+            "type": "json",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "doneStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"ran\""
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "title": "The run failed",
+      "position": {
+        "x": 3400,
+        "y": 200
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "page"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keeper",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pageRec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "comment"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "comment"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "com",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "com",
+        "pin": "record"
+      },
+      "to": {
+        "node": "threadId",
+        "pin": "com"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "threadId",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "threadId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "threadId"
+      }
+    },
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "replies",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "keeper",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "keeper"
+      }
+    },
+    {
+      "from": {
+        "node": "pageRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pageRec"
+      }
+    },
+    {
+      "from": {
+        "node": "com",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "com"
+      }
+    },
+    {
+      "from": {
+        "node": "replies",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "replies"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "comment"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "comment"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "reason"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "reason"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "threadId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "threadId"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skippedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pName",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pInstructions",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pLevel",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pFacts",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pReply",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pReach",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "run",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "pInstructions",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "instructions"
+      }
+    },
+    {
+      "from": {
+        "node": "pLevel",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "level"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "pFacts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "pReply",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "replyId"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "asAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "pReach",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "reach"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doneStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    }
+  ]
+}

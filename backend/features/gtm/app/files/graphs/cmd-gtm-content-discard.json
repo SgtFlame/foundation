@@ -1,0 +1,411 @@
+{
+  "id": "cmd-gtm-content-discard",
+  "name": "gtm.content.discard",
+  "description": "Discards the target batch of proposals in one commit: every content item of the batch still proposed, and its social posts. Items already approved or reworked are kept.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "content.discard",
+    "title": "Discard proposals",
+    "description": "Deletes the content items of the target batch that are still proposed, with their social posts. Refused when none is left. Marketers only.",
+    "args": {
+      "type": "object",
+      "properties": {}
+    },
+    "area": "rec",
+    "targetType": "gtmContentItem",
+    "projection": "records.record",
+    "action": "record.delete",
+    "events": [
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "whereQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "{where: {batch: target}, limit: 100}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "items",
+      "type": "records.query",
+      "title": "The batch's items",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmContentItem"
+      }
+    },
+    {
+      "id": "posts",
+      "type": "records.query",
+      "title": "The batch's social posts",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSocialPost"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "let gone = map(filter(items, #.status == \"proposed\"), #._id);\n{problem: len(gone) == 0 ? \"no proposals of batch \" + target + \" are waiting for review\" : \"\",\n items: gone,\n posts: map(filter(posts, #.item in gone), #._id)}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "postList",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.posts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "postEach",
+      "type": "flow.forEach",
+      "title": "Delete each of their posts",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "postDel",
+      "type": "records.delete",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSocialPost"
+      }
+    },
+    {
+      "id": "itemList",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.items",
+        "type": "json"
+      }
+    },
+    {
+      "id": "itemEach",
+      "type": "flow.forEach",
+      "title": "Delete each proposed item",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "itemDel",
+      "type": "records.delete",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmContentItem"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "whereQ",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "whereQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "posts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "posts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "postEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "postList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "postEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "postDel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "postDel",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "postEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "itemEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "itemList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "itemList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "itemEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "itemEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "itemDel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "itemEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "itemDel",
+        "pin": "id"
+      }
+    }
+  ]
+}

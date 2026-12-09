@@ -167,6 +167,11 @@ func HasRole(ctx context.Context, p features.Principal, role string, record any)
 	case features.PrincipalApp:
 		grants = AppGrants(roles, p.TenantID, p.App)
 	case features.PrincipalAgent:
+		// A retired agent holds nothing, as Check decides (forge 62m-2a:
+		// a page keeper's grants outlive its record, which is its agent)
+		if _, ok, err := FindAgent(ctx, p.TenantID, p.AgentID); err != nil || !ok {
+			return false
+		}
 		grants, err = pol.GrantsOfAgent(p.AgentID)
 	case features.PrincipalUser:
 		grants, err = pol.GrantsOf(p.UserID)

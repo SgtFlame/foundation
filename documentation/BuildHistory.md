@@ -1476,3 +1476,57 @@ Built 2026-12-08 (`documentation/ServerUI.md` › *Changed in forge 45f*), found
 
 ## Forge 62a-1: the `gtm` library app
 Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62a-1*). `features/gtm/app` is the go-to-market library app, laid out as `crm`'s and seeded by Forge's starter right after it, since it requires `crm`. Its ten entity types hold a plan and what hangs on it; *Marketer* changes them and *GTM viewer* reads them. Record writes are not ops, so a whole proposal is written as a draft plan in one commit (`plan.draft`) and taken back in one commit (`plan.discard`); later parts that let a model propose many records should do the same. A goal measures records as its reader may read them, through a quiet *Query*.
+
+## Forge 62a-2: go-to-market Docs templates
+Built 2026-12-08 (`documentation/Docs.md` › *Changed in forge 62a-2*): *Positioning*, *Messaging*, *Battlecard*, *Ideal customer profile* and *Social media strategy* are built-in Docs templates. A new built-in template is a Markdown file in `features/docs/templates/` and a `docs.Templates` entry; `TestTemplates` in `docs/app/sharing_test.go` lists them in order.
+
+## Forge 62a-3: the GTM strategist
+Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62a-3*): the 🧭 GTM strategist chat mode, `features/gtm/mode`, wired from `wiring/gtm.go`; `gtmChannel.kind` defaults to `outbound`, so a channel made with only a name is accepted. A mode for an installed app's tools names them `<appId>.<tool>` in its `toolList`, and its instructions head with `# Mode: <label>`.
+
+## Forge 62m-1a: bound blocks
+Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-1a*): the `boundTable` and `boundFigure` nodes in `text/prosemirror` (their derived Markdown, plain text and HTML from the values they last wrote), `docs.Binding`, `docs.CheckBinding` and `docs.Written` (a binding checked and run as the caller), and the `docs.bind` tool suggesting one into a page. A bound block keeps its caption as inline content so suggestions can mark it; a new block kind that must be suggestable needs text too. Later parts draw these blocks in the editor (62m-1b) and give `docs.bind` to chat modes.
+
+## Forge 62m-1b: bound blocks in the editor
+Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-1b*): node views for `boundTable` and `boundFigure` that run their binding live as the reader, mark a reader without access *Restricted*, write the live values back for editors, edit a status through `record.update` with Undo, and the *Live table* and *Live figure* slash items with a source picker; Word export of bound blocks; `docs.bind` in the Writer mode. Keep `EditorContent` (now `StableEditorContent`) in one place in the tree: moving it loses every React node view.
+
+## Forge 62m-2a: page keepers, their record and writes
+Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2a*): the `docsKeeper` record (one a page, the record its agent), `docs.keep`, `docs.keeper.remove` and `docs.keeper.wrote`, the `onKeeper` trigger making the agent *Page member*; `prosemirror.Sections` and section replacement suggestions (Go and `suggestApply.ts`); `SuggestDoc`'s `Direct`; the `docs.keeper.describe` and `docs.keeper.write` tools. A retired agent now holds no role in `authz.HasRole`. Later parts write a keeper's sections only through `docs.keeper.write`, and decide whether a person changed a section only by its hash against the keeper's `written`.
+
+## Forge 62m-2b: page keepers' runs
+Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2b*): `docs-keeperRun` (the job, as the app) calls the keeper's agent graph `docs-keeperAgent` as the keeper; `docs.keeper.run`, the hourly `onKeeperHour` and `onKeeperMentioned` enqueue it with keyed job ids; the keeper answers a comment in its thread once and records its report; a section holding its pending suggestion is not written again. A stack that imports the docs app now needs the tool nodes (`llm.agent`, `tools.select`) and the authz nodes.
+
+## Forge 62m-2c: keeper chips and the living GTM plan
+Built 2026-12-08 (`documentation/Docs.md` › *Built in forge 62m-2c*, `documentation/GTM.md` › *Built in forge 62m-2c*): keeper chips on a page's owned headings (`doc.richText`'s `keeper` prop), bound blocks from fenced Markdown (`docs.BoundFences`), and the gtm app's `gtm.planPage`, which makes a plan's living Docs page with live tables and a keeper that the *Plan reader* role, granted by the `onPlanPage` trigger, lets read the plan. A page a graph makes with live tables comes from Markdown fences, never hand-built ProseMirror.
+
+## Forge 62h-1a: content items and social posts
+Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62h-1a*): the gtm app's `gtmContentItem` and `gtmSocialPost`, proposals as one batch (`gtm.content.propose`, `approve`, `discard`), and the `contentCalendar` and `proposeContent` tools. The Content tab (62h-1b) and the content agent (62h-1c) build on them; a client's content carries its `crmCompany` in `company` (66a).
+
+## Forge 62h-1c: the Content writer
+Built 2026-12-08 (`documentation/GTM.md` › *Built in forge 62h-1c*): the 🖋️ Content writer chat mode (`gtmContentWriter`), the plan's content agent, proposing a batch of content with `gtm.proposeContent` and taking it back with the new `gtm.discardContent`. A mode focused on some of an app's kinds must come before a mode focused on all of them (`Order`), since the first mode that chooses a tab wins.
+
+## Forge 66a-1: the clients library app
+Built 2026-12-08 (`documentation/Clients.md` › *Built in forge 66a-1*): the `clients` app with `cwClient` (its id the company's) and `cwRetainer`, the roles *Client manager* and *Client contributor*, `client.propose`/`client.make`, the `onDealWon` trigger on the `client-work` pipeline, and the `list`, `describe`, `makeSpace` and `pipeline` tools. Later parts: the Clients app's pages (66a-2), approvals (66b) and review links (66c) hang on the client; a retainer's progress is read from `gtmContentItem`, not projected.
+
+## Forge 66b-1: the approvals library app
+Built 2026-12-08 (`documentation/Approvals.md` › *Built in forge 66b-1*): the `approvals` app with `apprRequest` and `apprDecision`, the roles *Approvals member* and *Approvals manager*, `request.ask`/`request.decide` (`version_changed`), the `onDecision` fold, the stale rechecks on `gtmContentItem`, `gtmSocialPost` and `docsPage` edits, and the `ask`, `gate`, `status` and `waiting` tools. Later parts: Forge's cards and lists (66b-2), a publish waiting on the gate (62h-2), and client contacts as approvers through review links (66c).
+
+## Forge 66b-3: approvers as relations to user
+Built 2026-12-08 (`documentation/Approvals.md` › *Changed in forge 66b-3*): the people fields of `apprRequest` and `apprDecision` are relations to `user`, so Forge's Approvals app names them by expansion. Values are unchanged (user ids as text).
+
+## Forge 66c-1: guest approvers
+Built 2026-12-08 (`documentation/Approvals.md` › *Changed in forge 66c-1*, `Clients.md` › *Changed in forge 66c-1*, `MultiTenant.md` › *Changed in forge 26j-4a*): the *Add guest* node (`identity.addGuest`, wired from `wiring/identity.go`), `tenantimpl.New` for fixtures, the approvals app's *Client approver* role (`guests: true`, only the requests naming them), and the clients app's `reviewers` field and `inviteApprover` tool. Later parts: the review page (66c-2) acts as the guest (`authz.MarkGuest`) and reads only the request; fixtures that seed the clients app register `identitynodes.Contribute`.
+
+## Forge 66c-2: review links
+Built 2026-12-08 (`documentation/Approvals.md` › *Changed in forge 66c-2*): the approvals app's *Approval link* type (`apprLink`) and `approvals.link` tool, and the public review page `/r/<token>` (`features/approvals/public`, wired from `wiring/approvals.go`): a code mailed to the guest through the link's sender's mail connection, a per-link signed cookie, codes and rate limits in the tenant's JetStream, decisions sent as the guest with the version shown. Later parts: Forge's client tab makes and mails links (66c-3).
+
+## Forge 66c-3: review links sent and revoked
+Built 2026-12-08 (`documentation/Approvals.md` and `Clients.md` › *Changed in forge 66c-3*): the *Review link address* node (`approvals.reviewUrl`), `url` from `approvals.link`, the `approvals.revoke` tool, the clients app's `reviewConnection`/`reviewFrom` fields and `sendReview` tool, and the review page treating a request the guest already decided as decided. Later parts: fixtures that seed the starter register `approvalsnodes.Contribute`; public pages are served by the backend's own port, so a walk sets `FOUNDATION_PUBLIC_URL` to it (no Vite proxy).
+
+## Forge 62h-2a: the social publishing contract
+Built 2026-12-08 (`documentation/Social.md` › *Built in forge 62h-2a*): `social.publishing@1` (`account.check`, keyed `post.create` with base64 images, `post.delete`, `post.metrics`, `check`), the Social test server `socialtest.network` scripted by `socialtest.control@1` and driven by `socialtest.call`/`socialtest.state`, and `social/contracttest`, wired from `wiring/social.go`. Later parts: every social network type passes `contracttest.Run`; publishing goes through the contract's keyed `post.create`, never a network's API from a graph.
+
+## Forge 62h-2b: Bluesky and Mastodon
+Built 2026-12-08 (`documentation/Social.md` › *Built in forge 62h-2b*): the connector types `social.bluesky` (app password, record keys made from our key, facets, blobs) and `social.mastodon` (access token, `Idempotency-Key`, media processing), both passing `social/contracttest` against their simulators `blueskysim` and `mastodonsim`, with `social.StatusError` and `social.CheckImages` shared. Later parts: a scheduled post's id is what `post.create` returns (an `at://` URI on Bluesky, a status id on Mastodon); store it whole.
+
+## Forge 62h-2c: scheduled posts publish
+Built 2026-12-09 (`documentation/GTM.md` › *Built in forge 62h-2c*): `gtm.post.schedule`/`unschedule`, the `gtm-publishPost` job (keyed `post.create`, the approval gate when `needsApproval`), hourly metrics as the app, and the node *Images for a post* (`social.images`). Later parts: publish a post only through `gtm.post.schedule` (or `gtm.content.approve`), never by calling `post.create` yourself, so the job id and the post key keep it to one publication; a dashboard reads the counts from `gtmSocialPost`.

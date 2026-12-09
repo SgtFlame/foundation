@@ -1,0 +1,93 @@
+{{define "review.html"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{if .Title}}{{.Title}} · {{end}}Review</title>
+<style>
+:root { color-scheme: light dark; --bg: #f7f7f8; --card: #fff; --text: #1d1d1f; --muted: #5f6368; --line: #dadce0; --accent: #1a73e8; --ok: #188038; --warn: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #121212; --card: #1e1e1e; --text: #e8eaed; --muted: #9aa0a6; --line: #3c4043; --accent: #8ab4f8; --ok: #81c995; --warn: #f28b82; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+h2 { font-size: 1.1rem; margin: 32px 0 8px; }
+.muted { color: var(--muted); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 12px 0; }
+.shown { white-space: pre-wrap; border-left: 3px solid var(--line); padding-left: 12px; margin: 8px 0 12px; }
+.note { color: var(--muted); font-size: .9rem; }
+.msg { border-radius: 8px; padding: 10px 12px; margin: 12px 0; border: 1px solid var(--line); }
+.msg.ok { border-color: var(--ok); }
+.msg.err { border-color: var(--warn); color: var(--warn); }
+label { display: block; font-weight: 600; margin: 8px 0 4px; }
+input[type=text], textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+textarea { min-height: 72px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--bg); cursor: pointer; }
+button.secondary { background: transparent; color: var(--accent); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.status { font-size: .85rem; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+{{if eq .State "gone"}}
+  <h1>This link does not work</h1>
+  <p class="muted">It may have expired or been revoked. Ask whoever sent it for a new one.</p>
+  {{if .Error}}<p class="msg err" role="alert">{{.Error}}</p>{{end}}
+{{else}}
+  <h1>{{.Title}}</h1>
+  <p class="muted">Review and approve what was sent to you.</p>
+  {{if .Message}}<p class="msg ok" role="status">{{.Message}}</p>{{end}}
+  {{if .Error}}<p class="msg err" role="alert">{{.Error}}</p>{{end}}
+  {{if eq .State "code"}}
+    <div class="card">
+      <p>To keep this page private, we send a six-digit code to {{if .Email}}<strong>{{.Email}}</strong>{{else}}your email{{end}}.</p>
+      <form method="post" action="/r/{{.Token}}/code">
+        <button type="submit">Email me a code</button>
+      </form>
+      <form method="post" action="/r/{{.Token}}/verify">
+        <label for="code">Code</label>
+        <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+        <div class="row"><button type="submit">Continue</button></div>
+      </form>
+    </div>
+  {{else}}
+    <h2>Waiting for you ({{len .Waiting}})</h2>
+    {{if not .Waiting}}<p class="muted">Nothing waits for your decision.</p>{{end}}
+    {{if gt (len .Waiting) 1}}
+      <form method="post" action="/r/{{.Token}}"><input type="hidden" name="all" value="1"><button type="submit" class="secondary">Approve all</button></form>
+    {{end}}
+    {{range .Waiting}}
+      <section class="card" aria-labelledby="t-{{.ID}}">
+        <h3 id="t-{{.ID}}">{{.Title}}</h3>
+        <div class="shown">{{.Shown}}</div>
+        <form method="post" action="/r/{{$.Token}}">
+          <input type="hidden" name="request" value="{{.ID}}">
+          <input type="hidden" name="version" value="{{.Version}}">
+          <label for="c-{{.ID}}">Comment</label>
+          <textarea id="c-{{.ID}}" name="comment" placeholder="Needed when you ask for changes"></textarea>
+          <div class="row">
+            <button type="submit" name="verdict" value="approve">Approve</button>
+            <button type="submit" name="verdict" value="changes" class="secondary">Ask for changes</button>
+          </div>
+        </form>
+      </section>
+    {{end}}
+    {{if .Decided}}
+      <h2>Decided</h2>
+      {{range .Decided}}
+        <section class="card">
+          <h3>{{.Title}}</h3>
+          <p class="status">{{.Status}}</p>
+          {{if .Note}}<p class="note">{{.Note}}</p>{{end}}
+        </section>
+      {{end}}
+    {{end}}
+  {{end}}
+{{end}}
+</main>
+</body>
+</html>
+{{end}}

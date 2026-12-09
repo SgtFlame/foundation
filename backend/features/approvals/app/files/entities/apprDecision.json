@@ -1,0 +1,104 @@
+{
+  "id": "apprDecision",
+  "name": "Approval decision",
+  "owner": "app:approvals",
+  "description": "One approver's decision on one request (forge 66b): approve or ask for changes, on the version they saw, with a comment. Made by the approver through approvals.request.decide; the onDecision trigger checks it again and folds it into the request (counted), or leaves it uncounted (outcome refused, with why).",
+  "titleField": "verdict",
+  "fields": [
+    {
+      "id": "request",
+      "name": "Request",
+      "type": "relation",
+      "description": "The request decided on",
+      "relation": {
+        "entity": "apprRequest"
+      },
+      "required": true
+    },
+    {
+      "id": "by",
+      "name": "By",
+      "type": "relation",
+      "description": "Who decided",
+      "required": true,
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "verdict",
+      "name": "Verdict",
+      "type": "enum",
+      "description": "approve, or changes (ask for changes)",
+      "options": [
+        {
+          "id": "approve",
+          "name": "Approve"
+        },
+        {
+          "id": "changes",
+          "name": "Ask for changes"
+        }
+      ],
+      "required": true
+    },
+    {
+      "id": "comment",
+      "name": "Comment",
+      "type": "longText",
+      "description": "What the approver says"
+    },
+    {
+      "id": "version",
+      "name": "Version",
+      "type": "number",
+      "description": "The request's version the approver saw"
+    },
+    {
+      "id": "audience",
+      "name": "Audience",
+      "type": "list",
+      "description": "Who may read it: the request's asker and approvers, as user ids",
+      "items": {
+        "id": "item",
+        "name": "Id",
+        "type": "text"
+      }
+    },
+    {
+      "id": "outcome",
+      "name": "Outcome",
+      "type": "enum",
+      "description": "counted once folded into the request; refused when it no longer applied (with why in reason)",
+      "options": [
+        {
+          "id": "counted",
+          "name": "Counted"
+        },
+        {
+          "id": "refused",
+          "name": "Refused"
+        }
+      ]
+    },
+    {
+      "id": "reason",
+      "name": "Reason",
+      "type": "text",
+      "description": "Why it was refused"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_request",
+      "fields": [
+        "request"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || (string(record.by ?? '') == principal.user && string(record.outcome ?? '') == '')",
+    "update": "principal.kind == 'app'",
+    "delete": "principal.kind == 'app' || principal.owner"
+  }
+}

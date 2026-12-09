@@ -10,11 +10,15 @@ import (
 // rejected (no Markdown syntax), suggested replaced by Replace (empty to
 // suggest removing it); or Blocks, suggested added after the top-level
 // block holding the text After (at the end when After is empty). Find
-// and After must each occur exactly once.
+// and After must each occur exactly once. Blocks with Section suggest
+// replacing the body of the section whose top-level heading reads Section
+// (forge 62m-2a, a page keeper's write): the body's text suggested
+// removed, the blocks added at the section's end.
 type SuggestEdit struct {
 	Find    string `json:"find,omitempty"`
 	Replace string `json:"replace,omitempty"`
 	After   string `json:"after,omitempty"`
+	Section string `json:"section,omitempty"`
 	Blocks  []Node `json:"blocks,omitempty"`
 }
 
@@ -72,6 +76,13 @@ func hasText(n Node) bool {
 	return false
 }
 
+// SuggestedNode is one block as a suggested addition, like
+// SuggestedBlocks' (forge 62m-1a: a bound block, whose caption is its
+// text, so rejecting it removes the block whole).
+func SuggestedNode(n Node, by SuggestedBy) Node {
+	return markText(n, Mark{Type: MarkInsertion, Attrs: by.attrs(true)})
+}
+
 func markText(n Node, m Mark) Node {
 	if n.Type == "text" {
 		n.Marks = append(withoutMark(withoutMark(n.Marks, MarkInsertion), MarkDeletion), m)
@@ -95,7 +106,9 @@ func markText(n Node, m Mark) Node {
 func Suggest(doc Node, edits []SuggestEdit, by SuggestedBy) (Node, error) {
 	for i, e := range edits {
 		var err error
-		if e.Blocks != nil {
+		if e.Blocks != nil && e.Section != "" {
+			doc, err = suggestSection(doc, e.Section, e.Blocks, by.Edit(i))
+		} else if e.Blocks != nil {
 			doc, err = suggestBlocks(doc, e.After, e.Blocks)
 		} else {
 			doc, err = suggestReplace(doc, e.Find, e.Replace, by.Edit(i))

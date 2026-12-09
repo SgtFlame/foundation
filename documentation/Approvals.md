@@ -1,0 +1,51 @@
+# Approvals
+
+The approvals library app (forge iteration 66, `forge/documentation/plans/066b-Approvals.md`): someone asks people to approve a content item, a social post or a Docs page as it is now, and a publish goes ahead only while the approval still holds. Foundation holds the `approvals` library app: entity types, roles, command, trigger and tool graphs. Forge seeds it into every tenant right after `clients` and draws its cards and lists (66b-2).
+
+## Built in forge 66b-1: the `approvals` library app
+
+`features/approvals/app` (`approvalsapp`, app id `approvals`) is laid out as `clients`' is: `files/app.json`, `files/entities/*.json` and `files/graphs/*.json`, embedded as `approvalsapp.Files` and given as an export document by `approvalsapp.Document()`. Forge's `starter.LoadApps` loads it after `clientsapp.Files`. It names `gtm` and `docs` as optional apps and lists their `gtmContentItem`, `gtmSocialPost` and `docsPage` in its manifest's `entities`, because its *Approvals manager* role reads them, so the app's change triggers can start on them.
+
+- **Entity types** (owner `app:approvals`):
+  - *Approval request* (`apprRequest`): `entity` and `record` (the subject), `version` (the subject's `_seq` when asked), `shown` (the text the approvers see and the gate compares: an item's title and body, a post's `network: text`, a page's content `hash`), `title`, `requestedBy`, `approvers` (user ids, a relation to `user` since 66b-3), `rule` (`any`, the default, or `all`), `due`, `status` (`waiting`, `approved`, `changes`, `withdrawn`, `stale`), `group` (requests asked together), `approvedBy`, `decidedAt`, `note`. Only the app changes a request; a person creates one only waiting, unapproved and as themselves.
+  - *Approval decision* (`apprDecision`, id `<request>-<user>-<version>`): `request`, `by`, `verdict` (`approve` or `changes`), `comment`, `version`, `audience` (the asker and approvers, who read it), and `outcome` (`counted` or `refused`, with `reason`), set by the app.
+- **Roles**: *Approvals member* (`members: true`, every member holds it) asks for approval, decides, and reads only the requests they asked or are asked to decide and the decisions whose `audience` names them (row rules). *Approvals manager* (the installer's) holds every action on both types and reads the subjects. The app's principal holds both.
+- **Commands** (installed as `approvals.<type>`):
+  - `request.ask {entity, id, approvers, rule?, due?, group?, title?}` reads the subject and makes a waiting request at the target with its version and `shown`; refused for a missing subject, another entity type, or no approvers.
+  - `request.decide {verdict, version, comment?}` at a request makes the sender's decision; refused when the sender is not an approver, the request is not waiting, or with `version_changed` when `version` is not the request's.
+- **Triggers** (as the app):
+  - `onDecision` folds a new decision into its request with the request's `_seq` expected (a conflict fails the job retryably): `changes` sets `changes`; `approve` under `any` sets `approved`, and under `all` adds the approver to `approvedBy` and approves once every approver has. It marks the decision `counted`, or `refused` with why (a request no longer waiting), and notifies the asker (`approvals:<request>:<status>`).
+  - `onContentItem`, `onSocialPost` and `onPage` (on `updated`) call `fn-approvals-recheck`, which marks the subject's waiting and approved requests `stale` when its `shown` text changed, so an edit after asking holds the publish until approval is asked again.
+- **Tools** (`approvals.<name>`):
+  - `ask {subjects: [{entity, id}], approvers, rule?, due?}` (write) sends `request.ask` per subject with one `group`, and gives `{group, requests, refused: [{entity, id, reason}]}`.
+  - `gate {entity, id}` gives `{approved, status, request, reason}`: approved only when the subject's latest request is approved and its text is still the text approved (else `stale`). A publish checks it at the moment it publishes (62h-2).
+  - `status {entity, id}` adds the latest request and its decisions, newest first.
+  - `waiting` gives `{toDecide, asked}`: the waiting requests the caller has yet to approve, and those the caller asked.
+
+Tests: Forge's `go test ./features/starter/crm -run TestApprovals` covers asking a group with a refused subject, who reads a request, two approvers under `all`, a stranger's and a wrong version's verdicts refused, the gate before and after approval, an edit making it stale, and `changes` ending a request. Foundation's `go test ./features/approvals/app` checks the document.
+
+## Changed in forge 66b-3
+
+`requestedBy`, `approvers` and `approvedBy` of `apprRequest` and `by` of `apprDecision` are relations to `user` (to-many for the lists), still holding user ids as text, so a page names the people by expanding them (`expand: ["approvers"]`, `_expanded.<field>._title`); rules and graphs read them as before.
+
+## Changed in forge 66c-1: the Client approver role
+
+The manifest's third role, *Client approver* (`clientApprover`, `guests: true`), is what a client's reviewer holds as a guest of the tenant: it reads only the `apprRequest`s naming them in `approvers` and the decisions on those (the member role's decision rule), and creates decisions, so `request.decide` takes their verdict; it reads no subject (content item, post or page), since the request holds what was asked about (`shown`). It is granted on the tenant, by the clients app's `inviteApprover` tool (`documentation/Clients.md` › *Changed in forge 66c-1*); a guest never holds `member`, which is `members: true` only.
+
+## Changed in forge 66c-2: review links
+
+A client reviewer decides on a public page, `/r/<token>`, without an account session (`features/approvals/public`, registered by `wiring/approvals.go` through `wiring.Feature.Routes`).
+
+- **The link** is an *Approval link* record (`apprLink`): `title` (the client's name, the page's heading), `token` (`r<tenant>_` and 43 base64url characters, from *Random token*), `guest` (the reviewer, a guest of the tenant), `client`, `by` (the member who sent it), `connection` (the sender's outgoing `mail.transport@1` connection), `from`, `expiresAt` and `revoked`. Members create and update only their own links (row rule on `by`); the tenant's Owner deletes them. The tool `approvals.link {guest, title, client?, connection?, from?, days?}` (graph `fn-approvals-link`, default 30 days) makes one and gives `{link, token, path}`.
+- **The code**: opening a link shows *Email me a code*; the code (six digits, ten minutes, single use) is mailed to the guest's email through the link's connection as its sender (`sendReviewCode`). Five wrong codes lock the link for an hour; a link sends at most three codes in ten minutes. Codes, rate counts and the signing key live in the tenant's JetStream (`approvals_codes_<t>`, `approvals_rates_<t>`, `approvals_keys_<t>`), so any process verifies a code another sent.
+- **The session** is a signed, HTTP-only cookie (`axiom_review`, path `/r/<token>`, 30 days), so a forwarded link still asks its holder for a code, and one link's session never opens another.
+- **The page** lists, as the guest (`authz.MarkGuest`, the *Client approver* role's row rules), the waiting and recently decided requests naming them, with what was asked about (`shown`, never the subject). *Approve* and *Ask for changes* (a comment required) send `approvals.request.decide` as the guest with the version shown, so a request changed since the page was drawn is refused (`version_changed`, 409, "changed since you opened"); *Approve all* decides every waiting one. A revoked, expired or unknown link, or one whose `guest` is not a guest, answers 404 *This link does not work*. The page works without JavaScript, follows the reader's colour scheme, and is sent with `no-store` and a strict CSP.
+
+Tests: `go test ./features/approvals/public` (the code flow across two processes, a wrong code from a forwarded link, single use, comments for changes, the guest's decision, a stale version, sessions per link, revoking, rate limits, expiry and locks).
+
+## Changed in forge 66c-3: links mailed and revoked
+
+- *Review link address* (`approvals.reviewUrl`, `features/approvals/nodes`, pure) gives a link's full address, `<public address>/r/<token>`, or a `problem` when the token is empty or no public address is known (the forms section's *Public address*, then the connector hooks' public base URL, then `serve --public-url`; `wiring/approvals.go` passes Forms' `formsBase`). Every Forge fixture that seeds the starter registers it (`approvalsnodes.Contribute(reg, nil)`).
+- `approvals.link` also gives `url` from it, and leaves `connection` empty when none is given.
+- `approvals.revoke {guest?, client?}` (graph `fn-approvals-revoke`) revokes the caller's links that still work for a guest, a client or both, leaving other people's, and gives their ids.
+- The review page lists a waiting request the guest already decided at its version under *Decided* (*You approved it*, *You asked for changes*), read from their own `apprDecision`s, so a second decision right after a first never posts the first request again while `onDecision` folds it, and a request under `all` stops waiting for them once they decided. A refused decision is logged with its reason.

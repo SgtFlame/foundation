@@ -1,0 +1,102 @@
+{
+  "id": "approvals-onContentItem",
+  "name": "A content item changed",
+  "description": "When a content item (gtmContentItem) changes (forge 66b), marks its waiting and approved requests stale if its text is no longer what was asked (fn-approvals-recheck), as the app.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:approvals",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmContentItem",
+        "events": [
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "ent",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"gtmContentItem\""
+      }
+    },
+    {
+      "id": "recheck",
+      "type": "flow.callGraph",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-approvals-recheck",
+        "inputs": [
+          {
+            "id": "entity",
+            "name": "entity",
+            "type": "string",
+            "description": "The subject's entity type: gtmContentItem, gtmSocialPost or docsPage"
+          },
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string",
+            "description": "The subject record's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "stale",
+            "name": "stale",
+            "type": "json",
+            "optional": true,
+            "description": "The ids of the requests marked stale"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "recheck",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recheck",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "recheck",
+        "pin": "id"
+      }
+    }
+  ]
+}

@@ -1,0 +1,161 @@
+{
+  "id": "approvals",
+  "name": "Approvals",
+  "icon": "approval",
+  "description": "The approvals library app (forge 66b): asking people to approve one version of a content item, a social post or a Docs page, their decisions (approve or ask for changes, any or all approvers), and the gate a publish checks: only the version approved passes, and a change after asking marks the request stale. Forge's Clients and Go to market apps ask for approval and show it.",
+  "entities": [
+    "apprRequest",
+    "apprDecision",
+    "apprLink",
+    "gtmContentItem",
+    "gtmSocialPost",
+    "docsPage"
+  ],
+  "commands": [
+    {
+      "type": "request.ask",
+      "graph": "cmd-approvals-request-ask",
+      "action": "entity:apprRequest.create",
+      "title": "Ask for approval",
+      "description": "Asks the approvers to approve the subject as it is now: target the new request's id, args {entity, id, approvers: [user ids], rule?: any|all, due?, group?, title?}; refused for a subject that is missing or of a type approvals does not know, or without approvers"
+    },
+    {
+      "type": "request.decide",
+      "graph": "cmd-approvals-request-decide",
+      "action": "entity:apprDecision.create",
+      "title": "Decide on an approval",
+      "description": "The sender's decision on the target request: args {verdict: approve|changes, version (the request's version they saw), comment?}; refused unless they are one of its approvers, it is waiting, and version is its version (version_changed)"
+    }
+  ],
+  "roles": [
+    {
+      "id": "member",
+      "title": "Approvals member",
+      "members": true,
+      "description": "Every member: asks for approval, reads the requests they asked or are asked to decide and their decisions, decides when asked, and makes and revokes their own review links",
+      "actions": [
+        "entity:apprRequest.read",
+        "entity:apprRequest.create",
+        "entity:apprDecision.read",
+        "entity:apprDecision.create",
+        "entity:apprLink.read",
+        "entity:apprLink.create",
+        "entity:apprLink.update"
+      ],
+      "rowRules": {
+        "apprRequest": "string(record.requestedBy ?? \"\") == principal.user || principal.user in (record.approvers ?? [])",
+        "apprDecision": "principal.user in (record.audience ?? []) || string(record.by ?? \"\") == principal.user",
+        "apprLink": "string(record.by ?? \"\") == principal.user"
+      }
+    },
+    {
+      "id": "manager",
+      "title": "Approvals manager",
+      "installer": true,
+      "description": "Reads and changes every request and decision, and reads the content items, social posts and Docs pages asked about (so the app's change triggers see them)",
+      "actions": [
+        "entity:apprRequest.*",
+        "entity:apprDecision.*",
+        "entity:apprLink.*",
+        "entity:gtmContentItem.read",
+        "entity:gtmSocialPost.read",
+        "entity:docsPage.read"
+      ]
+    },
+    {
+      "id": "clientApprover",
+      "title": "Client approver",
+      "guests": true,
+      "description": "A client's reviewer, a guest of the tenant (forge 66c-1): reads only the requests naming them as an approver and the decisions on those, and decides them; never the subjects themselves",
+      "actions": [
+        "entity:apprRequest.read",
+        "entity:apprDecision.read",
+        "entity:apprDecision.create"
+      ],
+      "rowRules": {
+        "apprRequest": "principal.user in (record.approvers ?? [])",
+        "apprDecision": "principal.user in (record.audience ?? []) || string(record.by ?? \"\") == principal.user"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "name": "ask",
+      "graph": "fn-approvals-ask",
+      "title": "Ask for approval",
+      "effect": "write",
+      "description": "Asks people to approve things as they are now, as one group: args {subjects: [{entity: gtmContentItem|gtmSocialPost|docsPage, id}], approvers: [user ids], rule?: any|all, due?}. Gives the requests made, or why one was refused"
+    },
+    {
+      "name": "status",
+      "graph": "fn-approvals-status",
+      "title": "Approval status",
+      "effect": "read",
+      "description": "Whether a subject ({entity, id}) may publish: its latest request's status, whether that request is for the subject as it is now, and the decisions on it"
+    },
+    {
+      "name": "waiting",
+      "graph": "fn-approvals-waiting",
+      "title": "Approvals waiting",
+      "effect": "read",
+      "description": "The requests waiting on the caller's decision, and those the caller asked that are still waiting, with their subjects"
+    },
+    {
+      "name": "gate",
+      "graph": "fn-approvals-gate",
+      "title": "Approval gate",
+      "effect": "read",
+      "description": "Whether a subject ({entity, id}) passes the approval gate now: approved only when its latest request is approved and the subject's text is still the version approved; gives why not"
+    },
+    {
+      "name": "link",
+      "graph": "fn-approvals-link",
+      "title": "Make a review link",
+      "effect": "write",
+      "description": "Makes a review link for one guest approver (args {guest: user id, title, client?, connection?: an outgoing mail connection, from?, days?: 30 by default}), as the caller: the guest opens /r/<token>, gets a code by email through that connection, and decides the requests naming them. Gives the link's id, token, path and url (the full address, when this server's public address is set)"
+    },
+    {
+      "name": "revoke",
+      "graph": "fn-approvals-revoke",
+      "title": "Revoke review links",
+      "effect": "write",
+      "description": "Revokes the caller's review links that still work, for a guest approver, a client or both (args {guest?, client?}), so they open nothing. Gives the ids revoked"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "onDecision",
+      "graph": "approvals-onDecision",
+      "title": "A decision was made",
+      "description": "Checks the decision again (an approver, the request waiting, its version) and folds it into the request: changes ends it, approve approves it under any, or once every approver approved under all; notifies the asker"
+    },
+    {
+      "id": "onContentItem",
+      "graph": "approvals-onContentItem",
+      "title": "A content item changed",
+      "description": "Marks the item's waiting or approved requests stale when its text changed since they were asked"
+    },
+    {
+      "id": "onSocialPost",
+      "graph": "approvals-onSocialPost",
+      "title": "A social post changed",
+      "description": "Marks the post's waiting or approved requests stale when its text changed since they were asked"
+    },
+    {
+      "id": "onPage",
+      "graph": "approvals-onPage",
+      "title": "A Docs page changed",
+      "description": "Marks the page's waiting or approved requests stale when its saved content changed since they were asked"
+    }
+  ],
+  "requires": {
+    "primitives": [
+      "mui",
+      "record"
+    ],
+    "optionalApps": [
+      "gtm",
+      "docs"
+    ]
+  }
+}

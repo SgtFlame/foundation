@@ -1,0 +1,2516 @@
+{
+  "id": "fn-clients-makeSpace",
+  "name": "Make a client space",
+  "description": "Makes a CRM company a client with its client space (forge 66a), as the caller, each part once: the client and its retainer (clients.client.make, or its proposal taken), a Tasks project cw-\u003ccompany\u003e with the onboarding tasks, a Docs page named after the client with Brand voice, Strategy and Reports under it in the Volume named, and a private Nexus space cw-\u003ccompany\u003e; each is linked from the client as it is made, so a retried request skips what is linked. What is not installed, refused or not asked for is skipped. Gives the client's id, its parts and what was skipped.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "variables": [
+    {
+      "id": "ready",
+      "name": "Ready",
+      "type": "bool"
+    },
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "string"
+    },
+    {
+      "id": "linkedProject",
+      "name": "Linked project",
+      "type": "string"
+    },
+    {
+      "id": "linkedHome",
+      "name": "Linked page",
+      "type": "string"
+    },
+    {
+      "id": "linkedSpace",
+      "name": "Linked space",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "company",
+            "type": "string",
+            "description": "The crmCompany's id; the client's id is the same"
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "optional": true,
+            "description": "The client's name; the company's when left out"
+          },
+          {
+            "id": "retainer",
+            "type": "json",
+            "optional": true,
+            "description": "The monthly quotas, [{kind: post|article|newsletter|video|other, perMonth}]"
+          },
+          {
+            "id": "approvers",
+            "type": "json",
+            "optional": true,
+            "description": "The crmContact ids of the client's people who approve drafts"
+          },
+          {
+            "id": "volume",
+            "type": "string",
+            "optional": true,
+            "description": "The Docs Volume the client's pages go in (kb.volumes); no pages without one"
+          },
+          {
+            "id": "skipSpace",
+            "type": "bool",
+            "optional": true,
+            "description": "Make no Nexus space"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The company",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "existing",
+      "type": "records.get",
+      "title": "The client, when it is one already",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "title": "The client's id",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(company ?? \"\"))"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What to do",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = trim(string(name ?? \"\")) != \"\" ? trim(string(name)) : string(co?.name ?? \"\");\n{problem: co == nil ? \"There is no company \" + cid + \" that you may read.\" : \"\",\n make: client == nil || string(client.status ?? \"\") == \"proposed\",\n name: n,\n args: {name: n, approvers: approvers ?? (client?.approvers ?? []), retainer: retainer ?? [], startedAt: date(clock).UTC().Format(\"2006-01-02\"),\n   owner: string(client?.owner ?? \"\")},\n project: string(client?.project ?? \"\"), home: string(client?.home ?? \"\"), space: string(client?.space ?? \"\"),\n projId: \"cw-\" + cid, spaceId: \"cw-\" + cid}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "badWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "makeIf",
+      "type": "flow.branch",
+      "title": "Not a client yet, or only proposed",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "mustMake",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.make"
+      }
+    },
+    {
+      "id": "makeArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = plan.args; a.owner == \"\" ? {name: a.name, approvers: a.approvers, retainer: a.retainer, startedAt: a.startedAt} : a"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "clients.client.make"
+      }
+    },
+    {
+      "id": "makeRefused",
+      "type": "flow.return",
+      "title": "The client was refused",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "begin",
+      "type": "flow.sequence",
+      "title": "Its space, part by part",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "count": 4
+      }
+    },
+    {
+      "id": "needProj",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.project == \"\""
+      }
+    },
+    {
+      "id": "projIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "title": "The project, when a retry made it already (Tasks is optional, so the type is named here)",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"tasksProject\", where: {_id: plan.projId}, limit: 1}"
+      }
+    },
+    {
+      "id": "projFound",
+      "type": "records.query",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "projThere",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(rows ?? []) \u003e 0"
+      }
+    },
+    {
+      "id": "projThereIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "projArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{name: plan.name, description: \"Client work for \" + plan.name + \": onboarding and deliverables\"}"
+      }
+    },
+    {
+      "id": "projTarget",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.projId"
+      }
+    },
+    {
+      "id": "makeProj",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "tasks.project.create"
+      }
+    },
+    {
+      "id": "linkProjArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwClient\", set: {project: plan.projId}}"
+      }
+    },
+    {
+      "id": "linkProj",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "linkProjAgain",
+      "type": "live.sendCommand",
+      "title": "Link the project a retry made",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "notYet",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "false"
+      }
+    },
+    {
+      "id": "init",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "variable": "ready",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "waitLoop",
+      "type": "flow.loop",
+      "title": "Until the project has its statuses",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "max": 40
+      }
+    },
+    {
+      "id": "ready1",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "ready",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "going",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "!ready"
+      }
+    },
+    {
+      "id": "pause",
+      "type": "flow.wait",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "seconds": 0.25
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"tasksStatus\", where: {project: plan.projId}, limit: 1}"
+      }
+    },
+    {
+      "id": "statuses",
+      "type": "records.query",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "hasStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(rows ?? []) \u003e 0"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 5780,
+        "y": 0
+      },
+      "config": {
+        "variable": "ready",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "titles",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "[\"Send the brand questionnaire\", \"Collect the brand assets: logo, colours, fonts and photos\", \"Connect the social accounts\", \"Hold the strategy call\", \"Write the Brand voice page\", \"Agree the first month's content plan\"]"
+      }
+    },
+    {
+      "id": "taskEach",
+      "type": "flow.forEach",
+      "title": "Each onboarding task",
+      "position": {
+        "x": 5440,
+        "y": 200
+      }
+    },
+    {
+      "id": "taskId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 1000
+      }
+    },
+    {
+      "id": "taskArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 5780,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{project: plan.projId, title: item}"
+      }
+    },
+    {
+      "id": "makeTask",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 6120,
+        "y": 0
+      },
+      "config": {
+        "command": "tasks.task.create"
+      }
+    },
+    {
+      "id": "needPages",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 2000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.home == \"\" \u0026\u0026 trim(string(volume ?? \"\")) != \"\""
+      }
+    },
+    {
+      "id": "pagesIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "newPage",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 1200
+      }
+    },
+    {
+      "id": "setPage",
+      "type": "data.setVariable",
+      "title": "Keep the page's id (New id makes a new one each time it is read)",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "variable": "page",
+        "type": "string"
+      }
+    },
+    {
+      "id": "pageV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "variable": "page",
+        "type": "string"
+      }
+    },
+    {
+      "id": "pageStr",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(id)"
+      }
+    },
+    {
+      "id": "homeMd",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 2200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"## About\\n\\nWho \" + plan.name + \" are, what we do for them, and who to ask.\\n\\n## Pages\\n\\nBrand voice, Strategy and Reports are under this page.\\n\""
+      }
+    },
+    {
+      "id": "homeFile",
+      "type": "docs.createPageFile",
+      "position": {
+        "x": 3740,
+        "y": 400
+      }
+    },
+    {
+      "id": "homeArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{volume: volume, parent: \"\", title: plan.name, file: file}"
+      }
+    },
+    {
+      "id": "addHome",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "command": "docs.page.add"
+      }
+    },
+    {
+      "id": "undoHome",
+      "type": "docs.removePageFile",
+      "title": "Remove the file again",
+      "position": {
+        "x": 4760,
+        "y": 200
+      }
+    },
+    {
+      "id": "linkHomeArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwClient\", set: {home: page}}"
+      }
+    },
+    {
+      "id": "linkHome",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 4760,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "children",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "[{title: \"Brand voice\", md: \"## Who they are\\n\\n## Voice and tone\\n\\n## Words we use, and words we avoid\\n\\n## Examples\\n\"},\n {title: \"Strategy\", md: \"## Goals\\n\\n## Audience\\n\\n## Content pillars\\n\\n## Networks and cadence\\n\"},\n {title: \"Reports\", md: \"The monthly results reports go under this page.\\n\"}]"
+      }
+    },
+    {
+      "id": "childEach",
+      "type": "flow.forEach",
+      "title": "Each page under it",
+      "position": {
+        "x": 5440,
+        "y": 400
+      }
+    },
+    {
+      "id": "childNew",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 1800
+      }
+    },
+    {
+      "id": "childId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(id)"
+      }
+    },
+    {
+      "id": "childMd",
+      "type": "data.expression",
+      "position": {
+        "x": 5780,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.md)"
+      }
+    },
+    {
+      "id": "childFile",
+      "type": "docs.createPageFile",
+      "position": {
+        "x": 6120,
+        "y": 200
+      }
+    },
+    {
+      "id": "childArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 6460,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{volume: volume, parent: page, title: item.title, file: file}"
+      }
+    },
+    {
+      "id": "addChild",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 6800,
+        "y": 0
+      },
+      "config": {
+        "command": "docs.page.add"
+      }
+    },
+    {
+      "id": "needSpace",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 2400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.space == \"\" \u0026\u0026 !(skipSpace ?? false)"
+      }
+    },
+    {
+      "id": "spaceIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 400
+      }
+    },
+    {
+      "id": "spq",
+      "type": "data.expression",
+      "title": "The space, when a retry made it already (the Nexus is optional, so the type is named here)",
+      "position": {
+        "x": 1360,
+        "y": 2600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusSpace\", where: {_id: plan.spaceId}, limit: 1}"
+      }
+    },
+    {
+      "id": "spaceFound",
+      "type": "records.query",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "spaceThere",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(rows ?? []) \u003e 0"
+      }
+    },
+    {
+      "id": "spaceThereIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 400
+      }
+    },
+    {
+      "id": "spaceArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 2800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{name: plan.name, description: \"Notes and talk about \" + plan.name + \", for the people who work on it\", icon: \"work\", private: true, template: \"team\", subject: {type: \"cwClient\", id: cid, label: plan.name}}"
+      }
+    },
+    {
+      "id": "spaceTarget",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 3000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.spaceId"
+      }
+    },
+    {
+      "id": "makeSpace",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3740,
+        "y": 600
+      },
+      "config": {
+        "command": "nexus.space.create"
+      }
+    },
+    {
+      "id": "linkSpaceArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 3200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwClient\", set: {space: plan.spaceId}}"
+      }
+    },
+    {
+      "id": "linkSpace",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 4080,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "linkSpaceAgain",
+      "type": "live.sendCommand",
+      "title": "Link the space a retry made",
+      "position": {
+        "x": 3740,
+        "y": 800
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "setLP",
+      "type": "data.setVariable",
+      "title": "The project is linked",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "variable": "linkedProject",
+        "type": "string"
+      }
+    },
+    {
+      "id": "setLPAgain",
+      "type": "data.setVariable",
+      "title": "The project is linked",
+      "position": {
+        "x": 4080,
+        "y": 600
+      },
+      "config": {
+        "variable": "linkedProject",
+        "type": "string"
+      }
+    },
+    {
+      "id": "setLH",
+      "type": "data.setVariable",
+      "title": "The page is linked",
+      "position": {
+        "x": 5100,
+        "y": 200
+      },
+      "config": {
+        "variable": "linkedHome",
+        "type": "string"
+      }
+    },
+    {
+      "id": "setLS",
+      "type": "data.setVariable",
+      "title": "The space is linked",
+      "position": {
+        "x": 4420,
+        "y": 400
+      },
+      "config": {
+        "variable": "linkedSpace",
+        "type": "string"
+      }
+    },
+    {
+      "id": "setLSAgain",
+      "type": "data.setVariable",
+      "title": "The space is linked",
+      "position": {
+        "x": 4080,
+        "y": 800
+      },
+      "config": {
+        "variable": "linkedSpace",
+        "type": "string"
+      }
+    },
+    {
+      "id": "lp",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2000
+      },
+      "config": {
+        "variable": "linkedProject",
+        "type": "string"
+      }
+    },
+    {
+      "id": "lh",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2200
+      },
+      "config": {
+        "variable": "linkedHome",
+        "type": "string"
+      }
+    },
+    {
+      "id": "ls",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2400
+      },
+      "config": {
+        "variable": "linkedSpace",
+        "type": "string"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 3400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let p = string(lp ?? \"\") != \"\" ? lp : plan.project; let h = string(lh ?? \"\") != \"\" ? lh : plan.home; let s = string(ls ?? \"\") != \"\" ? ls : plan.space;\n{project: p, home: h, space: s,\n made: filter([plan.make ? \"client\" : \"\", p != \"\" \u0026\u0026 plan.project == \"\" ? \"project\" : \"\", h != \"\" \u0026\u0026 plan.home == \"\" ? \"pages\" : \"\", s != \"\" \u0026\u0026 plan.space == \"\" ? \"space\" : \"\"], # != \"\"),\n skipped: filter([\n   p == \"\" ? \"project: Tasks is not installed, or refused it\" : \"\",\n   h == \"\" ? (trim(string(volume ?? \"\")) == \"\" ? \"pages: no Docs Volume was named\" : \"pages: Docs is not installed, or refused them\") : \"\",\n   s == \"\" ? ((skipSpace ?? false) ? \"space: not asked for\" : \"space: the Nexus is not installed, or refused it\") : \"\"], # != \"\")}"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "title": "Made",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its company's)"
+          },
+          {
+            "id": "parts",
+            "type": "json",
+            "description": "Its parts' ids, {project, home, space}, empty for one it has not; made lists what this call made, skipped what it could not, with why"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "existing",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "co"
+      }
+    },
+    {
+      "from": {
+        "node": "existing",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "retainer"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "retainer"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "approvers"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "approvers"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "badWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "makeIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mustMake",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "mustMake",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "makeIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "makeArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "makeRefused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "makeRefused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "begin",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "makeIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "begin",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "begin",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "projIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needProj",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "needProj",
+        "pin": "value"
+      },
+      "to": {
+        "node": "projIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "projFound",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "projFound",
+        "pin": "records"
+      },
+      "to": {
+        "node": "projThere",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "projIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "projThereIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "projThere",
+        "pin": "value"
+      },
+      "to": {
+        "node": "projThereIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "projThereIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "linkProjAgain",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkProjAgain",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "linkProjArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkProjAgain",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "projThereIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "makeProj",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "projArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "projArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeProj",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "projTarget",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "projTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeProj",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkProjArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "makeProj",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "linkProj",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkProj",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "linkProjArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkProj",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "linkProj",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "setLP",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "projTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setLP",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setLP",
+        "pin": "then"
+      },
+      "to": {
+        "node": "init",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "linkProjAgain",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "setLPAgain",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "projTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setLPAgain",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "notYet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "init",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "init",
+        "pin": "then"
+      },
+      "to": {
+        "node": "waitLoop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ready1",
+        "pin": "value"
+      },
+      "to": {
+        "node": "going",
+        "pin": "ready"
+      }
+    },
+    {
+      "from": {
+        "node": "going",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitLoop",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "waitLoop",
+        "pin": "body"
+      },
+      "to": {
+        "node": "pause",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "statuses",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "statuses",
+        "pin": "records"
+      },
+      "to": {
+        "node": "hasStatus",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "pause",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "waitLoop",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "taskEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "titles",
+        "pin": "value"
+      },
+      "to": {
+        "node": "taskEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "taskEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "makeTask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "taskArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "taskEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "taskArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "taskArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeTask",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "taskId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "makeTask",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "begin",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "pagesIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needPages",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "needPages",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "needPages",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pagesIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "newPage",
+        "pin": "id"
+      },
+      "to": {
+        "node": "pageStr",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "pagesIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "setPage",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageStr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setPage",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setPage",
+        "pin": "then"
+      },
+      "to": {
+        "node": "homeFile",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "homeFile",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "pageV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "homeFile",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "homeMd",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "homeMd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "homeFile",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "homeArgs",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "homeArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "homeFile",
+        "pin": "file"
+      },
+      "to": {
+        "node": "homeArgs",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "homeFile",
+        "pin": "then"
+      },
+      "to": {
+        "node": "addHome",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addHome",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "homeArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addHome",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "addHome",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "undoHome",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "homeFile",
+        "pin": "file"
+      },
+      "to": {
+        "node": "undoHome",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "addHome",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "linkHome",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkHome",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "pageV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkHomeArgs",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "linkHomeArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkHome",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "linkHome",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "setLH",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setLH",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setLH",
+        "pin": "then"
+      },
+      "to": {
+        "node": "childEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "children",
+        "pin": "value"
+      },
+      "to": {
+        "node": "childEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "childNew",
+        "pin": "id"
+      },
+      "to": {
+        "node": "childId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "childEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "childMd",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "childEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "childFile",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "childFile",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "childId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "childFile",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "childMd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "childFile",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "childArgs",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "pageV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "childArgs",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "childEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "childArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "childFile",
+        "pin": "file"
+      },
+      "to": {
+        "node": "childArgs",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "childFile",
+        "pin": "then"
+      },
+      "to": {
+        "node": "addChild",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "childId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addChild",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "childArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addChild",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "begin",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "spaceIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needSpace",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "skipSpace"
+      },
+      "to": {
+        "node": "needSpace",
+        "pin": "skipSpace"
+      }
+    },
+    {
+      "from": {
+        "node": "needSpace",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spaceIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spq",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "spq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spaceFound",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceFound",
+        "pin": "records"
+      },
+      "to": {
+        "node": "spaceThere",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "spaceThereIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceThere",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spaceThereIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceThereIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "linkSpaceAgain",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkSpaceAgain",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "linkSpaceArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkSpaceAgain",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceThereIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "makeSpace",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spaceTarget",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeSpace",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spaceArgs",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spaceArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeSpace",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkSpaceArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "makeSpace",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "linkSpace",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "linkSpace",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "setLS",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setLS",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "linkSpaceAgain",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "setLSAgain",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setLSAgain",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkSpace",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "linkSpaceArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkSpace",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "begin",
+        "pin": "then4"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "lp",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "lp"
+      }
+    },
+    {
+      "from": {
+        "node": "lh",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "lh"
+      }
+    },
+    {
+      "from": {
+        "node": "ls",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "ls"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "volume"
+      },
+      "to": {
+        "node": "result",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "skipSpace"
+      },
+      "to": {
+        "node": "result",
+        "pin": "skipSpace"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "parts"
+      }
+    }
+  ]
+}

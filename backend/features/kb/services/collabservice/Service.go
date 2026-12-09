@@ -116,6 +116,11 @@ type SuggestDocArgs struct {
 	Ref   json.RawMessage
 	Edits []prosemirror.SuggestEdit
 	By    prosemirror.SuggestedBy
+	// Direct applies the edits as plain changes, the suggestions accepted
+	// at once (forge 62m-2a: a page keeper's edit), but only while nobody
+	// has the document open and the caller may edit it; else they stay
+	// suggestions, so nobody's text changes under their cursor.
+	Direct bool
 }
 
 // RestoreDocArgs replaces a document's content with Doc, a document file
@@ -135,4 +140,5 @@ type RestoreDocResponse struct {
 type SuggestDocResponse struct {
 	Common features.ServiceResponse
 	Live   bool // applied to the open document rather than its file
+	Direct bool // applied as plain changes (Direct, when it could be)
 }

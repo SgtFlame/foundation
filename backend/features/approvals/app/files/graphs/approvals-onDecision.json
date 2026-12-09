@@ -1,0 +1,682 @@
+{
+  "id": "approvals-onDecision",
+  "name": "A decision was made",
+  "description": "When an apprDecision is made (forge 66b), checks it again as the app (by one of the request's approvers, the request waiting, the same version) and folds it into the request in one update that expects the request's sequence (a conflict retries the job): changes asks for changes; approve approves it under any, or once every approver approved under all. The decision is marked counted, or refused with why; the asker is notified when the request is decided.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:approvals",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "apprDecision",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "reqId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.request ?? \"\")"
+      }
+    },
+    {
+      "id": "req",
+      "type": "records.get",
+      "title": "The request",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "apprRequest"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "fold",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let d = record; let r = req;\nlet problem = r == nil ? \"the request is gone\"\n  : !(string(d?.by ?? \"\") in (r.approvers ?? [])) ? \"not one of the request's approvers\"\n  : string(r.status ?? \"\") != \"waiting\" ? \"the request was \" + string(r.status ?? \"\") + \" already\"\n  : int(d?.version ?? -1) != int(r.version ?? -2) ? \"decided on another version\" : \"\";\nlet approvedBy = uniq(flatten([r?.approvedBy ?? [], d?.verdict == \"approve\" ? [string(d?.by ?? \"\")] : []]));\nlet status = d?.verdict == \"changes\" ? \"changes\" : string(r?.rule ?? \"any\") == \"all\" ? (all(r?.approvers ?? [], # in approvedBy) ? \"approved\" : \"waiting\") : \"approved\";\n{skip: string(d?.outcome ?? \"\") != \"\", problem: problem, decided: status != \"waiting\",\n request: {entity: \"apprRequest\", expect: r?._seq, set: {status: status, approvedBy: approvedBy,\n   note: string(d?.comment ?? \"\") == \"\" ? r?.note : d?.comment, decidedAt: status == \"waiting\" ? nil : date(clock).UTC().Format(\"2006-01-02T15:04:05Z\")}},\n refuse: {entity: \"apprDecision\", set: {outcome: \"refused\", reason: problem}},\n counted: {entity: \"apprDecision\", set: {outcome: \"counted\"}},\n recipients: [string(r?.requestedBy ?? \"\")],\n title: (status == \"approved\" ? \"Approved: \" : \"Changes asked: \") + string(r?.title ?? \"\"),\n body: string(d?.comment ?? \"\") == \"\" ? (status == \"approved\" ? \"It can publish now.\" : \"See what to change.\") : string(d?.comment),\n link: \"workbench:\" + string(r?.entity ?? \"\") + \"/\" + string(r?.record ?? \"\"),\n key: \"approvals:\" + reqId + \":\" + status}"
+      }
+    },
+    {
+      "id": "skip",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "fold.skip"
+      }
+    },
+    {
+      "id": "skipIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "fold.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "refuseArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "fold.refuse"
+      }
+    },
+    {
+      "id": "refuse",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "reqArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "fold.request"
+      }
+    },
+    {
+      "id": "update",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "again",
+      "type": "jobs.fail",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "countArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "fold.counted"
+      }
+    },
+    {
+      "id": "count",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "decided",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "fold.decided"
+      }
+    },
+    {
+      "id": "decidedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "recipients",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "fold.recipients"
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "fold.title"
+      }
+    },
+    {
+      "id": "body",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "fold.body"
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "fold.link"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 2000
+      },
+      "config": {
+        "type": "string",
+        "expr": "fold.key"
+      }
+    },
+    {
+      "id": "notify",
+      "type": "notify.send",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "kind": "approval",
+        "app": "approvals"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "reqId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "reqId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "req",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "fold",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "req",
+        "pin": "record"
+      },
+      "to": {
+        "node": "fold",
+        "pin": "req"
+      }
+    },
+    {
+      "from": {
+        "node": "reqId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fold",
+        "pin": "reqId"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "fold",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "fold",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skip",
+        "pin": "fold"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "skipIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skip",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "skipIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fold",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "fold"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "fold",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refuseArgs",
+        "pin": "fold"
+      }
+    },
+    {
+      "from": {
+        "node": "refuseArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "reqId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "fold",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reqArgs",
+        "pin": "fold"
+      }
+    },
+    {
+      "from": {
+        "node": "reqArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "again",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "message"
+      },
+      "to": {
+        "node": "again",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "count",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "count",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "fold",
+        "pin": "value"
+      },
+      "to": {
+        "node": "countArgs",
+        "pin": "fold"
+      }
+    },
+    {
+      "from": {
+        "node": "countArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "decidedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fold",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decided",
+        "pin": "fold"
+      }
+    },
+    {
+      "from": {
+        "node": "decided",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decidedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decidedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fold",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recipients",
+        "pin": "fold"
+      }
+    },
+    {
+      "from": {
+        "node": "fold",
+        "pin": "value"
+      },
+      "to": {
+        "node": "title",
+        "pin": "fold"
+      }
+    },
+    {
+      "from": {
+        "node": "fold",
+        "pin": "value"
+      },
+      "to": {
+        "node": "body",
+        "pin": "fold"
+      }
+    },
+    {
+      "from": {
+        "node": "fold",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "fold"
+      }
+    },
+    {
+      "from": {
+        "node": "fold",
+        "pin": "value"
+      },
+      "to": {
+        "node": "key",
+        "pin": "fold"
+      }
+    },
+    {
+      "from": {
+        "node": "recipients",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "key"
+      }
+    }
+  ]
+}

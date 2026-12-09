@@ -106,6 +106,9 @@ export const defaultSlashItems: SlashItem[] = [
   { id: 'quote', title: 'Quote', icon: 'format_quote', content: { type: 'blockquote', content: [para()] } },
   { id: 'divider', title: 'Divider', icon: 'horizontal_rule', keywords: ['rule', 'line'], content: { type: 'horizontalRule' } },
   { id: 'code', title: 'Code', icon: 'code', content: { type: 'codeBlock' } },
+  // Live records (forge 62m-1b): the block opens its source picker
+  { id: 'boundTable', title: 'Live table', icon: 'table_rows', description: 'Records that stay current', keywords: ['bound', 'records', 'query', 'database'], content: { type: 'boundTable' } },
+  { id: 'boundFigure', title: 'Live figure', icon: 'tag', description: 'A count or total that stays current', keywords: ['bound', 'number', 'count', 'sum', 'metric', 'kpi'], content: { type: 'boundFigure' } },
   { id: 'table', title: 'Table', icon: 'table_chart', content: { type: 'table', content: [0, 1, 2].map((r) => ({ type: 'tableRow', content: [0, 1, 2].map(() => ({ type: r === 0 ? 'tableHeader' : 'tableCell', content: [para()] })) })) } },
 ]
 

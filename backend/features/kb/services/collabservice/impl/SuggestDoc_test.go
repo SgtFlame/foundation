@@ -83,3 +83,60 @@ func TestSuggestDoc(t *testing.T) {
 		t.Fatalf("live SuggestDoc = %+v", resp.Common)
 	}
 }
+
+// A direct call on a file nobody has open applies its own changes plainly
+// (forge 62m-2a, a page keeper in edit mode); a Commenter's stays a
+// suggestion, and once the file is open every call is one.
+func TestSuggestDocDirect(t *testing.T) {
+	root := t.TempDir()
+	volume := filepath.Join(root, "vol")
+	file := filepath.Join(volume, "page.doc.json")
+	_ = os.MkdirAll(volume, 0o755)
+	_ = os.WriteFile(filepath.Join(volume, volumeservice.MarkerFile), []byte("{}"), 0o644)
+	_ = os.WriteFile(file, []byte(`{"format":1,"doc":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Rooms hold four."}]}]}}`), 0o644)
+	readOnly := false
+	kinds := func(kind string) (collabservice.DocumentKind, bool) {
+		return collabservice.DocumentKind{Open: func(features.ServiceArgs, json.RawMessage) (collabservice.Document, *features.ServiceResponse) {
+			if readOnly {
+				return suggester{pageLike{file: file}}, nil
+			}
+			return writable{pageLike{file: file}}, nil
+		}}, kind == "page"
+	}
+	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()), WithDocumentKinds(kinds))
+	as := features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: 7, TenantID: features.LocalTenantID}}
+	by := prosemirror.SuggestedBy{Author: "7", Name: "Keeper", Time: 5, ID: "k1"}
+	call := func(find, replace string) collabservice.SuggestDocResponse {
+		return s.SuggestDoc(collabservice.SuggestDocArgs{ServiceArgs: as, Kind: "page", Ref: json.RawMessage(`{}`), Edits: []prosemirror.SuggestEdit{{Find: find, Replace: replace}}, By: by, Direct: true})
+	}
+
+	resp := call("four", "six")
+	if resp.Common.Code != 200 || !resp.Direct {
+		t.Fatalf("direct SuggestDoc = %+v direct=%v", resp.Common, resp.Direct)
+	}
+	raw, _ := os.ReadFile(file)
+	if strings.Contains(string(raw), `"deletion"`) || strings.Contains(string(raw), `"insertion"`) {
+		t.Fatalf("direct edit left marks: %s", raw)
+	}
+	doc, _ := prosemirror.Parse(raw)
+	if got := prosemirror.PlainText(doc); got != "Rooms hold six." {
+		t.Fatalf("plain text %q", got)
+	}
+
+	readOnly = true
+	if resp := call("six", "eight"); resp.Common.Code != 200 || resp.Direct {
+		t.Fatalf("a Commenter's direct call = %+v direct=%v", resp.Common, resp.Direct)
+	}
+	raw, _ = os.ReadFile(file)
+	if !strings.Contains(string(raw), `"deletion"`) {
+		t.Fatalf("a Commenter's call was applied: %s", raw)
+	}
+}
+
+// writable is pageLike that user 7 may change (a Member).
+type writable struct{ pageLike }
+
+func (w writable) Access(args features.ServiceArgs) (bool, *features.ServiceResponse) {
+	_, failed := w.pageLike.Access(args)
+	return false, failed
+}

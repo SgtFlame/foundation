@@ -1,0 +1,2 @@
+## Forge 62h-2b: Bluesky and Mastodon
+Built 2026-12-08 (`documentation/Social.md` › *Built in forge 62h-2b*): the connector types `social.bluesky` (app password, record keys made from our key, facets, blobs) and `social.mastodon` (access token, `Idempotency-Key`, media processing), both passing `social/contracttest` against their simulators `blueskysim` and `mastodonsim`, with `social.StatusError` and `social.CheckImages` shared. Later parts: a scheduled post's id is what `post.create` returns (an `at://` URI on Bluesky, a status id on Mastodon); store it whole.

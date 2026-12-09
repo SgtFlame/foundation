@@ -246,6 +246,10 @@ func (w *writer) block(b *strings.Builder, n prosemirror.Node, c blockCtx) {
 		}
 	case "table":
 		w.table(b, n)
+	case prosemirror.BoundTable, prosemirror.BoundFigure:
+		for _, k := range prosemirror.BoundBlocks(n) {
+			w.block(b, k, c)
+		}
 	case "image":
 		w.paragraph(b, []prosemirror.Node{n}, "", "", blockCtx{})
 	case "horizontalRule", "horizontal_rule":
