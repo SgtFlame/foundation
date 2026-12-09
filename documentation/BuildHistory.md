@@ -1650,3 +1650,12 @@ The `gtm` app gains marketing profiles (`gtmProfile`, a CRM contact's lifecycle 
 ## Forge 63l-1: reading web pages
 
 `features/web` adds `web.pages@1` (read, discover, feed, check) and the in-process `web.fetch` type ([Web.md](../Web.md) › *Built in forge 63l-1*): an SSRF guard on every address and redirect, robots.txt, one request per site at a time across processes (KV `web_<tenant>`, which also caches pages a day), at most 2 MB of readable types, and HTML, feeds and sitemaps parsed only in a child (`FOUNDATION_WEB_CHILD`). Nodes *Read web page*, *Find site pages*, *Read feed*; the `web.read` tool cites the page (`Location.Link` an `https` URL, opened in a new tab). Later parts (63l-2 company research, 63i) read the web only through this contract; tests run against `features/web/webtest`, and `FOUNDATION_WEB_ALLOW_HOSTS` lets development reach it.
+
+## Forge 63l-2: company research
+
+The `crm` app researches a company from its website ([CRM.md](../CRM.md) › *Built in forge 63l-2*): new `crmCompany` fields and the `crmCompanyNews` type, `crm.company.research` and the app-only `crm.company.saveResearch`, the job `crm-researchCompany` over `web.pages@1` and the agent graph `crm-researcher`, the triggers `crm-onResearchAsked`, `crm-onCompanyCreated`, `crm-onResearchDay` and `crm-onCompanyNews`, the tools `crm.researchCompany` and `crm.callPrep`, and the settings `researchOnCreate`, `researchMonthly` and `researchMonths`. Depends on 63l-1.
+
+For later parts:
+- A job a person's command starts runs as that person; when its result must be written by the app alone, have the command change the record and a trigger (with `ownChanges`) enqueue the job, as `crm-onResearchAsked` does.
+- An installed tool's `passages` reach the caller as segments; its content carries only their count.
+- 63l-3 draws the research on the company tab and lets a person accept or dismiss `researchSuggestions` (by `record.update`, which leaves `researchSources` as it is).
