@@ -108,7 +108,7 @@ export default function MuiChart(p: RendererProps) {
           <Bar dataKey="pad" stackId="f" fill="transparent" tooltipType="none" isAnimationActive={false} />
           <Bar dataKey="v" stackId="f" name={series.length === 1 ? series[0].label : undefined} onClick={onSlice} style={{ cursor: clickable }} radius={4} minPointSize={0}>
             {slices.map((s) => <Cell key={s.id} fill={s.color} />)}
-            <LabelList position="center" dataKey="v" fill={theme.palette.text.primary} stroke="none" fontSize={12} formatter={(v: unknown) => fmt(v)} />
+            <LabelList position="center" dataKey="v" fill={theme.palette.text.primary} stroke="none" fontSize={12} formatter={(v: unknown) => fmt(v)} style={{ pointerEvents: 'none' }} />
           </Bar>
         </BarChart>
       )
