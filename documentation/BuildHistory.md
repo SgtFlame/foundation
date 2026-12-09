@@ -1548,3 +1548,6 @@ Built 2026-12-09 (`documentation/Dashboards.md` › *Built in forge 48b-1b*): `d
 
 ## Forge 48b-2c: the records behind a group, live
 The `dashboards.groupRecords` query and titles on *Widget records*' records, for the Dashboards app's drill-down ([Dashboards.md](Dashboards.md) › *Built in forge 48b-2c*), and the `schedule_send` icon for its Schedule report.
+
+## Forge 48b-3: a funnel's labels let clicks through
+`mui.chart`'s funnel draws its value labels with `pointerEvents: none`, so a click in a stage's middle sends `select` like a click on its edge (the Dashboards app's drill-down).
