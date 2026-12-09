@@ -1527,3 +1527,6 @@ Built 2026-12-08 (`documentation/Social.md` › *Built in forge 62h-2a*): `socia
 
 ## Forge 62h-2b: Bluesky and Mastodon
 Built 2026-12-08 (`documentation/Social.md` › *Built in forge 62h-2b*): the connector types `social.bluesky` (app password, record keys made from our key, facets, blobs) and `social.mastodon` (access token, `Idempotency-Key`, media processing), both passing `social/contracttest` against their simulators `blueskysim` and `mastodonsim`, with `social.StatusError` and `social.CheckImages` shared. Later parts: a scheduled post's id is what `post.create` returns (an `at://` URI on Bluesky, a status id on Mastodon); store it whole.
+
+## Forge 62h-2c: scheduled posts publish
+Built 2026-12-09 (`documentation/GTM.md` › *Built in forge 62h-2c*): `gtm.post.schedule`/`unschedule`, the `gtm-publishPost` job (keyed `post.create`, the approval gate when `needsApproval`), hourly metrics as the app, and the node *Images for a post* (`social.images`). Later parts: publish a post only through `gtm.post.schedule` (or `gtm.content.approve`), never by calling `post.create` yourself, so the job id and the post key keep it to one publication; a dashboard reads the counts from `gtmSocialPost`.
