@@ -1533,3 +1533,6 @@ Built 2026-12-09 (`documentation/GTM.md` › *Built in forge 62h-2c*): `gtm.post
 
 ## Forge 48a-1: dashboards and time buckets
 Built 2026-12-09 (`documentation/Dashboards.md` › *Built in forge 48a-1*, `Records.md` › *Changed in forge 48a-1*): `records.aggregate`'s `bucket {unit, zone}` on a date `groupBy`; the `dashboards` library app (dashboards, widgets with a query spec, *Read widget*, the `dashboards.widget` query, maker/editor/viewer roles, tools, the `crmPipeline` template). Later parts: read a widget's numbers only through *Read widget* (or `dashboards.query`) as the viewer, never as the app; a report or summary agent (48b) reads the same spec, so a number in a report is the number on the dashboard.
+
+## Forge 48b-1a: charts drawn without a browser
+Built 2026-12-09 (`documentation/Dashboards.md` › *Built in forge 48b-1a*): `features/dashboards/chart` (SVG and PNG of a widget's groups, PNG in a child process) and the *Render chart* node. Later parts: draw a widget for mail or chat only through *Render chart* (or `chart.Child`), never a headless browser; a program serving it checks `chart.ChildRequested` first in `main`, and so does a test binary whose graphs render charts (its `TestMain`).
