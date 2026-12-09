@@ -142,6 +142,8 @@ import InsertChartIcon from '@mui/icons-material/InsertChart'
 import CropSquareIcon from '@mui/icons-material/CropSquare'
 import CropLandscapeIcon from '@mui/icons-material/CropLandscape'
 import CropFreeIcon from '@mui/icons-material/CropFree'
+// Scheduled reports in the Dashboards app (forge 48b-2c)
+import ScheduleSendIcon from '@mui/icons-material/ScheduleSend'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
@@ -273,6 +275,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   crop_square: CropSquareIcon,
   crop_landscape: CropLandscapeIcon,
   crop_free: CropFreeIcon,
+  schedule_send: ScheduleSendIcon,
 }
 
 // An icon by name, as a component for places that take one (the Editors view)

@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/dashboards/chart"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
+	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
 	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
@@ -306,7 +308,7 @@ func contributeDrill(reg *extensions.Registry, deps func() data.Deps) {
 				{ID: "now", Name: "Now", Type: "string", Optional: true, Description: "The moment the range is read at, RFC 3339; the clock when empty"},
 			},
 			Out: []cognition.Pin{
-				cognition.DataPin("records", "Records", "json", "The records behind the group, newest change first"),
+				cognition.DataPin("records", "Records", "json", "The records behind the group, newest change first, each with its title as _title"),
 				cognition.DataPin("entity", "Entity", "string", "The entity type they are records of"),
 				cognition.DataPin("more", "More", "bool", "Whether more records are behind the group than the limit"),
 				cognition.DataPin("problem", "Problem", "string", "Why they cannot be read, or empty"),
@@ -350,11 +352,17 @@ func contributeDrill(reg *extensions.Registry, deps func() data.Deps) {
 			if err != nil {
 				return fail(err.Error())
 			}
-			var recs []any
-			raw, _ = json.Marshal(res.Records)
-			_ = json.Unmarshal(raw, &recs)
-			if recs == nil {
-				recs = []any{}
+			e, _ := data.Entity(x.ServiceArgs, d.Projections, s.Entity)
+			recs := make([]any, 0, len(res.Records))
+			for _, r := range res.Records {
+				r = maps.Clone(r)
+				if t := records.TitleOf(e, r); t != "" { // named for a view that knows nothing of the type
+					r[data.MetaTitle], _ = json.Marshal(t)
+				}
+				var v any
+				raw, _ = json.Marshal(r)
+				_ = json.Unmarshal(raw, &v)
+				recs = append(recs, v)
 			}
 			return cognition.Values{"records": recs, "entity": s.Entity, "more": res.Next != "", "problem": ""}, "", nil
 		},
