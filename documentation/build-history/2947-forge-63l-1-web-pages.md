@@ -1,0 +1,3 @@
+## Forge 63l-1: reading web pages
+
+`features/web` adds `web.pages@1` (read, discover, feed, check) and the in-process `web.fetch` type ([Web.md](../Web.md) › *Built in forge 63l-1*): an SSRF guard on every address and redirect, robots.txt, one request per site at a time across processes (KV `web_<tenant>`, which also caches pages a day), at most 2 MB of readable types, and HTML, feeds and sitemaps parsed only in a child (`FOUNDATION_WEB_CHILD`). Nodes *Read web page*, *Find site pages*, *Read feed*; the `web.read` tool cites the page (`Location.Link` an `https` URL, opened in a new tab). Later parts (63l-2 company research, 63i) read the web only through this contract; tests run against `features/web/webtest`, and `FOUNDATION_WEB_ALLOW_HOSTS` lets development reach it.
