@@ -1551,3 +1551,6 @@ The `dashboards.groupRecords` query and titles on *Widget records*' records, for
 
 ## Forge 48b-3: a funnel's labels let clicks through
 `mui.chart`'s funnel draws its value labels with `pointerEvents: none`, so a click in a stage's middle sends `select` like a click on its edge (the Dashboards app's drill-down).
+
+## Forge 62j-1: the Go to market dashboard template
+Widgets may date and group by a record's `_createdAt`/`_updatedAt` (`dashboards.fieldOf`, `data.MetaField`), and `dashboards.fromTemplate` has a `gtm` template of nine widgets over the CRM's and Go to market's records ([Dashboards.md](Dashboards.md) › *Built in forge 62j-1*). A new template is one branch of the `widgets` expression in `fn-dashboards-fromTemplate` and a name in its `known` list.
