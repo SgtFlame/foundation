@@ -1,0 +1,2 @@
+## Forge 48b-2b: the written summary of a scheduled report
+`dashboards-sendReport` asks the model for a short summary of what changed when a report's `summary` is on, comparing the numbers now with the report's new `lastValues`, and stores it as `lastSummary` ([Dashboards.md](Dashboards.md) › *Built in forge 48b-2b*). Later parts: compare with `lastValues`, never by reading the widgets again at an old time.
