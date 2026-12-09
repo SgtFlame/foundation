@@ -1614,3 +1614,9 @@ Widgets may date and group by a record's `_createdAt`/`_updatedAt` (`dashboards.
 
 ## Forge 66d-2: Facebook and Instagram
 `social.meta` publishes to a Facebook Page or its Instagram professional account through the Graph API, passing the contract suite (new `ImageRequired` and `NoDelete` options) against `meta/metasim` ([Social.md](Social.md) › *Built in forge 66d-2*). OAuth providers may exchange a short-lived token for a long-lived one (`OAuthProvider.Exchange`), and Meta is a provider ([Connectors.md](Connectors.md) › *Changed in forge 66d-2*). A provider without refresh tokens sets `Exchange`; a social type whose network needs an image or cannot delete passes the suite with those options.
+
+## Forge 66d-3: client accounts
+The `clients` app keeps a client's social accounts (`cwAccount`, a held `social.publishing@1` connection, added by `clients.addAccount`) and their daily counts (`cwAccountDay`, written by the keyed `clients-accountInsights` job as the app, daily and when an account is added), and Go to market's publish job asks `fn-clients-accountGate` so a client's account publishes only that client's posts ([Clients.md](Clients.md) › *Changed in forge 66d-3*). A report on a client's audience reads `cwAccountDay`, never the network.
+
+## Forge 66d-2b: LinkedIn through Ayrshare
+`social.ayrshare` publishes to and reads a LinkedIn company page or personal profile linked to an Ayrshare profile, passing the contract suite against `ayrshare/ayrsharesim` ([Social.md](Social.md) › *Built in forge 66d-2b*). The post key is Ayrshare's `idempotencyKey`; a used key unknown to the session and ledger is `conflict`. Its insights are today's followers only.
