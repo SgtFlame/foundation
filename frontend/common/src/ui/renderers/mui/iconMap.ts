@@ -157,6 +157,8 @@ import ScheduleSendIcon from '@mui/icons-material/ScheduleSend'
 import PublicIcon from '@mui/icons-material/Public'
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
 import AddLinkIcon from '@mui/icons-material/AddLink'
+import SummarizeIcon from '@mui/icons-material/Summarize'
+import MarkEmailReadIcon from '@mui/icons-material/MarkEmailRead'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
@@ -249,6 +251,8 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   public: PublicIcon, // a client's social account (forge 66d-5)
   hourglass_empty: HourglassEmptyIcon,
   add_link: AddLinkIcon,
+  summarize: SummarizeIcon,
+  mark_email_read: MarkEmailReadIcon,
   undo: UndoIcon,
   record_voice_over: RecordVoiceOverIcon,
   upload_file: UploadFileIcon,
