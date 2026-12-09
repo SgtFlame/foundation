@@ -349,3 +349,7 @@ A **page keeper** is an agent that keeps a page current: it owns some of the pag
 ## Changed in forge 66e-1: pages made with their bound values
 
 - *Create page file* takes `written`: each top-level bound table and figure in the new document is run once as the run's principal (`docs.WriteBound`, over `docs.Written`) and keeps its values in the file, so a page a graph makes (the clients app's monthly report) holds its numbers before anyone opens it; the node gives the blocks whose binding failed as `problems`.
+
+## Changed in forge 66e-2: pages made with suggestions
+
+- *Create page file* takes `suggest` (`[{section, markdown}]` filling the body of the section under that top-level heading, or `[{after, markdown}]` adding blocks after a block) and `suggestedBy`: the new page starts with that text as the run's suggestions (`prosemirror.Suggest`, ids `made-<page>.<n>`), under the name given (else the person's), which its people accept or reject like any other; an item that cannot be placed is named in `problems`.

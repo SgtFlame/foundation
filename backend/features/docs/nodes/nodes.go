@@ -66,7 +66,9 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 				{ID: "document", Name: "Document", Type: "json", Optional: true, Description: "A document file {format: 1, doc} or a bare ProseMirror doc (Read Word document's document) used when neither from nor template gives one (forge 35d-1)"},
 				{ID: "markdown", Name: "Markdown", Type: "string", Optional: true, Description: "Markdown read into the document when neither from, template nor document gives one; an empty document when nothing does"},
 				filePin("parent", "Parent", "The parent page's record: who holds Member on it or an ancestor may make its subpages' files without volume.write (forge 35a-3)", true),
-				{ID: "written", Name: "Write bound values", Type: "bool", Optional: true, Description: "Run each bound table's and figure's binding once as the run's principal and keep its values in the file (forge 66e-1), so the page holds its numbers before anyone opens it"}},
+				{ID: "written", Name: "Write bound values", Type: "bool", Optional: true, Description: "Run each bound table's and figure's binding once as the run's principal and keep its values in the file (forge 66e-1), so the page holds its numbers before anyone opens it"},
+				{ID: "suggest", Name: "Suggestions", Type: "json", Optional: true, Description: "Text the page starts with as the run's suggestions, which its people accept or reject (forge 66e-2): [{section, markdown}] fills the body of the section whose top-level heading reads section, [{after, markdown}] adds blocks after the block holding that text (at the end when empty); an item that cannot be placed is left out and named in problems"},
+				{ID: "suggestedBy", Name: "Suggested by", Type: "string", Optional: true, Description: "The name the suggestions show, such as Report writer; the run's person's when empty"}},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
 				filePin("file", "File", "The new file {volumeId, path}, for the page's file field", false),
 				{ID: "problems", Name: "Problems", Type: "json", Description: "With Write bound values, the bound blocks whose binding failed and why; empty otherwise"}},
@@ -105,6 +107,27 @@ func Contribute(reg *extensions.Registry, deps func() docs.Deps) {
 			if written, _ := cognition.Get[bool](in, "written"); written && content != nil {
 				if doc, err := prosemirror.Parse(content); err == nil {
 					doc, problems = docs.WriteBound(x.ServiceArgs, d.Records, doc)
+					if raw, err := json.Marshal(prosemirror.File{Format: prosemirror.Format, Doc: doc}); err == nil {
+						content = raw
+					}
+				}
+			}
+			if items := suggestionsOf(in["suggest"]); len(items) > 0 && content != nil {
+				if doc, err := prosemirror.Parse(content); err == nil {
+					name, _ := cognition.Get[string](in, "suggestedBy")
+					by := suggestedBy(x, d, name, page)
+					for i, it := range items {
+						blocks := prosemirror.SuggestedBlocks(it.Markdown, by.Edit(i))
+						if len(blocks) == 0 {
+							continue
+						}
+						next, err := prosemirror.Suggest(doc, []prosemirror.SuggestEdit{{Section: it.Section, After: it.After, Blocks: blocks}}, by.Edit(i))
+						if err != nil {
+							problems = append(problems, fmt.Sprintf("suggestion %d: %v", i+1, err))
+							continue
+						}
+						doc = next
+					}
 					if raw, err := json.Marshal(prosemirror.File{Format: prosemirror.Format, Doc: doc}); err == nil {
 						content = raw
 					}
@@ -408,4 +431,48 @@ func isEmpty(v any) bool {
 		return len(x) == 0
 	}
 	return false
+}
+
+// suggestion is one item of Create page file's suggest pin.
+type suggestion struct {
+	Section  string `json:"section"`
+	After    string `json:"after"`
+	Markdown string `json:"markdown"`
+}
+
+func suggestionsOf(v any) []suggestion {
+	if v == nil {
+		return nil
+	}
+	raw, _ := json.Marshal(v)
+	var out []suggestion
+	_ = json.Unmarshal(raw, &out)
+	return out
+}
+
+// suggestedBy is whose suggestions a page made by the run starts with: the
+// run's person (or agent, or app) under the name given, else their own.
+func suggestedBy(x *cognition.Exec, d docs.Deps, name, page string) prosemirror.SuggestedBy {
+	p := x.Principal
+	by := prosemirror.SuggestedBy{Time: time.Now().UnixMilli(), ID: "made-" + page, Name: name}
+	switch {
+	case p.Kind == features.PrincipalAgent:
+		by.Author = fmt.Sprintf("agent:%d", p.AgentID)
+	case p.UserID != 0:
+		by.Author = fmt.Sprint(p.UserID)
+		if by.Name == "" && d.Records.Users != nil {
+			if u, ok := d.Records.Users(p.TenantID, []uint64{p.UserID})[p.UserID]; ok {
+				by.Name = u.DisplayName
+				if by.Name == "" {
+					by.Name = u.Username
+				}
+			}
+		}
+	case p.App != "":
+		by.Author = "app:" + p.App
+		if by.Name == "" {
+			by.Name = p.App
+		}
+	}
+	return by
 }

@@ -1,10 +1,22 @@
 {
   "id": "fn-clients-makeReport",
   "name": "Make a client's monthly report",
-  "description": "Makes or refreshes a client's report for a month (forge 66e-1), as the caller: reads the month's numbers (days in UTC) from the client's account days (cwAccountDay: followers on each account's last day read and their change from its first, reach, impressions and engagements summed) and its published posts (gtmSocialPost by company and publishedAt) against the posts its retainer holds, keeps them in a cwReport at the key \u003cclient\u003e-\u003cmonth\u003e, and makes the report's page under the client's Reports page from the monthly report template: live figures bound to the report, engagements by network, the most liked posts, and the sections What happened, What worked and Next month for the report agent. The page is made once (a retry finds it by its title under Reports) with its bound values written; a draft's numbers are read again, a sent report's never. Needs the client's Docs pages (clients.makeSpace).",
+  "description": "Makes or refreshes a client's report for a month (forge 66e-1), as the caller: reads the month's numbers (days in UTC) from the client's account days (cwAccountDay: followers on each account's last day read and their change from its first, reach, impressions and engagements summed) and its published posts (gtmSocialPost by company and publishedAt) against the posts its retainer holds, keeps them in a cwReport at the key \u003cclient\u003e-\u003cmonth\u003e, and makes the report's page under the client's Reports page from the monthly report template: live figures bound to the report, engagements by network, the most liked posts, and the sections What happened, What worked and Next month, which the report agent (clients-reportWriter) fills as the caller's suggestions, named Report writer, unless write is false. The page is made once (a retry finds it by its title under Reports) with its bound values written; a draft's numbers are read again, a sent report's never. Needs the client's Docs pages (clients.makeSpace).",
   "kind": "function",
   "version": 1,
   "owner": "app:clients",
+  "variables": [
+    {
+      "id": "sections",
+      "name": "The writer's sections",
+      "type": "json"
+    },
+    {
+      "id": "dropped",
+      "name": "Sections left out",
+      "type": "json"
+    }
+  ],
   "nodes": [
     {
       "id": "call",
@@ -25,6 +37,12 @@
             "type": "string",
             "optional": true,
             "description": "The month, YYYY-MM; last month (UTC) when left out"
+          },
+          {
+            "id": "write",
+            "type": "bool",
+            "optional": true,
+            "description": "Have the report agent write What happened, What worked and Next month as suggestions when the page is made; true when left out"
           }
         ]
       }
@@ -173,7 +191,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{entity: \"gtmSocialPost\", where: {company: range.client == \"\" ? \"none\" : range.client, status: \"published\"},\n filter: {\"and\": [{field: \"publishedAt\", op: \"gte\", value: range.from}, {field: \"publishedAt\", op: \"lt\", value: range.to}]},\n fields: [\"network\", \"publishedAt\"], limit: 2000}"
+        "expr": "{entity: \"gtmSocialPost\", where: {company: range.client == \"\" ? \"none\" : range.client, status: \"published\"},\n filter: {\"and\": [{field: \"publishedAt\", op: \"gte\", value: range.from}, {field: \"publishedAt\", op: \"lt\", value: range.to}]},\n fields: [\"network\", \"publishedAt\", \"text\", \"likes\", \"reposts\", \"replies\"], limit: 2000}"
       }
     },
     {
@@ -237,11 +255,48 @@
       }
     },
     {
+      "id": "prevQ",
+      "type": "data.expression",
+      "title": "Last month's report",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let y = int(range.month[0:4]); let n = int(range.month[5:7]);\nlet pm = n == 1 ? string(y - 1) + \"-12\" : string(y) + \"-\" + (n - 1 \u003c 10 ? \"0\" : \"\") + string(n - 1);\n{entity: \"cwReport\", where: {key: range.client + \"-\" + pm}, limit: 1}"
+      }
+    },
+    {
+      "id": "prevRows",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "facts",
+      "type": "data.expression",
+      "title": "The month as the report agent reads it",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let nums = {followers: figures.followers, followersGained: figures.followersChange, reach: figures.reach, impressions: figures.impressions,\n  engagements: figures.engagements, engagementRatePer100Impressions: figures.engagementRate, postsPublished: figures.posts, postsInRetainer: figures.postsPlanned};\nlet p = len(prev ?? []) \u003e 0 ? prev[0] : nil;\nlet prevNums = p == nil ? nil : {followers: p.followers, followersGained: p.followersChange, reach: p.reach, impressions: p.impressions,\n  engagements: p.engagements, engagementRatePer100Impressions: p.engagementRate, postsPublished: p.posts};\nlet top = take(sortBy(posts ?? [], -float(#.likes ?? 0)), 10);\nlet ps = map(top, ({id: string(#._id), text: string(#.text ?? \"\"), network: string(#.network ?? \"\"), likes: #.likes ?? 0, reposts: #.reposts ?? 0, replies: #.replies ?? 0}));\nlet vals = concat(values(nums), prevNums == nil ? [] : values(prevNums), flatten(map(ps, [#.likes, #.reposts, #.replies])), [float(int(range.month[0:4])), 100.0]);\n{client: string(client?.name ?? \"\"), month: range.name, numbers: nums, last: prevNums, posts: ps,\n allowed: map(filter(vals, # != nil), string(#))}"
+      }
+    },
+    {
       "id": "bad",
       "type": "data.expression",
       "position": {
         "x": 2040,
-        "y": 0
+        "y": 200
       },
       "config": {
         "type": "bool",
@@ -261,7 +316,7 @@
       "type": "data.expression",
       "position": {
         "x": 2040,
-        "y": 200
+        "y": 400
       },
       "config": {
         "type": "string",
@@ -291,7 +346,7 @@
       "type": "data.expression",
       "position": {
         "x": 2040,
-        "y": 400
+        "y": 600
       },
       "config": {
         "type": "bool",
@@ -320,7 +375,7 @@
       "title": "The report's id",
       "position": {
         "x": 2040,
-        "y": 600
+        "y": 800
       },
       "config": {
         "type": "string",
@@ -332,7 +387,7 @@
       "type": "data.expression",
       "position": {
         "x": 2040,
-        "y": 800
+        "y": 1000
       },
       "config": {
         "type": "string",
@@ -412,7 +467,7 @@
       "type": "data.expression",
       "position": {
         "x": 2040,
-        "y": 1000
+        "y": 1200
       },
       "config": {
         "type": "bool",
@@ -433,7 +488,7 @@
       "title": "The report's values",
       "position": {
         "x": 2040,
-        "y": 1200
+        "y": 1400
       },
       "config": {
         "type": "json",
@@ -553,7 +608,7 @@
       "type": "data.expression",
       "position": {
         "x": 2040,
-        "y": 1400
+        "y": 1600
       },
       "config": {
         "type": "bool",
@@ -619,7 +674,7 @@
       "title": "Its page, when a retry made it already",
       "position": {
         "x": 2040,
-        "y": 1600
+        "y": 1800
       },
       "config": {
         "type": "json",
@@ -764,7 +819,7 @@
       "title": "The monthly report template",
       "position": {
         "x": 1020,
-        "y": 1200
+        "y": 1400
       },
       "config": {
         "type": "string",
@@ -772,12 +827,159 @@
       }
     },
     {
+      "id": "pageSeq",
+      "type": "flow.sequence",
+      "position": {
+        "x": 4080,
+        "y": 600
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "wantWrite",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "write ?? true"
+      }
+    },
+    {
+      "id": "writeIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4420,
+        "y": 600
+      }
+    },
+    {
+      "id": "writer",
+      "type": "flow.callGraph",
+      "title": "The report agent writes its sections",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "graph": "clients-reportWriter",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "facts",
+            "name": "facts",
+            "type": "json",
+            "description": "The month: {client, month, numbers, last (last month's numbers, or null), posts: [{id, text, network, likes, reposts, replies}], allowed: [numbers it may state, as text]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "sections",
+            "name": "sections",
+            "type": "json",
+            "optional": true,
+            "description": "[{section, markdown}] for Create page file's suggest"
+          },
+          {
+            "id": "dropped",
+            "name": "dropped",
+            "type": "json",
+            "optional": true,
+            "description": "The sections left out for stating numbers the facts do not hold: [{section, numbers}]"
+          },
+          {
+            "id": "cites",
+            "name": "cites",
+            "type": "json",
+            "optional": true,
+            "description": "The posts it says it cites"
+          }
+        ]
+      }
+    },
+    {
+      "id": "keepSections",
+      "type": "data.setVariable",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "variable": "sections",
+        "type": "json"
+      }
+    },
+    {
+      "id": "keepDropped",
+      "type": "data.setVariable",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "variable": "dropped",
+        "type": "json"
+      }
+    },
+    {
+      "id": "sectionsV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1800
+      },
+      "config": {
+        "variable": "sections",
+        "type": "json"
+      }
+    },
+    {
+      "id": "droppedV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2000
+      },
+      "config": {
+        "variable": "dropped",
+        "type": "json"
+      }
+    },
+    {
+      "id": "writerName",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Report writer\""
+      }
+    },
+    {
+      "id": "madeProblems",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "concat(problems ?? [], map(dropped ?? [], \"The report agent's \" + string(#.section) + \" was left out: it stated \" + join(map(#.numbers, string(#)), \", \") + \", which the report does not hold\"))"
+      }
+    },
+    {
       "id": "file",
       "type": "docs.createPageFile",
       "title": "The page's file, its figures written",
       "position": {
-        "x": 4080,
-        "y": 600
+        "x": 4420,
+        "y": 800
       }
     },
     {
@@ -785,7 +987,7 @@
       "type": "data.expression",
       "position": {
         "x": 0,
-        "y": 1800
+        "y": 2400
       },
       "config": {
         "type": "bool",
@@ -797,7 +999,7 @@
       "type": "data.expression",
       "position": {
         "x": 2040,
-        "y": 1800
+        "y": 2000
       },
       "config": {
         "type": "string",
@@ -809,7 +1011,7 @@
       "type": "data.expression",
       "position": {
         "x": 2040,
-        "y": 2000
+        "y": 2200
       },
       "config": {
         "type": "json",
@@ -820,8 +1022,8 @@
       "id": "addArgs",
       "type": "data.expression",
       "position": {
-        "x": 4420,
-        "y": 600
+        "x": 4760,
+        "y": 400
       },
       "config": {
         "type": "json",
@@ -833,8 +1035,8 @@
       "type": "live.sendCommand",
       "title": "Add the page under Reports",
       "position": {
-        "x": 4760,
-        "y": 0
+        "x": 5100,
+        "y": 200
       },
       "config": {
         "command": "docs.page.add"
@@ -844,16 +1046,16 @@
       "id": "undo",
       "type": "docs.removePageFile",
       "position": {
-        "x": 5100,
-        "y": 0
+        "x": 5440,
+        "y": 200
       }
     },
     {
       "id": "addWhy",
       "type": "data.expression",
       "position": {
-        "x": 5100,
-        "y": 200
+        "x": 5440,
+        "y": 400
       },
       "config": {
         "type": "string",
@@ -865,7 +1067,7 @@
       "type": "flow.return",
       "title": "Page refused",
       "position": {
-        "x": 5440,
+        "x": 5780,
         "y": 0
       },
       "config": {
@@ -895,8 +1097,8 @@
       "type": "live.sendCommand",
       "title": "Link the page",
       "position": {
-        "x": 5100,
-        "y": 400
+        "x": 5440,
+        "y": 600
       },
       "config": {
         "command": "record.update"
@@ -907,7 +1109,7 @@
       "type": "flow.return",
       "title": "Made",
       "position": {
-        "x": 5440,
+        "x": 5780,
         "y": 200
       },
       "config": {
@@ -1853,8 +2055,218 @@
         "pin": "false"
       },
       "to": {
+        "node": "pageSeq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "write"
+      },
+      "to": {
+        "node": "wantWrite",
+        "pin": "write"
+      }
+    },
+    {
+      "from": {
+        "node": "pageSeq",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "writeIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wantWrite",
+        "pin": "value"
+      },
+      "to": {
+        "node": "writeIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "writeIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "writer",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "writer",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "writer",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepSections",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "writer",
+        "pin": "sections"
+      },
+      "to": {
+        "node": "keepSections",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "keepSections",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepDropped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "writer",
+        "pin": "dropped"
+      },
+      "to": {
+        "node": "keepDropped",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "pageSeq",
+        "pin": "then2"
+      },
+      "to": {
         "node": "file",
         "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sectionsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "suggest"
+      }
+    },
+    {
+      "from": {
+        "node": "writerName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "suggestedBy"
+      }
+    },
+    {
+      "from": {
+        "node": "file",
+        "pin": "problems"
+      },
+      "to": {
+        "node": "madeProblems",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "droppedV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeProblems",
+        "pin": "dropped"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prevQ",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "prevQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prevRows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "figures",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "figures"
+      }
+    },
+    {
+      "from": {
+        "node": "prevRows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "prev"
+      }
+    },
+    {
+      "from": {
+        "node": "postRows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "posts"
       }
     },
     {
@@ -2119,8 +2531,8 @@
     },
     {
       "from": {
-        "node": "file",
-        "pin": "problems"
+        "node": "madeProblems",
+        "pin": "value"
       },
       "to": {
         "node": "made",

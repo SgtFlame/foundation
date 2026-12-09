@@ -57,3 +57,9 @@ Tests: Forge's `go test ./features/starter/crm -run TestClientReviewLinks` (the 
 - `gtmSocialPost` gained `engagements`, a formula of likes, reposts, replies and clicks (a formula has no order, so a table ranks posts by likes).
 - Roles: a Client manager changes reports and reads social posts; a Client contributor reads only their client's reports.
 - Tested by Forge's crm `TestClientReports`.
+
+## Changed in forge 66e-2: the report agent
+
+- `clients-reportWriter` (kind `agent`, the clients app's, editable) is the report agent: given the month as facts (the report's numbers, last month's report's, the ten most liked posts with their counts, and the numbers it may state), it asks the model (*Ask model*, feature `clients-report-writer`, a JSON reply) for *What happened*, *What worked* (quoting the posts it names) and *Next month*. A *What happened* or *What worked* holding a number the facts do not (every number in its text is checked against them, commas dropped) is left out and named in `dropped`, so the report never shows a number it did not read from the report; *Next month* plans and is not checked.
+- `clients.makeReport` takes `write` (true when left out): when it makes a page it calls the agent (with `catch`) and the page starts with the agent's sections as the caller's suggestions under each heading, shown as by *Report writer* (Create page file's `suggest`), which a person accepts or rejects before sending; a section left out is named in `problems`. Refreshing a report's numbers never writes again.
+- ★ The agent does not yet read the client's *Strategy* page or last month's report page, only last month's numbers.
