@@ -332,5 +332,22 @@
       "clients",
       "forms"
     ]
-  }
+  },
+  "queries": [
+    {
+      "name": "contactMarketing",
+      "graph": "qry-gtm-contactMarketing",
+      "description": "One contact's marketing profile, suppression and latest consent per topic, for the contact's Marketing panel: params {contact}"
+    },
+    {
+      "name": "segmentMatches",
+      "graph": "qry-gtm-segmentMatches",
+      "description": "The Segment builder's live count, consented count and sample of contacts: params {segment}"
+    },
+    {
+      "name": "topicCounts",
+      "graph": "qry-gtm-topicCounts",
+      "description": "Each topic with its granted, pending, withdrawn and reachable counts, for the Audiences tab: params {}"
+    }
+  ]
 }

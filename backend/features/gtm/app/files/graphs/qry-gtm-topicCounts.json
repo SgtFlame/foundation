@@ -1,0 +1,254 @@
+{
+  "id": "qry-gtm-topicCounts",
+  "name": "topicCounts",
+  "description": "The Audiences tab's topics: each topic (retired ones last) with how many contacts' latest consent for it is granted, pending or withdrawn, and how many of the granted may get its marketing email now (basis consent, an address, address and domain not suppressed), read as the viewer. params {}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "query": "topicCounts",
+    "title": "Subscribers per topic",
+    "description": "Each topic with its granted, pending, withdrawn and reachable counts. params {}.",
+    "params": {
+      "type": "object",
+      "properties": {}
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "tq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "{limit: 200}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "topics",
+      "type": "records.query",
+      "title": "The topics",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmTopic"
+      }
+    },
+    {
+      "id": "aq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "expr": "{limit: 50000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "consents",
+      "type": "records.query",
+      "title": "Every consent",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmConsent"
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "expr": "{limit: 20000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "contacts",
+      "type": "records.query",
+      "title": "The contacts' addresses",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "expr": "{limit: 20000}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "sups",
+      "type": "records.query",
+      "title": "The suppressions",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "entity": "gtmSuppression"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let latest = map(values(groupBy(sortBy(found ?? [], {string(#.at ?? \"\") + string(#._id)}), {string(#.topic) + \"|\" + string(#.contact)})), last(#));\nlet email = groupBy(people ?? [], {string(#._id)});\nlet blocked = map(supsIn ?? [], {string(#.value)});\nmap(sortBy(ts ?? [], {(string(#.status ?? \"active\") == \"retired\" ? \"1\" : \"0\") + string(#.name ?? \"\")}), {\n  let t = #; let mine = filter(latest, {string(#.topic) == t._id});\n  let granted = filter(mine, {string(#.state) == \"granted\"});\n  {id: t._id, name: string(t.name ?? \"\"), status: string(t.status ?? \"active\"), doubleOptIn: t.doubleOptIn == true,\n   granted: len(granted), pending: len(filter(mine, {string(#.state) == \"pending\"})), withdrawn: len(filter(mine, {string(#.state) == \"withdrawn\"})),\n   reachable: len(filter(granted, {\n     let e = lower(trim(string(first(email[string(#.contact)] ?? [])?.email ?? \"\"))); let p = split(e, \"@\");\n     string(#.basis ?? \"consent\") == \"consent\" && e != \"\" && !(e in blocked) && !(len(p) == 2 && p[1] in blocked)}))} })"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "tq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "topics",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "aq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contacts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sups",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "topics",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "ts"
+      }
+    },
+    {
+      "from": {
+        "node": "consents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "contacts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "sups",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "supsIn"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}
