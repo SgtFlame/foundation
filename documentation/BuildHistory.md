@@ -1671,3 +1671,7 @@ Forge's CRM draws company research (its `CRMApp.md` › *Built in forge 63l-3*).
 ## Forge 62b-3: audiences, segments and a contact's marketing
 
 `gtmSegment` keeps its rules (stages, lowest score, source, topic) on the record, and the queries `gtm.contactMarketing`, `gtm.segmentMatches` and `gtm.topicCounts` read consent and suppression as the viewer, live ([GTM.md](../GTM.md) › *Built in forge 62b-3*). A later sender (62c, 62d) counts and picks its audience with `gtm.segmentMatches`' rules and `gtm.mayEmail`, never a copy of a count. In an `=` expression, a `let` inside a closure that reads another `let` of the closure can fail at run time with `interface conversion: interface {} is bool, not string`: compute the lookup once outside the closure (`fromPairs`) instead.
+
+## Forge 62b-4: lead scoring and the AI fit score
+
+`gtmScoreRule` and `gtmScoreEvent` (id `<rule>-<source>`, made only by the app) score a contact once per rule and source, summed into `gtmProfile.score`; the AI fit score is the keyed `gtm-fitContact` job over the agent graph `gtm-fitter`, run only while the `fitScoring` setting is on ([GTM.md](../GTM.md) › *Built in forge 62b-4*). A later part that wants a contact scored adds a rule kind and a trigger making score events, never writes `score` itself. The strategist reads consent with `gtm.mayEmail` and records it with `gtm.addConsent`. `TestDocument` counts a graph reached only through *Call graph* as used.
