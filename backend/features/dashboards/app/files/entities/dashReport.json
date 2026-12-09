@@ -138,7 +138,7 @@
       "id": "summary",
       "name": "Summary",
       "type": "bool",
-      "description": "Write a short summary of what changed since the last one (48b-2)",
+      "description": "Write a short summary of what changed since the last send (forge 48b-2b)",
       "default": false
     },
     {
@@ -195,6 +195,18 @@
       "name": "Sends",
       "type": "number",
       "description": "How many times it went out"
+    },
+    {
+      "id": "lastValues",
+      "name": "Last numbers",
+      "type": "json",
+      "description": "Each widget's numbers at the last send, [{title, groups: [{label, values}]}], which the next summary compares with"
+    },
+    {
+      "id": "lastSummary",
+      "name": "Last summary",
+      "type": "longText",
+      "description": "The summary the last send carried, or empty"
     }
   ]
 }

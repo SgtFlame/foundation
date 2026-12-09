@@ -1,7 +1,7 @@
 {
   "id": "dashboards-sendReport",
   "name": "Send a scheduled report",
-  "description": "The job that sends a scheduled report (forge 48b-1b), run as the report's owner, so every number is what they may read: enqueued by dashboards.report.save for the next send (id dash-rep-<report>-<period>-v<version>) and by dashboards.report.send to send now. A scheduled send that its report no longer plans (turned off, changed since, deleted) does nothing; one that runs plans the following send first, so a failed send never stops the schedule. Each widget is read with its dashboard's filters (Read widget) and drawn as a chart (Render chart); the charts are mailed inline through the owner's mail connection under the message id dash-rep-<report>-<period>@axiom.report, so a retried job mails once, and posted as images to the Nexus channel as one message whose id names the send. The report keeps when it went out and what failed.",
+  "description": "The job that sends a scheduled report (forge 48b-1b), run as the report's owner, so every number is what they may read: enqueued by dashboards.report.save for the next send (id dash-rep-<report>-<period>-v<version>) and by dashboards.report.send to send now. A scheduled send that its report no longer plans (turned off, changed since, deleted) does nothing; one that runs plans the following send first, so a failed send never stops the schedule. Each widget is read with its dashboard's filters (Read widget) and drawn as a chart (Render chart); the charts are mailed inline through the owner's mail connection under the message id dash-rep-<report>-<period>@axiom.report, so a retried job mails once, and posted as images to the Nexus channel as one message whose id names the send. With summary on (forge 48b-2b), the model writes two or three sentences on what changed since the last send's numbers (lastValues), put above the charts; a model that fails leaves the report without one. The report keeps when it went out, what failed, its numbers and its summary.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:dashboards",
@@ -25,6 +25,16 @@
       "id": "problems",
       "name": "Problems",
       "type": "json"
+    },
+    {
+      "id": "numbers",
+      "name": "Numbers",
+      "type": "json"
+    },
+    {
+      "id": "summary",
+      "name": "Summary",
+      "type": "string"
     }
   ],
   "nodes": [
@@ -374,11 +384,47 @@
       }
     },
     {
+      "id": "numbersV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "numbers",
+        "type": "json"
+      }
+    },
+    {
+      "id": "numbersNext",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([numbers ?? [], [({title: string(item.title ?? \"\"), groups: map(groups ?? [], ({label: string(#.label ?? \"\"), values: #.values}))})]])"
+      }
+    },
+    {
+      "id": "addNumbers",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "variable": "numbers",
+        "type": "json"
+      }
+    },
+    {
       "id": "drawn",
       "type": "data.expression",
       "position": {
         "x": 3400,
-        "y": 0
+        "y": 200
       },
       "config": {
         "type": "bool",
@@ -398,7 +444,7 @@
       "type": "data.getVariable",
       "position": {
         "x": 0,
-        "y": 800
+        "y": 1000
       },
       "config": {
         "variable": "problems",
@@ -410,7 +456,7 @@
       "type": "data.expression",
       "position": {
         "x": 3400,
-        "y": 200
+        "y": 400
       },
       "config": {
         "type": "json",
@@ -479,7 +525,7 @@
       "type": "data.expression",
       "position": {
         "x": 0,
-        "y": 1000
+        "y": 1200
       },
       "config": {
         "type": "string",
@@ -491,7 +537,7 @@
       "type": "data.getVariable",
       "position": {
         "x": 0,
-        "y": 1200
+        "y": 1400
       },
       "config": {
         "variable": "atts",
@@ -527,7 +573,7 @@
       "type": "data.getVariable",
       "position": {
         "x": 0,
-        "y": 1400
+        "y": 1600
       },
       "config": {
         "variable": "html",
@@ -596,7 +642,7 @@
       "type": "data.getVariable",
       "position": {
         "x": 0,
-        "y": 1600
+        "y": 1800
       },
       "config": {
         "variable": "files",
@@ -630,13 +676,93 @@
     {
       "id": "out",
       "type": "flow.sequence",
-      "title": "Mail it, post it, note it",
+      "title": "Sum it up, mail it, post it, note it",
       "position": {
         "x": 2380,
         "y": 600
       },
       "config": {
-        "count": 3
+        "count": 4
+      }
+    },
+    {
+      "id": "sumOn",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "(record.summary ?? false) == true && len(numbers ?? []) > 0"
+      }
+    },
+    {
+      "id": "sumIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 400
+      }
+    },
+    {
+      "id": "sumSystem",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"You write the summary at the top of a scheduled dashboard report. In two or three plain sentences, say what changed since the last report: the largest rises and falls, a number that crossed zero, a group that appeared or went away. Use only the numbers given; never invent a cause, a person or a figure. When there is no earlier report, say what stands out now. No greeting, no headings, no lists.\""
+      }
+    },
+    {
+      "id": "sumPrompt",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 2000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Report: \" + plan.title + \", \" + plan.label + \"\\n\\nNow:\\n\" + toJSON(numbers) + \"\\n\\nAt the last report\" + (string(record.lastSentAt ?? \"\") != \"\" ? \" (\" + string(record.lastSentAt) + \")\" : \"\") + \":\\n\" + ((record.lastValues ?? nil) == nil ? \"none: this is the first report\" : toJSON(record.lastValues))"
+      }
+    },
+    {
+      "id": "ask",
+      "type": "llm.complete",
+      "title": "Write the summary",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "feature": "dashboards-report-summary"
+      }
+    },
+    {
+      "id": "keepSum",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3400,
+        "y": 600
+      },
+      "config": {
+        "variable": "summary",
+        "type": "string"
+      }
+    },
+    {
+      "id": "summaryV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2200
+      },
+      "config": {
+        "variable": "summary",
+        "type": "string"
       }
     },
     {
@@ -644,7 +770,7 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 2000
+        "y": 2200
       },
       "config": {
         "type": "bool",
@@ -656,7 +782,7 @@
       "type": "flow.branch",
       "position": {
         "x": 2720,
-        "y": 400
+        "y": 600
       }
     },
     {
@@ -664,7 +790,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 400
+        "y": 600
       },
       "config": {
         "type": "string",
@@ -676,11 +802,11 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 2200
+        "y": 2400
       },
       "config": {
         "type": "json",
-        "expr": "{messageId: plan.key + \"@axiom.report\", from: {address: string(record.from)},\n to: map(record.emails ?? [], ({address: string(#)})),\n subject: plan.title + \" — \" + plan.label, format: \"html\",\n body: \"<div style=\\\"font-family:sans-serif\\\"><h2 style=\\\"margin:0 0 4px\\\">\" + replace(replace(plan.title, \"&\", \"&amp;\"), \"<\", \"&lt;\") + \"</h2><p style=\\\"color:#5f6368;margin:0 0 8px\\\">\" + plan.label + \"</p>\" + (html ?? \"\") + \"<p style=\\\"color:#5f6368;font-size:12px;margin-top:24px\\\">Sent by Axiom Dashboards.</p></div>\",\n attachments: atts}"
+        "expr": "{messageId: plan.key + \"@axiom.report\", from: {address: string(record.from)},\n to: map(record.emails ?? [], ({address: string(#)})),\n subject: plan.title + \" — \" + plan.label, format: \"html\",\n body: \"<div style=\\\"font-family:sans-serif\\\"><h2 style=\\\"margin:0 0 4px\\\">\" + replace(replace(plan.title, \"&\", \"&amp;\"), \"<\", \"&lt;\") + \"</h2><p style=\\\"color:#5f6368;margin:0 0 8px\\\">\" + plan.label + \"</p>\" + (string(summary ?? \"\") != \"\" ? \"<p style=\\\"margin:8px 0 16px;line-height:1.5\\\">\" + replace(replace(string(summary), \"&\", \"&amp;\"), \"<\", \"&lt;\") + \"</p>\" : \"\") + (html ?? \"\") + \"<p style=\\\"color:#5f6368;font-size:12px;margin-top:24px\\\">Sent by Axiom Dashboards.</p></div>\",\n attachments: atts}"
       }
     },
     {
@@ -689,7 +815,7 @@
       "title": "Mail it",
       "position": {
         "x": 3060,
-        "y": 400
+        "y": 800
       },
       "config": {
         "contract": "mail.transport@1",
@@ -751,7 +877,7 @@
       "type": "data.getVariable",
       "position": {
         "x": 0,
-        "y": 1800
+        "y": 2400
       },
       "config": {
         "variable": "problems",
@@ -763,7 +889,7 @@
       "type": "data.expression",
       "position": {
         "x": 3400,
-        "y": 400
+        "y": 800
       },
       "config": {
         "type": "json",
@@ -787,7 +913,7 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 2400
+        "y": 2600
       },
       "config": {
         "type": "bool",
@@ -799,7 +925,7 @@
       "type": "flow.branch",
       "position": {
         "x": 2720,
-        "y": 600
+        "y": 800
       }
     },
     {
@@ -807,7 +933,7 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 2600
+        "y": 2800
       },
       "config": {
         "type": "string",
@@ -819,11 +945,11 @@
       "type": "data.expression",
       "position": {
         "x": 1020,
-        "y": 2800
+        "y": 3000
       },
       "config": {
         "type": "json",
-        "expr": "{channel: string(record.channel), text: \"📊 **\" + plan.title + \"**, \" + plan.label, files: files}"
+        "expr": "{channel: string(record.channel), text: \"📊 **\" + plan.title + \"**, \" + plan.label + (string(summary ?? \"\") != \"\" ? \"\\n\\n\" + string(summary) : \"\"), files: files}"
       }
     },
     {
@@ -832,7 +958,7 @@
       "title": "Post it to the channel",
       "position": {
         "x": 3060,
-        "y": 600
+        "y": 1000
       },
       "config": {
         "command": "nexus.message.post"
@@ -843,7 +969,7 @@
       "type": "data.getVariable",
       "position": {
         "x": 0,
-        "y": 2000
+        "y": 2600
       },
       "config": {
         "variable": "problems",
@@ -855,7 +981,7 @@
       "type": "data.expression",
       "position": {
         "x": 3400,
-        "y": 600
+        "y": 1000
       },
       "config": {
         "type": "json",
@@ -879,7 +1005,7 @@
       "type": "data.getVariable",
       "position": {
         "x": 0,
-        "y": 2200
+        "y": 2800
       },
       "config": {
         "variable": "problems",
@@ -891,7 +1017,7 @@
       "type": "data.now",
       "position": {
         "x": 0,
-        "y": 2400
+        "y": 3000
       }
     },
     {
@@ -899,11 +1025,11 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 600
+        "y": 800
       },
       "config": {
         "type": "json",
-        "expr": "{entity: \"dashReport\", set: {lastPeriod: (asked ?? false) == true ? nil : period, lastSentAt: time, lastProblem: len(problems ?? []) == 0 ? nil : join(problems, \"; \"), sends: int(record.sends ?? 0) + 1}}"
+        "expr": "{entity: \"dashReport\", set: {lastPeriod: (asked ?? false) == true ? nil : period, lastSentAt: time, lastProblem: len(problems ?? []) == 0 ? nil : join(problems, \"; \"), sends: int(record.sends ?? 0) + 1, lastValues: numbers ?? [], lastSummary: string(summary ?? \"\")}}"
       }
     },
     {
@@ -912,7 +1038,7 @@
       "title": "Note the send",
       "position": {
         "x": 2720,
-        "y": 800
+        "y": 1000
       },
       "config": {
         "command": "record.update"
@@ -923,7 +1049,7 @@
       "type": "data.expression",
       "position": {
         "x": 0,
-        "y": 2600
+        "y": 3200
       },
       "config": {
         "type": "string",
@@ -936,7 +1062,7 @@
       "title": "Sent",
       "position": {
         "x": 3060,
-        "y": 800
+        "y": 1200
       },
       "config": {
         "outputs": [
@@ -1466,6 +1592,56 @@
         "pin": "body"
       },
       "to": {
+        "node": "addNumbers",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "numbersV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "numbersNext",
+        "pin": "numbers"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "numbersNext",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "numbersNext",
+        "pin": "groups"
+      }
+    },
+    {
+      "from": {
+        "node": "numbersNext",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addNumbers",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "addNumbers",
+        "pin": "then"
+      },
+      "to": {
         "node": "drawnIf",
         "pin": "then"
       }
@@ -1876,6 +2052,126 @@
         "pin": "then1"
       },
       "to": {
+        "node": "sumIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "sumOn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "numbersV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sumOn",
+        "pin": "numbers"
+      }
+    },
+    {
+      "from": {
+        "node": "sumOn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sumIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sumPrompt",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "sumPrompt",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "numbersV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sumPrompt",
+        "pin": "numbers"
+      }
+    },
+    {
+      "from": {
+        "node": "sumIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sumSystem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "system"
+      }
+    },
+    {
+      "from": {
+        "node": "sumPrompt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "prompt"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepSum",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "text"
+      },
+      "to": {
+        "node": "keepSum",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "then2"
+      },
+      "to": {
         "node": "mailIf2",
         "pin": "then"
       }
@@ -1928,6 +2224,16 @@
       "to": {
         "node": "message",
         "pin": "html"
+      }
+    },
+    {
+      "from": {
+        "node": "summaryV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "message",
+        "pin": "summary"
       }
     },
     {
@@ -2033,7 +2339,7 @@
     {
       "from": {
         "node": "out",
-        "pin": "then2"
+        "pin": "then3"
       },
       "to": {
         "node": "chanIf2",
@@ -2088,6 +2394,16 @@
       "to": {
         "node": "postArgs",
         "pin": "files"
+      }
+    },
+    {
+      "from": {
+        "node": "summaryV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "summary"
       }
     },
     {
@@ -2163,7 +2479,7 @@
     {
       "from": {
         "node": "out",
-        "pin": "then3"
+        "pin": "then4"
       },
       "to": {
         "node": "note",
@@ -2228,6 +2544,26 @@
       "to": {
         "node": "doneSet",
         "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "numbersV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneSet",
+        "pin": "numbers"
+      }
+    },
+    {
+      "from": {
+        "node": "summaryV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneSet",
+        "pin": "summary"
       }
     },
     {
