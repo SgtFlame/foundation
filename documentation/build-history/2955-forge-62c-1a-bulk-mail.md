@@ -1,0 +1,3 @@
+## Forge 62c-1a: the bulk email contract and its test server
+
+`mail.bulk@1` (`features/mailbulk`), the Bulk mail test server `bulktest.mail` with `bulktest.control@1`, `bulktest.call` and `bulktest.state`, and `mailbulk/contracttest` ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1a*). A later provider type (SES in 62c-1b, Postmark and SendGrid in 62c-2) implements only the contract and passes the suite against a simulator; a sender keys each batch and each recipient, so a retry sends nobody twice, and reads bounces and complaints from the contract's events, never from the provider's own API.
