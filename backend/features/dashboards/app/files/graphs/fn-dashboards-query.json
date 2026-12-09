@@ -1,0 +1,393 @@
+{
+  "id": "fn-dashboards-query",
+  "name": "Read a widget",
+  "description": "A widget's numbers as the caller may read them (forge 48a-1): a widget by id with its dashboard's filters, or a query spec on its own (with a dashboard's filters when one is named), for an agent to explain a number or try a spec before adding it. Gives the groups, the request run, and a problem when the spec does not fit its type.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:dashboards",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "widget",
+            "type": "string",
+            "optional": true,
+            "description": "A widget's id; its spec and dashboard are read"
+          },
+          {
+            "id": "spec",
+            "type": "json",
+            "optional": true,
+            "description": "A query spec {entity, where?, filter?, groupBy?, bucket?, measures?, dateField?, ownerField?}, when no widget is named"
+          },
+          {
+            "id": "dashboard",
+            "type": "string",
+            "optional": true,
+            "description": "The dashboard whose filters a spec follows, when no widget is named"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(widget ?? \"\") == \"\" ? \"none\" : string(widget)"
+      }
+    },
+    {
+      "id": "w",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "dashWidget"
+      }
+    },
+    {
+      "id": "did",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(w?.dashboard ?? \"\") != \"\" ? string(w.dashboard) : string(dashboard ?? \"\") != \"\" ? string(dashboard) : \"none\""
+      }
+    },
+    {
+      "id": "dash",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "dashDashboard"
+      }
+    },
+    {
+      "id": "specE",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "w != nil ? w.spec : (spec ?? {})"
+      }
+    },
+    {
+      "id": "read",
+      "type": "dashboards.read",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "shaped",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "string(widget ?? \"\") != \"\" \u0026\u0026 w == nil ? {groups: [], problem: \"there is no widget \" + string(widget), request: nil} : {groups: groups, problem: problem, request: request}"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "groups",
+            "type": "json",
+            "description": "[{key, label, values}], ordered by key"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it cannot be read, or empty"
+          },
+          {
+            "id": "request",
+            "type": "json",
+            "description": "The records.aggregate request it ran"
+          }
+        ]
+      }
+    },
+    {
+      "id": "g",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "shaped.groups"
+      }
+    },
+    {
+      "id": "p",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(shaped.problem ?? \"\")"
+      }
+    },
+    {
+      "id": "r",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "shaped.request"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "widget"
+      },
+      "to": {
+        "node": "wid",
+        "pin": "widget"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w",
+        "pin": "record"
+      },
+      "to": {
+        "node": "did",
+        "pin": "w"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "dashboard"
+      },
+      "to": {
+        "node": "did",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "did",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dash",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w",
+        "pin": "record"
+      },
+      "to": {
+        "node": "specE",
+        "pin": "w"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "spec"
+      },
+      "to": {
+        "node": "specE",
+        "pin": "spec"
+      }
+    },
+    {
+      "from": {
+        "node": "specE",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "spec"
+      }
+    },
+    {
+      "from": {
+        "node": "dash",
+        "pin": "record"
+      },
+      "to": {
+        "node": "read",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "widget"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "widget"
+      }
+    },
+    {
+      "from": {
+        "node": "w",
+        "pin": "record"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "w"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "groups"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "request"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "g",
+        "pin": "shaped"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "p",
+        "pin": "shaped"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "r",
+        "pin": "shaped"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "g",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "groups"
+      }
+    },
+    {
+      "from": {
+        "node": "p",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "r",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "request"
+      }
+    }
+  ]
+}

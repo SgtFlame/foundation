@@ -1,0 +1,697 @@
+{
+  "id": "fn-dashboards-fromTemplate",
+  "name": "Make a dashboard from a template",
+  "description": "Makes a dashboard from a template as the caller (forge 48a-1), with the template's widgets: crmPipeline (deals by stage, open pipeline, deals closing by month, deals by owner, activities by type). Gives the dashboard's id and how many widgets it got.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:dashboards",
+  "variables": [
+    {
+      "id": "did",
+      "name": "Dashboard",
+      "type": "string"
+    },
+    {
+      "id": "count",
+      "name": "Widgets added",
+      "type": "int"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "template",
+            "type": "string",
+            "description": "The template: crmPipeline"
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "optional": true,
+            "description": "The dashboard's title; the template's when left out"
+          },
+          {
+            "id": "zone",
+            "type": "string",
+            "optional": true,
+            "description": "The IANA time zone its dates are read in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "known",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "template == \"crmPipeline\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"there is no template \" + string(template ?? \"\") + \"; the templates are crmPipeline\""
+      }
+    },
+    {
+      "id": "noneOut",
+      "type": "flow.return",
+      "title": "Unknown template",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "dashboard",
+            "type": "string",
+            "description": "The dashboard's id, when made"
+          },
+          {
+            "id": "widgets",
+            "type": "int",
+            "description": "How many widgets it got"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it was not made, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "zero",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "int",
+        "expr": "0"
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "variable": "did",
+        "type": "string"
+      }
+    },
+    {
+      "id": "didV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "did",
+        "type": "string"
+      }
+    },
+    {
+      "id": "dargs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{title: string(title ?? \"\") == \"\" ? \"Sales pipeline\" : title, description: \"Deals by stage, the open pipeline, what closes each month, deals by owner and activities by type\", range: \"all\", zone: string(zone ?? \"\") == \"\" ? nil : zone, template: template}"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "command": "dashboards.dashboard.create"
+      }
+    },
+    {
+      "id": "widgets",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "[\n  {title: \"Open pipeline\", kind: \"stat\", size: \"small\", spec: {entity: \"crmDeal\", where: {state: \"active\"}, dateField: \"closeDate\", ownerField: \"owner\", measures: [{op: \"sum\", field: \"amount\", as: \"value\"}, {op: \"count\", as: \"deals\"}]}, note: \"The value of the deals still open\"},\n  {title: \"Deals by stage\", kind: \"funnel\", size: \"medium\", spec: {entity: \"crmDeal\", where: {state: \"active\"}, dateField: \"closeDate\", ownerField: \"owner\", groupBy: \"stage\", measures: [{op: \"sum\", field: \"amount\", as: \"value\"}, {op: \"count\", as: \"deals\"}]}, note: \"How much sits at each stage\"},\n  {title: \"Deals closing by month\", kind: \"bar\", size: \"medium\", spec: {entity: \"crmDeal\", where: {state: \"active\"}, dateField: \"closeDate\", ownerField: \"owner\", groupBy: \"closeDate\", bucket: {unit: \"month\"}, measures: [{op: \"sum\", field: \"amount\", as: \"value\"}]}, note: \"The value expected to close each month\"},\n  {title: \"Deals by owner\", kind: \"table\", size: \"medium\", spec: {entity: \"crmDeal\", where: {state: \"active\"}, dateField: \"closeDate\", ownerField: \"owner\", groupBy: \"owner\", measures: [{op: \"count\", as: \"deals\"}, {op: \"sum\", field: \"amount\", as: \"value\"}]}, note: \"Who holds which deals\"},\n  {title: \"Activities by type\", kind: \"pie\", size: \"small\", spec: {entity: \"crmActivity\", dateField: \"at\", ownerField: \"owner\", groupBy: \"type\", measures: [{op: \"count\", as: \"activities\"}]}, note: \"Calls, emails, meetings and notes logged\"}\n]"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "wid",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 1200
+      }
+    },
+    {
+      "id": "wargs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{dashboard: d, title: w.title, kind: w.kind, size: w.size, spec: w.spec, note: w.note}"
+      }
+    },
+    {
+      "id": "add",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "dashboards.widget.add"
+      }
+    },
+    {
+      "id": "countV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "variable": "count",
+        "type": "int"
+      }
+    },
+    {
+      "id": "plus",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "int",
+        "expr": "int(n ?? 0) + 1"
+      }
+    },
+    {
+      "id": "bump",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "variable": "count",
+        "type": "int"
+      }
+    },
+    {
+      "id": "total",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "int",
+        "expr": "int(n ?? 0)"
+      }
+    },
+    {
+      "id": "madeOut",
+      "type": "flow.return",
+      "title": "Made",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "dashboard",
+            "type": "string",
+            "description": "The dashboard's id, when made"
+          },
+          {
+            "id": "widgets",
+            "type": "int",
+            "description": "How many widgets it got"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it was not made, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "dashboard",
+            "type": "string",
+            "description": "The dashboard's id, when made"
+          },
+          {
+            "id": "widgets",
+            "type": "int",
+            "description": "How many widgets it got"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it was not made, or empty"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "template"
+      },
+      "to": {
+        "node": "known",
+        "pin": "template"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "known",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "template"
+      },
+      "to": {
+        "node": "why",
+        "pin": "template"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "noneOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneOut",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "zero",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneOut",
+        "pin": "widgets"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneOut",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "didV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "dargs",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "zone"
+      },
+      "to": {
+        "node": "dargs",
+        "pin": "zone"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "template"
+      },
+      "to": {
+        "node": "dargs",
+        "pin": "template"
+      }
+    },
+    {
+      "from": {
+        "node": "dargs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "zero",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "widgets"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widgets",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "add",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "id"
+      },
+      "to": {
+        "node": "add",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "didV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wargs",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "wargs",
+        "pin": "w"
+      }
+    },
+    {
+      "from": {
+        "node": "wargs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "bump",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "countV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plus",
+        "pin": "n"
+      }
+    },
+    {
+      "from": {
+        "node": "plus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bump",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "madeOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "didV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeOut",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "countV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "total",
+        "pin": "n"
+      }
+    },
+    {
+      "from": {
+        "node": "total",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeOut",
+        "pin": "widgets"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeOut",
+        "pin": "problem"
+      }
+    }
+  ]
+}

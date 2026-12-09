@@ -19,7 +19,9 @@ type Aggregation struct {
 	Filter *Filter                    `json:"filter,omitempty"`
 	// GroupBy is the field to group by; one group of every record when
 	// empty. A list-like field puts a record in a group per item it holds.
-	GroupBy    string      `json:"groupBy,omitempty"`
+	GroupBy string `json:"groupBy,omitempty"`
+	// Bucket cuts a date or dateTime GroupBy into periods (forge 48a-1).
+	Bucket     *Bucket     `json:"bucket,omitempty"`
 	Aggregates []Aggregate `json:"aggregates"`
 }
 
@@ -63,9 +65,10 @@ func GroupKey(key json.RawMessage) string {
 
 // aggregation is an aggregation ready to run.
 type aggregation struct {
-	p     *planned
-	group *records.Field
-	aggs  []compiledAgg
+	p      *planned
+	group  *records.Field
+	bucket *bucketer
+	aggs   []compiledAgg
 }
 
 type compiledAgg struct {
@@ -91,6 +94,13 @@ func prepareAggregation(args features.ServiceArgs, d Deps, q Aggregation) (*aggr
 			return bad("%s is a %s field, whose values cannot be grouped", f.Name, f.Type)
 		}
 		a.group = &f
+		if q.Bucket != nil {
+			if a.bucket, err = newBucketer(q.Bucket, f); err != nil {
+				return nil, err
+			}
+		}
+	} else if q.Bucket != nil {
+		return bad("a bucket cuts the groupBy field into periods: give groupBy too")
 	}
 	if len(q.Aggregates) == 0 {
 		return bad("give at least one aggregate, such as {op: \"count\"}")
@@ -144,7 +154,7 @@ func Summarize(args features.ServiceArgs, d Deps, q Aggregation) (Summary, error
 }
 
 func (a *aggregation) run(args features.ServiceArgs, d Deps) (Summary, error) {
-	if _, dry := d.Projections.(*sandbox); !dry && d.sql(a.p.e) {
+	if _, dry := d.Projections.(*sandbox); !dry && a.bucket == nil && d.sql(a.p.e) {
 		s, ok, err := d.Tables.summarize(args, a)
 		if err != nil || ok {
 			return s, err
@@ -186,6 +196,11 @@ func (a *aggregation) run(args features.ServiceArgs, d Deps) (Summary, error) {
 			continue
 		}
 		v := r[a.group.ID]
+		if a.bucket != nil {
+			key, t := a.bucket.key(v)
+			add(key, t, r)
+			continue
+		}
 		item, many := records.ItemOf(*a.group)
 		if !many || records.IsNull(v) {
 			t, _ := records.SortToken(*a.group, v)

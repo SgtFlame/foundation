@@ -1,0 +1,124 @@
+{
+  "id": "dashWidget",
+  "name": "Widget",
+  "owner": "app:dashboards",
+  "description": "One widget of a dashboard (forge 48a-1): a live aggregate of an entity type's records (spec, 48's query spec) drawn as a stat, a bar, line, area or pie chart, a funnel or a table, in its place (position) and size. Changed only by dashboards.widget.* and as its dashboard's editors may.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "dashboard",
+      "name": "Dashboard",
+      "type": "relation",
+      "description": "The dashboard it is on",
+      "required": true,
+      "relation": {
+        "entity": "dashDashboard"
+      }
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "What it shows",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "How it is drawn",
+      "required": true,
+      "default": "bar",
+      "options": [
+        {
+          "id": "stat",
+          "name": "Number"
+        },
+        {
+          "id": "bar",
+          "name": "Bar chart"
+        },
+        {
+          "id": "line",
+          "name": "Line chart"
+        },
+        {
+          "id": "area",
+          "name": "Area chart"
+        },
+        {
+          "id": "pie",
+          "name": "Pie chart"
+        },
+        {
+          "id": "funnel",
+          "name": "Funnel"
+        },
+        {
+          "id": "table",
+          "name": "Table"
+        }
+      ]
+    },
+    {
+      "id": "spec",
+      "name": "Query",
+      "type": "json",
+      "description": "48's query spec: {entity, where?, filter?, groupBy?, bucket?: {unit, zone?}, measures: [{op: count|sum|avg|min|max, field?, as?}], dateField?, ownerField?}, read by records.aggregate as the viewer",
+      "required": true
+    },
+    {
+      "id": "size",
+      "name": "Size",
+      "type": "enum",
+      "description": "Its width on the grid",
+      "default": "medium",
+      "options": [
+        {
+          "id": "small",
+          "name": "Small (a third)"
+        },
+        {
+          "id": "medium",
+          "name": "Medium (half)"
+        },
+        {
+          "id": "large",
+          "name": "Large (whole width)"
+        }
+      ]
+    },
+    {
+      "id": "position",
+      "name": "Position",
+      "type": "rank",
+      "description": "Its place on its dashboard",
+      "scope": "dashboard"
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "longText",
+      "description": "What to read in it, for its readers"
+    },
+    {
+      "id": "owner",
+      "name": "Dashboard owner",
+      "type": "relation",
+      "description": "Its dashboard's owner, copied when it is added, so the owner's rule reaches it",
+      "relation": {
+        "entity": "user"
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_dashboard",
+      "fields": [
+        "dashboard",
+        "position"
+      ]
+    }
+  ]
+}

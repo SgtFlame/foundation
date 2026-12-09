@@ -1,0 +1,686 @@
+{
+  "id": "fn-dashboards-addWidget",
+  "name": "Add a widget",
+  "description": "Adds a widget to a dashboard as the caller (forge 48a-1), after reading its spec once with the dashboard's filters: a spec that does not fit its entity type is not added, and the problem is given so it can be fixed. Gives the widget's id and its first numbers.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:dashboards",
+  "variables": [
+    {
+      "id": "wid",
+      "name": "Widget",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "dashboard",
+            "type": "string",
+            "description": "The dashboard's id"
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "description": "What the widget shows"
+          },
+          {
+            "id": "kind",
+            "type": "string",
+            "description": "stat, bar, line, area, pie, funnel or table"
+          },
+          {
+            "id": "spec",
+            "type": "json",
+            "description": "{entity, where?, filter?, groupBy?, bucket?: {unit, zone?}, measures?: [{op, field?, as?}], dateField?, ownerField?}"
+          },
+          {
+            "id": "size",
+            "type": "string",
+            "optional": true,
+            "description": "small, medium (the default) or large"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "optional": true,
+            "description": "What to read in it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "did",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(dashboard ?? \"\") == \"\" ? \"none\" : string(dashboard)"
+      }
+    },
+    {
+      "id": "dash",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "dashDashboard"
+      }
+    },
+    {
+      "id": "read",
+      "type": "dashboards.read",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "d == nil || problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "variable": "wid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "widV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "wid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{dashboard: string(dashboard ?? \"\"), title: title, kind: kind, spec: spec, size: string(size ?? \"\") == \"\" ? \"medium\" : size, note: note ?? \"\"}"
+      }
+    },
+    {
+      "id": "add",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "dashboards.widget.add"
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "d == nil ? \"there is no dashboard \" + string(dashboard ?? \"\") + \" you may read\" : \"the spec does not fit: \" + problem"
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "title": "Not added",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "added",
+            "type": "bool",
+            "description": "Whether the widget was added"
+          },
+          {
+            "id": "widget",
+            "type": "string",
+            "description": "The widget's id, when added"
+          },
+          {
+            "id": "groups",
+            "type": "json",
+            "description": "Its first numbers, [{key, label, values}]"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it was not added, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "false",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "false"
+      }
+    },
+    {
+      "id": "true",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "empty",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "addedOut",
+      "type": "flow.return",
+      "title": "Added",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "added",
+            "type": "bool",
+            "description": "Whether the widget was added"
+          },
+          {
+            "id": "widget",
+            "type": "string",
+            "description": "The widget's id, when added"
+          },
+          {
+            "id": "groups",
+            "type": "json",
+            "description": "Its first numbers, [{key, label, values}]"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it was not added, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rejectedOut",
+      "type": "flow.return",
+      "title": "Refused by the command",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "added",
+            "type": "bool",
+            "description": "Whether the widget was added"
+          },
+          {
+            "id": "widget",
+            "type": "string",
+            "description": "The widget's id, when added"
+          },
+          {
+            "id": "groups",
+            "type": "json",
+            "description": "Its first numbers, [{key, label, values}]"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it was not added, or empty"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "dashboard"
+      },
+      "to": {
+        "node": "did",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "did",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dash",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "spec"
+      },
+      "to": {
+        "node": "read",
+        "pin": "spec"
+      }
+    },
+    {
+      "from": {
+        "node": "dash",
+        "pin": "record"
+      },
+      "to": {
+        "node": "read",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "dash",
+        "pin": "record"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "dash",
+        "pin": "record"
+      },
+      "to": {
+        "node": "why",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "dashboard"
+      },
+      "to": {
+        "node": "why",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "why",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "false",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "added"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "widget"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "groups"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "add",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "dashboard"
+      },
+      "to": {
+        "node": "args",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "args",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "args",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "spec"
+      },
+      "to": {
+        "node": "args",
+        "pin": "spec"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "size"
+      },
+      "to": {
+        "node": "args",
+        "pin": "size"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "note"
+      },
+      "to": {
+        "node": "args",
+        "pin": "note"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "addedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "true",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addedOut",
+        "pin": "added"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addedOut",
+        "pin": "widget"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "addedOut",
+        "pin": "groups"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addedOut",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "rejectedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "false",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rejectedOut",
+        "pin": "added"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rejectedOut",
+        "pin": "widget"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "rejectedOut",
+        "pin": "groups"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "message"
+      },
+      "to": {
+        "node": "rejectedOut",
+        "pin": "problem"
+      }
+    }
+  ]
+}
