@@ -1667,3 +1667,7 @@ For later parts:
 ## Forge 63l-3: what the research screens needed
 
 Forge's CRM draws company research (its `CRMApp.md` › *Built in forge 63l-3*). Foundation gained only two small things: *Open link* (`ui.openLink`) opens `http://` links as well as `https://` (a company's source page may be plain HTTP), and the renderer's icon map has `travel_explore` (the *Research* button). Part 63l is done.
+
+## Forge 62b-3: audiences, segments and a contact's marketing
+
+`gtmSegment` keeps its rules (stages, lowest score, source, topic) on the record, and the queries `gtm.contactMarketing`, `gtm.segmentMatches` and `gtm.topicCounts` read consent and suppression as the viewer, live ([GTM.md](../GTM.md) › *Built in forge 62b-3*). A later sender (62c, 62d) counts and picks its audience with `gtm.segmentMatches`' rules and `gtm.mayEmail`, never a copy of a count. In an `=` expression, a `let` inside a closure that reads another `let` of the closure can fail at run time with `interface conversion: interface {} is bool, not string`: compute the lookup once outside the closure (`fromPairs`) instead.
