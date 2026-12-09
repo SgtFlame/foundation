@@ -35,6 +35,11 @@ type Spec struct {
 	// OwnerField is the user relation field the dashboard's person applies
 	// to; the person is ignored without one.
 	OwnerField string `json:"ownerField,omitempty"`
+	// Format and Currency only say how the numbers are shown (mui.chart's
+	// and mui.metric's format: number, money, percent, duration); the
+	// query ignores them (forge 48a-2).
+	Format   string `json:"format,omitempty"`
+	Currency string `json:"currency,omitempty"`
 }
 
 // Filters are a dashboard's filters, as its record holds them.
