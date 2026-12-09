@@ -292,6 +292,13 @@ func Finish(args features.ServiceArgs, d Deps, key, code, providerError string) 
 	if terr != nil {
 		return done, log.Code("oauth_exchange_failed").Errorf("%s did not give the tokens: %s", s.provider.Title, terr.Code)
 	}
+	if x := s.provider.Exchange; x != nil {
+		long, _, terr := d.token(ctx, s.provider, reg, url.Values{"grant_type": {x.Grant}, x.Param: {t.AccessToken}})
+		if terr != nil {
+			return done, log.Code("oauth_exchange_failed").Errorf("%s did not give a long-lived token: %s", s.provider.Title, terr.Code)
+		}
+		t = long
+	}
 	account, err := d.account(ctx, s.provider, t, raw)
 	if err != nil {
 		return done, log.Code("oauth_account").Errorf("%s did not say who signed in", s.provider.Title)
@@ -322,6 +329,13 @@ func (d Deps) token(ctx context.Context, p connectors.OAuthProvider, reg Registr
 	_ = json.NewDecoder(http.MaxBytesReader(nil, res.Body, 1<<20)).Decode(&body)
 	if e, _ := body["error"].(string); e != "" {
 		return connections.Tokens{}, nil, &tokenError{Code: e, Status: res.StatusCode}
+	}
+	if e, ok := body["error"].(map[string]any); ok { // Meta's Graph API error (forge 66d-2)
+		code := "oauth_exception"
+		if n, _ := e["code"].(float64); n == 190 { // an expired or revoked token
+			code = "invalid_grant"
+		}
+		return connections.Tokens{}, nil, &tokenError{Code: code, Status: res.StatusCode}
 	}
 	if res.StatusCode >= 300 {
 		return connections.Tokens{}, nil, &tokenError{Code: "http_" + strconv.Itoa(res.StatusCode), Status: res.StatusCode}

@@ -29,6 +29,13 @@ type Options struct {
 	// test server's insights); nil checks only the shape of what
 	// account.insights gives (forge 66d-1).
 	Insights func(day string, followers int) error
+	// ImageRequired attaches an image to every post, for a network that
+	// takes no post without one (Instagram, forge 66d-2); it implies the
+	// image step.
+	ImageRequired bool
+	// NoDelete expects post.delete to be notSupported (Instagram's API
+	// cannot delete media) and skips the delete steps.
+	NoDelete bool
 	// Key is the prefix of the keys the suite publishes under; "ct" when
 	// empty. A real run passes a new one each time.
 	Key string
@@ -126,13 +133,22 @@ func Run(t *testing.T, call Caller, o Options) {
 		}
 	}
 
+	img := map[string]any{"name": "dot.png", "contentType": "image/png", "data": PNG, "alt": "A dot"}
+	first := map[string]any{"key": o.Key + "-1", "text": "Hello from the contract suite #axiom"}
+	if o.ImageRequired {
+		if _, err := call("post.create", map[string]any{"key": o.Key + "-bare", "text": "No picture"}); Code(err) != connectors.CodeInvalid {
+			t.Fatalf("a post without an image: %v, want invalid", err)
+		}
+		first["images"] = []any{img}
+	}
+
 	// Keyed: the same key twice is one post.
 	var p1, again social.Post
-	must("post.create", map[string]any{"key": o.Key + "-1", "text": "Hello from the contract suite #axiom"}, &p1)
+	must("post.create", first, &p1)
 	if p1.ID == "" || p1.URL == "" || p1.Posted == "" || p1.Text != "Hello from the contract suite #axiom" {
 		t.Fatalf("post.create gave %+v", p1)
 	}
-	must("post.create", map[string]any{"key": o.Key + "-1", "text": "Hello from the contract suite #axiom"}, &again)
+	must("post.create", first, &again)
 	if again.ID != p1.ID {
 		t.Fatalf("the same key published twice: %s and %s", p1.ID, again.ID)
 	}
@@ -141,8 +157,7 @@ func Run(t *testing.T, call Caller, o Options) {
 	if _, err := call("post.create", map[string]any{"key": o.Key + "-long", "text": strings.Repeat("a", acct.MaxLength+1)}); Code(err) != connectors.CodeInvalid {
 		t.Fatalf("a text past %d characters: %v, want invalid", acct.MaxLength, err)
 	}
-	if !o.NoImages {
-		img := map[string]any{"name": "dot.png", "contentType": "image/png", "data": PNG, "alt": "A dot"}
+	if !o.NoImages || o.ImageRequired {
 		many := make([]any, acct.MaxImages+1)
 		for i := range many {
 			many[i] = img
@@ -179,6 +194,12 @@ func Run(t *testing.T, call Caller, o Options) {
 	}
 
 	// Delete, twice; then it is missing.
+	if o.NoDelete {
+		if _, err := call("post.delete", map[string]any{"id": p1.ID}); Code(err) != connectors.CodeNotSupported {
+			t.Fatalf("post.delete: %v, want notSupported", err)
+		}
+		return
+	}
 	var del struct{ Deleted bool }
 	m = metricsResult{}
 	must("post.delete", map[string]any{"id": p1.ID}, &del)

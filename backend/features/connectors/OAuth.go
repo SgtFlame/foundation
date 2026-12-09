@@ -106,6 +106,19 @@ type OAuthProvider struct {
 	// "post" (client_id and client_secret in the form, the default) or
 	// "basic" (HTTP Basic).
 	TokenAuth string `json:"tokenAuth,omitempty"`
+	// Exchange, for a provider without refresh tokens (Meta, forge 66d-2),
+	// trades the access token a sign-in gives for a long-lived one at
+	// the token endpoint, and trades it again to refresh it before it
+	// expires.
+	Exchange *OAuthExchange `json:"exchange,omitempty"`
+}
+
+// OAuthExchange is a token endpoint grant that trades an access token for
+// a long-lived one: grant_type Grant with the token in Param (Meta's
+// fb_exchange_token).
+type OAuthExchange struct {
+	Grant string `json:"grant"`
+	Param string `json:"param"`
 }
 
 // AccountField forms (forge 26a-2): a dotted path into the token response

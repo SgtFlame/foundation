@@ -8,6 +8,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/social"
 	"github.com/SgtFlame/foundation/backend/features/social/bluesky"
 	"github.com/SgtFlame/foundation/backend/features/social/mastodon"
+	"github.com/SgtFlame/foundation/backend/features/social/meta"
 	socialnodes "github.com/SgtFlame/foundation/backend/features/social/nodes"
 	"github.com/SgtFlame/foundation/backend/features/social/socialtest"
 )
@@ -15,22 +16,23 @@ import (
 // Social publishing (forge 62h-2a): social.publishing@1, the contract for
 // social networks a business publishes to, and the Social test server with
 // its control call; Bluesky (app password) and Mastodon (access token)
-// in 62h-2b.
+// in 62h-2b; Facebook Pages and Instagram (social.meta, Facebook Login)
+// in 66d-2.
 func init() {
 	Register(Feature{
 		Name: "social",
 		Contribute: func(reg *extensions.Registry, env *Env) error {
 			social.Contribute(reg)
-			connectors.ContributeBuiltins(reg, "social", nil, []connectors.Type{bluesky.Type(), mastodon.Type()})
+			connectors.ContributeBuiltins(reg, "social", nil, []connectors.Type{bluesky.Type(), mastodon.Type(), meta.Type()})
 			socialtest.Contribute(reg)
-			socialnodes.Contribute(reg, func() string { return env.Knowledge().Root }) // Images for a post (62h-2c)
+			socialnodes.Contribute(reg, func() string { return env.Knowledge().Root })           // Images for a post (62h-2c)
 			socialtest.ContributeLive(reg, func() connections.Deps { return env.Connections() }) // socialtest.call, for forge socialtest
 			return nil
 		},
 		Adapter: func(o *adapter.Options) {
-			o.Types = append(o.Types, socialtest.Type(), bluesky.Type(), mastodon.Type())
+			o.Types = append(o.Types, socialtest.Type(), bluesky.Type(), mastodon.Type(), meta.Type())
 			o.Contracts = append(o.Contracts, social.Contract(), socialtest.ControlContract())
-			o.Impls = append(o.Impls, socialtest.Default.Impl(), bluesky.Impl(bluesky.Options{}), mastodon.Impl(mastodon.Options{}))
+			o.Impls = append(o.Impls, socialtest.Default.Impl(), bluesky.Impl(bluesky.Options{}), mastodon.Impl(mastodon.Options{}), meta.Impl(meta.Options{}))
 		},
 	})
 }
