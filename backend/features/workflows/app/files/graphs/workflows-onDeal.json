@@ -1,7 +1,7 @@
 {
   "id": "workflows-onDeal",
   "name": "A CRM deal changed (workflows)",
-  "description": "When a CRM deal is created or changed (forge 50a-3), starts the workflows whose CRM trigger listens to deals, as the app, with {event, id, record, old} as their trigger data.",
+  "description": "When a CRM deal is created or changed (forge 50a-3), starts the workflows whose CRM trigger listens to deals, as the app, with {event, id, record, old, stage, moved, won} as their trigger data: stage the deal's stage {id, name, category} (forge 50b-3), moved whether this change moved it to another stage (old holds only the fields a change replaced), won whether it now sits in a won stage having just got there (made or moved).",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:workflows",
@@ -22,23 +22,47 @@
       }
     },
     {
-      "id": "plan",
+      "id": "stageId",
       "type": "data.expression",
-      "title": "Which trigger, and its data",
       "position": {
         "x": 340,
         "y": 0
       },
       "config": {
+        "type": "string",
+        "expr": "string(record?.stage ?? \"\")"
+      }
+    },
+    {
+      "id": "stage",
+      "type": "records.get",
+      "title": "The deal's stage",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmStage"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "Which trigger, and its data",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
         "type": "json",
-        "expr": "{fire: record != nil, kind: \"trigger.crm\", key: \"crmDeal\", event: event, source: string(id) + \"-\" + string(int(record?._seq ?? 0)),\n data: {event: event, id: string(id), record: record, old: old}}"
+        "expr": "{fire: record != nil, kind: \"trigger.crm\", key: \"crmDeal\", event: event, source: string(id) + \"-\" + string(int(record?._seq ?? 0)),\n data: {event: event, id: string(id), record: record, old: old,\n   stage: st == nil ? nil : {id: string(st._id), name: st.name, category: st.category},\n   moved: old != nil \u0026\u0026 (\"stage\" in old) \u0026\u0026 string(old.stage ?? \"\") != string(record?.stage ?? \"\"),\n   won: st != nil \u0026\u0026 st.category == \"won\" \u0026\u0026 (old == nil || ((\"stage\" in old) \u0026\u0026 string(old.stage ?? \"\") != string(record?.stage ?? \"\")))}}"
       }
     },
     {
       "id": "go",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 0
       },
       "config": {
@@ -50,7 +74,7 @@
       "id": "goIf",
       "type": "flow.branch",
       "position": {
-        "x": 1020,
+        "x": 1700,
         "y": 0
       }
     },
@@ -58,7 +82,7 @@
       "id": "pKind",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 200
       },
       "config": {
@@ -70,7 +94,7 @@
       "id": "pKey",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 400
       },
       "config": {
@@ -82,7 +106,7 @@
       "id": "pEvent",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 600
       },
       "config": {
@@ -94,7 +118,7 @@
       "id": "pData",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 800
       },
       "config": {
@@ -106,7 +130,7 @@
       "id": "pSource",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 1000
       },
       "config": {
@@ -119,7 +143,7 @@
       "type": "flow.callGraph",
       "title": "Start the workflows listening",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 0
       },
       "config": {
@@ -207,6 +231,36 @@
       "to": {
         "node": "plan",
         "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "stageId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "stageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stage",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "stage",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "st"
       }
     },
     {

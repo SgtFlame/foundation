@@ -13,6 +13,7 @@
     "crmContact",
     "crmCompany",
     "crmDeal",
+    "crmStage",
     "taskItem",
     "nexusMessage",
     "nexusChannel"
@@ -87,6 +88,12 @@
       "graph": "qry-workflows-catalog",
       "title": "The step catalog",
       "description": "What a step may run as the viewer may, for the step picker: {steps: [{id, title, description, app, effect, input, outputs, perItem}], triggers, functions}; no params"
+    },
+    {
+      "name": "templates",
+      "graph": "qry-workflows-templates",
+      "title": "Workflow templates",
+      "description": "The built-in templates, each with the tool steps the viewer cannot run in missing: {templates: [{id, title, description, apps, fill, steps, missing}]}"
     }
   ],
   "roles": [
@@ -124,6 +131,7 @@
         "entity:crmContact.read",
         "entity:crmCompany.read",
         "entity:crmDeal.read",
+        "entity:crmStage.read",
         "entity:taskItem.read",
         "entity:nexusMessage.read",
         "entity:nexusChannel.read"
@@ -201,6 +209,13 @@
       "title": "Test a step",
       "effect": "write",
       "description": "Runs one step of a workflow's draft now (args {node, items?}: a wfNode id) on what the step before it last gave, its tool called as the workflow's agent for real, and keeps its output as the step's sample for the steps after it; gives {outputs, problem}. Test the trigger first, then each step in order"
+    },
+    {
+      "name": "fromTemplate",
+      "graph": "fn-workflows-fromTemplate",
+      "title": "Make a workflow from a template",
+      "effect": "write",
+      "description": "Makes a draft workflow from a built-in template (args {template, name?}; the templates query lists them: new-lead, won-deal, weekly-summary) with its trigger, the trigger's sample and its steps; gives {workflow, error}. The settings it leaves empty (the template's fill, such as which form or project) are for a person to fill in before publishing"
     }
   ],
   "triggers": [

@@ -26,6 +26,7 @@ const (
 	ChainID      = "workflows.chain"
 	TestInputID  = "workflows.testInput"
 	ParamValueID = "workflows.paramValue"
+	TemplatesID  = "workflows.templates"
 )
 
 var kinds = []string{livenodes.KindCommand, livenodes.KindAction, livenodes.KindTrigger, livenodes.KindQuery, cognition.KindFunction, cognition.KindAgent, uinodes.KindHandler}
@@ -38,6 +39,7 @@ func Contribute(reg *extensions.Registry) {
 	contributeChain(reg)
 	contributeTestInput(reg)
 	contributeParamValue(reg)
+	contributeTemplates(reg)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: ExpandID, Source: "workflows", Order: 980}, Title: "Expand parameters", Category: "Workflows",
 		Description: "Fills a workflow step's parameters for one item: every {{ expression }} in its strings is evaluated over $json (the item), $trigger (the run's trigger data), $node[\"Name\"].json (an earlier step's output), $now, $today and $vars, with the expression language's functions and addDays, addHours, formatDate, slug, firstName, pluck and default. A string that is one expression keeps the value's type (a number, a list). An expression that fails keeps its text and is listed in problems, so the step can fail with a reason rather than run with a guess.",
@@ -339,6 +341,37 @@ func contributeParamValue(reg *extensions.Registry) {
 			typ, _ := in["type"].(string)
 			v := workflows.ParamValue(plain(in["value"]), typ)
 			return cognition.Values{"value": v, "empty": v == nil}, "", nil
+		},
+	})
+}
+
+func contributeTemplates(reg *extensions.Registry) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: TemplatesID, Source: "workflows", Order: 988}, Title: "Workflow templates",
+		Category:    "Workflows",
+		Description: "The built-in workflow templates (forge 50b-3), each {id, title, description, apps, trigger, steps, fill}: the trigger and steps as {name, action, output, params, sample}, steps in order each following the one before by its output, and fill the settings a person must fill in (\"<step>: <field>\"). Given an id, also that one template, or nothing for an unknown id.",
+		Example:     "Workflow templates listing the templates for the app's New from a template menu",
+		Tags:        []string{"workflows", "templates"},
+		Kinds:       kinds,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "id", Name: "Id", Type: "string", Optional: true, Description: "A template's id, for template"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("templates", "Templates", "json", "Every template, in the order to list them"),
+				{ID: "template", Name: "Template", Type: "json", Description: "The template with that id; nothing when there is none"},
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			id, _ := in["id"].(string)
+			list := workflows.TemplateList()
+			var one any
+			for _, t := range list {
+				if m, ok := t.(map[string]any); ok && id != "" && m["id"] == id {
+					one = m
+				}
+			}
+			return cognition.Values{"templates": list, "template": one}, "", nil
 		},
 	})
 }
