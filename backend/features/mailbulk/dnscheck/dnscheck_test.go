@@ -89,3 +89,16 @@ func TestProblems(t *testing.T) {
 		t.Fatalf("%v", s)
 	}
 }
+
+// Static resolves only what it holds, case and a final dot aside.
+func TestStatic(t *testing.T) {
+	s := dnscheck.Static{TXT: map[string][]string{"ledgerly.test": {"v=spf1 include:amazonses.com ~all"}, "_dmarc.ledgerly.test": {"v=DMARC1; p=none"}},
+		CNAME: map[string]string{"a._domainkey.ledgerly.test": "a.dkim.amazonses.com", "b._domainkey.ledgerly.test": "b.dkim.amazonses.com"}}
+	rep := dnscheck.Run(context.Background(), s, "Ledgerly.test.", recs)
+	if !rep.Ready {
+		t.Fatalf("not ready: %+v", rep)
+	}
+	if _, err := s.LookupCNAME(context.Background(), "nope.test"); err == nil {
+		t.Errorf("a name it does not hold resolved")
+	}
+}
