@@ -111,3 +111,15 @@ The go-to-market library app (forge iteration 62, `forge/documentation/plans/062
 **Events**: the triggers `onBulkDelivered`, `onBulkBounced`, `onBulkComplained`, `onBulkOpened` and `onBulkClicked` (any connection's `mail.bulk@1` events) enqueue `gtm-sendEvent` as the app, once per event, keyed by the message. It marks the row (delivered never replaces bounced or complained; a transient bounce keeps only the reason), suppresses the address at once on a permanent bounce or a complaint, from any send, and after one, once 100 emails of the send went, pauses the send past its bounce or complaint limit. An event that comes before its batch kept the message id tries again, up to five times.
 
 Test: crm `TestGTMSends` (forge).
+
+## Built in forge 62c-1d: link tracking
+
+**The redirector** (`features/gtm/prefs/track.go`, served beside the preference centre at `/t/<token>`, no session): a token `t<tenant>.<row key>.<base64url(address) or o>.<mac>` is signed with the tenant's preferences key for one `gtmSendTo` row and one address, so the redirector leads only where the email linked (never an open redirect) and a token moved to another row is refused (404). A GET notes the click as the app (`openedAt` and `clickedAt` once, `lastUrl` each time; a click is also an open) and answers 302 to the address, or a 1×1 GIF for the open image (`o`); a HEAD (link checkers) notes nothing; a row that is gone still leads on. Only `http`/`https` addresses of up to 2 000 characters are tracked.
+
+**Track links** (`gtm.trackLinks`, `gtmprefs.Track`): an HTML body's links become merge fields `{{track1}}`… (links holding a merge field such as `{{preferences}}`, `mailto:` and links past the 50th stay as they are), with each row's signed links as its merge values, plus `{{trackOpen}}`, the open image, when asked. The send job tracks links unless the send's new `trackLinks` is off, and adds the image only when `trackOpens` is on (off by default: many readers block it and privacy proxies open everything). Clicks are kept on the recipient row; the touch records of 62f will read them from there.
+
+**The Sending tab** is Forge's (`gtmapp`, `/sending`, documented in forge's `GoToMarketApp.md`).
+
+Fixed: `gtm-sendEvent`'s limit check called `sprintf`, which `expr` lacks, so a send's first bounce or complaint event died after marking its row; and a batch that read recipients as still queued just after the batch before it sent them (projection lag) wrote them back to *sent* over *delivered*: the provider answers `duplicate` for those (the per-recipient key), and the batch now leaves such rows alone (seen in the 62c-1d walk).
+
+Test: crm `TestGTMSends` (a tracked link redirects, notes the click, and refuses another row) and `TestGTMSendingApp` (forge); `go test ./features/gtm/prefs -run 'TestTrack'`.
