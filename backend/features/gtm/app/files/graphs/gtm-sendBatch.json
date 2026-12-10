@@ -1,7 +1,7 @@
 {
   "id": "gtm-sendBatch",
   "name": "Send a batch of an email send",
-  "description": "The job sending one batch of an email send (forge 62c-1c), as the app, keyed by the send so its batches run one at a time, enqueued by gtm.send.schedule, gtm.send.resume and the batch before it with an id naming the send, its generation and the batch. Does nothing unless the send is scheduled or sending in that generation. Refuses to send, pausing the send, without the app's postal address setting. The first batch lists the audience: the contacts of the send's segment (its ideal customer profile's saved view narrowed by its rules; every contact without one) who have an address and a granted consent for the topic, as queued recipients (gtmSendTo, matched on \u003csend\u003e-\u003ccontact\u003e, so a rerun lists nobody twice), then enqueues the next. Each later batch takes up to 50 queued recipients and checks each again now: its latest consent for the topic granted with basis consent, its address and domain not suppressed; the others are skipped with the reason. It takes the connection's shared allowance (Send allowance: the dailyCap and perSecond settings), waiting for its pace or, when the day's cap is spent, enqueueing itself again for when it resets. Its links go through the tenant's redirector unless the send's trackLinks is off, with an open image when trackOpens is on (forge 62c-1d: Track links). Each email carries List-Unsubscribe and List-Unsubscribe-Post (RFC 8058) with the contact's one-click link and a footer with the postal address and the preferences link; mail.bulk's send goes under the job's id as its key and each recipient's key, so a retry sends nobody twice. Sent recipients keep their message ids, rejected ones the reason, deferred ones stay queued, and a duplicate (sent by an earlier batch, read as queued before its row caught up) is left as that batch and its events made it; a refused batch pauses the send with the reason. When no recipient is queued, the send is sent.",
+  "description": "The job sending one batch of an email send (forge 62c-1c), as the app, keyed by the send so its batches run one at a time, enqueued by gtm.send.schedule, gtm.send.resume and the batch before it with an id naming the send, its generation and the batch. Does nothing unless the send is scheduled or sending in that generation. Refuses to send, pausing the send, without the app's postal address setting. The first batch lists the audience: the contacts of the send's segment (its ideal customer profile's saved view narrowed by its rules; every contact without one) who have an address and a granted consent for the topic, as queued recipients (gtmSendTo, matched on \u003csend\u003e-\u003ccontact\u003e, so a rerun lists nobody twice), then enqueues the next. Each later batch takes up to 50 queued recipients and checks each again now: its latest consent for the topic granted with basis consent, its address and domain not suppressed; the others are skipped with the reason. It takes the connection's shared allowance (Send allowance: the dailyCap and perSecond settings), waiting for its pace or, when the day's cap is spent, enqueueing itself again for when it resets. Its links go through the tenant's redirector unless the send's trackLinks is off, with an open image when trackOpens is on (forge 62c-1d: Track links). A designed send (forge 62d-2) goes as drawn, its footer filled with the postal address; one testing a subject B gives each recipient A or B by Stable bucket of its key, salted by the send, kept on its row. Each email carries List-Unsubscribe and List-Unsubscribe-Post (RFC 8058) with the contact's one-click link and a footer with the postal address and the preferences link; mail.bulk's send goes under the job's id as its key and each recipient's key, so a retry sends nobody twice. Sent recipients keep their message ids, rejected ones the reason, deferred ones stay queued, and a duplicate (sent by an earlier batch, read as queued before its row caught up) is left as that batch and its events made it; a refused batch pauses the send with the reason. When no recipient is queued, the send is sent.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:gtm",
@@ -796,7 +796,7 @@
       },
       "config": {
         "type": "string",
-        "expr": "let p = replace(replace(replace(trim(string(postal ?? \"\")), \"\u0026\", \"\u0026amp;\"), \"\u003c\", \"\u0026lt;\"), \"\u003e\", \"\u0026gt;\");\ntrim(string(record?.html ?? \"\")) == \"\" ? \"\" : string(record.html) + \"\u003chr\u003e\u003cp style=\\\"font-size:12px;color:#666\\\"\u003e\" + replace(p, \"\\n\", \"\u003cbr\u003e\") + \"\u003cbr\u003e\u003ca href=\\\"{{preferences}}\\\"\u003eUnsubscribe or choose what you get\u003c/a\u003e\u003c/p\u003e\""
+        "expr": "let p = replace(replace(replace(trim(string(postal ?? \"\")), \"\u0026\", \"\u0026amp;\"), \"\u003c\", \"\u0026lt;\"), \"\u003e\", \"\u0026gt;\");\nrecord?.designed == true ? string(record?.html ?? \"\") : trim(string(record?.html ?? \"\")) == \"\" ? \"\" : string(record.html) + \"\u003chr\u003e\u003cp style=\\\"font-size:12px;color:#666\\\"\u003e\" + replace(p, \"\\n\", \"\u003cbr\u003e\") + \"\u003cbr\u003e\u003ca href=\\\"{{preferences}}\\\"\u003eUnsubscribe or choose what you get\u003c/a\u003e\u003c/p\u003e\""
       }
     },
     {
@@ -809,6 +809,15 @@
       "config": {
         "type": "json",
         "expr": "map(judge.ok[:int(granted)], {string(#.key)})"
+      }
+    },
+    {
+      "id": "bucket",
+      "type": "data.bucket",
+      "title": "Each recipient's share, for subject B",
+      "position": {
+        "x": 3060,
+        "y": 1000
       }
     },
     {
@@ -841,7 +850,7 @@
       "title": "Its tracked links",
       "position": {
         "x": 3060,
-        "y": 1000
+        "y": 1200
       }
     },
     {
@@ -854,7 +863,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let s = record;\nlet html = string(tracked ?? \"\");\nlet text = trim(string(s?.text ?? \"\")) == \"\" ? \"\" : string(s.text) + \"\\n\\n--\\n\" + trim(string(postal ?? \"\")) + \"\\nUnsubscribe or choose what you get: {{preferences}}\";\nlet recips = map(judge.ok[:int(granted)], {\n  let u = string(urls?.[string(#.contact)] ?? \"\");\n  let nm = trim(string(#.name ?? \"\"));\n  {key: string(#.key), to: string(#.address), name: nm,\n   merge: fromPairs(concat(toPairs(tmerge?.[string(#.key)] ?? {}), [[\"firstName\", len(split(nm, \" \")) \u003e 0 ? split(nm, \" \")[0] : \"\"], [\"preferences\", u]])),\n   headers: u == \"\" ? {} : {\"List-Unsubscribe\": \"\u003c\" + u + \"/unsubscribe\u003e\", \"List-Unsubscribe-Post\": \"List-Unsubscribe=One-Click\"}} });\n{from: string(s?.from ?? \"\"), fromName: string(s?.fromName ?? \"\"), replyTo: string(s?.replyTo ?? \"\"), subject: string(s?.subject ?? \"\"),\n html: html, text: text, tags: [send], recipients: recips, any: len(recips) \u003e 0}"
+        "expr": "let s = record;\nlet designed = s?.designed == true;\nlet sb = trim(string(s?.subjectB ?? \"\"));\nlet share = float(s?.splitB ?? 50);\nlet ab = sb != \"\" \u0026\u0026 share \u003e= 1 \u0026\u0026 share \u003c= 99;\nlet pa = replace(trim(string(postal ?? \"\")), \"\\n\", \", \");\nlet html = string(tracked ?? \"\");\nlet text = designed ? string(s?.text ?? \"\") : trim(string(s?.text ?? \"\")) == \"\" ? \"\" : string(s.text) + \"\\n\\n--\\n\" + trim(string(postal ?? \"\")) + \"\\nUnsubscribe or choose what you get: {{preferences}}\";\nlet recips = map(judge.ok[:int(granted)], {\n  let k = string(#.key);\n  let v = ab \u0026\u0026 float(buckets?.[k] ?? 0) \u003c share ? \"b\" : \"a\";\n  let u = string(urls?.[string(#.contact)] ?? \"\");\n  let nm = trim(string(#.name ?? \"\"));\n  let fn = len(split(nm, \" \")) \u003e 0 ? split(nm, \" \")[0] : \"\";\n  let subj = v == \"b\" ? sb : string(s?.subject ?? \"\");\n  {key: k, to: string(#.address), name: nm, variant: v,\n   merge: fromPairs(concat(toPairs(tmerge?.[k] ?? {}), [[\"firstName\", fn], [\"preferences\", u], [\"postalAddress\", pa], [\"subject\", replace(replace(subj, \"{{firstName}}\", fn), \"{{name}}\", nm)]])),\n   headers: u == \"\" ? {} : {\"List-Unsubscribe\": \"\u003c\" + u + \"/unsubscribe\u003e\", \"List-Unsubscribe-Post\": \"List-Unsubscribe=One-Click\"}} });\n{from: string(s?.from ?? \"\"), fromName: string(s?.fromName ?? \"\"), replyTo: string(s?.replyTo ?? \"\"), subject: ab ? \"{{subject}}\" : string(s?.subject ?? \"\"),\n html: html, text: text, tags: [send], recipients: map(recips, {{key: #.key, to: #.to, name: #.name, merge: #.merge, headers: #.headers}}),\n variants: fromPairs(map(recips, {[#.key, #.variant]})), any: len(recips) \u003e 0}"
       }
     },
     {
@@ -1143,7 +1152,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "concat(judge.skip, map(filter(results ?? [], {!(string(#.status ?? \"\") in [\"deferred\", \"duplicate\"])}), {\n  let st = string(#.status ?? \"\");\n  {key: string(#.key), status: st == \"accepted\" ? \"sent\" : \"rejected\", messageId: string(#.messageId ?? \"\"),\n   reason: st == \"rejected\" ? string(#.reason ?? \"\") : \"\", sentAt: time, batch: plan.n} }))"
+        "expr": "concat(judge.skip, map(filter(results ?? [], {!(string(#.status ?? \"\") in [\"deferred\", \"duplicate\"])}), {\n  let st = string(#.status ?? \"\");\n  {key: string(#.key), status: st == \"accepted\" ? \"sent\" : \"rejected\", messageId: string(#.messageId ?? \"\"), variant: string(mail.variants?.[string(#.key)] ?? \"a\"),\n   reason: st == \"rejected\" ? string(#.reason ?? \"\") : \"\", sentAt: time, batch: plan.n} }))"
       }
     },
     {
@@ -1232,7 +1241,7 @@
       "type": "data.expression",
       "position": {
         "x": 3060,
-        "y": 1200
+        "y": 1400
       },
       "config": {
         "type": "string",
@@ -1244,7 +1253,7 @@
       "type": "data.expression",
       "position": {
         "x": 3060,
-        "y": 1400
+        "y": 1600
       },
       "config": {
         "type": "string",
@@ -1256,7 +1265,7 @@
       "type": "data.expression",
       "position": {
         "x": 3060,
-        "y": 1600
+        "y": 1800
       },
       "config": {
         "type": "json",
@@ -1280,7 +1289,7 @@
       "type": "data.expression",
       "position": {
         "x": 3060,
-        "y": 1800
+        "y": 2000
       },
       "config": {
         "type": "string",
@@ -2395,6 +2404,46 @@
       "to": {
         "node": "mail",
         "pin": "tracked"
+      }
+    },
+    {
+      "from": {
+        "node": "rowKeys",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bucket",
+        "pin": "keys"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "bucket",
+        "pin": "salt"
+      }
+    },
+    {
+      "from": {
+        "node": "bucket",
+        "pin": "buckets"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "buckets"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sentRows",
+        "pin": "mail"
       }
     },
     {

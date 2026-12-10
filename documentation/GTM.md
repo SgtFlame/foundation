@@ -123,3 +123,17 @@ Test: crm `TestGTMSends` (forge).
 Fixed: `gtm-sendEvent`'s limit check called `sprintf`, which `expr` lacks, so a send's first bounce or complaint event died after marking its row; and a batch that read recipients as still queued just after the batch before it sent them (projection lag) wrote them back to *sent* over *delivered*: the provider answers `duplicate` for those (the per-recipient key), and the batch now leaves such rows alone (seen in the 62c-1d walk).
 
 Test: crm `TestGTMSends` (a tracked link redirects, notes the click, and refuses another row) and `TestGTMSendingApp` (forge); `go test ./features/gtm/prefs -run 'TestTrack'`.
+
+## Built in forge 62d-2: email campaigns
+
+**A campaign is a send with a design** (no new type: one send job, one report). `gtmSend` gains `blocks` and `theme` (Foundation's `emailhtml` design, `BulkMail.md` › *Built in forge 62d-1*), `preheader`, `subjectB` and `splitB` (the share, 1 to 99 %, 50 by default, that gets subject B), `designed` and `testTo`; `gtmSendTo` gains `variant` (`a` or `b`).
+
+**Scheduling draws it**: `gtm.send.schedule` runs *Render email HTML* over the blocks, theme, preheader and subject; with a design it refuses while Render leaves anything out (`fix its design first: blocks[2].href: …`), then writes the drawn `html` and `text` and `designed: true` in the same commit. A designed send's batches send that HTML as it is (its footer is the design's, with `{{postalAddress}}`, filled from the setting with its lines joined by commas, and `{{preferences}}`), tracked as before; a send without a design keeps 62c-1c's appended footer.
+
+**A/B subjects**: when `subjectB` is set, each batch gives each recipient A or B by *Stable bucket* (`data.bucket`, Foundation's cognition data nodes: FNV-1a of the send's id and the recipient's key, 0 to 99, B under `splitB`), so a retry, another process or a resumed send gives everyone the same subject; the subject goes as the merge field `{{subject}}` with `{{firstName}}` and `{{name}}` filled first, and the row keeps its `variant`.
+
+**Queries**: `gtm.sendReport {send}` counts the recipients by status and, per variant, those that went, were delivered, opened, clicked, bounced, complained or rejected, with rates over those that went, and the topic's withdrawals since the send started, all with *Aggregate*, so it stays light for large sends; `gtm.emailPreview {send}` draws the design as it stands (html, text, links, problems), again on every change.
+
+**Tools**: `gtm.emailDraft` makes a draft send from a design (name, topic, blocks, theme, preheader, subject, subject B and its share, campaign, segment) or changes a draft one's, and gives the problems Render found; `gtm.sendTest {send, to?}` sends the send as it stands to one address (else its reply-to or from), once per subject, marked `[Test]`, with sample merge values and a placeholder unsubscribe link, under a new key, writing no recipient rows, and keeps the address as `testTo`. The 🖋️ Content writer mode drafts campaigns with `gtm.emailDraft` (and has `gtm.topics` and `gtm.sendTest`).
+
+Test: crm `TestGTMCampaigns` (forge).

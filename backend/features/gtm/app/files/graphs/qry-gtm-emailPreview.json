@@ -1,0 +1,323 @@
+{
+  "id": "qry-gtm-emailPreview",
+  "name": "emailPreview",
+  "description": "An email send's design drawn as it would go (forge 62d-2): Render email HTML of its blocks, theme, preheader and subject, run again whenever the send changes, as the viewer; a send without a design gives its own html and text. Merge fields stay as {{field}}. Gives html, text, links, problems (path and message of what the design leaves out), designed. params {send}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "query": "emailPreview",
+    "title": "An email send's preview",
+    "description": "An email send's design drawn as it would go, kept current as the design changes. params {send}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "send": {
+          "type": "string",
+          "description": "The email send's id"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "name": "send",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(send ?? \"\") == \"\" ? \"none\" : string(send)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The send",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSend"
+      }
+    },
+    {
+      "id": "blocksIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "record?.blocks ?? []"
+      }
+    },
+    {
+      "id": "themeIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "record?.theme ?? {}"
+      }
+    },
+    {
+      "id": "preIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.preheader ?? \"\")"
+      }
+    },
+    {
+      "id": "titleIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.subject ?? \"\")"
+      }
+    },
+    {
+      "id": "render",
+      "type": "email.render",
+      "title": "Its design drawn",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let designed = len(record?.blocks ?? []) \u003e 0;\n{problem: record == nil ? \"there is no such email send\" : \"\", designed: designed,\n html: designed ? html : string(record?.html ?? \"\"), text: designed ? text : string(record?.text ?? \"\"),\n links: designed ? links : 0, problems: designed ? problems : []}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "send"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "blocksIn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "themeIn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "preIn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "titleIn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "blocksIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "themeIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "theme"
+      }
+    },
+    {
+      "from": {
+        "node": "preIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "preheader"
+      }
+    },
+    {
+      "from": {
+        "node": "titleIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "result",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "html"
+      },
+      "to": {
+        "node": "result",
+        "pin": "html"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "text"
+      },
+      "to": {
+        "node": "result",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "links"
+      },
+      "to": {
+        "node": "result",
+        "pin": "links"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "problems"
+      },
+      "to": {
+        "node": "result",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

@@ -1,0 +1,809 @@
+{
+  "id": "fn-gtm-emailDraft",
+  "name": "Draft an email campaign",
+  "description": "Makes a draft email send from a design, or changes a draft one's (forge 62d-2), as the caller: name, topic (an id from gtm.topics), the blocks and theme Render email HTML draws, preheader, subject and an optional subject B with its share; campaign and segment when given. Only a send still in draft changes; nothing is sent until a marketer schedules it. Gives the send's id, whether it was made, and what Render email HTML left out of the design (path and message), to fix before it can be scheduled.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "type": "string",
+            "description": "A draft send to change; a new one is made when left out"
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "description": "What the campaign is called, e.g. December newsletter"
+          },
+          {
+            "id": "topic",
+            "type": "string",
+            "description": "The topic's id (gtm.topics): only contacts who consented to it get it"
+          },
+          {
+            "id": "campaign",
+            "type": "string",
+            "description": "The campaign it belongs to, when there is one"
+          },
+          {
+            "id": "segment",
+            "type": "string",
+            "description": "Who it goes to; every consenting contact when left out"
+          },
+          {
+            "id": "subject",
+            "type": "string",
+            "description": "The subject; {{firstName}} and {{name}} are filled per contact"
+          },
+          {
+            "id": "subjectB",
+            "type": "string",
+            "description": "A second subject to test against the first, when wanted"
+          },
+          {
+            "id": "splitB",
+            "type": "number",
+            "description": "The share of recipients who get subject B, 1 to 99 (50 when left out)"
+          },
+          {
+            "id": "preheader",
+            "type": "string",
+            "description": "The line inboxes show after the subject"
+          },
+          {
+            "id": "blocks",
+            "type": "json",
+            "description": "The design's blocks in order: header {logo, title, text}, text {text: Markdown with # and ## headings, - lists, **bold**, *italic*, [label](https://…)}, image {src, alt, href}, button {label, href}, columns {columns: [{blocks}]}, divider, spacer {height}, offer {title, text, code, label, href}, footer {text}"
+          },
+          {
+            "id": "theme",
+            "type": "json",
+            "description": "Colours and font: {accent, background, body, text, muted, line, buttonText (#rrggbb), font, width, radius}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(send ?? \"\") == \"\" ? \"none\" : string(send)"
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The draft to change",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSend"
+      }
+    },
+    {
+      "id": "render",
+      "type": "email.render",
+      "title": "The design checked",
+      "position": {
+        "x": 340,
+        "y": 200
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What it becomes",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let changing = string(send ?? \"\") != \"\";\nlet bs = type(blocks) == \"array\" ? blocks : [];\nlet vals = fromPairs(filter([\n  [\"name\", trim(string(name ?? \"\"))], [\"topic\", string(topic ?? \"\")], [\"campaign\", string(campaign ?? \"\")], [\"segment\", string(segment ?? \"\")],\n  [\"subject\", string(subject ?? \"\")], [\"subjectB\", string(subjectB ?? \"\")], [\"preheader\", string(preheader ?? \"\")]], {#[1] != \"\"}));\nlet more = fromPairs(concat(\n  len(bs) \u003e 0 ? [[\"blocks\", bs]] : [],\n  type(theme) == \"map\" ? [[\"theme\", theme]] : [],\n  splitB != nil \u0026\u0026 float(splitB) \u003e 0 ? [[\"splitB\", float(splitB)]] : []));\nlet fields = fromPairs(concat(toPairs(vals), toPairs(more)));\n{problem: changing \u0026\u0026 record == nil ? \"there is no email send \" + send\n   : changing \u0026\u0026 string(record.status ?? \"\") != \"draft\" ? \"it is \" + string(record.status) + \", not a draft: only a draft's design changes\"\n   : !changing \u0026\u0026 len(bs) == 0 ? \"give the design's blocks\"\n   : !changing \u0026\u0026 string(topic ?? \"\") == \"\" ? \"give its topic's id (gtm.topics lists them)\"\n   : !changing \u0026\u0026 trim(string(name ?? \"\")) == \"\" ? \"give it a name\"\n   : splitB != nil \u0026\u0026 (float(splitB) \u003c 1 || float(splitB) \u003e 99) ? \"the share that gets subject B must be from 1 to 99%\" : \"\",\n changing: changing, id: changing ? string(send) : id,\n create: {entity: \"gtmSend\", values: fromPairs(concat(toPairs(fields), [[\"status\", \"draft\"]]))},\n update: {entity: \"gtmSend\", set: fields}}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "title": "Not drafted",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why nothing changed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "changing",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.changing"
+      }
+    },
+    {
+      "id": "modeIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "createArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.create"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "title": "Make the draft",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "updateArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.update"
+      }
+    },
+    {
+      "id": "change",
+      "type": "live.sendCommand",
+      "title": "Change the draft",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "madeFlag",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "!plan.changing"
+      }
+    },
+    {
+      "id": "okOut",
+      "type": "flow.return",
+      "title": "Drafted",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "type": "string",
+            "description": "The draft send's id"
+          },
+          {
+            "id": "created",
+            "type": "bool",
+            "description": "Whether a new draft was made"
+          },
+          {
+            "id": "problems",
+            "type": "json",
+            "description": "What Render email HTML left out of the design ([{path, message}]); fix them before it is scheduled"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failedOut",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why nothing changed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed2Out",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why nothing changed"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "blocks"
+      },
+      "to": {
+        "node": "render",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "theme"
+      },
+      "to": {
+        "node": "render",
+        "pin": "theme"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "preheader"
+      },
+      "to": {
+        "node": "render",
+        "pin": "preheader"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subject"
+      },
+      "to": {
+        "node": "render",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "topic"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "campaign"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "campaign"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "segment"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "segment"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subject"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "subject"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subjectB"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "subjectB"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "splitB"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "splitB"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "preheader"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "preheader"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "blocks"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "theme"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "theme"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "modeIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "changing",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "changing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "modeIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "modeIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "createArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "modeIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updateArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "updateArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeFlag",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "madeFlag",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "created"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "problems"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failed2Out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failed2Out",
+        "pin": "error"
+      }
+    }
+  ]
+}

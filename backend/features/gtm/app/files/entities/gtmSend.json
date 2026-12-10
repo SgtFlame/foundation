@@ -2,7 +2,7 @@
   "id": "gtmSend",
   "name": "Email send",
   "owner": "app:gtm",
-  "description": "One bulk email to a segment's contacts who consented to its topic (forge 62c-1c), through a mail.bulk connection: scheduled by gtm.send.schedule, sent in batches of up to 50 by the keyed gtm-sendBatch job, each batch checking every contact's consent and suppression at that moment, with a one-click unsubscribe header and a footer with the postal address and the preferences link. Paused on its own when bounces or complaints pass its limits.",
+  "description": "One bulk email to a segment's contacts who consented to its topic (forge 62c-1c), through a mail.bulk connection: scheduled by gtm.send.schedule, sent in batches of up to 50 by the keyed gtm-sendBatch job, each batch checking every contact's consent and suppression at that moment, with a one-click unsubscribe header and a footer with the postal address and the preferences link. Paused on its own when bounces or complaints pass its limits. A campaign (forge 62d-2) is a send with a design: its blocks and theme are drawn into its html and text when it is scheduled, and an optional subject B goes to a stable share of its recipients.",
   "titleField": "name",
   "fields": [
     {
@@ -71,6 +71,49 @@
       "name": "Subject",
       "type": "text",
       "description": "The subject; {{name}} and {{firstName}} are filled per contact"
+    },
+    {
+      "id": "preheader",
+      "name": "Preheader",
+      "type": "text",
+      "description": "The line inboxes show after the subject (forge 62d-2)"
+    },
+    {
+      "id": "subjectB",
+      "name": "Subject B",
+      "type": "text",
+      "description": "A second subject to test against the first: each recipient gets A or B by a stable hash of its key; none when empty"
+    },
+    {
+      "id": "splitB",
+      "name": "B share (%)",
+      "type": "number",
+      "description": "The share of recipients who get subject B, 1 to 99",
+      "default": 50
+    },
+    {
+      "id": "blocks",
+      "name": "Design",
+      "type": "json",
+      "description": "The email's blocks in order ([{type, …}]: header, text, image, button, columns, divider, spacer, offer, footer), drawn by Render email HTML when it is scheduled; when set, html and text are made from it"
+    },
+    {
+      "id": "theme",
+      "name": "Theme",
+      "type": "json",
+      "description": "The design's colours, font and width: {background, body, text, muted, accent, line, buttonText, font, width, radius}"
+    },
+    {
+      "id": "designed",
+      "name": "Designed",
+      "type": "bool",
+      "description": "Whether html and text were drawn from the design (they carry their own footer), set when it is scheduled"
+    },
+    {
+      "id": "testTo",
+      "name": "Test address",
+      "type": "text",
+      "description": "Where the last test send went"
     },
     {
       "id": "html",

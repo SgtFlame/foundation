@@ -99,6 +99,22 @@
       "description": "The batch it went in"
     },
     {
+      "id": "variant",
+      "name": "Variant",
+      "type": "enum",
+      "description": "The subject it got: A, or B when the send tests a second subject",
+      "options": [
+        {
+          "id": "a",
+          "name": "A"
+        },
+        {
+          "id": "b",
+          "name": "B"
+        }
+      ]
+    },
+    {
       "id": "sentAt",
       "name": "Sent at",
       "type": "dateTime",
