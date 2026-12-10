@@ -150,7 +150,7 @@
       "graph": "cmd-gtm-booking-make",
       "action": "entity:gtmBooking.create",
       "title": "Book a meeting",
-      "description": "Books a time on a booking page (args page, rep, start, name, email, company?, zone?, answers?, cancelToken): checks the page is active, the rep is one of its reps, the time is on the page's grid, its length, after the notice and inside the days ahead, the answers to required questions, and that the rep has no booking or calendar event then (with buffers); claims the time with a booked-slot record of its own id in the same commit, so a second visitor's claim is refused with slot_taken; the app then follows it up."
+      "description": "Books a time on a booking page (args page, rep, start, name, email, company?, zone?, answers?, cancelToken, cancelUrl?): checks the page is active, the rep is one of its reps, the time is on the page's grid, its length, after the notice and inside the days ahead, the answers to required questions, and that the rep has no booking or calendar event then (with buffers); claims the time with a booked-slot record of its own id in the same commit, so a second visitor's claim is refused with slot_taken; the app then follows it up."
     },
     {
       "type": "booking.cancel",
