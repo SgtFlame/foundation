@@ -137,3 +137,7 @@ Test: crm `TestGTMSends` (a tracked link redirects, notes the click, and refuses
 **Tools**: `gtm.emailDraft` makes a draft send from a design (name, topic, blocks, theme, preheader, subject, subject B and its share, campaign, segment) or changes a draft one's, and gives the problems Render found; `gtm.sendTest {send, to?}` sends the send as it stands to one address (else its reply-to or from), once per subject, marked `[Test]`, with sample merge values and a placeholder unsubscribe link, under a new key, writing no recipient rows, and keeps the address as `testTo`. The 🖋️ Content writer mode drafts campaigns with `gtm.emailDraft` (and has `gtm.topics` and `gtm.sendTest`).
 
 Test: crm `TestGTMCampaigns` (forge).
+
+## Changed in forge 62d-4
+- `gtm.emailDraft`'s inputs are all optional in its schema (On call pins with `optional`), so a model changing a draft passes only `send` and what changes; the graph still refuses a new draft without blocks, topic or name.
+- `gtm.emailPreview` fills `{{postalAddress}}` (HTML-escaped in the html, newlines as ", ") from the app's `postalAddress` setting when it is set, so a preview's footer reads as the email goes.

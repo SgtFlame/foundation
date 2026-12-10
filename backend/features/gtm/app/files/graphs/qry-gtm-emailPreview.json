@@ -1,7 +1,7 @@
 {
   "id": "qry-gtm-emailPreview",
   "name": "emailPreview",
-  "description": "An email send's design drawn as it would go (forge 62d-2): Render email HTML of its blocks, theme, preheader and subject, run again whenever the send changes, as the viewer; a send without a design gives its own html and text. Merge fields stay as {{field}}. Gives html, text, links, problems (path and message of what the design leaves out), designed. params {send}.",
+  "description": "An email send's design drawn as it would go (forge 62d-2): Render email HTML of its blocks, theme, preheader and subject, run again whenever the send changes, as the viewer; a send without a design gives its own html and text. Merge fields stay as {{field}}, but for the postal address, filled from the app's setting when set (forge 62d-4). Gives html, text, links, problems (path and message of what the design leaves out), designed. params {send}.",
   "kind": "data.query",
   "version": 1,
   "owner": "app:gtm",
@@ -111,6 +111,19 @@
       }
     },
     {
+      "id": "postal",
+      "type": "apps.setting",
+      "title": "The postal address",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "gtm",
+        "key": "postalAddress"
+      }
+    },
+    {
       "id": "render",
       "type": "email.render",
       "title": "Its design drawn",
@@ -128,7 +141,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let designed = len(record?.blocks ?? []) \u003e 0;\n{problem: record == nil ? \"there is no such email send\" : \"\", designed: designed,\n html: designed ? html : string(record?.html ?? \"\"), text: designed ? text : string(record?.text ?? \"\"),\n links: designed ? links : 0, problems: designed ? problems : []}"
+        "expr": "let designed = len(record?.blocks ?? []) \u003e 0;\nlet pa = replace(trim(string(postal ?? \"\")), \"\\n\", \", \");\nlet paHtml = replace(replace(replace(pa, \"\u0026\", \"\u0026amp;\"), \"\u003c\", \"\u0026lt;\"), \"\u003e\", \"\u0026gt;\");\nlet h = designed \u0026\u0026 pa != \"\" ? replace(html, \"{{postalAddress}}\", paHtml) : html;\nlet tx = designed \u0026\u0026 pa != \"\" ? replace(text, \"{{postalAddress}}\", pa) : text;\n{problem: record == nil ? \"there is no such email send\" : \"\", designed: designed,\n html: designed ? h : string(record?.html ?? \"\"), text: designed ? tx : string(record?.text ?? \"\"),\n links: designed ? links : 0, problems: designed ? problems : []}"
       }
     },
     {
@@ -297,6 +310,16 @@
       "to": {
         "node": "result",
         "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "postal",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "postal"
       }
     },
     {

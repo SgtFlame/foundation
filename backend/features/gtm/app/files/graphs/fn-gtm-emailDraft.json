@@ -18,56 +18,67 @@
           {
             "id": "send",
             "type": "string",
+            "optional": true,
             "description": "A draft send to change; a new one is made when left out"
           },
           {
             "id": "name",
             "type": "string",
+            "optional": true,
             "description": "What the campaign is called, e.g. December newsletter"
           },
           {
             "id": "topic",
             "type": "string",
+            "optional": true,
             "description": "The topic's id (gtm.topics): only contacts who consented to it get it"
           },
           {
             "id": "campaign",
             "type": "string",
+            "optional": true,
             "description": "The campaign it belongs to, when there is one"
           },
           {
             "id": "segment",
             "type": "string",
+            "optional": true,
             "description": "Who it goes to; every consenting contact when left out"
           },
           {
             "id": "subject",
             "type": "string",
+            "optional": true,
             "description": "The subject; {{firstName}} and {{name}} are filled per contact"
           },
           {
             "id": "subjectB",
             "type": "string",
+            "optional": true,
             "description": "A second subject to test against the first, when wanted"
           },
           {
             "id": "splitB",
             "type": "number",
+            "optional": true,
             "description": "The share of recipients who get subject B, 1 to 99 (50 when left out)"
           },
           {
             "id": "preheader",
             "type": "string",
+            "optional": true,
             "description": "The line inboxes show after the subject"
           },
           {
             "id": "blocks",
             "type": "json",
+            "optional": true,
             "description": "The design's blocks in order: header {logo, title, text}, text {text: Markdown with # and ## headings, - lists, **bold**, *italic*, [label](https://…)}, image {src, alt, href}, button {label, href}, columns {columns: [{blocks}]}, divider, spacer {height}, offer {title, text, code, label, href}, footer {text}"
           },
           {
             "id": "theme",
             "type": "json",
+            "optional": true,
             "description": "Colours and font: {accent, background, body, text, muted, line, buttonText (#rrggbb), font, width, radius}"
           }
         ]
