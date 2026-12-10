@@ -1,0 +1,34 @@
+[
+  {
+    "path": "sections[0].href",
+    "message": "\"javascript:alert(1)\" is not a link a page may hold: use https://, mailto: or #section"
+  },
+  {
+    "path": "sections[0].image",
+    "message": "\"data:image/png;base64,AAAA\" is not an image address a page may hold: use https://"
+  },
+  {
+    "path": "sections[1].text",
+    "message": "\"javascript:alert(1\" is not a link a page may hold: use https://, mailto: or #section"
+  },
+  {
+    "path": "sections[2].href",
+    "message": "\"https://evil.test/f/1_abc\" is not one of this workspace's form links (it starts with https://axiom.test/f/)"
+  },
+  {
+    "path": "sections[3].image",
+    "message": "\"javascript:x\" is not an image address a page may hold: use https://"
+  },
+  {
+    "path": "sections[4].type",
+    "message": "\"marquee\" is not a section type: use one of hero, benefits, pricing, testimonials, faq, form, cta, text, image, footer"
+  },
+  {
+    "path": "sections[5].items[0].title",
+    "message": "a question needs its words"
+  },
+  {
+    "path": "sections[6].label",
+    "message": "a call to action needs a button"
+  }
+]

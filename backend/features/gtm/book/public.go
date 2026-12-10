@@ -574,3 +574,31 @@ func Link(ctx context.Context, js gtmprefs.JetStreamFor, base string, tenant uin
 	}
 	return strings.TrimRight(base, "/") + Path + tok, nil
 }
+
+// Take takes one token from the bucket id in kv, refilled at rate a second
+// up to burst, by compare-and-set; other public pages share it (forge 62f-1).
+func Take(ctx context.Context, kv jetstream.KeyValue, id string, rate, burst float64, now time.Time) (bool, time.Duration, error) {
+	return take(ctx, kv, id, rate, burst, now)
+}
+
+// RateBucket opens (making it when missing) a public page's rate limit
+// bucket in a tenant's JetStream, keys living an hour.
+func RateBucket(ctx context.Context, js jetstream.JetStream, bucket, description string) (jetstream.KeyValue, error) {
+	kv, err := js.KeyValue(ctx, bucket)
+	if errors.Is(err, jetstream.ErrBucketNotFound) {
+		kv, err = js.CreateKeyValue(ctx, natsd.KV(jetstream.KeyValueConfig{Bucket: bucket, History: 1, TTL: time.Hour, Description: description}))
+		if errors.Is(err, jetstream.ErrBucketExists) {
+			kv, err = js.KeyValue(ctx, bucket)
+		}
+	}
+	return kv, err
+}
+
+// ClientKey is a request's address as one KV key token.
+func ClientKey(c *gin.Context) string {
+	ip := c.ClientIP()
+	if h, _, err := net.SplitHostPort(ip); err == nil {
+		ip = h
+	}
+	return strings.NewReplacer(".", "_", ":", "_").Replace(ip)
+}

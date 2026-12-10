@@ -1,0 +1,132 @@
+// Package gtmlanding serves the Go to market app's landing pages (forge
+// 62f-1): a published page's design drawn by landinghtml at
+// /p/<tenant>/<slug> on the public surface, read as the gtm app, and the
+// Render landing page node the publish command, the designer's preview and
+// tools use.
+package gtmlanding
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/SgtFlame/foundation/backend/features/cognition"
+	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/text/landinghtml"
+)
+
+// RenderID is the Render landing page node's type.
+const RenderID = "gtm.landingRender"
+
+// Path is where landing pages are served: /p/<tenant>/<slug>.
+const Path = "/p/"
+
+// FormPath is where the forms' public links live (forms' LinkPath).
+const FormPath = "/f/"
+
+// Base gives a tenant's public address.
+type Base func(ctx context.Context, tenant uint64) string
+
+var slugRE = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$`)
+
+// ValidSlug says whether s may be a landing page's address.
+func ValidSlug(s string) bool { return slugRE.MatchString(s) }
+
+// URL is a slug's public address under base.
+func URL(base string, tenant uint64, slug string) string {
+	return fmt.Sprintf("%s%s%d/%s", strings.TrimRight(base, "/"), Path, tenant, slug)
+}
+
+// FormBase is the address forms' links start with under base.
+func FormBase(base string) string {
+	if strings.TrimSpace(base) == "" {
+		return ""
+	}
+	return strings.TrimRight(base, "/") + FormPath
+}
+
+// Contribute registers the Render landing page node.
+func Contribute(reg *extensions.Registry, base Base) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: RenderID, Source: "gtm", Order: 971}, Title: "Render landing page", Category: "Go to market",
+		Description: "Draws a landing page design (forge 62f-1) as the whole HTML page visitors see at /p/<tenant>/<slug>: sections in order with the theme, responsive, no scripts of its own. Section types: hero {title, text, image, alt, label, href, label2, href2, align}, benefits {title, text, items: [{title, text, image}]}, pricing {title, text, items: [{title, price, period, text (a feature a line), label, href, highlight}]}, testimonials {title, items: [{text, title (the person), role, image}]}, faq {title, items: [{title (question), text (answer)}]}, form {title, text, href: an Axiom form's public link}, cta {title, text, label, href, align}, text {title, text}, image {image, alt, text}, footer {text}; text is a small Markdown (# and ## headings, - lists, **bold**, *italic*, [label](address)); links are https://, mailto: or #<section id>, images https://. Anything else is left out and named in problems. Also gives url, the page's public address when slug is given.",
+		Example:     "Render landing page of the page's sections before publishing it, refusing while problems is not empty",
+		Tags:        []string{"gtm", "landing", "page", "html", "render", "website"},
+		Sample:      cognition.Values{"html": "<!DOCTYPE html>…", "text": "Close your books in an hour", "links": 3, "forms": []any{}, "problems": []any{}, "ok": true, "url": "https://axiom.example/p/1/launch"},
+		Config:      json.RawMessage(`{"type":"object","properties":{"preview":{"type":"boolean","title":"Preview","description":"Ask search engines to leave it out (a designer's preview)"}}}`),
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "sections", Name: "Sections", Type: "json", Optional: true, Description: "The sections in order: [{type, …}]"},
+				{ID: "theme", Name: "Theme", Type: "json", Optional: true, Description: "{background, surface, text, muted, accent, buttonText (#rrggbb), font, width (720-1280), radius}; the default fills what is left out"},
+				{ID: "title", Name: "Title", Type: "string", Optional: true, Description: "The page's title, in the browser tab and search results"},
+				{ID: "description", Name: "Description", Type: "string", Optional: true, Description: "The text search results show"},
+				{ID: "slug", Name: "Slug", Type: "string", Optional: true, Description: "The page's address after /p/<tenant>/, for url"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("html", "HTML", "string", "The whole page's HTML"),
+				cognition.DataPin("text", "Text", "string", "The page's words"),
+				cognition.DataPin("links", "Links", "number", "How many links it holds"),
+				cognition.DataPin("forms", "Forms", "json", "The form links it shows"),
+				cognition.DataPin("problems", "Problems", "json", "What was left out: [{path, message}], path like sections[2].href"),
+				cognition.DataPin("ok", "OK", "bool", "Whether nothing was left out"),
+				cognition.DataPin("url", "Address", "string", "The page's public address, or empty without a valid slug or public address"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var c struct {
+				Preview bool `json:"preview"`
+			}
+			if err := x.Config(&c); err != nil {
+				return nil, "", err
+			}
+			p := landinghtml.Page{}
+			if err := decode(in["sections"], &p.Sections); err != nil {
+				return nil, "", err
+			}
+			if err := decode(in["theme"], &p.Theme); err != nil {
+				return nil, "", err
+			}
+			p.Title, _ = in["title"].(string)
+			p.Description, _ = in["description"].(string)
+			slug, _ := in["slug"].(string)
+			b := ""
+			if base != nil {
+				b = strings.TrimSpace(base(x.Context(), x.Principal.TenantID))
+			}
+			res := landinghtml.Render(p, landinghtml.Options{FormBase: FormBase(b), NoIndex: c.Preview})
+			url := ""
+			if b != "" && ValidSlug(slug) {
+				url = URL(b, x.Principal.TenantID, slug)
+			}
+			probs, err := plain(res.Problems)
+			if err != nil {
+				return nil, "", err
+			}
+			forms, _ := plain(res.Forms)
+			return cognition.Values{"html": res.HTML, "text": res.Text, "links": res.Links, "forms": forms, "problems": probs, "ok": len(res.Problems) == 0, "url": url}, "", nil
+		},
+	})
+}
+
+func decode(val any, v any) error {
+	if val == nil {
+		return nil
+	}
+	raw, err := json.Marshal(val)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, v)
+}
+
+func plain(v any) (any, error) {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	var out any
+	err = json.Unmarshal(raw, &out)
+	return out, err
+}
