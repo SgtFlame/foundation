@@ -18,12 +18,14 @@ import (
 
 // The node types' ids.
 const (
-	ExpandID  = "workflows.expand"
-	StepsID   = "workflows.steps"
-	PrepareID = "workflows.prepare"
-	NextID    = "workflows.next"
-	NextRunID = "workflows.nextRun"
-	ChainID   = "workflows.chain"
+	ExpandID     = "workflows.expand"
+	StepsID      = "workflows.steps"
+	PrepareID    = "workflows.prepare"
+	NextID       = "workflows.next"
+	NextRunID    = "workflows.nextRun"
+	ChainID      = "workflows.chain"
+	TestInputID  = "workflows.testInput"
+	ParamValueID = "workflows.paramValue"
 )
 
 var kinds = []string{livenodes.KindCommand, livenodes.KindAction, livenodes.KindTrigger, livenodes.KindQuery, cognition.KindFunction, cognition.KindAgent, uinodes.KindHandler}
@@ -34,6 +36,8 @@ func Contribute(reg *extensions.Registry) {
 	contributeRun(reg)
 	contributeSchedule(reg)
 	contributeChain(reg)
+	contributeTestInput(reg)
+	contributeParamValue(reg)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: ExpandID, Source: "workflows", Order: 980}, Title: "Expand parameters", Category: "Workflows",
 		Description: "Fills a workflow step's parameters for one item: every {{ expression }} in its strings is evaluated over $json (the item), $trigger (the run's trigger data), $node[\"Name\"].json (an earlier step's output), $now, $today and $vars, with the expression language's functions and addDays, addHours, formatDate, slug, firstName, pluck and default. A string that is one expression keeps the value's type (a number, a list). An expression that fails keeps its text and is listed in problems, so the step can fail with a reason rather than run with a guess.",
@@ -273,6 +277,68 @@ func contributeChain(reg *extensions.Registry) {
 			nodes, _ := plain(in["nodes"]).([]any)
 			conns, _ := plain(in["connections"]).([]any)
 			return cognition.Values{"rows": plain(workflows.Chain(nodes, conns))}, "", nil
+		},
+	})
+}
+
+func contributeTestInput(reg *extensions.Registry) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: TestInputID, Source: "workflows", Order: 986}, Title: "Test input",
+		Category:    "Workflows",
+		Description: "What Test step runs one step of a workflow's draft on (forge 50b-2): the draft as a snapshot, the items the step before it last gave on the output that leads here (the trigger's sample data after the trigger), the earlier steps' samples for $node, and the trigger's data for $trigger; or why it cannot run yet (the step before it is untested, or nothing leads to it).",
+		Example:     "Test input into Prepare step in fn-workflows-testStep",
+		Tags:        []string{"workflows", "test"},
+		Kinds:       kinds,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "nodes", Name: "Steps", Type: cognition.Any, Description: "The workflow's wfNode records"},
+				{ID: "connections", Name: "Connections", Type: cognition.Any, Description: "The workflow's wfConnection records"},
+				cognition.DataPin("node", "Node", "string", "The step to test"),
+				{ID: "items", Name: "Items", Type: cognition.Any, Optional: true, Description: "Items to run it on in place of the step before it's sample"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("snapshot", "Snapshot", "json", "The draft, as a snapshot"),
+				cognition.DataPin("items", "Items", "json", "The items it runs on"),
+				cognition.DataPin("steps", "Steps so far", "json", "The earlier steps' samples, for $node"),
+				cognition.DataPin("trigger", "Trigger", "json", "The trigger's sample data, for $trigger"),
+				cognition.DataPin("problem", "Problem", "string", "Why it cannot be tested yet; empty when it can"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			nodes, _ := plain(in["nodes"]).([]any)
+			conns, _ := plain(in["connections"]).([]any)
+			id, _ := in["node"].(string)
+			tc := workflows.TestInput(nodes, conns, id)
+			if items, ok := plain(in["items"]).([]any); ok && len(items) > 0 {
+				tc.Items, tc.Problem = items, ""
+			}
+			return cognition.Values{"snapshot": plain(tc.Snapshot), "items": plain(tc.Items), "steps": plain(tc.Steps), "trigger": plain(tc.Trigger), "problem": tc.Problem}, "", nil
+		},
+	})
+}
+
+func contributeParamValue(reg *extensions.Registry) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: ParamValueID, Source: "workflows", Order: 987}, Title: "Parameter value",
+		Category:    "Workflows",
+		Description: "What a step's settings keep for a field a person typed in (forge 50b-1), by the field's JSON Schema type: a boolean as a boolean; text with a {{ expression }} as it is; for a number, list or object, the JSON value when the text is one, else the text as one {{ expression }} so it keeps its type when the step runs; empty text as nothing, which takes the field out.",
+		Example:     "Parameter value before merging a field into a wfNode's params",
+		Tags:        []string{"workflows", "settings"},
+		Kinds:       kinds,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "value", Name: "Value", Type: cognition.Any, Optional: true, Description: "What was typed or chosen"},
+				cognition.DataPin("type", "Type", "string", "The field's JSON Schema type: string, number, integer, boolean, object or array"),
+			},
+			Out: []cognition.Pin{
+				{ID: "value", Name: "Value", Type: cognition.Any, Description: "What to keep; nothing to take the field out"},
+				cognition.DataPin("empty", "Empty", "bool", "Whether the field is taken out"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			typ, _ := in["type"].(string)
+			v := workflows.ParamValue(plain(in["value"]), typ)
+			return cognition.Values{"value": v, "empty": v == nil}, "", nil
 		},
 	})
 }

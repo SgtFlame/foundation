@@ -89,3 +89,21 @@ The app's settings `keepDays` (30) and `keepRuns` (1 000) bound the finished run
 - `workflows.catalog` (`qry-workflows-catalog`): *Step catalog* as the viewer may use it, `{steps, triggers, functions}`, for the step picker and the step settings.
 
 The primitive `mui.variableInput` (`ServerUI.md` › *Changed in forge 50b-1*) is the field those settings use.
+
+## Built in forge 50b-2
+
+**Test step.** The tool `workflows.testStep {node, items?}` (`fn-workflows-testStep`) runs one step of the draft at once, the way a run would. The person asks first, since its tool calls are real.
+
+- *Test input* (`workflows.testInput`, `workflows.TestInput`) works out what the step runs on, from the draft's records:
+  - The trigger runs on its sample data: what it last gave, else its `sample` setting (Run by hand), else an empty item.
+  - Any other step runs on the items its step before it last gave, on the output that leads here. If that step was never tested, the test refuses with "test <it> first". If nothing leads to the step, it refuses too.
+  - `$node` reads the earlier steps' samples, and `$trigger` the trigger's data.
+- *Prepare step* fills the parameters.
+- A built-in step or the trigger then runs at once. A tool's step calls its tool through `fn-workflows-callTool` as the workflow's agent, once per item, with the key `test-<id>-<item>`. So it acts with the roles the last publish gave it.
+- On success, the step's output (a list per output) becomes its `sample` (`record.update` as the caller). That is what the steps after it test on, and what `workflows.chain` shows as their variables' samples. A failure keeps nothing and gives `problem`.
+
+**Parameter value** (`workflows.paramValue`, `workflows.ParamValue`) decides what step settings keep from a typed field, by its JSON Schema type:
+
+- a boolean as a boolean;
+- for a number, list or object, the JSON value when the text is one (its strings may hold `{{ }}`), else the text as it is when it holds an expression, else the text wrapped as one `{{ expression }}`, so it keeps its type when the step runs;
+- empty text as nothing, which takes the field out.
