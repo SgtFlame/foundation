@@ -35,7 +35,7 @@
   function mark(el, attr) {
     var v = el.getAttribute(attr);
     if (!v || v.indexOf(C.f) !== 0 || /[?&]axv=/.test(v)) return;
-    el.setAttribute(attr, v + (v.indexOf("?") < 0 ? "?" : "&") + "axv=" + vid);
+    el.setAttribute(attr, v + (v.indexOf("?") < 0 ? "?" : "&") + "axv=" + vid + "&axp=" + encodeURIComponent(location.origin + location.pathname));
   }
   function decorate(root) {
     if (!consent || !vid || !C.f || !root.querySelectorAll) return;

@@ -1,7 +1,7 @@
 {
   "id": "gtm-onVisitorSignedUp",
   "name": "A visitor signed up on a form",
-  "description": "When a form submission carries a tracking visitor id (the snippet passes it to embedded forms, forge 62f-2) and made or updated a CRM contact, as the app: keeps a form touch (once per submission), gives the visitor's earlier touches that contact, and keeps the contact's first and last touch and lead source (Keep a contact's first and last touch). Tries again in a few seconds while the contact's marketing profile is not made yet.",
+  "description": "When a form submission carries a tracking visitor id (the snippet passes it to embedded forms, forge 62f-2, with the page the form was on, forge 62f-4, whose landing page and campaign the form touch takes from the visitor's view of that page) and made or updated a CRM contact, as the app: keeps a form touch (once per submission), gives the visitor's earlier touches that contact, and keeps the contact's first and last touch and lead source (Keep a contact's first and last touch). Tries again in a few seconds while the contact's marketing profile is not made yet.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:gtm",
@@ -107,7 +107,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let ref = string(record?.source?.referrer ?? \"\");\nlet parts = split(ref, \"/\");\nlet path = len(parts) \u003e 3 ? \"/\" + join(parts[3:], \"/\") : \"\";\nlet ts = filter(earlier ?? [], {string(#.kind ?? \"\") == \"view\"});\nlet src = len(ts) \u003e 0 ? string(ts[len(ts) - 1].source ?? \"\") : \"\";\n{entity: \"gtmTouch\", values: {visitor: visitor, contact: contactId, kind: \"form\", at: time, form: string(record?.form ?? \"\"),\n  url: ref, path: path, source: src != \"\" ? src : \"form\", label: \"form sign-up\" + (path != \"\" ? \" → \" + path : \"\")}}"
+        "expr": "let pg = string(record?.source?.page ?? \"\");\nlet ref = pg != \"\" ? pg : string(record?.source?.referrer ?? \"\");\nlet parts = split(split(ref, \"?\")[0], \"/\");\nlet path = len(parts) \u003e 3 ? \"/\" + join(parts[3:], \"/\") : \"\";\nlet ts = filter(earlier ?? [], {string(#.kind ?? \"\") == \"view\"});\nlet src = len(ts) \u003e 0 ? string(ts[len(ts) - 1].source ?? \"\") : \"\";\nlet onPage = filter(ts, {string(#.path ?? \"\") == path \u0026\u0026 path != \"\"});\nlet seen = len(onPage) \u003e 0 ? onPage[len(onPage) - 1] : {};\n{entity: \"gtmTouch\", values: fromPairs(filter(toPairs({visitor: visitor, contact: contactId, kind: \"form\", at: time, form: string(record?.form ?? \"\"),\n  url: split(ref, \"?\")[0], path: path, source: src != \"\" ? src : \"form\", label: \"form sign-up\" + (path != \"\" ? \" → \" + path : \"\"),\n  landingPage: string(seen?.landingPage ?? \"\"), campaign: string(seen?.campaign ?? \"\")}), {#[1] != \"\"}))}"
       }
     },
     {

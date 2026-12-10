@@ -542,6 +542,9 @@ func (s *Server) post(c *gin.Context) {
 	source := map[string]any{"referrer": c.Request.Referer(), "ipHash": visitor}
 	if v := query["axv"]; visitorRE.MatchString(v) {
 		source["visitor"] = v // the tracking snippet's visitor id (forge 62f-2)
+		if pg := pageOf(query["axp"]); pg != "" {
+			source["page"] = pg // the page the snippet found the form on (forge 62f-4)
+		}
 	}
 	args, _ := json.Marshal(map[string]any{"form": p.def.ID, "answers": answers, "query": query, "source": source})
 	sa := features.ServiceArgs{Ctx: ctx, Principal: features.SubmitterPrincipal(p.tenant, p.def.ID)}
@@ -634,6 +637,21 @@ func answersOf(def forms.Definition, values url.Values) map[string]json.RawMessa
 // visitorRE is a tracking visitor id as the Go to market snippet makes it
 // (forge 62f-2), passed to an embedded form as ?axv=.
 var visitorRE = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+
+// pageOf is the page an embedded form was on, as the tracking snippet
+// passes it (?axp=, forge 62f-4): an http or https address without a
+// user, query or fragment, at most 500 bytes; anything else is "".
+func pageOf(v string) string {
+	if v == "" || len(v) > 500 {
+		return ""
+	}
+	u, err := url.Parse(v)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+		return ""
+	}
+	u.RawQuery, u.Fragment = "", ""
+	return u.String()
+}
 
 func visitorOf(r *http.Request, tenant uint64) string {
 	ip := r.RemoteAddr
