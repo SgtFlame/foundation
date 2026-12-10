@@ -1683,3 +1683,7 @@ Forge's CRM draws company research (its `CRMApp.md` › *Built in forge 63l-3*).
 ## Forge 62c-1b: Amazon SES and domain checks
 
 `mail.ses` (`features/mailbulk/ses`: SES v2 with Signature Version 4, events through SNS under the new callback scheme `sns`), its simulator `ses/sessim`, the result status `deferred`, and `mailbulk/dnscheck` ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1b*). A sender must send `deferred` recipients again under a new batch key; a callback scheme verified by a certificate the service serves (not a shared secret) is the type's own work, and `connectors/hooks`' scheme test skips it. Read DNS only through a `dnscheck.Resolver`.
+
+## Forge 62c-1c: email sends
+
+The gtm app's `gtmSend`/`gtmSendTo`, `gtm.send.schedule|pause|resume|cancel`, the batch job `gtm-sendBatch`, the event job `gtm-sendEvent` and its five `onBulk*` triggers ([GTM.md](../GTM.md) › *Built in forge 62c-1c*); `mailbulk/pace` and *Send allowance* ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1c*); *Preferences link* for many contacts. Send marketing email only through a `gtmSend`, whose batches check consent and suppression as they go; every fixture that seeds the gtm app contributes `mailbulk`, `bulktest` and `pace`.
