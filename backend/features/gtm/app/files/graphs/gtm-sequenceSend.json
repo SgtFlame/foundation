@@ -1,0 +1,1622 @@
+{
+  "id": "gtm-sequenceSend",
+  "name": "Send one sequence email",
+  "description": "The job sending one sequence email (forge 62e-2), as the app, keyed by the owner's mailbox. Skips it when the contact was taken out of the sequence (a finished run still sends what its last steps queued), takes the contact out when the address is now suppressed or the consent withdrawn, fails it when the owner has no active mailbox with an outgoing connection; outside the mailbox's window, or with its daily cap of sends reached, waits (status waiting) and enqueues itself again at the next opening. Otherwise sends it through the mailbox's transport, from its sender, with its signature, threaded under the round's first email (Message-ID \u003csend\u003e@\u003cdomain\u003e, In-Reply-To and References), and keeps the Message-ID on the send and the thread on the enrollment for replies (62e-3). A retryable connector error retries the job; another fails the send.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "type": "string",
+            "description": "The gtmSequenceSend's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(send ?? \"\") == \"\" ? \"none\" : string(send)"
+      }
+    },
+    {
+      "id": "snd",
+      "type": "records.get",
+      "title": "The send",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSequenceSend"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(s?.enrollment ?? \"\") == \"\" ? \"none\" : string(s.enrollment)"
+      }
+    },
+    {
+      "id": "enr",
+      "type": "records.get",
+      "title": "The enrollment",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "oid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(s?.owner ?? \"\") == \"\" ? \"none\" : string(s.owner)"
+      }
+    },
+    {
+      "id": "box",
+      "type": "records.get",
+      "title": "The owner's mailbox",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmMailbox"
+      }
+    },
+    {
+      "id": "addr",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let e = lower(trim(string(s?.to ?? \"\")));\nlet parts = split(e, \"@\");\n{email: e, domain: len(parts) == 2 ? parts[1] : \"\"}"
+      }
+    },
+    {
+      "id": "supQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {value: addr.email == \"\" ? \"-\" : addr.email}, limit: 1}"
+      }
+    },
+    {
+      "id": "supAddr",
+      "type": "records.query",
+      "title": "Whether the address is suppressed",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSuppression"
+      }
+    },
+    {
+      "id": "domQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {value: addr.domain == \"\" ? \"-\" : addr.domain}, limit: 1}"
+      }
+    },
+    {
+      "id": "supDom",
+      "type": "records.query",
+      "title": "Whether the domain is suppressed",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSuppression"
+      }
+    },
+    {
+      "id": "seqId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(s?.sequence ?? \"\") == \"\" ? \"none\" : string(s.sequence)"
+      }
+    },
+    {
+      "id": "seq",
+      "type": "records.get",
+      "title": "The sequence",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "entity": "gtmSequence"
+      }
+    },
+    {
+      "id": "consentQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {contact: string(s?.contact ?? \"none\")}, limit: 500}"
+      }
+    },
+    {
+      "id": "consents",
+      "type": "records.query",
+      "title": "The contact's consents",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "entity": "gtmConsent"
+      }
+    },
+    {
+      "id": "when",
+      "type": "data.expression",
+      "title": "The mailbox's window, today in its zone",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let zs = string(b?.zone ?? \"\");\nlet z = zs != \"\" \u0026\u0026 zs matches \"^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$\" ? zs : \"UTC\";\nlet t = now().In(timezone(z));\nlet days = len(b?.days ?? []) \u003e 0 ? map(b.days, int(#)) : [1, 2, 3, 4, 5];\nlet sh = int(b?.startHour ?? 9);\nlet eh = int(b?.endHour ?? 17);\nlet midnight = date(t.Format(\"2006-01-02\"), \"2006-01-02\", z);\nlet opens = filter(map(0..8, midnight.Add(duration(string(# * 24 + sh) + \"h\"))), {int(#.Weekday()) in days \u0026\u0026 #.After(t)});\nlet laterDay = filter(opens, {#.Format(\"20060102\") != t.Format(\"20060102\")});\n{open: int(t.Weekday()) in days \u0026\u0026 t.Hour() \u003e= sh \u0026\u0026 t.Hour() \u003c eh, day: t.Format(\"20060102\"),\n next: len(opens) \u003e 0 ? opens[0].UTC().Format(\"2006-01-02T15:04:05Z\") : \"\",\n nextDay: len(laterDay) \u003e 0 ? laterDay[0].UTC().Format(\"2006-01-02T15:04:05Z\") : \"\"}"
+      }
+    },
+    {
+      "id": "capQ",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {owner: oid, day: when.day, status: \"sent\"}, aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "capN",
+      "type": "records.aggregate",
+      "title": "Sent from this mailbox today",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSequenceSend"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let st = string(s?.status ?? \"\");\nlet topic = string(sq?.topic ?? \"\") == \"\" ? \"sales\" : string(sq.topic);\nlet mine = sortBy(filter(found ?? [], {string(#.topic ?? \"\") == topic}), {string(#.at ?? \"\") + string(#._id)}, \"desc\");\nlet latest = len(mine) \u003e 0 ? mine[0] : nil;\nlet sent = int(capped?.count ?? 0);\nlet cap = int(b?.dailyCap ?? 50);\nlet blocked = len(byAddr ?? []) \u003e 0 ? addr.email + \" is suppressed (\" + string(byAddr[0].reason) + \")\"\n  : len(byDomain ?? []) \u003e 0 ? addr.domain + \" is suppressed (\" + string(byDomain[0].reason) + \")\"\n  : latest != nil \u0026\u0026 string(latest.state ?? \"\") == \"withdrawn\" ? \"the contact withdrew consent to \" + topic + \" email\" : \"\";\nlet from = trim(string(b?.from ?? \"\"));\nlet fparts = split(from, \"@\");\nlet domain = len(fparts) == 2 ? fparts[1] : \"axiom.local\";\nlet thread = string(e?.thread ?? \"\");\nlet lastId = string(e?.lastMessageId ?? \"\");\nlet refs = filter([thread, lastId != thread ? lastId : \"\"], {# != \"\"});\nlet subj = trim(string(s?.subject ?? \"\")) != \"\" ? trim(string(s.subject)) : string(e?.threadSubject ?? \"\") != \"\" ? \"Re: \" + string(e.threadSubject) : \"Following up\";\nlet sig = trim(string(b?.signature ?? \"\"));\nlet act = s == nil || !(st in [\"queued\", \"waiting\"]) ? \"done\"\n  : e == nil || string(e.status ?? \"\") == \"exited\" || string(e?.round ?? \"\") != string(s?.round ?? \"\") ? \"left\"\n  : blocked != \"\" ? \"blocked\"\n  : b == nil || string(b.status ?? \"active\") != \"active\" || from == \"\" || string(b?.transport ?? \"\") == \"\" ? \"nobox\"\n  : addr.email == \"\" ? \"noaddr\"\n  : !when.open || sent \u003e= cap ? \"wait\" : \"send\";\n{act: act,\n skip: {entity: \"gtmSequenceSend\", set: {status: \"skipped\", why: act == \"left\" ? \"the contact left the sequence\" + (e == nil ? \"\" : \" (\" + string(e.status) + \": \" + string(e.why ?? \"\") + \")\") : act == \"noaddr\" ? \"the contact has no email address\" : blocked}},\n fail: {entity: \"gtmSequenceSend\", set: {status: \"failed\", why: \"the owner has no active mailbox with an outgoing mail connection and a from address (Sending › Mailboxes)\"}},\n exitWhy: string(latest?.state ?? \"\") == \"withdrawn\" ? \"unsubscribed\" : \"suppressed\",\n waitAt: !when.open ? when.next : when.nextDay,\n wait: {entity: \"gtmSequenceSend\", set: {status: \"waiting\", scheduledFor: !when.open ? when.next : when.nextDay, why: !when.open ? \"outside the mailbox's sending window\" : \"the mailbox's daily cap of \" + string(cap) + \" is reached\"}},\n waitJob: \"gtm-seqsend-\" + sid + \"-at-\" + replace(replace(replace(!when.open ? when.next : when.nextDay, \"-\", \"\"), \":\", \"\"), \"T\", \"\"),\n key: \"gtm-mailbox-\" + oid,\n message: fromPairs(filter(toPairs({messageId: sid + \"@\" + domain, inReplyTo: len(refs) \u003e 0 ? refs[len(refs) - 1] : nil, references: len(refs) \u003e 0 ? refs : nil,\n   from: {name: string(b?.name ?? \"\"), address: from}, to: [{address: addr.email}], subject: subj, format: \"markdown\",\n   body: string(s?.body ?? \"\") + (sig == \"\" ? \"\" : \"\\n\\n\" + sig)}), {#[1] != nil})),\n day: when.day, subject: subj, thread: thread == \"\" ? sid + \"@\" + domain : thread,\n threadSubject: string(e?.threadSubject ?? \"\") != \"\" ? string(e.threadSubject) : subj, sent: int(e?.sent ?? 0) + 1}"
+      }
+    },
+    {
+      "id": "seq0",
+      "type": "flow.sequence",
+      "title": "What to do",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "count": 4
+      }
+    },
+    {
+      "id": "isLeft",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.act in [\"left\", \"noaddr\", \"blocked\"]"
+      }
+    },
+    {
+      "id": "leftIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.skip"
+      }
+    },
+    {
+      "id": "skipIt",
+      "type": "live.sendCommand",
+      "title": "Skipped",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "isBlocked",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.act == \"blocked\""
+      }
+    },
+    {
+      "id": "blockedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4080,
+        "y": 0
+      }
+    },
+    {
+      "id": "exitArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{why: plan.exitWhy}"
+      }
+    },
+    {
+      "id": "exitIt",
+      "type": "live.sendCommand",
+      "title": "Take the contact out",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.enrollment.exit"
+      }
+    },
+    {
+      "id": "isNoBox",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.act == \"nobox\""
+      }
+    },
+    {
+      "id": "noBoxIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 200
+      }
+    },
+    {
+      "id": "failArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.fail"
+      }
+    },
+    {
+      "id": "failIt",
+      "type": "live.sendCommand",
+      "title": "No mailbox",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "isWait",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.act == \"wait\""
+      }
+    },
+    {
+      "id": "waitIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 400
+      }
+    },
+    {
+      "id": "waitArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.wait"
+      }
+    },
+    {
+      "id": "waitIt",
+      "type": "live.sendCommand",
+      "title": "Waiting for the window or tomorrow's cap",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "waitJob",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.waitJob"
+      }
+    },
+    {
+      "id": "waitAt",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.waitAt"
+      }
+    },
+    {
+      "id": "waitKey",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 2000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "waitInputs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{send: sid}"
+      }
+    },
+    {
+      "id": "later",
+      "type": "jobs.enqueue",
+      "title": "Try again at the next opening",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "graph": "gtm-sequenceSend"
+      }
+    },
+    {
+      "id": "isSend",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 2200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.act == \"send\""
+      }
+    },
+    {
+      "id": "sendIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 600
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(b.transport)"
+      }
+    },
+    {
+      "id": "msg",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 2400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.message"
+      }
+    },
+    {
+      "id": "mail",
+      "type": "connector.call",
+      "position": {
+        "x": 3740,
+        "y": 600
+      },
+      "config": {
+        "contract": "mail.transport@1",
+        "operation": "send",
+        "inputs": [
+          {
+            "id": "message",
+            "name": "Message",
+            "type": "json",
+            "description": "The message to send"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "accepted",
+            "name": "Accepted",
+            "type": "json",
+            "description": "The addresses the server accepted"
+          },
+          {
+            "id": "messageId",
+            "name": "MessageId",
+            "type": "string",
+            "description": "The sent message's Message-ID"
+          },
+          {
+            "id": "raw",
+            "name": "Raw",
+            "type": "json",
+            "description": "The MIME sent, in the tenant's file store, uploaded as the caller (for a Sent folder)"
+          },
+          {
+            "id": "rejected",
+            "name": "Rejected",
+            "type": "json",
+            "description": "The addresses it refused, each with the server's reason"
+          }
+        ],
+        "connection": true,
+        "effect": "send",
+        "sample": {
+          "accepted": [
+            "ana@example.com"
+          ],
+          "messageId": "r1.7f3a@example.org",
+          "raw": {
+            "contentType": "message/rfc822",
+            "id": "7340040",
+            "name": "message.eml",
+            "size": 2210
+          },
+          "rejected": []
+        },
+        "title": "Send it from the owner's mailbox"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "sentArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSequenceSend\", set: {status: \"sent\", messageId: string(mid ?? \"\") != \"\" ? string(mid) : plan.message.messageId, sentAt: clock, day: plan.day, subject: plan.subject, why: nil, scheduledFor: nil}}"
+      }
+    },
+    {
+      "id": "sentIt",
+      "type": "live.sendCommand",
+      "title": "Sent",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "enrArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmEnrollment\", set: {sent: plan.sent, thread: plan.thread, threadSubject: plan.threadSubject, lastMessageId: string(mid ?? \"\") != \"\" ? string(mid) : plan.message.messageId, lastSentAt: clock, step: plan.subject}}"
+      }
+    },
+    {
+      "id": "enrIt",
+      "type": "live.sendCommand",
+      "title": "The enrollment's thread",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "mailFailArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSequenceSend\", set: {status: \"failed\", why: \"the mailbox refused it: \" + string(error?.message ?? \"an error\")}}"
+      }
+    },
+    {
+      "id": "mailFailed",
+      "type": "live.sendCommand",
+      "title": "Refused by the mailbox",
+      "position": {
+        "x": 4420,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "snd",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "snd",
+        "pin": "record"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enr",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "snd",
+        "pin": "record"
+      },
+      "to": {
+        "node": "oid",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "oid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "box",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "snd",
+        "pin": "record"
+      },
+      "to": {
+        "node": "addr",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supQ",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "supQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supAddr",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "domQ",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "domQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supDom",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "snd",
+        "pin": "record"
+      },
+      "to": {
+        "node": "seqId",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "seqId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "snd",
+        "pin": "record"
+      },
+      "to": {
+        "node": "consentQ",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "consentQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "box",
+        "pin": "record"
+      },
+      "to": {
+        "node": "when",
+        "pin": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "oid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capQ",
+        "pin": "oid"
+      }
+    },
+    {
+      "from": {
+        "node": "when",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capQ",
+        "pin": "when"
+      }
+    },
+    {
+      "from": {
+        "node": "capQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "capN",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "snd",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "enr",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "e"
+      }
+    },
+    {
+      "from": {
+        "node": "box",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "supAddr",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "byAddr"
+      }
+    },
+    {
+      "from": {
+        "node": "supDom",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "byDomain"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sq"
+      }
+    },
+    {
+      "from": {
+        "node": "consents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "capN",
+        "pin": "values"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "capped"
+      }
+    },
+    {
+      "from": {
+        "node": "when",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "when"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "oid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "oid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "seq0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isLeft",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq0",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "leftIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isLeft",
+        "pin": "value"
+      },
+      "to": {
+        "node": "leftIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "leftIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "skipIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "skipArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isBlocked",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "skipIt",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "blockedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isBlocked",
+        "pin": "value"
+      },
+      "to": {
+        "node": "blockedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "exitArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "blockedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "exitIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "exitIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "exitArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "exitIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isNoBox",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq0",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "noBoxIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isNoBox",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noBoxIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "noBoxIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "failIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "failArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isWait",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq0",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "waitIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isWait",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "waitIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "waitIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "waitArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitJob",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitAt",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitInputs",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "waitIt",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "later",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "waitJob",
+        "pin": "value"
+      },
+      "to": {
+        "node": "later",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "waitAt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "later",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "waitKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "later",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "waitInputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "later",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isSend",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq0",
+        "pin": "then4"
+      },
+      "to": {
+        "node": "sendIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isSend",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sendIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "box",
+        "pin": "record"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "sendIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "messageId"
+      },
+      "to": {
+        "node": "sentArgs",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sentArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "sentArgs",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "then"
+      },
+      "to": {
+        "node": "sentIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sentIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "sentArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sentIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "messageId"
+      },
+      "to": {
+        "node": "enrArgs",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enrArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "enrArgs",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "sentIt",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "enrIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enrIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "enrArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enrIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "error"
+      },
+      "to": {
+        "node": "mailFailArgs",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "mailFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mailFailed",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "mailFailArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mailFailed",
+        "pin": "args"
+      }
+    }
+  ]
+}

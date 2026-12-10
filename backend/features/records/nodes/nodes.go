@@ -87,7 +87,8 @@ func Contribute(reg *extensions.Registry, deps func() data.Deps) {
 			cognition.DataPin("record", "Record", "json", "The record as it is when the run starts; nothing once deleted or hidden from the app"),
 			cognition.DataPin("old", "Old", "json", "The values the change replaced"),
 			cognition.DataPin("event", "Event", "string", "created, updated or deleted"),
-			cognition.DataPin("id", "ID", "string", "The record's id")}},
+			cognition.DataPin("id", "ID", "string", "The record's id"),
+			cognition.DataPin("seq", "Change", "string", "The change's place in the records' stream (forge 62e-5): one per change, whatever the record holds when the run starts, so a key made from it does a piece of work once for each change; Record's _seq is its latest change, which two changes close together share")}},
 	})
 	contributeTrigger(reg, deps)
 }

@@ -31,7 +31,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let done = event == \"updated\" \u0026\u0026 record?.completedAt != nil \u0026\u0026 old?.completedAt == nil;\n{fire: record != nil \u0026\u0026 (event == \"created\" || done), kind: \"trigger.task\", key: \"\", event: done ? \"completed\" : \"created\", source: string(id) + \"-\" + string(int(record?._seq ?? 0)),\n data: {event: done ? \"completed\" : \"created\", id: string(id), record: record}}"
+        "expr": "let done = event == \"updated\" && record?.completedAt != nil && old?.completedAt == nil;\n{fire: record != nil && (event == \"created\" || done), kind: \"trigger.task\", key: \"\", event: done ? \"completed\" : \"created\", source: string(id) + \"-\" + string(seq),\n data: {event: done ? \"completed\" : \"created\", id: string(id), record: record}}"
       }
     },
     {
@@ -347,6 +347,16 @@
       "to": {
         "node": "fire",
         "pin": "source"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "seq"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "seq"
       }
     }
   ]

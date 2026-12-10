@@ -1,0 +1,642 @@
+{
+  "id": "fn-gtm-newSequence",
+  "name": "Make a sequence",
+  "description": "Makes a sales sequence (forge 62e-1), as the caller (who needs Marketer and Workflow builder): a draft workflow with the trigger trigger.sequence listening to it and a sample contact, so its steps' settings offer the contact's fields at once, the Marketer role for its steps (granted when a Marketer publishes it, so its email steps may queue sends), and the gtmSequence record of the same id. Gives the sequence's id, or why it could not; its steps are added in the workflow (or by the SDR agent) and it runs once published and on.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "variables": [
+    {
+      "id": "wid",
+      "name": "Workflow",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "name",
+            "type": "string",
+            "description": "What the sequence is called, such as Ledgerly trial follow-up"
+          },
+          {
+            "id": "campaign",
+            "type": "string",
+            "optional": true,
+            "description": "The campaign it belongs to (gtmCampaign id)"
+          },
+          {
+            "id": "topic",
+            "type": "string",
+            "optional": true,
+            "description": "The consent topic whose withdrawal keeps a contact out; sales when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "variable": "wid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "widV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "wid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "createArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{name: trim(string(name ?? \"\")), description: \"Sales sequence: runs once for each contact enrolled in it\", trigger: \"trigger.sequence\"}"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "title": "Make the workflow",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "workflows.workflow.create"
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "title": "It was refused",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "sequence",
+            "type": "string",
+            "description": "The new sequence's id (its workflow's)"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it could not be made; empty when it was"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trigId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "wid + \"-t\""
+      }
+    },
+    {
+      "id": "trigArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"wfNode\", set: {name: \"Contact enrolled\", params: {sequence: wid},\n  sample: [{enrollment: wid + \"-1\", sequence: wid, round: 1, owner: \"\", contact: {_id: \"1\", name: \"Dana Reyes\", email: \"dana@example.com\", title: \"Head of Finance\"}}]}}"
+      }
+    },
+    {
+      "id": "setTrig",
+      "type": "live.sendCommand",
+      "title": "The trigger listens to the sequence",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "trigRefusedOut",
+      "type": "flow.return",
+      "title": "The trigger's settings were refused",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "sequence",
+            "type": "string",
+            "description": "The new sequence's id (its workflow's)"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it could not be made; empty when it was"
+          }
+        ]
+      }
+    },
+    {
+      "id": "roleArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"wfWorkflow\", set: {roles: [\"gtm:marketer\"]}}"
+      }
+    },
+    {
+      "id": "setRoles",
+      "type": "live.sendCommand",
+      "title": "Its steps act as a Marketer (granted when published)",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "rolesRefusedOut",
+      "type": "flow.return",
+      "title": "Its roles were refused",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "sequence",
+            "type": "string",
+            "description": "The new sequence's id (its workflow's)"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it could not be made; empty when it was"
+          }
+        ]
+      }
+    },
+    {
+      "id": "seqArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSequence\", values: fromPairs(filter(toPairs({name: trim(string(name ?? \"\")), workflow: wid, status: \"active\",\n  campaign: string(campaign ?? \"\") == \"\" ? nil : string(campaign), topic: string(topic ?? \"\") == \"\" ? \"sales\" : string(topic)}), {#[1] != nil}))}"
+      }
+    },
+    {
+      "id": "seq",
+      "type": "live.sendCommand",
+      "title": "The sequence",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "seqRefusedOut",
+      "type": "flow.return",
+      "title": "The sequence was refused",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "sequence",
+            "type": "string",
+            "description": "The new sequence's id (its workflow's)"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it could not be made; empty when it was"
+          }
+        ]
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "sequence",
+            "type": "string",
+            "description": "The new sequence's id (its workflow's)"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it could not be made; empty when it was"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "createArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "setTrig",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "trigId",
+        "pin": "wid"
+      }
+    },
+    {
+      "from": {
+        "node": "trigId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setTrig",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "trigArgs",
+        "pin": "wid"
+      }
+    },
+    {
+      "from": {
+        "node": "trigArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setTrig",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "setTrig",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "trigRefusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "trigRefusedOut",
+        "pin": "sequence"
+      }
+    },
+    {
+      "from": {
+        "node": "setTrig",
+        "pin": "message"
+      },
+      "to": {
+        "node": "trigRefusedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "setTrig",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "setRoles",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setRoles",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "roleArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setRoles",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "setRoles",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "rolesRefusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rolesRefusedOut",
+        "pin": "sequence"
+      }
+    },
+    {
+      "from": {
+        "node": "setRoles",
+        "pin": "message"
+      },
+      "to": {
+        "node": "rolesRefusedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "setRoles",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "seqArgs",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "campaign"
+      },
+      "to": {
+        "node": "seqArgs",
+        "pin": "campaign"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "topic"
+      },
+      "to": {
+        "node": "seqArgs",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seqArgs",
+        "pin": "wid"
+      }
+    },
+    {
+      "from": {
+        "node": "seqArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "seqRefusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seqRefusedOut",
+        "pin": "sequence"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "message"
+      },
+      "to": {
+        "node": "seqRefusedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "sequence"
+      }
+    }
+  ]
+}

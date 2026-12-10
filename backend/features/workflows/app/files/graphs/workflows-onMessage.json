@@ -54,7 +54,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{fire: record != nil \u0026\u0026 chan != nil \u0026\u0026 chan?.private != true \u0026\u0026 record?.private != true \u0026\u0026 record?.deleted != true \u0026\u0026 record?.proposed != true, kind: \"trigger.nexus\", key: \"\", event: \"created\", source: string(id) + \"-\" + string(int(record?._seq ?? 0)),\n data: {id: string(id), record: record, channel: {id: string(chan?._id ?? \"\"), name: string(chan?.name ?? \"\")}}}"
+        "expr": "{fire: record != nil && chan != nil && chan?.private != true && record?.private != true && record?.deleted != true && record?.proposed != true, kind: \"trigger.nexus\", key: \"\", event: \"created\", source: string(id) + \"-\" + string(seq),\n data: {id: string(id), record: record, channel: {id: string(chan?._id ?? \"\"), name: string(chan?.name ?? \"\")}}}"
       }
     },
     {
@@ -380,6 +380,16 @@
       "to": {
         "node": "fire",
         "pin": "source"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "seq"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "seq"
       }
     }
   ]

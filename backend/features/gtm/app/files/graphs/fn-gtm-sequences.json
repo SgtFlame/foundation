@@ -1,0 +1,309 @@
+{
+  "id": "fn-gtm-sequences",
+  "name": "Sales sequences",
+  "description": "Lists the sales sequences (forge 62e-1), of one campaign or all, each with its workflow and how many enrollments are active, paused, finished and exited.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "campaign",
+            "type": "string",
+            "optional": true,
+            "description": "Only this campaign's sequences; all when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "string(campaign ?? \"\") == \"\" ? {limit: 200} : {where: {campaign: string(campaign)}, limit: 200}"
+      }
+    },
+    {
+      "id": "seqs",
+      "type": "records.query",
+      "title": "The sequences",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSequence"
+      }
+    },
+    {
+      "id": "q_active",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {status: \"active\"}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "n_active",
+      "type": "records.aggregate",
+      "title": "Active enrollments by sequence",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "q_paused",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {status: \"paused\"}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "n_paused",
+      "type": "records.aggregate",
+      "title": "Paused enrollments by sequence",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "q_finished",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {status: \"finished\"}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "n_finished",
+      "type": "records.aggregate",
+      "title": "Finished enrollments by sequence",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "q_exited",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {status: \"exited\"}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "n_exited",
+      "type": "records.aggregate",
+      "title": "Exited enrollments by sequence",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "list",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let by = {active: groupBy(a ?? [], {string(#.key ?? \"\")}), paused: groupBy(p ?? [], {string(#.key ?? \"\")}), finished: groupBy(f ?? [], {string(#.key ?? \"\")}), exited: groupBy(x ?? [], {string(#.key ?? \"\")})};\nmap(seqs ?? [], { let id = string(#._id);\n  {id: id, name: #.name, campaign: #.campaign, topic: #.topic, status: #.status, workflow: string(#.workflow ?? id),\n   enrolled: {active: int(first(by.active[id] ?? [])?.values?.count ?? 0), paused: int(first(by.paused[id] ?? [])?.values?.count ?? 0),\n              finished: int(first(by.finished[id] ?? [])?.values?.count ?? 0), exited: int(first(by.exited[id] ?? [])?.values?.count ?? 0)}} })"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "sequences",
+            "type": "json",
+            "description": "Each {id, name, campaign, topic, status, workflow, enrolled: {active, paused, finished, exited}}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "campaign"
+      },
+      "to": {
+        "node": "q",
+        "pin": "campaign"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seqs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "seqs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "list",
+        "pin": "seqs"
+      }
+    },
+    {
+      "from": {
+        "node": "q_active",
+        "pin": "value"
+      },
+      "to": {
+        "node": "n_active",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "n_active",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "list",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "q_paused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "n_paused",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "n_paused",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "list",
+        "pin": "p"
+      }
+    },
+    {
+      "from": {
+        "node": "q_finished",
+        "pin": "value"
+      },
+      "to": {
+        "node": "n_finished",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "n_finished",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "list",
+        "pin": "f"
+      }
+    },
+    {
+      "from": {
+        "node": "q_exited",
+        "pin": "value"
+      },
+      "to": {
+        "node": "n_exited",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "n_exited",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "list",
+        "pin": "x"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "sequences"
+      }
+    }
+  ]
+}

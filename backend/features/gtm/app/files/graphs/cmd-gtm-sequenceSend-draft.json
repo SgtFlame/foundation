@@ -1,0 +1,383 @@
+{
+  "id": "cmd-gtm-sequenceSend-draft",
+  "name": "gtm.sequenceSend.draft",
+  "description": "The SDR agent's draft of one sequence email (forge 62e-4): refused from anyone but the sequence's SDR agent, and once the email is no longer being drafted. The body becomes the email (the step's text kept as its brief); a follow-up that replies in its thread keeps an empty subject. With the agent's autonomy review the email is held for a person, with send it is queued, and the gtm app's onSequenceSend trigger sends it.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "sequenceSend.draft",
+    "title": "Write the draft of a sequence email",
+    "description": "Writes the SDR agent's draft of the target email; args {subject?, body}. Only the sequence's SDR agent may send it, while the email is being drafted.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "string",
+          "description": "The subject; ignored for a follow-up that replies in its thread"
+        },
+        "body": {
+          "type": "string",
+          "description": "The email, in Markdown, with nothing left to fill in"
+        }
+      },
+      "required": [
+        "body"
+      ]
+    },
+    "area": "rec",
+    "targetType": "gtmSequenceSend",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "seqId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.sequence ?? \"\") == \"\" ? \"none\" : string(state.sequence)"
+      }
+    },
+    {
+      "id": "seq",
+      "type": "records.get",
+      "title": "The sequence",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSequence"
+      }
+    },
+    {
+      "id": "agentId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(seq?.sdrAgent ?? \"\") == \"\" ? \"none\" : string(seq.sdrAgent)"
+      }
+    },
+    {
+      "id": "agent",
+      "type": "records.get",
+      "title": "Its SDR agent",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSdrAgent"
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let body = trim(string(args?.body ?? \"\"));\nlet subj = trim(string(args?.subject ?? \"\"));\nlet mine = kind == \"agent\" \u0026\u0026 agent != nil \u0026\u0026 string(me ?? \"\") == string(agent._id);\nlet held = string(agent?.autonomy ?? \"review\") != \"send\";\n{problem: state == nil ? \"there is no sequence email \" + target\n   : !mine ? \"only the sequence's SDR agent writes its drafts\"\n   : string(state.status ?? \"\") != \"drafting\" ? \"the email is no longer being drafted: \" + string(state.status ?? \"\")\n   : body == \"\" ? \"the draft has no body\" : \"\",\n set: {body: body, brief: string(state?.body ?? \"\"),\n       subject: string(state?.subject ?? \"\") == \"\" ? \"\" : (subj != \"\" ? subj : string(state?.subject ?? \"\")),\n       draftedBy: string(me ?? \"\"), status: held ? \"held\" : \"queued\", why: held ? \"waiting for review\" : \"\"}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "decide.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "setVals",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "decide.set"
+      }
+    },
+    {
+      "id": "mark",
+      "type": "records.update",
+      "title": "Drafted",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSequenceSend"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "seqId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "seqId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "record"
+      },
+      "to": {
+        "node": "agentId",
+        "pin": "seq"
+      }
+    },
+    {
+      "from": {
+        "node": "agentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "record"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setVals",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "setVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "set"
+      }
+    }
+  ]
+}

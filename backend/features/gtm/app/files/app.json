@@ -40,7 +40,14 @@
     "calEvent",
     "gtmLandingPage",
     "gtmLandingSlug",
-    "gtmTouch"
+    "gtmTouch",
+    "gtmSequence",
+    "gtmEnrollment",
+    "gtmMailbox",
+    "gtmSequenceSend",
+    "gtmSequenceReply",
+    "gtmSdrAgent",
+    "crmCompanyNews"
   ],
   "commands": [
     {
@@ -175,6 +182,48 @@
       "action": "entity:gtmLandingPage.update",
       "title": "Unpublish a landing page",
       "description": "Takes the target landing page off its address: visitors get Page not found, and the address is free for another page; publishing again puts it back."
+    },
+    {
+      "type": "enroll",
+      "graph": "cmd-gtm-enroll",
+      "action": "entity:gtmEnrollment.create",
+      "title": "Enroll a contact in a sequence",
+      "description": "Enrolls a contact in a sequence (target <sequence>-<contact>, args sequence, contact, owner?): refused when the sequence is paused, the contact has no address, is suppressed, withdrew consent to the sequence's topic or is already in it; the Workflows app then starts the sequence's run for it."
+    },
+    {
+      "type": "enrollment.exit",
+      "graph": "cmd-gtm-enrollment-exit",
+      "action": "entity:gtmEnrollment.update",
+      "title": "Take a contact out of a sequence",
+      "description": "Ends the target enrollment as exited (args why?); the Workflows app cancels its run, so nothing more is sent."
+    },
+    {
+      "type": "sdr.set",
+      "graph": "cmd-gtm-sdr-set",
+      "action": "entity:gtmSdrAgent.update",
+      "title": "Set a sequence's SDR agent",
+      "description": "Sets or changes the target sequence's SDR agent (args name?, autonomy? review|send, instructions?, level?, enabled?): it drafts each email of the sequence for its contact before it goes; with review every draft waits for a person"
+    },
+    {
+      "type": "sequenceSend.draft",
+      "graph": "cmd-gtm-sequenceSend-draft",
+      "action": "entity:gtmSequenceSend.update",
+      "title": "Write the draft of a sequence email",
+      "description": "The SDR agent's own command (args subject?, body): writes its draft of the target email, which then waits for review or goes, as the agent's autonomy says; refused from anyone but the sequence's SDR agent and once the email is no longer being drafted"
+    },
+    {
+      "type": "sequenceSend.approve",
+      "graph": "cmd-gtm-sequenceSend-approve",
+      "action": "entity:gtmSequenceSend.update",
+      "title": "Approve a sequence email",
+      "description": "Approves the target email held for review (args subject?, body? to change it first): it goes from the owner's mailbox in its window"
+    },
+    {
+      "type": "sequenceSend.discard",
+      "graph": "cmd-gtm-sequenceSend-discard",
+      "action": "entity:gtmSequenceSend.update",
+      "title": "Discard a sequence email",
+      "description": "Discards the target email held for review (args why?): it is skipped and the sequence goes on"
     }
   ],
   "roles": [
@@ -209,7 +258,13 @@
         "entity:gtmBookingSlot.*",
         "entity:gtmLandingPage.*",
         "entity:gtmLandingSlug.*",
-        "entity:gtmTouch.*"
+        "entity:gtmTouch.*",
+        "entity:gtmSequence.*",
+        "entity:gtmEnrollment.*",
+        "entity:gtmMailbox.*",
+        "entity:gtmSequenceSend.*",
+        "entity:gtmSequenceReply.*",
+        "entity:gtmSdrAgent.*"
       ]
     },
     {
@@ -240,7 +295,12 @@
         "entity:gtmBookingPage.read",
         "entity:gtmBooking.read",
         "entity:gtmLandingPage.read",
-        "entity:gtmTouch.read"
+        "entity:gtmTouch.read",
+        "entity:gtmSequence.read",
+        "entity:gtmEnrollment.read",
+        "entity:gtmSequenceSend.read",
+        "entity:gtmSequenceReply.read",
+        "entity:gtmSdrAgent.read"
       ]
     },
     {
@@ -320,6 +380,53 @@
         "entity:gtmBookingSlot.*"
       ],
       "agentWarning": "A Booking keeper reads every calendar's busy times and writes events on them"
+    },
+    {
+      "id": "sequenceSender",
+      "title": "Sequence sender",
+      "description": "Held by the Go to market app itself (forge 62e-2, 62e-3) so it can send sequence emails from the reps' mailboxes, check consent and suppressions again before each, keep each enrollment's thread, read replies, take contacts out, record their opt-outs and enroll them again after a not-now; grant it to no one",
+      "actions": [
+        "entity:gtmSequenceSend.*",
+        "entity:gtmEnrollment.read",
+        "entity:gtmEnrollment.update",
+        "entity:gtmMailbox.read",
+        "entity:gtmSequence.read",
+        "entity:crmContact.read",
+        "entity:gtmConsent.read",
+        "entity:gtmSuppression.read",
+        "entity:gtmSequenceReply.*",
+        "entity:gtmEnrollment.create",
+        "entity:gtmTopic.read",
+        "entity:gtmConsent.create",
+        "entity:gtmSuppression.create",
+        "entity:gtmBooking.read",
+        "entity:crmDeal.read",
+        "entity:gtmSdrAgent.read",
+        "entity:gtmSdrAgent.update",
+        "entity:crmCompany.read",
+        "entity:crmCompanyNews.read",
+        "entity:crmActivity.read"
+      ],
+      "agentWarning": "A Sequence sender sends email from every rep's mailbox"
+    },
+    {
+      "id": "sdr",
+      "title": "SDR agent",
+      "description": "Granted by the Go to market app to a sequence's SDR agent on that sequence (forge 62e-4): reads the sequence, its enrollments and emails and writes drafts of its emails; grant it to no one",
+      "actions": [
+        "entity:gtmSequence.read",
+        "entity:gtmSdrAgent.read",
+        "entity:gtmEnrollment.read",
+        "entity:gtmSequenceSend.read",
+        "entity:gtmSequenceSend.update"
+      ],
+      "rowRules": {
+        "gtmSequence": "principal.hasRole('sdr', record._id ?? \"\")",
+        "gtmSdrAgent": "principal.hasRole('sdr', record.sequence ?? \"\")",
+        "gtmEnrollment": "principal.hasRole('sdr', record.sequence ?? \"\")",
+        "gtmSequenceSend": "principal.hasRole('sdr', record.sequence ?? \"\")"
+      },
+      "agentWarning": "An SDR agent writes the drafts of one sequence's emails"
     }
   ],
   "tools": [
@@ -448,6 +555,48 @@
       "title": "Draft a landing page",
       "effect": "write",
       "description": "Makes a draft landing page from sections (hero, benefits, pricing, testimonials, questions, sign-up form, call to action, text, image, footer), its address, title and description for search results and theme, or changes a page's draft, and says what Render landing page left out; visitors see nothing until a marketer publishes it. Gives the page's id and the problems"
+    },
+    {
+      "name": "newSequence",
+      "graph": "fn-gtm-newSequence",
+      "title": "Make a sales sequence",
+      "effect": "write",
+      "description": "Makes a sales sequence (args name, campaign?, topic?): a draft workflow triggered by enrollments in it, and the sequence record; needs Marketer and Workflow builder. Add its emails and waits as the workflow's steps, then publish and turn it on."
+    },
+    {
+      "name": "enroll",
+      "graph": "fn-gtm-enroll",
+      "title": "Enroll contacts in a sequence",
+      "effect": "write",
+      "description": "Enrolls CRM contacts in a sequence (args sequence, contacts (ids, at most 500), owner?): each is checked alone; gives how many were enrolled and each refusal with its reason."
+    },
+    {
+      "name": "sequences",
+      "graph": "fn-gtm-sequences",
+      "title": "Sales sequences",
+      "effect": "read",
+      "description": "Lists the sales sequences (args campaign?), each with its workflow and how many enrollments are active, paused, finished and exited."
+    },
+    {
+      "name": "sequenceEmail",
+      "graph": "fn-gtm-sequenceEmail",
+      "title": "Sequence email",
+      "effect": "write",
+      "description": "A sales sequence's email step (args enrollment, subject?, body): queues the email to the enrolled contact, which the app sends from the owner's mailbox in its window and under its daily cap; nothing for a contact no longer in the sequence. An empty subject follows up in the same thread."
+    },
+    {
+      "name": "sdrDraft",
+      "graph": "fn-gtm-sdrDraft",
+      "title": "Write the draft",
+      "effect": "write",
+      "description": "For a sequence's SDR agent only (args send, subject?, body): writes its draft of the email it was given. Keep the subject empty when the email follows up in its thread."
+    },
+    {
+      "name": "enrollSegment",
+      "graph": "fn-gtm-enrollSegment",
+      "title": "Enroll a segment in a sequence",
+      "effect": "write",
+      "description": "Enrolls a segment's contacts in a sequence (args sequence, segment, owner?): the contacts its ideal customer profile holds, or its companies' contacts, at most 500, each checked; gives how many were enrolled and each refusal with its reason."
     }
   ],
   "triggers": [
@@ -576,6 +725,42 @@
       "graph": "gtm-onVisitorSignedUp",
       "title": "A visitor signed up",
       "description": "When a form submission carries a tracking visitor id and made or updated a contact, keeps a form touch, gives the visitor's earlier touches that contact, and keeps the contact's first and last touch and lead source (forge 62f-2)"
+    },
+    {
+      "id": "onSequenceSend",
+      "graph": "gtm-onSequenceSend",
+      "title": "A sequence email was queued",
+      "description": "Sends it in the background, one at a time per mailbox (keyed by the owner's mailbox), once per change"
+    },
+    {
+      "id": "onSequenceReply",
+      "graph": "gtm-onSequenceReply",
+      "title": "A message arrived in a rep's mailbox",
+      "description": "Reads it in the background when a rep's mailbox connection reports it, once per message: a reply to a sequence email is classified and acted on"
+    },
+    {
+      "id": "onSequenceBooking",
+      "graph": "gtm-onSequenceBooking",
+      "title": "A meeting was booked: leave sequences",
+      "description": "Takes the contact out of the sequences that exit on a meeting"
+    },
+    {
+      "id": "onSequenceDeal",
+      "graph": "gtm-onSequenceDeal",
+      "title": "A deal reached a sequence's stage",
+      "description": "Takes the deal's contacts out of the sequences that exit at that stage"
+    },
+    {
+      "id": "onSdrAgent",
+      "graph": "gtm-onSdrAgent",
+      "title": "An SDR agent was set",
+      "description": "Gives the agent the SDR agent role on its sequence, once"
+    },
+    {
+      "id": "onSequenceDraft",
+      "graph": "gtm-onSequenceDraft",
+      "title": "A sequence email waits for its draft",
+      "description": "Runs the sequence's SDR agent on it in the background, once"
     }
   ],
   "requires": {
@@ -633,6 +818,16 @@
       "graph": "qry-gtm-landingStats",
       "title": "Landing pages' visits this month",
       "description": "Each landing page's views and form sign-ups since the first of the month (UTC), and all tracked views and sign-ups, kept current as visits arrive: {since, views, signups, pages: [{id, views, signups}]}."
+    },
+    {
+      "name": "sequenceReview",
+      "graph": "qry-gtm-sequenceReview",
+      "description": "The review queue: sequence emails held for review, oldest first, with the contact, the brief and the draft: params {sequence?}"
+    },
+    {
+      "name": "sequenceStats",
+      "graph": "qry-gtm-sequenceStats",
+      "description": "Each sequence's enrollments by status, emails sent and held for review, and replies, for the Sequences tab: params {sequence?}"
     }
   ],
   "settings": {

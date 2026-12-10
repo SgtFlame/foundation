@@ -16,7 +16,8 @@
     "crmStage",
     "taskItem",
     "nexusMessage",
-    "nexusChannel"
+    "nexusChannel",
+    "gtmEnrollment"
   ],
   "commands": [
     {
@@ -137,6 +138,16 @@
         "entity:nexusChannel.read"
       ],
       "agentWarning": "A Workflow trigger reader reads every form submission, CRM record, task and open-channel message"
+    },
+    {
+      "id": "sequenceKeeper",
+      "title": "Sequence keeper",
+      "description": "Held by the Workflows app itself (forge 62e-1) so it can start and cancel a sales sequence's runs from its enrollments and mark an enrollment finished when its run ends; grant it to no one",
+      "actions": [
+        "entity:gtmEnrollment.read",
+        "entity:gtmEnrollment.update"
+      ],
+      "agentWarning": "A Sequence keeper changes every enrollment in every sales sequence"
     }
   ],
   "tools": [
@@ -272,6 +283,18 @@
       "graph": "workflows-onDay",
       "title": "Every day",
       "description": "Deletes finished runs, with their steps, older than keepDays or past keepRuns per workflow (forge 50a-4)"
+    },
+    {
+      "id": "onEnrollment",
+      "graph": "workflows-onEnrollment",
+      "title": "A contact was enrolled in or left a sequence",
+      "description": "Starts a sales sequence's workflow for a new enrollment (run <sequence>-<enrollment>-<round>) and cancels it when the enrollment ends"
+    },
+    {
+      "id": "onSequenceRunEnded",
+      "graph": "workflows-onSequenceRunEnded",
+      "title": "A sequence's run ended",
+      "description": "Marks the enrollment finished when its current run ends, unless it ended already"
     }
   ],
   "settings": {
@@ -304,7 +327,8 @@
       "forms",
       "crm",
       "tasks",
-      "nexus"
+      "nexus",
+      "gtm"
     ]
   }
 }

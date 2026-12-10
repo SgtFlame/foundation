@@ -1,0 +1,290 @@
+{
+  "id": "cmd-gtm-sequenceSend-approve",
+  "name": "gtm.sequenceSend.approve",
+  "description": "Approves a sequence email held for review (forge 62e-4), with the reviewer's changes to its subject or body when given: it is queued again, which the gtm app's onSequenceSend trigger sends from the owner's mailbox in its window. Records who approved it, when, and whether they changed it (here, or before on the Review tab, which marks it edited). Refused unless it is held.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "sequenceSend.approve",
+    "title": "Approve a sequence email",
+    "description": "Approves the target email held for review; args {subject?, body?} change it first (a follow-up in its thread keeps no subject).",
+    "args": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "string",
+          "description": "A new subject; ignored for a follow-up that replies in its thread"
+        },
+        "body": {
+          "type": "string",
+          "description": "A new body, in Markdown"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "gtmSequenceSend",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let body = trim(string(args?.body ?? \"\"));\nlet subj = trim(string(args?.subject ?? \"\"));\nlet oldSubj = string(state?.subject ?? \"\");\nlet newSubj = oldSubj == \"\" || subj == \"\" ? oldSubj : subj;\nlet newBody = body == \"\" ? string(state?.body ?? \"\") : body;\n{problem: state == nil ? \"there is no sequence email \" + target\n   : string(state.status ?? \"\") != \"held\" ? \"the email is not held for review: \" + string(state.status ?? \"\") : \"\",\n set: {subject: newSubj, body: newBody, status: \"queued\", why: \"\", reviewedBy: string(me ?? \"\"), reviewedAt: clock,\n       edited: state?.edited == true || newSubj != oldSubj || newBody != string(state?.body ?? \"\")}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "decide.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "setVals",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "decide.set"
+      }
+    },
+    {
+      "id": "mark",
+      "type": "records.update",
+      "title": "Approved",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSequenceSend"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setVals",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "setVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "set"
+      }
+    }
+  ]
+}

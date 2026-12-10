@@ -1,0 +1,113 @@
+{
+  "id": "gtmMailbox",
+  "name": "Mailbox",
+  "owner": "app:gtm",
+  "description": "A rep's own mailbox for sequences (forge 62e-1), id the rep's user id: the outgoing and incoming mail connections their sequence emails go out through and replies come back on, the sender name and address, the daily cap and the sending window.",
+  "titleField": "from",
+  "fields": [
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "text",
+      "description": "Whose mailbox (user id)",
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Sender name",
+      "type": "text",
+      "description": "The name emails come from"
+    },
+    {
+      "id": "from",
+      "name": "From",
+      "type": "text",
+      "description": "The address emails come from",
+      "required": true
+    },
+    {
+      "id": "transport",
+      "name": "Outgoing mail",
+      "type": "connection",
+      "description": "The outgoing mail connection sequence emails go through",
+      "contract": "mail.transport@1"
+    },
+    {
+      "id": "mailbox",
+      "name": "Incoming mail",
+      "type": "connection",
+      "description": "The mailbox connection replies are read from (forge 62e-3)",
+      "contract": "mail.mailbox@1"
+    },
+    {
+      "id": "dailyCap",
+      "name": "Daily cap",
+      "type": "number",
+      "description": "At most this many sequence emails a day",
+      "default": 50
+    },
+    {
+      "id": "days",
+      "name": "Days",
+      "type": "list",
+      "description": "Weekdays it sends on, 0 Sunday to 6 Saturday",
+      "items": {
+        "id": "item",
+        "name": "Day",
+        "type": "number"
+      }
+    },
+    {
+      "id": "startHour",
+      "name": "From hour",
+      "type": "number",
+      "description": "Sends from this hour of the day, in its zone",
+      "default": 9
+    },
+    {
+      "id": "endHour",
+      "name": "To hour",
+      "type": "number",
+      "description": "Sends until this hour of the day, in its zone",
+      "default": 17
+    },
+    {
+      "id": "zone",
+      "name": "Time zone",
+      "type": "text",
+      "description": "Its IANA time zone, such as America/Chicago",
+      "default": "UTC"
+    },
+    {
+      "id": "signature",
+      "name": "Signature",
+      "type": "longText",
+      "description": "Put under each email (Markdown)"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "active, or paused (sends nothing)",
+      "options": [
+        {
+          "id": "active",
+          "name": "Active"
+        },
+        {
+          "id": "paused",
+          "name": "Paused"
+        }
+      ],
+      "default": "active"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_mailbox",
+      "fields": [
+        "mailbox"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,601 @@
+{
+  "id": "qry-gtm-sequenceStats",
+  "name": "sequenceStats",
+  "description": "Sales sequences' live counts (forge 62e-5): for each sequence (or the one asked for) its enrollments in all and active, paused, finished and exited, its emails sent and held for review, and its replies in all and interested, counted with Aggregate as the viewer. params {sequence?}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "query": "sequenceStats",
+    "title": "Sequences' counts",
+    "description": "Each sequence's enrollments by status, emails sent and held, and replies. params {sequence?}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "sequence": {
+          "type": "string",
+          "description": "Only this sequence (its id)"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "sequence",
+            "name": "sequence",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(sequence ?? \"\")"
+      }
+    },
+    {
+      "id": "eAllQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: s == \"\" ? {} : {sequence: s}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "eAll",
+      "type": "records.aggregate",
+      "title": "Enrollments",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "eActiveQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: s == \"\" ? {status: \"active\"} : {status: \"active\", sequence: s}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "eActive",
+      "type": "records.aggregate",
+      "title": "Active",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "ePausedQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: s == \"\" ? {status: \"paused\"} : {status: \"paused\", sequence: s}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "ePaused",
+      "type": "records.aggregate",
+      "title": "Paused",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "eFinishedQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: s == \"\" ? {status: \"finished\"} : {status: \"finished\", sequence: s}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "eFinished",
+      "type": "records.aggregate",
+      "title": "Finished",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "eExitedQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: s == \"\" ? {status: \"exited\"} : {status: \"exited\", sequence: s}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "eExited",
+      "type": "records.aggregate",
+      "title": "Exited",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "sSentQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: s == \"\" ? {status: \"sent\"} : {status: \"sent\", sequence: s}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "sSent",
+      "type": "records.aggregate",
+      "title": "Emails sent",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "entity": "gtmSequenceSend"
+      }
+    },
+    {
+      "id": "sHeldQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: s == \"\" ? {status: \"held\"} : {status: \"held\", sequence: s}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "sHeld",
+      "type": "records.aggregate",
+      "title": "Held for review",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "entity": "gtmSequenceSend"
+      }
+    },
+    {
+      "id": "rAllQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: s == \"\" ? {} : {sequence: s}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "rAll",
+      "type": "records.aggregate",
+      "title": "Replies",
+      "position": {
+        "x": 1020,
+        "y": 1400
+      },
+      "config": {
+        "entity": "gtmSequenceReply"
+      }
+    },
+    {
+      "id": "rInterestedQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: s == \"\" ? {class: \"interested\"} : {class: \"interested\", sequence: s}, groupBy: \"sequence\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "rInterested",
+      "type": "records.aggregate",
+      "title": "Interested replies",
+      "position": {
+        "x": 1020,
+        "y": 1600
+      },
+      "config": {
+        "entity": "gtmSequenceReply"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let by = {\n  eAll: fromPairs(map(eAll ?? [], {[string(#.key ?? \"\"), int(#.values.count ?? 0)]})),\n  eActive: fromPairs(map(eActive ?? [], {[string(#.key ?? \"\"), int(#.values.count ?? 0)]})),\n  ePaused: fromPairs(map(ePaused ?? [], {[string(#.key ?? \"\"), int(#.values.count ?? 0)]})),\n  eFinished: fromPairs(map(eFinished ?? [], {[string(#.key ?? \"\"), int(#.values.count ?? 0)]})),\n  eExited: fromPairs(map(eExited ?? [], {[string(#.key ?? \"\"), int(#.values.count ?? 0)]})),\n  sSent: fromPairs(map(sSent ?? [], {[string(#.key ?? \"\"), int(#.values.count ?? 0)]})),\n  sHeld: fromPairs(map(sHeld ?? [], {[string(#.key ?? \"\"), int(#.values.count ?? 0)]})),\n  rAll: fromPairs(map(rAll ?? [], {[string(#.key ?? \"\"), int(#.values.count ?? 0)]})),\n  rInterested: fromPairs(map(rInterested ?? [], {[string(#.key ?? \"\"), int(#.values.count ?? 0)]})),\n};\nlet ids = uniq(flatten(map(values(by), keys(#))));\n{sequences: fromPairs(map(ids, {[#, ({enrolled: by.eAll[#] ?? 0, active: by.eActive[#] ?? 0, paused: by.ePaused[#] ?? 0, finished: by.eFinished[#] ?? 0, exited: by.eExited[#] ?? 0,\n   sent: by.sSent[#] ?? 0, held: by.sHeld[#] ?? 0, replies: by.rAll[#] ?? 0, interested: by.rInterested[#] ?? 0})]})), held: sum(map(values(by.sHeld), int(#)))}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "{sequences: {\u003cid\u003e: {enrolled, active, paused, finished, exited, sent, held, replies, interested}}, held: emails held for review in all}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "sequence"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "sequence"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eAllQ",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "eAllQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eAll",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "eAll",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "eAll"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eActiveQ",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "eActiveQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eActive",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "eActive",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "eActive"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ePausedQ",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "ePausedQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ePaused",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "ePaused",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "ePaused"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eFinishedQ",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "eFinishedQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eFinished",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "eFinished",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "eFinished"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eExitedQ",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "eExitedQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eExited",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "eExited",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "eExited"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sSentQ",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "sSentQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sSent",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "sSent",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "sSent"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sHeldQ",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "sHeldQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sHeld",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "sHeld",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "sHeld"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rAllQ",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "rAllQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rAll",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "rAll",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "rAll"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rInterestedQ",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "rInterestedQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rInterested",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "rInterested",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "rInterested"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

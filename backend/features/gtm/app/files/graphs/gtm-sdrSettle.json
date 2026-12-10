@@ -1,0 +1,645 @@
+{
+  "id": "gtm-sdrSettle",
+  "name": "Settle an SDR agent's run",
+  "description": "After a sequence's SDR agent ran on an email (forge 62e-4), as the app: an email still being drafted (the agent wrote no draft, failed, or was turned off) is held for review with the step's own text and the reason, so a person decides and nothing goes unreviewed; then stamps the agent's last run and problem. The hold expects the email as read, so a draft that lands while the projection catches up is never overwritten (forge 62e-5).",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "type": "string",
+            "description": "The sequence email"
+          },
+          {
+            "id": "agent",
+            "type": "string",
+            "description": "The SDR agent that ran on it, when one did"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why its run failed, when it did"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(send ?? \"\") == \"\" ? \"none\" : string(send)"
+      }
+    },
+    {
+      "id": "rec",
+      "type": "records.get",
+      "title": "The email now",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSequenceSend"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let still = rec != nil \u0026\u0026 string(rec.status ?? \"\") == \"drafting\";\nlet why = trim(string(problem ?? \"\")) != \"\" ? \"the SDR agent failed: \" + trim(string(problem)) : \"the SDR agent wrote no draft\";\n{hold: still, holdArgs: {entity: \"gtmSequenceSend\", set: {status: \"held\", why: why}, expect: int(rec?._seq ?? 0)},\n stamp: string(agent ?? \"\") != \"\", aid: string(agent ?? \"\") == \"\" ? \"none\" : string(agent),\n stampArgs: {entity: \"gtmSdrAgent\", set: {lastRunAt: clock, lastProblem: still ? why : \"\"}},\n lateArgs: {entity: \"gtmSdrAgent\", set: {lastRunAt: clock, lastProblem: \"\"}},\n status: still ? \"held\" : string(rec?.status ?? \"missing\")}"
+      }
+    },
+    {
+      "id": "hold?",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.hold"
+      }
+    },
+    {
+      "id": "holdIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "holdArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.holdArgs"
+      }
+    },
+    {
+      "id": "hold",
+      "type": "live.sendCommand",
+      "title": "Held for a person",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "stamp?",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.stamp"
+      }
+    },
+    {
+      "id": "stampIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.aid"
+      }
+    },
+    {
+      "id": "stampArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.stampArgs"
+      }
+    },
+    {
+      "id": "stamp",
+      "type": "live.sendCommand",
+      "title": "The agent's last run",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.status"
+      }
+    },
+    {
+      "id": "lateIf",
+      "type": "flow.branch",
+      "title": "The draft landed after all",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "lateArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.lateArgs"
+      }
+    },
+    {
+      "id": "late",
+      "type": "live.sendCommand",
+      "title": "The agent's last run, drafted",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "lateStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"drafted\""
+      }
+    },
+    {
+      "id": "lateDone",
+      "type": "flow.return",
+      "title": "Drafted after all",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "The email's status after the run: held, queued, or another"
+          }
+        ]
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "The email's status after the run: held, queued, or another"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hold?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "holdIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hold?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "holdIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "holdArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "holdIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "hold",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hold",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "holdArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hold",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stamp?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "hold",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "stampIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hold",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "lateIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stamp?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lateIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "lateIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "late",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "late",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lateArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "lateArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "late",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "late",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "lateDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "late",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "lateDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "lateIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "lateDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "lateStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lateDone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "holdIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "stampIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stamp?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stampIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stampArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "stampIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "stamp",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stamp",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "stampArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stamp",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "status",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "stamp",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stamp",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stampIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    }
+  ]
+}

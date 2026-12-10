@@ -1,0 +1,147 @@
+{
+  "id": "qry-gtm-sequenceReview",
+  "name": "sequenceReview",
+  "description": "The review queue (forge 62e-4): sequence emails their SDR agent drafted that wait for a person, oldest first, each with its contact, sequence, round, the step's brief and the draft, read as the viewer. params {sequence?} keeps it to one sequence.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "query": "sequenceReview",
+    "title": "The review queue",
+    "description": "Sequence emails held for review, oldest first, with the brief and the draft. params {sequence?}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "sequence": {
+          "type": "string",
+          "description": "Only this sequence's emails (its id)"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "sequence",
+            "name": "sequence",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let s = string(sequence ?? \"\");\n{where: s == \"\" ? {status: \"held\"} : {sequence: s, status: \"held\"}, limit: 500, expand: [\"contact\", \"sequence\"]}"
+      }
+    },
+    {
+      "id": "held",
+      "type": "records.query",
+      "title": "The held emails",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSequenceSend"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rows = sortBy(held ?? [], string(#._updatedAt ?? \"\"));\n{count: len(rows),\n sends: map(rows, ({id: #._id, sequence: string(#.sequence ?? \"\"), sequenceName: string(#._expanded?.sequence?._title ?? \"\"),\n                    contact: string(#.contact ?? \"\"), contactName: string(#._expanded?.contact?._title ?? \"\"), to: string(#.to ?? \"\"),\n                    round: int(#.round ?? 1), owner: string(#.owner ?? \"\"), subject: string(#.subject ?? \"\"), body: string(#.body ?? \"\"),\n                    brief: string(#.brief ?? \"\"), draftedBy: string(#.draftedBy ?? \"\"), why: string(#.why ?? \"\"), heldSince: string(#._updatedAt ?? \"\")}))}"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "{count, sends: [{id, sequence, sequenceName, contact, contactName, to, round, owner, subject, body, brief, draftedBy, why, heldSince}]}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "sequence"
+      },
+      "to": {
+        "node": "q",
+        "pin": "sequence"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "held",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "held",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "held"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "result"
+      }
+    }
+  ]
+}
