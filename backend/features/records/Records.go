@@ -7,6 +7,7 @@ package records
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/SgtFlame/foundation/backend/features/logging"
 )
@@ -124,6 +125,27 @@ type Access struct {
 	Create string `json:"create,omitempty"`
 	Update string `json:"update,omitempty"`
 	Delete string `json:"delete,omitempty"`
+	// Commands, when set, are the only commands that may create, update or
+	// delete its records (forge 55a: a ledger's lines, written only by
+	// billing.entry.post): an installed app's <appId>.<name> (its draft
+	// run's draft.<appId>.<name> too). The app's own principal and
+	// services are not held to it; a plain record.create is refused.
+	Commands []string `json:"commands,omitempty"`
+}
+
+// WrittenBy reports whether a write decided for command may change a's
+// records (Access.Commands).
+func (a Access) WrittenBy(command string) bool {
+	if len(a.Commands) == 0 {
+		return true
+	}
+	command = strings.TrimPrefix(command, "draft.")
+	for _, c := range a.Commands {
+		if c == command {
+			return true
+		}
+	}
+	return false
 }
 
 // Storage is how an entity type's records are kept for queries: the KV

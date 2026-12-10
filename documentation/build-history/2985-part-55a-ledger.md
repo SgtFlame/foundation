@@ -1,0 +1,3 @@
+## Forge 55a: exact money and the ledger
+
+`Billing.md` › *Built in forge 55a*: `features/decimal` and its expression functions; the `billing` library app's ledger (accounts, periods, entries, lines, balances), `billing.entry.post`, `billing.period.close`, `billing.setup`, `billing.trialBalance`. Also `records.Access.Commands` (records written only by named commands, `Records.md` › *Changed in forge 55a*), `live.Decision.Command`, and stale reads decided again (`Live.md` › *Changed in forge 55a*). Later parts: post every source document (invoices, payments, expenses) through `billing.entry.post`, and work out amounts with the `dec*` functions.

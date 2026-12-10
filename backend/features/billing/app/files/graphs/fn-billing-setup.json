@@ -1,0 +1,353 @@
+{
+  "id": "fn-billing-setup",
+  "name": "Set up the chart of accounts",
+  "description": "Makes the small-business chart of accounts (forge 55a) where its accounts are missing, as the caller: 1000 Bank, 1050 Stripe balance, 1100 Accounts receivable, 2000 Accounts payable, 2100 Sales tax payable, 2200 Credit card, 3000 Owner's equity, 3100 Retained earnings, 4000 Sales, 4100 Subscription revenue, 4900 Other income, 5000 Cost of sales and the usual expense accounts. Accounts already there are left alone.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 1000}"
+      }
+    },
+    {
+      "id": "have",
+      "type": "records.query",
+      "title": "The accounts there are",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingAccount"
+      }
+    },
+    {
+      "id": "todo",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let chart = [\n  {code: \"1000\", name: \"Bank\", type: \"asset\", description: \"The business bank account\"},\n  {code: \"1050\", name: \"Stripe balance\", type: \"asset\", description: \"Card payments Stripe holds until it pays them out\"},\n  {code: \"1100\", name: \"Accounts receivable\", type: \"asset\", description: \"What customers owe on sent invoices\"},\n  {code: \"2000\", name: \"Accounts payable\", type: \"liability\", description: \"What the business owes vendors\"},\n  {code: \"2100\", name: \"Sales tax payable\", type: \"liability\", description: \"Tax collected on invoices, owed to the tax office\"},\n  {code: \"2200\", name: \"Credit card\", type: \"liability\", description: \"The business credit card\"},\n  {code: \"3000\", name: \"Owner's equity\", type: \"equity\", description: \"What the owner put in or took out\"},\n  {code: \"3100\", name: \"Retained earnings\", type: \"equity\", description: \"Profits kept from earlier years\"},\n  {code: \"4000\", name: \"Sales\", type: \"income\", description: \"Income from invoices\"},\n  {code: \"4100\", name: \"Subscription revenue\", type: \"income\", description: \"Income from subscriptions\"},\n  {code: \"4900\", name: \"Other income\", type: \"income\", description: \"Interest and other income\"},\n  {code: \"5000\", name: \"Cost of sales\", type: \"expense\", description: \"What it costs to deliver what is sold\"},\n  {code: \"6000\", name: \"Advertising\", type: \"expense\", description: \"Ads and marketing\"},\n  {code: \"6100\", name: \"Software and subscriptions\", type: \"expense\", description: \"Software and online services\"},\n  {code: \"6200\", name: \"Office\", type: \"expense\", description: \"Rent, supplies and equipment\"},\n  {code: \"6300\", name: \"Travel\", type: \"expense\", description: \"Travel for work\"},\n  {code: \"6400\", name: \"Meals\", type: \"expense\", description: \"Meals with customers and staff\"},\n  {code: \"6500\", name: \"Professional fees\", type: \"expense\", description: \"Accountants, lawyers and contractors\"},\n  {code: \"6600\", name: \"Bank and payment fees\", type: \"expense\", description: \"Bank charges and card processing fees\"},\n  {code: \"6900\", name: \"Other expenses\", type: \"expense\", description: \"Everything else\"}];\nlet there = map(found ?? [], {string(#._id)});\nmap(filter(chart, {!(#.code in there)}), ({id: #.code, args: {entity: \"billingAccount\", values: {code: #.code, name: #.name, type: #.type, active: true, description: #.description}}}))"
+      }
+    },
+    {
+      "id": "made",
+      "type": "data.setVariable",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "variable": "made",
+        "type": "number"
+      }
+    },
+    {
+      "id": "zero",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "number",
+        "expr": "0"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each missing account",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "id",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.id"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.args"
+      }
+    },
+    {
+      "id": "create",
+      "type": "live.sendCommand",
+      "title": "Make the account",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "madeV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "made",
+        "type": "number"
+      }
+    },
+    {
+      "id": "plus",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "number",
+        "expr": "n + 1"
+      }
+    },
+    {
+      "id": "count",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "variable": "made",
+        "type": "number"
+      }
+    },
+    {
+      "id": "madeOut",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "made",
+        "type": "number"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "made",
+            "type": "number",
+            "description": "How many accounts it made"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "have",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "have",
+        "pin": "records"
+      },
+      "to": {
+        "node": "todo",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "made",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "zero",
+        "pin": "value"
+      },
+      "to": {
+        "node": "made",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "made",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "todo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "args",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "count",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "madeV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plus",
+        "pin": "n"
+      }
+    },
+    {
+      "from": {
+        "node": "plus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "madeOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "made"
+      }
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "id": "billingAccount",
+  "name": "Account",
+  "owner": "app:billing",
+  "description": "An account of the chart of accounts (forge 55a), its id its code (1000 Bank, 1100 Accounts receivable, 4000 Sales …): every journal line debits or credits one. Made from the template by billing.setup; an inactive account takes no new lines.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "code",
+      "name": "Code",
+      "type": "text",
+      "description": "Its number, such as 4000 (also its id)",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What it is called, such as Sales",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "type",
+      "name": "Type",
+      "type": "enum",
+      "description": "asset, liability, equity, income or expense: which side raises it and which report shows it",
+      "options": [
+        {
+          "id": "asset",
+          "name": "Asset"
+        },
+        {
+          "id": "liability",
+          "name": "Liability"
+        },
+        {
+          "id": "equity",
+          "name": "Equity"
+        },
+        {
+          "id": "income",
+          "name": "Income"
+        },
+        {
+          "id": "expense",
+          "name": "Expense"
+        }
+      ],
+      "required": true
+    },
+    {
+      "id": "active",
+      "name": "Active",
+      "type": "bool",
+      "description": "Whether new lines may use it",
+      "default": true
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "longText",
+      "description": "What goes in it"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_type",
+      "fields": [
+        "type"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.owner || principal.hasRole('owner', 'tenant')",
+    "update": "principal.kind == 'app' || principal.owner || principal.hasRole('owner', 'tenant')",
+    "delete": "false"
+  }
+}

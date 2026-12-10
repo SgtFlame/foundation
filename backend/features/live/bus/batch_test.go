@@ -88,6 +88,34 @@ func bank(t *testing.T, beforeCommit func(try int)) (*bus.Bus, *project.Projecti
 			return []live.NewEvent{{Type: "debited", Data: amount{a.Amount}}, {Type: "credited", Data: amount{a.Amount}, Target: &to}}, nil
 		},
 	})
+	// bank.match debits its target what the to account holds, reading it
+	// twice (as a command graph's read and its write's read do), with
+	// beforeCommit between: it changes nothing on to, so only reading it
+	// again shows the first read was stale (forge 55a)
+	live.Commands.Register(reg, live.Command{
+		Descriptor: extensions.Descriptor{ID: "bank.match"}, Title: "Match", Area: area, TargetType: "account",
+		Projection: "bank.account", Action: "bank.write", Events: []string{"debited"},
+		Decide: func(d live.Decision) ([]live.NewEvent, []live.Problem) {
+			var a struct {
+				To string `json:"to"`
+			}
+			_ = json.Unmarshal(d.Args, &a)
+			to := live.Target{Area: area, Type: "account", ID: a.To}
+			raw, err := d.Read("bank.account", to)
+			if err != nil {
+				return nil, []live.Problem{{Message: err.Error()}}
+			}
+			var first account
+			_ = json.Unmarshal(raw, &first)
+			if beforeCommit != nil {
+				beforeCommit(int(tries.Add(1)))
+			}
+			if _, err := d.Read("bank.account", to); err != nil {
+				return nil, []live.Problem{{Message: err.Error()}}
+			}
+			return []live.NewEvent{{Type: "debited", Data: amount{first.Balance}}}, nil
+		},
+	})
 	srv := natsd.StartTest(t)
 	p := project.New(srv.JS(), reg)
 	t.Cleanup(p.Close)
@@ -317,5 +345,28 @@ func TestBatchOnStreamsMadeBefore(t *testing.T) {
 	res := ok(t, send(b, "t1", "bank.transfer", "a", map[string]any{"to": "b", "amount": 4}))
 	if a, bb := balance(t, p, "a", res.Seq-1), balance(t, p, "b", res.Seq); a.Balance != 6 || bb.Balance != 4 {
 		t.Fatalf("balances %d and %d, want 6 and 4", a.Balance, bb.Balance)
+	}
+}
+
+// A decision that reads a target twice and finds it changed in between is
+// decided again, so it never commits what it worked out from the stale
+// read, though it writes nothing to that target (forge 55a).
+func TestStaleReadIsDecidedAgain(t *testing.T) {
+	var b *bus.Bus
+	var p *project.Projections
+	b, p, _ = bank(t, func(try int) {
+		if try == 1 {
+			res := send(b, "other", "bank.deposit", "b", amount{5})
+			if res.Common.Code != 200 {
+				t.Errorf("deposit failed: %+v", res)
+			}
+			balance(t, p, "b", res.Seq)
+		}
+	})
+	ok(t, send(b, "d1", "bank.deposit", "a", amount{100}))
+	balance(t, p, "b", ok(t, send(b, "d2", "bank.deposit", "b", amount{10})).Seq)
+	res := ok(t, send(b, "m1", "bank.match", "a", map[string]any{"to": "b"}))
+	if a := balance(t, p, "a", res.Seq); a.Balance != 85 {
+		t.Fatalf("a holds %d, want 85: the match used the stale 10, not 15", a.Balance)
 	}
 }

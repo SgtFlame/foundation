@@ -1,0 +1,142 @@
+{
+  "id": "fn-billing-trialBalance",
+  "name": "Trial balance",
+  "description": "A month's trial balance (forge 55a), read as the caller: each account's debits, credits and net in the month, in exact decimal, the totals, and whether debits equal credits.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "period",
+            "type": "string",
+            "description": "The month, YYYY-MM"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {period: string(period ?? \"\")}, limit: 1000, expand: [\"account\"]}"
+      }
+    },
+    {
+      "id": "bals",
+      "type": "records.query",
+      "title": "The month's balances",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingBalance"
+      }
+    },
+    {
+      "id": "tb",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rows = sortBy(found ?? [], string(#.account ?? \"\"));\nlet dr = decSum(rows, \"debit\");\nlet cr = decSum(rows, \"credit\");\n{period: string(period ?? \"\"), balanced: decCmp(dr, cr) == 0, debit: dec(dr, 2), credit: dec(cr, 2),\n accounts: map(rows, ({account: string(#.account ?? \"\"), name: string(#._expanded?.account?._title ?? \"\"), debit: dec(#.debit ?? \"0\", 2), credit: dec(#.credit ?? \"0\", 2), net: dec(#.net ?? \"0\", 2)}))}"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "trialBalance",
+            "type": "json",
+            "description": "{period, balanced, debit, credit, accounts: [{account, name, debit, credit, net}]}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "period"
+      },
+      "to": {
+        "node": "q",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bals",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "bals",
+        "pin": "records"
+      },
+      "to": {
+        "node": "tb",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "period"
+      },
+      "to": {
+        "node": "tb",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tb",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "trialBalance"
+      }
+    }
+  ]
+}

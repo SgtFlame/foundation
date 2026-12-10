@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/SgtFlame/foundation/backend/features/decimal"
 	"maps"
 	"regexp"
 	"slices"
@@ -94,7 +95,7 @@ func checkExpression(src string, rows []string) error {
 	for _, r := range rows {
 		env[r] = map[string]any{}
 	}
-	if _, err := expr.Compile(src, expr.Env(env)); err != nil {
+	if _, err := expr.Compile(src, append([]expr.Option{expr.Env(env)}, decimal.Functions...)...); err != nil {
 		return err
 	}
 	reads, err := expressionReads(src)
@@ -111,7 +112,7 @@ func checkExpression(src string, rows []string) error {
 
 // evalExpression runs a binding expression over env.
 func evalExpression(src string, env map[string]any) (any, error) {
-	prog, err := expr.Compile(src, expr.Env(env))
+	prog, err := expr.Compile(src, append([]expr.Option{expr.Env(env)}, decimal.Functions...)...)
 	if err != nil {
 		return nil, err
 	}

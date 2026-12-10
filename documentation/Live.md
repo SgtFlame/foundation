@@ -260,3 +260,8 @@ A projector folds an atomic batch from its first event, reading the rest from th
 *Rerun at* (`live.rerunAt`, `data.query` graphs only) passes its `value` through and names instants (`at`, one RFC 3339 string or a list; empty and past ones but the earliest are ignored) when the query's answer changes with the clock alone. `livenodes.RunQuery` keeps the earliest on `QueryHost.RerunAt` and runs the graph again then (at least a second later), as it does when a record it read changes. Use it for any answer that reads the time (statuses that end, working hours), never a polling job.
 
 *Run query* (`live.runQuery`) takes `quiet` (forge 26l-2c): a query that is missing or refuses the run's principal gives `data` null and `ok` false instead of failing, for another app's query used only when that app is installed.
+
+## Changed in forge 55a
+
+- `live.Decision.Command` is the command being decided (an installed app's `<appId>.<name>`), set by `bus.Execute`, `Transact` and dry runs.
+- **A stale read is decided again**: when a decision reads a target through `Decision.Read` twice and the second read finds it changed since the first, the bus decides again (waiting for that change and locking the target), as it does after a conflict; the last try keeps what it decided. Without it a command graph that read a record early (a posting's period) and wrote it later found nothing to change at the write's own read, so the commit held no event on it, nothing checked the first read, and an increment was lost. Test: `bus` `TestStaleReadIsDecidedAgain`.
