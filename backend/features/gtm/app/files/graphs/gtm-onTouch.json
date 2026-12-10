@@ -1,0 +1,294 @@
+{
+  "id": "gtm-onTouch",
+  "name": "A known visitor came back",
+  "description": "When the tracking snippet keeps a page view (a gtmTouch, forge 62f-2) from a visitor whose earlier touches already name a contact (they signed up on a form before), gives this touch that contact and keeps the contact's first and last touch (Keep a contact's first and last touch), as the app. A touch from an unknown visitor is left alone.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmTouch",
+        "events": [
+          "created"
+        ],
+        "ownChanges": true
+      }
+    },
+    {
+      "id": "vid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.visitor ?? \"\") == \"\" ? \"none\" : string(record.visitor)"
+      }
+    },
+    {
+      "id": "earlierQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {visitor: vid}, limit: 200}"
+      }
+    },
+    {
+      "id": "earlier",
+      "type": "records.query",
+      "title": "The visitor's touches",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmTouch"
+      }
+    },
+    {
+      "id": "who",
+      "type": "data.expression",
+      "title": "The contact the visitor turned out to be",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let known = filter(found ?? [], {string(#.contact ?? \"\") != \"\"});\nstring(record?.contact ?? \"\") != \"\" || len(known) == 0 ? \"\" : string(known[0].contact)"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "who != \"\""
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmTouch\", set: {contact: who}}"
+      }
+    },
+    {
+      "id": "give",
+      "type": "live.sendCommand",
+      "title": "Give the touch its contact",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "flow.callGraph",
+      "title": "Keep the contact's first and last touch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-gtm-attribute",
+        "inputs": [
+          {
+            "id": "contact",
+            "name": "contact",
+            "type": "string",
+            "description": "The CRM contact's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "done",
+            "name": "done",
+            "type": "bool",
+            "optional": true
+          },
+          {
+            "id": "problem",
+            "name": "problem",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "vid",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "vid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "earlierQ",
+        "pin": "vid"
+      }
+    },
+    {
+      "from": {
+        "node": "earlierQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "earlier",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "earlier",
+        "pin": "records"
+      },
+      "to": {
+        "node": "who",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "who",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "who",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "who"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "who",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "who"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "give",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "give",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "give",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "who",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "contact"
+      }
+    }
+  ]
+}

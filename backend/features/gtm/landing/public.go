@@ -35,6 +35,9 @@ type Deps struct {
 	// Base is the tenant's public address, for form links and the
 	// canonical address.
 	Base Base
+	// Script gives the tracking snippet's address for a tenant (forge
+	// 62f-2), or empty while tracking is off; nil for none.
+	Script func(ctx context.Context, tenant uint64) string
 	// Now is the clock (time.Now when nil), for tests.
 	Now func() time.Time
 }
@@ -127,6 +130,17 @@ func (s *Server) page(c *gin.Context) {
 	if base != "" {
 		o.Canonical = URL(base, tenant, slug)
 	}
+	script, scripts := "", "'none'"
+	if d.Script != nil {
+		if script = d.Script(ctx, tenant); script != "" {
+			if u, err := url.Parse(script); err == nil && u.Host != "" {
+				scripts = u.Scheme + "://" + u.Host
+			} else {
+				script = ""
+			}
+		}
+	}
+	o.Script = script
 	res := landinghtml.Render(landinghtml.Page{Title: p.Title, Description: p.Description, Sections: p.Sections, Theme: p.Theme}, o)
 	frames := "'none'"
 	if fb := FormBase(base); fb != "" && len(res.Forms) > 0 {
@@ -138,7 +152,7 @@ func (s *Server) page(c *gin.Context) {
 	c.Header("Cache-Control", "public, max-age=60")
 	c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
 	c.Header("X-Content-Type-Options", "nosniff")
-	c.Header("Content-Security-Policy", "default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; frame-src "+frames+"; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
+	c.Header("Content-Security-Policy", "default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; script-src "+scripts+"; connect-src "+scripts+"; frame-src "+frames+"; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
 	c.String(http.StatusOK, res.HTML)
 }
 

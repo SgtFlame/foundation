@@ -1,0 +1,485 @@
+{
+  "id": "fn-gtm-attribute",
+  "name": "Keep a contact's first and last touch",
+  "description": "Sets a CRM contact's marketing profile from its tracking touches (forge 62f-2), as the caller (the app): the first touch (label and time) when the profile has none or the earliest touch is earlier, the last touch when the latest is later, and the lead source from the earliest touch when it has none. Gives done false when the contact has no profile yet (made shortly after the contact), so a trigger may try again.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "contact",
+            "type": "string",
+            "description": "The CRM contact's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(contact ?? \"\") == \"\" ? \"none\" : string(contact)"
+      }
+    },
+    {
+      "id": "profile",
+      "type": "records.get",
+      "title": "The contact's profile",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmProfile"
+      }
+    },
+    {
+      "id": "touchesQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {contact: cid}, sort: [{field: \"at\"}], limit: 1000}"
+      }
+    },
+    {
+      "id": "touches",
+      "type": "records.query",
+      "title": "Its touches, oldest first",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmTouch"
+      }
+    },
+    {
+      "id": "ready",
+      "type": "data.expression",
+      "title": "It has a profile",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "profile != nil"
+      }
+    },
+    {
+      "id": "readyIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "title": "What changes on the profile",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ts = found ?? [];\nlet oldest = len(ts) \u003e 0 ? ts[0] : nil;\nlet newest = len(ts) \u003e 0 ? ts[len(ts) - 1] : nil;\nlet fAt = oldest == nil ? \"\" : string(oldest.at ?? \"\");\nlet lAt = newest == nil ? \"\" : string(newest.at ?? \"\");\nlet earlier = fAt != \"\" \u0026\u0026 (string(profile?.firstTouchAt ?? \"\") == \"\" || fAt \u003c string(profile.firstTouchAt));\nlet later = lAt != \"\" \u0026\u0026 (string(profile?.lastTouchAt ?? \"\") == \"\" || lAt \u003e= string(profile.lastTouchAt));\nlet noSource = oldest != nil \u0026\u0026 trim(string(profile?.source ?? \"\")) == \"\" \u0026\u0026 string(oldest.source ?? \"\") != \"\";\nfromPairs(concat(\n  earlier ? [[\"firstTouch\", string(oldest.label ?? \"\")], [\"firstTouchAt\", fAt]] : [],\n  later ? [[\"lastTouch\", string(newest.label ?? \"\")], [\"lastTouchAt\", lAt]] : [],\n  noSource ? [[\"source\", string(oldest.source)]] : []))"
+      }
+    },
+    {
+      "id": "changes",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(keys(set)) \u003e 0"
+      }
+    },
+    {
+      "id": "changesIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmProfile\", set: set}"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Set the profile",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "no",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "false"
+      }
+    },
+    {
+      "id": "noWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the contact has no marketing profile yet\""
+      }
+    },
+    {
+      "id": "empty",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "doneOut",
+      "type": "flow.return",
+      "title": "Done",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "done",
+            "type": "bool"
+          },
+          {
+            "id": "problem",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "laterOut",
+      "type": "flow.return",
+      "title": "No profile yet",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "done",
+            "type": "bool"
+          },
+          {
+            "id": "problem",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "profile",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "touchesQ",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "touchesQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "touches",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "profile",
+        "pin": "record"
+      },
+      "to": {
+        "node": "ready",
+        "pin": "profile"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "readyIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ready",
+        "pin": "value"
+      },
+      "to": {
+        "node": "readyIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "touches",
+        "pin": "records"
+      },
+      "to": {
+        "node": "set",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "profile",
+        "pin": "record"
+      },
+      "to": {
+        "node": "set",
+        "pin": "profile"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "changes",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "readyIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "changesIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "changes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "changesIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "changesIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "doneOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "doneOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "changesIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "doneOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneOut",
+        "pin": "done"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneOut",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "readyIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "laterOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "no",
+        "pin": "value"
+      },
+      "to": {
+        "node": "laterOut",
+        "pin": "done"
+      }
+    },
+    {
+      "from": {
+        "node": "noWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "laterOut",
+        "pin": "problem"
+      }
+    }
+  ]
+}

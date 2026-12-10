@@ -1,0 +1,176 @@
+{
+  "id": "gtmTouch",
+  "name": "Touch",
+  "owner": "app:gtm",
+  "description": "One visit or sign-up of a website visitor (forge 62f-2): a page view sent by the tracking snippet (on landing pages and the sites allowed in the settings) or a form sign-up carrying the visitor id, with the page, referrer and UTM codes. Written only by the app; a visitor's touches get their contact when the visitor signs up on a form, and the contact's first and last touch are kept from them.",
+  "titleField": "label",
+  "fields": [
+    {
+      "id": "visitor",
+      "name": "Visitor",
+      "type": "text",
+      "description": "The random id the snippet keeps in a first-party cookie on the site"
+    },
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The CRM contact the visitor turned out to be, once they signed up on a form",
+      "relation": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "view (a page view) or form (a form sign-up)",
+      "options": [
+        {
+          "id": "view",
+          "name": "Page view"
+        },
+        {
+          "id": "form",
+          "name": "Form sign-up"
+        }
+      ],
+      "default": "view"
+    },
+    {
+      "id": "at",
+      "name": "At",
+      "type": "dateTime",
+      "description": "When it happened"
+    },
+    {
+      "id": "label",
+      "name": "Touch",
+      "type": "text",
+      "description": "The touch in a line: source / medium / campaign → page"
+    },
+    {
+      "id": "source",
+      "name": "Source",
+      "type": "text",
+      "description": "Where the visit came from: the UTM source, else the referring site, else direct"
+    },
+    {
+      "id": "url",
+      "name": "Page",
+      "type": "text",
+      "description": "The page address, without its fragment"
+    },
+    {
+      "id": "host",
+      "name": "Site",
+      "type": "text",
+      "description": "The page's host name"
+    },
+    {
+      "id": "path",
+      "name": "Path",
+      "type": "text",
+      "description": "The page's path"
+    },
+    {
+      "id": "referrer",
+      "name": "Referrer",
+      "type": "text",
+      "description": "The referring page, without its query"
+    },
+    {
+      "id": "refHost",
+      "name": "Referring site",
+      "type": "text",
+      "description": "The referring page's host, when another site's"
+    },
+    {
+      "id": "utmSource",
+      "name": "UTM source",
+      "type": "text",
+      "description": "utm_source"
+    },
+    {
+      "id": "utmMedium",
+      "name": "UTM medium",
+      "type": "text",
+      "description": "utm_medium"
+    },
+    {
+      "id": "utmCampaign",
+      "name": "UTM campaign",
+      "type": "text",
+      "description": "utm_campaign"
+    },
+    {
+      "id": "utmTerm",
+      "name": "UTM term",
+      "type": "text",
+      "description": "utm_term"
+    },
+    {
+      "id": "utmContent",
+      "name": "UTM content",
+      "type": "text",
+      "description": "utm_content"
+    },
+    {
+      "id": "campaign",
+      "name": "Campaign",
+      "type": "relation",
+      "description": "The campaign whose UTM code the page carried",
+      "relation": {
+        "entity": "gtmCampaign"
+      }
+    },
+    {
+      "id": "landingPage",
+      "name": "Landing page",
+      "type": "relation",
+      "description": "The landing page viewed",
+      "relation": {
+        "entity": "gtmLandingPage"
+      }
+    },
+    {
+      "id": "form",
+      "name": "Form",
+      "type": "text",
+      "description": "The form signed up on (a form touch)"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_visitor",
+      "fields": [
+        "visitor",
+        "at"
+      ]
+    },
+    {
+      "id": "by_contact",
+      "fields": [
+        "contact",
+        "at"
+      ]
+    },
+    {
+      "id": "by_page",
+      "fields": [
+        "landingPage",
+        "at"
+      ]
+    },
+    {
+      "id": "by_at",
+      "fields": [
+        "at"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app'",
+    "update": "principal.kind == 'app'"
+  }
+}
