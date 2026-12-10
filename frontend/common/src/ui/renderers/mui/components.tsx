@@ -72,6 +72,9 @@ import { FieldInput } from '../record/FieldEditor.tsx'
 import { isComputed, same } from '../record/fields.ts'
 import { useUserNames } from '../../../components/undo/UndoButtons.tsx'
 import { fileText } from './fileText.ts'
+import { useMembers } from '../../../people/usePeople.ts'
+import { PeopleName } from '../../../people/PeopleName.tsx'
+import { useUiHost } from '../../UiHostContext.ts'
 import { useCompact } from '../../compact.ts'
 
 // The least a finger can hit on a phone (forge 87a-2)
@@ -528,7 +531,7 @@ export interface Column {
   width?: number
   sortable?: boolean
   sortField?: string
-  type?: 'text' | 'number' | 'bool' | 'date' | 'dateTime' | 'enum' | 'actions' | 'editor' | 'file'
+  type?: 'text' | 'number' | 'bool' | 'date' | 'dateTime' | 'enum' | 'actions' | 'editor' | 'file' | 'person'
   editable?: boolean
   recordField?: Field
   actions?: { id: string; label?: string; icon?: string }[]
@@ -587,7 +590,17 @@ export function TableCellValue({ column, row, rowKey, emit }: { column: Column; 
   }
   if (column.type === 'dateTime' && typeof v === 'string') return <>{new Date(v).toLocaleString()}</>
   if (column.type === 'file') return <>{fileText(v)}</>
+  if (column.type === 'person' && v != null && v !== '') return <PersonCell user={str(v) ?? ''} />
   return <>{str(v)}</>
+}
+
+// A person column's cell (forge 62g-4): a user id as the member's name,
+// opening their card; the id itself when they are not a member one may list
+function PersonCell({ user }: { user: string }) {
+  const members = useMembers()
+  const { registry } = useUiHost()
+  const m = members.find((x) => x.id === user)
+  return <PeopleName user={user} name={m ? m.displayName || m.username : user} registry={registry} dot={false} />
 }
 
 // An editor column's cell (forge 30d): the value as record.fieldValue
