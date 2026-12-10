@@ -161,6 +161,14 @@ import SummarizeIcon from '@mui/icons-material/Summarize'
 import MarkEmailReadIcon from '@mui/icons-material/MarkEmailRead'
 import TravelExploreIcon from '@mui/icons-material/TravelExplore'
 
+// The Workflows app (forge 50b)
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
+import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import PendingIcon from '@mui/icons-material/Pending'
+import PublishIcon from '@mui/icons-material/Publish'
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutlineOutlined'
+import TuneIcon from '@mui/icons-material/Tune'
+
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
   circle: CircleIcon,
@@ -306,6 +314,12 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   crop_landscape: CropLandscapeIcon,
   crop_free: CropFreeIcon,
   schedule_send: ScheduleSendIcon,
+  auto_awesome: AutoAwesomeIcon,
+  check_circle: CheckCircleIcon,
+  pending: PendingIcon,
+  publish: PublishIcon,
+  remove_circle_outline: RemoveCircleOutlineIcon,
+  tune: TuneIcon,
 }
 
 // An icon by name, as a component for places that take one (the Editors view)

@@ -1,0 +1,95 @@
+package workflows
+
+import "encoding/json"
+
+// Template is a built-in workflow a person starts from (forge 50b-3): its
+// trigger with settings and a sample (so the next steps' variables show
+// before anything has run) and a chain of steps, each following the one
+// before it. Settings left empty, such as which form or project, are the
+// ones the person fills in; publishing names them until they do.
+type Template struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	// Apps are the apps whose tools or records it uses
+	Apps    []string       `json:"apps"`
+	Trigger TemplateStep   `json:"trigger"`
+	Steps   []TemplateStep `json:"steps"`
+	// Fill names the settings the person must fill in, as "<step name>: <field>"
+	Fill []string `json:"fill"`
+}
+
+// TemplateStep is one step of a template. Output is which output of the
+// step before it this one follows, by its index (0, the first, for most). Sample, on the
+// trigger, is its items per output, as a tested step keeps them.
+type TemplateStep struct {
+	Name   string         `json:"name"`
+	Action string         `json:"action"`
+	Output int            `json:"output"`
+	Params map[string]any `json:"params"`
+	Sample [][]any        `json:"sample,omitempty"`
+}
+
+// Templates are the built-in templates, in the order the app lists them.
+var Templates = []Template{
+	{
+		ID: "new-lead", Title: "New lead from a form",
+		Description: "When someone submits a form, adds them as a CRM contact and makes a task to follow up with them",
+		Apps:        []string{"forms", "crm", "tasks"},
+		Trigger: TemplateStep{Name: "Form submitted", Action: TriggerForm, Params: map[string]any{"form": ""},
+			Sample: [][]any{{map[string]any{"id": "sample", "form": "", "at": "2026-12-10T09:00:00Z",
+				"answers": map[string]any{"name": "Ada Lovelace", "email": "ada@example.com", "company": "Analytical Engines", "message": "Could we see a demo next week?"}}}}},
+		Steps: []TemplateStep{
+			{Name: "Add the contact", Action: "crm.importContacts", Params: map[string]any{
+				"rows": `{{ [{name: $trigger.answers.name, email: $trigger.answers.email, source: "form"}] }}`}},
+			{Name: "Follow up", Action: "tasks.create", Params: map[string]any{
+				"project":     "",
+				"title":       "Follow up with {{ $trigger.answers.name }}",
+				"description": "{{ $trigger.answers.email }} filled in the form: {{ $trigger.answers.message }}",
+				"priority":    "high",
+				"due":         "{{ $today }}"}},
+		},
+		Fill: []string{"Form submitted: form", "Follow up: project"},
+	},
+	{
+		ID: "won-deal", Title: "Celebrate a won deal",
+		Description: "When a CRM deal moves to a won stage, posts it in a channel so the team hears at once",
+		Apps:        []string{"crm", "nexus"},
+		Trigger: TemplateStep{Name: "Deal changed", Action: TriggerCRM, Params: map[string]any{"entity": "crmDeal", "on": "updated"},
+			Sample: [][]any{{map[string]any{"event": "updated", "id": "sample",
+				"record": map[string]any{"name": "Acme renewal", "stage": "won", "closeDate": "2026-12-10"},
+				"stage":  map[string]any{"id": "won", "name": "Won", "category": "won"},
+				"moved":  true, "won": true}}}},
+		Steps: []TemplateStep{
+			{Name: "Only won deals", Action: StepFilter, Params: map[string]any{"keep": "{{ $json.won }}"}},
+			{Name: "Tell the team", Action: "nexus.post", Params: map[string]any{
+				"channel": "",
+				"text":    "🎉 **{{ $json.record.name }}** is won!"}},
+		},
+		Fill: []string{"Tell the team: channel"},
+	},
+	{
+		ID: "weekly-summary", Title: "Weekly summary task",
+		Description: "Every Monday at 9:00, makes a task to write the week's summary",
+		Apps:        []string{"tasks"},
+		Trigger: TemplateStep{Name: "Every Monday", Action: TriggerSchedule,
+			Params: map[string]any{"every": "weekly", "weekday": 1, "at": "09:00", "zone": "UTC"},
+			Sample: [][]any{{map[string]any{"scheduledAt": "2026-12-14T09:00:00Z"}}}},
+		Steps: []TemplateStep{
+			{Name: "Make the task", Action: "tasks.create", Params: map[string]any{
+				"project":  "",
+				"title":    "Write the summary for the week of {{ $today }}",
+				"priority": "medium",
+				"due":      "{{ $today }}"}},
+		},
+		Fill: []string{"Make the task: project"},
+	},
+}
+
+// TemplateList is Templates as plain JSON values, for graphs.
+func TemplateList() []any {
+	b, _ := json.Marshal(Templates)
+	var out []any
+	_ = json.Unmarshal(b, &out)
+	return out
+}

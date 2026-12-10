@@ -107,3 +107,14 @@ The primitive `mui.variableInput` (`ServerUI.md` › *Changed in forge 50b-1*) i
 - a boolean as a boolean;
 - for a number, list or object, the JSON value when the text is one (its strings may hold `{{ }}`), else the text as it is when it holds an expression, else the text wrapped as one `{{ expression }}`, so it keeps its type when the step runs;
 - empty text as nothing, which takes the field out.
+
+## Built in forge 50b-3
+
+- **Templates** (`features/workflows/templates.go`): `workflows.Templates`, each `{id, title, description, apps, trigger, steps, fill}`. The trigger and each step are `{name, action, output, params, sample}`: steps run in order, each after the one before it by that one's output index; the trigger has a `sample` (items per output) so the steps' settings offer its fields before anything has run; `fill` names the settings left empty for a person (`"<step>: <field>"`). Built in: `new-lead` (a form submitted → `crm.importContacts` → `tasks.create`), `won-deal` (a deal changed → *Filter* on `$json.won` → `nexus.post`) and `weekly-summary` (Mondays 09:00 → `tasks.create`). `TestTemplates` checks every step's action and output, the `fill` names, and that each step's expressions evaluate on the trigger's sample.
+- *Workflow templates* (`workflows.templates`): the list, and one by `id`.
+- The query `workflows.templates` (`qry-workflows-templates`): each template with `steps` (how many) and `missing`, the tool steps the viewer cannot run.
+- The tool `workflows.fromTemplate {template, name?}` (`fn-workflows-fromTemplate`), as the caller: `workflows.workflow.create` with the template's trigger, `record.update` of the trigger's name, params and sample, then `workflows.step.insert` for each step (ids `<workflow>-1`, `-2`, …). Gives `{workflow, error}`.
+- The deal trigger (`workflows-onDeal`) now reads the deal's stage (`crmStage`, through *Workflow trigger reader*) and adds `stage {id, name, category}`, `moved` (this change moved it to another stage; `old` holds only the fields a change replaced) and `won` (it sits in a won stage, just made or moved there) to `$trigger`.
+- Known gap: a workflow posting with `nexus.post` must be a member of the channel, and nothing adds it yet (forge plan 099-021).
+- The icon map (`ui/renderers/mui/iconMap.ts`) gains `auto_awesome`, `check_circle`, `pending`, `publish`, `remove_circle_outline` and `tune`.
+

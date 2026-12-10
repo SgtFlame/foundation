@@ -1,0 +1,118 @@
+{
+  "id": "qry-workflows-templates",
+  "name": "templates",
+  "description": "The built-in workflow templates (forge 50b-3) for the app's New from a template list, each with the tool steps the viewer may not run (an app that is not installed, or a tool they may not use) in missing.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:workflows",
+  "spec": {
+    "query": "templates",
+    "title": "Workflow templates",
+    "description": "The built-in templates: {templates: [{id, title, description, apps, fill, steps, missing}]}, steps the number of steps after the trigger, fill the settings a person fills in (\"\u003cstep\u003e: \u003cfield\u003e\"), missing the tool steps the viewer cannot run (empty when it is ready). No params.",
+    "params": {
+      "type": "object",
+      "properties": {}
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "tpl",
+      "type": "workflows.templates",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "cat",
+      "type": "workflows.steps",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "shaped",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ids = map(steps, string(#.id));\n{templates: map(templates, ({id: #.id, title: #.title, description: #.description, apps: #.apps, fill: #.fill ?? [], steps: len(#.steps),\n  missing: filter(map(#.steps, string(#.action)), !hasPrefix(#, \"wf.\") \u0026\u0026 !(# in ids))}))}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "{templates}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "tpl",
+        "pin": "templates"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "templates"
+      }
+    },
+    {
+      "from": {
+        "node": "cat",
+        "pin": "steps"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}
