@@ -168,6 +168,10 @@ import PendingIcon from '@mui/icons-material/Pending'
 import PublishIcon from '@mui/icons-material/Publish'
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutlineOutlined'
 import TuneIcon from '@mui/icons-material/Tune'
+// Sales sequences (forge 62e-6)
+import ForwardToInboxIcon from '@mui/icons-material/ForwardToInbox'
+import GroupAddIcon from '@mui/icons-material/GroupAdd'
+import LogoutIcon from '@mui/icons-material/Logout'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
@@ -314,6 +318,9 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   crop_landscape: CropLandscapeIcon,
   crop_free: CropFreeIcon,
   schedule_send: ScheduleSendIcon,
+  forward_to_inbox: ForwardToInboxIcon,
+  group_add: GroupAddIcon,
+  logout: LogoutIcon,
   auto_awesome: AutoAwesomeIcon,
   check_circle: CheckCircleIcon,
   pending: PendingIcon,
