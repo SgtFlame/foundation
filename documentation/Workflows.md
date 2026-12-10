@@ -47,3 +47,25 @@ How a run goes:
 `workflows.execution.cancel` ends a running run; its enqueued steps then do nothing. Tools: `workflows.run {workflow, data?}` (gives the run's id), `workflows.runs {workflow, limit?}` or `{run}` (a run with its steps), and `workflows.replay {step}` (a new run of the current version from that step with the items it got).
 
 **Idempotent tool calls.** `tools.Call.Key` (and *Call tool*'s `key` input) makes a command tool send its command as `tool-<key>`, so a call made again within JetStream's duplicate window commits once. A manifest tool's own graph is responsible for its own idempotency.
+
+## Built in forge 50a-3
+
+**Triggers** (`workflows.Triggers`; each workflow's trigger is its `<workflow>-t` node, whose `action` is the kind and `params` what it listens to):
+
+| Kind | Parameters | Source | `$trigger` |
+|---|---|---|---|
+| `trigger.manual` | `sample` | `workflows.run` | the data given |
+| `trigger.schedule` | `every` (minutes, hours, daily, weekly), `n`, `at`, `weekday`, `zone` | `workflows-onMinute`, every minute | `{scheduledAt}` |
+| `trigger.form` | `form` | `workflows-onFormSubmitted` (`formsSubmission` created) | `{id, form, answers, at}` |
+| `trigger.crm` | `entity` (crmContact, crmCompany, crmDeal), `on` (created, updated, any) | `workflows-onContact`, `onCompany`, `onDeal` | `{event, id, record, old}` |
+| `trigger.task` | `on` (created, completed: `completedAt` newly set), `project` | `workflows-onTask` | `{event, id, record}` |
+| `trigger.nexus` | `channel` | `workflows-onMessage` (only channels that are not private; never private, proposed or deleted messages) | `{id, record, channel}` |
+| `trigger.webhook` | none | `POST /hooks/wf/<tenant>.<workflow>.<secret>` | `{body, query, contentType}` |
+
+Publishing checks a trigger's parameters (a schedule that makes no sense, no form, no CRM record kind), keeps `triggerKey` (the form, or the CRM type), and keeps two new fields: `nextRunAt` (from *Next run time*, `workflows.nextRun`, over `workflows.NextRun`: every n minutes aligned to the hour, n hours, or daily or weekly at a time in a zone) and, the first time, `hookSecret` (*Random token*). `workflows.describe` gives `nextRunAt` and `hook`, the webhook's address.
+
+Every record source calls `fn-workflows-fire {kind, key, event, data, source}` as the app. It finds the workflows by `by_trigger`, keeps the active and published ones whose parameters match, and starts each one's run with the id `<workflow>-<record>-<seq>`, so an event delivered twice starts one run. The minute tick starts a due schedule's run as `<workflow>-s-<time>` and moves `nextRunAt` on. `workflows.execution.start` with `mode: trigger` refuses a workflow that is turned off or has started `maxRunsPerHour` runs in the last hour.
+
+The sources' types are read through the app's own role *Workflow trigger reader* (granted to no one), and Forms, CRM, Tasks and Messaging are `requires.optionalApps`, so each source trigger runs only while its app is installed.
+
+**The webhook** (`features/workflows/hooks`, a public route from `wiring/workflows.go`): `POST /hooks/wf/<tenant>.<workflow>.<secret>`. It acts as the workflows app, checks the secret in constant time against `hookSecret`, and refuses a workflow that is not a webhook (404) or is off (409). It allows 5 calls a second per workflow, bursting to 50, in KV `wf_hook_rate_<tenant>` (`gtmbook.Take`), and takes at most 256 KB of JSON, a form or text. It answers 202 `{run}`. An `Idempotency-Key` header (letters, digits, `-`, `_`, up to 64) makes the run's id `<workflow>-h-<key>`, so a repeated call answers 202 `{run, repeated: true}` and starts nothing new.

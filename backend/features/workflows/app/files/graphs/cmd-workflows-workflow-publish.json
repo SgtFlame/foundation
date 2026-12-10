@@ -1,7 +1,7 @@
 {
   "id": "cmd-workflows-workflow-publish",
   "name": "workflows.workflow.publish",
-  "description": "Checks the target workflow and snapshots its trigger, steps and connections as its next version in `published` (forge 50a-1), which runs read from then on, so editing the draft never changes a run in flight. Keeps the trigger's kind and key on the workflow for the trigger sources' index. Refused, naming every problem, when there is no trigger or more than one, a step runs nothing, two steps share a name, or a connection names a step that is gone.",
+  "description": "Checks the target workflow and snapshots its trigger, steps and connections as its next version in `published` (forge 50a-1), which runs read from then on, so editing the draft never changes a run in flight. Keeps the trigger's kind and key on the workflow for the trigger sources' index. Keeps a schedule's next run (nextRunAt, 50a-3) and makes a webhook's secret (hookSecret) the first time. Refused, naming every problem, when there is no trigger or more than one, a step runs nothing, two steps share a name, a connection names a step that is gone, or the trigger's parameters do not make sense (a schedule, a form, a CRM record kind).",
   "kind": "command",
   "version": 1,
   "owner": "app:workflows",
@@ -91,22 +91,53 @@
       }
     },
     {
-      "id": "decide",
+      "id": "trigP",
       "type": "data.expression",
+      "title": "The trigger's parameters",
       "position": {
         "x": 1020,
         "y": 0
       },
       "config": {
         "type": "json",
-        "expr": "let ns = steps ?? [];\nlet ids = map(ns, string(#._id));\nlet trig = filter(ns, string(#.kind ?? \"\") == \"trigger\");\nlet names = map(ns, string(#.name ?? \"\"));\nlet dupes = filter(names, { let n = #; n != \"\" \u0026\u0026 len(filter(names, # == n)) \u003e 1 });\nlet empty = filter(ns, string(#.kind ?? \"\") != \"trigger\" \u0026\u0026 trim(string(#.action ?? \"\")) == \"\");\nlet broken = filter(conns ?? [], !(string(#.from) in ids) || !(string(#.to) in ids));\nlet problems = concat(\n  state == nil ? [\"there is no workflow \" + target] : [],\n  len(trig) == 0 ? [\"it has no trigger\"] : len(trig) \u003e 1 ? [\"it has \" + string(len(trig)) + \" triggers; keep one\"] : [],\n  map(empty, \"step \" + string(#.name ?? #._id) + \" runs nothing: choose what it does\"),\n  len(dupes) \u003e 0 ? [\"two steps are called \" + dupes[0] + \": names must differ, since later steps read outputs by name\"] : [],\n  len(broken) \u003e 0 ? [string(len(broken)) + \" connection(s) name a step that is gone\"] : []);\nlet t = len(trig) \u003e 0 ? trig[0] : {};\nlet tp = t?.params ?? {};\nlet v = int(state?.version ?? 0) + 1;\n{problem: join(problems, \"; \"),\n set: fromPairs(filter(toPairs({\n   published: {version: v, trigger: {id: string(t?._id ?? \"\"), name: string(t?.name ?? \"Trigger\"), action: string(t?.action ?? \"\"), params: tp},\n     nodes: map(ns, ({id: string(#._id), name: string(#.name ?? \"\"), kind: string(#.kind ?? \"step\"), action: string(#.action ?? \"\"), params: #.params ?? {}, retries: #.retries})),\n     connections: map(conns ?? [], ({from: string(#.from), output: int(#.output ?? 0), to: string(#.to)}))},\n   version: v, status: \"published\", publishedAt: clock, publishedBy: me == \"\" ? nil : me,\n   triggerKind: string(t?.action ?? \"\"), triggerKey: string(tp?.key ?? tp?.form ?? tp?.entity ?? \"\"),\n   active: args.active == nil ? nil : args.active == true}), {#[1] != nil}))}"
+        "expr": "let trig = filter(steps ?? [], string(#.kind ?? \"\") == \"trigger\");\nlen(trig) \u003e 0 ? (trig[0].params ?? {}) : {}"
+      }
+    },
+    {
+      "id": "sched",
+      "type": "workflows.nextRun",
+      "title": "When a schedule is next due",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "token",
+      "type": "data.randomToken",
+      "title": "A webhook's secret",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ns = steps ?? [];\nlet ids = map(ns, string(#._id));\nlet trig = filter(ns, string(#.kind ?? \"\") == \"trigger\");\nlet names = map(ns, string(#.name ?? \"\"));\nlet dupes = filter(names, { let n = #; n != \"\" \u0026\u0026 len(filter(names, # == n)) \u003e 1 });\nlet empty = filter(ns, string(#.kind ?? \"\") != \"trigger\" \u0026\u0026 trim(string(#.action ?? \"\")) == \"\");\nlet broken = filter(conns ?? [], !(string(#.from) in ids) || !(string(#.to) in ids));\nlet problems = concat(\n  state == nil ? [\"there is no workflow \" + target] : [],\n  len(trig) == 0 ? [\"it has no trigger\"] : len(trig) \u003e 1 ? [\"it has \" + string(len(trig)) + \" triggers; keep one\"] : [],\n  map(empty, \"step \" + string(#.name ?? #._id) + \" runs nothing: choose what it does\"),\n  len(dupes) \u003e 0 ? [\"two steps are called \" + dupes[0] + \": names must differ, since later steps read outputs by name\"] : [],\n  len(broken) \u003e 0 ? [string(len(broken)) + \" connection(s) name a step that is gone\"] : [],\n  kind == \"trigger.schedule\" \u0026\u0026 schedProblem != \"\" ? [\"the schedule: \" + schedProblem] : [],\n  kind == \"trigger.form\" \u0026\u0026 string(tp?.form ?? \"\") == \"\" ? [\"choose the form the trigger listens to\"] : [],\n  kind == \"trigger.crm\" \u0026\u0026 !(string(tp?.entity ?? \"\") in [\"crmContact\", \"crmCompany\", \"crmDeal\"]) ? [\"choose contacts, companies or deals for the trigger\"] : []);\nlet t = len(trig) \u003e 0 ? trig[0] : {};\nlet tp = t?.params ?? {};\nlet kind = string(t?.action ?? \"\");\nlet v = int(state?.version ?? 0) + 1;\n{problem: join(problems, \"; \"),\n set: fromPairs(filter(toPairs({\n   published: {version: v, trigger: {id: string(t?._id ?? \"\"), name: string(t?.name ?? \"Trigger\"), action: string(t?.action ?? \"\"), params: tp},\n     nodes: map(ns, ({id: string(#._id), name: string(#.name ?? \"\"), kind: string(#.kind ?? \"step\"), action: string(#.action ?? \"\"), params: #.params ?? {}, retries: #.retries})),\n     connections: map(conns ?? [], ({from: string(#.from), output: int(#.output ?? 0), to: string(#.to)}))},\n   version: v, status: \"published\", publishedAt: clock, publishedBy: me == \"\" ? nil : me,\n   triggerKind: kind, triggerKey: kind == \"trigger.form\" ? string(tp?.form ?? \"\") : kind == \"trigger.crm\" ? string(tp?.entity ?? \"\") : \"\",\n   nextRunAt: kind == \"trigger.schedule\" \u0026\u0026 schedNext != \"\" ? schedNext : nil,\n   hookSecret: kind == \"trigger.webhook\" \u0026\u0026 string(state?.hookSecret ?? \"\") == \"\" ? secret : nil,\n   active: args.active == nil ? nil : args.active == true}), {#[1] != nil}))}"
       }
     },
     {
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 0
       },
       "config": {
@@ -118,7 +149,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 0
       }
     },
@@ -126,7 +157,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 200
       },
       "config": {
@@ -138,7 +169,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 0
       }
     },
@@ -146,7 +177,7 @@
       "id": "set",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 400
       },
       "config": {
@@ -159,7 +190,7 @@
       "type": "records.update",
       "title": "The new version",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 200
       },
       "config": {
@@ -266,6 +297,66 @@
       "to": {
         "node": "decide",
         "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "trigP",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "trigP",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "params"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "sched",
+        "pin": "next"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "schedNext"
+      }
+    },
+    {
+      "from": {
+        "node": "sched",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "schedProblem"
+      }
+    },
+    {
+      "from": {
+        "node": "token",
+        "pin": "token"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "secret"
       }
     },
     {

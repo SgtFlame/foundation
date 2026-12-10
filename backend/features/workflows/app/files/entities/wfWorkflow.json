@@ -125,6 +125,18 @@
       "default": 500
     },
     {
+      "id": "nextRunAt",
+      "name": "Next run",
+      "type": "dateTime",
+      "description": "When a schedule trigger is next due; the minute tick starts a run then and moves it on (forge 50a-3)"
+    },
+    {
+      "id": "hookSecret",
+      "name": "Webhook secret",
+      "type": "text",
+      "description": "The secret in a webhook trigger's address, /hooks/wf/<tenant>.<workflow>.<secret>, made when it is first published (forge 50a-3)"
+    },
+    {
       "id": "principal",
       "name": "Agent",
       "type": "principal",

@@ -1,7 +1,7 @@
 {
   "id": "cmd-workflows-execution-start",
   "name": "workflows.execution.start",
-  "description": "Starts the target run of a published workflow (forge 50a-2): copies the workflow's published version onto the run, so a later publish never changes it, with what started it and the step it starts from (the trigger, or the step a replay names) and that step's items. The app's onExecution trigger enqueues the first step. Refused when the run exists, its id is not a record id, the workflow is missing or not published yet, or a replay names a step the version does not have.",
+  "description": "Starts the target run of a published workflow (forge 50a-2): copies the workflow's published version onto the run, so a later publish never changes it, with what started it and the step it starts from (the trigger, or the step a replay names) and that step's items. The app's onExecution trigger enqueues the first step. A run its trigger starts (mode trigger) is refused while the workflow is off, or once it has started maxRunsPerHour runs in the last hour (50a-3). Refused when the run exists, its id is not a record id, the workflow is missing or not published yet, or a replay names a step the version does not have.",
   "kind": "command",
   "version": 1,
   "owner": "app:workflows",
@@ -81,6 +81,30 @@
       }
     },
     {
+      "id": "recentQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {workflow: wfId}, sort: [{field: \"startedAt\", desc: true}], limit: int(wf?.maxRunsPerHour ?? 500) \u003c 1 ? 1 : int(wf?.maxRunsPerHour ?? 500) \u003e 5000 ? 5000 : int(wf?.maxRunsPerHour ?? 500)}"
+      }
+    },
+    {
+      "id": "recent",
+      "type": "records.query",
+      "title": "Its latest runs, for the hourly limit",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfExecution"
+      }
+    },
+    {
       "id": "me",
       "type": "live.currentUser",
       "position": {
@@ -100,19 +124,19 @@
       "id": "decide",
       "type": "data.expression",
       "position": {
-        "x": 1020,
+        "x": 1700,
         "y": 0
       },
       "config": {
         "type": "json",
-        "expr": "let snap = wf?.published;\nlet trig = len(filter(snap?.nodes ?? [], string(#.kind ?? \"\") == \"trigger\")) \u003e 0 ? filter(snap?.nodes ?? [], string(#.kind ?? \"\") == \"trigger\")[0] : nil;\nlet fromNode = string(args.from?.node ?? \"\");\nlet ids = map(snap?.nodes ?? [], string(#.id));\nlet data = args.trigger ?? {};\nlet start = fromNode != \"\" ? fromNode : string(trig?.id ?? \"\");\nlet mode = string(args.mode ?? (args.replayOf != nil ? \"replay\" : \"manual\"));\n{problem: state != nil ? \"there is a run \" + target + \" already\"\n   : !(target matches \"^[A-Za-z0-9_-]+$\") ? \"a run's id is letters, digits, - and _\"\n   : wf == nil ? \"there is no workflow \" + wfId\n   : snap == nil ? \"the workflow is not published yet: publish it first\"\n   : fromNode != \"\" \u0026\u0026 !(fromNode in ids) ? \"version \" + string(snap.version ?? 0) + \" has no step \" + fromNode\n   : start == \"\" ? \"the published version has no trigger\" : \"\",\n values: fromPairs(filter(toPairs({workflow: wfId, label: string(wf?.name ?? \"\") + \" · \" + clock, version: snap?.version, snapshot: snap,\n   status: \"running\", mode: mode in [\"manual\", \"trigger\", \"replay\", \"test\"] ? mode : \"manual\", trigger: data, startNode: start,\n   startItems: fromNode != \"\" ? (args.from?.items ?? []) : [data], open: 1, steps: 0, startedAt: clock,\n   startedBy: me == \"\" ? nil : me, replayOf: args.replayOf}), {#[1] != nil}))}"
+        "expr": "let snap = wf?.published;\nlet trig = len(filter(snap?.nodes ?? [], string(#.kind ?? \"\") == \"trigger\")) \u003e 0 ? filter(snap?.nodes ?? [], string(#.kind ?? \"\") == \"trigger\")[0] : nil;\nlet fromNode = string(args.from?.node ?? \"\");\nlet ids = map(snap?.nodes ?? [], string(#.id));\nlet data = args.trigger ?? {};\nlet start = fromNode != \"\" ? fromNode : string(trig?.id ?? \"\");\nlet mode = string(args.mode ?? (args.replayOf != nil ? \"replay\" : \"manual\"));\nlet cap = int(wf?.maxRunsPerHour ?? 500);\nlet rs = recent ?? [];\nlet busy = mode == \"trigger\" \u0026\u0026 len(rs) \u003e= cap \u0026\u0026 len(rs) \u003e 0 \u0026\u0026 date(string(rs[len(rs) - 1].startedAt ?? clock)).After(date(clock).Add(duration(\"-1h\")));\n{problem: state != nil ? \"there is a run \" + target + \" already\"\n   : !(target matches \"^[A-Za-z0-9_-]+$\") ? \"a run's id is letters, digits, - and _\"\n   : wf == nil ? \"there is no workflow \" + wfId\n   : snap == nil ? \"the workflow is not published yet: publish it first\"\n   : fromNode != \"\" \u0026\u0026 !(fromNode in ids) ? \"version \" + string(snap.version ?? 0) + \" has no step \" + fromNode\n   : start == \"\" ? \"the published version has no trigger\"\n   : mode == \"trigger\" \u0026\u0026 wf?.active != true ? \"the workflow is turned off\"\n   : busy ? \"skipped: the workflow started \" + string(cap) + \" runs in the last hour, its limit\" : \"\",\n values: fromPairs(filter(toPairs({workflow: wfId, label: string(wf?.name ?? \"\") + \" · \" + clock, version: snap?.version, snapshot: snap,\n   status: \"running\", mode: mode in [\"manual\", \"trigger\", \"replay\", \"test\"] ? mode : \"manual\", trigger: data, startNode: start,\n   startItems: fromNode != \"\" ? (args.from?.items ?? []) : [data], open: 1, steps: 0, startedAt: clock,\n   startedBy: me == \"\" ? nil : me, replayOf: args.replayOf}), {#[1] != nil}))}"
       }
     },
     {
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 0
       },
       "config": {
@@ -124,7 +148,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 0
       }
     },
@@ -132,7 +156,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 200
       },
       "config": {
@@ -144,7 +168,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 0
       }
     },
@@ -152,7 +176,7 @@
       "id": "values",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 400
       },
       "config": {
@@ -165,7 +189,7 @@
       "type": "records.create",
       "title": "The run",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 200
       },
       "config": {
@@ -192,6 +216,46 @@
       "to": {
         "node": "wf",
         "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wfId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recentQ",
+        "pin": "wfId"
+      }
+    },
+    {
+      "from": {
+        "node": "wf",
+        "pin": "record"
+      },
+      "to": {
+        "node": "recentQ",
+        "pin": "wf"
+      }
+    },
+    {
+      "from": {
+        "node": "recentQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recent",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "recent",
+        "pin": "records"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "recent"
       }
     },
     {

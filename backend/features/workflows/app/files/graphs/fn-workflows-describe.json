@@ -93,6 +93,14 @@
       }
     },
     {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
       "id": "shaped",
       "type": "data.expression",
       "position": {
@@ -101,7 +109,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let ns = steps ?? [];\nlet cs = conns ?? [];\nlet reached = map(cs, string(#.to));\nlet shaped = map(ns, { let n = #; ({id: n._id, name: n.name, kind: n.kind ?? \"step\", action: n.action ?? \"\", params: n.params ?? {},\n  next: map(filter(cs, string(#.from) == string(n._id)), ({output: int(#.output ?? 0), to: string(#.to)}))}) });\nfound == nil ? nil : {id: found._id, name: found.name, description: found.description ?? \"\", status: found.status ?? \"draft\",\n  active: found.active ?? false, version: found.version ?? 0, roles: found.roles ?? [], granted: found.granted ?? [],\n  trigger: find(shaped, #.kind == \"trigger\"),\n  steps: sortBy(filter(shaped, #.kind != \"trigger\"), string(#.name)),\n  unreached: map(filter(ns, #.kind != \"trigger\" \u0026\u0026 !(string(#._id) in reached)), string(#.name))}"
+        "expr": "let ns = steps ?? [];\nlet cs = conns ?? [];\nlet reached = map(cs, string(#.to));\nlet shaped = map(ns, { let n = #; ({id: n._id, name: n.name, kind: n.kind ?? \"step\", action: n.action ?? \"\", params: n.params ?? {},\n  next: map(filter(cs, string(#.from) == string(n._id)), ({output: int(#.output ?? 0), to: string(#.to)}))}) });\nfound == nil ? nil : {id: found._id, name: found.name, description: found.description ?? \"\", status: found.status ?? \"draft\",\n  active: found.active ?? false, version: found.version ?? 0, roles: found.roles ?? [], granted: found.granted ?? [],\n  nextRunAt: found.nextRunAt, hook: string(found.triggerKind ?? \"\") == \"trigger.webhook\" \u0026\u0026 string(found.hookSecret ?? \"\") != \"\" ? \"/hooks/wf/\" + tenant + \".\" + string(found._id) + \".\" + string(found.hookSecret) : nil,\n  trigger: find(shaped, #.kind == \"trigger\"),\n  steps: sortBy(filter(shaped, #.kind != \"trigger\"), string(#.name)),\n  unreached: map(filter(ns, #.kind != \"trigger\" \u0026\u0026 !(string(#._id) in reached)), string(#.name))}"
       }
     },
     {
@@ -136,7 +144,7 @@
           {
             "id": "workflow",
             "type": "json",
-            "description": "The workflow, {id, name, description, status, active, version, roles, granted, trigger, steps: [{id, name, kind, action, params, next: [{output, to}]}], unreached}"
+            "description": "The workflow, {id, name, description, status, active, version, roles, granted, nextRunAt, hook (a webhook's address, POST), trigger, steps: [{id, name, kind, action, params, next: [{output, to}]}], unreached}"
           }
         ]
       }
@@ -173,6 +181,16 @@
     }
   ],
   "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "tenant"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "tenant"
+      }
+    },
     {
       "from": {
         "node": "wq",

@@ -8,7 +8,14 @@
     "wfNode",
     "wfConnection",
     "wfExecution",
-    "wfStep"
+    "wfStep",
+    "formsSubmission",
+    "crmContact",
+    "crmCompany",
+    "crmDeal",
+    "taskItem",
+    "nexusMessage",
+    "nexusChannel"
   ],
   "commands": [
     {
@@ -94,6 +101,21 @@
         "entity:wfExecution.read",
         "entity:wfStep.read"
       ]
+    },
+    {
+      "id": "triggerReader",
+      "title": "Workflow trigger reader",
+      "description": "Held by the Workflows app itself (forge 50a-3) so its triggers can read the form submissions, CRM records, tasks and messages that start workflows; grant it to no one",
+      "actions": [
+        "entity:formsSubmission.read",
+        "entity:crmContact.read",
+        "entity:crmCompany.read",
+        "entity:crmDeal.read",
+        "entity:taskItem.read",
+        "entity:nexusMessage.read",
+        "entity:nexusChannel.read"
+      ],
+      "agentWarning": "A Workflow trigger reader reads every form submission, CRM record, task and open-channel message"
     }
   ],
   "tools": [
@@ -153,6 +175,48 @@
       "graph": "workflows-onExecution",
       "title": "A run started",
       "description": "Enqueues a new run's first step as the app"
+    },
+    {
+      "id": "onMinute",
+      "graph": "workflows-onMinute",
+      "title": "Every minute",
+      "description": "Starts the runs of the schedule workflows that are due, once each, and moves their next run on"
+    },
+    {
+      "id": "onFormSubmitted",
+      "graph": "workflows-onFormSubmitted",
+      "title": "A form was submitted",
+      "description": "Starts the workflows listening to that form (forge 50a-3); runs only while Forms is installed"
+    },
+    {
+      "id": "onContact",
+      "graph": "workflows-onContact",
+      "title": "A CRM contact changed",
+      "description": "Starts the workflows listening to contacts being created or changed"
+    },
+    {
+      "id": "onCompany",
+      "graph": "workflows-onCompany",
+      "title": "A CRM company changed",
+      "description": "Starts the workflows listening to companies being created or changed"
+    },
+    {
+      "id": "onDeal",
+      "graph": "workflows-onDeal",
+      "title": "A CRM deal changed",
+      "description": "Starts the workflows listening to deals being created or changed"
+    },
+    {
+      "id": "onTask",
+      "graph": "workflows-onTask",
+      "title": "A task was created or completed",
+      "description": "Starts the workflows listening to tasks being created or completed"
+    },
+    {
+      "id": "onMessage",
+      "graph": "workflows-onMessage",
+      "title": "A message was posted",
+      "description": "Starts the workflows listening to messages in channels that are not private"
     }
   ],
   "settings": {
@@ -161,5 +225,13 @@
       "properties": {}
     },
     "defaults": {}
+  },
+  "requires": {
+    "optionalApps": [
+      "forms",
+      "crm",
+      "tasks",
+      "nexus"
+    ]
   }
 }

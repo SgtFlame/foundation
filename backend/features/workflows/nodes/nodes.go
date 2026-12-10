@@ -22,6 +22,7 @@ const (
 	StepsID   = "workflows.steps"
 	PrepareID = "workflows.prepare"
 	NextID    = "workflows.next"
+	NextRunID = "workflows.nextRun"
 )
 
 var kinds = []string{livenodes.KindCommand, livenodes.KindAction, livenodes.KindTrigger, livenodes.KindQuery, cognition.KindFunction, cognition.KindAgent, uinodes.KindHandler}
@@ -30,6 +31,7 @@ var kinds = []string{livenodes.KindCommand, livenodes.KindAction, livenodes.Kind
 // when Step catalog runs.
 func Contribute(reg *extensions.Registry) {
 	contributeRun(reg)
+	contributeSchedule(reg)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: ExpandID, Source: "workflows", Order: 980}, Title: "Expand parameters", Category: "Workflows",
 		Description: "Fills a workflow step's parameters for one item: every {{ expression }} in its strings is evaluated over $json (the item), $trigger (the run's trigger data), $node[\"Name\"].json (an earlier step's output), $now, $today and $vars, with the expression language's functions and addDays, addHours, formatDate, slug, firstName, pluck and default. A string that is one expression keeps the value's type (a number, a list). An expression that fails keeps its text and is listed in problems, so the step can fail with a reason rather than run with a guess.",
@@ -184,6 +186,42 @@ func contributeRun(reg *extensions.Registry) {
 			s, _ := in["step"].(string)
 			n, _ := in["node"].(string)
 			return cognition.Values{"next": plain(workflows.Following(snap, e, s, n, outputs))}, "", nil
+		},
+	})
+}
+
+func contributeSchedule(reg *extensions.Registry) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: NextRunID, Source: "workflows", Order: 984}, Title: "Next run time",
+		Category:    "Workflows",
+		Description: "When a schedule trigger is next due after a time (forge 50a-3), to the minute, in UTC: every n minutes (aligned to the hour) or hours, or daily or weekly at a time of day in a time zone. A schedule that does not make sense gives no time and a problem saying why.",
+		Example:     "Next run time from the trigger's parameters after now, kept as the workflow's nextRunAt",
+		Tags:        []string{"workflows", "schedule", "time"},
+		Kinds:       kinds,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "params", Name: "Schedule", Type: "json", Description: "The schedule trigger's parameters: {every: minutes|hours|daily|weekly, n?, at?, weekday?, zone?}"},
+				{ID: "after", Name: "After", Type: "string", Optional: true, Description: "The time it must be after, RFC 3339; the clock when empty"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("next", "Next", "string", "When it is next due, RFC 3339 in UTC; empty when the schedule does not make sense"),
+				cognition.DataPin("problem", "Problem", "string", "What is wrong with the schedule; empty when nothing is"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var s workflows.Schedule
+			decode(in["params"], &s)
+			after := time.Now()
+			if v, _ := in["after"].(string); v != "" {
+				if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
+					after = t
+				}
+			}
+			next, err := workflows.NextRun(s, after)
+			if err != nil {
+				return cognition.Values{"next": "", "problem": err.Error()}, "", nil
+			}
+			return cognition.Values{"next": next.Format(time.RFC3339), "problem": ""}, "", nil
 		},
 	})
 }
