@@ -1,0 +1,42 @@
+[
+  {
+    "path": "blocks[0].text",
+    "message": "\"javascript:alert(1\" is not a link an email may hold: use https://, mailto: or a merge field like {{preferences}}"
+  },
+  {
+    "path": "blocks[0].text",
+    "message": "\"data:text/html,x\" is not a link an email may hold: use https://, mailto: or a merge field like {{preferences}}"
+  },
+  {
+    "path": "blocks[1].href",
+    "message": "\"javascript:alert(1)\" is not a link an email may hold: use https://, mailto: or a merge field like {{preferences}}"
+  },
+  {
+    "path": "blocks[2].label",
+    "message": "a button needs a label"
+  },
+  {
+    "path": "blocks[3].src",
+    "message": "\"http://x.test/a.png\\\" onerror=\\\"alert(1)\" is not an image address an email may hold: use https:// or a merge field"
+  },
+  {
+    "path": "blocks[5].type",
+    "message": "unknown block type \"marquee\"; the types are header, text, image, button, columns, divider, spacer, offer, footer"
+  },
+  {
+    "path": "blocks[6].columns",
+    "message": "a columns block needs two or three columns"
+  },
+  {
+    "path": "blocks[7].columns[0].blocks[0].type",
+    "message": "a column holds text, image, button, divider or spacer blocks, not \"footer\""
+  },
+  {
+    "path": "blocks[8]",
+    "message": "a header needs a logo, a title or a line of text"
+  },
+  {
+    "path": "blocks[9].text",
+    "message": "a text block needs text"
+  }
+]

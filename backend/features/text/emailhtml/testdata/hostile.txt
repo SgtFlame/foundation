@@ -1,0 +1,9 @@
+<b>not bold</b> & click) and data and ok ({{preferences}})
+
+["><script>] https://x.test/?a=1&b=2
+
+fine
+
+--
+{{postalAddress}}
+Unsubscribe or choose what you get: {{preferences}}

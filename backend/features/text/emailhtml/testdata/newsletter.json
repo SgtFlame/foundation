@@ -1,0 +1,19 @@
+{
+  "title": "Ledgerly news, December",
+  "preheader": "Year-end close in half the time, and 20% off for {{firstName}}",
+  "theme": {"accent": "#0F766E", "background": "#F1F5F9", "font": "Georgia, 'Times New Roman', serif", "radius": 8},
+  "blocks": [
+    {"id": "b1", "type": "header", "logo": "https://cdn.ledgerly.test/logo.png", "title": "Ledgerly news", "text": "December 2026"},
+    {"id": "b2", "type": "text", "text": "# Hi {{firstName}},\n\nYear-end is close. Here is what **changed** this month, and *why* it matters.\n\n## What is new\n- Bank feeds for 40 more banks\n- [Close checklist](https://ledgerly.test/close?src=email&utm=dec) templates\n- Faster reports\n\nQuestions? Write to [support](mailto:help@ledgerly.test).\nWe read everything."},
+    {"id": "b3", "type": "image", "src": "https://cdn.ledgerly.test/close.png", "alt": "The close checklist", "href": "https://ledgerly.test/close"},
+    {"id": "b4", "type": "button", "label": "See what is new", "href": "https://ledgerly.test/new"},
+    {"id": "b5", "type": "columns", "columns": [
+      {"blocks": [{"type": "image", "src": "https://cdn.ledgerly.test/a.png", "alt": "Bank feeds"}, {"type": "text", "text": "**Bank feeds** now cover 40 more banks."}]},
+      {"blocks": [{"type": "image", "src": "https://cdn.ledgerly.test/b.png", "alt": "Reports"}, {"type": "text", "text": "**Reports** open twice as fast."}, {"type": "button", "label": "Try it", "href": "https://ledgerly.test/reports", "align": "left"}]}
+    ]},
+    {"id": "b6", "type": "divider"},
+    {"id": "b7", "type": "offer", "title": "20% off annual plans", "text": "Until December 31, for teams moving from spreadsheets.", "code": "CLOSE20", "label": "Claim the offer", "href": "https://ledgerly.test/offer?c={{contact}}"},
+    {"id": "b8", "type": "spacer", "height": 16},
+    {"id": "b9", "type": "footer", "text": "You get this because you asked for **product news**."}
+  ]
+}
