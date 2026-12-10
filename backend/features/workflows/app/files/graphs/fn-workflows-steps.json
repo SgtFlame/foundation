@@ -1,0 +1,137 @@
+{
+  "id": "fn-workflows-steps",
+  "name": "Workflow steps",
+  "description": "What a workflow step may run, as the caller may (forge 50a-1, Step catalog): the built-in steps and the installed apps' tools with their input fields, narrowed by a search over id, title, app and description; the triggers; and the functions {{ expressions }} may call.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:workflows",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "search",
+            "type": "string",
+            "optional": true,
+            "description": "Words the step's id, title, app or description holds"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cat",
+      "type": "workflows.steps",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "shaped",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let k = lower(trim(string(search ?? \"\")));\nfilter(steps ?? [], k == \"\" || lower(#.id + \" \" + #.title + \" \" + #.app + \" \" + #.description) contains k)"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "steps",
+            "type": "json",
+            "description": "The steps, each {id, title, description, app, effect, input, outputs, perItem}"
+          },
+          {
+            "id": "triggers",
+            "type": "json",
+            "description": "The triggers a workflow may start from"
+          },
+          {
+            "id": "functions",
+            "type": "json",
+            "description": "The functions expressions may call beyond the language's own, each {name, signature, description, example}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "search"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "search"
+      }
+    },
+    {
+      "from": {
+        "node": "cat",
+        "pin": "steps"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "cat",
+        "pin": "triggers"
+      },
+      "to": {
+        "node": "out",
+        "pin": "triggers"
+      }
+    },
+    {
+      "from": {
+        "node": "cat",
+        "pin": "functions"
+      },
+      "to": {
+        "node": "out",
+        "pin": "functions"
+      }
+    }
+  ]
+}

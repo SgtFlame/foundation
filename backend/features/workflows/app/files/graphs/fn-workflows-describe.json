@@ -1,0 +1,347 @@
+{
+  "id": "fn-workflows-describe",
+  "name": "Describe a workflow",
+  "description": "One workflow (forge 50a-1), by its id or a part of its name, as the caller may read it: its status, version, whether active, the roles it may use and holds, its trigger and its steps by name (each with its id, name, action, parameters and what follows each output), and steps no connection reaches.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:workflows",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "workflow",
+            "type": "string",
+            "description": "The workflow's id or a part of its name"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{sort: [{field: \"name\"}], limit: 500}"
+      }
+    },
+    {
+      "id": "wfs",
+      "type": "records.query",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfWorkflow"
+      }
+    },
+    {
+      "id": "found",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let k = trim(string(workflow ?? \"\"));\nlet byId = filter(wfs ?? [], string(#._id) == k);\nlen(byId) \u003e 0 ? byId[0] : k == \"\" ? nil : find(wfs ?? [], lower(#.name ?? \"\") contains lower(k))"
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {workflow: string(found?._id ?? \"-\")}, limit: 1000}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfNode"
+      }
+    },
+    {
+      "id": "conns",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfConnection"
+      }
+    },
+    {
+      "id": "shaped",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ns = steps ?? [];\nlet cs = conns ?? [];\nlet reached = map(cs, string(#.to));\nlet shaped = map(ns, { let n = #; ({id: n._id, name: n.name, kind: n.kind ?? \"step\", action: n.action ?? \"\", params: n.params ?? {},\n  next: map(filter(cs, string(#.from) == string(n._id)), ({output: int(#.output ?? 0), to: string(#.to)}))}) });\nfound == nil ? nil : {id: found._id, name: found.name, description: found.description ?? \"\", status: found.status ?? \"draft\",\n  active: found.active ?? false, version: found.version ?? 0, roles: found.roles ?? [], granted: found.granted ?? [],\n  trigger: find(shaped, #.kind == \"trigger\"),\n  steps: sortBy(filter(shaped, #.kind != \"trigger\"), string(#.name)),\n  unreached: map(filter(ns, #.kind != \"trigger\" \u0026\u0026 !(string(#._id) in reached)), string(#.name))}"
+      }
+    },
+    {
+      "id": "has",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "found != nil"
+      }
+    },
+    {
+      "id": "hasIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 400
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "workflow",
+            "type": "json",
+            "description": "The workflow, {id, name, description, status, active, version, roles, granted, trigger, steps: [{id, name, kind, action, params, next: [{output, to}]}], unreached}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"There is no workflow \" + string(workflow ?? \"\") + \" that you may read.\""
+      }
+    },
+    {
+      "id": "missing",
+      "type": "flow.return",
+      "title": "No such workflow",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why there is none"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "wq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wfs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "workflow"
+      },
+      "to": {
+        "node": "found",
+        "pin": "workflow"
+      }
+    },
+    {
+      "from": {
+        "node": "wfs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "found",
+        "pin": "wfs"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conns",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "value"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "conns",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "conns"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "value"
+      },
+      "to": {
+        "node": "has",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "has",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "workflow"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "workflow"
+      },
+      "to": {
+        "node": "why",
+        "pin": "workflow"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "missing",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "missing",
+        "pin": "error"
+      }
+    }
+  ]
+}

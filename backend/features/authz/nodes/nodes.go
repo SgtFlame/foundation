@@ -38,7 +38,7 @@ var inPins = []cognition.Pin{
 	cognition.ExecPin(cognition.Then, ""),
 	{ID: "agent", Name: "Agent", Type: "string", Optional: true, Description: "The agent's id (its record's id), or agent:<id>"},
 	{ID: "user", Name: "User", Type: "string", Optional: true, Description: "A user's id, in place of an agent (forge 07o)"},
-	cognition.DataPin("role", "Role", "string", "The role: an app role's id in its manifest (mailSender), or a role's id"),
+	cognition.DataPin("role", "Role", "string", "The role: an app role's id in its manifest (mailSender), another app's as <app>:<role> (crm:rep, forge 50a-1), or a role's id"),
 	{ID: "entity", Name: "Entity", Type: "string", Optional: true, Description: "With Record, the entity type of the one record it is granted on"},
 	{ID: "record", Name: "Record", Type: "string", Optional: true, Description: "The id of the one record it is granted on, e.g. a mail account"},
 	{ID: "resource", Name: "Resource", Type: "string", Optional: true, Description: "A resource path in place of a record; the tenant when neither is given"},
@@ -140,7 +140,7 @@ func Contribute(reg *extensions.Registry) {
 		Examples:    cognition.ConfigExample(GrantsID, `{}`),
 		Tags:        []string{"rbac", "share", "permission", "grants"},
 		Kinds:       kinds, Volatile: true,
-		Sample:      cognition.Values{"grants": []any{}},
+		Sample: cognition.Values{"grants": []any{}},
 		Pins: cognition.Pins{In: []cognition.Pin{
 			cognition.DataPin("entity", "Entity", "string", "The entity type whose records' grants are listed"),
 			{ID: "record", Name: "Record", Type: "string", Optional: true, Description: "One record's id; every record of the type when empty"},
@@ -315,6 +315,15 @@ func prepare(x *cognition.Exec, in cognition.Values) (*authz.Policy, grantArgs, 
 	found := false
 	if n, err := strconv.ParseUint(name, 10, 64); err == nil {
 		a.role, found = roles[n]
+	}
+	if appID, role, ok := strings.Cut(name, ":"); !found && ok && appID != "" && role != "" {
+		// Another app's role as <app>:<role> (forge 50a-1: a workflow's
+		// agent is given crm:rep by its publisher)
+		for _, r := range roles {
+			if r.App == appID && r.AppRole == role && r.TenantID == x.Principal.TenantID {
+				a.role, found = r, true
+			}
+		}
 	}
 	if !found {
 		// An app role by its manifest id: the running graph's app's first
