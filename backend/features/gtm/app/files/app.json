@@ -37,7 +37,9 @@
     "calCalendar",
     "calOccurrence",
     "calAvailability",
-    "calEvent"
+    "calEvent",
+    "gtmLandingPage",
+    "gtmLandingSlug"
   ],
   "commands": [
     {
@@ -158,6 +160,20 @@
       "action": "entity:gtmBooking.update",
       "title": "Cancel a booking",
       "description": "Cancels the target booking (args token from the visitor's cancel link, or none for a Marketer, reason?): frees its time and marks it cancelled; the app cancels the calendar event and tells the visitor."
+    },
+    {
+      "type": "landing.publish",
+      "graph": "cmd-gtm-landing-publish",
+      "action": "entity:gtmLandingPage.update",
+      "title": "Publish a landing page",
+      "description": "Publishes the target landing page at /p/<tenant>/<slug> (args slug? to change its address): checks the address (lowercase letters, digits and dashes), that no other page holds it, that it has a title and sections, and that Render landing page leaves nothing out; copies the design into published and claims the address in the same commit."
+    },
+    {
+      "type": "landing.unpublish",
+      "graph": "cmd-gtm-landing-unpublish",
+      "action": "entity:gtmLandingPage.update",
+      "title": "Unpublish a landing page",
+      "description": "Takes the target landing page off its address: visitors get Page not found, and the address is free for another page; publishing again puts it back."
     }
   ],
   "roles": [
@@ -189,7 +205,9 @@
         "entity:gtmSendTo.*",
         "entity:gtmBookingPage.*",
         "entity:gtmBooking.*",
-        "entity:gtmBookingSlot.*"
+        "entity:gtmBookingSlot.*",
+        "entity:gtmLandingPage.*",
+        "entity:gtmLandingSlug.*"
       ]
     },
     {
@@ -218,7 +236,8 @@
         "entity:gtmSend.read",
         "entity:gtmSendTo.read",
         "entity:gtmBookingPage.read",
-        "entity:gtmBooking.read"
+        "entity:gtmBooking.read",
+        "entity:gtmLandingPage.read"
       ]
     },
     {
