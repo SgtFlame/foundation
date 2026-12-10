@@ -1743,3 +1743,19 @@ The redirector `/t/<token>` and *Track links* (`gtm.trackLinks`) in `gtm/prefs`,
 ## Forge 62h-3a and 62h-3b: LinkedIn profiles and X
 
 `Social.md` › *Built in forge 62h-3a* and *62h-3b*, `Connectors.md` › *Changed in forge 62h-3a*: the connector types `social.linkedin` (a person's own profile, Posts API, no counts) and `social.x` (X API v2 on the tenant's own X app), the OAuth providers `linkedin` and `x`, and the simulators `linkedinsim` and `xsim`. Later parts publish to them only through `social.publishing@1` (`gtm.post.schedule`), never their APIs; posting as a LinkedIn company page needs an app LinkedIn approves for its Community Management API, a provider of its own.
+
+## Forge 50a-1: the workflows library app
+
+`Workflows.md` › *Built in forge 50a-1*: the `workflows` library app (`wfWorkflow`, an agent per workflow with a numeric id; `wfNode`; `wfConnection`), its structure commands (`workflow.create`, `step.insert`, `node.remove`, `connect`, `workflow.publish`, which snapshots the next version into `published`), the tools `list`, `describe`, `steps` and `publish` (granting the agent its `<app>:<role>` roles as the publisher), and the nodes *Expand parameters* (`workflows.expand`) and *Step catalog* (`workflows.steps`). *Grant role* takes `<app>:<role>`. Later parts run only the `published` snapshot, never the draft records, and run a step's action as the workflow's agent.
+
+## Forge 50a-2: workflow runs
+
+`Workflows.md` › *Built in forge 50a-2*: `wfExecution` and `wfStep`. Each step is the keyed job `workflows-runStep`, run as the app, with tool steps called as the workflow's agent. `workflows.execution.start`, `stepDone` (records the step, enqueues the next ones and keeps the open count, in one commit, refused for a settled step) and `cancel`. The tools `run`, `runs` and `replay`. The nodes *Prepare step* (`workflows.prepare`) and *Next steps* (`workflows.next`). `tools.Call.Key` and *Call tool*'s `key` make command tools idempotent (`tool-<key>`). Later parts start runs only through `workflows.execution.start` (50a-3's triggers with `mode: trigger`), and keep a step's effects behind keys, since a step's job may run more than once.
+
+## Forge 50a-3: workflow triggers
+
+`Workflows.md` › *Built in forge 50a-3*: schedule, form, CRM, task, message and webhook triggers. `fn-workflows-fire` starts the matching workflows' runs as `<workflow>-<source>`. The tick `workflows-onMinute` with *Next run time* (`workflows.nextRun`) runs schedules. The public route `POST /hooks/wf/<tenant>.<workflow>.<secret>` (`features/workflows/hooks`) runs webhooks. `maxRunsPerHour` is enforced by `workflows.execution.start` for trigger runs. The app's own *Workflow trigger reader* role reads the source types, and the source apps are optional requirements. A new trigger source adds an app trigger that calls `fn-workflows-fire` with a source id that names the event, and a `workflows.Triggers` entry.
+
+## Forge 50a-4: keeping workflow runs (iteration 50's engine done)
+
+`Workflows.md` › *Built in forge 50a-4*: step items cut at 64 KB (`truncated`); the settings `keepDays`/`keepRuns`; `fn-workflows-prune` (tool `prune`, daily trigger `onDay`) and `fn-workflows-deleteRun` (tool `deleteRun`). Measured at about 150 ms a step. Part 50a is done: a later part reads a step's stored items knowing they may be cut, and deletes runs only through `deleteRun`.
