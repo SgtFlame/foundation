@@ -1723,3 +1723,7 @@ The redirector `/t/<token>` and *Track links* (`gtm.trackLinks`) in `gtm/prefs`,
 ## Forge 62g-4: booking pages from the strategist, preview kept after bookings, person columns
 
 `GTM.md` › *Changed in forge 62g-4*: the trigger `onBookingTaken` (with `ownChanges`) reads a page's preview again when a booking is made or its status changes; the 🧭 GTM strategist has `gtm.bookingPage` and `people.findPeople`. `ServerUI.md` › *Changed in forge 62g-4*: `mui.table` columns of `type: "person"` show a user id as the member's name. Later parts showing people in tables use that type rather than ids.
+
+## Forge 62f-1: landing pages
+
+`GTM.md` › *Built in forge 62f-1*: `features/text/landinghtml` draws a landing page from JSON sections and a theme as safe HTML (every address checked, forms only from the Forms public surface, no script unless asked); the gtm app's `gtmLandingPage` and `gtmLandingSlug` (an address's claim), `gtm.landing.publish`/`unpublish`, and `features/gtm/landing` serving published pages at `/p/<tenant>/<slug>` as the app. Later parts draw landing pages only with `landinghtml.Render` (or *Render landing page*), add the tracking snippet through `Options.Script`, and read what visitors see from `published`, never the draft.
