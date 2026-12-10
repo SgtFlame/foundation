@@ -24,6 +24,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -538,8 +539,11 @@ func (s *Server) post(c *gin.Context) {
 			query[k] = vs[0]
 		}
 	}
-	args, _ := json.Marshal(map[string]any{"form": p.def.ID, "answers": answers, "query": query,
-		"source": map[string]any{"referrer": c.Request.Referer(), "ipHash": visitor}})
+	source := map[string]any{"referrer": c.Request.Referer(), "ipHash": visitor}
+	if v := query["axv"]; visitorRE.MatchString(v) {
+		source["visitor"] = v // the tracking snippet's visitor id (forge 62f-2)
+	}
+	args, _ := json.Marshal(map[string]any{"form": p.def.ID, "answers": answers, "query": query, "source": source})
 	sa := features.ServiceArgs{Ctx: ctx, Principal: features.SubmitterPrincipal(p.tenant, p.def.ID)}
 	res := d.Records.Bus.Execute(bus.Request{ServiceArgs: sa, ID: "submit-" + randomHex(12), Type: forms.SubmitID, Args: args})
 	if res.Common.Code < 300 {
@@ -627,6 +631,10 @@ func answersOf(def forms.Definition, values url.Values) map[string]json.RawMessa
 // visitorOf is a visitor's address hashed with the tenant, so no address
 // is kept: the client IP the server sees (behind a proxy, gin's trusted
 // headers decide).
+// visitorRE is a tracking visitor id as the Go to market snippet makes it
+// (forge 62f-2), passed to an embedded form as ?axv=.
+var visitorRE = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+
 func visitorOf(r *http.Request, tenant uint64) string {
 	ip := r.RemoteAddr
 	if h, _, err := net.SplitHostPort(ip); err == nil {

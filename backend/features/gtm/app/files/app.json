@@ -39,7 +39,8 @@
     "calAvailability",
     "calEvent",
     "gtmLandingPage",
-    "gtmLandingSlug"
+    "gtmLandingSlug",
+    "gtmTouch"
   ],
   "commands": [
     {
@@ -207,7 +208,8 @@
         "entity:gtmBooking.*",
         "entity:gtmBookingSlot.*",
         "entity:gtmLandingPage.*",
-        "entity:gtmLandingSlug.*"
+        "entity:gtmLandingSlug.*",
+        "entity:gtmTouch.*"
       ]
     },
     {
@@ -237,7 +239,8 @@
         "entity:gtmSendTo.read",
         "entity:gtmBookingPage.read",
         "entity:gtmBooking.read",
-        "entity:gtmLandingPage.read"
+        "entity:gtmLandingPage.read",
+        "entity:gtmTouch.read"
       ]
     },
     {
@@ -554,6 +557,18 @@
       "graph": "gtm-onBookingTaken",
       "title": "A booking was made or cancelled: preview again",
       "description": "Writes the booking's page's preview of its next free times again, read as the app, when a booking is made or its status changes, so a time just taken is never shown as free (forge 62g-4)"
+    },
+    {
+      "id": "onTouch",
+      "graph": "gtm-onTouch",
+      "title": "A visitor came back",
+      "description": "When a page view arrives from a visitor already known to be a contact, gives it that contact and keeps the contact's last touch (forge 62f-2)"
+    },
+    {
+      "id": "onVisitorSignedUp",
+      "graph": "gtm-onVisitorSignedUp",
+      "title": "A visitor signed up",
+      "description": "When a form submission carries a tracking visitor id and made or updated a contact, keeps a form touch, gives the visitor's earlier touches that contact, and keeps the contact's first and last touch and lead source (forge 62f-2)"
     }
   ],
   "requires": {
@@ -624,6 +639,21 @@
           "type": "number",
           "title": "Sends per second",
           "description": "At most this many marketing emails a second through one connection (Amazon SES starts at 1 a second in its sandbox, 14 after); 0 for no pace"
+        },
+        "trackingOn": {
+          "type": "boolean",
+          "title": "Track visitors",
+          "description": "Keep page views of your landing pages and of the sites below as touches, with UTM codes and referrer, and join a visitor's touches to the contact when they sign up on a form (forge 62f-2)"
+        },
+        "trackingDomains": {
+          "type": "string",
+          "title": "Sites that may send views",
+          "description": "Your own websites that carry the tracking snippet, separated by commas, e.g. codeandcastles.com (subdomains included); landing pages always may"
+        },
+        "trackingConsent": {
+          "type": "boolean",
+          "title": "Wait for consent",
+          "description": "The snippet keeps no cookie and sends nothing until the site's consent banner calls axiom('consent', true) (or sets window.axiomConsent = true); turn off only where no consent is needed"
         }
       }
     },
@@ -631,7 +661,10 @@
       "fitScoring": false,
       "postalAddress": "",
       "dailyCap": 10000,
-      "perSecond": 10
+      "perSecond": 10,
+      "trackingOn": false,
+      "trackingDomains": "",
+      "trackingConsent": true
     }
   }
 }

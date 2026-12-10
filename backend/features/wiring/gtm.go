@@ -4,11 +4,13 @@ import (
 	"context"
 
 	feat "github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/config"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	gtmbook "github.com/SgtFlame/foundation/backend/features/gtm/book"
 	gtmlanding "github.com/SgtFlame/foundation/backend/features/gtm/landing"
 	gtmmode "github.com/SgtFlame/foundation/backend/features/gtm/mode"
 	gtmprefs "github.com/SgtFlame/foundation/backend/features/gtm/prefs"
+	gtmtrack "github.com/SgtFlame/foundation/backend/features/gtm/track"
 	"github.com/SgtFlame/foundation/backend/features/tools"
 	"github.com/gin-gonic/gin"
 )
@@ -18,7 +20,8 @@ import (
 // (forge 62b-2), at the forms' public address. The gtm library app itself
 // is seeded by Forge's starter after crm. The public booking pages at
 // /book/<token> and their Booking link node (forge 62g-2). Landing pages
-// at /p/<tenant>/<slug> and the Render landing page node (forge 62f-1).
+// at /p/<tenant>/<slug> and the Render landing page node (forge 62f-1);
+// tracking at /gtm.js and /gtm/c and the Tracking snippet node (forge 62f-2).
 func init() {
 	var registry *extensions.Registry
 	Register(Feature{
@@ -36,6 +39,7 @@ func init() {
 			}
 			gtmbook.Contribute(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) }, jsFor)
 			gtmlanding.Contribute(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) })
+			gtmtrack.Contribute(reg, func() gtmtrack.Deps { return trackDeps(env) })
 			gtmprefs.Contribute(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) }, func() gtmprefs.JetStreamFor {
 				if env == nil {
 					return nil
@@ -53,8 +57,12 @@ func init() {
 					Records:   env.RecordDeps(),
 					JetStream: env.JetStreamFor,
 					Base:      func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) },
+					Script: func(ctx context.Context, tenant uint64) string {
+						return gtmtrack.ScriptURL(ctx, trackDeps(env), tenant)
+					},
 				}
 			})
+			gtmtrack.Register(router, func() gtmtrack.Deps { return trackDeps(env) })
 			gtmbook.Register(router, func() gtmbook.Deps {
 				return gtmbook.Deps{
 					Records:   env.RecordDeps(),
@@ -70,4 +78,21 @@ func init() {
 			})
 		},
 	})
+}
+
+// trackDeps is tracking's deps (forge 62f-2): its settings are the gtm app's
+// section as the tenant's service principal reads it.
+func trackDeps(env *Env) gtmtrack.Deps {
+	d := gtmtrack.Deps{Base: func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) }}
+	if env == nil {
+		return d
+	}
+	d.Records, d.JetStream = env.RecordDeps(), env.JetStreamFor
+	if env.Config != nil {
+		d.Settings = func(ctx context.Context, tenant uint64) (gtmtrack.Settings, error) {
+			args := feat.ServiceArgs{Ctx: ctx, Principal: feat.ServicePrincipal(tenant)}
+			return config.Read[gtmtrack.Settings](env.Config, args, gtmtrack.SectionID)
+		}
+	}
+	return d
 }
