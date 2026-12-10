@@ -1,0 +1,368 @@
+{
+  "id": "cmd-workflows-execution-start",
+  "name": "workflows.execution.start",
+  "description": "Starts the target run of a published workflow (forge 50a-2): copies the workflow's published version onto the run, so a later publish never changes it, with what started it and the step it starts from (the trigger, or the step a replay names) and that step's items. The app's onExecution trigger enqueues the first step. Refused when the run exists, its id is not a record id, the workflow is missing or not published yet, or a replay names a step the version does not have.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:workflows",
+  "spec": {
+    "command": "execution.start",
+    "title": "Start a workflow run",
+    "description": "Starts the target run (send a new id) of a published workflow: args {workflow, trigger?, mode?, from?: {node, items}, replayOf?}; trigger is the run's trigger data ($trigger), from a step and its items to start at in place of the trigger.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "workflow": {
+          "type": "string",
+          "description": "The workflow's id"
+        },
+        "trigger": {
+          "description": "What started it: $trigger in expressions, and the trigger step's item"
+        },
+        "mode": {
+          "type": "string",
+          "description": "manual (the default), trigger, replay or test"
+        },
+        "from": {
+          "type": "object",
+          "description": "Start at this step, {node, items}, in place of the trigger (a replay)"
+        },
+        "replayOf": {
+          "type": "string",
+          "description": "The run step (wfStep) a replay starts again from"
+        }
+      },
+      "required": [
+        "workflow"
+      ]
+    },
+    "area": "rec",
+    "targetType": "wfExecution",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "wfId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.workflow ?? \"\")"
+      }
+    },
+    {
+      "id": "wf",
+      "type": "records.get",
+      "title": "The workflow",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfWorkflow"
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let snap = wf?.published;\nlet trig = len(filter(snap?.nodes ?? [], string(#.kind ?? \"\") == \"trigger\")) \u003e 0 ? filter(snap?.nodes ?? [], string(#.kind ?? \"\") == \"trigger\")[0] : nil;\nlet fromNode = string(args.from?.node ?? \"\");\nlet ids = map(snap?.nodes ?? [], string(#.id));\nlet data = args.trigger ?? {};\nlet start = fromNode != \"\" ? fromNode : string(trig?.id ?? \"\");\nlet mode = string(args.mode ?? (args.replayOf != nil ? \"replay\" : \"manual\"));\n{problem: state != nil ? \"there is a run \" + target + \" already\"\n   : !(target matches \"^[A-Za-z0-9_-]+$\") ? \"a run's id is letters, digits, - and _\"\n   : wf == nil ? \"there is no workflow \" + wfId\n   : snap == nil ? \"the workflow is not published yet: publish it first\"\n   : fromNode != \"\" \u0026\u0026 !(fromNode in ids) ? \"version \" + string(snap.version ?? 0) + \" has no step \" + fromNode\n   : start == \"\" ? \"the published version has no trigger\" : \"\",\n values: fromPairs(filter(toPairs({workflow: wfId, label: string(wf?.name ?? \"\") + \" · \" + clock, version: snap?.version, snapshot: snap,\n   status: \"running\", mode: mode in [\"manual\", \"trigger\", \"replay\", \"test\"] ? mode : \"manual\", trigger: data, startNode: start,\n   startItems: fromNode != \"\" ? (args.from?.items ?? []) : [data], open: 1, steps: 0, startedAt: clock,\n   startedBy: me == \"\" ? nil : me, replayOf: args.replayOf}), {#[1] != nil}))}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "decide.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "decide.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "decide.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The run",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfExecution"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "wfId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "wfId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wf",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "wf",
+        "pin": "record"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "wf"
+      }
+    },
+    {
+      "from": {
+        "node": "wfId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "wfId"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}

@@ -104,6 +104,10 @@ type Call struct {
 	ID   string // the call's ID in its round
 	Name string
 	Args json.RawMessage // checked against the tool's Input
+	// Key, when set, makes a call idempotent where the tool can be: a
+	// command tool sends its command with the id tool-<Key>, so a call
+	// made again (a retried workflow step, forge 50a-2) commits once.
+	Key string
 }
 
 // Result is what a call returns.

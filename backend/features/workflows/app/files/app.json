@@ -6,7 +6,9 @@
   "entities": [
     "wfWorkflow",
     "wfNode",
-    "wfConnection"
+    "wfConnection",
+    "wfExecution",
+    "wfStep"
   ],
   "commands": [
     {
@@ -43,6 +45,27 @@
       "action": "entity:wfWorkflow.update",
       "title": "Publish a workflow",
       "description": "Checks the target workflow and snapshots its trigger, steps and connections as its next version, which runs use from then on; refused, with every problem, when a step runs nothing or the trigger is missing. workflows.publish sends it and then grants the agent its roles"
+    },
+    {
+      "type": "execution.start",
+      "graph": "cmd-workflows-execution-start",
+      "action": "entity:wfExecution.create",
+      "title": "Start a run",
+      "description": "Starts the target run (send a new id) of a published workflow: args {workflow, trigger?, mode?, from?: {node, items}, replayOf?}. It runs the published version as it is now; the app's trigger enqueues its first step"
+    },
+    {
+      "type": "execution.stepDone",
+      "graph": "cmd-workflows-execution-stepdone",
+      "action": "entity:wfExecution.update",
+      "title": "Settle a step",
+      "description": "Settles one step on the target run in one commit, as the app's runStep job sends it: records the step, enqueues the steps that follow and ends the run when none is left or the step failed; refused when the step is settled already, so a job run again settles it once"
+    },
+    {
+      "type": "execution.cancel",
+      "graph": "cmd-workflows-execution-cancel",
+      "action": "entity:wfExecution.update",
+      "title": "Cancel a run",
+      "description": "Cancels the target run: the steps still enqueued do nothing when they run. Refused when the run has ended"
     }
   ],
   "queries": [],
@@ -55,7 +78,9 @@
       "actions": [
         "entity:wfWorkflow.*",
         "entity:wfNode.*",
-        "entity:wfConnection.*"
+        "entity:wfConnection.*",
+        "entity:wfExecution.*",
+        "entity:wfStep.*"
       ]
     },
     {
@@ -65,7 +90,9 @@
       "actions": [
         "entity:wfWorkflow.read",
         "entity:wfNode.read",
-        "entity:wfConnection.read"
+        "entity:wfConnection.read",
+        "entity:wfExecution.read",
+        "entity:wfStep.read"
       ]
     }
   ],
@@ -97,9 +124,37 @@
       "title": "Publish a workflow",
       "effect": "write",
       "description": "Publishes a workflow as its next version (args {workflow, active?}) and gives its agent the app roles it lists in May use, as the caller, who must be allowed to grant them; roles taken off the list are revoked"
+    },
+    {
+      "name": "run",
+      "graph": "fn-workflows-run",
+      "title": "Run a workflow",
+      "effect": "write",
+      "description": "Runs a published workflow now (args {workflow, data?}: data is its trigger data, $trigger), and gives the run's id; workflows.runs shows how it went"
+    },
+    {
+      "name": "runs",
+      "graph": "fn-workflows-runs",
+      "title": "Workflow runs",
+      "effect": "read",
+      "description": "A workflow's last runs (args {workflow, limit?}) with their status, or one run (args {run}) with each step's items, output and error"
+    },
+    {
+      "name": "replay",
+      "graph": "fn-workflows-replay",
+      "title": "Replay a step",
+      "effect": "write",
+      "description": "Starts a new run of the workflow's current published version from one step of an earlier run (args {step}: a wfStep id), with the items that step got, so a fixed step can be tried again without running the trigger again"
     }
   ],
-  "triggers": [],
+  "triggers": [
+    {
+      "id": "onExecution",
+      "graph": "workflows-onExecution",
+      "title": "A run started",
+      "description": "Enqueues a new run's first step as the app"
+    }
+  ],
   "settings": {
     "schema": {
       "type": "object",

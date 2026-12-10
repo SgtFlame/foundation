@@ -28,3 +28,22 @@ Roles: *Workflow builder* (installer; every action on the three types) and *Work
 - *Step catalog* (`workflows.steps`): the built-in steps (`workflows.Builtins`), then the installed apps' tools and the record writes the run's principal may run, by app, leaving out building, definition and access tools (`workflows.Catalog`); the triggers (`workflows.Triggers`); the functions.
 
 *Grant role* also takes another app's role as `<app>:<role>` (`authz/nodes`).
+
+## Built in forge 50a-2
+
+**Runs.** Two more entity types:
+
+- `wfExecution` (a run: `workflow`, `version`, `snapshot` (a copy of the published version, so a later publish never changes a run), `status` running, succeeded, failed, cancelled or skipped, `mode` manual, trigger, replay or test, `trigger` (the data that started it, `$trigger`), `startNode`, `startItems`, `open` (steps enqueued and not settled), `steps` (settled), `startedAt`, `finishedAt`, `startedBy`, `error`, `failedStep`, `replayOf`).
+- `wfStep` (a step as it ran: `execution`, `node`, `name`, `action`, `attempt`, `status`, `input` (its items), `output` (a list of items per output), `error`, `startedAt`, `finishedAt`). Its id is `<run>-<hash of the step that led to it>` (`workflows.StepID`), the id of its job too.
+
+How a run goes:
+
+1. `workflows.execution.start {workflow, trigger?, mode?, from?: {node, items}, replayOf?}` makes the run from the workflow's published version (refused for a draft). The run's id must be a record id.
+2. The app's trigger `onExecution` enqueues the first step, as the app: the job `workflows-runStep` with the id `<run>-start`.
+3. `workflows-runStep` (as the app) reads the run and does nothing when the run has ended or the step is settled. *Prepare step* (`workflows.prepare`) fills the parameters once per item (over `$node`, the earlier steps' last outputs by name, `workflows.Outputs`) and runs a built-in step or the trigger at once (`workflows.RunBuiltin`: Set fields, Filter, IF's two outputs, Delay 1 to 43 200 minutes, Stop and fail, Do nothing). A tool's step calls `fn-workflows-callTool` through *Call graph* **as the workflow's agent**, once per item, with *Call tool*'s new `key` `<step>-<item>`.
+4. A failing tool (or one whose result holds an `error`, as manifest tools answer) fails the job retryably while its attempt is within the step's `retries` (else the workflow's, else 2; at most 5). Then the step fails the run.
+5. `workflows.execution.stepDone {step, next, delayMinutes?}` settles the step in one commit: it makes the `wfStep`, enqueues each following step (*Next steps*, `workflows.next`, ids from the step leading there; after the delay a Delay step asked for) and keeps `open`. The run fails at a failed step and succeeds when `open` reaches 0. It is refused for a step already settled or an ended run, so a job run again settles once.
+
+`workflows.execution.cancel` ends a running run; its enqueued steps then do nothing. Tools: `workflows.run {workflow, data?}` (gives the run's id), `workflows.runs {workflow, limit?}` or `{run}` (a run with its steps), and `workflows.replay {step}` (a new run of the current version from that step with the items it got).
+
+**Idempotent tool calls.** `tools.Call.Key` (and *Call tool*'s `key` input) makes a command tool send its command as `tool-<key>`, so a call made again within JetStream's duplicate window commits once. A manifest tool's own graph is responsible for its own idempotency.
