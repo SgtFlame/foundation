@@ -170,3 +170,7 @@ Test: crm `TestGTMBooking` (forge: the page, times in Berlin, a missing answer, 
 
 A booking page keeps a **preview** of its next free times (`gtmBookingPage.preview` `{at, slots: [{start, person}], problem}`), written by the trigger `onBookingPageChanged` (`gtm-onBookingPageChanged`) as the app whenever a person makes or changes the page, through `fn-gtm-bookingSlots` (eight times), so Forge's booking page tab shows what the public page offers without a Marketer reading the reps' calendars; a person asks again by setting `previewAsk` (*Refresh*). The app's own write does not start the trigger again (no `ownChanges`), so a booking made by the public page leaves the preview until the page changes or someone refreshes it.
 
+## Changed in forge 62g-4
+
+The trigger `onBookingTaken` (`gtm-onBookingTaken`, with `ownChanges`, since the app writes bookings) reads a booking's page's preview again through `fn-gtm-bookingSlots` when a booking is made or its status changes (not on the follow-up's own updates), so the preview never offers a time just taken; it writes only the page, which `onBookingPageChanged` (no `ownChanges`) does not answer. The 🧭 GTM strategist makes booking pages: it has `gtm.bookingPage` and `people.findPeople` (reps are user ids, found by name, never guessed) and says what a page still lacks before it takes bookings. `mui.table` columns take `type: "person"`: a user id drawn as the member's name, opening their card (`ServerUI.md`).
+

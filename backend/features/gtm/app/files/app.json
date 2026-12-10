@@ -529,6 +529,12 @@
       "graph": "gtm-onBookingPageChanged",
       "title": "A booking page was made or changed",
       "description": "Writes the page's preview of its next free times, read as the app (which may read the reps' calendars), whenever a person makes or changes the page or asks for it again (forge 62g-3)"
+    },
+    {
+      "id": "onBookingTaken",
+      "graph": "gtm-onBookingTaken",
+      "title": "A booking was made or cancelled: preview again",
+      "description": "Writes the booking's page's preview of its next free times again, read as the app, when a booking is made or its status changes, so a time just taken is never shown as free (forge 62g-4)"
     }
   ],
   "requires": {

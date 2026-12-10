@@ -647,3 +647,8 @@ Built 2026-12-09 (forge part 47a-2). Inside a prefab, a `mui.timeline` given `en
 - **Limits**: lanes come in the order of their group keys (a relation's ids, not its order); arrows join only records that have loaded; a windowed group field holds one value.
 - **Frame rate**: 2,000 tasks in 4 lanes, on a production build (`vite build` and `vite preview`), scrolled at 10 and 60 rows a second: 60 and 59 fps, 95th percentile frame 16.7 and 16.8 ms, no frame showing a slot not yet loaded; jumping to the end loads in about 220 ms (forge `walks/47a.json`).
 - Test: `go test ./features/ui/prefabs -run TestATimelineWindowsItsRecords` and `yarn test` in `frontend/common`.
+
+## Changed in forge 62g-4: person columns
+
+- `mui.table` columns take `type: "person"`: the cell shows a user id as the member's name (`PeopleName`, which opens their card), read from the tenant's members (`useMembers`), or the id when the viewer may not list members. The Go to market app's booking tabs use it for reps.
+- `mui.tabs` draws the child whose key is the selected tab's value: key each panel by its tab's value.
