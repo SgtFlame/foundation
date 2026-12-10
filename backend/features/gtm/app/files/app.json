@@ -342,6 +342,20 @@
       "title": "Topics",
       "effect": "read",
       "description": "The topics people subscribe to, with each one's id, name, status, double opt-in and consent text"
+    },
+    {
+      "name": "sendTest",
+      "graph": "fn-gtm-sendTest",
+      "title": "Send a test email",
+      "effect": "external",
+      "description": "Sends an email send as it stands (its design drawn now, or its html and text) to one address, the person testing it (to; else its reply-to or from address), once per subject when it tests two, marked [Test]; nobody else gets anything. Gives each subject's outcome"
+    },
+    {
+      "name": "emailDraft",
+      "graph": "fn-gtm-emailDraft",
+      "title": "Draft an email campaign",
+      "effect": "write",
+      "description": "Makes a draft email send from a design (blocks, theme, preheader, subject and an optional subject B) for a topic, or changes a draft one's design, and says what Render email HTML left out; nothing is sent until a marketer schedules it. Gives the send's id and the problems"
     }
   ],
   "triggers": [
@@ -472,6 +486,18 @@
       "name": "topicCounts",
       "graph": "qry-gtm-topicCounts",
       "description": "Each topic with its granted, pending, withdrawn and reachable counts, for the Audiences tab: params {}"
+    },
+    {
+      "name": "sendReport",
+      "graph": "qry-gtm-sendReport",
+      "title": "An email send's report",
+      "description": "Live counts of an email send's recipients (queued, sent, delivered, opened, clicked, bounced, complained, skipped, rejected), by subject variant, and unsubscribes from its topic since it went. params {send}."
+    },
+    {
+      "name": "emailPreview",
+      "graph": "qry-gtm-emailPreview",
+      "title": "An email send's preview",
+      "description": "An email send's design drawn as it would go (Render email HTML), kept current as the design changes: html, text, problems. params {send}."
     }
   ],
   "settings": {

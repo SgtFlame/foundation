@@ -1,0 +1,362 @@
+{
+  "id": "qry-gtm-sendReport",
+  "name": "sendReport",
+  "description": "An email send's live report (forge 62d-2): its recipients counted by status (queued, skipped, sent, rejected, delivered, bounced, complained) and, by subject variant, how many went, were delivered, opened (unreliable), clicked, bounced and complained, with rates over those that went; and how many withdrew consent to its topic since it started (anyone's withdrawal, not only its recipients'). Counted with Aggregate, so it stays light for large sends, as the viewer. params {send}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "query": "sendReport",
+    "title": "An email send's report",
+    "description": "Live counts of an email send's recipients by status and by subject variant, and unsubscribes from its topic since it went. params {send}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "send": {
+          "type": "string",
+          "description": "The email send's id"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "name": "send",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(send ?? \"\") == \"\" ? \"none\" : string(send)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The send",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSend"
+      }
+    },
+    {
+      "id": "statusQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {send: sid}, groupBy: \"status\", aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "byStatus",
+      "type": "records.aggregate",
+      "title": "By status",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSendTo"
+      }
+    },
+    {
+      "id": "aQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {send: sid, variant: \"a\"}, groupBy: \"status\", aggregates: [{op: \"count\", as: \"count\"}, {op: \"count\", field: \"openedAt\", as: \"opened\"}, {op: \"count\", field: \"clickedAt\", as: \"clicked\"}]}"
+      }
+    },
+    {
+      "id": "aStatus",
+      "type": "records.aggregate",
+      "title": "Subject A by status",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSendTo"
+      }
+    },
+    {
+      "id": "bQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {send: sid, variant: \"b\"}, groupBy: \"status\", aggregates: [{op: \"count\", as: \"count\"}, {op: \"count\", field: \"openedAt\", as: \"opened\"}, {op: \"count\", field: \"clickedAt\", as: \"clicked\"}]}"
+      }
+    },
+    {
+      "id": "bStatus",
+      "type": "records.aggregate",
+      "title": "Subject B by status",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmSendTo"
+      }
+    },
+    {
+      "id": "unsubQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "let st = string(record?.startedAt ?? \"\");\n{where: {topic: st == \"\" || string(record?.topic ?? \"\") == \"\" ? \"none\" : string(record.topic), state: \"withdrawn\"},\n filter: {field: \"at\", op: \"gte\", value: st == \"\" ? \"9999-01-01T00:00:00Z\" : st}, aggregates: [{op: \"count\", as: \"count\"}]}"
+      }
+    },
+    {
+      "id": "unsub",
+      "type": "records.aggregate",
+      "title": "Withdrawals since it started",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmConsent"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let s = record;\nlet counts = fromPairs(map(statuses ?? [], {[string(#.key ?? \"none\"), int(#.values.count ?? 0)]}));\nlet total = sum(map(statuses ?? [], {int(#.values.count ?? 0)}));\nlet ab = trim(string(s?.subjectB ?? \"\")) != \"\";\nlet vs = ab ? [{variant: \"a\", subject: string(s?.subject ?? \"\"), groups: ga ?? []}, {variant: \"b\", subject: string(s?.subjectB ?? \"\"), groups: gb ?? []}]\n            : [{variant: \"a\", subject: string(s?.subject ?? \"\"), groups: ga ?? []}];\nlet rows = map(vs, {\n  let g = #; let c = fromPairs(map(g.groups, {[string(#.key ?? \"none\"), int(#.values.count ?? 0)]}));\n  let delivered = int(c?.delivered ?? 0); let bounced = int(c?.bounced ?? 0); let complained = int(c?.complained ?? 0);\n  let went = int(c?.sent ?? 0) + delivered + bounced + complained;\n  let opened = sum(map(g.groups, {int(#.values.opened ?? 0)}));\n  let clicked = sum(map(g.groups, {int(#.values.clicked ?? 0)}));\n  let per = went == 0 ? 0.0 : 100.0 / float(went);\n  {variant: g.variant, subject: g.subject, went: went, delivered: delivered, bounced: bounced, complained: complained, rejected: int(c?.rejected ?? 0),\n   opened: opened, clicked: clicked, deliveredRate: round(float(delivered) * per * 10.0) / 10.0, openRate: round(float(opened) * per * 10.0) / 10.0,\n   clickRate: round(float(clicked) * per * 10.0) / 10.0, bounceRate: round(float(bounced) * per * 10.0) / 10.0} });\n{problem: s == nil ? \"there is no such email send\" : \"\", id: string(s?._id ?? \"\"), name: string(s?.name ?? \"\"), status: string(s?.status ?? \"\"),\n startedAt: s?.startedAt, finishedAt: s?.finishedAt, problemText: string(s?.problem ?? \"\"), total: total,\n counts: {queued: counts?.queued ?? 0, skipped: counts?.skipped ?? 0, sent: counts?.sent ?? 0, rejected: counts?.rejected ?? 0,\n          delivered: counts?.delivered ?? 0, bounced: counts?.bounced ?? 0, complained: counts?.complained ?? 0},\n ab: ab, splitB: float(s?.splitB ?? 50), variants: rows, unsubscribed: int(withdrawn?.count ?? 0)}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "send"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "statusQ",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "statusQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "byStatus",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aQ",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "aQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aStatus",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bQ",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "bQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bStatus",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "unsubQ",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "unsubQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "unsub",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "result",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "byStatus",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "statuses"
+      }
+    },
+    {
+      "from": {
+        "node": "aStatus",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "ga"
+      }
+    },
+    {
+      "from": {
+        "node": "bStatus",
+        "pin": "groups"
+      },
+      "to": {
+        "node": "result",
+        "pin": "gb"
+      }
+    },
+    {
+      "from": {
+        "node": "unsub",
+        "pin": "values"
+      },
+      "to": {
+        "node": "result",
+        "pin": "withdrawn"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"regexp"
 	"slices"
@@ -682,6 +683,44 @@ func contributeDataNodes(reg *extensions.Registry) {
 			return cognition.Values{"token": base64.RawURLEncoding.EncodeToString(b)}, "", nil
 		},
 	})
+	node(reg, 452, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: "data.bucket"}, Title: "Stable bucket", Category: "Data",
+		Description: "A number from 0 to 99 that a text always gives, the same in every process and every run (FNV-1a of the salt and the text): for splitting people into groups by their id, such as an A/B test's 50% share (bucket < 50 is B), without storing a random draw. Given keys, a map from each key to its bucket",
+		Example:     "Stable bucket of each recipient's key, salted by the send's id, to give each subject line A or B",
+		Tags:        []string{"hash", "split", "ab test", "sample", "deterministic"},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "key", Name: "Key", Type: "string", Optional: true, Description: "The text to place"},
+				{ID: "keys", Name: "Keys", Type: "json", Optional: true, Description: "Several texts to place at once: [\"a\", \"b\"]"},
+				{ID: "salt", Name: "Salt", Type: "string", Optional: true, Description: "Mixed in first, so two tests split the same people differently"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("bucket", "Bucket", "number", "The key's bucket, 0 to 99"),
+				cognition.DataPin("buckets", "Buckets", "json", "Each of keys' bucket: {key: 0..99}"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			salt, _ := in["salt"].(string)
+			key, _ := in["key"].(string)
+			out := map[string]any{}
+			if list, ok := in["keys"].([]any); ok {
+				for _, k := range list {
+					s := fmt.Sprint(k)
+					out[s] = Bucket(salt, s)
+				}
+			}
+			return cognition.Values{"bucket": Bucket(salt, key), "buckets": out}, "", nil
+		},
+	})
+}
+
+// Bucket is Stable bucket's number for a key: 0 to 99.
+func Bucket(salt, key string) int {
+	h := fnv.New32a()
+	h.Write([]byte(salt))
+	h.Write([]byte{0})
+	h.Write([]byte(key))
+	return int(h.Sum32() % 100)
 }
 
 // groupThousands puts commas between thousands of a formatted number.
