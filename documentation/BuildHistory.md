@@ -1711,3 +1711,7 @@ The redirector `/t/<token>` and *Track links* (`gtm.trackLinks`) in `gtm/prefs`,
 ## Forge 62g-1: demo booking pages
 
 *Open slots* (`time.openSlots`, `when.OpenSlots`: round-robin free times on a grid; [Calendar.md](../Calendar.md) › *Changed in forge 62g-1*) and the gtm app's booking pages: `gtmBookingPage`, `gtmBooking`, the claim `gtmBookingSlot` (`<rep>-<start>`, made in the booking's commit), `gtm.booking.make|cancel`, the tools `gtm.bookingSlots` and `gtm.bookingPage`, the trigger `onBooking` and the job `gtm-bookingFollow` (contact, deal, event, confirmation with an invitation, reminder, notification), the app-only role `bookingKeeper` ([GTM.md](../GTM.md) › *Built in forge 62g-1*). Book and offer times as the app (the public page, 62g-2): both read the reps' calendars. A trigger on records the app itself writes needs `ownChanges`.
+
+## Forge 62g-2: the public booking page
+
+`features/gtm/book`: `/book/<token>` (token `b<tenant>.<page>.<mac>` on the preferences key), its times, booking and cancel-link routes acting as the gtm app, KV rate limits, and *Booking link* (`gtm.bookingLink`); `gtmBooking.cancelUrl`, which the follow-up's emails carry ([GTM.md](../GTM.md) › *Built in forge 62g-2*). The routes read free times by running the app's `gtm.bookingSlots` tool from Go (`tools.Available`), so the page and the app agree on what is free.
