@@ -23,6 +23,7 @@ const (
 	PrepareID = "workflows.prepare"
 	NextID    = "workflows.next"
 	NextRunID = "workflows.nextRun"
+	ChainID   = "workflows.chain"
 )
 
 var kinds = []string{livenodes.KindCommand, livenodes.KindAction, livenodes.KindTrigger, livenodes.KindQuery, cognition.KindFunction, cognition.KindAgent, uinodes.KindHandler}
@@ -32,6 +33,7 @@ var kinds = []string{livenodes.KindCommand, livenodes.KindAction, livenodes.Kind
 func Contribute(reg *extensions.Registry) {
 	contributeRun(reg)
 	contributeSchedule(reg)
+	contributeChain(reg)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: ExpandID, Source: "workflows", Order: 980}, Title: "Expand parameters", Category: "Workflows",
 		Description: "Fills a workflow step's parameters for one item: every {{ expression }} in its strings is evaluated over $json (the item), $trigger (the run's trigger data), $node[\"Name\"].json (an earlier step's output), $now, $today and $vars, with the expression language's functions and addDays, addHours, formatDate, slug, firstName, pluck and default. A string that is one expression keeps the value's type (a number, a list). An expression that fails keeps its text and is listed in problems, so the step can fail with a reason rather than run with a guess.",
@@ -250,4 +252,27 @@ func plain(v any) any {
 func object(v any) map[string]any {
 	m, _ := plain(v).(map[string]any)
 	return m
+}
+
+func contributeChain(reg *extensions.Registry) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: ChainID, Source: "workflows", Order: 985}, Title: "Step chain",
+		Category:    "Workflows",
+		Description: "Orders a workflow's steps as the simple view draws them (forge 50b-1): the trigger, then each step in the order runs reach it, a branch's steps indented under the output they hang from, steps nothing leads to last; each row has the step it follows, its outputs and the variables a field there may insert ($json, $trigger, $node[\"Name\"].json and their fields, with sample values from the samples earlier steps keep).",
+		Example:     "Step chain over Query wfNode and Query wfConnection in qry-workflows-chain",
+		Tags:        []string{"workflows", "view", "variables"},
+		Kinds:       kinds,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "nodes", Name: "Steps", Type: cognition.Any, Description: "The workflow's wfNode records"},
+				{ID: "connections", Name: "Connections", Type: cognition.Any, Description: "The workflow's wfConnection records"},
+			},
+			Out: []cognition.Pin{cognition.DataPin("rows", "Rows", "json", "The chain: each {id, name, kind, action, params, depth, after, output, branch, outputs, unreached, number, variables, sample}")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			nodes, _ := plain(in["nodes"]).([]any)
+			conns, _ := plain(in["connections"]).([]any)
+			return cognition.Values{"rows": plain(workflows.Chain(nodes, conns))}, "", nil
+		},
+	})
 }

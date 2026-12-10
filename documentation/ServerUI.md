@@ -652,3 +652,12 @@ Built 2026-12-09 (forge part 47a-2). Inside a prefab, a `mui.timeline` given `en
 
 - `mui.table` columns take `type: "person"`: the cell shows a user id as the member's name (`PeopleName`, which opens their card), read from the tenant's members (`useMembers`), or the id when the viewer may not list members. The Go to market app's booking tabs use it for reps.
 - `mui.tabs` draws the child whose key is the selected tab's value: key each panel by its tab's value.
+
+## Changed in forge 50b-1: variable input
+
+- **`mui.variableInput`** (`VariableInput.tsx`, logic in `variableText.ts`, tested by `yarn test`) is a text field whose value may hold `{{ expressions }}`.
+  - Its button lists `variables` (paths, or `{path, label, group, sample}`), grouped and searchable, with a sample value each. Picking one inserts `{{ path }}` at the caret, over the selection, or in place of the expression the caret is in.
+  - The expressions the value holds show as chips below it.
+  - Typing stays in the browser and goes out as `change {value}` after `debounce` ms (400), and at once on blur.
+  - `multiline`, `placeholder`, `helperText` and `disabled` work as on `mui.textField`.
+  - The workflows' step settings use it, with the variables of `workflows.chain`.

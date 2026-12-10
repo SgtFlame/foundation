@@ -1,0 +1,120 @@
+{
+  "id": "qry-workflows-catalog",
+  "name": "catalog",
+  "description": "What a workflow step may run, as the viewer may (forge 50b-1), for the step picker and the step settings: Step catalog's steps, triggers and expression functions.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:workflows",
+  "spec": {
+    "query": "catalog",
+    "title": "The step catalog",
+    "description": "The steps a workflow may run as the viewer may (built-ins first, then each installed app's tools), the triggers and the expression functions: {steps: [{id, title, description, app, effect, input, outputs, perItem}], triggers, functions}. No params.",
+    "params": {
+      "type": "object",
+      "properties": {}
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "cat",
+      "type": "workflows.steps",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "shaped",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{steps: steps, triggers: triggers, functions: functions}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "{steps, triggers, functions}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "cat",
+        "pin": "steps"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "cat",
+        "pin": "triggers"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "triggers"
+      }
+    },
+    {
+      "from": {
+        "node": "cat",
+        "pin": "functions"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "functions"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}
