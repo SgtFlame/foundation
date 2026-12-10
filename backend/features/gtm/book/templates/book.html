@@ -1,0 +1,180 @@
+{{define "book.html"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{if .Page}}{{.Page.Name}}{{else}}Book a meeting{{end}}</title>
+<style>
+:root { color-scheme: light dark; --bg: #f7f7f8; --card: #fff; --text: #1d1d1f; --muted: #5f6368; --line: #dadce0; --accent: #1a73e8; --ok: #188038; --warn: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #121212; --card: #1e1e1e; --text: #e8eaed; --muted: #9aa0a6; --line: #3c4043; --accent: #8ab4f8; --ok: #81c995; --warn: #f28b82; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body.embed { background: transparent; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+body.embed main { padding: 8px; }
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+h2 { font-size: 1.05rem; margin: 16px 0 8px; }
+.muted { color: var(--muted); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 12px 0; }
+.intro { white-space: pre-line; }
+.zone { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.days { display: grid; gap: 12px; }
+.times { display: flex; flex-wrap: wrap; gap: 8px; }
+.times button { min-width: 96px; min-height: 44px; }
+.field { margin: 12px 0; }
+.field label { display: block; font-weight: 600; margin-bottom: 4px; }
+input, textarea, select { font: inherit; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.zone select { width: auto; max-width: 100%; }
+textarea { min-height: 96px; }
+.msg { border-radius: 8px; padding: 10px 12px; margin: 12px 0; border: 1px solid var(--line); }
+.msg.ok { border-color: var(--ok); }
+.msg.err { border-color: var(--warn); color: var(--warn); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--bg); cursor: pointer; }
+button.secondary { background: transparent; color: var(--accent); }
+button:disabled { opacity: .6; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body{{if .Embed}} class="embed"{{end}}>
+<main>
+{{if eq .State "gone"}}
+  <h1>This link does not work</h1>
+  <p class="muted">Ask whoever sent it for a new one.</p>
+  {{if .Error}}<div class="msg err" role="alert">{{.Error}}</div>{{end}}
+{{else if eq .State "paused"}}
+  <h1>{{.Page.Name}}</h1>
+  <p class="muted">This page is not taking bookings right now.</p>
+{{else if eq .State "cancel"}}
+  <h1>Cancel your booking</h1>
+  <div class="card">
+    <strong>{{.Page.Name}}</strong>
+    <p>{{.When}}{{if .Name}} · {{.Name}}{{end}}</p>
+    {{if .Error}}<div class="msg err" role="alert">{{.Error}}</div>{{end}}
+    <form method="post" action="{{.Action}}">
+      <div class="field"><label for="reason">Reason (optional)</label><textarea id="reason" name="reason" maxlength="500"></textarea></div>
+      <div class="row"><button type="submit">Cancel booking</button></div>
+    </form>
+  </div>
+{{else if eq .State "cancelled"}}
+  <h1>Your booking is cancelled</h1>
+  <div class="card"><strong>{{.Page.Name}}</strong><p class="muted">{{.When}}</p></div>
+  <p><a href="/book/{{.Page.Token}}">Book another time</a></p>
+{{else}}
+  <h1>{{.Page.Name}}</h1>
+  <p class="muted">{{.Page.Minutes}} minutes</p>
+  {{if .Page.Intro}}<p class="intro">{{.Page.Intro}}</p>{{end}}
+  <section id="pick">
+    <div class="zone"><label for="zone">Times in</label><select id="zone" aria-label="Time zone"></select></div>
+    <div id="status" class="muted" role="status">Loading the free times…</div>
+    <div id="days" class="days"></div>
+  </section>
+  <section id="form" hidden>
+    <div class="card">
+      <strong id="chosen"></strong>
+      <div class="row"><button type="button" class="secondary" id="change">Choose another time</button></div>
+      <form id="details" novalidate>
+        <div class="field"><label for="name">Your name</label><input id="name" name="name" autocomplete="name" required maxlength="200"></div>
+        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
+        <div class="field"><label for="company">Company (optional)</label><input id="company" name="company" autocomplete="organization" maxlength="200"></div>
+        {{range .Page.Questions}}
+        <div class="field">
+          <label for="q-{{.ID}}">{{.Label}}{{if not .Required}} (optional){{end}}</label>
+          {{if eq .Kind "choice"}}
+          <select id="q-{{.ID}}" data-q="{{.ID}}"{{if .Required}} required{{end}}><option value="">Choose…</option>{{range .Options}}<option>{{.}}</option>{{end}}</select>
+          {{else if eq .Kind "longText"}}
+          <textarea id="q-{{.ID}}" data-q="{{.ID}}" maxlength="2000"{{if .Required}} required{{end}}></textarea>
+          {{else}}
+          <input id="q-{{.ID}}" data-q="{{.ID}}" maxlength="500"{{if .Required}} required{{end}}>
+          {{end}}
+        </div>
+        {{end}}
+        <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+        <div id="error" class="msg err" role="alert" hidden></div>
+        <div class="row"><button type="submit" id="submit">Book</button></div>
+      </form>
+    </div>
+  </section>
+  <section id="done" hidden>
+    <div class="msg ok" role="status"><strong>You are booked.</strong> <span id="doneWhen"></span></div>
+    <p>We sent a confirmation with a calendar invitation to your email. <a id="cancelLink" hidden>Cancel this booking</a></p>
+  </section>
+  <script nonce="{{.Nonce}}">
+  (function () {
+    var base = "/book/{{.Page.Token}}";
+    var zoneSel = document.getElementById("zone"), statusEl = document.getElementById("status"), daysEl = document.getElementById("days");
+    var pick = document.getElementById("pick"), form = document.getElementById("form"), done = document.getElementById("done");
+    var chosen = null;
+    var mine = "UTC";
+    try { mine = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) {}
+    var zones = [mine];
+    try { zones = Intl.supportedValuesOf("timeZone"); if (zones.indexOf(mine) < 0) zones.unshift(mine); } catch (e) {}
+    zones.forEach(function (z) { var o = document.createElement("option"); o.value = z; o.textContent = z.replace(/_/g, " "); if (z === mine) o.selected = true; zoneSel.appendChild(o); });
+    function load() {
+      statusEl.textContent = "Loading the free times…"; statusEl.hidden = false; daysEl.textContent = "";
+      fetch(base + "/times?zone=" + encodeURIComponent(zoneSel.value), { headers: { "Accept": "application/json" } })
+        .then(function (r) { return r.json(); })
+        .then(function (out) {
+          if (out.error) { statusEl.textContent = out.error; return; }
+          if (!out.days || out.days.length === 0) { statusEl.textContent = "There are no free times right now. Try again later."; return; }
+          statusEl.hidden = true;
+          out.days.forEach(function (d) {
+            var box = document.createElement("div"); box.className = "card";
+            var h = document.createElement("h2"); h.textContent = d.label; box.appendChild(h);
+            var t = document.createElement("div"); t.className = "times";
+            d.times.forEach(function (s) {
+              var b = document.createElement("button"); b.type = "button"; b.textContent = s.time; b.className = "secondary";
+              b.setAttribute("aria-label", d.label + " at " + s.time);
+              b.addEventListener("click", function () { choose(s, d.label + " at " + s.time); });
+              t.appendChild(b);
+            });
+            box.appendChild(t); daysEl.appendChild(box);
+          });
+        })
+        .catch(function () { statusEl.textContent = "The times cannot be shown right now. Try again in a minute."; });
+    }
+    function choose(s, label) {
+      chosen = s;
+      document.getElementById("chosen").textContent = label + " (" + zoneSel.value.replace(/_/g, " ") + ")";
+      pick.hidden = true; form.hidden = false; document.getElementById("name").focus();
+    }
+    document.getElementById("change").addEventListener("click", function () { form.hidden = true; pick.hidden = false; load(); });
+    zoneSel.addEventListener("change", load);
+    document.getElementById("details").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var err = document.getElementById("error"), submit = document.getElementById("submit");
+      err.hidden = true;
+      var name = document.getElementById("name").value.trim(), email = document.getElementById("email").value.trim();
+      var answers = {}, missing = "";
+      document.querySelectorAll("[data-q]").forEach(function (el) { answers[el.getAttribute("data-q")] = el.value.trim(); if (el.required && !el.value.trim() && !missing) missing = el.labels[0].textContent; });
+      if (!name) missing = missing || "Your name";
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = "Give a valid email address."; err.hidden = false; return; }
+      if (missing) { err.textContent = "Answer: " + missing.replace(" (optional)", ""); err.hidden = false; return; }
+      submit.disabled = true; submit.textContent = "Booking…";
+      fetch(base, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ start: chosen.start, rep: chosen.rep, name: name, email: email, company: document.getElementById("company").value.trim(),
+          zone: zoneSel.value, answers: answers, website: document.getElementById("website").value }) })
+        .then(function (r) { return r.json(); })
+        .then(function (out) {
+          submit.disabled = false; submit.textContent = "Book";
+          if (out.ok) {
+            form.hidden = true; done.hidden = false; document.getElementById("doneWhen").textContent = out.when || "";
+            if (out.cancelUrl) { var a = document.getElementById("cancelLink"); a.href = out.cancelUrl; a.hidden = false; }
+            return;
+          }
+          err.textContent = out.error || "The booking was refused."; err.hidden = false;
+          if (out.taken) { setTimeout(function () { form.hidden = true; pick.hidden = false; load(); }, 1500); }
+        })
+        .catch(function () { submit.disabled = false; submit.textContent = "Book"; err.textContent = "The booking cannot be made right now. Try again in a minute."; err.hidden = false; });
+    });
+    load();
+  })();
+  </script>
+{{end}}
+</main>
+</body>
+</html>
+{{end}}

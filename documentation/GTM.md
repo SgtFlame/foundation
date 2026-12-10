@@ -153,3 +153,16 @@ Test: crm `TestGTMCampaigns` (forge).
 **Follow-up**: the trigger `onBooking` (with `ownChanges`, since the app books) enqueues `gtm-bookingFollow` keyed `gtm-booking-<id>-<booked|cancelled>`. Booked: the contact matched by email or made (`bk-<booking>`, owned by the rep), a deal in the default pipeline's first open stage when the page makes deals (`bk-<booking>`), the event on the rep's first calendar with the meeting link and the visitor invited (`bk-<booking>`), all kept on the booking; the confirmation from the page's connection in the visitor's zone with a REQUEST invitation (*Compose iCalendar*), `confirmedAt` kept; a reminder job (`…-remind`) a day before; the rep notified (key `gtm:booking:<id>:booked`). Cancelled: the event cancelled, a CANCEL mailed, the rep told. A refused email keeps its reason in the booking's `problem`. The app's role `bookingKeeper` holds the calendar and CRM access this needs; grant it to no one.
 
 Test: crm `TestGTMBooking` (forge).
+
+## Built in forge 62g-2: the public booking page
+
+`features/gtm/book` serves a booking page to visitors without an account, through `wiring.Feature.Routes` beside the preference centre, acting as the gtm app (as `/prefs` does), since free times and bookings read the reps' calendars.
+
+**The link**: `/book/<token>`, token `b<tenant>.<page>.<mac>` (HMAC-SHA256 over the tenant and page with the tenant's preferences key in KV `gtm_keys_<tenant>`, `gtmprefs.Key`). It never expires; a paused page shows that it takes no bookings, and a deleted one is gone. *Booking link* (`gtm.bookingLink`, `{page}` → `url`, `embed`, `problem`) gives it at the forms' public address (Settings › Forms › Public address), with an iframe snippet (`?embed=1`, which alone lets other sites frame the page; otherwise `frame-ancestors 'none'`).
+
+**The page** (`GET /book/<token>`) shows the name, introduction and questions; its script (with a CSP nonce, nothing from elsewhere) picks the visitor's zone from the browser (changeable, every IANA zone) and reads `GET /book/<token>/times?zone=` (the `gtm.bookingSlots` tool run as the app, grouped into days in that zone, each time labelled there). **Booking** (`POST /book/<token>`, JSON `{start, rep, name, email, company?, zone, answers, website}`) books only a time the tool offers now with that rep, sending `gtm.booking.make` as the app with a new id, a random cancel secret (`cancelToken`) and the visitor's cancel link (`cancelUrl`, `/book/<token>/c/<booking>.<secret>`), which the confirmation and reminder emails carry; a time just taken (`slot_taken`, or the claim's `there is already a record`) answers 409 `{taken: true}`, and other refusals a sentence. The hidden `website` field answers as if booked and books nothing. **Cancelling** (`GET`/`POST /book/<token>/c/<booking>.<secret>`) checks the secret in constant time and sends `gtm.booking.cancel` with it.
+
+**Limits**: per page and visitor address in KV `gtm_book_rate_<tenant>` (a token bucket by compare-and-set, so every process shares it): times 2 a second (burst 30), bookings and cancels one per 10 seconds (burst 5), answering 429 with `Retry-After`.
+
+Test: crm `TestGTMBooking` (forge: the page, times in Berlin, a missing answer, the hidden field, a booking and a lost race, the confirmation's cancel link, cancelling by it, tampered links).
+

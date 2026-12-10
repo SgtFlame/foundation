@@ -117,6 +117,12 @@
       "description": "The secret in the visitor's cancel link"
     },
     {
+      "id": "cancelUrl",
+      "name": "Cancel link",
+      "type": "text",
+      "description": "The visitor's own cancel link, put in their emails (forge 62g-2)"
+    },
+    {
       "id": "confirmedAt",
       "name": "Confirmed at",
       "type": "dateTime",
