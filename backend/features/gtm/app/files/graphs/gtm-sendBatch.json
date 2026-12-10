@@ -1,7 +1,7 @@
 {
   "id": "gtm-sendBatch",
   "name": "Send a batch of an email send",
-  "description": "The job sending one batch of an email send (forge 62c-1c), as the app, keyed by the send so its batches run one at a time, enqueued by gtm.send.schedule, gtm.send.resume and the batch before it with an id naming the send, its generation and the batch. Does nothing unless the send is scheduled or sending in that generation. Refuses to send, pausing the send, without the app's postal address setting. The first batch lists the audience: the contacts of the send's segment (its ideal customer profile's saved view narrowed by its rules; every contact without one) who have an address and a granted consent for the topic, as queued recipients (gtmSendTo, matched on \u003csend\u003e-\u003ccontact\u003e, so a rerun lists nobody twice), then enqueues the next. Each later batch takes up to 50 queued recipients and checks each again now: its latest consent for the topic granted with basis consent, its address and domain not suppressed; the others are skipped with the reason. It takes the connection's shared allowance (Send allowance: the dailyCap and perSecond settings), waiting for its pace or, when the day's cap is spent, enqueueing itself again for when it resets. Each email carries List-Unsubscribe and List-Unsubscribe-Post (RFC 8058) with the contact's one-click link and a footer with the postal address and the preferences link; mail.bulk's send goes under the job's id as its key and each recipient's key, so a retry sends nobody twice. Sent recipients keep their message ids, rejected ones the reason, deferred ones stay queued; a refused batch pauses the send with the reason. When no recipient is queued, the send is sent.",
+  "description": "The job sending one batch of an email send (forge 62c-1c), as the app, keyed by the send so its batches run one at a time, enqueued by gtm.send.schedule, gtm.send.resume and the batch before it with an id naming the send, its generation and the batch. Does nothing unless the send is scheduled or sending in that generation. Refuses to send, pausing the send, without the app's postal address setting. The first batch lists the audience: the contacts of the send's segment (its ideal customer profile's saved view narrowed by its rules; every contact without one) who have an address and a granted consent for the topic, as queued recipients (gtmSendTo, matched on \u003csend\u003e-\u003ccontact\u003e, so a rerun lists nobody twice), then enqueues the next. Each later batch takes up to 50 queued recipients and checks each again now: its latest consent for the topic granted with basis consent, its address and domain not suppressed; the others are skipped with the reason. It takes the connection's shared allowance (Send allowance: the dailyCap and perSecond settings), waiting for its pace or, when the day's cap is spent, enqueueing itself again for when it resets. Its links go through the tenant's redirector unless the send's trackLinks is off, with an open image when trackOpens is on (forge 62c-1d: Track links). Each email carries List-Unsubscribe and List-Unsubscribe-Post (RFC 8058) with the contact's one-click link and a footer with the postal address and the preferences link; mail.bulk's send goes under the job's id as its key and each recipient's key, so a retry sends nobody twice. Sent recipients keep their message ids, rejected ones the reason, deferred ones stay queued; a refused batch pauses the send with the reason. When no recipient is queued, the send is sent.",
   "kind": "server.action",
   "version": 1,
   "owner": "app:gtm",
@@ -787,6 +787,64 @@
       }
     },
     {
+      "id": "body",
+      "type": "data.expression",
+      "title": "The body with its footer",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "let p = replace(replace(replace(trim(string(postal ?? \"\")), \"\u0026\", \"\u0026amp;\"), \"\u003c\", \"\u0026lt;\"), \"\u003e\", \"\u0026gt;\");\ntrim(string(record?.html ?? \"\")) == \"\" ? \"\" : string(record.html) + \"\u003chr\u003e\u003cp style=\\\"font-size:12px;color:#666\\\"\u003e\" + replace(p, \"\\n\", \"\u003cbr\u003e\") + \"\u003cbr\u003e\u003ca href=\\\"{{preferences}}\\\"\u003eUnsubscribe or choose what you get\u003c/a\u003e\u003c/p\u003e\""
+      }
+    },
+    {
+      "id": "rowKeys",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(judge.ok[:int(granted)], {string(#.key)})"
+      }
+    },
+    {
+      "id": "trackOn",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "record?.trackLinks != false"
+      }
+    },
+    {
+      "id": "opensOn",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "record?.trackOpens == true"
+      }
+    },
+    {
+      "id": "track",
+      "type": "gtm.trackLinks",
+      "title": "Its tracked links",
+      "position": {
+        "x": 3060,
+        "y": 1000
+      }
+    },
+    {
       "id": "mail",
       "type": "data.expression",
       "title": "The batch",
@@ -796,7 +854,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let s = record;\nlet p = replace(replace(replace(trim(string(postal ?? \"\")), \"\u0026\", \"\u0026amp;\"), \"\u003c\", \"\u0026lt;\"), \"\u003e\", \"\u0026gt;\");\nlet html = trim(string(s?.html ?? \"\")) == \"\" ? \"\" : string(s.html) + \"\u003chr\u003e\u003cp style=\\\"font-size:12px;color:#666\\\"\u003e\" + replace(p, \"\\n\", \"\u003cbr\u003e\") + \"\u003cbr\u003e\u003ca href=\\\"{{preferences}}\\\"\u003eUnsubscribe or choose what you get\u003c/a\u003e\u003c/p\u003e\";\nlet text = trim(string(s?.text ?? \"\")) == \"\" ? \"\" : string(s.text) + \"\\n\\n--\\n\" + trim(string(postal ?? \"\")) + \"\\nUnsubscribe or choose what you get: {{preferences}}\";\nlet recips = map(judge.ok[:int(granted)], {\n  let u = string(urls?.[string(#.contact)] ?? \"\");\n  let nm = trim(string(#.name ?? \"\"));\n  {key: string(#.key), to: string(#.address), name: nm,\n   merge: {firstName: len(split(nm, \" \")) \u003e 0 ? split(nm, \" \")[0] : \"\", preferences: u},\n   headers: u == \"\" ? {} : {\"List-Unsubscribe\": \"\u003c\" + u + \"/unsubscribe\u003e\", \"List-Unsubscribe-Post\": \"List-Unsubscribe=One-Click\"}} });\n{from: string(s?.from ?? \"\"), fromName: string(s?.fromName ?? \"\"), replyTo: string(s?.replyTo ?? \"\"), subject: string(s?.subject ?? \"\"),\n html: html, text: text, tags: [send], recipients: recips, any: len(recips) \u003e 0}"
+        "expr": "let s = record;\nlet html = string(tracked ?? \"\");\nlet text = trim(string(s?.text ?? \"\")) == \"\" ? \"\" : string(s.text) + \"\\n\\n--\\n\" + trim(string(postal ?? \"\")) + \"\\nUnsubscribe or choose what you get: {{preferences}}\";\nlet recips = map(judge.ok[:int(granted)], {\n  let u = string(urls?.[string(#.contact)] ?? \"\");\n  let nm = trim(string(#.name ?? \"\"));\n  {key: string(#.key), to: string(#.address), name: nm,\n   merge: fromPairs(concat(toPairs(tmerge?.[string(#.key)] ?? {}), [[\"firstName\", len(split(nm, \" \")) \u003e 0 ? split(nm, \" \")[0] : \"\"], [\"preferences\", u]])),\n   headers: u == \"\" ? {} : {\"List-Unsubscribe\": \"\u003c\" + u + \"/unsubscribe\u003e\", \"List-Unsubscribe-Post\": \"List-Unsubscribe=One-Click\"}} });\n{from: string(s?.from ?? \"\"), fromName: string(s?.fromName ?? \"\"), replyTo: string(s?.replyTo ?? \"\"), subject: string(s?.subject ?? \"\"),\n html: html, text: text, tags: [send], recipients: recips, any: len(recips) \u003e 0}"
       }
     },
     {
@@ -1162,7 +1220,7 @@
       "title": "The next batch, or this one again when the allowance is spent",
       "position": {
         "x": 2720,
-        "y": 800
+        "y": 1000
       },
       "config": {
         "type": "json",
@@ -1174,7 +1232,7 @@
       "type": "data.expression",
       "position": {
         "x": 3060,
-        "y": 1000
+        "y": 1200
       },
       "config": {
         "type": "string",
@@ -1186,7 +1244,7 @@
       "type": "data.expression",
       "position": {
         "x": 3060,
-        "y": 1200
+        "y": 1400
       },
       "config": {
         "type": "string",
@@ -1198,7 +1256,7 @@
       "type": "data.expression",
       "position": {
         "x": 3060,
-        "y": 1400
+        "y": 1600
       },
       "config": {
         "type": "json",
@@ -1222,7 +1280,7 @@
       "type": "data.expression",
       "position": {
         "x": 3060,
-        "y": 1600
+        "y": 1800
       },
       "config": {
         "type": "string",
@@ -2191,16 +2249,6 @@
     },
     {
       "from": {
-        "node": "postal",
-        "pin": "value"
-      },
-      "to": {
-        "node": "mail",
-        "pin": "postal"
-      }
-    },
-    {
-      "from": {
         "node": "judge",
         "pin": "value"
       },
@@ -2227,6 +2275,136 @@
       "to": {
         "node": "mail",
         "pin": "urls"
+      }
+    },
+    {
+      "from": {
+        "node": "postal",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "postal"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "body",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "postal",
+        "pin": "value"
+      },
+      "to": {
+        "node": "body",
+        "pin": "postal"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rowKeys",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "pace",
+        "pin": "granted"
+      },
+      "to": {
+        "node": "rowKeys",
+        "pin": "granted"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "trackOn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "opensOn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "track",
+        "pin": "html"
+      }
+    },
+    {
+      "from": {
+        "node": "rowKeys",
+        "pin": "value"
+      },
+      "to": {
+        "node": "track",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "trackOn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "track",
+        "pin": "links"
+      }
+    },
+    {
+      "from": {
+        "node": "opensOn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "track",
+        "pin": "opens"
+      }
+    },
+    {
+      "from": {
+        "node": "track",
+        "pin": "html"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "tracked"
+      }
+    },
+    {
+      "from": {
+        "node": "track",
+        "pin": "merge"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "tmerge"
       }
     },
     {

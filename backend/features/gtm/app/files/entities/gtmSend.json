@@ -148,6 +148,20 @@
       "description": "When its last batch went"
     },
     {
+      "id": "trackLinks",
+      "name": "Track links",
+      "type": "bool",
+      "description": "Send links through this deployment's redirector to see who clicks",
+      "default": true
+    },
+    {
+      "id": "trackOpens",
+      "name": "Track opens",
+      "type": "bool",
+      "description": "Add a 1×1 image to see who opens (off by default: many readers block it, and privacy proxies open everything)",
+      "default": false
+    },
+    {
       "id": "problem",
       "name": "Problem",
       "type": "text",
