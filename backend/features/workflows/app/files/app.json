@@ -167,6 +167,20 @@
       "title": "Replay a step",
       "effect": "write",
       "description": "Starts a new run of the workflow's current published version from one step of an earlier run (args {step}: a wfStep id), with the items that step got, so a fixed step can be tried again without running the trigger again"
+    },
+    {
+      "name": "prune",
+      "graph": "fn-workflows-prune",
+      "title": "Prune workflow runs",
+      "effect": "write",
+      "description": "Deletes finished runs, with their steps, older than keepDays or past the newest keepRuns per workflow (args {keepDays?, keepRuns?}; the app's settings when left out); the app does it daily"
+    },
+    {
+      "name": "deleteRun",
+      "graph": "fn-workflows-deleteRun",
+      "title": "Delete a workflow run",
+      "effect": "write",
+      "description": "Deletes one finished run with its steps (args {run}); a running run is left alone"
     }
   ],
   "triggers": [
@@ -217,14 +231,38 @@
       "graph": "workflows-onMessage",
       "title": "A message was posted",
       "description": "Starts the workflows listening to messages in channels that are not private"
+    },
+    {
+      "id": "onDay",
+      "graph": "workflows-onDay",
+      "title": "Every day",
+      "description": "Deletes finished runs, with their steps, older than keepDays or past keepRuns per workflow (forge 50a-4)"
     }
   ],
   "settings": {
     "schema": {
       "type": "object",
-      "properties": {}
+      "properties": {
+        "keepDays": {
+          "type": "integer",
+          "title": "Keep runs for (days)",
+          "description": "Finished runs older than this are deleted with their steps each day",
+          "min": 1,
+          "max": 365
+        },
+        "keepRuns": {
+          "type": "integer",
+          "title": "Runs kept per workflow",
+          "description": "Past this many finished runs of one workflow, the oldest are deleted each day",
+          "min": 10,
+          "max": 100000
+        }
+      }
     },
-    "defaults": {}
+    "defaults": {
+      "keepDays": 30,
+      "keepRuns": 1000
+    }
   },
   "requires": {
     "optionalApps": [

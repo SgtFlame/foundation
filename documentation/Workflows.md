@@ -69,3 +69,11 @@ Every record source calls `fn-workflows-fire {kind, key, event, data, source}` a
 The sources' types are read through the app's own role *Workflow trigger reader* (granted to no one), and Forms, CRM, Tasks and Messaging are `requires.optionalApps`, so each source trigger runs only while its app is installed.
 
 **The webhook** (`features/workflows/hooks`, a public route from `wiring/workflows.go`): `POST /hooks/wf/<tenant>.<workflow>.<secret>`. It acts as the workflows app, checks the secret in constant time against `hookSecret`, and refuses a workflow that is not a webhook (404) or is off (409). It allows 5 calls a second per workflow, bursting to 50, in KV `wf_hook_rate_<tenant>` (`gtmbook.Take`), and takes at most 256 KB of JSON, a form or text. It answers 202 `{run}`. An `Idempotency-Key` header (letters, digits, `-`, `_`, up to 64) makes the run's id `<workflow>-h-<key>`, so a repeated call answers 202 `{run, repeated: true}` and starts nothing new.
+
+## Built in forge 50a-4
+
+**Keeping runs.** `workflows.execution.stepDone` keeps a step's `input` and `output` whole up to 64 KB each (as JSON). Past that, it keeps the first item (of each output), or nothing when even that is too big, and sets `truncated`. The run itself always had every item: the next steps get them through their jobs' inputs, and only `$node` reads of a cut step see what was kept.
+
+The app's settings `keepDays` (30) and `keepRuns` (1 000) bound the finished runs kept. `fn-workflows-prune {keepDays?, keepRuns?}` (the tool `workflows.prune`, and the daily trigger `workflows-onDay` as the app) deletes the finished runs that started before `keepDays` among the oldest 500, then each workflow's finished runs past its newest `keepRuns`, at most 500 a workflow, through `fn-workflows-deleteRun` (the tool `workflows.deleteRun {run}`: the run and its steps; a running run is left alone). A backlog drains over days.
+
+**Measured** (Forge's `TestWorkflowsKeeping`, the crm fixture, one process): 30 `wf.set` steps over 500 items in about 4.4 s, so about 150 ms a step, mostly the job hop and the commit. The interpreter stays a blueprint (open question 4 in the plan).

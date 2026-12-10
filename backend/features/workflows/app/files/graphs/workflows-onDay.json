@@ -1,0 +1,70 @@
+{
+  "id": "workflows-onDay",
+  "name": "Prune workflow runs daily",
+  "description": "Once a day (forge 50a-4), as the app: prunes the runs by the app's keepDays (30) and keepRuns (1000) settings (fn-workflows-prune).",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:workflows",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onSchedule",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "every": "24h"
+      }
+    },
+    {
+      "id": "prune",
+      "type": "flow.callGraph",
+      "title": "Prune the runs",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-workflows-prune",
+        "inputs": [
+          {
+            "id": "keepDays",
+            "name": "keepDays",
+            "type": "number",
+            "optional": true,
+            "description": "Delete finished runs older than this many days; the app's keepDays setting when left out"
+          },
+          {
+            "id": "keepRuns",
+            "name": "keepRuns",
+            "type": "number",
+            "optional": true,
+            "description": "Keep at most this many finished runs per workflow; the app's keepRuns setting when left out"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "old",
+            "name": "old",
+            "type": "json",
+            "optional": true,
+            "description": "The runs deleted for their age (those past keepRuns are deleted too)"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "prune",
+        "pin": "then"
+      }
+    }
+  ]
+}

@@ -94,6 +94,13 @@
       "name": "Finished at",
       "type": "dateTime",
       "description": "When it settled"
+    },
+    {
+      "id": "truncated",
+      "name": "Cut short",
+      "type": "bool",
+      "description": "Whether its input or output was over 64 KB and was cut to its first items (or none) when kept; the run itself had them all (forge 50a-4)",
+      "default": false
     }
   ],
   "indexes": [
