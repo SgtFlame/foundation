@@ -1,0 +1,863 @@
+{
+  "id": "fn-gtm-landingDraft",
+  "name": "Draft a landing page",
+  "description": "Makes a draft landing page from sections, or changes a landing page's draft (forge 62f-4), as the caller: name, address (slug), title and description for search results, the sections and theme Render landing page draws, campaign when given. Visitors see nothing of it until a marketer publishes it. Gives the page's id, whether it was made, its address once published, and what Render landing page left out of the design (path and message), to fix before it can be published.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "type": "string",
+            "optional": true,
+            "description": "A landing page to change; a new draft is made when left out"
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "optional": true,
+            "description": "What the team calls it, e.g. Spring launch"
+          },
+          {
+            "id": "slug",
+            "type": "string",
+            "optional": true,
+            "description": "Its address after /p/\u003ctenant\u003e/: lowercase letters, digits and dashes, e.g. spring-launch; made from the name when left out"
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "optional": true,
+            "description": "The title in the browser tab and search results, under 60 characters"
+          },
+          {
+            "id": "description",
+            "type": "string",
+            "optional": true,
+            "description": "The text search results show, under 160 characters"
+          },
+          {
+            "id": "campaign",
+            "type": "string",
+            "optional": true,
+            "description": "The campaign it belongs to, when there is one"
+          },
+          {
+            "id": "sections",
+            "type": "json",
+            "optional": true,
+            "description": "The sections in order: hero {title, text, image, alt, label, href, label2, href2}, benefits {title, text, items: [{title, text, image}]}, pricing {title, text, items: [{title, price, period, text (a feature a line), label, href, highlight}]}, testimonials {title, items: [{text, title (the person), role, image}]}, faq {title, items: [{title (question), text (answer)}]}, form {id: signup, title, text, href: an Axiom form's public link}, cta {title, text, label, href}, text {title, text: small Markdown}, image {image, alt, text}, footer {text}; links https://, mailto: or #\u003csection id\u003e, images https://"
+          },
+          {
+            "id": "theme",
+            "type": "json",
+            "optional": true,
+            "description": "Colours and font: {accent, background, surface, text, muted, buttonText (#rrggbb), font, width (720-1280), radius}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(page ?? \"\") == \"\" ? \"none\" : string(page)"
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The page to change",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmLandingPage"
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What it becomes",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let changing = string(page ?? \"\") != \"\";\nlet ss = type(sections) == \"array\" ? map(sections, {type(#) == \"map\" ? # : {}}) : [];\nlet nm = trim(string(name ?? \"\"));\nlet dashed = join(map(split(lower(nm), \"\"), {# matches \"^[a-z0-9]$\" ? # : \"-\"}), \"\");\nlet made = join(filter(split(dashed, \"-\"), {# != \"\"}), \"-\");\nlet given = lower(trim(string(slug ?? \"\")));\nlet sl = given != \"\" ? given : (changing ? \"\" : (made == \"\" ? \"page\" : (len(made) \u003e 40 ? made[:40] : made)));\nlet vals = fromPairs(filter([\n  [\"name\", nm], [\"slug\", sl], [\"title\", trim(string(title ?? \"\"))], [\"description\", trim(string(description ?? \"\"))], [\"campaign\", string(campaign ?? \"\")]], {#[1] != \"\"}));\nlet more = fromPairs(concat(len(ss) \u003e 0 ? [[\"sections\", ss]] : [], type(theme) == \"map\" ? [[\"theme\", theme]] : []));\nlet fields = fromPairs(concat(toPairs(vals), toPairs(more)));\nlet fields2 = changing || string(fields?.title ?? \"\") != \"\" ? fields : fromPairs(concat(toPairs(fields), [[\"title\", nm]]));\n{problem: changing \u0026\u0026 record == nil ? \"there is no landing page \" + page\n   : !changing \u0026\u0026 len(ss) == 0 ? \"give the page's sections\"\n   : !changing \u0026\u0026 nm == \"\" ? \"give it a name\"\n   : sl != \"\" \u0026\u0026 !(sl matches \"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$\") ? \"the address may hold only lowercase letters, digits and dashes\" : \"\",\n changing: changing, id: changing ? string(page) : id,\n create: {entity: \"gtmLandingPage\", values: fromPairs(concat(toPairs(fields2), [[\"status\", \"draft\"]]))},\n update: {entity: \"gtmLandingPage\", set: fields},\n sections: len(ss) \u003e 0 ? ss : (record?.sections ?? []),\n theme: type(theme) == \"map\" ? theme : (record?.theme ?? {}),\n title: string(fields2?.title ?? record?.title ?? \"\"),\n description: string(fields?.description ?? record?.description ?? \"\")}"
+      }
+    },
+    {
+      "id": "sectionsIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.sections"
+      }
+    },
+    {
+      "id": "themeIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.theme"
+      }
+    },
+    {
+      "id": "titleIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.title"
+      }
+    },
+    {
+      "id": "descIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.description"
+      }
+    },
+    {
+      "id": "render",
+      "type": "gtm.landingRender",
+      "title": "The design checked",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "preview": true
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "title": "Not drafted",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why nothing changed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "changing",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.changing"
+      }
+    },
+    {
+      "id": "modeIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "createArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.create"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "title": "Make the draft",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "updateArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.update"
+      }
+    },
+    {
+      "id": "change",
+      "type": "live.sendCommand",
+      "title": "Change the draft",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "madeFlag",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 2000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "!plan.changing"
+      }
+    },
+    {
+      "id": "okOut",
+      "type": "flow.return",
+      "title": "Drafted",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "type": "string",
+            "description": "The landing page's id"
+          },
+          {
+            "id": "created",
+            "type": "bool",
+            "description": "Whether a new draft was made"
+          },
+          {
+            "id": "problems",
+            "type": "json",
+            "description": "What Render landing page left out of the design ([{path, message}]); fix them before it is published"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failedOut",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why nothing changed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed2Out",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why nothing changed"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "page"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "page"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "slug"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "slug"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "description"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "description"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "campaign"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "campaign"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "sections"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sections"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "theme"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "theme"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sectionsIn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "themeIn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "titleIn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "descIn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "sectionsIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "sections"
+      }
+    },
+    {
+      "from": {
+        "node": "themeIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "theme"
+      }
+    },
+    {
+      "from": {
+        "node": "titleIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "descIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "description"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "modeIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "changing",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "changing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "modeIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "modeIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "createArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "modeIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updateArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "updateArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeFlag",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "madeFlag",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "created"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "problems"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failed2Out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failed2Out",
+        "pin": "error"
+      }
+    }
+  ]
+}
