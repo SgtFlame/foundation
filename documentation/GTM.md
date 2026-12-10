@@ -166,3 +166,7 @@ Test: crm `TestGTMBooking` (forge).
 
 Test: crm `TestGTMBooking` (forge: the page, times in Berlin, a missing answer, the hidden field, a booking and a lost race, the confirmation's cancel link, cancelling by it, tampered links).
 
+## Changed in forge 62g-3
+
+A booking page keeps a **preview** of its next free times (`gtmBookingPage.preview` `{at, slots: [{start, person}], problem}`), written by the trigger `onBookingPageChanged` (`gtm-onBookingPageChanged`) as the app whenever a person makes or changes the page, through `fn-gtm-bookingSlots` (eight times), so Forge's booking page tab shows what the public page offers without a Marketer reading the reps' calendars; a person asks again by setting `previewAsk` (*Refresh*). The app's own write does not start the trigger again (no `ownChanges`), so a booking made by the public page leaves the preview until the page changes or someone refreshes it.
+

@@ -111,6 +111,18 @@
       "default": true
     },
     {
+      "id": "previewAsk",
+      "name": "Preview asked",
+      "type": "dateTime",
+      "description": "When someone last asked for the preview of the next free times (Refresh on the page tab, forge 62g-3)"
+    },
+    {
+      "id": "preview",
+      "name": "Preview",
+      "type": "json",
+      "description": "The next free times as the public page offers them, written by the app (forge 62g-3): {at, slots: [{start, person}], problem}"
+    },
+    {
       "id": "status",
       "name": "Status",
       "type": "enum",

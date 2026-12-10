@@ -523,6 +523,12 @@
       "graph": "gtm-onBooking",
       "title": "A booking was made or cancelled",
       "description": "Enqueues the follow-up of a new booking (contact, deal, event, confirmation, reminder) or of a cancelled one (event cancelled, visitor told), keyed by booking and status so each runs once"
+    },
+    {
+      "id": "onBookingPageChanged",
+      "graph": "gtm-onBookingPageChanged",
+      "title": "A booking page was made or changed",
+      "description": "Writes the page's preview of its next free times, read as the app (which may read the reps' calendars), whenever a person makes or changes the page or asks for it again (forge 62g-3)"
     }
   ],
   "requires": {
