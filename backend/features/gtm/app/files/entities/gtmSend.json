@@ -1,0 +1,185 @@
+{
+  "id": "gtmSend",
+  "name": "Email send",
+  "owner": "app:gtm",
+  "description": "One bulk email to a segment's contacts who consented to its topic (forge 62c-1c), through a mail.bulk connection: scheduled by gtm.send.schedule, sent in batches of up to 50 by the keyed gtm-sendBatch job, each batch checking every contact's consent and suppression at that moment, with a one-click unsubscribe header and a footer with the postal address and the preferences link. Paused on its own when bounces or complaints pass its limits.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What the send is called, e.g. December newsletter",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "campaign",
+      "name": "Campaign",
+      "type": "relation",
+      "description": "The campaign it belongs to",
+      "relation": {
+        "entity": "gtmCampaign"
+      }
+    },
+    {
+      "id": "topic",
+      "name": "Topic",
+      "type": "relation",
+      "description": "The topic it is about: only contacts whose latest consent for it is granted get it",
+      "relation": {
+        "entity": "gtmTopic"
+      },
+      "required": true
+    },
+    {
+      "id": "segment",
+      "name": "Segment",
+      "type": "relation",
+      "description": "Who it goes to; every contact when empty (still only those who consented)",
+      "relation": {
+        "entity": "gtmSegment"
+      }
+    },
+    {
+      "id": "connection",
+      "name": "Connection",
+      "type": "connection",
+      "description": "The bulk email connection it is sent through (Amazon SES, the test server)",
+      "contract": "mail.bulk@1"
+    },
+    {
+      "id": "from",
+      "name": "From",
+      "type": "text",
+      "description": "The sending address, on a domain the connection verified"
+    },
+    {
+      "id": "fromName",
+      "name": "From name",
+      "type": "text",
+      "description": "The sender's name"
+    },
+    {
+      "id": "replyTo",
+      "name": "Reply to",
+      "type": "text",
+      "description": "Where replies go"
+    },
+    {
+      "id": "subject",
+      "name": "Subject",
+      "type": "text",
+      "description": "The subject; {{name}} and {{firstName}} are filled per contact"
+    },
+    {
+      "id": "html",
+      "name": "HTML body",
+      "type": "longText",
+      "description": "The HTML body, with {{field}} placeholders"
+    },
+    {
+      "id": "text",
+      "name": "Text body",
+      "type": "longText",
+      "description": "The plain-text body, with {{field}} placeholders"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "Where it is",
+      "options": [
+        {
+          "id": "draft",
+          "name": "Draft"
+        },
+        {
+          "id": "scheduled",
+          "name": "Scheduled"
+        },
+        {
+          "id": "sending",
+          "name": "Sending"
+        },
+        {
+          "id": "paused",
+          "name": "Paused"
+        },
+        {
+          "id": "sent",
+          "name": "Sent"
+        },
+        {
+          "id": "cancelled",
+          "name": "Cancelled"
+        }
+      ],
+      "default": "draft"
+    },
+    {
+      "id": "sendAt",
+      "name": "Send at",
+      "type": "dateTime",
+      "description": "When it starts (UTC)"
+    },
+    {
+      "id": "generation",
+      "name": "Generation",
+      "type": "number",
+      "description": "Counts schedules and resumes, so each run's batch jobs have ids of their own"
+    },
+    {
+      "id": "prepared",
+      "name": "Prepared",
+      "type": "bool",
+      "description": "Whether its recipients were listed (the first batch lists them)"
+    },
+    {
+      "id": "startedAt",
+      "name": "Started at",
+      "type": "dateTime",
+      "description": "When its first batch went"
+    },
+    {
+      "id": "finishedAt",
+      "name": "Finished at",
+      "type": "dateTime",
+      "description": "When its last batch went"
+    },
+    {
+      "id": "problem",
+      "name": "Problem",
+      "type": "text",
+      "description": "Why it paused or stopped, in plain words"
+    },
+    {
+      "id": "bounceLimit",
+      "name": "Bounce limit (%)",
+      "type": "number",
+      "description": "Pause when more than this share of sent messages bounced permanently, once 100 are sent",
+      "default": 5
+    },
+    {
+      "id": "complaintLimit",
+      "name": "Complaint limit (%)",
+      "type": "number",
+      "description": "Pause when more than this share of sent messages were marked as spam, once 100 are sent",
+      "default": 0.1
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_status",
+      "fields": [
+        "status"
+      ]
+    },
+    {
+      "id": "by_campaign",
+      "fields": [
+        "campaign"
+      ]
+    }
+  ]
+}

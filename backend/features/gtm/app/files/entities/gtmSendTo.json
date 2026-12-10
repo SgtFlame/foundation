@@ -1,0 +1,147 @@
+{
+  "id": "gtmSendTo",
+  "name": "Send recipient",
+  "owner": "app:gtm",
+  "description": "One contact of an email send (forge 62c-1c), its id <send>-<contact>: queued when the send lists its audience, then sent with the provider's message id, skipped (no consent now, suppressed) or rejected with the reason, and delivered, bounced or complained as the provider's events come back; opened and clicked times kept. Written by the send's jobs, which run as whoever scheduled or resumed it, and by the app as events come back.",
+  "titleField": "address",
+  "fields": [
+    {
+      "id": "key",
+      "name": "Key",
+      "type": "text",
+      "description": "<send>-<contact>: the provider's per-recipient key, and what the send's lists match rows on",
+      "required": true
+    },
+    {
+      "id": "send",
+      "name": "Send",
+      "type": "relation",
+      "description": "The send",
+      "relation": {
+        "entity": "gtmSend"
+      },
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The contact's name when it was listed, for {{name}}"
+    },
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The CRM contact",
+      "relation": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "address",
+      "name": "Address",
+      "type": "text",
+      "description": "The address it went to, lowercased"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "Where it is",
+      "options": [
+        {
+          "id": "queued",
+          "name": "Queued"
+        },
+        {
+          "id": "sent",
+          "name": "Sent"
+        },
+        {
+          "id": "skipped",
+          "name": "Skipped"
+        },
+        {
+          "id": "rejected",
+          "name": "Rejected"
+        },
+        {
+          "id": "delivered",
+          "name": "Delivered"
+        },
+        {
+          "id": "bounced",
+          "name": "Bounced"
+        },
+        {
+          "id": "complained",
+          "name": "Marked as spam"
+        }
+      ],
+      "default": "queued"
+    },
+    {
+      "id": "reason",
+      "name": "Reason",
+      "type": "text",
+      "description": "Why it was skipped, rejected or bounced"
+    },
+    {
+      "id": "messageId",
+      "name": "Message id",
+      "type": "text",
+      "description": "The provider's message id"
+    },
+    {
+      "id": "batch",
+      "name": "Batch",
+      "type": "number",
+      "description": "The batch it went in"
+    },
+    {
+      "id": "sentAt",
+      "name": "Sent at",
+      "type": "dateTime",
+      "description": "When it was sent"
+    },
+    {
+      "id": "openedAt",
+      "name": "Opened at",
+      "type": "dateTime",
+      "description": "When it was first opened (unreliable)"
+    },
+    {
+      "id": "clickedAt",
+      "name": "Clicked at",
+      "type": "dateTime",
+      "description": "When a link was first followed"
+    },
+    {
+      "id": "lastUrl",
+      "name": "Last link",
+      "type": "text",
+      "description": "The last link followed"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_send_status",
+      "fields": [
+        "send",
+        "status"
+      ]
+    },
+    {
+      "id": "by_message",
+      "fields": [
+        "messageId"
+      ]
+    },
+    {
+      "id": "by_key",
+      "fields": [
+        "key"
+      ]
+    }
+  ]
+}

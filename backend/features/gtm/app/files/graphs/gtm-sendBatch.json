@@ -1,0 +1,2903 @@
+{
+  "id": "gtm-sendBatch",
+  "name": "Send a batch of an email send",
+  "description": "The job sending one batch of an email send (forge 62c-1c), as the app, keyed by the send so its batches run one at a time, enqueued by gtm.send.schedule, gtm.send.resume and the batch before it with an id naming the send, its generation and the batch. Does nothing unless the send is scheduled or sending in that generation. Refuses to send, pausing the send, without the app's postal address setting. The first batch lists the audience: the contacts of the send's segment (its ideal customer profile's saved view narrowed by its rules; every contact without one) who have an address and a granted consent for the topic, as queued recipients (gtmSendTo, matched on \u003csend\u003e-\u003ccontact\u003e, so a rerun lists nobody twice), then enqueues the next. Each later batch takes up to 50 queued recipients and checks each again now: its latest consent for the topic granted with basis consent, its address and domain not suppressed; the others are skipped with the reason. It takes the connection's shared allowance (Send allowance: the dailyCap and perSecond settings), waiting for its pace or, when the day's cap is spent, enqueueing itself again for when it resets. Each email carries List-Unsubscribe and List-Unsubscribe-Post (RFC 8058) with the contact's one-click link and a footer with the postal address and the preferences link; mail.bulk's send goes under the job's id as its key and each recipient's key, so a retry sends nobody twice. Sent recipients keep their message ids, rejected ones the reason, deferred ones stay queued; a refused batch pauses the send with the reason. When no recipient is queued, the send is sent.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "type": "string",
+            "description": "The email send's id"
+          },
+          {
+            "id": "generation",
+            "type": "number",
+            "description": "The send's generation this job belongs to"
+          },
+          {
+            "id": "batch",
+            "type": "number",
+            "description": "The batch's number in that generation, from 1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The send",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSend"
+      }
+    },
+    {
+      "id": "postal",
+      "type": "apps.setting",
+      "title": "The postal address",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "gtm",
+        "key": "postalAddress"
+      }
+    },
+    {
+      "id": "daily",
+      "type": "apps.setting",
+      "title": "Daily sends per connection",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "app": "gtm",
+        "key": "dailyCap"
+      }
+    },
+    {
+      "id": "per",
+      "type": "apps.setting",
+      "title": "Sends per second",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "app": "gtm",
+        "key": "perSecond"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "Whether it goes, and as what",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let s = record;\nlet st = string(s?.status ?? \"\");\nlet n = int(batch ?? 1);\n{go: s != nil \u0026\u0026 st in [\"scheduled\", \"sending\"] \u0026\u0026 int(s?.generation ?? 0) == int(generation ?? 0),\n noAddress: trim(string(postal ?? \"\")) == \"\",\n prepared: (s?.prepared ?? false) == true,\n topic: string(s?.topic ?? \"\"), segment: string(s?.segment ?? \"\") == \"\" ? \"none\" : string(s.segment),\n connection: string(s?.connection ?? \"\"), n: n,\n key: \"gtm-send-\" + send + \"-g\" + string(int(generation ?? 0)) + \"-b\" + string(n),\n next: \"gtm-send-\" + send + \"-g\" + string(int(generation ?? 0)) + \"-b\" + string(n + 1),\n jobKey: \"gtm-send-\" + send}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "skippedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Not due",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, paused, listed, waiting, sent, failed or finished"
+          }
+        ]
+      }
+    },
+    {
+      "id": "noAddr",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.noAddress"
+      }
+    },
+    {
+      "id": "noAddrIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "noAddrArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{reason: \"Set the postal address (Go to market settings) first: every marketing email must carry it\"}"
+      }
+    },
+    {
+      "id": "pauseNoAddr",
+      "type": "live.sendCommand",
+      "title": "Paused without a postal address",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.send.pause"
+      }
+    },
+    {
+      "id": "pausedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"paused\""
+      }
+    },
+    {
+      "id": "pausedNoAddr",
+      "type": "flow.return",
+      "title": "Paused",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, paused, listed, waiting, sent, failed or finished"
+          }
+        ]
+      }
+    },
+    {
+      "id": "prepared",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.prepared"
+      }
+    },
+    {
+      "id": "prepIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "segQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {_id: plan.segment}, limit: 1}"
+      }
+    },
+    {
+      "id": "segs",
+      "type": "records.query",
+      "title": "The segment",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSegment",
+        "quiet": true
+      }
+    },
+    {
+      "id": "viewQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let s = first(segs ?? []); let v = string(s?.icp ?? \"\");\n{where: {_id: v == \"\" ? \"none\" : v}, limit: 1}"
+      }
+    },
+    {
+      "id": "views",
+      "type": "records.query",
+      "title": "Its saved view",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "entity": "crmSavedView",
+        "quiet": true
+      }
+    },
+    {
+      "id": "contactQ",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let v = first(views ?? []);\nv != nil \u0026\u0026 string(v.entity ?? \"\") == \"crmContact\" ? {where: v.where ?? {}, filter: v.filter, limit: 5000} : {limit: 5000}"
+      }
+    },
+    {
+      "id": "contacts",
+      "type": "records.query",
+      "title": "The contacts",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "profQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 20000}"
+      }
+    },
+    {
+      "id": "profiles",
+      "type": "records.query",
+      "title": "The marketing profiles",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmProfile"
+      }
+    },
+    {
+      "id": "topicQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {topic: plan.topic == \"\" ? \"-\" : plan.topic}, limit: 20000}"
+      }
+    },
+    {
+      "id": "consents",
+      "type": "records.query",
+      "title": "The topic's consents",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmConsent"
+      }
+    },
+    {
+      "id": "listing",
+      "type": "data.expression",
+      "title": "Who it goes to, in lists of 500",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let s = first(segs ?? []); let r = s?.rules ?? {};\nlet st = map(r?.stages ?? [], string(#)); let lowest = float(r?.minScore ?? 0); let src = lower(trim(string(r?.source ?? \"\")));\nlet prof = groupBy(profs ?? [], {string(#._id)});\nlet granted = groupBy(filter(sortBy(filter(found ?? [], {string(#.basis ?? \"consent\") == \"consent\"}), {string(#.at ?? \"\") + string(#._id)}, \"desc\"), true), {string(#.contact ?? \"\")});\nlet rows = filter(map(people ?? [], {\n  let c = #; let p = first(prof[string(c._id)] ?? []); let latest = first(granted[string(c._id)] ?? []);\n  let source = string(p?.source ?? \"\") != \"\" ? string(p.source) : string(c.source ?? \"\");\n  {key: send + \"-\" + string(c._id), send: send, contact: string(c._id), address: lower(trim(string(c.email ?? \"\"))), name: string(c.name ?? \"\"), status: \"queued\",\n   keep: lower(trim(string(c.email ?? \"\"))) != \"\" \u0026\u0026 latest != nil \u0026\u0026 string(latest.state ?? \"\") == \"granted\"\n     \u0026\u0026 (len(st) == 0 || string(p?.stage ?? \"\") in st) \u0026\u0026 float(p?.score ?? 0) \u003e= lowest \u0026\u0026 (src == \"\" || lower(source) contains src)} }), {#.keep});\nlet clean = map(rows, {{key: #.key, send: #.send, contact: #.contact, address: #.address, name: #.name, status: #.status}});\nmap(0..int(ceil(float(len(clean)) / 500.0)) - 1, {clean[# * 500:min((# + 1) * 500, len(clean))]})"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each list of 500",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "listArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSendTo\", match: \"key\", rows: item}"
+      }
+    },
+    {
+      "id": "list",
+      "type": "live.sendCommand",
+      "title": "List them as queued",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "command": "record.upsert"
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 1600
+      }
+    },
+    {
+      "id": "startArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSend\", set: {prepared: true, status: \"sending\", startedAt: time}}"
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "It is sending",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "nextInputs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{send: send, generation: int(generation ?? 0), batch: plan.n + 1}"
+      }
+    },
+    {
+      "id": "afterListId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.next"
+      }
+    },
+    {
+      "id": "jobKey",
+      "type": "data.expression",
+      "title": "One batch of the send at a time",
+      "position": {
+        "x": 1020,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.jobKey"
+      }
+    },
+    {
+      "id": "enqueueAfterList",
+      "type": "jobs.enqueue",
+      "title": "The first batch to send",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "graph": "gtm-sendBatch"
+      }
+    },
+    {
+      "id": "listedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"listed\""
+      }
+    },
+    {
+      "id": "listed",
+      "type": "flow.return",
+      "title": "Listed",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, paused, listed, waiting, sent, failed or finished"
+          }
+        ]
+      }
+    },
+    {
+      "id": "queuedQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {send: send, status: \"queued\"}, limit: 50}"
+      }
+    },
+    {
+      "id": "queued",
+      "type": "records.query",
+      "title": "Up to 50 queued",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSendTo"
+      }
+    },
+    {
+      "id": "supQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 20000}"
+      }
+    },
+    {
+      "id": "sups",
+      "type": "records.query",
+      "title": "The suppressions",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "entity": "gtmSuppression"
+      }
+    },
+    {
+      "id": "judge",
+      "type": "data.expression",
+      "title": "Who may get it now",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "let sup = groupBy(sups ?? [], {lower(string(#.value ?? \"\"))});\nlet mine = groupBy(sortBy(filter(found ?? [], {string(#.basis ?? \"consent\") == \"consent\"}), {string(#.at ?? \"\") + string(#._id)}, \"desc\"), {string(#.contact ?? \"\")});\nlet rows = map(queuedRows ?? [], {\n  let r = #; let a = lower(string(r.address ?? \"\")); let parts = split(a, \"@\"); let d = len(parts) == 2 ? parts[1] : \"\";\n  let latest = first(mine[string(r.contact ?? \"\")] ?? []);\n  let why = a == \"\" ? \"the contact has no email address\"\n    : len(sup[a] ?? []) \u003e 0 ? a + \" is suppressed (\" + string(first(sup[a]).reason ?? \"\") + \")\"\n    : d != \"\" \u0026\u0026 len(sup[d] ?? []) \u003e 0 ? d + \" is suppressed (\" + string(first(sup[d]).reason ?? \"\") + \")\"\n    : latest == nil ? \"the contact never consented to this topic\"\n    : string(latest.state ?? \"\") == \"withdrawn\" ? \"the contact withdrew consent on \" + string(latest.at ?? \"\")\n    : string(latest.state ?? \"\") != \"granted\" ? \"the contact has not confirmed the subscription yet\" : \"\";\n  {row: r, why: why} });\n{none: len(rows) == 0, ok: map(filter(rows, {#.why == \"\"}), {#.row}),\n skip: map(filter(rows, {#.why != \"\"}), {{key: string(#.row.key), status: \"skipped\", reason: #.why}})}"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "judge.none"
+      }
+    },
+    {
+      "id": "noneIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 400
+      }
+    },
+    {
+      "id": "finishArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSend\", set: {status: \"sent\", finishedAt: time, problem: nil}}"
+      }
+    },
+    {
+      "id": "finish",
+      "type": "live.sendCommand",
+      "title": "It is sent",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "finishedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"finished\""
+      }
+    },
+    {
+      "id": "finished",
+      "type": "flow.return",
+      "title": "Finished",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, paused, listed, waiting, sent, failed or finished"
+          }
+        ]
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.connection"
+      }
+    },
+    {
+      "id": "count",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(len(judge.ok))"
+      }
+    },
+    {
+      "id": "dailyN",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1200
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(daily ?? 0)"
+      }
+    },
+    {
+      "id": "perN",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1400
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(per ?? 0)"
+      }
+    },
+    {
+      "id": "pace",
+      "type": "mail.bulkPace",
+      "title": "Its share of the connection's allowance",
+      "position": {
+        "x": 2380,
+        "y": 600
+      }
+    },
+    {
+      "id": "waitPlan",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{wait: granted \u003e 0 \u0026\u0026 waitMs \u003e 0, seconds: float(waitMs) / 1000.0}"
+      }
+    },
+    {
+      "id": "waitNeeded",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "waitPlan.wait"
+      }
+    },
+    {
+      "id": "waitIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 200
+      }
+    },
+    {
+      "id": "waitSecs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "type": "number",
+        "expr": "waitPlan.seconds"
+      }
+    },
+    {
+      "id": "wait",
+      "type": "flow.wait",
+      "title": "Keep to the pace",
+      "position": {
+        "x": 3740,
+        "y": 400
+      }
+    },
+    {
+      "id": "ids",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(judge.ok[:int(granted)], {string(#.contact)})"
+      }
+    },
+    {
+      "id": "links",
+      "type": "gtm.preferencesLink",
+      "title": "Their preferences links",
+      "position": {
+        "x": 3060,
+        "y": 800
+      }
+    },
+    {
+      "id": "mail",
+      "type": "data.expression",
+      "title": "The batch",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let s = record;\nlet p = replace(replace(replace(trim(string(postal ?? \"\")), \"\u0026\", \"\u0026amp;\"), \"\u003c\", \"\u0026lt;\"), \"\u003e\", \"\u0026gt;\");\nlet html = trim(string(s?.html ?? \"\")) == \"\" ? \"\" : string(s.html) + \"\u003chr\u003e\u003cp style=\\\"font-size:12px;color:#666\\\"\u003e\" + replace(p, \"\\n\", \"\u003cbr\u003e\") + \"\u003cbr\u003e\u003ca href=\\\"{{preferences}}\\\"\u003eUnsubscribe or choose what you get\u003c/a\u003e\u003c/p\u003e\";\nlet text = trim(string(s?.text ?? \"\")) == \"\" ? \"\" : string(s.text) + \"\\n\\n--\\n\" + trim(string(postal ?? \"\")) + \"\\nUnsubscribe or choose what you get: {{preferences}}\";\nlet recips = map(judge.ok[:int(granted)], {\n  let u = string(urls?.[string(#.contact)] ?? \"\");\n  let nm = trim(string(#.name ?? \"\"));\n  {key: string(#.key), to: string(#.address), name: nm,\n   merge: {firstName: len(split(nm, \" \")) \u003e 0 ? split(nm, \" \")[0] : \"\", preferences: u},\n   headers: u == \"\" ? {} : {\"List-Unsubscribe\": \"\u003c\" + u + \"/unsubscribe\u003e\", \"List-Unsubscribe-Post\": \"List-Unsubscribe=One-Click\"}} });\n{from: string(s?.from ?? \"\"), fromName: string(s?.fromName ?? \"\"), replyTo: string(s?.replyTo ?? \"\"), subject: string(s?.subject ?? \"\"),\n html: html, text: text, tags: [send], recipients: recips, any: len(recips) \u003e 0}"
+      }
+    },
+    {
+      "id": "any",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "mail.any"
+      }
+    },
+    {
+      "id": "sendIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4080,
+        "y": 400
+      }
+    },
+    {
+      "id": "mKey",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "mFrom",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "mail.from"
+      }
+    },
+    {
+      "id": "mFromName",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "mail.fromName"
+      }
+    },
+    {
+      "id": "mReplyTo",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "mail.replyTo"
+      }
+    },
+    {
+      "id": "mSubject",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "mail.subject"
+      }
+    },
+    {
+      "id": "mHtml",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "mail.html"
+      }
+    },
+    {
+      "id": "mText",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "mail.text"
+      }
+    },
+    {
+      "id": "mTags",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 2000
+      },
+      "config": {
+        "type": "json",
+        "expr": "mail.tags"
+      }
+    },
+    {
+      "id": "mRecips",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 2200
+      },
+      "config": {
+        "type": "json",
+        "expr": "mail.recipients"
+      }
+    },
+    {
+      "id": "deliver",
+      "type": "connector.call",
+      "title": "Send it",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "contract": "mail.bulk@1",
+        "operation": "send",
+        "inputs": [
+          {
+            "id": "key",
+            "name": "Key",
+            "type": "string",
+            "description": "Our id for this batch, so a retried call gives the first one's results"
+          },
+          {
+            "id": "from",
+            "name": "From",
+            "type": "string",
+            "description": "The sending address, on a verified domain"
+          },
+          {
+            "id": "fromName",
+            "name": "FromName",
+            "type": "string",
+            "optional": true,
+            "description": "The sender's name"
+          },
+          {
+            "id": "replyTo",
+            "name": "ReplyTo",
+            "type": "string",
+            "optional": true,
+            "description": "Where replies go"
+          },
+          {
+            "id": "subject",
+            "name": "Subject",
+            "type": "string",
+            "description": "The subject, with {{field}} placeholders"
+          },
+          {
+            "id": "html",
+            "name": "Html",
+            "type": "string",
+            "optional": true,
+            "description": "The HTML body, with {{field}} placeholders (values HTML-escaped)"
+          },
+          {
+            "id": "text",
+            "name": "Text",
+            "type": "string",
+            "optional": true,
+            "description": "The plain-text body, with {{field}} placeholders"
+          },
+          {
+            "id": "tags",
+            "name": "Tags",
+            "type": "json",
+            "optional": true,
+            "description": "Labels the provider keeps on the messages, e.g. the campaign"
+          },
+          {
+            "id": "recipients",
+            "name": "Recipients",
+            "type": "json",
+            "description": "The recipients"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "results",
+            "name": "Results",
+            "type": "json",
+            "description": "Each recipient's outcome, in order"
+          }
+        ],
+        "connection": true,
+        "effect": "send",
+        "sample": {
+          "results": [
+            {
+              "key": "s1-c1",
+              "messageId": "m-1",
+              "status": "accepted"
+            }
+          ]
+        },
+        "title": "Send to recipients"
+      }
+    },
+    {
+      "id": "refusedArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{reason: \"The provider refused the batch: \" + string(error?.message ?? \"an error\")}"
+      }
+    },
+    {
+      "id": "refuse",
+      "type": "live.sendCommand",
+      "title": "Paused, the batch refused",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.send.pause"
+      }
+    },
+    {
+      "id": "failedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed\""
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, paused, listed, waiting, sent, failed or finished"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sentRows",
+      "type": "data.expression",
+      "title": "What each recipient became",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "concat(judge.skip, map(filter(results ?? [], {string(#.status ?? \"\") != \"deferred\"}), {\n  let st = string(#.status ?? \"\");\n  {key: string(#.key), status: st in [\"accepted\", \"duplicate\"] ? \"sent\" : \"rejected\", messageId: string(#.messageId ?? \"\"),\n   reason: st == \"rejected\" ? string(#.reason ?? \"\") : \"\", sentAt: time, batch: plan.n} }))"
+      }
+    },
+    {
+      "id": "sentArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 5100,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSendTo\", match: \"key\", rows: sentRows}"
+      }
+    },
+    {
+      "id": "keepSent",
+      "type": "live.sendCommand",
+      "title": "Keep what each became",
+      "position": {
+        "x": 5440,
+        "y": 200
+      },
+      "config": {
+        "command": "record.upsert"
+      }
+    },
+    {
+      "id": "skipAny",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(judge.skip) \u003e 0"
+      }
+    },
+    {
+      "id": "skipIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4420,
+        "y": 400
+      }
+    },
+    {
+      "id": "skipArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSendTo\", match: \"key\", rows: judge.skip}"
+      }
+    },
+    {
+      "id": "keepSkipped",
+      "type": "live.sendCommand",
+      "title": "Keep who was skipped",
+      "position": {
+        "x": 4760,
+        "y": 400
+      },
+      "config": {
+        "command": "record.upsert"
+      }
+    },
+    {
+      "id": "next",
+      "type": "data.expression",
+      "title": "The next batch, or this one again when the allowance is spent",
+      "position": {
+        "x": 2720,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "let later = granted == 0 \u0026\u0026 len(judge.ok) \u003e 0 \u0026\u0026 string(resumeAt ?? \"\") != \"\";\n{id: later ? plan.key + \"-r\" + string(date(string(resumeAt)).Unix()) : plan.next,\n runAt: later ? string(resumeAt) : time,\n inputs: {send: send, generation: int(generation ?? 0), batch: later ? plan.n : plan.n + 1},\n status: later ? \"waiting\" : \"sent\"}"
+      }
+    },
+    {
+      "id": "nextId",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "next.id"
+      }
+    },
+    {
+      "id": "nextRunAt",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "next.runAt"
+      }
+    },
+    {
+      "id": "nextIn",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "next.inputs"
+      }
+    },
+    {
+      "id": "enqueueNext",
+      "type": "jobs.enqueue",
+      "title": "The next batch",
+      "position": {
+        "x": 5780,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-sendBatch"
+      }
+    },
+    {
+      "id": "doneStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "next.status"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Sent",
+      "position": {
+        "x": 6120,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, paused, listed, waiting, sent, failed or finished"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "generation"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "generation"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "batch"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "batch"
+      }
+    },
+    {
+      "from": {
+        "node": "postal",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "postal"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skippedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "noAddrIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noAddr",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "noAddr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noAddrIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "noAddrIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "pauseNoAddr",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "pauseNoAddr",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "noAddrArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pauseNoAddr",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "pauseNoAddr",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "pausedNoAddr",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pauseNoAddr",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "pausedNoAddr",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pausedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pausedNoAddr",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "noAddrIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "prepIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prepared",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "prepared",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prepIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segQ",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "segQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "segs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "segs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "viewQ",
+        "pin": "segs"
+      }
+    },
+    {
+      "from": {
+        "node": "viewQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "views",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "views",
+        "pin": "records"
+      },
+      "to": {
+        "node": "contactQ",
+        "pin": "views"
+      }
+    },
+    {
+      "from": {
+        "node": "contactQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contacts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "profQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "profiles",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "topicQ",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "topicQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "segs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "listing",
+        "pin": "segs"
+      }
+    },
+    {
+      "from": {
+        "node": "profiles",
+        "pin": "records"
+      },
+      "to": {
+        "node": "listing",
+        "pin": "profs"
+      }
+    },
+    {
+      "from": {
+        "node": "consents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "listing",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "contacts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "listing",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "listing",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "prepIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "listing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "listArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "list",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "listArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "list",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "startArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "enqueueAfterList",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "enqueueAfterList",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextInputs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "nextInputs",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "generation"
+      },
+      "to": {
+        "node": "nextInputs",
+        "pin": "generation"
+      }
+    },
+    {
+      "from": {
+        "node": "nextInputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueueAfterList",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "afterListId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "afterListId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueueAfterList",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "jobKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueueAfterList",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "enqueueAfterList",
+        "pin": "then"
+      },
+      "to": {
+        "node": "listed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "listedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "listed",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "queuedQ",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "queuedQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "queued",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "supQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sups",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "sups",
+        "pin": "records"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "sups"
+      }
+    },
+    {
+      "from": {
+        "node": "consents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "queued",
+        "pin": "records"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "queuedRows"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "none",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "prepIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "noneIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "noneIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "finish",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "finish",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "finishArgs",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "finishArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "finish",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "finish",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "finished",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "finish",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "finished",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "finishedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "finished",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "daily",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dailyN",
+        "pin": "daily"
+      }
+    },
+    {
+      "from": {
+        "node": "per",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perN",
+        "pin": "per"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pace",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pace",
+        "pin": "count"
+      }
+    },
+    {
+      "from": {
+        "node": "dailyN",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pace",
+        "pin": "daily"
+      }
+    },
+    {
+      "from": {
+        "node": "perN",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pace",
+        "pin": "perSecond"
+      }
+    },
+    {
+      "from": {
+        "node": "pace",
+        "pin": "granted"
+      },
+      "to": {
+        "node": "waitPlan",
+        "pin": "granted"
+      }
+    },
+    {
+      "from": {
+        "node": "pace",
+        "pin": "waitMs"
+      },
+      "to": {
+        "node": "waitPlan",
+        "pin": "waitMs"
+      }
+    },
+    {
+      "from": {
+        "node": "waitPlan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitNeeded",
+        "pin": "waitPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "noneIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "waitIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "waitNeeded",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "waitPlan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitSecs",
+        "pin": "waitPlan"
+      }
+    },
+    {
+      "from": {
+        "node": "waitIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "wait",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "waitSecs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wait",
+        "pin": "seconds"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "pace",
+        "pin": "granted"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "granted"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "links",
+        "pin": "contacts"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "postal",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "postal"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "pace",
+        "pin": "granted"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "granted"
+      }
+    },
+    {
+      "from": {
+        "node": "links",
+        "pin": "urls"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "urls"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "any",
+        "pin": "mail"
+      }
+    },
+    {
+      "from": {
+        "node": "wait",
+        "pin": "then"
+      },
+      "to": {
+        "node": "sendIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "waitIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "sendIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "any",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sendIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mFrom",
+        "pin": "mail"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mFromName",
+        "pin": "mail"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mReplyTo",
+        "pin": "mail"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mSubject",
+        "pin": "mail"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mHtml",
+        "pin": "mail"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mText",
+        "pin": "mail"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mTags",
+        "pin": "mail"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mRecips",
+        "pin": "mail"
+      }
+    },
+    {
+      "from": {
+        "node": "sendIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "deliver",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deliver",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "mKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deliver",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "mFrom",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deliver",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "mFromName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deliver",
+        "pin": "fromName"
+      }
+    },
+    {
+      "from": {
+        "node": "mReplyTo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deliver",
+        "pin": "replyTo"
+      }
+    },
+    {
+      "from": {
+        "node": "mSubject",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deliver",
+        "pin": "subject"
+      }
+    },
+    {
+      "from": {
+        "node": "mHtml",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deliver",
+        "pin": "html"
+      }
+    },
+    {
+      "from": {
+        "node": "mText",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deliver",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "mTags",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deliver",
+        "pin": "tags"
+      }
+    },
+    {
+      "from": {
+        "node": "mRecips",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deliver",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "deliver",
+        "pin": "error"
+      },
+      "to": {
+        "node": "refusedArgs",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "deliver",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refuse",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "refuse",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refuse",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "failedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sentRows",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "deliver",
+        "pin": "results"
+      },
+      "to": {
+        "node": "sentRows",
+        "pin": "results"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "sentRows",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sentRows",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "sentRows",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sentArgs",
+        "pin": "sentRows"
+      }
+    },
+    {
+      "from": {
+        "node": "deliver",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepSent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sentArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepSent",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "sendIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipAny",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "skipAny",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "skipIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keepSkipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipArgs",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "skipArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepSkipped",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keepSent",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "enqueueNext",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepSent",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "enqueueNext",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepSkipped",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "enqueueNext",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepSkipped",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "enqueueNext",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "enqueueNext",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pace",
+        "pin": "granted"
+      },
+      "to": {
+        "node": "next",
+        "pin": "granted"
+      }
+    },
+    {
+      "from": {
+        "node": "pace",
+        "pin": "resumeAt"
+      },
+      "to": {
+        "node": "next",
+        "pin": "resumeAt"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "next",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "generation"
+      },
+      "to": {
+        "node": "next",
+        "pin": "generation"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "next",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextId",
+        "pin": "next"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextRunAt",
+        "pin": "next"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextIn",
+        "pin": "next"
+      }
+    },
+    {
+      "from": {
+        "node": "nextId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueueNext",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "nextRunAt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueueNext",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "nextIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueueNext",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "jobKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueueNext",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "enqueueNext",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneStatus",
+        "pin": "next"
+      }
+    },
+    {
+      "from": {
+        "node": "doneStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    }
+  ]
+}
