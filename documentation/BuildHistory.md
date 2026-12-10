@@ -1699,3 +1699,7 @@ The redirector `/t/<token>` and *Track links* (`gtm.trackLinks`) in `gtm/prefs`,
 ## Forge 62d-2: email campaigns
 
 `gtmSend`'s design (`blocks`, `theme`, `preheader`), A/B subjects (`subjectB`, `splitB`, `gtmSendTo.variant` by *Stable bucket*, `data.bucket`), `gtm.send.schedule` drawing the design with *Render email HTML*, the queries `gtm.sendReport` and `gtm.emailPreview`, the tools `gtm.emailDraft` and `gtm.sendTest`, and the Content writer drafting campaigns ([GTM.md](../GTM.md) › *Built in forge 62d-2*). Split people into groups by *Stable bucket* of their ids, never a stored random draw; a designed send's HTML carries its own footer, so later parts must not append one.
+
+## Forge 62d-3: `mui.htmlView` width
+
+`mui.htmlView` takes `width` (pixels): the sandboxed frame is drawn at that width, centred, never wider than its box (`ServerUI.md`). Forge's campaign editor uses it to preview an email at a phone's 375 px. A prefab cannot set a width through `sx` (theme tokens only), so a component that needs a fixed width takes it as a prop.
