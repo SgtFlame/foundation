@@ -1719,3 +1719,7 @@ The redirector `/t/<token>` and *Track links* (`gtm.trackLinks`) in `gtm/prefs`,
 ## Forge 62g-3: the booking page's preview
 
 `gtmBookingPage.preview` and `previewAsk`, kept by the trigger `onBookingPageChanged` as the app ([GTM.md](../GTM.md) › *Changed in forge 62g-3*). Read a booking page's free times in the app's own UI from the preview, never by calling `gtm.bookingSlots` as a person (the reps' calendars refuse them).
+
+## Forge 62g-4: booking pages from the strategist, preview kept after bookings, person columns
+
+`GTM.md` › *Changed in forge 62g-4*: the trigger `onBookingTaken` (with `ownChanges`) reads a page's preview again when a booking is made or its status changes; the 🧭 GTM strategist has `gtm.bookingPage` and `people.findPeople`. `ServerUI.md` › *Changed in forge 62g-4*: `mui.table` columns of `type: "person"` show a user id as the member's name. Later parts showing people in tables use that type rather than ids.
