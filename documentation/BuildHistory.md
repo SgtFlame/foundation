@@ -1788,3 +1788,37 @@ A step's `sample` is a list of items per output. Its tool calls are real (as the
 - the deal trigger's `stage`, `moved` and `won`.
 
 A new template is a `Templates` entry whose trigger has a sample and whose empty settings are named in `fill`; `TestTemplates` checks it. A record trigger's `old` holds only the fields the change replaced: test a field's presence in it (`"stage" in old`) before comparing.
+
+## Forge 62e-1: sales sequences
+
+`GTM.md` › *Built in forge 62e-1* and `Workflows.md` › *Built in forge 62e-1*:
+
+- the gtm types `gtmSequence`, `gtmEnrollment` and `gtmMailbox`, the commands `gtm.enroll` and `gtm.enrollment.exit`, the tools `gtm.newSequence`, `gtm.enroll` and `gtm.sequences`;
+- the workflows trigger kind `trigger.sequence`, the triggers `onEnrollment` and `onSequenceRunEnded` and the role *Sequence keeper*.
+
+A sequence is a workflow: later parts add steps (62e-2's `gtm.sequenceEmail`) and exits (62e-3), never a second engine. Enroll only through `gtm.enroll`, which numbers each round and names its run, and end an enrollment only through `gtm.enrollment.exit` (people and the app) or the run ending; the workflows app starts and cancels the run from the enrollment. A trigger on records the app writes itself (`wfExecution`) needs `ownChanges`.
+
+## Forge 62e-2: sequence emails
+
+`GTM.md` › *Built in forge 62e-2* and `Apps.md` › *Changed in forge 62e-2*:
+
+- `gtmSequenceSend`, the email step `gtm.sequenceEmail`, the trigger `onSequenceSend` and the job `gtm-sequenceSend` (window, daily cap, threading, consent checked again), the role *Sequence sender*;
+- a manifest tool's graph that declares the On call input `callKey` gets the call's idempotency key (a workflow step's `<step>-<item>`), hidden from the model.
+
+A tool that writes from a workflow step names what it writes by its `callKey`, so a step tried again writes once. Count what a shared resource may still do (a mailbox's daily cap) inside jobs keyed by that resource, which run one at a time, rather than with a counter.
+
+## Forge 62e-3: replies and exits
+
+`GTM.md` › *Built in forge 62e-3*: `gtmSequenceReply`; replies read from the reps' mailbox connections (`messageArrived`), matched by In-Reply-To and References; the editable `gtm-replyClassifier`; exits on replies, bookings and a deal's stage; not-now contacts enrolled again on the date named.
+
+Read a mailbox connection's messages only from a trigger on *On connector event* that checks a record of the app holds the connection, and fetch each in its own keyed job. Classify text with an editable agent graph and keep the action in the job, so a person can change what counts as interested without touching what happens next.
+
+## Forge 62e-4: the SDR agent
+
+`GTM.md` › *Built in forge 62e-4*: `gtmSdrAgent` (an agent principal, one a sequence, autonomy review or send) set by `gtm.sdr.set` and granted the record-scoped app role `sdr` on its sequence; a sequence's emails queued `drafting`, drafted by the editable `gtm-sdrAgent` run as the agent from the brief, the contact and `crm.callPrep`'s research, then held for review (`gtm.sequenceSend.approve`, `gtm.sequenceSend.discard`, the `gtm.sequenceReview` query) or sent. Later parts: only the agent writes a draft (`gtm.sequenceSend.draft`); never send an email still `drafting` or `held`.
+
+## Forge 62e-5: sequence counts, segment enrollment and SQL storage
+
+`GTM.md` › *Built in forge 62e-5*: the `gtm.sequenceStats` query (each sequence's enrolled, active, finished, replied, sent and held counts, live), the `gtm.enrollSegment` tool (a segment's saved view of contacts or companies, at most 500 contacts, each through `fn-gtm-enroll`), and SQL storage for `gtmEnrollment`, `gtmSequenceSend` and `gtmSequenceReply`, so counts past 10 000 records do not reach the scan limit. Later parts: count sequence records with aggregates, which run in SQL.
+
+Also: *On record changed* gives `seq`, the change's place in the records' stream (a trigger's job keeps its event's stream and sequence beside the event, which its JSON leaves out), and the Workflows app's record triggers key their runs by it: `record._seq` is the record's latest change once the projection is settled, so two changes close together started one run. Later parts: key once-per-change work by `seq`, never by `record._seq`.
