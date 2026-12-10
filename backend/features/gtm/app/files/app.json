@@ -564,6 +564,13 @@
       "description": "Makes a sales sequence (args name, campaign?, topic?): a draft workflow triggered by enrollments in it, and the sequence record; needs Marketer and Workflow builder. Add its emails and waits as the workflow's steps, then publish and turn it on."
     },
     {
+      "name": "sequenceSteps",
+      "graph": "fn-gtm-sequenceSteps",
+      "title": "Add a sequence's steps",
+      "effect": "write",
+      "description": "Adds steps at the end of a sales sequence (args sequence, steps: [{kind: email, subject, body} | {kind: wait, days} | {kind: call, title?} | {kind: linkedin, title?}]), in order; an email with an empty subject follows up in the thread. Gives how many were added and why it stopped; the sequence stays a draft until it is published."
+    },
+    {
       "name": "enroll",
       "graph": "fn-gtm-enroll",
       "title": "Enroll contacts in a sequence",

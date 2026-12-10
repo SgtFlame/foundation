@@ -252,3 +252,10 @@ A **sales sequence** is a workflow (`Workflows.md`) whose trigger is `trigger.se
 - **SQL storage** (`storage.projection: sql`) on `gtmEnrollment`, `gtmSequenceSend` and `gtmSequenceReply`: a busy tenant has more than the 10 000 records a KV aggregate may scan.
 - `gtm-sdrSettle` holds an email still `drafting` only with `expect` its sequence as read, so a draft that lands while the projection catches up is kept (seen under load).
 - ★ Call and LinkedIn steps make tasks, so the workflow needs `tasks:user`, which only a person who may grant can give at publish (forge 099-022).
+
+## Built in forge 62e-6: the strategist drafts sequences
+
+- **`gtm.sequenceSteps`** (`fn-gtm-sequenceSteps`, a write tool): adds steps (`email` with subject and body, `wait` in days, `call`, `linkedin` with a title) to the end of a sequence's chain, through `workflows.step.insert`, one after another; a call or LinkedIn step adds the Tasks app's `user` role to the workflow's roles. Returns `{added, error}`.
+- The 🧭 GTM strategist lists `gtm.newSequence`, `gtm.sequenceSteps` and `gtm.sequences`, and its instructions say how to make a sequence (a draft, then its steps in one call; it never enrolls anyone, and the person publishes, turns it on and enrolls on the Sequences tab).
+- `gtm.sequenceReview` sorts by `_createdAt`, so the queue keeps its order while a draft is edited.
+- Icons `forward_to_inbox`, `group_add` and `logout` in the MUI icon map.

@@ -71,7 +71,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let rows = sortBy(held ?? [], string(#._updatedAt ?? \"\"));\n{count: len(rows),\n sends: map(rows, ({id: #._id, sequence: string(#.sequence ?? \"\"), sequenceName: string(#._expanded?.sequence?._title ?? \"\"),\n                    contact: string(#.contact ?? \"\"), contactName: string(#._expanded?.contact?._title ?? \"\"), to: string(#.to ?? \"\"),\n                    round: int(#.round ?? 1), owner: string(#.owner ?? \"\"), subject: string(#.subject ?? \"\"), body: string(#.body ?? \"\"),\n                    brief: string(#.brief ?? \"\"), draftedBy: string(#.draftedBy ?? \"\"), why: string(#.why ?? \"\"), heldSince: string(#._updatedAt ?? \"\")}))}"
+        "expr": "let rows = sortBy(held ?? [], string(#._createdAt ?? \"\") + string(#._id));\n{count: len(rows),\n sends: map(rows, ({id: #._id, sequence: string(#.sequence ?? \"\"), sequenceName: string(#._expanded?.sequence?._title ?? \"\"),\n                    contact: string(#.contact ?? \"\"), contactName: string(#._expanded?.contact?._title ?? \"\"), to: string(#.to ?? \"\"),\n                    round: int(#.round ?? 1), owner: string(#.owner ?? \"\"), subject: string(#.subject ?? \"\"), body: string(#.body ?? \"\"),\n                    brief: string(#.brief ?? \"\"), draftedBy: string(#.draftedBy ?? \"\"), why: string(#.why ?? \"\"), heldSince: string(#._updatedAt ?? \"\")}))}"
       }
     },
     {
