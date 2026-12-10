@@ -1735,3 +1735,7 @@ The redirector `/t/<token>` and *Track links* (`gtm.trackLinks`) in `gtm/prefs`,
 ## Forge 62f-3: the landing page queries
 
 `GTM.md` › *Built in forge 62f-3*: `gtm.landingPreview` (a page's draft drawn live as the viewer) and `gtm.landingStats` (this month's views and sign-ups, in all and per page). A designer previews a page only through `gtm.landingPreview`, so it is drawn by the renderer visitors get.
+
+## Forge 62f-4: drafting landing pages, sign-ups naming their page
+
+`GTM.md` › *Changed in forge 62f-4*: the tool `gtm.landingDraft` (the Content writer's), the snippet's `axp=` and forms' `source.page`, and form touches taking the landing page and campaign of the visitor's view. Later parts read where a sign-up happened from the form touch's `landingPage`, `campaign` and `path`, never from the submission's referrer.
