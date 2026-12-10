@@ -614,6 +614,18 @@
       "graph": "qry-gtm-emailPreview",
       "title": "An email send's preview",
       "description": "An email send's design drawn as it would go (Render email HTML), kept current as the design changes: html, text, problems. params {send}."
+    },
+    {
+      "name": "landingPreview",
+      "graph": "qry-gtm-landingPreview",
+      "title": "A landing page's preview",
+      "description": "A landing page's draft drawn as it would be published (Render landing page), kept current as it changes: html, problems, url, status. params {page}."
+    },
+    {
+      "name": "landingStats",
+      "graph": "qry-gtm-landingStats",
+      "title": "Landing pages' visits this month",
+      "description": "Each landing page's views and form sign-ups since the first of the month (UTC), and all tracked views and sign-ups, kept current as visits arrive: {since, views, signups, pages: [{id, views, signups}]}."
     }
   ],
   "settings": {

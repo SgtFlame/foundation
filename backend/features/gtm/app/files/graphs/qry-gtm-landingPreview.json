@@ -1,0 +1,355 @@
+{
+  "id": "qry-gtm-landingPreview",
+  "name": "landingPreview",
+  "description": "A landing page's draft drawn as visitors would see it once published (forge 62f-3): Render landing page of its sections, theme, title and description, run again whenever the page changes, as the viewer. Gives html, problems (path and message of what the design leaves out), url (its public address under its draft slug, or the published one), status. params {page}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "query": "landingPreview",
+    "title": "A landing page's preview",
+    "description": "A landing page's draft drawn as it would be published, kept current as it changes. params {page}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "string",
+          "description": "The landing page's id"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "name": "page",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(page ?? \"\") == \"\" ? \"none\" : string(page)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The landing page",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmLandingPage"
+      }
+    },
+    {
+      "id": "sectionsIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "record?.sections ?? []"
+      }
+    },
+    {
+      "id": "themeIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "record?.theme ?? {}"
+      }
+    },
+    {
+      "id": "titleIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.title ?? \"\")"
+      }
+    },
+    {
+      "id": "descIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.description ?? \"\")"
+      }
+    },
+    {
+      "id": "slugIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.publishedSlug ?? \"\") != \"\" \u0026\u0026 string(record?.status ?? \"\") == \"published\" ? string(record.publishedSlug) : lower(trim(string(record?.slug ?? \"\")))"
+      }
+    },
+    {
+      "id": "render",
+      "type": "gtm.landingRender",
+      "title": "Its draft drawn",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{problem: record == nil ? \"there is no such landing page\" : \"\", html: html, problems: problems, url: url,\n status: string(record?.status ?? \"draft\"), forms: forms}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "page"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "sectionsIn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "themeIn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "titleIn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "descIn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "slugIn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "sectionsIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "sections"
+      }
+    },
+    {
+      "from": {
+        "node": "themeIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "theme"
+      }
+    },
+    {
+      "from": {
+        "node": "titleIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "descIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "description"
+      }
+    },
+    {
+      "from": {
+        "node": "slugIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "slug"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "result",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "html"
+      },
+      "to": {
+        "node": "result",
+        "pin": "html"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "problems"
+      },
+      "to": {
+        "node": "result",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "url"
+      },
+      "to": {
+        "node": "result",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "forms"
+      },
+      "to": {
+        "node": "result",
+        "pin": "forms"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}
