@@ -1707,3 +1707,7 @@ The redirector `/t/<token>` and *Track links* (`gtm.trackLinks`) in `gtm/prefs`,
 ## Forge 62d-4: draft inputs optional, preview with the postal address
 
 `gtm.emailDraft`'s On call pins are optional (its schema required every one, so changing a draft was refused; forge's golden test `gtm-email-campaign` found it), and `gtm.emailPreview` fills the postal address from the settings (`GTM.md` › *Changed in forge 62d-4*). A function graph behind a tool marks every pin a model may leave out `optional`.
+
+## Forge 62g-1: demo booking pages
+
+*Open slots* (`time.openSlots`, `when.OpenSlots`: round-robin free times on a grid; [Calendar.md](../Calendar.md) › *Changed in forge 62g-1*) and the gtm app's booking pages: `gtmBookingPage`, `gtmBooking`, the claim `gtmBookingSlot` (`<rep>-<start>`, made in the booking's commit), `gtm.booking.make|cancel`, the tools `gtm.bookingSlots` and `gtm.bookingPage`, the trigger `onBooking` and the job `gtm-bookingFollow` (contact, deal, event, confirmation with an invitation, reminder, notification), the app-only role `bookingKeeper` ([GTM.md](../GTM.md) › *Built in forge 62g-1*). Book and offer times as the app (the public page, 62g-2): both read the reps' calendars. A trigger on records the app itself writes needs `ownChanges`.
