@@ -1687,3 +1687,7 @@ Forge's CRM draws company research (its `CRMApp.md` › *Built in forge 63l-3*).
 ## Forge 62c-1c: email sends
 
 The gtm app's `gtmSend`/`gtmSendTo`, `gtm.send.schedule|pause|resume|cancel`, the batch job `gtm-sendBatch`, the event job `gtm-sendEvent` and its five `onBulk*` triggers ([GTM.md](../GTM.md) › *Built in forge 62c-1c*); `mailbulk/pace` and *Send allowance* ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1c*); *Preferences link* for many contacts. Send marketing email only through a `gtmSend`, whose batches check consent and suppression as they go; every fixture that seeds the gtm app contributes `mailbulk`, `bulktest` and `pace`.
+
+## Forge 62c-1d: link tracking and the domain check
+
+The redirector `/t/<token>` and *Track links* (`gtm.trackLinks`) in `gtm/prefs`, `gtmSend.trackLinks`/`trackOpens`, the send job's tracked bodies ([GTM.md](../GTM.md) › *Built in forge 62c-1d*); *Check sending domain* (`mail.domainCheck`) and `dnscheck.Static` ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1d*). A bulk email's links are tracked only through signed tokens for one row and one address; every fixture that seeds the gtm app also contributes `dnscheck`.
