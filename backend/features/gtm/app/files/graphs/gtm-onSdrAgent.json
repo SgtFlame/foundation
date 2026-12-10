@@ -1,0 +1,252 @@
+{
+  "id": "gtm-onSdrAgent",
+  "name": "An SDR agent was set",
+  "description": "Gives a sequence's SDR agent the SDR agent role on its sequence, as the app, once (forge 62e-4); gtm.sdr.set already refused anyone who may not change it. The role reads the sequence, its enrollments and emails and lets the agent write their drafts, nothing else.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSdrAgent",
+        "ownChanges": true,
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "agent",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(id ?? \"\")"
+      }
+    },
+    {
+      "id": "seqId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.sequence ?? \"\")"
+      }
+    },
+    {
+      "id": "entity",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"gtmSequence\""
+      }
+    },
+    {
+      "id": "role",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"sdr\""
+      }
+    },
+    {
+      "id": "held",
+      "type": "authz.grants",
+      "title": "The sequence's grants",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "give?",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "agent != \"\" \u0026\u0026 seqId != \"\" \u0026\u0026 !any(grants ?? [], #.role == \"sdr\" \u0026\u0026 string(#.agent ?? \"\") == agent)"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "give",
+      "type": "authz.grantRole",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "seqId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "held",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "seqId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "held",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give?",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "seqId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give?",
+        "pin": "seqId"
+      }
+    },
+    {
+      "from": {
+        "node": "held",
+        "pin": "grants"
+      },
+      "to": {
+        "node": "give?",
+        "pin": "grants"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "give?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "give",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "role",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "seqId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "record"
+      }
+    }
+  ]
+}

@@ -148,3 +148,7 @@ In Forge (the user's app), on a fresh `serve` with Vite, a Playwright walk over 
 
 ## Changed in slice 54
 `job.create` is held by every app principal in its tenant (`authz.Action.Apps`, [Apps.md › Changed in slice 54](Apps.md#changed-in-slice-54)): a trigger, or a graph it calls, enqueues jobs that run as the app. Before, an app principal was refused it.
+
+## Changed in forge 62e-5: a trigger's event keeps its place
+
+A trigger's job stores its event's `stream` and `seq` beside the event (the event's JSON leaves them out), and the runner puts them back before the trigger event reads its inputs. *On record changed* gives that sequence as `seq`: one per change, unlike `record._seq`, which is the record's latest change once the projection is settled. Key work done once per change by `seq`; the Workflows app's record triggers make their runs' `source` from it.

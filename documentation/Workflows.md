@@ -118,3 +118,10 @@ The primitive `mui.variableInput` (`ServerUI.md` › *Changed in forge 50b-1*) i
 - Known gap: a workflow posting with `nexus.post` must be a member of the channel, and nothing adds it yet (forge plan 099-021).
 - The icon map (`ui/renderers/mui/iconMap.ts`) gains `auto_awesome`, `check_circle`, `pending`, `publish`, `remove_circle_outline` and `tune`.
 
+
+## Built in forge 62e-1
+
+- **`trigger.sequence`** (`workflows.TriggerSequence`): "A contact is enrolled in a sequence", params `{sequence}` (required; the workflow's own id, set by the gtm app's `gtm.newSequence`). Publishing refuses a sequence trigger that does not name its own workflow and keeps `triggerKey` = the sequence.
+- **`workflows-onEnrollment`** (trigger `onEnrollment`, on `gtmEnrollment` created or updated): an enrollment made active, or active with a new `round`, fires `trigger.sequence` with the source `<enrollment>-<round>` and `$trigger` `{enrollment, sequence, round, owner, email, contact}` (the contact read as the app); an enrollment leaving active or paused sends `workflows.execution.cancel` to its `run` (refused quietly when the run has ended).
+- **`workflows-onSequenceRunEnded`** (trigger `onSequenceRunEnded`, on `wfExecution` updated, with `ownChanges`): when a run whose trigger data names an enrollment leaves `running`, and that enrollment is still active with this `run`, marks it finished (`why` finished, or the run's status and error) with `expect`, so an exit decided first is kept.
+- **Role** *Sequence keeper* (`sequenceKeeper`, the app's own): `gtmEnrollment` read and update. The app lists `gtmEnrollment` in its entities and `gtm` in `optionalApps`.

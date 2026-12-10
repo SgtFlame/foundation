@@ -1,0 +1,202 @@
+{
+  "id": "gtmSequenceSend",
+  "name": "Sequence email",
+  "owner": "app:gtm",
+  "description": "One email of a sales sequence to one enrolled contact (forge 62e-2), id sq-<the workflow step's call key>: queued by the sequence's email step (gtm.sequenceEmail), sent by the Go to market app from the owner's mailbox in its window and under its daily cap, threaded under the round's first email.",
+  "titleField": "subject",
+  "storage": {
+    "projection": "sql"
+  },
+  "fields": [
+    {
+      "id": "enrollment",
+      "name": "Enrollment",
+      "type": "relation",
+      "description": "The enrollment it is for",
+      "relation": {
+        "entity": "gtmEnrollment"
+      },
+      "required": true
+    },
+    {
+      "id": "sequence",
+      "name": "Sequence",
+      "type": "relation",
+      "description": "The sequence",
+      "relation": {
+        "entity": "gtmSequence"
+      }
+    },
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The CRM contact",
+      "relation": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "text",
+      "description": "The rep whose mailbox sends it (user id)"
+    },
+    {
+      "id": "round",
+      "name": "Round",
+      "type": "number",
+      "description": "The enrollment's round it belongs to"
+    },
+    {
+      "id": "to",
+      "name": "To",
+      "type": "text",
+      "description": "The contact's address"
+    },
+    {
+      "id": "subject",
+      "name": "Subject",
+      "type": "text",
+      "description": "Its subject; empty in the step to reply in the thread (Re:), filled in when sent",
+      "searchable": true
+    },
+    {
+      "id": "body",
+      "name": "Body",
+      "type": "longText",
+      "description": "The email, Markdown, merge fields filled"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "drafting (the SDR agent writes it, 62e-4), queued, held (for review), waiting (for the window or the daily cap), sent, skipped or failed",
+      "options": [
+        {
+          "id": "drafting",
+          "name": "Drafting"
+        },
+        {
+          "id": "queued",
+          "name": "Queued"
+        },
+        {
+          "id": "held",
+          "name": "Held for review"
+        },
+        {
+          "id": "waiting",
+          "name": "Waiting"
+        },
+        {
+          "id": "sent",
+          "name": "Sent"
+        },
+        {
+          "id": "skipped",
+          "name": "Skipped"
+        },
+        {
+          "id": "failed",
+          "name": "Failed"
+        }
+      ],
+      "default": "queued"
+    },
+    {
+      "id": "why",
+      "name": "Why",
+      "type": "text",
+      "description": "Why it waits, was skipped or failed"
+    },
+    {
+      "id": "scheduledFor",
+      "name": "Scheduled for",
+      "type": "dateTime",
+      "description": "When it is tried again, while waiting"
+    },
+    {
+      "id": "messageId",
+      "name": "Message-ID",
+      "type": "text",
+      "description": "Its Message-ID once sent (replies name it, 62e-3)"
+    },
+    {
+      "id": "sentAt",
+      "name": "Sent at",
+      "type": "dateTime",
+      "description": "When it went"
+    },
+    {
+      "id": "day",
+      "name": "Day",
+      "type": "text",
+      "description": "The mailbox's day it went on, YYYYMMDD in the mailbox's zone (the daily cap counts it)"
+    },
+    {
+      "id": "brief",
+      "name": "Brief",
+      "type": "longText",
+      "description": "The step's own text, kept when the SDR agent drafted the body from it (forge 62e-4)"
+    },
+    {
+      "id": "draftedBy",
+      "name": "Drafted by",
+      "type": "text",
+      "description": "The SDR agent that drafted it (agent id)"
+    },
+    {
+      "id": "reviewedBy",
+      "name": "Reviewed by",
+      "type": "text",
+      "description": "Who approved or discarded it (user id)"
+    },
+    {
+      "id": "reviewedAt",
+      "name": "Reviewed at",
+      "type": "dateTime",
+      "description": "When it was approved or discarded"
+    },
+    {
+      "id": "edited",
+      "name": "Edited",
+      "type": "bool",
+      "description": "The reviewer changed the draft before approving it"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_owner_day",
+      "fields": [
+        "owner",
+        "day"
+      ]
+    },
+    {
+      "id": "by_enrollment",
+      "fields": [
+        "enrollment"
+      ]
+    },
+    {
+      "id": "by_message",
+      "fields": [
+        "messageId"
+      ]
+    },
+    {
+      "id": "by_status",
+      "fields": [
+        "status"
+      ]
+    },
+    {
+      "id": "by_sequence_status",
+      "fields": [
+        "sequence",
+        "status"
+      ]
+    }
+  ]
+}

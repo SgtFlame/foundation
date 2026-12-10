@@ -33,6 +33,9 @@ const (
 	TriggerTask     = "trigger.task"
 	TriggerNexus    = "trigger.nexus"
 	TriggerWebhook  = "trigger.webhook"
+	// TriggerSequence starts a sales sequence's workflow once for each
+	// contact enrolled in it (forge 62e-1, the gtm app's gtmEnrollment).
+	TriggerSequence = "trigger.sequence"
 	StepFilter      = "wf.filter"
 	StepSet         = "wf.set"
 	StepIf          = "wf.if"
@@ -89,6 +92,9 @@ var Triggers = []Step{
 	{ID: TriggerWebhook, Title: "A webhook is called", App: "trigger", Effect: "none", Outputs: []string{"main"},
 		Description: "Runs when another service POSTs to the workflow's address, /hooks/wf/<tenant>.<workflow>.<secret> (made when it is published; workflows.describe gives it); $trigger is {body, query, contentType}. An Idempotency-Key header makes a repeated call start one run",
 		Input:       json.RawMessage(`{"type":"object","properties":{}}`)},
+	{ID: TriggerSequence, Title: "A contact is enrolled in a sequence", App: "trigger", Effect: "none", Outputs: []string{"main"},
+		Description: "Runs once for each contact enrolled in a sales sequence (Go to market), and is cancelled when the contact leaves it (a reply, a meeting, an unsubscribe, by hand); $trigger is {enrollment, sequence, round, owner, email, contact}. Made by gtm.newSequence, which sets its sequence",
+		Input:       json.RawMessage(`{"type":"object","properties":{"sequence":{"type":"string","title":"Sequence","description":"The sequence's id, the workflow's own"}},"required":["sequence"]}`)},
 }
 
 // skipped are tool families a workflow step never runs: building apps,

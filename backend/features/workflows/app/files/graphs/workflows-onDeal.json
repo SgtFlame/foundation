@@ -55,7 +55,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{fire: record != nil, kind: \"trigger.crm\", key: \"crmDeal\", event: event, source: string(id) + \"-\" + string(int(record?._seq ?? 0)),\n data: {event: event, id: string(id), record: record, old: old,\n   stage: st == nil ? nil : {id: string(st._id), name: st.name, category: st.category},\n   moved: old != nil \u0026\u0026 (\"stage\" in old) \u0026\u0026 string(old.stage ?? \"\") != string(record?.stage ?? \"\"),\n   won: st != nil \u0026\u0026 st.category == \"won\" \u0026\u0026 (old == nil || ((\"stage\" in old) \u0026\u0026 string(old.stage ?? \"\") != string(record?.stage ?? \"\")))}}"
+        "expr": "{fire: record != nil, kind: \"trigger.crm\", key: \"crmDeal\", event: event, source: string(id) + \"-\" + string(seq),\n data: {event: event, id: string(id), record: record, old: old,\n   stage: st == nil ? nil : {id: string(st._id), name: st.name, category: st.category},\n   moved: old != nil && (\"stage\" in old) && string(old.stage ?? \"\") != string(record?.stage ?? \"\"),\n   won: st != nil && st.category == \"won\" && (old == nil || ((\"stage\" in old) && string(old.stage ?? \"\") != string(record?.stage ?? \"\")))}}"
       }
     },
     {
@@ -401,6 +401,16 @@
       "to": {
         "node": "fire",
         "pin": "source"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "seq"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "seq"
       }
     }
   ]

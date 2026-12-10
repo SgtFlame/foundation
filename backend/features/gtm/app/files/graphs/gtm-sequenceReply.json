@@ -1,0 +1,1754 @@
+{
+  "id": "gtm-sequenceReply",
+  "name": "Read a reply to a sequence",
+  "description": "The job reading one message that arrived in a rep's mailbox (forge 62e-3), as the app: fetches it, matches its In-Reply-To or References to a sequence email's Message-ID (nothing more to do when none matches), keeps it as a gtmSequenceReply, runs the reply classifier (gtm-replyClassifier) and acts: interested or not a fit takes the contact out (replied, notFit) when the sequence exits on replies; not now takes them out and enrolls them again on the date named (resumeAt); unsubscribe takes them out and withdraws the sequence's topic consent (or suppresses the address when the topic is not one); a bounce takes them out and suppresses the address; an out-of-office reply changes nothing. The owner is told of every reply but out-of-office ones and bounces.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The mailbox connection"
+          },
+          {
+            "id": "folder",
+            "type": "string",
+            "description": "The folder"
+          },
+          {
+            "id": "uid",
+            "type": "number",
+            "description": "The message's UID"
+          },
+          {
+            "id": "uidValidity",
+            "type": "number",
+            "description": "The folder's UIDVALIDITY"
+          },
+          {
+            "id": "owner",
+            "type": "string",
+            "description": "The mailbox's owner (user id)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fetch",
+      "type": "connector.call",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "contract": "mail.mailbox@1",
+        "operation": "fetch",
+        "inputs": [
+          {
+            "id": "folder",
+            "name": "Folder",
+            "type": "string",
+            "description": "The folder"
+          },
+          {
+            "id": "uid",
+            "name": "Uid",
+            "type": "number",
+            "description": "The message's UID"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "from",
+            "name": "From",
+            "type": "json",
+            "description": "Who wrote it"
+          },
+          {
+            "id": "headers",
+            "name": "Headers",
+            "type": "json",
+            "description": "Its other headers"
+          },
+          {
+            "id": "inReplyTo",
+            "name": "InReplyTo",
+            "type": "string",
+            "description": "The Message-ID it replies to"
+          },
+          {
+            "id": "messageId",
+            "name": "MessageId",
+            "type": "string",
+            "description": "Its Message-ID"
+          },
+          {
+            "id": "references",
+            "name": "References",
+            "type": "json",
+            "description": "The Message-IDs of its thread"
+          },
+          {
+            "id": "snippet",
+            "name": "Snippet",
+            "type": "string",
+            "description": "The start of its text"
+          },
+          {
+            "id": "subject",
+            "name": "Subject",
+            "type": "string",
+            "description": "Its subject"
+          },
+          {
+            "id": "text",
+            "name": "Text",
+            "type": "string",
+            "description": "Its text"
+          }
+        ],
+        "connection": true,
+        "effect": "read",
+        "sample": {
+          "messageId": "r2@acme.example",
+          "inReplyTo": "sq-1@ledgerly.test",
+          "references": [
+            "sq-1@ledgerly.test"
+          ],
+          "from": {
+            "address": "dana@acme.example"
+          },
+          "subject": "Re: Quick question",
+          "text": "Yes, let's talk.",
+          "snippet": "Yes, let's talk.",
+          "headers": {}
+        },
+        "title": "Fetch the message"
+      }
+    },
+    {
+      "id": "msg",
+      "type": "data.expression",
+      "title": "The message",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{messageId: mid, inReplyTo: irt, references: refs, from: frm, subject: subj, text: txt, snippet: snip, headers: hdrs}"
+      }
+    },
+    {
+      "id": "ids",
+      "type": "data.expression",
+      "title": "The Message-IDs it answers",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let m = message ?? {};\nfilter(map(concat([string(m?.inReplyTo ?? \"\")], map(m?.references ?? [], string(#))), trim(replace(replace(#, \"\u003c\", \"\"), \"\u003e\", \"\"))), {# != \"\"})"
+      }
+    },
+    {
+      "id": "sendQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"messageId\", op: \"in\", value: len(ids) \u003e 0 ? ids : [\"none\"]}, limit: 10}"
+      }
+    },
+    {
+      "id": "sends",
+      "type": "records.query",
+      "title": "The sequence emails it answers",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSequenceSend"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "len(sends ?? []) \u003e 0 ? string(sends[0].enrollment) : \"none\""
+      }
+    },
+    {
+      "id": "enr",
+      "type": "records.get",
+      "title": "The enrollment",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "seqId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(e?.sequence ?? \"\") == \"\" ? \"none\" : string(e.sequence)"
+      }
+    },
+    {
+      "id": "seq",
+      "type": "records.get",
+      "title": "The sequence",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSequence"
+      }
+    },
+    {
+      "id": "topicId",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(sq?.topic ?? \"\") == \"\" ? \"sales\" : string(sq.topic)"
+      }
+    },
+    {
+      "id": "topic",
+      "type": "records.get",
+      "title": "The consent topic",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmTopic"
+      }
+    },
+    {
+      "id": "matched",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(sends ?? []) \u003e 0 \u0026\u0026 e != nil"
+      }
+    },
+    {
+      "id": "matchIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "facts",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let m = message ?? {};\n{subject: string(m?.subject ?? \"\"), text: string(m?.text ?? m?.snippet ?? \"\"), from: string(m?.from?.address ?? \"\"),\n autoSubmitted: string(m?.headers?.[\"Auto-Submitted\"] ?? m?.headers?.[\"auto-submitted\"] ?? \"\"), today: now().UTC().Format(\"2006-01-02\")}"
+      }
+    },
+    {
+      "id": "classify",
+      "type": "flow.callGraph",
+      "title": "Classify the reply",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "graph": "gtm-replyClassifier",
+        "inputs": [
+          {
+            "id": "facts",
+            "name": "facts",
+            "type": "json",
+            "description": "{subject, text, from, autoSubmitted, today (YYYY-MM-DD)}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "class",
+            "name": "class",
+            "type": "string",
+            "optional": true,
+            "description": "interested, notNow, notFit, unsubscribe, outOfOffice or bounce"
+          },
+          {
+            "id": "until",
+            "name": "until",
+            "type": "string",
+            "optional": true,
+            "description": "For notNow and outOfOffice, the date named, YYYY-MM-DD; else empty"
+          },
+          {
+            "id": "reason",
+            "name": "reason",
+            "type": "string",
+            "optional": true,
+            "description": "Why, in a sentence"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let m = message ?? {};\nlet st = string(e?.status ?? \"\");\nlet live = st in [\"active\", \"paused\"];\nlet onReply = sq?.exitOnReply != false;\nlet c = string(cls ?? \"interested\");\nlet addr = lower(trim(string(m?.from?.address ?? e?.email ?? \"\")));\nlet bounced = lower(trim(string(e?.email ?? \"\")));\nlet rid = \"rp-\" + string(conn) + \"-\" + string(int(uv ?? 0)) + \"-\" + string(int(uid ?? 0));\nlet exitWhy = c == \"unsubscribe\" ? \"unsubscribed\" : c == \"bounce\" ? \"bounced\" : c == \"notNow\" ? \"not now\" : c == \"notFit\" ? \"not a fit\" : c == \"interested\" ? \"replied\" : \"\";\nlet doExit = live \u0026\u0026 exitWhy != \"\" \u0026\u0026 (c in [\"unsubscribe\", \"bounce\"] || onReply);\nlet resumeAt = c == \"notNow\" \u0026\u0026 string(until ?? \"\") != \"\" ? string(until) + \"T\" + \"09:00:00Z\" : \"\";\n{rid: rid,\n reply: {entity: \"gtmSequenceReply\", values: fromPairs(filter(toPairs({send: string(sends[0]._id), enrollment: eid, sequence: string(e?.sequence ?? \"\"), contact: string(e?.contact ?? \"\"),\n   owner: string(e?.owner ?? owner ?? \"\"), from: addr, subject: string(m?.subject ?? \"\"), snippet: string(m?.snippet ?? \"\"), messageId: string(m?.messageId ?? \"\"),\n   receivedAt: clock, class: c, until: string(until ?? \"\") == \"\" ? nil : string(until), reason: string(why ?? \"\")}), {#[1] != nil}))},\n exit: doExit, exitArgs: {why: exitWhy},\n resume: doExit \u0026\u0026 resumeAt != \"\", resumeAt: resumeAt,\n resumeArgs: {entity: \"gtmEnrollment\", set: {resumeAt: resumeAt}},\n resumeJob: \"gtm-resume-\" + eid + \"-\" + string(int(e?.round ?? 1)), resumeInputs: {enrollment: eid},\n consent: c == \"unsubscribe\" \u0026\u0026 topicRec != nil, consentId: rid,\n consentArgs: {contact: string(e?.contact ?? \"\"), topic: topicKey, state: \"withdrawn\", how: \"conversation\", note: \"Asked to stop in a reply to a sales sequence\"},\n suppress: c == \"bounce\" || (c == \"unsubscribe\" \u0026\u0026 topicRec == nil), suppressId: rid,\n suppressArgs: {value: c == \"bounce\" ? bounced : addr, reason: c == \"bounce\" ? \"bounced\" : \"unsubscribed\", note: \"From a reply to a sales sequence\"},\n notify: c in [\"interested\", \"notNow\", \"notFit\", \"unsubscribe\"] \u0026\u0026 string(e?.owner ?? \"\") != \"\",\n note: {recipients: string(e?.owner ?? \"\"), title: string(m?.from?.name ?? addr) + \" replied to \" + string(sq?.name ?? \"a sequence\") + \": \" + c,\n        body: string(why ?? \"\"), link: \"workbench:crmContact/\" + string(e?.contact ?? \"\"), key: \"gtm:reply:\" + rid}}"
+      }
+    },
+    {
+      "id": "keepArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.reply"
+      }
+    },
+    {
+      "id": "rid",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.rid"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "title": "Keep the reply",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "seq0",
+      "type": "flow.sequence",
+      "title": "Act on it",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "count": 4
+      }
+    },
+    {
+      "id": "doExit",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.exit"
+      }
+    },
+    {
+      "id": "exitIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 5440,
+        "y": 0
+      }
+    },
+    {
+      "id": "exitArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.exitArgs"
+      }
+    },
+    {
+      "id": "exitIt",
+      "type": "live.sendCommand",
+      "title": "Take the contact out",
+      "position": {
+        "x": 5780,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.enrollment.exit"
+      }
+    },
+    {
+      "id": "doResume",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.resume"
+      }
+    },
+    {
+      "id": "resumeIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 6120,
+        "y": 0
+      }
+    },
+    {
+      "id": "resumeArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.resumeArgs"
+      }
+    },
+    {
+      "id": "markResume",
+      "type": "live.sendCommand",
+      "title": "When to try again",
+      "position": {
+        "x": 6460,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "resumeJob",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.resumeJob"
+      }
+    },
+    {
+      "id": "resumeAt",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.resumeAt"
+      }
+    },
+    {
+      "id": "resumeInputs",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.resumeInputs"
+      }
+    },
+    {
+      "id": "resumeLater",
+      "type": "jobs.enqueue",
+      "title": "Enroll again on that date",
+      "position": {
+        "x": 6800,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-sequenceResume"
+      }
+    },
+    {
+      "id": "doConsent",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 1800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.consent"
+      }
+    },
+    {
+      "id": "consentIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 5440,
+        "y": 200
+      }
+    },
+    {
+      "id": "consentId",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 2000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.consentId"
+      }
+    },
+    {
+      "id": "consentArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 2200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.consentArgs"
+      }
+    },
+    {
+      "id": "withdraw",
+      "type": "live.sendCommand",
+      "title": "Withdraw the topic's consent",
+      "position": {
+        "x": 5780,
+        "y": 200
+      },
+      "config": {
+        "command": "gtm.consent.record"
+      }
+    },
+    {
+      "id": "doSuppress",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 2400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.suppress"
+      }
+    },
+    {
+      "id": "suppressIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 5440,
+        "y": 400
+      }
+    },
+    {
+      "id": "suppressId",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 2600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.suppressId"
+      }
+    },
+    {
+      "id": "suppressArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 2800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.suppressArgs"
+      }
+    },
+    {
+      "id": "suppress",
+      "type": "live.sendCommand",
+      "title": "Suppress the address",
+      "position": {
+        "x": 5780,
+        "y": 400
+      },
+      "config": {
+        "command": "gtm.suppress"
+      }
+    },
+    {
+      "id": "doNotify",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 3000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.notify"
+      }
+    },
+    {
+      "id": "notifyIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 5440,
+        "y": 600
+      }
+    },
+    {
+      "id": "nRecipients",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 3200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.note.recipients"
+      }
+    },
+    {
+      "id": "nTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 3400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.note.title"
+      }
+    },
+    {
+      "id": "nBody",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 3600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.note.body"
+      }
+    },
+    {
+      "id": "nLink",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 3800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.note.link"
+      }
+    },
+    {
+      "id": "nKey",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 4000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.note.key"
+      }
+    },
+    {
+      "id": "tell",
+      "type": "notify.send",
+      "title": "Tell the owner",
+      "position": {
+        "x": 5780,
+        "y": 600
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "fetch",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "folder"
+      },
+      "to": {
+        "node": "fetch",
+        "pin": "folder"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "uid"
+      },
+      "to": {
+        "node": "fetch",
+        "pin": "uid"
+      }
+    },
+    {
+      "from": {
+        "node": "fetch",
+        "pin": "messageId"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "fetch",
+        "pin": "inReplyTo"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "irt"
+      }
+    },
+    {
+      "from": {
+        "node": "fetch",
+        "pin": "references"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "refs"
+      }
+    },
+    {
+      "from": {
+        "node": "fetch",
+        "pin": "from"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "frm"
+      }
+    },
+    {
+      "from": {
+        "node": "fetch",
+        "pin": "subject"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "subj"
+      }
+    },
+    {
+      "from": {
+        "node": "fetch",
+        "pin": "text"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "txt"
+      }
+    },
+    {
+      "from": {
+        "node": "fetch",
+        "pin": "snippet"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "snip"
+      }
+    },
+    {
+      "from": {
+        "node": "fetch",
+        "pin": "headers"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "hdrs"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sendQ",
+        "pin": "ids"
+      }
+    },
+    {
+      "from": {
+        "node": "sendQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sends",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "sends",
+        "pin": "records"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "sends"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enr",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "enr",
+        "pin": "record"
+      },
+      "to": {
+        "node": "seqId",
+        "pin": "e"
+      }
+    },
+    {
+      "from": {
+        "node": "seqId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "record"
+      },
+      "to": {
+        "node": "topicId",
+        "pin": "sq"
+      }
+    },
+    {
+      "from": {
+        "node": "topicId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "topic",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "sends",
+        "pin": "records"
+      },
+      "to": {
+        "node": "matched",
+        "pin": "sends"
+      }
+    },
+    {
+      "from": {
+        "node": "enr",
+        "pin": "record"
+      },
+      "to": {
+        "node": "matched",
+        "pin": "e"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "fetch",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fetch",
+        "pin": "then"
+      },
+      "to": {
+        "node": "matchIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "matched",
+        "pin": "value"
+      },
+      "to": {
+        "node": "matchIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "matchIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "classify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "classify",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "enr",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "e"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sq"
+      }
+    },
+    {
+      "from": {
+        "node": "sends",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sends"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "eid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "conn"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "uidValidity"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "uv"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "uid"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "uid"
+      }
+    },
+    {
+      "from": {
+        "node": "classify",
+        "pin": "class"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "cls"
+      }
+    },
+    {
+      "from": {
+        "node": "classify",
+        "pin": "until"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "until"
+      }
+    },
+    {
+      "from": {
+        "node": "classify",
+        "pin": "reason"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "topic",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "topicRec"
+      }
+    },
+    {
+      "from": {
+        "node": "topicId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "topicKey"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "classify",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "keepArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "seq0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "seq0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doExit",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq0",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "exitIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doExit",
+        "pin": "value"
+      },
+      "to": {
+        "node": "exitIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "exitArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "exitIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "exitIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "exitIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "exitArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "exitIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doResume",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "exitIt",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "resumeIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doResume",
+        "pin": "value"
+      },
+      "to": {
+        "node": "resumeIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "resumeArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "resumeIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "markResume",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markResume",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "resumeArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markResume",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "resumeJob",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "resumeAt",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "resumeInputs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "markResume",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "resumeLater",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "resumeJob",
+        "pin": "value"
+      },
+      "to": {
+        "node": "resumeLater",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "resumeAt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "resumeLater",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "resumeInputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "resumeLater",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doConsent",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq0",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "consentIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doConsent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consentIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consentId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consentArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "consentIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "withdraw",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "consentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "withdraw",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "consentArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "withdraw",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doSuppress",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq0",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "suppressIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doSuppress",
+        "pin": "value"
+      },
+      "to": {
+        "node": "suppressIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "suppressId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "suppressArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "suppressIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "suppress",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "suppressId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "suppress",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "suppressArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "suppress",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doNotify",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq0",
+        "pin": "then4"
+      },
+      "to": {
+        "node": "notifyIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doNotify",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notifyIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nRecipients",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nTitle",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nBody",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nLink",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "notifyIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "nRecipients",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "nTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "nBody",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "nLink",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "nKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "key"
+      }
+    }
+  ]
+}

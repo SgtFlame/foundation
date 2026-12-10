@@ -1,0 +1,292 @@
+{
+  "id": "gtm-onSequenceReply",
+  "name": "A message arrived in a rep's mailbox",
+  "description": "When a message arrives in the inbox of a mailbox connection a rep's gtmMailbox holds (forge 62e-3), enqueues reading it (gtm-sequenceReply) as the app, one job per message (connection, UIDVALIDITY and UID), so a reply to a sequence email is classified and acted on once. Messages of other connections and folders are left alone.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "connector.on",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "contract": "mail.mailbox@1",
+        "event": "messageArrived",
+        "outputs": [
+          {
+            "id": "folder",
+            "name": "Folder",
+            "type": "string",
+            "description": "The folder it is in"
+          },
+          {
+            "id": "uid",
+            "name": "Uid",
+            "type": "number",
+            "description": "Its UID in the folder"
+          },
+          {
+            "id": "uidValidity",
+            "name": "UidValidity",
+            "type": "number",
+            "description": "The folder's UIDVALIDITY"
+          },
+          {
+            "id": "messageId",
+            "name": "MessageId",
+            "type": "string",
+            "description": "Its Message-ID"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {mailbox: string(connection ?? \"none\")}, limit: 1}"
+      }
+    },
+    {
+      "id": "boxes",
+      "type": "records.query",
+      "title": "The rep's mailbox holding the connection",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmMailbox"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{go: len(boxes ?? []) \u003e 0 \u0026\u0026 upper(string(folder ?? \"\")) == \"INBOX\",\n id: \"gtm-reply-\" + string(connection) + \"-\" + string(int(uidValidity ?? 0)) + \"-\" + string(int(uid ?? 0)),\n inputs: {connection: string(connection), folder: string(folder), uid: int(uid ?? 0), uidValidity: int(uidValidity ?? 0), owner: len(boxes ?? []) \u003e 0 ? string(boxes[0].owner ?? \"\") : \"\"}}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.inputs"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Read it in the background",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-sequenceReply"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "q",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "boxes",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "boxes",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "boxes"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "folder"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "folder"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "uid"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "uid"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "uidValidity"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "uidValidity"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    }
+  ]
+}

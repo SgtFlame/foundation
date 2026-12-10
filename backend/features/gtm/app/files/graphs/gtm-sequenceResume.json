@@ -1,0 +1,209 @@
+{
+  "id": "gtm-sequenceResume",
+  "name": "Enroll a contact again after not now",
+  "description": "The job enrolling a contact in a sequence again on the date their not-now reply named (forge 62e-3), as the app: only while the enrollment is still exited as not now with that resumeAt, with the same owner, through gtm.enroll (which checks consent and suppressions again and starts a new round).",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "enrollment",
+            "type": "string",
+            "description": "The enrollment"
+          }
+        ]
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(enrollment ?? \"\") == \"\" ? \"none\" : string(enrollment)"
+      }
+    },
+    {
+      "id": "enr",
+      "type": "records.get",
+      "title": "The enrollment",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{go: e != nil \u0026\u0026 string(e.status ?? \"\") == \"exited\" \u0026\u0026 string(e.why ?? \"\") == \"not now\" \u0026\u0026 string(e?.resumeAt ?? \"\") != \"\",\n args: {sequence: string(e?.sequence ?? \"\"), contact: string(e?.contact ?? \"\"), owner: string(e?.owner ?? \"\")}}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "enroll",
+      "type": "live.sendCommand",
+      "title": "Enroll again",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.enroll"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "enrollment"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "enrollment"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enr",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "enr",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "e"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enroll",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enroll",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enroll",
+        "pin": "args"
+      }
+    }
+  ]
+}

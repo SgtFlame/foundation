@@ -1,0 +1,684 @@
+{
+  "id": "fn-gtm-sequenceEmail",
+  "name": "Sequence email",
+  "description": "A sales sequence's email step (forge 62e-2), run by the sequence's workflow as its agent: queues one email to the enrolled contact as a gtmSequenceSend (drafting first when the sequence has an SDR agent, forge 62e-4) named by the step's call key (so a step tried again queues it once), for the Go to market app to send from the owner's mailbox in its window and under its daily cap. A contact no longer active in the sequence gets nothing. Leave the subject empty to reply in the thread of the round's first email.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "enrollment",
+            "type": "string",
+            "description": "The enrollment, {{ $trigger.enrollment }} in a sequence"
+          },
+          {
+            "id": "subject",
+            "type": "string",
+            "optional": true,
+            "description": "The subject; empty to follow up in the same thread (Re:)"
+          },
+          {
+            "id": "body",
+            "type": "string",
+            "description": "The email, in Markdown, with its merge fields filled (such as {{ $trigger.contact.name }}); the mailbox's signature is put under it"
+          },
+          {
+            "id": "callKey",
+            "type": "string",
+            "optional": true,
+            "description": "The step's call key, given by the caller"
+          }
+        ]
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(enrollment ?? \"\") == \"\" ? \"none\" : string(enrollment)"
+      }
+    },
+    {
+      "id": "enr",
+      "type": "records.get",
+      "title": "The enrollment",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "seqId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(e?.sequence ?? \"\") == \"\" ? \"none\" : string(e.sequence)"
+      }
+    },
+    {
+      "id": "seq",
+      "type": "records.get",
+      "title": "The sequence",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSequence"
+      }
+    },
+    {
+      "id": "agentId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(seq?.sdrAgent ?? \"\") == \"\" ? \"none\" : string(seq.sdrAgent)"
+      }
+    },
+    {
+      "id": "agent",
+      "type": "records.get",
+      "title": "Its SDR agent (forge 62e-4)",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSdrAgent"
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let k = string(callKey ?? \"\");\nlet st = agent != nil \u0026\u0026 (agent.enabled ?? true) ? \"drafting\" : \"queued\";\nlet id = k != \"\" \u0026\u0026 k matches \"^[A-Za-z0-9_-]+$\" \u0026\u0026 len(k) \u003c= 120 ? \"sq-\" + k : \"sq-\" + string(fresh);\n{skip: e == nil ? \"there is no enrollment \" + eid : string(e.status ?? \"\") != \"active\" ? \"the contact is \" + string(e.status) + \" (\" + string(e.why ?? \"\") + \")\" : trim(string(body ?? \"\")) == \"\" ? \"the email has no body\" : \"\",\n id: id,\n args: {entity: \"gtmSequenceSend\", values: {enrollment: eid, sequence: string(e?.sequence ?? \"\"), contact: string(e?.contact ?? \"\"), owner: string(e?.owner ?? \"\"),\n        round: int(e?.round ?? 1), to: string(e?.email ?? \"\"), subject: trim(string(subject ?? \"\")), body: string(body ?? \"\"), status: st}},\n status: st}"
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.skip != \"\""
+      }
+    },
+    {
+      "id": "skipIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.skip"
+      }
+    },
+    {
+      "id": "skipStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipOut",
+      "type": "flow.return",
+      "title": "Nothing to send",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "type": "string",
+            "description": "The queued send's id"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "queued, drafting (its SDR agent writes it first), or skipped"
+          },
+          {
+            "id": "why",
+            "type": "string",
+            "description": "Why it was skipped"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "queue",
+      "type": "live.sendCommand",
+      "title": "Queue the email",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "again",
+      "type": "data.expression",
+      "title": "Queued already by an earlier try",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(message ?? \"\") contains \"already a record\""
+      }
+    },
+    {
+      "id": "againIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4080,
+        "y": 0
+      }
+    },
+    {
+      "id": "failOut",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "type": "string",
+            "description": "The queued send's id"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "queued, drafting (its SDR agent writes it first), or skipped"
+          },
+          {
+            "id": "why",
+            "type": "string",
+            "description": "Why it was skipped"
+          }
+        ]
+      }
+    },
+    {
+      "id": "queued",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.status"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "type": "string",
+            "description": "The queued send's id"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "queued, drafting (its SDR agent writes it first), or skipped"
+          },
+          {
+            "id": "why",
+            "type": "string",
+            "description": "Why it was skipped"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "enrollment"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "enrollment"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enr",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "enr",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "e"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "eid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subject"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "subject"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "body"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "callKey"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "callKey"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "fresh"
+      }
+    },
+    {
+      "from": {
+        "node": "enr",
+        "pin": "record"
+      },
+      "to": {
+        "node": "seqId",
+        "pin": "e"
+      }
+    },
+    {
+      "from": {
+        "node": "seqId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "record"
+      },
+      "to": {
+        "node": "agentId",
+        "pin": "seq"
+      }
+    },
+    {
+      "from": {
+        "node": "agentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "queued",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "skipIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "skipIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "skipOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipOut",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "skipWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipOut",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "skipIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "queue",
+        "pin": "message"
+      },
+      "to": {
+        "node": "again",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "queue",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "againIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "again",
+        "pin": "value"
+      },
+      "to": {
+        "node": "againIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "againIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "againIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "queue",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "queue",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "queued",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "status"
+      }
+    }
+  ]
+}

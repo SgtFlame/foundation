@@ -402,7 +402,8 @@ func (r *Runner) onEvent(t *tenant, app, trigger, graph, node, queue string, own
 		return
 	}
 	e.Stream, e.Seq = md.Stream, md.Sequence.Stream
-	inputs, _ := json.Marshal(map[string]any{"event": e})
+	// the event keeps its place, which its JSON leaves out (forge 62e-5)
+	inputs, _ := json.Marshal(map[string]any{"event": e, "stream": e.Stream, "seq": e.Seq})
 	id := fmt.Sprintf("%s-%s-%d", app, trigger, e.Seq)
 	req := Request{ID: id, Graph: graph, Event: node, Trigger: trigger, App: app, Inputs: inputs, Queue: queue,
 		As: features.AppPrincipal(t.id, app).Ref(), Request: e.RequestID}

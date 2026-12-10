@@ -31,7 +31,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{fire: record != nil, kind: \"trigger.crm\", key: \"crmContact\", event: event, source: string(id) + \"-\" + string(int(record?._seq ?? 0)),\n data: {event: event, id: string(id), record: record, old: old}}"
+        "expr": "{fire: record != nil, kind: \"trigger.crm\", key: \"crmContact\", event: event, source: string(id) + \"-\" + string(seq),\n data: {event: event, id: string(id), record: record, old: old}}"
       }
     },
     {
@@ -347,6 +347,16 @@
       "to": {
         "node": "fire",
         "pin": "source"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "seq"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "seq"
       }
     }
   ]

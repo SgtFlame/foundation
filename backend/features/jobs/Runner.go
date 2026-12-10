@@ -635,6 +635,12 @@ func (r *Runner) inputs(args features.ServiceArgs, j Job, g cognition.Graph, inf
 	if err := json.Unmarshal(raw, &e); err != nil {
 		return "", nil, fmt.Errorf("the trigger's event cannot be read: %v", err)
 	}
+	if seq, ok := in["seq"].(float64); ok {
+		e.Seq = uint64(seq)
+	}
+	if stream, ok := in["stream"].(string); ok {
+		e.Stream = stream
+	}
 	out, err := te.Inputs(args, config, e)
 	return event, out, err
 }

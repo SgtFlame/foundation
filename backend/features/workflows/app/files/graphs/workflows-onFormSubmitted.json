@@ -30,7 +30,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{fire: record != nil, kind: \"trigger.form\", key: string(record?.form ?? \"\"), event: \"created\", source: string(id) + \"-\" + string(int(record?._seq ?? 0)),\n data: {id: string(id), form: string(record?.form ?? \"\"), answers: record?.answers ?? {}, at: record?.at}}"
+        "expr": "{fire: record != nil, kind: \"trigger.form\", key: string(record?.form ?? \"\"), event: \"created\", source: string(id) + \"-\" + string(seq),\n data: {id: string(id), form: string(record?.form ?? \"\"), answers: record?.answers ?? {}, at: record?.at}}"
       }
     },
     {
@@ -326,6 +326,16 @@
       "to": {
         "node": "fire",
         "pin": "source"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "seq"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "seq"
       }
     }
   ]

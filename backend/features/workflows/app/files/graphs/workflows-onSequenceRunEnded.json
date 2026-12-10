@@ -1,0 +1,277 @@
+{
+  "id": "workflows-onSequenceRunEnded",
+  "name": "A sequence's run ended (workflows)",
+  "description": "When a run started by a sales sequence ends (forge 62e-1), marks its enrollment finished, as the app: only while the enrollment is still active and names this run, and only at the sequence it read (expect), so an exit that came first is kept. A failed run ends the enrollment as finished with the failure as its why.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:workflows",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfExecution",
+        "ownChanges": true,
+        "events": [
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "enrollId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.trigger?.enrollment ?? \"\") == \"\" ? \"none\" : string(record.trigger.enrollment)"
+      }
+    },
+    {
+      "id": "enrollment",
+      "type": "records.get",
+      "title": "The enrollment",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let st = string(record?.status ?? \"\");\nlet ended = old != nil \u0026\u0026 \"status\" in old \u0026\u0026 string(old.status ?? \"\") == \"running\" \u0026\u0026 st != \"running\";\n{go: ended \u0026\u0026 enr != nil \u0026\u0026 string(enr?.status ?? \"\") == \"active\" \u0026\u0026 string(enr?.run ?? \"\") == string(id),\n args: {entity: \"gtmEnrollment\", expect: int(enr?._seq ?? 0),\n        set: {status: \"finished\", endedAt: clock, why: st == \"succeeded\" ? \"finished\" : st + \": \" + string(record?.error ?? \"\")}}}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "enrollId"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "finish",
+      "type": "live.sendCommand",
+      "title": "The enrollment is finished",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "enrollId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "enrollId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enrollment",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "enrollment",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "enr"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "enrollId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "enrollId"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "finish",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "finish",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "finish",
+        "pin": "args"
+      }
+    }
+  ]
+}
