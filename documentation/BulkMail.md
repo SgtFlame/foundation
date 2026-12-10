@@ -43,3 +43,7 @@ Wired from `features/wiring/mailbulk.go`. Tests: `go test ./features/mailbulk/..
 ## Built in forge 62c-1c
 
 **The shared send allowance** (`features/mailbulk/pace`): `pace.Take(ctx, kv, connection, n, Limits{Daily, PerSecond}, now)` reserves up to `n` sends from a connection's daily cap (per UTC day) and pace in the tenant's KV bucket `mailbulk_pace_<tenant>`, by compare-and-set, so processes sharing a connection never exceed it (`TestSharedCap`: four connections taking at once get exactly the cap). It gives `Granted` and the `Wait` before sending; past `MaxWait` (4 minutes), or with the day's cap spent, it reserves nothing and gives `ResumeAt`. The node *Send allowance* (`mail.bulkPace`; stubbed in sandboxed runs) wraps it, and the Go to market app's send job uses it ([GTM.md](GTM.md) › *Built in forge 62c-1c*).
+
+## Built in forge 62c-1d
+
+**Check sending domain** (`mail.domainCheck`, `dnscheck.Contribute(reg, resolver)`): `dnscheck.Run` as a node for actions, handlers, functions and agents, given the domain and identity.status's `records`; gives the `report` and `ready`. It reads the system's resolver unless given another; `dnscheck.Static` is a resolver over fixed records for tests and fixtures (every fixture that seeds the gtm app contributes the node). Forge's Go to market app shows it on its Sending tab with the provider's answer and a test send.

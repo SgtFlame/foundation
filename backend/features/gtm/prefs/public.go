@@ -43,7 +43,7 @@ type Server struct {
 	Deps func() Deps
 }
 
-// Register adds the preference routes to router (outside /api/v1: no session).
+// Register adds the preference routes and the link redirector (forge 62c-1d) to router (outside /api/v1: no session).
 func Register(router gin.IRouter, deps func() Deps) {
 	s := &Server{Deps: deps}
 	router.GET(Path+":token", s.get)
@@ -51,6 +51,8 @@ func Register(router gin.IRouter, deps func() Deps) {
 	router.POST(Path+":token/unsubscribe", s.oneClick)
 	router.GET(Path+":token/confirm/:topic", s.confirmPage)
 	router.POST(Path+":token/confirm/:topic", s.confirm)
+	router.GET(TrackPath+":token", s.track)
+	router.HEAD(TrackPath+":token", s.track)
 }
 
 //go:embed templates/*.html
