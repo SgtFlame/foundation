@@ -231,3 +231,6 @@ Built 2026-12-08. *Capacity* (`planner.capacity`, pure, `planner.Capacity`) spli
 
 ## Changed in forge 47e: the workload tool
 Built 2026-12-09. `calendar.workload {from?, weeks?}` (graph `fn-calendar-workload`, read) gives the `calCapacity` rows the planning job keeps (47d-1) for the weeks from the one holding `from` (this week) for `weeks` weeks (3, at most 12): per person and week their `name`, `week`, working, busy, available, planned and unplaced minutes and `percent`. It reads what the planner last wrote and plans nothing. Test: forge's golden test `timeline-workload-timer`.
+
+## Changed in forge 62g-1: open slots for booking pages
+`when.OpenSlots(OpenArgs)` gives every time on a grid (`Step`, 30 minutes by default) on which any of several people is free for `Duration` with `Before`/`After` buffers, inside their working hours and under a `DayLimit` of bookings a day (`Booked`), in time order, each given to the free person with the least `Load`, ties to the earlier person; at most `MaxOpenSlots`. It is the node *Open slots* (`time.openSlots`: people, durationMinutes, window, stepMinutes, bufferBefore, bufferAfter, load, booked, dayLimit, count → slots `{start, end, person, zone, local, free}`, count). Tests in `when/open_test.go` (round-robin, a daylight-saving change in New York, day limits and buffers).

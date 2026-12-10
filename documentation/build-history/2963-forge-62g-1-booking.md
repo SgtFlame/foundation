@@ -1,0 +1,3 @@
+## Forge 62g-1: demo booking pages
+
+*Open slots* (`time.openSlots`, `when.OpenSlots`: round-robin free times on a grid; [Calendar.md](../Calendar.md) › *Changed in forge 62g-1*) and the gtm app's booking pages: `gtmBookingPage`, `gtmBooking`, the claim `gtmBookingSlot` (`<rep>-<start>`, made in the booking's commit), `gtm.booking.make|cancel`, the tools `gtm.bookingSlots` and `gtm.bookingPage`, the trigger `onBooking` and the job `gtm-bookingFollow` (contact, deal, event, confirmation with an invitation, reminder, notification), the app-only role `bookingKeeper` ([GTM.md](../GTM.md) › *Built in forge 62g-1*). Book and offer times as the app (the public page, 62g-2): both read the reps' calendars. A trigger on records the app itself writes needs `ownChanges`.
