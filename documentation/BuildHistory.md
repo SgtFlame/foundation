@@ -1739,3 +1739,7 @@ The redirector `/t/<token>` and *Track links* (`gtm.trackLinks`) in `gtm/prefs`,
 ## Forge 62f-4: drafting landing pages, sign-ups naming their page
 
 `GTM.md` › *Changed in forge 62f-4*: the tool `gtm.landingDraft` (the Content writer's), the snippet's `axp=` and forms' `source.page`, and form touches taking the landing page and campaign of the visitor's view. Later parts read where a sign-up happened from the form touch's `landingPage`, `campaign` and `path`, never from the submission's referrer.
+
+## Forge 62h-3a and 62h-3b: LinkedIn profiles and X
+
+`Social.md` › *Built in forge 62h-3a* and *62h-3b*, `Connectors.md` › *Changed in forge 62h-3a*: the connector types `social.linkedin` (a person's own profile, Posts API, no counts) and `social.x` (X API v2 on the tenant's own X app), the OAuth providers `linkedin` and `x`, and the simulators `linkedinsim` and `xsim`. Later parts publish to them only through `social.publishing@1` (`gtm.post.schedule`), never their APIs; posting as a LinkedIn company page needs an app LinkedIn approves for its Community Management API, a provider of its own.
