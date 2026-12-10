@@ -123,7 +123,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let r = first(records ?? []);\nlet st = string(r?.status ?? \"\");\nlet k = string(kind ?? \"\");\nlet set = k == \"delivered\" ? (st in [\"bounced\", \"complained\"] ? nil : {status: \"delivered\"})\n  : k == \"bounced\" ? (string(bounceType ?? \"\") == \"permanent\" ? {status: \"bounced\", reason: string(reason ?? \"\")} : {reason: \"Bounced for now: \" + string(reason ?? \"\")})\n  : k == \"complained\" ? {status: \"complained\"}\n  : k == \"opened\" ? (string(r?.openedAt ?? \"\") == \"\" ? {openedAt: at} : nil)\n  : k == \"clicked\" ? (string(r?.clickedAt ?? \"\") == \"\" ? {clickedAt: at, lastUrl: string(url ?? \"\")} : {lastUrl: string(url ?? \"\")})\n  : nil;\nlet suppress = ((k == \"bounced\" \u0026\u0026 string(bounceType ?? \"\") == \"permanent\") || k == \"complained\") \u0026\u0026 addr != \"\" \u0026\u0026 len(already ?? []) == 0;\n{row: r == nil ? \"\" : string(r._id), send: string(r?.send ?? \"\"), set: r == nil ? nil : set,\n suppress: suppress, why: k == \"complained\" ? \"complained\" : \"bounced\",\n check: r != nil \u0026\u0026 k in [\"bounced\", \"complained\"]}"
+        "expr": "let r = first(records ?? []);\nlet st = string(r?.status ?? \"\");\nlet k = string(kind ?? \"\");\nlet set = k == \"delivered\" ? (st in [\"bounced\", \"complained\"] ? nil : {status: \"delivered\"})\n  : k == \"bounced\" ? (string(bounceType ?? \"\") == \"permanent\" ? {status: \"bounced\", reason: string(reason ?? \"\")} : {reason: \"Bounced for now: \" + string(reason ?? \"\")})\n  : k == \"complained\" ? {status: \"complained\"}\n  : k == \"opened\" ? (string(r?.openedAt ?? \"\") == \"\" ? {openedAt: at} : nil)\n  : k == \"clicked\" ? (string(r?.clickedAt ?? \"\") == \"\" ? {clickedAt: at, lastUrl: string(url ?? \"\")} : {lastUrl: string(url ?? \"\")})\n  : nil;\nlet suppress = ((k == \"bounced\" \u0026\u0026 string(bounceType ?? \"\") == \"permanent\") || k == \"complained\") \u0026\u0026 addr != \"\" \u0026\u0026 len(already ?? []) == 0;\n{row: r == nil ? \"\" : string(r._id), send: string(r?.send ?? \"\"), set: r == nil ? nil : set,\n suppress: suppress, why: k == \"complained\" ? \"complained\" : \"bounced\",\n check: r != nil \u0026\u0026 k in [\"bounced\", \"complained\"],\n early: r == nil \u0026\u0026 string(messageId ?? \"\") != \"\"}"
       }
     },
     {
@@ -235,11 +235,76 @@
       }
     },
     {
+      "id": "info",
+      "type": "jobs.info",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "early",
+      "type": "data.expression",
+      "title": "The send has not kept the message id yet",
+      "position": {
+        "x": 1700,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.early \u0026\u0026 attempt \u003c 5"
+      }
+    },
+    {
+      "id": "earlyIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "earlyWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"no send recipient has message \" + string(messageId) + \" yet\""
+      }
+    },
+    {
+      "id": "again",
+      "type": "jobs.fail",
+      "title": "Try again when the batch has kept its message ids",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "againAfter",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"2s\""
+      }
+    },
+    {
       "id": "check",
       "type": "data.expression",
       "position": {
         "x": 1700,
-        "y": 1000
+        "y": 1200
       },
       "config": {
         "type": "bool",
@@ -250,8 +315,8 @@
       "id": "checkIf",
       "type": "flow.branch",
       "position": {
-        "x": 3400,
-        "y": 0
+        "x": 3740,
+        "y": 200
       }
     },
     {
@@ -259,7 +324,7 @@
       "type": "data.expression",
       "position": {
         "x": 1700,
-        "y": 1200
+        "y": 1400
       },
       "config": {
         "type": "string",
@@ -283,7 +348,7 @@
       "type": "data.expression",
       "position": {
         "x": 1700,
-        "y": 1400
+        "y": 1600
       },
       "config": {
         "type": "json",
@@ -331,7 +396,7 @@
       "id": "pauseIf",
       "type": "flow.branch",
       "position": {
-        "x": 3740,
+        "x": 4080,
         "y": 0
       }
     },
@@ -352,7 +417,7 @@
       "type": "live.sendCommand",
       "title": "Pause the send",
       "position": {
-        "x": 4080,
+        "x": 4420,
         "y": 0
       },
       "config": {
@@ -364,7 +429,7 @@
       "type": "data.expression",
       "position": {
         "x": 0,
-        "y": 400
+        "y": 800
       },
       "config": {
         "type": "string",
@@ -376,7 +441,7 @@
       "type": "flow.return",
       "title": "Done",
       "position": {
-        "x": 4420,
+        "x": 4760,
         "y": 0
       },
       "config": {
@@ -469,6 +534,16 @@
       "to": {
         "node": "plan",
         "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "messageId"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "messageId"
       }
     },
     {
@@ -727,7 +802,7 @@
         "pin": "ok"
       },
       "to": {
-        "node": "checkIf",
+        "node": "earlyIf",
         "pin": "then"
       }
     },
@@ -737,13 +812,93 @@
         "pin": "rejected"
       },
       "to": {
-        "node": "checkIf",
+        "node": "earlyIf",
         "pin": "then"
       }
     },
     {
       "from": {
         "node": "supIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "earlyIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "early",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "info",
+        "pin": "attempt"
+      },
+      "to": {
+        "node": "early",
+        "pin": "attempt"
+      }
+    },
+    {
+      "from": {
+        "node": "early",
+        "pin": "value"
+      },
+      "to": {
+        "node": "earlyIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "earlyIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "again",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "messageId"
+      },
+      "to": {
+        "node": "earlyWhy",
+        "pin": "messageId"
+      }
+    },
+    {
+      "from": {
+        "node": "earlyWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "again",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "againAfter",
+        "pin": "value"
+      },
+      "to": {
+        "node": "again",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "earlyIf",
         "pin": "false"
       },
       "to": {

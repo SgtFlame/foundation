@@ -164,7 +164,7 @@
         "entity:gtmScoreRule.*",
         "entity:gtmScoreEvent.read",
         "entity:gtmSend.*",
-        "entity:gtmSendTo.read"
+        "entity:gtmSendTo.*"
       ]
     },
     {
