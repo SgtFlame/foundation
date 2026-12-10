@@ -1,0 +1,162 @@
+{
+  "id": "wfWorkflow",
+  "name": "Workflow",
+  "owner": "app:workflows",
+  "description": "A workflow (forge 50a): a trigger followed by steps, kept as its own wfNode and wfConnection records so two people editing two steps never collide. Publishing snapshots the steps into `published`, which runs use, so a draft being edited never changes a run. Each workflow is an agent: its steps run as it, holding only the app roles its publisher gave it.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What the workflow does, in a few words",
+      "required": true
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "longText",
+      "description": "What it is for, for the people who read it"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "draft until first published; published once a version runs",
+      "options": [
+        {
+          "id": "draft",
+          "name": "Draft"
+        },
+        {
+          "id": "published",
+          "name": "Published"
+        }
+      ],
+      "default": "draft"
+    },
+    {
+      "id": "active",
+      "name": "Active",
+      "type": "bool",
+      "description": "Whether its trigger starts runs; a manual run works either way once published",
+      "default": false
+    },
+    {
+      "id": "version",
+      "name": "Version",
+      "type": "number",
+      "description": "The published version runs use: 1 after the first publish",
+      "default": 0
+    },
+    {
+      "id": "published",
+      "name": "Published steps",
+      "type": "json",
+      "description": "The version runs use: {version, trigger: {id, action, params}, nodes: [{id, name, kind, action, params, retries}], connections: [{from, output, to}]}"
+    },
+    {
+      "id": "publishedAt",
+      "name": "Published at",
+      "type": "dateTime",
+      "description": "When the version was published"
+    },
+    {
+      "id": "publishedBy",
+      "name": "Published by",
+      "type": "relation",
+      "description": "Who published it; the roles it holds came from them",
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "triggerKind",
+      "name": "Trigger",
+      "type": "text",
+      "description": "The published trigger's kind, such as trigger.manual, which the trigger sources look workflows up by"
+    },
+    {
+      "id": "triggerKey",
+      "name": "Trigger key",
+      "type": "text",
+      "description": "What the published trigger listens to, such as a form's id, so a source finds its workflows by index"
+    },
+    {
+      "id": "roles",
+      "name": "May use",
+      "type": "list",
+      "description": "The app roles its steps run with, each <app>:<role> (crm:rep); granted to its agent when published by someone who may grant them",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      }
+    },
+    {
+      "id": "granted",
+      "name": "Granted",
+      "type": "list",
+      "description": "The roles its agent holds now, as last granted",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      }
+    },
+    {
+      "id": "vars",
+      "name": "Variables",
+      "type": "json",
+      "description": "Values its expressions read as $vars, by name"
+    },
+    {
+      "id": "retries",
+      "name": "Retries",
+      "type": "number",
+      "description": "How many times a failing step is tried again before the run fails, unless the step says otherwise",
+      "default": 2
+    },
+    {
+      "id": "maxRunsPerHour",
+      "name": "Runs per hour",
+      "type": "number",
+      "description": "Runs past this many in an hour are skipped (forge 50a-3)",
+      "default": 500
+    },
+    {
+      "id": "nextRunAt",
+      "name": "Next run",
+      "type": "dateTime",
+      "description": "When a schedule trigger is next due; the minute tick starts a run then and moves it on (forge 50a-3)"
+    },
+    {
+      "id": "hookSecret",
+      "name": "Webhook secret",
+      "type": "text",
+      "description": "The secret in a webhook trigger's address, /hooks/wf/<tenant>.<workflow>.<secret>, made when it is first published (forge 50a-3)"
+    },
+    {
+      "id": "principal",
+      "name": "Agent",
+      "type": "principal",
+      "description": "Makes the workflow an agent principal: its steps run as it, checked against the roles it holds alone",
+      "kind": "agent"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_trigger",
+      "fields": [
+        "triggerKind",
+        "triggerKey"
+      ]
+    },
+    {
+      "id": "by_name",
+      "fields": [
+        "name"
+      ]
+    }
+  ]
+}

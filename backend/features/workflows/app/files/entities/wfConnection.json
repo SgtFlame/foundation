@@ -1,0 +1,73 @@
+{
+  "id": "wfConnection",
+  "name": "Workflow connection",
+  "owner": "app:workflows",
+  "description": "Joins one step's output to the next step (forge 50a): output 0 is a step's main output, IF's true; 1 is IF's false.",
+  "titleField": "label",
+  "fields": [
+    {
+      "id": "workflow",
+      "name": "Workflow",
+      "type": "relation",
+      "description": "The workflow it belongs to",
+      "relation": {
+        "entity": "wfWorkflow"
+      },
+      "required": true
+    },
+    {
+      "id": "from",
+      "name": "From",
+      "type": "relation",
+      "description": "The step whose items leave",
+      "relation": {
+        "entity": "wfNode"
+      },
+      "required": true
+    },
+    {
+      "id": "output",
+      "name": "Output",
+      "type": "number",
+      "description": "Which of its outputs: 0 the main one (IF's true), 1 IF's false",
+      "default": 0
+    },
+    {
+      "id": "to",
+      "name": "To",
+      "type": "relation",
+      "description": "The step they go to",
+      "relation": {
+        "entity": "wfNode"
+      },
+      "required": true
+    },
+    {
+      "id": "label",
+      "name": "Label",
+      "type": "text",
+      "description": "from → to, for lists"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_workflow",
+      "fields": [
+        "workflow"
+      ]
+    },
+    {
+      "id": "by_from",
+      "fields": [
+        "from",
+        "output"
+      ]
+    },
+    {
+      "id": "by_to",
+      "fields": [
+        "to"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,275 @@
+{
+  "id": "workflows",
+  "name": "Workflows",
+  "icon": "account_tree",
+  "description": "The workflows library app (forge 50a): a trigger followed by steps that run Axiom's own tools, kept as records and interpreted by its graphs, so an edit takes effect on the next publish with nothing generated or deployed. Each workflow is an agent holding only the app roles its publisher gave it. Forge's Workflows app requires it for its pages.",
+  "entities": [
+    "wfWorkflow",
+    "wfNode",
+    "wfConnection",
+    "wfExecution",
+    "wfStep",
+    "formsSubmission",
+    "crmContact",
+    "crmCompany",
+    "crmDeal",
+    "taskItem",
+    "nexusMessage",
+    "nexusChannel"
+  ],
+  "commands": [
+    {
+      "type": "workflow.create",
+      "graph": "cmd-workflows-workflow-create",
+      "action": "entity:wfWorkflow.create",
+      "title": "Make a workflow",
+      "description": "Makes the target workflow (send a new id) as a draft with its trigger step (<target>-t): args {name, description?, trigger?} where trigger is a trigger kind (trigger.manual when left out)"
+    },
+    {
+      "type": "step.insert",
+      "graph": "cmd-workflows-step-insert",
+      "action": "entity:wfNode.create",
+      "title": "Insert a step",
+      "description": "Inserts the target step (send a new id) after a step: args {after, output?, action, name?, params?}. What followed that output of `after` now follows the new step; a name already used in the workflow gets a number"
+    },
+    {
+      "type": "node.remove",
+      "graph": "cmd-workflows-node-remove",
+      "action": "entity:wfNode.delete",
+      "title": "Remove a step",
+      "description": "Removes the target step and its connections, joining what came before it to what came after its main output, in one commit. The trigger cannot be removed"
+    },
+    {
+      "type": "connect",
+      "graph": "cmd-workflows-connect",
+      "action": "entity:wfConnection.create",
+      "title": "Connect two steps",
+      "description": "Makes the target connection (send a new id): args {from, output?, to}, both steps of one workflow; refused for a step joined to itself, to the trigger, or a connection that exists"
+    },
+    {
+      "type": "workflow.publish",
+      "graph": "cmd-workflows-workflow-publish",
+      "action": "entity:wfWorkflow.update",
+      "title": "Publish a workflow",
+      "description": "Checks the target workflow and snapshots its trigger, steps and connections as its next version, which runs use from then on; refused, with every problem, when a step runs nothing or the trigger is missing. workflows.publish sends it and then grants the agent its roles"
+    },
+    {
+      "type": "execution.start",
+      "graph": "cmd-workflows-execution-start",
+      "action": "entity:wfExecution.create",
+      "title": "Start a run",
+      "description": "Starts the target run (send a new id) of a published workflow: args {workflow, trigger?, mode?, from?: {node, items}, replayOf?}. It runs the published version as it is now; the app's trigger enqueues its first step"
+    },
+    {
+      "type": "execution.stepDone",
+      "graph": "cmd-workflows-execution-stepdone",
+      "action": "entity:wfExecution.update",
+      "title": "Settle a step",
+      "description": "Settles one step on the target run in one commit, as the app's runStep job sends it: records the step, enqueues the steps that follow and ends the run when none is left or the step failed; refused when the step is settled already, so a job run again settles it once"
+    },
+    {
+      "type": "execution.cancel",
+      "graph": "cmd-workflows-execution-cancel",
+      "action": "entity:wfExecution.update",
+      "title": "Cancel a run",
+      "description": "Cancels the target run: the steps still enqueued do nothing when they run. Refused when the run has ended"
+    }
+  ],
+  "queries": [],
+  "roles": [
+    {
+      "id": "builder",
+      "title": "Workflow builder",
+      "installer": true,
+      "description": "Makes, edits, publishes and runs workflows, and reads their runs",
+      "actions": [
+        "entity:wfWorkflow.*",
+        "entity:wfNode.*",
+        "entity:wfConnection.*",
+        "entity:wfExecution.*",
+        "entity:wfStep.*"
+      ]
+    },
+    {
+      "id": "viewer",
+      "title": "Workflow viewer",
+      "description": "Reads workflows and their runs",
+      "actions": [
+        "entity:wfWorkflow.read",
+        "entity:wfNode.read",
+        "entity:wfConnection.read",
+        "entity:wfExecution.read",
+        "entity:wfStep.read"
+      ]
+    },
+    {
+      "id": "triggerReader",
+      "title": "Workflow trigger reader",
+      "description": "Held by the Workflows app itself (forge 50a-3) so its triggers can read the form submissions, CRM records, tasks and messages that start workflows; grant it to no one",
+      "actions": [
+        "entity:formsSubmission.read",
+        "entity:crmContact.read",
+        "entity:crmCompany.read",
+        "entity:crmDeal.read",
+        "entity:taskItem.read",
+        "entity:nexusMessage.read",
+        "entity:nexusChannel.read"
+      ],
+      "agentWarning": "A Workflow trigger reader reads every form submission, CRM record, task and open-channel message"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list",
+      "graph": "fn-workflows-list",
+      "title": "List workflows",
+      "effect": "read",
+      "description": "The workflows with their status, whether active, version, trigger and step count"
+    },
+    {
+      "name": "describe",
+      "graph": "fn-workflows-describe",
+      "title": "Describe a workflow",
+      "effect": "read",
+      "description": "One workflow (by id or a part of its name) with its trigger and steps in order, each step's action and parameters, its connections, its published version and the roles it may use"
+    },
+    {
+      "name": "steps",
+      "graph": "fn-workflows-steps",
+      "title": "Workflow steps",
+      "effect": "read",
+      "description": "What a workflow step may run: the built-in steps and the installed apps' tools with their input fields (search narrows it), the triggers, and the functions {{ expressions }} may call"
+    },
+    {
+      "name": "publish",
+      "graph": "fn-workflows-publish",
+      "title": "Publish a workflow",
+      "effect": "write",
+      "description": "Publishes a workflow as its next version (args {workflow, active?}) and gives its agent the app roles it lists in May use, as the caller, who must be allowed to grant them; roles taken off the list are revoked"
+    },
+    {
+      "name": "run",
+      "graph": "fn-workflows-run",
+      "title": "Run a workflow",
+      "effect": "write",
+      "description": "Runs a published workflow now (args {workflow, data?}: data is its trigger data, $trigger), and gives the run's id; workflows.runs shows how it went"
+    },
+    {
+      "name": "runs",
+      "graph": "fn-workflows-runs",
+      "title": "Workflow runs",
+      "effect": "read",
+      "description": "A workflow's last runs (args {workflow, limit?}) with their status, or one run (args {run}) with each step's items, output and error"
+    },
+    {
+      "name": "replay",
+      "graph": "fn-workflows-replay",
+      "title": "Replay a step",
+      "effect": "write",
+      "description": "Starts a new run of the workflow's current published version from one step of an earlier run (args {step}: a wfStep id), with the items that step got, so a fixed step can be tried again without running the trigger again"
+    },
+    {
+      "name": "prune",
+      "graph": "fn-workflows-prune",
+      "title": "Prune workflow runs",
+      "effect": "write",
+      "description": "Deletes finished runs, with their steps, older than keepDays or past the newest keepRuns per workflow (args {keepDays?, keepRuns?}; the app's settings when left out); the app does it daily"
+    },
+    {
+      "name": "deleteRun",
+      "graph": "fn-workflows-deleteRun",
+      "title": "Delete a workflow run",
+      "effect": "write",
+      "description": "Deletes one finished run with its steps (args {run}); a running run is left alone"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "onExecution",
+      "graph": "workflows-onExecution",
+      "title": "A run started",
+      "description": "Enqueues a new run's first step as the app"
+    },
+    {
+      "id": "onMinute",
+      "graph": "workflows-onMinute",
+      "title": "Every minute",
+      "description": "Starts the runs of the schedule workflows that are due, once each, and moves their next run on"
+    },
+    {
+      "id": "onFormSubmitted",
+      "graph": "workflows-onFormSubmitted",
+      "title": "A form was submitted",
+      "description": "Starts the workflows listening to that form (forge 50a-3); runs only while Forms is installed"
+    },
+    {
+      "id": "onContact",
+      "graph": "workflows-onContact",
+      "title": "A CRM contact changed",
+      "description": "Starts the workflows listening to contacts being created or changed"
+    },
+    {
+      "id": "onCompany",
+      "graph": "workflows-onCompany",
+      "title": "A CRM company changed",
+      "description": "Starts the workflows listening to companies being created or changed"
+    },
+    {
+      "id": "onDeal",
+      "graph": "workflows-onDeal",
+      "title": "A CRM deal changed",
+      "description": "Starts the workflows listening to deals being created or changed"
+    },
+    {
+      "id": "onTask",
+      "graph": "workflows-onTask",
+      "title": "A task was created or completed",
+      "description": "Starts the workflows listening to tasks being created or completed"
+    },
+    {
+      "id": "onMessage",
+      "graph": "workflows-onMessage",
+      "title": "A message was posted",
+      "description": "Starts the workflows listening to messages in channels that are not private"
+    },
+    {
+      "id": "onDay",
+      "graph": "workflows-onDay",
+      "title": "Every day",
+      "description": "Deletes finished runs, with their steps, older than keepDays or past keepRuns per workflow (forge 50a-4)"
+    }
+  ],
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "keepDays": {
+          "type": "integer",
+          "title": "Keep runs for (days)",
+          "description": "Finished runs older than this are deleted with their steps each day",
+          "min": 1,
+          "max": 365
+        },
+        "keepRuns": {
+          "type": "integer",
+          "title": "Runs kept per workflow",
+          "description": "Past this many finished runs of one workflow, the oldest are deleted each day",
+          "min": 10,
+          "max": 100000
+        }
+      }
+    },
+    "defaults": {
+      "keepDays": 30,
+      "keepRuns": 1000
+    }
+  },
+  "requires": {
+    "optionalApps": [
+      "forms",
+      "crm",
+      "tasks",
+      "nexus"
+    ]
+  }
+}

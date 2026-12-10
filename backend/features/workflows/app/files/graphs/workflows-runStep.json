@@ -1,0 +1,1900 @@
+{
+  "id": "workflows-runStep",
+  "name": "Run a workflow step",
+  "description": "The job one step of a run is (forge 50a-2), as the app, keyed by the step's id (\u003crun\u003e-\u003chash of the step that led here\u003e): reads the run and does nothing when it has ended or the step is settled already; fills the step's parameters per item (Prepare step); runs a built-in step or the trigger at once, or calls the step's tool once per item as the workflow's agent (fn-workflows-callTool through Call graph's As agent, keyed \u003cstep\u003e-\u003citem\u003e, so a retried call commits once). A tool that fails (or answers with an `error`, as a manifest tool's graph does) is tried again by the job (Fail, retryable) while attempts stay within the step's retries (else the workflow's, 2 when neither says); then the step fails the run. Settles through workflows.execution.stepDone, which records the step and enqueues the steps that follow (Next steps) in one commit.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:workflows",
+  "variables": [
+    {
+      "id": "outputs",
+      "name": "Outputs",
+      "type": "json"
+    },
+    {
+      "id": "failure",
+      "name": "Failure",
+      "type": "string"
+    },
+    {
+      "id": "delay",
+      "name": "Delay",
+      "type": "number"
+    },
+    {
+      "id": "results",
+      "name": "Results",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "execution",
+            "type": "string",
+            "description": "The run's id"
+          },
+          {
+            "id": "step",
+            "type": "string",
+            "description": "This step's id in the run, its job's id too"
+          },
+          {
+            "id": "node",
+            "type": "string",
+            "description": "The workflow step's node id"
+          },
+          {
+            "id": "items",
+            "type": "json",
+            "description": "The items it runs on"
+          }
+        ]
+      }
+    },
+    {
+      "id": "exec",
+      "type": "records.get",
+      "title": "The run",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfExecution"
+      }
+    },
+    {
+      "id": "done",
+      "type": "records.get",
+      "title": "The step, if it is settled already",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfStep"
+      }
+    },
+    {
+      "id": "wfId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(exec?.workflow ?? \"none\")"
+      }
+    },
+    {
+      "id": "wf",
+      "type": "records.get",
+      "title": "The workflow",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfWorkflow"
+      }
+    },
+    {
+      "id": "stepsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {execution: execution}, limit: 1000}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "records.query",
+      "title": "The run's steps so far",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfStep"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "snap",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "exec?.snapshot ?? {}"
+      }
+    },
+    {
+      "id": "trig",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "exec?.trigger ?? {}"
+      }
+    },
+    {
+      "id": "vars",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "wf?.vars ?? {}"
+      }
+    },
+    {
+      "id": "prep",
+      "type": "workflows.prepare",
+      "title": "Fill its parameters",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "info",
+      "type": "jobs.info",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "live",
+      "type": "data.expression",
+      "title": "The run goes on and the step is not settled",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "exec != nil \u0026\u0026 string(exec?.status ?? \"\") == \"running\" \u0026\u0026 done == nil"
+      }
+    },
+    {
+      "id": "liveIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 200
+      }
+    },
+    {
+      "id": "skippedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Nothing to do",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, retry, settled or refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "isBuiltin",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "builtin == true"
+      }
+    },
+    {
+      "id": "builtinIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "bOut",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "outputs ?? []"
+      }
+    },
+    {
+      "id": "setBOut",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "variable": "outputs",
+        "type": "json"
+      }
+    },
+    {
+      "id": "bFail",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(failed ?? \"\")"
+      }
+    },
+    {
+      "id": "setBFail",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "variable": "failure",
+        "type": "string"
+      }
+    },
+    {
+      "id": "bDelay",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(delayMinutes ?? 0)"
+      }
+    },
+    {
+      "id": "setBDelay",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "variable": "delay",
+        "type": "number"
+      }
+    },
+    {
+      "id": "hasProblem",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(problem ?? \"\") != \"\" || found != true"
+      }
+    },
+    {
+      "id": "problemIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "pFail",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "found != true ? string(failed ?? \"\") : string(step?.name ?? \"\") + \": \" + string(problem)"
+      }
+    },
+    {
+      "id": "setPFail",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "variable": "failure",
+        "type": "string"
+      }
+    },
+    {
+      "id": "empty",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "[]"
+      }
+    },
+    {
+      "id": "setPOut",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "variable": "outputs",
+        "type": "json"
+      }
+    },
+    {
+      "id": "setRes0",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "callList",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "calls ?? []"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each item",
+      "position": {
+        "x": 3400,
+        "y": 400
+      }
+    },
+    {
+      "id": "action",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(step?.action ?? \"\")"
+      }
+    },
+    {
+      "id": "callArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.args ?? {}"
+      }
+    },
+    {
+      "id": "callKey",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "step + \"-\" + string(item.index ?? 0)"
+      }
+    },
+    {
+      "id": "callTool",
+      "type": "flow.callGraph",
+      "title": "Its tool, as the workflow",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-workflows-callTool",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "name",
+            "name": "name",
+            "type": "string",
+            "description": "The tool's name"
+          },
+          {
+            "id": "args",
+            "name": "args",
+            "type": "json",
+            "description": "Its arguments, the step's parameters filled for one item"
+          },
+          {
+            "id": "key",
+            "name": "key",
+            "type": "string",
+            "description": "The call's key, \u003cstep\u003e-\u003citem\u003e, so a retried call commits once"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json",
+            "optional": true,
+            "description": "The tool's result, the step's output item"
+          },
+          {
+            "id": "problem",
+            "name": "problem",
+            "type": "string",
+            "optional": true,
+            "description": "Why it failed, empty when it did not"
+          }
+        ]
+      }
+    },
+    {
+      "id": "resV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "resPlus",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "concat(got ?? [], [{result: result, problem: string(problem ?? \"\") != \"\" ? string(problem) : string(error ?? \"\") != \"\" ? string(error) : type(result) == \"map\" \u0026\u0026 string(result?.error ?? \"\") != \"\" ? string(result.error) : \"\"}])"
+      }
+    },
+    {
+      "id": "setRes",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "resAll",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "variable": "results",
+        "type": "json"
+      }
+    },
+    {
+      "id": "judge",
+      "type": "data.expression",
+      "title": "Whether it failed, and whether to try again",
+      "position": {
+        "x": 2040,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "let errs = filter(results ?? [], string(#.problem ?? \"\") != \"\");\nlet r = int(step?.retries ?? wf?.retries ?? 2);\nlet retries = r \u003c 0 ? 0 : r \u003e 5 ? 5 : r;\nlet why = len(errs) \u003e 0 ? string(step?.name ?? \"\") + \": \" + string(errs[0].problem) : \"\";\n{failed: why, retry: why != \"\" \u0026\u0026 int(attempt ?? 1) \u003c= retries,\n outputs: why != \"\" ? [] : [map(results ?? [], #.result ?? {})]}"
+      }
+    },
+    {
+      "id": "retry",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "judge.retry"
+      }
+    },
+    {
+      "id": "retryIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 400
+      }
+    },
+    {
+      "id": "retryWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "judge.failed"
+      }
+    },
+    {
+      "id": "again",
+      "type": "jobs.fail",
+      "title": "Try the step again",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "tOut",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "judge.outputs"
+      }
+    },
+    {
+      "id": "setTOut",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4080,
+        "y": 400
+      },
+      "config": {
+        "variable": "outputs",
+        "type": "json"
+      }
+    },
+    {
+      "id": "tFail",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "judge.failed"
+      }
+    },
+    {
+      "id": "setTFail",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "variable": "failure",
+        "type": "string"
+      }
+    },
+    {
+      "id": "outV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "variable": "outputs",
+        "type": "json"
+      }
+    },
+    {
+      "id": "failV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1600
+      },
+      "config": {
+        "variable": "failure",
+        "type": "string"
+      }
+    },
+    {
+      "id": "delayV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1800
+      },
+      "config": {
+        "variable": "delay",
+        "type": "number"
+      }
+    },
+    {
+      "id": "nodeId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(node ?? \"\")"
+      }
+    },
+    {
+      "id": "next",
+      "type": "workflows.next",
+      "title": "The steps that follow",
+      "position": {
+        "x": 1020,
+        "y": 400
+      }
+    },
+    {
+      "id": "doneArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1800
+      },
+      "config": {
+        "type": "json",
+        "expr": "let f = string(failure ?? \"\");\n{step: {id: step, node: nodeId, name: string(stepNode?.name ?? nodeId), action: string(stepNode?.action ?? \"\"), attempt: float(attempt ?? 1),\n   status: f != \"\" ? \"failed\" : \"succeeded\", input: items ?? [], output: f != \"\" ? [] : (outputs ?? []), error: f != \"\" ? f : nil, startedAt: clock},\n next: f != \"\" ? [] : (nextSteps ?? []), delayMinutes: float(delay ?? 0)}"
+      }
+    },
+    {
+      "id": "settle",
+      "type": "live.sendCommand",
+      "title": "Settle it on the run",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "command": "workflows.execution.stepDone"
+      }
+    },
+    {
+      "id": "settledStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"settled\""
+      }
+    },
+    {
+      "id": "settled",
+      "type": "flow.return",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, retry, settled or refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"refused\""
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 5100,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, retry, settled or refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "execution"
+      },
+      "to": {
+        "node": "exec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "step"
+      },
+      "to": {
+        "node": "done",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "exec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "wfId",
+        "pin": "exec"
+      }
+    },
+    {
+      "from": {
+        "node": "wfId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wf",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "execution"
+      },
+      "to": {
+        "node": "stepsQ",
+        "pin": "execution"
+      }
+    },
+    {
+      "from": {
+        "node": "stepsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "exec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "snap",
+        "pin": "exec"
+      }
+    },
+    {
+      "from": {
+        "node": "exec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "trig",
+        "pin": "exec"
+      }
+    },
+    {
+      "from": {
+        "node": "wf",
+        "pin": "record"
+      },
+      "to": {
+        "node": "vars",
+        "pin": "wf"
+      }
+    },
+    {
+      "from": {
+        "node": "snap",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "snapshot"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "node"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "node"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "items"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "trig",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "trigger"
+      }
+    },
+    {
+      "from": {
+        "node": "vars",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "vars"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "now"
+      }
+    },
+    {
+      "from": {
+        "node": "exec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "live",
+        "pin": "exec"
+      }
+    },
+    {
+      "from": {
+        "node": "done",
+        "pin": "record"
+      },
+      "to": {
+        "node": "live",
+        "pin": "done"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "liveIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "live",
+        "pin": "value"
+      },
+      "to": {
+        "node": "liveIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "liveIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skippedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "builtin"
+      },
+      "to": {
+        "node": "isBuiltin",
+        "pin": "builtin"
+      }
+    },
+    {
+      "from": {
+        "node": "liveIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "builtinIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isBuiltin",
+        "pin": "value"
+      },
+      "to": {
+        "node": "builtinIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "outputs"
+      },
+      "to": {
+        "node": "bOut",
+        "pin": "outputs"
+      }
+    },
+    {
+      "from": {
+        "node": "builtinIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "setBOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setBOut",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "bFail",
+        "pin": "failed"
+      }
+    },
+    {
+      "from": {
+        "node": "setBOut",
+        "pin": "then"
+      },
+      "to": {
+        "node": "setBFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bFail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setBFail",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "delayMinutes"
+      },
+      "to": {
+        "node": "bDelay",
+        "pin": "delayMinutes"
+      }
+    },
+    {
+      "from": {
+        "node": "setBFail",
+        "pin": "then"
+      },
+      "to": {
+        "node": "setBDelay",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bDelay",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setBDelay",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setBDelay",
+        "pin": "then"
+      },
+      "to": {
+        "node": "settle",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "hasProblem",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "found"
+      },
+      "to": {
+        "node": "hasProblem",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "builtinIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "problemIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasProblem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "problemIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "step"
+      },
+      "to": {
+        "node": "pFail",
+        "pin": "step"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "pFail",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "found"
+      },
+      "to": {
+        "node": "pFail",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "pFail",
+        "pin": "failed"
+      }
+    },
+    {
+      "from": {
+        "node": "problemIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "setPFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pFail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setPFail",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setPFail",
+        "pin": "then"
+      },
+      "to": {
+        "node": "setPOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setPOut",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setPOut",
+        "pin": "then"
+      },
+      "to": {
+        "node": "settle",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "problemIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "setRes0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setRes0",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "calls"
+      },
+      "to": {
+        "node": "callList",
+        "pin": "calls"
+      }
+    },
+    {
+      "from": {
+        "node": "setRes0",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "callList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "step"
+      },
+      "to": {
+        "node": "action",
+        "pin": "step"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "callArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "step"
+      },
+      "to": {
+        "node": "callKey",
+        "pin": "step"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "callKey",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "callTool",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "action",
+        "pin": "value"
+      },
+      "to": {
+        "node": "callTool",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "callArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "callTool",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "callKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "callTool",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "wfId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "callTool",
+        "pin": "asAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "resV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "resPlus",
+        "pin": "got"
+      }
+    },
+    {
+      "from": {
+        "node": "callTool",
+        "pin": "result"
+      },
+      "to": {
+        "node": "resPlus",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "callTool",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "resPlus",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "callTool",
+        "pin": "error"
+      },
+      "to": {
+        "node": "resPlus",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "callTool",
+        "pin": "then"
+      },
+      "to": {
+        "node": "setRes",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "callTool",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "setRes",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "resPlus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setRes",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "resAll",
+        "pin": "value"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "results"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "step"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "step"
+      }
+    },
+    {
+      "from": {
+        "node": "wf",
+        "pin": "record"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "wf"
+      }
+    },
+    {
+      "from": {
+        "node": "info",
+        "pin": "attempt"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "attempt"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "retry",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "retryIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "retry",
+        "pin": "value"
+      },
+      "to": {
+        "node": "retryIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "retryWhy",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "retryIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "again",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "retryWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "again",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tOut",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "retryIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "setTOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setTOut",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tFail",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "setTOut",
+        "pin": "then"
+      },
+      "to": {
+        "node": "setTFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tFail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setTFail",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setTFail",
+        "pin": "then"
+      },
+      "to": {
+        "node": "settle",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "node"
+      },
+      "to": {
+        "node": "nodeId",
+        "pin": "node"
+      }
+    },
+    {
+      "from": {
+        "node": "snap",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "snapshot"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "execution"
+      },
+      "to": {
+        "node": "next",
+        "pin": "execution"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "step"
+      },
+      "to": {
+        "node": "next",
+        "pin": "step"
+      }
+    },
+    {
+      "from": {
+        "node": "nodeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "node"
+      }
+    },
+    {
+      "from": {
+        "node": "outV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "outputs"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "step"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "step"
+      }
+    },
+    {
+      "from": {
+        "node": "nodeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "nodeId"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "step"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "stepNode"
+      }
+    },
+    {
+      "from": {
+        "node": "info",
+        "pin": "attempt"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "attempt"
+      }
+    },
+    {
+      "from": {
+        "node": "failV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "failure"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "items"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "outV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "outputs"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "next"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "nextSteps"
+      }
+    },
+    {
+      "from": {
+        "node": "delayV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "delay"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "execution"
+      },
+      "to": {
+        "node": "settle",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "doneArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "settle",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "settle",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "settled",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "settledStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "settled",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "settle",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "status"
+      }
+    }
+  ]
+}

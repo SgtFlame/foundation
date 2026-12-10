@@ -1,0 +1,160 @@
+{
+  "id": "fn-workflows-list",
+  "name": "List workflows",
+  "description": "The workflows the caller may read (forge 50a-1), by name: each with its status, whether active, its published version, its trigger kind and its number of steps.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:workflows",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "wq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{sort: [{field: \"name\"}], limit: 500}"
+      }
+    },
+    {
+      "id": "wfs",
+      "type": "records.query",
+      "title": "The workflows",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfWorkflow"
+      }
+    },
+    {
+      "id": "nq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{fields: [\"workflow\", \"kind\"], limit: 5000}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "records.query",
+      "title": "Their steps",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfNode"
+      }
+    },
+    {
+      "id": "shaped",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(wfs ?? [], { let w = #; ({id: w._id, name: w.name, status: w.status ?? \"draft\", active: w.active ?? false, version: w.version ?? 0,\n  trigger: w.triggerKind ?? \"\", steps: len(filter(steps ?? [], string(#.workflow) == string(w._id) \u0026\u0026 #.kind != \"trigger\"))}) })"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "workflows",
+            "type": "json",
+            "description": "The workflows, each {id, name, status, active, version, trigger, steps}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "wq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wfs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "nq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "wfs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "wfs"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "workflows"
+      }
+    }
+  ]
+}

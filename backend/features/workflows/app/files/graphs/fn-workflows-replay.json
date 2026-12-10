@@ -1,0 +1,453 @@
+{
+  "id": "fn-workflows-replay",
+  "name": "Replay a workflow step",
+  "description": "Starts a new run from one step of an earlier run (forge 50a-2), as the caller: the workflow's current published version, at that step, with the items it got then and the earlier run's trigger data, so a fixed step is tried again without the trigger running again. Refused when the step is missing or the current version no longer has it.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:workflows",
+  "variables": [
+    {
+      "id": "run",
+      "name": "Run",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "step",
+            "type": "string",
+            "description": "The run step (wfStep) to start again from"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(step ?? \"\") == \"\" ? \"none\" : string(step)"
+      }
+    },
+    {
+      "id": "st",
+      "type": "records.get",
+      "title": "The step",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfStep"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(st?.execution ?? \"none\")"
+      }
+    },
+    {
+      "id": "ex",
+      "type": "records.get",
+      "title": "Its run",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfExecution"
+      }
+    },
+    {
+      "id": "has",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "st != nil \u0026\u0026 ex != nil"
+      }
+    },
+    {
+      "id": "hasIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"There is no run step \" + string(step ?? \"\") + \" that you may read.\""
+      }
+    },
+    {
+      "id": "missing",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it cannot be replayed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "setRun",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "variable": "run",
+        "type": "string"
+      }
+    },
+    {
+      "id": "runV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "run",
+        "type": "string"
+      }
+    },
+    {
+      "id": "startArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{workflow: string(ex.workflow), trigger: ex.trigger ?? {}, mode: \"replay\", from: {node: string(st.node), items: st.input ?? []}, replayOf: sid}"
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Start the replay",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "workflows.execution.start"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "run",
+            "type": "string",
+            "description": "The new run's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it cannot be replayed"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "step"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "step"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "st",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "st",
+        "pin": "record"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "st"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ex",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "st",
+        "pin": "record"
+      },
+      "to": {
+        "node": "has",
+        "pin": "st"
+      }
+    },
+    {
+      "from": {
+        "node": "ex",
+        "pin": "record"
+      },
+      "to": {
+        "node": "has",
+        "pin": "ex"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "has",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "step"
+      },
+      "to": {
+        "node": "why",
+        "pin": "step"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "missing",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "missing",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "setRun",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "setRun",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setRun",
+        "pin": "then"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "runV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "st",
+        "pin": "record"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "st"
+      }
+    },
+    {
+      "from": {
+        "node": "ex",
+        "pin": "record"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "ex"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "startArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "runV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "run"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "error"
+      }
+    }
+  ]
+}

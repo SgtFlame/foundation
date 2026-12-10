@@ -1,0 +1,352 @@
+{
+  "id": "workflows-onMinute",
+  "name": "Workflow schedules",
+  "description": "Every minute (forge 50a-3), as the app: finds the active schedule workflows whose next run (nextRunAt) is due, starts each one's run with the id \u003cworkflow\u003e-s-\u003cthat time\u003e, so a minute ticked twice starts it once, with {scheduledAt} as its trigger data, and moves nextRunAt on to the schedule's next time after now (Next run time).",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:workflows",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onSchedule",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "every": "1m"
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {triggerKind: \"trigger.schedule\", triggerKey: \"\"}, limit: 1000}"
+      }
+    },
+    {
+      "id": "wfs",
+      "type": "records.query",
+      "title": "The schedule workflows",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfWorkflow"
+      }
+    },
+    {
+      "id": "due",
+      "type": "data.expression",
+      "title": "Those due now",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(wfs ?? [], #.active == true \u0026\u0026 #.published != nil \u0026\u0026 string(#.nextRunAt ?? \"\") != \"\" \u0026\u0026 !date(string(#.nextRunAt)).After(date(time)))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each workflow due",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "runId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item._id) + \"-s-\" + replace(replace(replace(replace(string(item.nextRunAt), \":\", \"\"), \"-\", \"\"), \"T\", \"\"), \"Z\", \"\")"
+      }
+    },
+    {
+      "id": "startArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{workflow: string(item._id), trigger: {scheduledAt: item.nextRunAt}, mode: \"trigger\"}"
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Start its run",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "workflows.execution.start"
+      }
+    },
+    {
+      "id": "params",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.published?.trigger?.params ?? {}"
+      }
+    },
+    {
+      "id": "next",
+      "type": "workflows.nextRun",
+      "title": "Its next time",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "moveArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"wfWorkflow\", set: {nextRunAt: next != \"\" ? next : nil}}"
+      }
+    },
+    {
+      "id": "wfId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item._id)"
+      }
+    },
+    {
+      "id": "move",
+      "type": "live.sendCommand",
+      "title": "Move its next run on",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wfs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "wfs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "due",
+        "pin": "wfs"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "time"
+      },
+      "to": {
+        "node": "due",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "due",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "runId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "runId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "startArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "params",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "params",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "params"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "time"
+      },
+      "to": {
+        "node": "next",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "next"
+      },
+      "to": {
+        "node": "moveArgs",
+        "pin": "next"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "wfId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "move",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "move",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wfId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "move",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "moveArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "move",
+        "pin": "args"
+      }
+    }
+  ]
+}

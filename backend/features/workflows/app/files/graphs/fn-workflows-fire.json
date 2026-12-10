@@ -1,0 +1,327 @@
+{
+  "id": "fn-workflows-fire",
+  "name": "Fire workflow triggers",
+  "description": "Starts the runs of the active, published workflows a trigger source is listened to by (forge 50a-3), as the app: finds them by their trigger's kind and key (the by_trigger index), keeps those whose trigger's parameters match the event (a CRM trigger's on, a task trigger's on and project, a message trigger's channel), and starts each one's run with the id \u003cworkflow\u003e-\u003csource\u003e, so a source event fired again starts one run. workflows.execution.start refuses a workflow that is off or past its maxRunsPerHour.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:workflows",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "kind",
+            "type": "string",
+            "description": "The trigger kind, such as trigger.crm"
+          },
+          {
+            "id": "key",
+            "type": "string",
+            "description": "What it listens to, such as crmDeal or a form's id; empty for kinds without a key"
+          },
+          {
+            "id": "event",
+            "type": "string",
+            "description": "created, updated or completed"
+          },
+          {
+            "id": "data",
+            "type": "json",
+            "description": "The trigger data, $trigger in the run"
+          },
+          {
+            "id": "source",
+            "type": "string",
+            "description": "The source event's id, letters, digits, - and _ (a record id and its sequence)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {triggerKind: string(kind ?? \"\"), triggerKey: string(key ?? \"\")}, limit: 500}"
+      }
+    },
+    {
+      "id": "wfs",
+      "type": "records.query",
+      "title": "The workflows listening",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfWorkflow"
+      }
+    },
+    {
+      "id": "pick",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rec = data?.record ?? {};\nlet ok = filter(wfs ?? [], { let p = #.published?.trigger?.params ?? {};\n  #.active == true \u0026\u0026 #.published != nil \u0026\u0026 (\n    kind == \"trigger.crm\" ? string(p.on ?? \"any\") in [\"any\", \"\", event] :\n    kind == \"trigger.task\" ? string(p.on ?? \"created\") == event \u0026\u0026 string(p.project ?? \"\") in [\"\", string(rec?.project ?? \"\")] :\n    kind == \"trigger.nexus\" ? string(p.channel ?? \"\") in [\"\", string(rec?.channel ?? \"\")] : true) });\nmap(ok, ({workflow: string(#._id), run: string(#._id) + \"-\" + string(source ?? \"\")}))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each workflow to start",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "startArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{workflow: item.workflow, trigger: data ?? {}, mode: \"trigger\"}"
+      }
+    },
+    {
+      "id": "runId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.run"
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Start its run",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "workflows.execution.start"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "runs",
+            "type": "json",
+            "description": "The runs it asked for, each {workflow, run}; a workflow that is off, busy or already started for this event is refused quietly"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "q",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "key"
+      },
+      "to": {
+        "node": "q",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wfs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "wfs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "wfs"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "event"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "event"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "data"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "data"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "source"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "source"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "data"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "data"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "runId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "runId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "startArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "runs"
+      }
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+| [Workflows.md](Workflows.md) › *Built in forge 50a-1* | The `workflows` library app (forge 50a): workflows as agents with step and connection records, structure commands, publishing a snapshot, the publish tool granting the agent its roles; *Expand parameters* and *Step catalog* |

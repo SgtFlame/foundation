@@ -1,0 +1,463 @@
+{
+  "id": "cmd-workflows-workflow-publish",
+  "name": "workflows.workflow.publish",
+  "description": "Checks the target workflow and snapshots its trigger, steps and connections as its next version in `published` (forge 50a-1), which runs read from then on, so editing the draft never changes a run in flight. Keeps the trigger's kind and key on the workflow for the trigger sources' index. Keeps a schedule's next run (nextRunAt, 50a-3) and makes a webhook's secret (hookSecret) the first time. Refused, naming every problem, when there is no trigger or more than one, a step runs nothing, two steps share a name, a connection names a step that is gone, or the trigger's parameters do not make sense (a schedule, a form, a CRM record kind).",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:workflows",
+  "spec": {
+    "command": "workflow.publish",
+    "title": "Publish a workflow",
+    "description": "Snapshots the target workflow's trigger, steps and connections as its next version (args {active?}: also turn it on or off); refused with every problem when it is not runnable. workflows.publish sends it and then grants the workflow's agent its roles.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "active": {
+          "type": "boolean",
+          "description": "Turn the workflow on (true) or off (false) as it is published; left as it is when left out"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "wfWorkflow",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "wfQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {workflow: target}, limit: 1000}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "records.query",
+      "title": "Its steps",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfNode"
+      }
+    },
+    {
+      "id": "conns",
+      "type": "records.query",
+      "title": "Its connections",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfConnection"
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "trigP",
+      "type": "data.expression",
+      "title": "The trigger's parameters",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let trig = filter(steps ?? [], string(#.kind ?? \"\") == \"trigger\");\nlen(trig) \u003e 0 ? (trig[0].params ?? {}) : {}"
+      }
+    },
+    {
+      "id": "sched",
+      "type": "workflows.nextRun",
+      "title": "When a schedule is next due",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "token",
+      "type": "data.randomToken",
+      "title": "A webhook's secret",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ns = steps ?? [];\nlet ids = map(ns, string(#._id));\nlet trig = filter(ns, string(#.kind ?? \"\") == \"trigger\");\nlet names = map(ns, string(#.name ?? \"\"));\nlet dupes = filter(names, { let n = #; n != \"\" \u0026\u0026 len(filter(names, # == n)) \u003e 1 });\nlet empty = filter(ns, string(#.kind ?? \"\") != \"trigger\" \u0026\u0026 trim(string(#.action ?? \"\")) == \"\");\nlet broken = filter(conns ?? [], !(string(#.from) in ids) || !(string(#.to) in ids));\nlet problems = concat(\n  state == nil ? [\"there is no workflow \" + target] : [],\n  len(trig) == 0 ? [\"it has no trigger\"] : len(trig) \u003e 1 ? [\"it has \" + string(len(trig)) + \" triggers; keep one\"] : [],\n  map(empty, \"step \" + string(#.name ?? #._id) + \" runs nothing: choose what it does\"),\n  len(dupes) \u003e 0 ? [\"two steps are called \" + dupes[0] + \": names must differ, since later steps read outputs by name\"] : [],\n  len(broken) \u003e 0 ? [string(len(broken)) + \" connection(s) name a step that is gone\"] : [],\n  kind == \"trigger.schedule\" \u0026\u0026 schedProblem != \"\" ? [\"the schedule: \" + schedProblem] : [],\n  kind == \"trigger.form\" \u0026\u0026 string(tp?.form ?? \"\") == \"\" ? [\"choose the form the trigger listens to\"] : [],\n  kind == \"trigger.crm\" \u0026\u0026 !(string(tp?.entity ?? \"\") in [\"crmContact\", \"crmCompany\", \"crmDeal\"]) ? [\"choose contacts, companies or deals for the trigger\"] : []);\nlet t = len(trig) \u003e 0 ? trig[0] : {};\nlet tp = t?.params ?? {};\nlet kind = string(t?.action ?? \"\");\nlet v = int(state?.version ?? 0) + 1;\n{problem: join(problems, \"; \"),\n set: fromPairs(filter(toPairs({\n   published: {version: v, trigger: {id: string(t?._id ?? \"\"), name: string(t?.name ?? \"Trigger\"), action: string(t?.action ?? \"\"), params: tp},\n     nodes: map(ns, ({id: string(#._id), name: string(#.name ?? \"\"), kind: string(#.kind ?? \"step\"), action: string(#.action ?? \"\"), params: #.params ?? {}, retries: #.retries})),\n     connections: map(conns ?? [], ({from: string(#.from), output: int(#.output ?? 0), to: string(#.to)}))},\n   version: v, status: \"published\", publishedAt: clock, publishedBy: me == \"\" ? nil : me,\n   triggerKind: kind, triggerKey: kind == \"trigger.form\" ? string(tp?.form ?? \"\") : kind == \"trigger.crm\" ? string(tp?.entity ?? \"\") : \"\",\n   nextRunAt: kind == \"trigger.schedule\" \u0026\u0026 schedNext != \"\" ? schedNext : nil,\n   hookSecret: kind == \"trigger.webhook\" \u0026\u0026 string(state?.hookSecret ?? \"\") == \"\" ? secret : nil,\n   active: args.active == nil ? nil : args.active == true}), {#[1] != nil}))}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "decide.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "decide.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "decide.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "The new version",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfWorkflow"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wfQ",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "wfQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "wfQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conns",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "conns",
+        "pin": "records"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "conns"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "trigP",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "trigP",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "params"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "sched",
+        "pin": "next"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "schedNext"
+      }
+    },
+    {
+      "from": {
+        "node": "sched",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "schedProblem"
+      }
+    },
+    {
+      "from": {
+        "node": "token",
+        "pin": "token"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "secret"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    }
+  ]
+}

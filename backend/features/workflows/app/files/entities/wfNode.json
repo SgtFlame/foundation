@@ -1,0 +1,94 @@
+{
+  "id": "wfNode",
+  "name": "Workflow step",
+  "owner": "app:workflows",
+  "description": "One step of a workflow, or its trigger (forge 50a): what it runs (a built-in such as wf.if, a tool such as crm.contact.create, or a trigger such as trigger.manual), its parameters (which may hold {{ expressions }}), and where it sits on the canvas. Steps are joined by wfConnection records; the simple view follows them from the trigger.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "workflow",
+      "name": "Workflow",
+      "type": "relation",
+      "description": "The workflow it belongs to",
+      "relation": {
+        "entity": "wfWorkflow"
+      },
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "Its name, unique in the workflow, which later steps read its output by ($node[\"Name\"].json)",
+      "required": true
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "trigger (one per workflow) or step",
+      "options": [
+        {
+          "id": "trigger",
+          "name": "Trigger"
+        },
+        {
+          "id": "step",
+          "name": "Step"
+        }
+      ],
+      "default": "step"
+    },
+    {
+      "id": "action",
+      "name": "Runs",
+      "type": "text",
+      "description": "What it runs: a built-in step (wf.set, wf.filter, wf.if, wf.delay, wf.stop, wf.noop), a server tool by name, or a trigger (trigger.manual)"
+    },
+    {
+      "id": "params",
+      "name": "Parameters",
+      "type": "json",
+      "description": "Its parameters, filling the action's input; strings may hold {{ expressions }} over $json, $trigger, $node, $now and $vars"
+    },
+    {
+      "id": "retries",
+      "name": "Retries",
+      "type": "number",
+      "description": "How many times it is tried again when it fails, in place of the workflow's"
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "type": "longText",
+      "description": "What it is for"
+    },
+    {
+      "id": "x",
+      "name": "X",
+      "type": "number",
+      "description": "Its place on the canvas"
+    },
+    {
+      "id": "y",
+      "name": "Y",
+      "type": "number",
+      "description": "Its place on the canvas"
+    },
+    {
+      "id": "sample",
+      "name": "Sample output",
+      "type": "json",
+      "description": "The items it gave when last tested, which later steps offer as variables (forge 50b-2)"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_workflow",
+      "fields": [
+        "workflow",
+        "name"
+      ]
+    }
+  ]
+}

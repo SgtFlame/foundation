@@ -1,0 +1,253 @@
+// Package workflowsnodes is the workflows' Cognition nodes (forge 50a-1):
+// Expand parameters fills a step's {{ expressions }} for one item, and
+// Step catalog lists what a step may run. The engine is the workflows
+// app's graphs; these are the parts a blueprint cannot do.
+package workflowsnodes
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/SgtFlame/foundation/backend/features/cognition"
+	"github.com/SgtFlame/foundation/backend/features/extensions"
+	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
+	"github.com/SgtFlame/foundation/backend/features/tools"
+	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
+	"github.com/SgtFlame/foundation/backend/features/workflows"
+)
+
+// The node types' ids.
+const (
+	ExpandID  = "workflows.expand"
+	StepsID   = "workflows.steps"
+	PrepareID = "workflows.prepare"
+	NextID    = "workflows.next"
+	NextRunID = "workflows.nextRun"
+)
+
+var kinds = []string{livenodes.KindCommand, livenodes.KindAction, livenodes.KindTrigger, livenodes.KindQuery, cognition.KindFunction, cognition.KindAgent, uinodes.KindHandler}
+
+// Contribute registers the nodes; registry is where the tools are, read
+// when Step catalog runs.
+func Contribute(reg *extensions.Registry) {
+	contributeRun(reg)
+	contributeSchedule(reg)
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: ExpandID, Source: "workflows", Order: 980}, Title: "Expand parameters", Category: "Workflows",
+		Description: "Fills a workflow step's parameters for one item: every {{ expression }} in its strings is evaluated over $json (the item), $trigger (the run's trigger data), $node[\"Name\"].json (an earlier step's output), $now, $today and $vars, with the expression language's functions and addDays, addHours, formatDate, slug, firstName, pluck and default. A string that is one expression keeps the value's type (a number, a list). An expression that fails keeps its text and is listed in problems, so the step can fail with a reason rather than run with a guess.",
+		Example:     "Expand parameters of a Create task step with the form submission as the item, into Call tool's args",
+		Tags:        []string{"workflows", "expression", "template", "variables"},
+		Kinds:       kinds,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "params", Name: "Parameters", Type: cognition.Any, Description: "The step's parameters as the workflow holds them"},
+				{ID: "item", Name: "Item", Type: cognition.Any, Optional: true, Description: "The item it runs on: $json"},
+				{ID: "trigger", Name: "Trigger", Type: cognition.Any, Optional: true, Description: "The run's trigger data: $trigger"},
+				{ID: "nodes", Name: "Steps", Type: "json", Optional: true, Description: "Earlier steps' outputs by name, each {json, items}: $node"},
+				{ID: "vars", Name: "Variables", Type: "json", Optional: true, Description: "The workflow's variables: $vars"},
+				{ID: "now", Name: "Now", Type: "string", Optional: true, Description: "The time it runs at, RFC 3339; the clock when empty"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("value", "Value", cognition.Any, "The parameters with every expression's value in place"),
+				cognition.DataPin("problems", "Problems", "json", "The expressions that failed, each {path, message}"),
+				cognition.DataPin("ok", "OK", "bool", "Whether every expression was evaluated"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			c := workflows.Context{JSON: in["item"], Trigger: in["trigger"], Nodes: object(in["nodes"]), Vars: object(in["vars"])}
+			if s, _ := in["now"].(string); s != "" {
+				if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+					c.Now = t
+				}
+			}
+			v, problems := workflows.Expand(plain(in["params"]), c)
+			list := make([]any, len(problems))
+			for i, p := range problems {
+				list[i] = map[string]any{"path": p.Path, "message": p.Message}
+			}
+			return cognition.Values{"value": v, "problems": list, "ok": len(problems) == 0}, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: StepsID, Source: "workflows", Order: 981}, Title: "Step catalog", Category: "Workflows",
+		Description: "What a workflow's steps may run, as the run's principal may: the built-in steps (Set fields, Filter, IF, Delay, Stop and fail, Do nothing), then each installed app's tools and the record writes, by app; and the triggers a workflow may start from. Each has its id, title, description, app, effect, the input schema its parameters fill, its outputs (IF's true and false) and whether it runs per item.",
+		Example:     "Step catalog into the step picker's list, grouped by app",
+		Tags:        []string{"workflows", "tools", "catalog"},
+		Kinds:       kinds,
+		Pins: cognition.Pins{
+			Out: []cognition.Pin{
+				cognition.DataPin("steps", "Steps", "json", "The steps, built-ins first"),
+				cognition.DataPin("triggers", "Triggers", "json", "The triggers"),
+				cognition.DataPin("functions", "Functions", "json", "The functions expressions may call beyond the language's own, each {name, signature, description, example}"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			return cognition.Values{
+				"steps":     plain(workflows.Catalog(tools.Available(reg, x.ServiceArgs))),
+				"triggers":  plain(workflows.Triggers),
+				"functions": plain(workflows.Functions),
+			}, "", nil
+		},
+	})
+}
+
+func contributeRun(reg *extensions.Registry) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: PrepareID, Source: "workflows", Order: 982}, Title: "Prepare step",
+		Category:    "Workflows",
+		Description: "Gets one step of a run ready (forge 50a-2): finds the node in the workflow's published snapshot, fills its parameters once per item (Expand parameters over the item, the trigger, earlier steps' outputs by name, the variables and the clock), and, for a built-in step or the trigger, runs it at once and gives its items per output, how long to wait before the next steps and why the run fails when it does. A tool's step comes out as calls, one per item, for the graph to make.",
+		Example:     "Prepare step in workflows-runStep, then Call graph per call when builtin is false",
+		Tags:        []string{"workflows", "run", "expression"},
+		Kinds:       kinds,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "snapshot", Name: "Snapshot", Type: "json", Description: "The workflow's published version the run uses"},
+				cognition.DataPin("node", "Node", "string", "The step's node id"),
+				{ID: "items", Name: "Items", Type: cognition.Any, Optional: true, Description: "The items it runs on"},
+				{ID: "steps", Name: "Steps so far", Type: cognition.Any, Optional: true, Description: "The run's wfStep records, for $node"},
+				{ID: "trigger", Name: "Trigger", Type: cognition.Any, Optional: true, Description: "The run's trigger data"},
+				{ID: "vars", Name: "Variables", Type: "json", Optional: true, Description: "The workflow's variables"},
+				{ID: "now", Name: "Now", Type: "string", Optional: true, Description: "The time it runs at, RFC 3339"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("found", "Found", "bool", "Whether the snapshot has the node"),
+				cognition.DataPin("step", "Step", "json", "The node: {id, name, kind, action, params, retries}"),
+				cognition.DataPin("builtin", "Built-in", "bool", "Whether it was run here (a built-in step or the trigger)"),
+				cognition.DataPin("calls", "Calls", "json", "The calls a tool's step makes, each {index, item, args, problems}"),
+				cognition.DataPin("problem", "Problem", "string", "The first expression that failed, when one did"),
+				cognition.DataPin("outputs", "Outputs", "json", "A built-in step's items per output"),
+				cognition.DataPin("delayMinutes", "Delay", "number", "Minutes to wait before the next steps"),
+				cognition.DataPin("failed", "Failed", "string", "Why a built-in step failed the run; empty when it did not"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var snap workflows.Snapshot
+			decode(in["snapshot"], &snap)
+			id, _ := in["node"].(string)
+			n, found := snap.Find(id)
+			out := cognition.Values{"found": found, "step": plain(n), "builtin": false, "calls": []any{}, "problem": "", "outputs": []any{}, "delayMinutes": 0.0, "failed": ""}
+			if !found {
+				out["failed"] = "the workflow's version has no step " + id
+				return out, "", nil
+			}
+			items, _ := plain(in["items"]).([]any)
+			steps, _ := plain(in["steps"]).([]any)
+			c := workflows.Context{Trigger: plain(in["trigger"]), Nodes: workflows.Outputs(steps), Vars: object(in["vars"])}
+			if s, _ := in["now"].(string); s != "" {
+				if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+					c.Now = t
+				}
+			}
+			calls := workflows.Prepare(n, items, c)
+			out["calls"] = plain(calls)
+			for _, call := range calls {
+				if len(call.Problems) > 0 {
+					out["problem"] = call.Problems[0].Path + ": " + call.Problems[0].Message
+					break
+				}
+			}
+			if workflows.IsBuiltin(n.Action) || n.Kind == "trigger" {
+				action := n.Action
+				if n.Kind == "trigger" {
+					action = workflows.TriggerManual
+				}
+				o := workflows.RunBuiltin(action, calls)
+				out["builtin"], out["outputs"], out["delayMinutes"], out["failed"] = true, plain(o.Outputs), o.DelayMinutes, o.Failed
+				if out["outputs"] == nil {
+					out["outputs"] = []any{}
+				}
+			}
+			return out, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: NextID, Source: "workflows", Order: 983}, Title: "Next steps",
+		Category:    "Workflows",
+		Description: "The steps that follow a step of a run (forge 50a-2): for each connection from one of its outputs that holds items, the next node with those items and the id its job and record take, made from the step that leads to it, so a step run again enqueues nothing new.",
+		Example:     "Next steps into workflows.execution.stepDone's next",
+		Tags:        []string{"workflows", "run"},
+		Kinds:       kinds,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "snapshot", Name: "Snapshot", Type: "json", Description: "The workflow's published version the run uses"},
+				cognition.DataPin("execution", "Execution", "string", "The run's id"),
+				cognition.DataPin("step", "Step", "string", "This step's id"),
+				cognition.DataPin("node", "Node", "string", "This step's node id"),
+				{ID: "outputs", Name: "Outputs", Type: cognition.Any, Description: "Its items per output"},
+			},
+			Out: []cognition.Pin{cognition.DataPin("next", "Next", "json", "The steps to run, each {id, node, items}")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var snap workflows.Snapshot
+			decode(in["snapshot"], &snap)
+			var outputs [][]any
+			decode(in["outputs"], &outputs)
+			e, _ := in["execution"].(string)
+			s, _ := in["step"].(string)
+			n, _ := in["node"].(string)
+			return cognition.Values{"next": plain(workflows.Following(snap, e, s, n, outputs))}, "", nil
+		},
+	})
+}
+
+func contributeSchedule(reg *extensions.Registry) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: NextRunID, Source: "workflows", Order: 984}, Title: "Next run time",
+		Category:    "Workflows",
+		Description: "When a schedule trigger is next due after a time (forge 50a-3), to the minute, in UTC: every n minutes (aligned to the hour) or hours, or daily or weekly at a time of day in a time zone. A schedule that does not make sense gives no time and a problem saying why.",
+		Example:     "Next run time from the trigger's parameters after now, kept as the workflow's nextRunAt",
+		Tags:        []string{"workflows", "schedule", "time"},
+		Kinds:       kinds,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "params", Name: "Schedule", Type: "json", Description: "The schedule trigger's parameters: {every: minutes|hours|daily|weekly, n?, at?, weekday?, zone?}"},
+				{ID: "after", Name: "After", Type: "string", Optional: true, Description: "The time it must be after, RFC 3339; the clock when empty"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("next", "Next", "string", "When it is next due, RFC 3339 in UTC; empty when the schedule does not make sense"),
+				cognition.DataPin("problem", "Problem", "string", "What is wrong with the schedule; empty when nothing is"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var s workflows.Schedule
+			decode(in["params"], &s)
+			after := time.Now()
+			if v, _ := in["after"].(string); v != "" {
+				if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
+					after = t
+				}
+			}
+			next, err := workflows.NextRun(s, after)
+			if err != nil {
+				return cognition.Values{"next": "", "problem": err.Error()}, "", nil
+			}
+			return cognition.Values{"next": next.Format(time.RFC3339), "problem": ""}, "", nil
+		},
+	})
+}
+
+func decode(v any, into any) {
+	raw, err := json.Marshal(v)
+	if err == nil {
+		_ = json.Unmarshal(raw, into)
+	}
+}
+
+// plain is a value as JSON reads it back (maps, lists, float64), so the
+// expression language and the graph's other nodes see one shape.
+func plain(v any) any {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return v
+	}
+	var out any
+	if json.Unmarshal(raw, &out) != nil {
+		return v
+	}
+	return out
+}
+
+func object(v any) map[string]any {
+	m, _ := plain(v).(map[string]any)
+	return m
+}

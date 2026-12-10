@@ -1,0 +1,573 @@
+{
+  "id": "fn-workflows-prune",
+  "name": "Prune workflow runs",
+  "description": "Deletes, as the caller (the daily trigger workflows-onDay calls it as the app; forge 50a-4), the finished runs that started more than the app's keepDays ago (30), from the oldest 500, and then each workflow's finished runs past its newest keepRuns (1000), at most 500 a workflow, each with its steps (fn-workflows-deleteRun), so a backlog drains over days. A running run is never deleted.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:workflows",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "keepDays",
+            "type": "number",
+            "optional": true,
+            "description": "Delete finished runs older than this many days; the app's keepDays setting when left out"
+          },
+          {
+            "id": "keepRuns",
+            "type": "number",
+            "optional": true,
+            "description": "Keep at most this many finished runs per workflow; the app's keepRuns setting when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "setDays",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "workflows",
+        "key": "keepDays"
+      }
+    },
+    {
+      "id": "setRuns",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "app": "workflows",
+        "key": "keepRuns"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "days",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(keepDays ?? setDays ?? 30)"
+      }
+    },
+    {
+      "id": "runsN",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(keepRuns ?? setRuns ?? 1000)"
+      }
+    },
+    {
+      "id": "oldQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{sort: [{field: \"startedAt\"}], limit: 500}"
+      }
+    },
+    {
+      "id": "runs",
+      "type": "records.query",
+      "title": "The oldest runs",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "wfExecution"
+      }
+    },
+    {
+      "id": "old",
+      "type": "data.expression",
+      "title": "Those past keepDays",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let d = int(days) \u003c 1 ? 1 : int(days);\nlet cutoff = date(clock).Add(duration(\"-\" + string(d * 24) + \"h\"));\nmap(filter(runs ?? [], string(#.status ?? \"running\") != \"running\" \u0026\u0026 string(#.startedAt ?? \"\") != \"\" \u0026\u0026 date(string(#.startedAt)).Before(cutoff)), string(#._id))"
+      }
+    },
+    {
+      "id": "eachOld",
+      "type": "flow.forEach",
+      "title": "Each old run",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "delOld",
+      "type": "flow.callGraph",
+      "title": "Delete it",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-workflows-deleteRun",
+        "inputs": [
+          {
+            "id": "run",
+            "name": "run",
+            "type": "string",
+            "description": "The run's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "deleted",
+            "name": "deleted",
+            "type": "bool",
+            "optional": true,
+            "description": "Whether it was deleted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wfQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 1000}"
+      }
+    },
+    {
+      "id": "wfs",
+      "type": "records.query",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "entity": "wfWorkflow"
+      }
+    },
+    {
+      "id": "wfIds",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(wfs ?? [], string(#._id))"
+      }
+    },
+    {
+      "id": "eachWf",
+      "type": "flow.forEach",
+      "title": "Each workflow",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "mineQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let keep = int(runsN) \u003c 1 ? 1 : int(runsN);\n{where: {workflow: item}, sort: [{field: \"startedAt\", desc: true}], limit: keep + 500}"
+      }
+    },
+    {
+      "id": "mine",
+      "type": "records.query",
+      "title": "Its runs, newest first",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfExecution"
+      }
+    },
+    {
+      "id": "extra",
+      "type": "data.expression",
+      "title": "Its runs past keepRuns",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let keep = int(runsN) \u003c 1 ? 1 : int(runsN);\nlet rs = filter(mine ?? [], string(#.status ?? \"running\") != \"running\");\nlen(rs) \u003e keep ? map(rs[keep:], string(#._id)) : []"
+      }
+    },
+    {
+      "id": "eachExtra",
+      "type": "flow.forEach",
+      "title": "Each run past the limit",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "delExtra",
+      "type": "flow.callGraph",
+      "title": "Delete it",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-workflows-deleteRun",
+        "inputs": [
+          {
+            "id": "run",
+            "name": "run",
+            "type": "string",
+            "description": "The run's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "deleted",
+            "name": "deleted",
+            "type": "bool",
+            "optional": true,
+            "description": "Whether it was deleted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "old",
+            "type": "json",
+            "description": "The runs deleted for their age (those past keepRuns are deleted too)"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "oldQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "keepDays"
+      },
+      "to": {
+        "node": "days",
+        "pin": "keepDays"
+      }
+    },
+    {
+      "from": {
+        "node": "setDays",
+        "pin": "value"
+      },
+      "to": {
+        "node": "days",
+        "pin": "setDays"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "keepRuns"
+      },
+      "to": {
+        "node": "runsN",
+        "pin": "keepRuns"
+      }
+    },
+    {
+      "from": {
+        "node": "setRuns",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runsN",
+        "pin": "setRuns"
+      }
+    },
+    {
+      "from": {
+        "node": "days",
+        "pin": "value"
+      },
+      "to": {
+        "node": "old",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "old",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "runs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "old",
+        "pin": "runs"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "eachOld",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "old",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachOld",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachOld",
+        "pin": "body"
+      },
+      "to": {
+        "node": "delOld",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eachOld",
+        "pin": "item"
+      },
+      "to": {
+        "node": "delOld",
+        "pin": "run"
+      }
+    },
+    {
+      "from": {
+        "node": "wfQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wfs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "wfs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "wfIds",
+        "pin": "wfs"
+      }
+    },
+    {
+      "from": {
+        "node": "eachOld",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "eachWf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wfIds",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachWf",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "runsN",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mineQ",
+        "pin": "runsN"
+      }
+    },
+    {
+      "from": {
+        "node": "eachWf",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mineQ",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mineQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mine",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "runsN",
+        "pin": "value"
+      },
+      "to": {
+        "node": "extra",
+        "pin": "runsN"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "records"
+      },
+      "to": {
+        "node": "extra",
+        "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "eachWf",
+        "pin": "body"
+      },
+      "to": {
+        "node": "eachExtra",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "extra",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachExtra",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachExtra",
+        "pin": "body"
+      },
+      "to": {
+        "node": "delExtra",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eachExtra",
+        "pin": "item"
+      },
+      "to": {
+        "node": "delExtra",
+        "pin": "run"
+      }
+    },
+    {
+      "from": {
+        "node": "eachWf",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "old",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "old"
+      }
+    }
+  ]
+}

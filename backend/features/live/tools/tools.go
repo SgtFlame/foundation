@@ -166,6 +166,9 @@ func ActorOf(call tools.Call) string {
 }
 
 func commandID(call tools.Call) string {
+	if call.Key != "" {
+		return "tool-" + call.Key
+	}
 	return fmt.Sprintf("tool-%d", features.NewTSID())
 }
 

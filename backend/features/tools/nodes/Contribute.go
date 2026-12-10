@@ -202,6 +202,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				cognition.ExecPin(cognition.Then, ""),
 				cognition.DataPin("name", "Name", "string", "The tool's name, such as tasks.readTask"),
 				{ID: "args", Name: "Args", Type: cognition.Any, Optional: true, Description: "Its arguments, an object"},
+				{ID: "key", Name: "Key", Type: "string", Optional: true, Description: "Makes the call idempotent where the tool can be: a command tool's command takes the id tool-<key>, so a call made again commits once (forge 50a-2)"},
 			},
 			Out: []cognition.Pin{
 				cognition.ExecPin(cognition.Then, ""),
@@ -241,7 +242,8 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			if tool.AsksFor(args) && x.Principal.Kind != features.PrincipalAgent {
 				return fail(fmt.Sprintf("%s needs a person's approval, which a graph cannot ask for", name))
 			}
-			res, err := tool.Run(tools.Call{ServiceArgs: x.ServiceArgs, ID: fmt.Sprintf("%s-%s", x.Node.ID, name), Name: name, Args: args})
+			key, _ := cognition.Get[string](in, "key")
+			res, err := tool.Run(tools.Call{ServiceArgs: x.ServiceArgs, ID: fmt.Sprintf("%s-%s", x.Node.ID, name), Name: name, Args: args, Key: key})
 			if err != nil {
 				return fail(err.Error())
 			}
