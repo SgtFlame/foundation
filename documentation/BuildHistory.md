@@ -1759,3 +1759,22 @@ The redirector `/t/<token>` and *Track links* (`gtm.trackLinks`) in `gtm/prefs`,
 ## Forge 50a-4: keeping workflow runs (iteration 50's engine done)
 
 `Workflows.md` › *Built in forge 50a-4*: step items cut at 64 KB (`truncated`); the settings `keepDays`/`keepRuns`; `fn-workflows-prune` (tool `prune`, daily trigger `onDay`) and `fn-workflows-deleteRun` (tool `deleteRun`). Measured at about 150 ms a step. Part 50a is done: a later part reads a step's stored items knowing they may be cut, and deletes runs only through `deleteRun`.
+
+## Forge 50b-1: what the workflows' simple view reads
+
+`Workflows.md` › *Built in forge 50b-1*:
+
+- the live queries `workflows.chain` (*Step chain*, `workflows.Chain`: steps in run order with depth, insertion point and insertable variables with samples) and `workflows.catalog`;
+- the primitive `mui.variableInput` (`ServerUI.md` › *Changed in forge 50b-1*).
+
+A later part that shows a workflow's steps reads them through `workflows.chain` rather than ordering connections itself. A step's `sample` (the first item of its last output) is what its variables' samples show, so *Test step* (50b-2) should keep its output there.
+
+## Forge 50b-2: testing a workflow's steps
+
+`Workflows.md` › *Built in forge 50b-2*:
+
+- the tool `workflows.testStep` (`fn-workflows-testStep`), which runs one step of the draft on what the step before it last gave and keeps its output as the step's `sample`;
+- *Test input* (`workflows.testInput`);
+- *Parameter value* (`workflows.paramValue`).
+
+A step's `sample` is a list of items per output. Its tool calls are real (as the workflow's agent), so a test asks as any write does.
