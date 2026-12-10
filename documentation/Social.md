@@ -59,3 +59,29 @@ It has no events: metrics are pulled back on a schedule (62h-2c). Go types are `
 - `account.insights` gives today's followers only (`social.FollowersToday`): Ayrshare gives LinkedIn's lifetime totals (`followers.totalFollowerCount` for a page, `followersCount` for a person), not counts per day.
 
 Test against `ayrshare/ayrsharesim`, written from Ayrshare's API reference; it answers a used `idempotencyKey` with a 400 naming the key, which Ayrshare does not document, so the type reads the message. `TestReal` runs the suite against a real account with `AYRSHARE_API_KEY` (and `AYRSHARE_PROFILE_KEY`). Ayrshare reads only pages a page admin linked to it; no API reads LinkedIn pages one does not manage.
+
+## Built in forge 62h-3a
+
+`social.linkedin` (`features/social/linkedin`) is a person's own LinkedIn profile through LinkedIn's Posts API (`LinkedIn-Version` 202611, `X-Restli-Protocol-Version` 2.0.0), signed in with the `linkedin` OAuth provider ([Connectors.md](Connectors.md) › *Changed in forge 62h-3a*): scopes `openid`, `profile` and `w_member_social`, the products any LinkedIn app may add. A connection has no settings but its sign-in. LinkedIn gives posting as a company page (`w_organization_social`) and every count (`r_member_social`, `r_organization_social`) only to apps it approves for its Community Management API, which must then be the app's only product: company pages stay read through `social.ayrshare`, and posting as a page waits for an approved app of its own.
+
+- `account.check`: `/v2/userinfo` (`sub` → `urn:li:person:<sub>`, the person's name). Limits: 3,000 characters, 20 images (JPEG, PNG or GIF; WebP is `invalid`).
+- `post.create`: each image goes up through `POST /rest/images?action=initializeUpload` (owner the person) and a `PUT` of its bytes to the `uploadUrl`; one image is `content.media`, two to 20 `content.multiImage`, each with its `altText`. The text goes as LinkedIn's *little text* (`linkedin.LittleText`): its reserved characters escaped with a backslash, since an unescaped one may cut the post short, and each `#word` a `{hashtag|\#|word}`. The id is the `x-restli-id` header (`urn:li:share:…`), the address `https://www.linkedin.com/feed/update/<urn>/`. The API has no idempotency key: the connector ledger and the session answer a key already published.
+- `post.delete`: `DELETE /rest/posts/<urn>`; a post LinkedIn says is gone, or this session deleted, is `deleted: false`.
+- `post.metrics`: each post is read (`GET /rest/posts/<urn>`); without `r_member_social` LinkedIn refuses (403) and the post's counts are left out, a 404 or a post this session deleted is missing.
+- `account.insights`: no days, every count unsupported.
+- Errors: 401 is `auth` (sign in again: ordinary apps get no refresh token and a token lasts 60 days), 403 `auth`, the rest as `social.StatusError`.
+
+Test against `linkedin/linkedinsim`, written from LinkedIn's references (the bearer token, the version headers on `/rest`, author and image owner the member, images uploaded before a post names them, 2 to 20 images in a `multiImage`, at most 3,000 characters, posts unreadable unless `ReadPosts`; `Expire`, `Fail`). A real run waits for Dec 15.
+
+## Built in forge 62h-3b
+
+`social.x` (`features/social/x`) is an X account through the X API v2, signed in with the `x` OAuth provider (OAuth 2.0 with PKCE; scopes `tweet.read`, `tweet.write`, `users.read`, `media.write`, `offline.access`, so access tokens of two hours refresh). X charges for its API by use: each tenant registers an X app of its own, whose credits pay for what it posts and reads. A connection has no settings but its sign-in.
+
+- `account.check`: `/2/users/me` (handle `@username`). Limits: 280 by X's weighting (`x.Weighted`: a link 23, a character outside the ranges X weighs 1 counts 2), 4 images of at most 5 MB, descriptions of at most 1,000 characters.
+- `post.create`: each image goes to `POST /2/media/upload` (multipart, `media_category` `tweet_image`), its description to `POST /2/media/metadata`, then `POST /2/tweets` with `media.media_ids`. The address is `https://x.com/<username>/status/<id>`. X keeps no idempotency key: the ledger and the session answer a key already published. X refuses a text identical to a recent post (403 *duplicate content*, mapped to `invalid`).
+- `post.delete`: `DELETE /2/tweets/<id>` (`deleted` as X says it).
+- `post.metrics`: `GET /2/tweets?ids=` with `public_metrics` (likes, reposts, replies, quotes, impressions) and `non_public_metrics` (link clicks; impressions from it) for the account's own posts of the last 30 days; when X refuses those, asked again with `public_metrics` alone. An id among X's `errors` is missing.
+- `account.insights`: followers today (`social.FollowersToday`).
+- Errors: 401 `auth`; 402 (the app's credits spent) `rateLimited`, not retryable; 403 `auth` but for duplicates; 429 `rateLimited` until `x-rate-limit-reset`; the rest as `social.StatusError`.
+
+Test against `x/xsim`, written from X's references (the bearer token, 280 weighted, 1 to 4 uploaded media ids, duplicates refused, at most 100 ids, `non_public_metrics` only for the account's own posts; `Engage`, `SetFollowers`, `AddPost`, `Expire`, `Broke`, `Fail`). A real run waits for Dec 15 and an X app with credits.

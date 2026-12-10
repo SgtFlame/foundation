@@ -75,6 +75,8 @@ var samples = map[string]sample{
 	providers.Microsoft: {connectors.OAuthChoice{Provider: providers.Microsoft, Scopes: []string{providers.MicrosoftIMAP, providers.MicrosoftSMTP}}, oauth.Registration{ClientID: "m-client", ClientSecret: "m-secret", Tenant: "organizations"}},
 	providers.Slack:     {connectors.OAuthChoice{Provider: providers.Slack, Scopes: []string{"channels:read", "channels:history", "chat:write"}}, oauth.Registration{ClientID: "s-client", ClientSecret: "s-secret"}},
 	providers.Meta:      {connectors.OAuthChoice{Provider: providers.Meta, Scopes: []string{"pages_show_list", "pages_manage_posts", "instagram_content_publish"}}, oauth.Registration{ClientID: "f-client", ClientSecret: "f-secret"}},
+	providers.LinkedIn:  {connectors.OAuthChoice{Provider: providers.LinkedIn, Scopes: []string{"openid", "profile", "w_member_social"}}, oauth.Registration{ClientID: "l-client", ClientSecret: "l-secret"}},
+	providers.X:         {connectors.OAuthChoice{Provider: providers.X, Scopes: []string{"tweet.read", "tweet.write", "users.read", "media.write", "offline.access"}}, oauth.Registration{ClientID: "x-client", ClientSecret: "x-secret"}},
 }
 
 // Each provider's authorize URL and token request match their golden
@@ -135,7 +137,7 @@ func idToken(claims map[string]any) string {
 // Each provider's account is read from a token response shaped like the
 // provider's own (the responses in testdata/cassettes).
 func TestAccounts(t *testing.T) {
-	want := map[string]string{providers.Google: "ann@example.com", providers.Microsoft: "ann@contoso.com", providers.Slack: "T0123/U0456", providers.Meta: "Ann Example"}
+	want := map[string]string{providers.Google: "ann@example.com", providers.Microsoft: "ann@contoso.com", providers.Slack: "T0123/U0456", providers.Meta: "Ann Example", providers.LinkedIn: "Ann Example", providers.X: "annexample"}
 	for _, p := range providers.All() {
 		answer := ".token.json"
 		if p.UserInfoURL != "" { // the account is read from the userinfo answer

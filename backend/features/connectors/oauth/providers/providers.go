@@ -1,6 +1,6 @@
 // Package providers holds the OAuth providers Foundation knows (forge
 // 26a-2, documentation/Connectors.md › Built in forge 26a-2): Google,
-// Microsoft, Slack and Meta (forge 66d-2). Each is metadata only; connector types name one in
+// Microsoft, Slack, Meta (forge 66d-2), LinkedIn (forge 62h-3a) and X (forge 62h-3b). Each is metadata only; connector types name one in
 // Type.OAuth, or let a connection choose one (Type.OAuth.Field).
 package providers
 
@@ -15,6 +15,8 @@ const (
 	Microsoft = "microsoft"
 	Slack     = "slack"
 	Meta      = "meta"
+	LinkedIn  = "linkedin"
+	X         = "x"
 )
 
 // MetaGraph is the Graph API version Meta's sign-in and the social.meta
@@ -161,9 +163,59 @@ func MetaProvider() connectors.OAuthProvider {
 	}
 }
 
+// LinkedInProvider is Sign In with LinkedIn using OpenID Connect plus
+// Share on LinkedIn (forge 62h-3a): a web app's code flow with its
+// client secret in the token request (LinkedIn takes PKCE only from
+// native apps), scopes joined by spaces, the account the person's name
+// from /v2/userinfo. Ordinary apps get no refresh token: an access token
+// lasts 60 days, then the connection is signed in again.
+func LinkedInProvider() connectors.OAuthProvider {
+	return connectors.OAuthProvider{
+		ID: LinkedIn, Title: "LinkedIn",
+		AuthorizeURL: "https://www.linkedin.com/oauth/v2/authorization",
+		TokenURL:     "https://www.linkedin.com/oauth/v2/accessToken",
+		RevokeURL:    "https://www.linkedin.com/oauth/v2/revoke",
+		Scopes: map[string]string{
+			"openid":          "Signs in with LinkedIn (OpenID Connect)",
+			"profile":         "Reads the person's name and picture",
+			"w_member_social": "Publishes and deletes posts as the person",
+		},
+		UserInfoURL:  "https://api.linkedin.com/v2/userinfo",
+		AccountField: "name",
+		Register:     "https://www.linkedin.com/developers/apps",
+	}
+}
+
+// XProvider is X's OAuth 2.0 with PKCE (forge 62h-3b): a confidential
+// client authenticates at the token endpoint with HTTP Basic, scopes
+// joined by spaces, offline.access for a refresh token (an access token
+// lasts two hours), the account the person's @username from
+// /2/users/me. Each tenant registers its own X app and pays X for its
+// own use of the API.
+func XProvider() connectors.OAuthProvider {
+	return connectors.OAuthProvider{
+		ID: X, Title: "X",
+		AuthorizeURL: "https://x.com/i/oauth2/authorize",
+		TokenURL:     "https://api.x.com/2/oauth2/token",
+		RevokeURL:    "https://api.x.com/2/oauth2/revoke",
+		PKCE:         true,
+		TokenAuth:    "basic",
+		Scopes: map[string]string{
+			"tweet.read":     "Reads posts and their counts",
+			"tweet.write":    "Publishes and deletes posts as the person",
+			"users.read":     "Reads the person's account and follower count",
+			"media.write":    "Uploads images for posts",
+			"offline.access": "Keeps the sign-in with a refresh token",
+		},
+		UserInfoURL:  "https://api.x.com/2/users/me",
+		AccountField: "data.username",
+		Register:     "https://developer.x.com/en/portal/dashboard",
+	}
+}
+
 // All are every provider here.
 func All() []connectors.OAuthProvider {
-	return []connectors.OAuthProvider{GoogleProvider(), MicrosoftProvider(), SlackProvider(), MetaProvider()}
+	return []connectors.OAuthProvider{GoogleProvider(), MicrosoftProvider(), SlackProvider(), MetaProvider(), LinkedInProvider(), XProvider()}
 }
 
 // Contribute registers them.
