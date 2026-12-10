@@ -29,7 +29,15 @@
     "crmActivity",
     "crmCompany",
     "gtmSend",
-    "gtmSendTo"
+    "gtmSendTo",
+    "gtmBookingPage",
+    "gtmBooking",
+    "gtmBookingSlot",
+    "crmPipeline",
+    "calCalendar",
+    "calOccurrence",
+    "calAvailability",
+    "calEvent"
   ],
   "commands": [
     {
@@ -136,6 +144,20 @@
       "action": "entity:gtmSend.update",
       "title": "Cancel an email send",
       "description": "Cancels the target email send that has not finished: nothing more is sent"
+    },
+    {
+      "type": "booking.make",
+      "graph": "cmd-gtm-booking-make",
+      "action": "entity:gtmBooking.create",
+      "title": "Book a meeting",
+      "description": "Books a time on a booking page (args page, rep, start, name, email, company?, zone?, answers?, cancelToken): checks the page is active, the rep is one of its reps, the time is on the page's grid, its length, after the notice and inside the days ahead, the answers to required questions, and that the rep has no booking or calendar event then (with buffers); claims the time with a booked-slot record of its own id in the same commit, so a second visitor's claim is refused with slot_taken; the app then follows it up."
+    },
+    {
+      "type": "booking.cancel",
+      "graph": "cmd-gtm-booking-cancel",
+      "action": "entity:gtmBooking.update",
+      "title": "Cancel a booking",
+      "description": "Cancels the target booking (args token from the visitor's cancel link, or none for a Marketer, reason?): frees its time and marks it cancelled; the app cancels the calendar event and tells the visitor."
     }
   ],
   "roles": [
@@ -164,7 +186,10 @@
         "entity:gtmScoreRule.*",
         "entity:gtmScoreEvent.read",
         "entity:gtmSend.*",
-        "entity:gtmSendTo.*"
+        "entity:gtmSendTo.*",
+        "entity:gtmBookingPage.*",
+        "entity:gtmBooking.*",
+        "entity:gtmBookingSlot.*"
       ]
     },
     {
@@ -191,7 +216,9 @@
         "entity:gtmScoreRule.read",
         "entity:gtmScoreEvent.read",
         "entity:gtmSend.read",
-        "entity:gtmSendTo.read"
+        "entity:gtmSendTo.read",
+        "entity:gtmBookingPage.read",
+        "entity:gtmBooking.read"
       ]
     },
     {
@@ -249,6 +276,28 @@
         "entity:gtmSendTo.*"
       ],
       "agentWarning": "A Lifecycle keeper reads every CRM contact, company, deal, stage and activity"
+    },
+    {
+      "id": "bookingKeeper",
+      "title": "Booking keeper",
+      "description": "Held by the Go to market app itself (forge 62g-1) so booking pages can read the reps' calendars, occurrences and working hours, put a booked meeting on the rep's calendar and make the visitor's contact and deal; grant it to no one",
+      "actions": [
+        "entity:calCalendar.read",
+        "entity:calOccurrence.read",
+        "entity:calAvailability.read",
+        "entity:calEvent.*",
+        "entity:crmContact.create",
+        "entity:crmContact.update",
+        "entity:crmDeal.create",
+        "entity:crmContact.read",
+        "entity:crmDeal.read",
+        "entity:crmStage.read",
+        "entity:crmPipeline.read",
+        "entity:gtmBookingPage.read",
+        "entity:gtmBooking.*",
+        "entity:gtmBookingSlot.*"
+      ],
+      "agentWarning": "A Booking keeper reads every calendar's busy times and writes events on them"
     }
   ],
   "tools": [
@@ -356,6 +405,20 @@
       "title": "Draft an email campaign",
       "effect": "write",
       "description": "Makes a draft email send from a design (blocks, theme, preheader, subject and an optional subject B) for a topic, or changes a draft one's design, and says what Render email HTML left out; nothing is sent until a marketer schedules it. Gives the send's id and the problems"
+    },
+    {
+      "name": "bookingSlots",
+      "graph": "fn-gtm-bookingSlots",
+      "title": "Free times on a booking page",
+      "effect": "read",
+      "description": "The times a booking page offers (args page, from?, to?, count?): every time one of its reps is free inside their working hours, after the page's notice and within its days ahead, with the rep it would go to (round-robin by fewest bookings in the next 14 days), in time order."
+    },
+    {
+      "name": "bookingPage",
+      "graph": "fn-gtm-bookingPage",
+      "title": "Make or change a booking page",
+      "effect": "write",
+      "description": "Makes a booking page, or changes one (args page? to change, name, intro, reps (user ids), durationMinutes, bufferBefore, bufferAfter, noticeHours, horizonDays, dayLimit, questions, defaultLink, links, connection, from, makeDeal, status); gives its id and what is missing before it can take bookings."
     }
   ],
   "triggers": [
@@ -454,6 +517,12 @@
       "graph": "gtm-onBulkClicked",
       "title": "A link in an email was followed",
       "description": "Keeps when the send's recipient first followed a link, and which (forge 62c-1c)"
+    },
+    {
+      "id": "onBooking",
+      "graph": "gtm-onBooking",
+      "title": "A booking was made or cancelled",
+      "description": "Enqueues the follow-up of a new booking (contact, deal, event, confirmation, reminder) or of a cancelled one (event cancelled, visitor told), keyed by booking and status so each runs once"
     }
   ],
   "requires": {
@@ -462,7 +531,8 @@
       "record"
     ],
     "apps": [
-      "crm"
+      "crm",
+      "calendar"
     ],
     "optionalApps": [
       "tasks",

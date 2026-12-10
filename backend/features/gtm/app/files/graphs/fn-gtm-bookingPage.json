@@ -1,0 +1,888 @@
+{
+  "id": "fn-gtm-bookingPage",
+  "name": "Make or change a booking page",
+  "description": "Makes a booking page as the caller (a Marketer), or changes the one named by page (forge 62g-1): only the fields given change. Reps are user ids; questions at most 6, each {id, label, kind text, longText or choice, options, required}; meeting links must be https. Gives the page's id and what is still missing before it can take bookings (reps, a meeting link per rep, a mail connection and from address for confirmations).",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "page",
+            "type": "string",
+            "optional": true,
+            "description": "The page to change; a new page when left out"
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "optional": true,
+            "description": "What the meeting is called, e.g. Ledgerly demo"
+          },
+          {
+            "id": "intro",
+            "type": "string",
+            "optional": true,
+            "description": "What the page says above the times, Markdown"
+          },
+          {
+            "id": "reps",
+            "type": "json",
+            "optional": true,
+            "description": "The reps' user ids, a list, in the order ties go"
+          },
+          {
+            "id": "durationMinutes",
+            "type": "number",
+            "optional": true,
+            "description": "How long a meeting is, 15 to 240 minutes"
+          },
+          {
+            "id": "bufferBefore",
+            "type": "number",
+            "optional": true,
+            "description": "Free minutes a rep keeps before a meeting"
+          },
+          {
+            "id": "bufferAfter",
+            "type": "number",
+            "optional": true,
+            "description": "Free minutes a rep keeps after a meeting"
+          },
+          {
+            "id": "noticeHours",
+            "type": "number",
+            "optional": true,
+            "description": "How soon the earliest time may be, in hours"
+          },
+          {
+            "id": "horizonDays",
+            "type": "number",
+            "optional": true,
+            "description": "How many days ahead times are offered"
+          },
+          {
+            "id": "dayLimit",
+            "type": "number",
+            "optional": true,
+            "description": "At most this many bookings a rep a day; 0 for none"
+          },
+          {
+            "id": "questions",
+            "type": "json",
+            "optional": true,
+            "description": "What visitors are asked, at most 6: [{id, label, kind (text, longText, choice), options, required}]"
+          },
+          {
+            "id": "defaultLink",
+            "type": "string",
+            "optional": true,
+            "description": "The meeting link (https) for reps without their own"
+          },
+          {
+            "id": "links",
+            "type": "json",
+            "optional": true,
+            "description": "Each rep's own meeting link, {userId: https://...}"
+          },
+          {
+            "id": "connection",
+            "type": "string",
+            "optional": true,
+            "description": "The outgoing mail connection (mail.transport) confirmations go through"
+          },
+          {
+            "id": "from",
+            "type": "string",
+            "optional": true,
+            "description": "The address confirmations come from"
+          },
+          {
+            "id": "makeDeal",
+            "type": "bool",
+            "optional": true,
+            "description": "Whether a booking opens a deal"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "optional": true,
+            "description": "active or paused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(page ?? \"\") == \"\" ? \"none\" : string(page)"
+      }
+    },
+    {
+      "id": "old",
+      "type": "records.get",
+      "title": "The page as it is",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmBookingPage"
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What changes",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let given = {name: name, intro: intro, reps: reps, durationMinutes: durationMinutes, bufferBefore: bufferBefore, bufferAfter: bufferAfter, noticeHours: noticeHours,\n  horizonDays: horizonDays, dayLimit: dayLimit, questions: questions, defaultLink: defaultLink, links: links, connection: connection, from: from, makeDeal: makeDeal, status: status};\nlet set = fromPairs(filter(toPairs(given), #[1] != nil));\nlet isNew = string(page ?? \"\") == \"\";\nlet v = isNew ? set : fromPairs(concat(toPairs(record ?? {}), toPairs(set)));\nlet qs = v?.questions ?? [];\nlet rs = map(v?.reps ?? [], string(#));\nlet ls = v?.links ?? {};\nlet badLink = any(values(ls), !(string(#) matches \"^https://\")) || (string(v?.defaultLink ?? \"\") != \"\" \u0026\u0026 !(string(v.defaultLink) matches \"^https://\"));\nlet problem = !isNew \u0026\u0026 record == nil ? \"there is no booking page \" + string(page)\n  : isNew \u0026\u0026 trim(string(name ?? \"\")) == \"\" ? \"give the page a name\"\n  : len(qs) \u003e 6 ? \"a page asks at most 6 questions\"\n  : any(qs, string(#.id ?? \"\") == \"\" || string(#.label ?? \"\") == \"\" || !(string(#.kind ?? \"text\") in [\"text\", \"longText\", \"choice\"])) ? \"every question needs an id, a label and a kind of text, longText or choice\"\n  : float(v?.durationMinutes ?? 30) \u003c 15 || float(v?.durationMinutes ?? 30) \u003e 240 ? \"a meeting lasts 15 to 240 minutes\"\n  : badLink ? \"meeting links must start with https://\"\n  : status != nil \u0026\u0026 !(string(status) in [\"active\", \"paused\"]) ? \"status is active or paused\" : \"\";\nlet missing = concat(len(rs) == 0 ? [\"reps\"] : [],\n  any(rs, string(ls?.[#] ?? \"\") == \"\") \u0026\u0026 string(v?.defaultLink ?? \"\") == \"\" ? [\"a meeting link for every rep\"] : [],\n  string(v?.connection ?? \"\") == \"\" ? [\"a mail connection\"] : [],\n  !(string(v?.from ?? \"\") matches \"^[^@ ]+@[^@ ]+\\\\.[^@ ]+$\") ? [\"a from address\"] : []);\n{problem: problem, isNew: isNew, id: isNew ? string(fresh) : string(page), missing: missing,\n createArgs: {entity: \"gtmBookingPage\", values: set}, updateArgs: {entity: \"gtmBookingPage\", set: set}}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "isNew",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.isNew"
+      }
+    },
+    {
+      "id": "newIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "cArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.createArgs"
+      }
+    },
+    {
+      "id": "create",
+      "type": "live.sendCommand",
+      "title": "Make the page",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "uArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.updateArgs"
+      }
+    },
+    {
+      "id": "update",
+      "type": "live.sendCommand",
+      "title": "Change the page",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "missing",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.missing"
+      }
+    },
+    {
+      "id": "produced",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmBookingPage\", id: plan.id}"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Done",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "type": "string"
+          },
+          {
+            "id": "missing",
+            "type": "json"
+          },
+          {
+            "id": "produced",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the page was not saved: \" + string(cm ?? um ?? \"refused\")"
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "title": "Not saved",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "page"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "old",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "page"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "intro"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "intro"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "reps"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "reps"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "durationMinutes"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "durationMinutes"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "bufferBefore"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "bufferBefore"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "bufferAfter"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "bufferAfter"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "noticeHours"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "noticeHours"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "horizonDays"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "horizonDays"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "dayLimit"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "dayLimit"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "questions"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "questions"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "defaultLink"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "defaultLink"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "links"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "links"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "makeDeal"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "makeDeal"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "status"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "old",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "fresh"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isNew",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "newIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isNew",
+        "pin": "value"
+      },
+      "to": {
+        "node": "newIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "newIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "cArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "uArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "newIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "uArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "missing",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "produced",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "missing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "missing"
+      }
+    },
+    {
+      "from": {
+        "node": "produced",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "produced"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failWhy",
+        "pin": "cm"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failWhy",
+        "pin": "um"
+      }
+    },
+    {
+      "from": {
+        "node": "failWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "error"
+      }
+    }
+  ]
+}

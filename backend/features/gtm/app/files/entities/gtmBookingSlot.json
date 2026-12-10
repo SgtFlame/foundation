@@ -1,0 +1,33 @@
+{
+  "id": "gtmBookingSlot",
+  "name": "Booked slot",
+  "owner": "app:gtm",
+  "description": "A rep's claimed time (forge 62g-1), id <rep>-<start as YYYYMMDDHHMM UTC>: made in the same commit as the booking, so two visitors claiming one time cannot both win; removed when the booking is cancelled.",
+  "titleField": "start",
+  "fields": [
+    {
+      "id": "booking",
+      "name": "Booking",
+      "type": "relation",
+      "description": "The booking holding it",
+      "relation": {
+        "entity": "gtmBooking"
+      },
+      "required": true
+    },
+    {
+      "id": "rep",
+      "name": "Rep",
+      "type": "text",
+      "description": "Whose time (user id)",
+      "required": true
+    },
+    {
+      "id": "start",
+      "name": "Start",
+      "type": "dateTime",
+      "description": "When it starts (UTC)",
+      "required": true
+    }
+  ]
+}

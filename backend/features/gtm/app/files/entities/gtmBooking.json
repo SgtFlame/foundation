@@ -1,0 +1,166 @@
+{
+  "id": "gtmBooking",
+  "name": "Booking",
+  "owner": "app:gtm",
+  "description": "A meeting a visitor booked on a booking page (forge 62g-1): the rep it went to, the visitor's answers, the contact, deal and calendar event it made, and its status; made by gtm.booking.make (as the app from the public page, or a Marketer), cancelled by gtm.booking.cancel.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "relation",
+      "description": "The booking page",
+      "relation": {
+        "entity": "gtmBookingPage"
+      },
+      "required": true
+    },
+    {
+      "id": "rep",
+      "name": "Rep",
+      "type": "text",
+      "description": "Who it is with (user id)",
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The visitor's name",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "email",
+      "name": "Email",
+      "type": "text",
+      "description": "The visitor's address",
+      "required": true
+    },
+    {
+      "id": "company",
+      "name": "Company",
+      "type": "text",
+      "description": "The visitor's company, when given"
+    },
+    {
+      "id": "zone",
+      "name": "Zone",
+      "type": "text",
+      "description": "The visitor's IANA time zone"
+    },
+    {
+      "id": "answers",
+      "name": "Answers",
+      "type": "json",
+      "description": "{questionId: answer}"
+    },
+    {
+      "id": "start",
+      "name": "Start",
+      "type": "dateTime",
+      "description": "When it starts (UTC)",
+      "required": true
+    },
+    {
+      "id": "end",
+      "name": "End",
+      "type": "dateTime",
+      "description": "When it ends (UTC)",
+      "required": true
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "booked or cancelled",
+      "options": [
+        {
+          "id": "booked",
+          "name": "Booked"
+        },
+        {
+          "id": "cancelled",
+          "name": "Cancelled"
+        }
+      ],
+      "default": "booked"
+    },
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The CRM contact matched or made",
+      "relation": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "deal",
+      "name": "Deal",
+      "type": "relation",
+      "description": "The deal it opened",
+      "relation": {
+        "entity": "crmDeal"
+      }
+    },
+    {
+      "id": "event",
+      "name": "Event",
+      "type": "text",
+      "description": "The calendar event on the rep's calendar (calEvent id)"
+    },
+    {
+      "id": "cancelToken",
+      "name": "Cancel token",
+      "type": "text",
+      "description": "The secret in the visitor's cancel link"
+    },
+    {
+      "id": "confirmedAt",
+      "name": "Confirmed at",
+      "type": "dateTime",
+      "description": "When the confirmation went"
+    },
+    {
+      "id": "remindedAt",
+      "name": "Reminded at",
+      "type": "dateTime",
+      "description": "When the reminder went"
+    },
+    {
+      "id": "cancelledAt",
+      "name": "Cancelled at",
+      "type": "dateTime",
+      "description": "When it was cancelled"
+    },
+    {
+      "id": "problem",
+      "name": "Problem",
+      "type": "text",
+      "description": "What went wrong following it up, when something did"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_page_start",
+      "fields": [
+        "page",
+        "start"
+      ]
+    },
+    {
+      "id": "by_rep_start",
+      "fields": [
+        "rep",
+        "start"
+      ]
+    },
+    {
+      "id": "by_email",
+      "fields": [
+        "email"
+      ]
+    }
+  ]
+}

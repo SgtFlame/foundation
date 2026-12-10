@@ -1,0 +1,131 @@
+{
+  "id": "gtmBookingPage",
+  "name": "Booking page",
+  "owner": "app:gtm",
+  "description": "A public page where visitors book a meeting with one of its reps (forge 62g-1): the free times come from the reps' calendars and working hours, round-robin among them; a booking makes or matches the CRM contact, a deal when asked, the event on the rep's calendar with the meeting link, and a confirmation email with an invitation.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What the meeting is called, as the page and the invitation show it, e.g. Ledgerly demo",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "intro",
+      "name": "Introduction",
+      "type": "longText",
+      "description": "What the page says above the times (Markdown)"
+    },
+    {
+      "id": "reps",
+      "name": "Reps",
+      "type": "list",
+      "description": "The people visitors are booked with (user ids), in the order ties go",
+      "items": {
+        "id": "item",
+        "name": "Rep",
+        "type": "text"
+      }
+    },
+    {
+      "id": "durationMinutes",
+      "name": "Length (minutes)",
+      "type": "number",
+      "description": "How long a meeting is",
+      "default": 30
+    },
+    {
+      "id": "bufferBefore",
+      "name": "Buffer before (minutes)",
+      "type": "number",
+      "description": "Free time a rep keeps before a meeting",
+      "default": 0
+    },
+    {
+      "id": "bufferAfter",
+      "name": "Buffer after (minutes)",
+      "type": "number",
+      "description": "Free time a rep keeps after a meeting",
+      "default": 10
+    },
+    {
+      "id": "noticeHours",
+      "name": "Notice (hours)",
+      "type": "number",
+      "description": "How soon the earliest time may be",
+      "default": 4
+    },
+    {
+      "id": "horizonDays",
+      "name": "Days ahead",
+      "type": "number",
+      "description": "How far ahead times are offered",
+      "default": 21
+    },
+    {
+      "id": "dayLimit",
+      "name": "Daily limit",
+      "type": "number",
+      "description": "At most this many bookings a rep a day; 0 for none",
+      "default": 0
+    },
+    {
+      "id": "questions",
+      "name": "Questions",
+      "type": "json",
+      "description": "What a visitor is asked, at most 6: [{id, label, kind (text, longText or choice), options?, required?}]"
+    },
+    {
+      "id": "links",
+      "name": "Meeting links",
+      "type": "json",
+      "description": "Each rep's own meeting link: {userId: https://…}"
+    },
+    {
+      "id": "defaultLink",
+      "name": "Meeting link",
+      "type": "text",
+      "description": "The meeting link for reps without their own"
+    },
+    {
+      "id": "connection",
+      "name": "Mail connection",
+      "type": "connection",
+      "description": "The outgoing mail connection confirmations, reminders and cancellations go through",
+      "contract": "mail.transport@1"
+    },
+    {
+      "id": "from",
+      "name": "From",
+      "type": "text",
+      "description": "The address confirmations come from"
+    },
+    {
+      "id": "makeDeal",
+      "name": "Make a deal",
+      "type": "bool",
+      "description": "Whether a booking opens a deal for the contact in the first stage",
+      "default": true
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "active, or paused (the page offers no times)",
+      "options": [
+        {
+          "id": "active",
+          "name": "Active"
+        },
+        {
+          "id": "paused",
+          "name": "Paused"
+        }
+      ],
+      "default": "active"
+    }
+  ]
+}
