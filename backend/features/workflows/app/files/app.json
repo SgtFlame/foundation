@@ -75,7 +75,20 @@
       "description": "Cancels the target run: the steps still enqueued do nothing when they run. Refused when the run has ended"
     }
   ],
-  "queries": [],
+  "queries": [
+    {
+      "name": "chain",
+      "graph": "qry-workflows-chain",
+      "title": "A workflow's step chain",
+      "description": "A workflow's steps in the order runs reach them, live, for the simple view: {rows: [{id, name, kind, action, params, depth, after, output, branch, outputs, unreached, number, variables, sample}]}; params {workflow}"
+    },
+    {
+      "name": "catalog",
+      "graph": "qry-workflows-catalog",
+      "title": "The step catalog",
+      "description": "What a step may run as the viewer may, for the step picker: {steps: [{id, title, description, app, effect, input, outputs, perItem}], triggers, functions}; no params"
+    }
+  ],
   "roles": [
     {
       "id": "builder",
@@ -181,6 +194,13 @@
       "title": "Delete a workflow run",
       "effect": "write",
       "description": "Deletes one finished run with its steps (args {run}); a running run is left alone"
+    },
+    {
+      "name": "testStep",
+      "graph": "fn-workflows-testStep",
+      "title": "Test a step",
+      "effect": "write",
+      "description": "Runs one step of a workflow's draft now (args {node, items?}: a wfNode id) on what the step before it last gave, its tool called as the workflow's agent for real, and keeps its output as the step's sample for the steps after it; gives {outputs, problem}. Test the trigger first, then each step in order"
     }
   ],
   "triggers": [

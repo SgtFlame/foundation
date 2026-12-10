@@ -77,3 +77,33 @@ The sources' types are read through the app's own role *Workflow trigger reader*
 The app's settings `keepDays` (30) and `keepRuns` (1 000) bound the finished runs kept. `fn-workflows-prune {keepDays?, keepRuns?}` (the tool `workflows.prune`, and the daily trigger `workflows-onDay` as the app) deletes the finished runs that started before `keepDays` among the oldest 500, then each workflow's finished runs past its newest `keepRuns`, at most 500 a workflow, through `fn-workflows-deleteRun` (the tool `workflows.deleteRun {run}`: the run and its steps; a running run is left alone). A backlog drains over days.
 
 **Measured** (Forge's `TestWorkflowsKeeping`, the crm fixture, one process): 30 `wf.set` steps over 500 items in about 4.4 s, so about 150 ms a step, mostly the job hop and the commit. The interpreter stays a blueprint (open question 4 in the plan).
+
+## Built in forge 50b-1
+
+**For the simple view.** Forge's Workflows app (`workflowapp`) draws a workflow as a chain, and Foundation gives it two live queries:
+
+- `workflows.chain {workflow}` (`qry-workflows-chain`) orders the steps through *Step chain* (`workflows.chain`, Go in `chain.go`, `workflows.Chain`). The trigger comes first, then each step in the order runs reach it. A step follows its outputs in order, so IF's true branch comes before its false one, and a branch's steps sit one level deeper. Steps nothing leads to come last, marked `unreached`. Each row is `{id, name, kind, action, params, depth, after, output, branch, outputs, unreached, number, variables, sample}`.
+  - `after` and `output` say where *Add a step* inserts (`workflows.step.insert` goes between a step and what follows that output).
+  - `variables` is what a field of that step may insert. On the path from the trigger, that is the previous step's item as `$json`, each earlier step's as `$node["Name"].json`, and the trigger's data as `$trigger`, each with its fields two levels deep. Then come `$now` and `$today`.
+  - A variable's `sample` is read from the `sample` its step keeps: the first item of its last output, or the trigger's data. Field names that are not plain identifiers are written `["the name"]`. A step on another branch is never offered.
+- `workflows.catalog` (`qry-workflows-catalog`): *Step catalog* as the viewer may use it, `{steps, triggers, functions}`, for the step picker and the step settings.
+
+The primitive `mui.variableInput` (`ServerUI.md` › *Changed in forge 50b-1*) is the field those settings use.
+
+## Built in forge 50b-2
+
+**Test step.** The tool `workflows.testStep {node, items?}` (`fn-workflows-testStep`) runs one step of the draft at once, the way a run would. The person asks first, since its tool calls are real.
+
+- *Test input* (`workflows.testInput`, `workflows.TestInput`) works out what the step runs on, from the draft's records:
+  - The trigger runs on its sample data: what it last gave, else its `sample` setting (Run by hand), else an empty item.
+  - Any other step runs on the items its step before it last gave, on the output that leads here. If that step was never tested, the test refuses with "test <it> first". If nothing leads to the step, it refuses too.
+  - `$node` reads the earlier steps' samples, and `$trigger` the trigger's data.
+- *Prepare step* fills the parameters.
+- A built-in step or the trigger then runs at once. A tool's step calls its tool through `fn-workflows-callTool` as the workflow's agent, once per item, with the key `test-<id>-<item>`. So it acts with the roles the last publish gave it.
+- On success, the step's output (a list per output) becomes its `sample` (`record.update` as the caller). That is what the steps after it test on, and what `workflows.chain` shows as their variables' samples. A failure keeps nothing and gives `problem`.
+
+**Parameter value** (`workflows.paramValue`, `workflows.ParamValue`) decides what step settings keep from a typed field, by its JSON Schema type:
+
+- a boolean as a boolean;
+- for a number, list or object, the JSON value when the text is one (its strings may hold `{{ }}`), else the text as it is when it holds an expression, else the text wrapped as one `{{ expression }}`, so it keeps its type when the step runs;
+- empty text as nothing, which takes the field out.
