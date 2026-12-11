@@ -890,6 +890,16 @@
       "name": "sequenceStats",
       "graph": "qry-gtm-sequenceStats",
       "description": "Each sequence's enrollments by status, emails sent and held for review, and replies, for the Sequences tab: params {sequence?}"
+    },
+    {
+      "name": "revenueStats",
+      "graph": "qry-gtm-revenueStats",
+      "description": "This month's subscription revenue per currency and each recent month's MRR movements, for the Revenue tab: params {months?}"
+    },
+    {
+      "name": "revenueCohorts",
+      "graph": "qry-gtm-revenueCohorts",
+      "description": "Subscription cohorts by the month they first counted, with what each keeps, for the Revenue tab: params {months?}"
     }
   ],
   "settings": {
