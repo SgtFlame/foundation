@@ -27,3 +27,33 @@ Entries, lines, balances and periods are written only by the app's commands (`ac
 **Tests**: Forge's `starter/crm` `TestBillingLedger` (posting, refusals, records written only by the command, reversal, closing) and `TestBillingLedgerProperty` (400 random entries, a quarter unbalanced by a cent or three, from eight workers across three months while one month closes: every trial balance is exactly zero, balances equal their lines, period counts equal their entries, nothing posts after the close); `decimal` `TestRound`, `TestFunctions`.
 
 **Limits** (★): a command graph runs within 2 s and 200 steps (`livenodes.commandLimits`), so an entry holds at most 15 lines (one per account), and very many postings to one month at the same instant, can be refused by the time limit; postings to one month are decided one after another.
+
+## Built in forge 55c: quotes, invoices and payments
+
+**Entity types** (all `owner: app:billing`; customers are the CRM's companies and contacts, so `billing` requires `crm`):
+
+| Type | Id | What it is |
+|---|---|---|
+| `billingSettings` | `business` | one record made by `billing.setup`: name, address, billing email, home `currency` (usd), `termsDays` (30), `quoteDays` (30), `incomeAccount`, `stripeConnection` (a `payments.stripe@1` connection), `payReturnUrl` (where a customer lands after paying), `footer`; only the billing Owner or the tenant's Owner changes it |
+| `billingItem` | any | a product or service: name, rate, unit, default tax rate, income account, `active` |
+| `billingTaxRate` | any | a tax: name, `percent`, the liability account it credits (2100), `active` |
+| `billingQuote` | any | a quote: `number` (`Q-1001…`, autoNumber plus formula), customer, contact, date, `expires`, lines, totals, `status` (draft, sent, accepted, declined, expired), the `invoice` its acceptance made (an id, not a relation: the invoice already relates back) |
+| `billingInvoice` | any | an invoice: `number` (`INV-1001…`), customer, contact, date, `due`, lines, `subtotal`, `tax`, `total`, `paid`, `credited`, `balance`, `status` (draft, open, partial, paid, void), `quote`, `entry`, `issuedAt`, `paidAt`, the Pay now link (`checkoutUrl`, `checkoutSession`), `reminders`, `remindedAt` |
+| `billingPayment` | `p-<key>` (or a new id) | money received: invoice, customer, amount, date, `method` (stripe, bank, cash, check, other), reference, the account it debited, its entry |
+| `billingCreditNote` | any | an amount taken off an issued invoice, with its reason and entry |
+
+Invoices, quotes, payments and credit notes are written only by the app's commands (`access.commands`).
+
+**Lines and totals** (`billing.invoice.save`, `billing.quote.save`): a line's rate, description and tax rate default from its item; its amount is quantity × rate and its tax amount × percent, each rounded to the cent half up in exact decimal; the totals are their sums; the due date is the date plus the terms. A save is refused when the document is no longer a draft, the customer is missing, a line names a missing or inactive item or tax rate, a number is not a decimal, or there are more than 50 lines. `billing.quote.accept` makes a draft invoice `<quote>-inv` with the quote's lines in the same commit, and `billing.invoice.void` voids a draft (an issued invoice is credited instead).
+
+**Posting** goes through `billing.entry.post` with `effects`, so a document and its journal entry commit as one batch: `issue` (the tool `billing.issueInvoice`: Accounts receivable 1100 debited by the total against each line's income account and each tax rate's account, the invoice opened with its balance), `apply` (a payment or a credit lowers the balance and sets the status to partial or paid, refused above what is owed) and `record` (the payment or credit note record). `billing.recordPayment` debits Bank (1000), or Stripe balance (1050) for method stripe; with a `key` it is recorded once (`p-<key>`, asked again it answers `duplicate: true`). `billing.issueCreditNote` debits the income account and credits receivables.
+
+**Pay now** (55c-2): while the settings name a Stripe connection and a `payReturnUrl`, the trigger `onInvoiceOpen` (an invoice issued, or its balance moved by a payment or credit) enqueues `billing-checkoutLink` as the app, one job per invoice and balance in cents. That job makes a payment-mode Checkout session through `payments.stripe@1` `checkout.create`, keyed by the invoice and the balance, with the invoice as `clientReference`. It keeps the session on the invoice with `billing.invoice.setCheckout`, which refuses a link made for a balance that has since moved. The trigger `onCheckoutCompleted` takes a paid one-off session and enqueues `billing-checkoutPaid` once per session. That job records the payment through `fn-billing-recordPayment` (method stripe, key the session's id), and only for the connection the settings name. A session that comes twice therefore records one payment.
+
+**Reminders**: `billing.sendReminder` drafts a polite reminder for an open or partly paid invoice: to its contact, with what is owed, how late it is and its Pay now link. A person reviews and sends it. Called again with `sent: true`, it counts the reminder (`billing.invoice.remind`: `reminders`, `remindedAt`). Once a day, `onReminders` notifies the maker of each overdue invoice not reminded in the last seven days, once per invoice and week late. Nothing goes to a customer without a person.
+
+**Tools**: `issueInvoice`, `recordPayment`, `issueCreditNote`, `findInvoice` (by number, customer or status, overdue included, with the balance owed), `createInvoice` (a draft from a customer's name and lines, items by name), `sendReminder`.
+
+**Tests**: Forge's `starter/crm` `TestBillingInvoices` covers drafts priced from items, refusals, issuing, keyed and duplicate payments, overpaying, a credit note, the trial balance, quotes, voiding and the viewer. `TestBillingPayNow` covers the Pay now link, a payment on the Stripe test server recorded once, a link that follows a partial payment, and reminder drafts.
+
+**Limits** (★): the daily reminder pass reads at most 5 000 invoices. Stripe Checkout takes the invoice's whole balance in one line, without its tax broken out. A refund on Stripe is not yet posted back.

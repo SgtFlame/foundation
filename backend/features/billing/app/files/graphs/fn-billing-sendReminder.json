@@ -1,0 +1,634 @@
+{
+  "id": "fn-billing-sendReminder",
+  "name": "Draft a payment reminder",
+  "description": "Drafts a payment reminder for an open invoice (forge 55c-2), as the caller, for a person to review and send: to the invoice's contact (else nobody), a subject naming the invoice, and a polite body with what is owed, when it was due, how many days late it is and its Pay now link when it has one. With sent true it also counts the reminder on the invoice (billing.invoice.remind), once the person has sent it. Answers {draft {to, subject, body}, invoice, number, balance, daysLate, reminders} or {error}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "invoice",
+            "type": "string",
+            "description": "The open invoice's id"
+          },
+          {
+            "id": "sent",
+            "type": "bool",
+            "description": "True once the person sent the reminder: counts it on the invoice"
+          }
+        ]
+      }
+    },
+    {
+      "id": "inv",
+      "type": "records.get",
+      "title": "The invoice",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "contactId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(i?.contact ?? \"\") == \"\" ? \"none\" : string(i.contact)"
+      }
+    },
+    {
+      "id": "contact",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "companyId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(i?.customer ?? \"\") == \"\" ? \"none\" : string(i.customer)"
+      }
+    },
+    {
+      "id": "company",
+      "type": "records.get",
+      "title": "The customer",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let today = string(clock)[0:10];\nlet due = string(i?.due ?? \"\");\nlet late = due != \"\" \u0026\u0026 due \u003c today ? int((date(today).Unix() - date(due).Unix()) / 86400) : 0;\nlet num = string(i?.number ?? id);\nlet cur = upper(string(i?.currency ?? \"usd\"));\nlet who = string(c?.name ?? \"\") != \"\" ? split(string(c.name), \" \")[0] : string(co?.name ?? \"there\");\nlet biz = string(s?.name ?? \"\");\nlet link = string(i?.checkoutUrl ?? \"\");\nlet body = \"Hi \" + who + \",\\n\\n\" +\n  (late \u003e 0 ? \"A friendly reminder that invoice \" + num + \" for \" + cur + \" \" + string(i?.balance ?? \"0\") + \" was due on \" + due + \" (\" + string(late) + \" day\" + (late == 1 ? \"\" : \"s\") + \" ago).\"\n            : \"A friendly reminder that invoice \" + num + \" for \" + cur + \" \" + string(i?.balance ?? \"0\") + \" is due on \" + due + \".\") +\n  (link != \"\" ? \"\\n\\nYou can pay it online here: \" + link : \"\") +\n  \"\\n\\nIf you have already paid, thank you, and please ignore this note.\\n\\nBest regards,\\n\" + biz;\n{error: i == nil ? \"there is no invoice \" + string(id ?? \"\") : !(string(i.status ?? \"\") in [\"open\", \"partial\"]) ? \"the invoice \" + num + \" is \" + string(i.status ?? \"draft\") + \": only an open invoice is reminded\" : \"\",\n answer: {draft: {to: string(c?.email ?? \"\"), subject: \"Reminder: invoice \" + num + (late \u003e 0 ? \" is overdue\" : \" is due \" + due), body: body},\n          invoice: string(id ?? \"\"), number: num, balance: string(i?.balance ?? \"0\"), daysLate: late, reminders: int(i?.reminders ?? 0) + (sent == true ? 1 : 0)},\n count: sent == true}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.error != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "errText",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.error"
+      }
+    },
+    {
+      "id": "failOut",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "reminder",
+            "type": "json",
+            "description": "{draft {to, subject, body}, invoice, number, balance, daysLate, reminders}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why there is no reminder"
+          }
+        ]
+      }
+    },
+    {
+      "id": "count",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.count"
+      }
+    },
+    {
+      "id": "countIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "noArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{}"
+      }
+    },
+    {
+      "id": "remind",
+      "type": "live.sendCommand",
+      "title": "Count the reminder",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "billing.invoice.remind"
+      }
+    },
+    {
+      "id": "answer",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.answer"
+      }
+    },
+    {
+      "id": "okOut",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "reminder",
+            "type": "json",
+            "description": "{draft {to, subject, body}, invoice, number, balance, daysLate, reminders}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why there is no reminder"
+          }
+        ]
+      }
+    },
+    {
+      "id": "noOut",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "reminder",
+            "type": "json",
+            "description": "{draft {to, subject, body}, invoice, number, balance, daysLate, reminders}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why there is no reminder"
+          }
+        ]
+      }
+    },
+    {
+      "id": "draftOut",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "reminder",
+            "type": "json",
+            "description": "{draft {to, subject, body}, invoice, number, balance, daysLate, reminders}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why there is no reminder"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "inv",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inv",
+        "pin": "record"
+      },
+      "to": {
+        "node": "contactId",
+        "pin": "i"
+      }
+    },
+    {
+      "from": {
+        "node": "contactId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contact",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inv",
+        "pin": "record"
+      },
+      "to": {
+        "node": "companyId",
+        "pin": "i"
+      }
+    },
+    {
+      "from": {
+        "node": "companyId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "company",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inv",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "i"
+      }
+    },
+    {
+      "from": {
+        "node": "contact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "company",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "co"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "sent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sent"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errText",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "errText",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "countIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "value"
+      },
+      "to": {
+        "node": "countIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "countIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "remind",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "remind",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "noArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "remind",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "remind",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "reminder"
+      }
+    },
+    {
+      "from": {
+        "node": "remind",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "noOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "remind",
+        "pin": "message"
+      },
+      "to": {
+        "node": "noOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "countIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "draftOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "draftOut",
+        "pin": "reminder"
+      }
+    }
+  ]
+}

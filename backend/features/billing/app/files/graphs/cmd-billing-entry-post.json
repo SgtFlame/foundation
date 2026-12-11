@@ -1,7 +1,7 @@
 {
   "id": "cmd-billing-entry-post",
   "name": "billing.entry.post",
-  "description": "Posts a journal entry (forge 55a): the entry (the target), its lines and the balances of its accounts in its month commit as one batch that also changes the month's period record, so a posting and the month's close are strictly ordered. Refused with nothing written when the entry already exists, the date is not YYYY-MM-DD, there are fewer than two lines, an account is missing or inactive, a line is not exactly one of a debit or a credit above zero, the debits and credits differ in exact decimal, or the month is closed. With reverses, it posts the opposite of that entry's lines and marks it reversed.",
+  "description": "Posts a journal entry (forge 55a, effects 55c): the entry (the target), its lines and the balances of its accounts in its month commit as one batch that also changes the month's period record, so a posting and the month's close are strictly ordered. Refused with nothing written when the entry already exists, the date is not YYYY-MM-DD, there are fewer than two lines, an account is missing or inactive, a line is not exactly one of a debit or a credit above zero, the debits and credits differ in exact decimal, or the month is closed. With reverses, it posts the opposite of that entry's lines and marks it reversed. With effects (forge 55c) the same commit also issues a draft invoice (issue: its id; the entry's Accounts receivable debit must equal its total), applies a payment or credit note to an open invoice (apply {invoice, amount, kind payment|credit}: at most its balance; the Accounts receivable credit must equal it) and records the payment or credit note (record {entity billingPayment|billingCreditNote, id, values}), so a document and its posting never part.",
   "kind": "command",
   "version": 1,
   "owner": "app:billing",
@@ -38,6 +38,10 @@
         "reverses": {
           "type": "string",
           "description": "An entry to reverse in place of lines"
+        },
+        "effects": {
+          "type": "object",
+          "description": "What else commits with it (forge 55c): {issue?: a draft invoice's id, apply?: {invoice, amount, kind: payment|credit}, record?: {entity: billingPayment|billingCreditNote, id, values}}"
         }
       },
       "required": [
@@ -178,6 +182,66 @@
       }
     },
     {
+      "id": "invId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "let e = args?.effects ?? {}; let i = string(e?.issue ?? e?.apply?.invoice ?? \"\"); i == \"\" ? \"none\" : i"
+      }
+    },
+    {
+      "id": "inv",
+      "type": "records.get",
+      "title": "The invoice it issues or pays",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "recEnt",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "let r = args?.effects?.record ?? {}; string(r?.entity ?? \"\") in [\"billingPayment\", \"billingCreditNote\"] ? string(r.entity) : \"billingPayment\""
+      }
+    },
+    {
+      "id": "recId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "let r = args?.effects?.record ?? {}; string(r?.id ?? \"\") == \"\" ? \"none\" : string(r.id)"
+      }
+    },
+    {
+      "id": "rec",
+      "type": "records.get",
+      "title": "The payment or credit note it records",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "entity": "billingPayment"
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -186,7 +250,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet rev = string(a.reverses ?? \"\");\nlet d = string(a.date ?? \"\");\nlet okDate = d matches \"^[0-9]{4}-[0-9]{2}-[0-9]{2}$\";\nlet p = okDate ? d[0:7] : \"\";\nlet raw = rev != \"\" ? map(found ?? [], ({account: string(#.account ?? \"\"), debit: #.credit ?? \"0\", credit: #.debit ?? \"0\", memo: string(#.memo ?? \"\")}))\n  : map(a.lines ?? [], ({account: string(#?.account ?? \"\"), debit: #?.debit ?? \"0\", credit: #?.credit ?? \"0\", memo: string(#?.memo ?? \"\")}));\nlet num = \"^-?[0-9]+(\\\\.[0-9]+)?$\";\nlet unread = filter(raw, {!(string(#.debit) matches num) || !(string(#.credit) matches num)});\nlet src = len(unread) \u003e 0 ? [] : map(raw, ({account: #.account, debit: dec(#.debit, 2), credit: dec(#.credit, 2), memo: #.memo}));\nlet known = map(chart ?? [], {string(#._id)});\nlet inactive = map(filter(chart ?? [], {#.active == false}), {string(#._id)});\nlet missing = filter(src, {!(#.account in known)});\nlet off = filter(src, {#.account in inactive});\nlet sided = filter(src, {decCmp(#.debit, 0) \u003c 0 || decCmp(#.credit, 0) \u003c 0 || (decCmp(#.debit, 0) == 0) == (decCmp(#.credit, 0) == 0)});\nlet dr = decSum(src, \"debit\");\nlet cr = decSum(src, \"credit\");\nlet byAcct = groupBy(src, .account);\nlet names = sort(keys(byAcct));\n{problem: state != nil ? \"the entry \" + target + \" is already posted; reverse it to change it\"\n   : !okDate ? \"date is YYYY-MM-DD, such as 2026-12-10\"\n   : rev != \"\" \u0026\u0026 old == nil ? \"there is no entry \" + rev\n   : rev != \"\" \u0026\u0026 string(old?.status ?? \"\") == \"reversed\" ? \"the entry \" + rev + \" is already reversed\"\n   : len(unread) \u003e 0 ? \"an amount is a decimal such as 1500.00, not \" + string(unread[0].debit) + \" / \" + string(unread[0].credit)\n   : len(src) \u003c 2 ? \"an entry has at least two lines\"\n   : len(src) \u003e 15 ? \"an entry has at most 15 lines: post one line per account (an invoice's items are one Sales line)\"\n   : len(missing) \u003e 0 ? \"there is no account \" + missing[0].account + \" (list them, or set up the chart with billing.setup)\"\n   : len(off) \u003e 0 ? \"the account \" + off[0].account + \" is inactive\"\n   : len(sided) \u003e 0 ? \"each line is either a debit or a credit, above zero (the account \" + sided[0].account + \")\"\n   : decCmp(dr, cr) != 0 ? \"the debits (\" + dec(dr, 2) + \") and credits (\" + dec(cr, 2) + \") differ by \" + dec(decSub(dr, cr), 2)\n   : month != nil \u0026\u0026 string(month.status ?? \"\") == \"closed\" ? \"the month \" + p + \" is closed\"\n   : \"\",\n period: p,\n periodNew: month == nil,\n periodValues: {name: p, start: p + \"-01\", status: \"open\", entries: 1},\n periodSet: {entries: int(month?.entries ?? 0) + 1},\n entry: {date: d, period: p, memo: rev != \"\" \u0026\u0026 string(a.memo ?? \"\") == \"\" ? \"Reverses \" + string(old?.memo ?? rev) : string(a.memo ?? \"\"),\n         total: dec(dr, 2), lineCount: len(src),\n         sourceKind: rev != \"\" ? \"reversal\" : string(a.sourceKind ?? \"\") == \"\" ? \"manual\" : string(a.sourceKind),\n         sourceId: rev != \"\" ? rev : string(a.sourceId ?? \"\"), status: \"posted\", reverses: rev != \"\" ? rev : nil,\n         postedAt: clock, postedBy: string(me ?? \"\")},\n lines: map(src, ({id: target + \"-\" + string(#index + 1), values: {entry: target, account: #.account, debit: #.debit, credit: #.credit, memo: #.memo, period: p, date: d}})),\n accounts: map(names, ({id: # + \"-\" + p, account: #, debit: decSum(byAcct[#], \"debit\"), credit: decSum(byAcct[#], \"credit\")})),\n reversing: rev != \"\",\n reverses: rev,\n reverseSet: {status: \"reversed\", reversedBy: target}}"
+        "expr": "let a = args ?? {};\nlet rev = string(a.reverses ?? \"\");\nlet d = string(a.date ?? \"\");\nlet okDate = d matches \"^[0-9]{4}-[0-9]{2}-[0-9]{2}$\";\nlet p = okDate ? d[0:7] : \"\";\nlet raw = rev != \"\" ? map(found ?? [], ({account: string(#.account ?? \"\"), debit: #.credit ?? \"0\", credit: #.debit ?? \"0\", memo: string(#.memo ?? \"\")}))\n  : map(a.lines ?? [], ({account: string(#?.account ?? \"\"), debit: #?.debit ?? \"0\", credit: #?.credit ?? \"0\", memo: string(#?.memo ?? \"\")}));\nlet num = \"^-?[0-9]+(\\\\.[0-9]+)?$\";\nlet unread = filter(raw, {!(string(#.debit) matches num) || !(string(#.credit) matches num)});\nlet src = len(unread) \u003e 0 ? [] : map(raw, ({account: #.account, debit: dec(#.debit, 2), credit: dec(#.credit, 2), memo: #.memo}));\nlet known = map(chart ?? [], {string(#._id)});\nlet inactive = map(filter(chart ?? [], {#.active == false}), {string(#._id)});\nlet missing = filter(src, {!(#.account in known)});\nlet off = filter(src, {#.account in inactive});\nlet sided = filter(src, {decCmp(#.debit, 0) \u003c 0 || decCmp(#.credit, 0) \u003c 0 || (decCmp(#.debit, 0) == 0) == (decCmp(#.credit, 0) == 0)});\nlet dr = decSum(src, \"debit\");\nlet cr = decSum(src, \"credit\");\nlet byAcct = groupBy(src, .account);\nlet names = sort(keys(byAcct));\nlet eff = a.effects ?? {};\nlet issue = string(eff?.issue ?? \"\");\nlet ap = eff?.apply;\nlet rc = eff?.record;\nlet ar = filter(src, {#.account == \"1100\"});\nlet arDr = decSum(ar, \"debit\");\nlet arCr = decSum(ar, \"credit\");\nlet amt = ap == nil || !(string(ap?.amount ?? \"\") matches num) ? \"\" : dec(string(ap.amount), 2);\nlet invTotal = dec(invoice?.total ?? \"0\", 2);\nlet invBal = dec(invoice?.balance ?? \"0\", 2);\nlet effProblem = issue != \"\" \u0026\u0026 ap != nil ? \"an entry issues an invoice or applies to one, not both\"\n  : (issue != \"\" || ap != nil) \u0026\u0026 invoice == nil ? \"there is no invoice \" + string(issue != \"\" ? issue : ap?.invoice ?? \"\")\n  : issue != \"\" \u0026\u0026 string(invoice.status ?? \"draft\") != \"draft\" ? \"the invoice \" + string(invoice.number ?? issue) + \" is already \" + string(invoice.status)\n  : issue != \"\" \u0026\u0026 decCmp(invTotal, 0) \u003c= 0 ? \"the invoice \" + string(invoice.number ?? issue) + \" has no total to issue\"\n  : issue != \"\" \u0026\u0026 decCmp(arDr, invTotal) != 0 ? \"issuing \" + string(invoice.number ?? issue) + \" debits Accounts receivable (1100) by its total \" + invTotal + \", not \" + dec(arDr, 2)\n  : ap != nil \u0026\u0026 !(string(ap?.kind ?? \"\") in [\"payment\", \"credit\"]) ? \"apply.kind is payment or credit\"\n  : ap != nil \u0026\u0026 amt == \"\" ? \"apply.amount is a decimal such as 120.00\"\n  : ap != nil \u0026\u0026 decCmp(amt, 0) \u003c= 0 ? \"apply.amount is above zero\"\n  : ap != nil \u0026\u0026 !(string(invoice.status ?? \"\") in [\"open\", \"partial\"]) ? \"the invoice \" + string(invoice.number ?? \"\") + \" is \" + string(invoice.status ?? \"draft\") + \", not open\"\n  : ap != nil \u0026\u0026 decCmp(amt, invBal) \u003e 0 ? \"the invoice \" + string(invoice.number ?? \"\") + \" has \" + invBal + \" left to pay, less than \" + amt\n  : ap != nil \u0026\u0026 decCmp(arCr, amt) != 0 ? \"applying \" + amt + \" credits Accounts receivable (1100) by it, not \" + dec(arCr, 2)\n  : rc != nil \u0026\u0026 !(string(rc?.entity ?? \"\") in [\"billingPayment\", \"billingCreditNote\"]) ? \"record.entity is billingPayment or billingCreditNote\"\n  : rc != nil \u0026\u0026 string(rc?.id ?? \"\") == \"\" ? \"record.id is required\"\n  : rc != nil \u0026\u0026 recorded != nil ? \"the \" + string(rc.entity) + \" \" + string(rc.id) + \" is already recorded\"\n  : rc != nil \u0026\u0026 ap == nil ? \"a payment or credit note is recorded with the apply it makes\"\n  : rc != nil \u0026\u0026 (string(rc.entity) == \"billingPayment\") != (string(ap?.kind ?? \"\") == \"payment\") ? \"a payment is recorded with apply.kind payment, a credit note with credit\"\n  : \"\";\nlet paid = ap != nil \u0026\u0026 ap?.kind == \"payment\" ? decAdd(invoice?.paid ?? \"0\", amt) : dec(invoice?.paid ?? \"0\", 2);\nlet credited = ap != nil \u0026\u0026 ap?.kind == \"credit\" ? decAdd(invoice?.credited ?? \"0\", amt) : dec(invoice?.credited ?? \"0\", 2);\nlet left = ap != nil ? decSub(invBal, amt) : invBal;\n{problem: state != nil ? \"the entry \" + target + \" is already posted; reverse it to change it\"\n   : !okDate ? \"date is YYYY-MM-DD, such as 2026-12-10\"\n   : rev != \"\" \u0026\u0026 old == nil ? \"there is no entry \" + rev\n   : rev != \"\" \u0026\u0026 string(old?.status ?? \"\") == \"reversed\" ? \"the entry \" + rev + \" is already reversed\"\n   : len(unread) \u003e 0 ? \"an amount is a decimal such as 1500.00, not \" + string(unread[0].debit) + \" / \" + string(unread[0].credit)\n   : len(src) \u003c 2 ? \"an entry has at least two lines\"\n   : len(src) \u003e 15 ? \"an entry has at most 15 lines: post one line per account (an invoice's items are one Sales line)\"\n   : len(missing) \u003e 0 ? \"there is no account \" + missing[0].account + \" (list them, or set up the chart with billing.setup)\"\n   : len(off) \u003e 0 ? \"the account \" + off[0].account + \" is inactive\"\n   : len(sided) \u003e 0 ? \"each line is either a debit or a credit, above zero (the account \" + sided[0].account + \")\"\n   : decCmp(dr, cr) != 0 ? \"the debits (\" + dec(dr, 2) + \") and credits (\" + dec(cr, 2) + \") differ by \" + dec(decSub(dr, cr), 2)\n   : month != nil \u0026\u0026 string(month.status ?? \"\") == \"closed\" ? \"the month \" + p + \" is closed\"\n   : effProblem,\n period: p,\n periodNew: month == nil,\n periodValues: {name: p, start: p + \"-01\", status: \"open\", entries: 1},\n periodSet: {entries: int(month?.entries ?? 0) + 1},\n entry: {date: d, period: p, memo: rev != \"\" \u0026\u0026 string(a.memo ?? \"\") == \"\" ? \"Reverses \" + string(old?.memo ?? rev) : string(a.memo ?? \"\"),\n         total: dec(dr, 2), lineCount: len(src),\n         sourceKind: rev != \"\" ? \"reversal\" : string(a.sourceKind ?? \"\") == \"\" ? \"manual\" : string(a.sourceKind),\n         sourceId: rev != \"\" ? rev : string(a.sourceId ?? \"\"), status: \"posted\", reverses: rev != \"\" ? rev : nil,\n         postedAt: clock, postedBy: string(me ?? \"\")},\n lines: map(src, ({id: target + \"-\" + string(#index + 1), values: {entry: target, account: #.account, debit: #.debit, credit: #.credit, memo: #.memo, period: p, date: d}})),\n accounts: map(names, ({id: # + \"-\" + p, account: #, debit: decSum(byAcct[#], \"debit\"), credit: decSum(byAcct[#], \"credit\")})),\n reversing: rev != \"\",\n reverses: rev,\n reverseSet: {status: \"reversed\", reversedBy: target},\n invoiceChanges: issue != \"\" || ap != nil,\n invoiceId: issue != \"\" ? issue : string(ap?.invoice ?? \"\"),\n invoiceSet: issue != \"\" ? {status: \"open\", issuedAt: clock, entry: target, balance: invTotal, paid: \"0.00\", credited: \"0.00\"}\n   : {paid: dec(paid, 2), credited: dec(credited, 2), balance: dec(left, 2),\n      status: decCmp(left, 0) == 0 ? \"paid\" : \"partial\", paidAt: decCmp(left, 0) == 0 ? clock : nil},\n recording: rc != nil,\n recordPayment: rc != nil \u0026\u0026 string(rc?.entity ?? \"\") == \"billingPayment\",\n recordId: string(rc?.id ?? \"\"),\n recordValues: rc == nil ? {} : string(rc.entity) == \"billingPayment\"\n   ? {invoice: string(ap?.invoice ?? \"\"), customer: invoice?.customer, amount: amt, date: d, entry: target,\n      method: string(rc?.values?.method ?? \"bank\"), reference: string(rc?.values?.reference ?? \"\"), account: string(rc?.values?.account ?? \"1000\")}\n   : {invoice: string(ap?.invoice ?? \"\"), amount: amt, date: d, entry: target, reason: string(rc?.values?.reason ?? \"\")}}"
       }
     },
     {
@@ -232,13 +296,13 @@
     {
       "id": "steps",
       "type": "flow.sequence",
-      "title": "Write the entry, its lines, the balances and the month",
+      "title": "Write the entry, its lines, the balances, the month and the document",
       "position": {
         "x": 2380,
         "y": 200
       },
       "config": {
-        "count": 5
+        "count": 7
       }
     },
     {
@@ -558,9 +622,453 @@
       "config": {
         "entity": "billingEntry"
       }
+    },
+    {
+      "id": "invIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.invoiceChanges"
+      }
+    },
+    {
+      "id": "invIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 1000
+      }
+    },
+    {
+      "id": "invTarget",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.invoiceId"
+      }
+    },
+    {
+      "id": "invSet",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.invoiceSet"
+      }
+    },
+    {
+      "id": "updInv",
+      "type": "records.update",
+      "title": "Issue or pay the invoice",
+      "position": {
+        "x": 3060,
+        "y": 1400
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "recIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 3000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.recording"
+      }
+    },
+    {
+      "id": "recIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 1200
+      }
+    },
+    {
+      "id": "recKind",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 3200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.recordPayment"
+      }
+    },
+    {
+      "id": "kindIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 1600
+      }
+    },
+    {
+      "id": "recTarget",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 3400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.recordId"
+      }
+    },
+    {
+      "id": "recVals",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 3600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.recordValues"
+      }
+    },
+    {
+      "id": "makePay",
+      "type": "records.create",
+      "title": "Record the payment",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "entity": "billingPayment"
+      }
+    },
+    {
+      "id": "makeCredit",
+      "type": "records.create",
+      "title": "Record the credit note",
+      "position": {
+        "x": 3400,
+        "y": 600
+      },
+      "config": {
+        "entity": "billingCreditNote"
+      }
     }
   ],
   "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "invId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "invId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inv",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "recEnt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "recId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "recId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "recEnt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rec",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "inv",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "invoice"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "recorded"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then6"
+      },
+      "to": {
+        "node": "invIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invTarget",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invSet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "invIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "updInv",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updInv",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "invSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updInv",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then7"
+      },
+      "to": {
+        "node": "recIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "recIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recKind",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "recIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "kindIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "recKind",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kindIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recTarget",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recVals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "kindIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "makePay",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "recTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makePay",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "recVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makePay",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "kindIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "makeCredit",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "recTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeCredit",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "recVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeCredit",
+        "pin": "values"
+      }
+    },
     {
       "from": {
         "node": "event",

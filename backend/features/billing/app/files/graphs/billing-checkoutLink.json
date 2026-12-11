@@ -1,0 +1,884 @@
+{
+  "id": "billing-checkoutLink",
+  "name": "Make an invoice's Pay now link",
+  "description": "The job making an open invoice's Pay now link (forge 55c-2), as the app, enqueued by billing-onInvoiceOpen with an id naming the invoice and its balance in cents. Does nothing unless the invoice is open with a balance above zero and the business settings name a Stripe connection and a return page (payReturnUrl). Makes a Checkout session in payment mode for the balance through payments.stripe@1 checkout.create on the settings' connection, keyed by the invoice and the balance in cents so a retry makes one session, with the invoice's id as clientReference; then keeps its url and id on the invoice (billing.invoice.setCheckout), which refuses a link for a balance that has moved. A retryable connector error retries the job; another is returned.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "invoice",
+            "type": "string",
+            "description": "The invoice's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "inv",
+      "type": "records.get",
+      "title": "The invoice",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let bal = string(i?.balance ?? \"0\");\nlet cents = int(decMul(bal, 100, 0));\nlet ret = trim(string(s?.payReturnUrl ?? \"\"));\n{go: i != nil \u0026\u0026 string(i.status ?? \"\") in [\"open\", \"partial\"] \u0026\u0026 decCmp(bal, 0) \u003e 0 \u0026\u0026 string(s?.stripeConnection ?? \"\") != \"\" \u0026\u0026 ret != \"\",\n connection: string(s?.stripeConnection ?? \"\"),\n key: \"billing-pay-\" + string(id) + \"-\" + string(cents),\n lines: [{name: \"Invoice \" + string(i?.number ?? id), unitAmount: cents, currency: string(i?.currency ?? s?.currency ?? \"usd\"), quantity: 1}],\n ret: ret, ref: string(id), balance: dec(bal, 2), metadata: {invoice: string(id), number: string(i?.number ?? \"\")}}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Nothing to do",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.connection"
+      }
+    },
+    {
+      "id": "pKey",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "pMode",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"payment\""
+      }
+    },
+    {
+      "id": "pLines",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.lines"
+      }
+    },
+    {
+      "id": "pRet",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.ret"
+      }
+    },
+    {
+      "id": "pRef",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.ref"
+      }
+    },
+    {
+      "id": "pMeta",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.metadata"
+      }
+    },
+    {
+      "id": "pay",
+      "type": "connector.call",
+      "title": "Make the Checkout session",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "contract": "payments.stripe@1",
+        "operation": "checkout.create",
+        "inputs": [
+          {
+            "id": "key",
+            "name": "Key",
+            "type": "string",
+            "description": "Our id for this session, so a retried call makes one"
+          },
+          {
+            "id": "mode",
+            "name": "Mode",
+            "type": "string",
+            "description": "payment or subscription"
+          },
+          {
+            "id": "customer",
+            "name": "Customer",
+            "type": "string",
+            "optional": true,
+            "description": "An existing customer's id"
+          },
+          {
+            "id": "customerEmail",
+            "name": "CustomerEmail",
+            "type": "string",
+            "optional": true,
+            "description": "The email address to fill in when there is no customer yet"
+          },
+          {
+            "id": "lines",
+            "name": "Lines",
+            "type": "json",
+            "description": "What is bought"
+          },
+          {
+            "id": "successUrl",
+            "name": "SuccessUrl",
+            "type": "string",
+            "description": "Where the customer goes after paying"
+          },
+          {
+            "id": "cancelUrl",
+            "name": "CancelUrl",
+            "type": "string",
+            "optional": true,
+            "description": "Where the customer goes if they go back"
+          },
+          {
+            "id": "trialDays",
+            "name": "TrialDays",
+            "type": "number",
+            "optional": true,
+            "description": "Days of free trial, in subscription mode"
+          },
+          {
+            "id": "clientReference",
+            "name": "ClientReference",
+            "type": "string",
+            "optional": true,
+            "description": "Our id for what is paid for, e.g. the invoice's record id"
+          },
+          {
+            "id": "metadata",
+            "name": "Metadata",
+            "type": "json",
+            "optional": true,
+            "description": "Our own keys and values kept on the object, e.g. the invoice's record id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "Id",
+            "type": "string",
+            "description": "The session's id, cs_..."
+          },
+          {
+            "id": "url",
+            "name": "Url",
+            "type": "string",
+            "description": "The page to send the customer to, while it is open"
+          },
+          {
+            "id": "mode",
+            "name": "Mode",
+            "type": "string",
+            "description": "payment for a one-off payment, subscription to start a subscription"
+          },
+          {
+            "id": "status",
+            "name": "Status",
+            "type": "string",
+            "description": "open until the customer pays or it expires"
+          },
+          {
+            "id": "paymentStatus",
+            "name": "PaymentStatus",
+            "type": "string",
+            "description": "Whether the money was taken; noPaymentRequired for a free trial"
+          },
+          {
+            "id": "customer",
+            "name": "Customer",
+            "type": "string",
+            "description": "The customer's id, once known"
+          },
+          {
+            "id": "customerEmail",
+            "name": "CustomerEmail",
+            "type": "string",
+            "description": "The email address given"
+          },
+          {
+            "id": "paymentIntent",
+            "name": "PaymentIntent",
+            "type": "string",
+            "description": "The payment's id, in payment mode"
+          },
+          {
+            "id": "subscription",
+            "name": "Subscription",
+            "type": "string",
+            "description": "The subscription's id, in subscription mode once complete"
+          },
+          {
+            "id": "invoice",
+            "name": "Invoice",
+            "type": "string",
+            "description": "The invoice's id, when one was made"
+          },
+          {
+            "id": "amountTotal",
+            "name": "AmountTotal",
+            "type": "number",
+            "description": "The total in the currency's smallest unit"
+          },
+          {
+            "id": "currency",
+            "name": "Currency",
+            "type": "string",
+            "description": "Lowercase ISO currency"
+          },
+          {
+            "id": "clientReference",
+            "name": "ClientReference",
+            "type": "string",
+            "description": "Our id for what is paid for, as given"
+          },
+          {
+            "id": "metadata",
+            "name": "Metadata",
+            "type": "json",
+            "description": "Our own keys and values kept on the object, e.g. the invoice's record id"
+          },
+          {
+            "id": "expiresAt",
+            "name": "ExpiresAt",
+            "type": "string",
+            "description": "When an open session expires, RFC 3339"
+          }
+        ],
+        "connection": true,
+        "effect": "write",
+        "sample": {
+          "amountTotal": 12000,
+          "clientReference": "inv-1042",
+          "currency": "usd",
+          "customer": "cus_1",
+          "expiresAt": "2026-12-12T15:00:00Z",
+          "id": "cs_1",
+          "mode": "payment",
+          "paymentIntent": "pi_1",
+          "paymentStatus": "unpaid",
+          "status": "open",
+          "url": "https://checkout.stripe.com/c/pay/cs_1"
+        },
+        "title": "Make a Checkout session"
+      }
+    },
+    {
+      "id": "failStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed\""
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "title": "Stripe refused",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{session: string(sid), url: string(surl), balance: plan.balance}"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "title": "Keep the link on the invoice",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "billing.invoice.setCheckout"
+      }
+    },
+    {
+      "id": "keptStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"kept\""
+      }
+    },
+    {
+      "id": "kept",
+      "type": "flow.return",
+      "title": "Kept",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "staleStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"stale\""
+      }
+    },
+    {
+      "id": "stale",
+      "type": "flow.return",
+      "title": "The balance moved",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "inv",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inv",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "i"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pLines",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pRet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pRef",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pMeta",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "pay",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pay",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "pKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pay",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "pMode",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pay",
+        "pin": "mode"
+      }
+    },
+    {
+      "from": {
+        "node": "pLines",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pay",
+        "pin": "lines"
+      }
+    },
+    {
+      "from": {
+        "node": "pRet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pay",
+        "pin": "successUrl"
+      }
+    },
+    {
+      "from": {
+        "node": "pRet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pay",
+        "pin": "cancelUrl"
+      }
+    },
+    {
+      "from": {
+        "node": "pRef",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pay",
+        "pin": "clientReference"
+      }
+    },
+    {
+      "from": {
+        "node": "pMeta",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pay",
+        "pin": "metadata"
+      }
+    },
+    {
+      "from": {
+        "node": "pay",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "failStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "pay",
+        "pin": "id"
+      },
+      "to": {
+        "node": "args",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "pay",
+        "pin": "url"
+      },
+      "to": {
+        "node": "args",
+        "pin": "surl"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pay",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keptStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "staleStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "status"
+      }
+    }
+  ]
+}

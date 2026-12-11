@@ -1,0 +1,64 @@
+{
+  "id": "billingCreditNote",
+  "name": "Credit note",
+  "owner": "app:billing",
+  "description": "An amount taken off an issued invoice (forge 55c), with its reason: posted with its journal entry (Sales against Accounts receivable) by billing.entry.post.",
+  "titleField": "reason",
+  "fields": [
+    {
+      "id": "invoice",
+      "name": "Invoice",
+      "type": "relation",
+      "description": "The invoice it credits",
+      "relation": {
+        "entity": "billingInvoice"
+      },
+      "required": true
+    },
+    {
+      "id": "date",
+      "name": "Date",
+      "type": "date",
+      "description": "Its date",
+      "required": true
+    },
+    {
+      "id": "amount",
+      "name": "Amount",
+      "type": "decimal",
+      "description": "How much it takes off",
+      "scale": 2,
+      "required": true
+    },
+    {
+      "id": "reason",
+      "name": "Reason",
+      "type": "text",
+      "description": "Why"
+    },
+    {
+      "id": "entry",
+      "name": "Entry",
+      "type": "relation",
+      "description": "Its journal entry",
+      "relation": {
+        "entity": "billingEntry"
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_invoice",
+      "fields": [
+        "invoice"
+      ]
+    }
+  ],
+  "access": {
+    "update": "false",
+    "delete": "false",
+    "commands": [
+      "billing.entry.post"
+    ]
+  }
+}

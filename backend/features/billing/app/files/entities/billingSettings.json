@@ -1,0 +1,82 @@
+{
+  "id": "billingSettings",
+  "name": "Business settings",
+  "owner": "app:billing",
+  "description": "The business's billing settings (forge 55c), one record with id business, made by billing.setup: its name and address on documents, home currency, payment terms, the Stripe connection invoices are paid through, and the default income and tax accounts.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Business name",
+      "type": "text",
+      "description": "The name on quotes and invoices",
+      "required": true
+    },
+    {
+      "id": "address",
+      "name": "Address",
+      "type": "longText",
+      "description": "The postal address on documents"
+    },
+    {
+      "id": "email",
+      "name": "Billing email",
+      "type": "text",
+      "description": "Where customers reply about invoices"
+    },
+    {
+      "id": "currency",
+      "name": "Currency",
+      "type": "text",
+      "description": "The home currency, lowercase ISO such as usd",
+      "default": "usd"
+    },
+    {
+      "id": "termsDays",
+      "name": "Payment terms (days)",
+      "type": "number",
+      "description": "Days from an invoice's date to its due date",
+      "default": 30
+    },
+    {
+      "id": "quoteDays",
+      "name": "Quotes valid (days)",
+      "type": "number",
+      "description": "Days a quote stays valid",
+      "default": 30
+    },
+    {
+      "id": "incomeAccount",
+      "name": "Income account",
+      "type": "relation",
+      "description": "Where a line with no item's account is credited (4000 Sales)",
+      "relation": {
+        "entity": "billingAccount"
+      }
+    },
+    {
+      "id": "stripeConnection",
+      "name": "Stripe connection",
+      "type": "connection",
+      "description": "The Stripe account invoices are paid through (Pay now)",
+      "contract": "payments.stripe@1"
+    },
+    {
+      "id": "footer",
+      "name": "Footer",
+      "type": "longText",
+      "description": "Printed at the foot of every invoice, such as bank details"
+    },
+    {
+      "id": "payReturnUrl",
+      "name": "After paying, go to",
+      "type": "text",
+      "description": "The page a customer lands on after paying an invoice online, such as your site's thank-you page; Pay now links are made only once it and the Stripe connection are set"
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.owner || principal.hasRole('owner', 'tenant')",
+    "update": "principal.kind == 'app' || principal.owner || principal.hasRole('owner', 'tenant')",
+    "delete": "false"
+  }
+}
