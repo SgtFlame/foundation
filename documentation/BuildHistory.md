@@ -1922,3 +1922,7 @@ Built in forge 62j-7 (`documentation/Ads.md` › *Built in forge 62j-7*): `ads.g
 ### Part 62j-8: No CAC without spend (forge 62j-8)
 
 `fn-gtm-roi` leaves `cac` and `payback` null for a row with no spend counted (`GTM.md` › *Built in forge 62j-8*); `qry-gtm-growthStats` regenerated from it. Part 62j is built.
+
+## Forge 62c-2: Postmark and SendGrid
+
+`mail.postmark` and `mail.sendgrid` (`features/mailbulk/postmark`, `features/mailbulk/sendgrid`), each passing `mailbulk/contracttest` against its simulator (`pmsim`, `sgsim`), each making its own webhook through `adapter.Registrar` under the new callback schemes `postmark` (a secret header the type sets, Postmark signing nothing) and `sendgrid` (the signed event webhook's ECDSA key) ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-2*). A provider that signs nothing gets a secret header from the type's Registrar; a scheme a type verifies itself is skipped in `connectors/hooks`' scheme test. A provider with one message id per request (SendGrid) gives each recipient the id and its place, and reads the place back from custom args in events.
