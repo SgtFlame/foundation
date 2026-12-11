@@ -1870,3 +1870,25 @@ Built in forge 55e (`documentation/Billing.md` › *Built in forge 55e*).
 - Draw any printable document with *Render PDF* from a layout built in an expression, never through a browser.
 - A job that keeps something derived from a record (a file, a summary) stores a fingerprint of what it read. The trigger compares the fingerprint so that the job's own write starts nothing, and the keeping command refuses a fingerprint that moved.
 - A test fixture that seeds the starter registers `textnodes.ContributePDF`, or the billing app does not publish.
+
+### Part 62i-1: subscription MRR and movements
+
+Built in forge 62i-1 (`documentation/GTM.md` › *Built in forge 62i-1*).
+
+- `gtmMrr` and `gtmMrrMovement` are kept from billing's subscriptions only by `gtm.mrr.apply` (job `gtm-mrrApply`, trigger `onSubscriptionMrr`, keyed by subscription; stale and unchanged applies are refused).
+- Billing keeps `rate` and `interval` on `billingSubscription`. `billing.subscribeLink` without a trial no longer sends `trialDays: 0`.
+- The tools are `gtm.revenue` (MRR, ARR, ARPA, movements, net new MRR, logo churn, trial conversion) and `gtm.cohorts`.
+
+**For later parts**
+- Read revenue from `gtmMrr` and `gtmMrrMovement`, never from Stripe or billing's invoices.
+- Forge's starter seeds billing before gtm, since gtm's revenue trigger reads billing's subscriptions.
+
+### Part 62i-2: lifecycle and workflows from revenue
+
+Built in forge 62i-2 (`documentation/GTM.md` › *Built in forge 62i-2*).
+
+- gtm's `onRevenueMovement` makes a company's contacts customers on new or reactivated MRR and churned once nothing of theirs counts.
+- Workflows' `trigger.revenue {on}` fires on MRR movements (`onRevenue`) and on a subscription turning `pastDue` (`onPastDue`); templates *Failed payment follow-up* and *Win back a churned customer*.
+
+**For later parts**
+- Start revenue automation from `trigger.revenue`, never from billing's or Stripe's events directly.
