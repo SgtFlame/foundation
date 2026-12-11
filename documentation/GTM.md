@@ -294,3 +294,20 @@ A **sales sequence** is a workflow (`Workflows.md`) whose trigger is `trigger.se
 
 - **The 🧭 GTM strategist** (`features/gtm/mode/strategist.json`) has `gtm.revenue` and `gtm.cohorts` among its tools, and its prompt tells it to answer revenue questions from them, never from Stripe.
 - **Charts.** `mui.chart`'s `stackedBar` stacks negative values below zero (Recharts' `sign` offset), so churn and contraction show as losses. The icon `paid` joins the icon map.
+
+## Built in forge 62j-2: goals and the campaign analyst
+
+- **Dashboard widgets.** Dashboards' `gtm` template adds *Newsletter sign-ups by week* and *Opt-outs by week* (`gtmConsent` granted and withdrawn) and a stat per goal of the plans (up to 12), counted or summed over the goal's own entity, where, filter and field, its note naming the target and period. The template reads the goals as the caller (`records.query` on `gtmGoal`, quiet when Go to market is not installed).
+- **The campaign analyst** is not a new agent: it is the Go to market dashboard's weekly scheduled report with Dashboards' written summary, posted to a Nexus channel. The tool `gtm.analyst {channel, weekday?, hour?, zone?}` (`fn-gtm-analyst`) finds the channel by id or name among those the caller may read, takes the caller's latest dashboard made from the `gtm` template (else makes one through *Call graph* of `fn-dashboards-fromTemplate`) and schedules the report through `fn-dashboards-scheduleReport` (title *Campaign analyst*, Monday 9:00 by default, `summary` on). `dashboards` is among Go to market's optional apps. A manifest tool's graph cannot `tools.call` a write tool (it needs a person's approval): call the other app's graph instead.
+- **The strategist** has `gtm.analyst` and `dashboards.fromTemplate`, reads goals' progress with `gtm.metrics`, and asks for a channel before setting the analyst up.
+
+## Built in forge 62j-3: the funnel
+
+- **`gtm.funnel {from?, to?, by?}`** (`fn-gtm-funnel`, read, as the caller): for the contacts first reached between `from` and `to` (dates; the last 90 days), visitors (distinct `gtmTouch` visitors in the range), contacts, leads, qualified, opportunities and customers, with each step's conversion, in total and per group of `by`: `source` (the profile's source, else the first touch's, else the contact's), `campaign` (the first touch that names a campaign) or `channel` (that campaign's). A contact counts at every step up to its stage (`churned` as a customer); a deal with the contact or its company makes it an opportunity, and a won deal or a `new` MRR movement at its company a customer. No stage history is kept.
+- **Dashboard.** The `gtm` template adds *Contacts by stage*, a funnel over `gtmProfile` (15 widgets before goals).
+
+## Built in forge 62j-4: CAC, payback and the forecast
+
+- **`gtm.roi {from?, to?}`** (`fn-gtm-roi`, months; the last three): spend from budget lines, a month's (`yyyy-mm`) whole and a quarter's (`yyyy Qn`) or year's (`yyyy`) in proportion to the months it shares with the range (other periods listed as `unpriced`); new customers are companies whose first `new` MRR movement falls in the range, else, with no subscriptions at all, companies with a deal won in the range; CAC is spend over customers and payback CAC over new MRR per customer, in months; by channel, a line's channel (or its campaign's) and a customer's first-touch campaign's channel, else `unattributed`.
+- **`gtm.forecast {months?}`** (`fn-gtm-forecast`, 6 by default, at most 24): MRR month by month in the main currency from MRR now plus the average net new MRR of the last three full months, the open pipeline (deals in an `open` stage, not proposed) by close month with its value weighted by the deal's `probability` or its stage's, overdue deals, and the plans' goals over `gtmMrr`, `gtmMrrMovement` or `crmDeal` to read against. Other currencies are named in `note`, never converted.
+- **The strategist** has `gtm.funnel`, `gtm.roi` and `gtm.forecast`, and calls a forecast a projection.

@@ -1,0 +1,306 @@
+{
+  "id": "fn-gtm-forecast",
+  "name": "Revenue forecast",
+  "description": "A forecast as the caller (forge 62j-4) for the next months months (6 when left out): MRR month by month in the main currency, from MRR now plus the average net new MRR of the last three full months; the open pipeline weighted by probability (a deal's own, else its stage's) by the month it should close; and the plans' goals over MRR or deals with their targets, to read against. A projection from the trend, never a promise. Answers {forecast: {currency, mrrNow, avgNetNew, basis, months, goals, note}}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "months",
+            "type": "number",
+            "optional": true,
+            "description": "How many months ahead, 1 to 24; 6 when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "all",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 5000}"
+      }
+    },
+    {
+      "id": "mrrs",
+      "type": "records.query",
+      "title": "Every subscription's MRR",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmMrr",
+        "quiet": true
+      }
+    },
+    {
+      "id": "movs",
+      "type": "records.query",
+      "title": "The MRR movements",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmMrrMovement",
+        "quiet": true
+      }
+    },
+    {
+      "id": "deals",
+      "type": "records.query",
+      "title": "The deals",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "crmDeal",
+        "quiet": true
+      }
+    },
+    {
+      "id": "stages",
+      "type": "records.query",
+      "title": "The deal stages",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "entity": "crmStage",
+        "quiet": true
+      }
+    },
+    {
+      "id": "goals",
+      "type": "records.query",
+      "title": "The plans' goals",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "entity": "gtmGoal",
+        "quiet": true
+      }
+    },
+    {
+      "id": "answer",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = months == nil || months \u003c 1 ? 6 : (months \u003e 24 ? 24 : int(months));\nlet ym = string(clock)[0:7];\nlet idx = int(ym[0:4]) * 12 + int(ym[5:7]) - 1;\nlet monthOf = map(-3..n, string((idx + #) / 12) + \"-\" + ((idx + #) % 12 + 1 \u003c 10 ? \"0\" : \"\") + string((idx + #) % 12 + 1));\nlet past = monthOf[0:3];\nlet ahead = monthOf[4:];\nlet ms = mrrs ?? [];\nlet curs = uniq(map(ms, string(#.currency ?? \"usd\")));\nlet cur = len(curs) \u003e 0 ? curs[0] : \"usd\";\nlet mrrNow = dec(decSum(filter(ms, string(.currency ?? \"usd\") == cur), \"mrr\"), 2);\nlet mv = filter(movs ?? [], string(.currency ?? \"usd\") == cur \u0026\u0026 string(.month ?? \"\") in past);\nlet avg = decDiv(decSum(mv, \"delta\"), 3, 2);\nlet prob = fromPairs(map(stages ?? [], [string(#._id), #.probability ?? 0]));\nlet open = map(filter(stages ?? [], #.category == \"open\"), string(#._id));\nlet od = filter(deals ?? [], string(.stage ?? \"\") in open \u0026\u0026 (#.state ?? \"active\") != \"proposed\");\nlet wt = map(od, ({month: string(.closeDate ?? \"\")[0:7], weighted: decDiv(decMul(string(.amount ?? \"0\"), .probability != nil \u0026\u0026 .probability \u003e 0 ? .probability : (prob[string(.stage ?? \"\")] ?? 0)), 100, 2), amount: string(.amount ?? \"0\")}));\n{forecast: {currency: cur, mrrNow: mrrNow, avgNetNew: avg, basis: past,\n  months: map(ahead, {\n    let m = #;\n    let i = #index + 1;\n    let d = filter(wt, .month == m);\n    ({month: m, mrr: dec(decAdd(mrrNow, decMul(avg, i)), 2), pipeline: dec(decSum(d, \"amount\"), 2), weighted: dec(decSum(d, \"weighted\"), 2), deals: len(d)})\n  }),\n  overdue: {deals: len(filter(wt, .month != \"\" \u0026\u0026 .month \u003c ym)), weighted: dec(decSum(filter(wt, .month != \"\" \u0026\u0026 .month \u003c ym), \"weighted\"), 2)},\n  goals: map(filter(goals ?? [], string(#.entity ?? \"\") in [\"gtmMrr\", \"gtmMrrMovement\", \"crmDeal\"]), ({name: string(.name ?? \"\"), entity: string(.entity), measure: string(.measure ?? \"count\"), field: string(.field ?? \"\"), target: .target, period: string(.period ?? \"\")})),\n  note: len(curs) \u003e 1 ? \"other currencies are left out: \" + join(curs[1:], \", \") : \"\"}}"
+      }
+    },
+    {
+      "id": "fc",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "answer.forecast"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "forecast",
+            "type": "json",
+            "description": "{currency, mrrNow, avgNetNew, basis: the months averaged, months [{month, mrr, pipeline, weighted, deals}], overdue {deals, weighted}, goals [{name, entity, measure, field, target, period}], note}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "months"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "months"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mrrs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "movs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deals",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stages",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goals",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "mrrs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "mrrs"
+      }
+    },
+    {
+      "from": {
+        "node": "movs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "movs"
+      }
+    },
+    {
+      "from": {
+        "node": "deals",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "deals"
+      }
+    },
+    {
+      "from": {
+        "node": "stages",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "stages"
+      }
+    },
+    {
+      "from": {
+        "node": "goals",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "goals"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fc",
+        "pin": "answer"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fc",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "forecast"
+      }
+    }
+  ]
+}
