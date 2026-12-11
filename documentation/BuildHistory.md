@@ -1834,3 +1834,7 @@ Also: *On record changed* gives `seq`, the change's place in the records' stream
 ## Forge 55b: Stripe
 
 `Payments.md` › *Built in forge 55b*: the `payments.stripe@1` contract, the `stripe.api` type (REST, pinned API version `2026-11-18.endive`, idempotency keys, webhook registration with the signing secret kept as the hook secret, signature checks, the polled event list), `stripe/stripesim`, the Stripe test server `stripe.test` with `stripetest.control@1` and `stripetest.call`, and `payments/contracttest`. Later parts: take payments and run subscriptions only through this contract (55c Checkout for invoices, 55d subscriptions), each call keyed by the record it is for, and test against `stripe.test`.
+
+## Forge 55c: quotes, invoices and payments
+
+`Billing.md` › *Built in forge 55c*: business settings, items, tax rates, quotes, invoices, payments and credit notes on the `billing` app (which now requires `crm`); `billing.invoice.save|void`, `billing.quote.save|accept`, `billing.invoice.setCheckout|remind`; `billing.entry.post` takes `effects` (issue, apply, record) so a document commits with its posting; the tools `issueInvoice`, `recordPayment` (keyed), `issueCreditNote`, `findInvoice`, `createInvoice`, `sendReminder`; Pay now as a Stripe Checkout session per invoice and balance, its `checkoutCompleted` event recorded once per session; a daily notice of overdue invoices. Later parts: post new documents with `effects` rather than a second command, and take money through `payments.stripe@1` keyed by the document.
