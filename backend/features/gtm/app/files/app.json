@@ -646,6 +646,34 @@
       "title": "Revenue cohorts",
       "effect": "read",
       "description": "Subscription cohorts by the month each first paid (the last months months, 12 when left out): how many subscriptions and how much MRR each cohort started with, and how many and how much remain in each month since."
+    },
+    {
+      "name": "analyst",
+      "graph": "fn-gtm-analyst",
+      "title": "Set up the campaign analyst",
+      "effect": "write",
+      "description": "Sets up the campaign analyst (args {channel: a Nexus channel's id or name, weekday?: mon..sun, hour?: 0..23, zone?}): the caller's Go to market dashboard (made from the gtm template when they have none) sent every week with a short written summary of what changed, posted to the channel as the caller. Gives {dashboard, report, channel, nextAt, problem}."
+    },
+    {
+      "name": "funnel",
+      "graph": "fn-gtm-funnel",
+      "title": "Marketing funnel",
+      "effect": "read",
+      "description": "The funnel from visit to customer for the contacts first reached between from and to (yyyy-mm-dd; the last 90 days when left out): visitors, contacts, leads, qualified, opportunities and customers with each step's conversion, in total and by the contacts' first source, campaign or channel (by: source, campaign or channel)."
+    },
+    {
+      "name": "roi",
+      "graph": "fn-gtm-roi",
+      "title": "Marketing ROI",
+      "effect": "read",
+      "description": "Spend, new customers, new MRR, CAC and payback months for the months from to to (yyyy-mm; the last three months when left out), in total and by channel. Spend comes from the plans' budget lines (month, quarter or year periods), customers from new subscriptions (else won deals), credited to the channel of the campaign that first reached them."
+    },
+    {
+      "name": "forecast",
+      "graph": "fn-gtm-forecast",
+      "title": "Revenue forecast",
+      "effect": "read",
+      "description": "MRR for the next months months (6 when left out) projected from MRR now and the last three months' average net new MRR, the open pipeline by close month with its weighted value, overdue deals, and the plans' goals over MRR or deals to compare. A projection from the trend."
     }
   ],
   "triggers": [
@@ -838,7 +866,8 @@
       "approvals",
       "clients",
       "forms",
-      "billing"
+      "billing",
+      "dashboards"
     ]
   },
   "queries": [
