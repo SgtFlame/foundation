@@ -1,0 +1,541 @@
+// Package payments is the contract for taking payments through Stripe
+// (forge 55b): payments.stripe@1, which Stripe itself (payments/stripe,
+// the type stripe.api over Stripe's REST API) and the Stripe test server
+// (payments/stripetest, stripe.test) implement, so invoices, Checkout,
+// subscriptions and refunds are built and tested the same way against
+// both. Every type passes payments/contracttest.
+//
+// Money is always an integer count of the currency's smallest unit (cents
+// for usd), as Stripe counts it, never a float; currencies are lowercase
+// ISO codes.
+package payments
+
+import (
+	"encoding/json"
+	"regexp"
+	"strings"
+
+	"github.com/SgtFlame/foundation/backend/features/connectors"
+	"github.com/SgtFlame/foundation/backend/features/extensions"
+)
+
+// The contract's reference.
+const (
+	ContractID  = "payments.stripe"
+	ContractRef = "payments.stripe@1"
+)
+
+// Customer is a Stripe customer.
+type Customer struct {
+	ID       string            `json:"id"`
+	Email    string            `json:"email,omitempty"`
+	Name     string            `json:"name,omitempty"`
+	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// Product is something sold, with its prices.
+type Product struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Active      bool   `json:"active"`
+}
+
+// Recurring is a price's billing period.
+type Recurring struct {
+	Interval      string `json:"interval"` // day, week, month or year
+	IntervalCount int    `json:"intervalCount,omitempty"`
+}
+
+// Price is a product's price, once or recurring.
+type Price struct {
+	ID         string     `json:"id"`
+	Product    string     `json:"product"`
+	Currency   string     `json:"currency"`
+	UnitAmount int64      `json:"unitAmount"`
+	Recurring  *Recurring `json:"recurring,omitempty"`
+	Nickname   string     `json:"nickname,omitempty"`
+	Active     bool       `json:"active"`
+}
+
+// Line is one line of a Checkout session: a price, or a name and an
+// amount for a one-off line.
+type Line struct {
+	Price      string `json:"price,omitempty"`
+	Name       string `json:"name,omitempty"`
+	UnitAmount int64  `json:"unitAmount,omitempty"`
+	Currency   string `json:"currency,omitempty"`
+	Quantity   int64  `json:"quantity,omitempty"`
+}
+
+// CheckoutArgs are checkout.create's arguments.
+type CheckoutArgs struct {
+	Key             string            `json:"key"`
+	Mode            string            `json:"mode"` // payment or subscription
+	Customer        string            `json:"customer,omitempty"`
+	CustomerEmail   string            `json:"customerEmail,omitempty"`
+	Lines           []Line            `json:"lines"`
+	SuccessURL      string            `json:"successUrl"`
+	CancelURL       string            `json:"cancelUrl,omitempty"`
+	TrialDays       int               `json:"trialDays,omitempty"`
+	ClientReference string            `json:"clientReference,omitempty"`
+	Metadata        map[string]string `json:"metadata,omitempty"`
+}
+
+// Session is a Checkout session.
+type Session struct {
+	ID              string            `json:"id"`
+	URL             string            `json:"url,omitempty"`
+	Mode            string            `json:"mode"`
+	Status          string            `json:"status"`        // open, complete or expired
+	PaymentStatus   string            `json:"paymentStatus"` // paid, unpaid or noPaymentRequired
+	Customer        string            `json:"customer,omitempty"`
+	CustomerEmail   string            `json:"customerEmail,omitempty"`
+	PaymentIntent   string            `json:"paymentIntent,omitempty"`
+	Subscription    string            `json:"subscription,omitempty"`
+	Invoice         string            `json:"invoice,omitempty"`
+	AmountTotal     int64             `json:"amountTotal"`
+	Currency        string            `json:"currency,omitempty"`
+	ClientReference string            `json:"clientReference,omitempty"`
+	Metadata        map[string]string `json:"metadata,omitempty"`
+	ExpiresAt       string            `json:"expiresAt,omitempty"`
+}
+
+// PaymentIntent is a payment's state.
+type PaymentIntent struct {
+	ID             string            `json:"id"`
+	Status         string            `json:"status"` // succeeded, processing, requiresPaymentMethod, requiresAction, canceled, ...
+	Amount         int64             `json:"amount"`
+	AmountReceived int64             `json:"amountReceived"`
+	Currency       string            `json:"currency"`
+	Customer       string            `json:"customer,omitempty"`
+	Metadata       map[string]string `json:"metadata,omitempty"`
+}
+
+// Refund is money given back on a payment.
+type Refund struct {
+	ID            string `json:"id"`
+	Status        string `json:"status"` // pending, succeeded, failed or canceled
+	Amount        int64  `json:"amount"`
+	Currency      string `json:"currency"`
+	PaymentIntent string `json:"paymentIntent"`
+	Reason        string `json:"reason,omitempty"`
+}
+
+// Invoice is a Stripe invoice, such as a subscription's each period.
+type Invoice struct {
+	ID           string `json:"id"`
+	Number       string `json:"number,omitempty"`
+	Status       string `json:"status"` // draft, open, paid, uncollectible or void
+	Customer     string `json:"customer,omitempty"`
+	Subscription string `json:"subscription,omitempty"`
+	AmountDue    int64  `json:"amountDue"`
+	AmountPaid   int64  `json:"amountPaid"`
+	Currency     string `json:"currency"`
+	HostedURL    string `json:"hostedUrl,omitempty"`
+	PaidAt       string `json:"paidAt,omitempty"`
+	PeriodStart  string `json:"periodStart,omitempty"`
+	PeriodEnd    string `json:"periodEnd,omitempty"`
+}
+
+// Item is one price on a subscription with its quantity (seats).
+type Item struct {
+	ID       string `json:"id"`
+	Price    string `json:"price"`
+	Quantity int64  `json:"quantity"`
+}
+
+// Subscription is a Stripe subscription.
+type Subscription struct {
+	ID                string            `json:"id"`
+	Status            string            `json:"status"` // trialing, active, pastDue, unpaid, canceled, incomplete, incompleteExpired, paused
+	Customer          string            `json:"customer"`
+	Items             []Item            `json:"items"`
+	CurrentPeriodEnd  string            `json:"currentPeriodEnd,omitempty"`
+	CancelAtPeriodEnd bool              `json:"cancelAtPeriodEnd"`
+	TrialEnd          string            `json:"trialEnd,omitempty"`
+	Metadata          map[string]string `json:"metadata,omitempty"`
+}
+
+// Portal is a customer portal session.
+type Portal struct {
+	ID  string `json:"id"`
+	URL string `json:"url"`
+}
+
+// Notice is every event's payload: the Stripe event's id and type, when
+// it happened, and the object it is about as the operations give it.
+type Notice struct {
+	ID     string          `json:"id"`
+	Type   string          `json:"type"`
+	At     string          `json:"at"`
+	Object json.RawMessage `json:"object"`
+}
+
+// The events, by the contract's name, with the Stripe event type each is
+// (its subscription name, as a webhook endpoint enables it).
+var Events = []struct{ Name, Type string }{
+	{"checkoutCompleted", "checkout.session.completed"},
+	{"checkoutExpired", "checkout.session.expired"},
+	{"paymentSucceeded", "payment_intent.succeeded"},
+	{"paymentFailed", "payment_intent.payment_failed"},
+	{"refundUpdated", "refund.updated"},
+	{"invoicePaid", "invoice.paid"},
+	{"invoicePaymentFailed", "invoice.payment_failed"},
+	{"subscriptionCreated", "customer.subscription.created"},
+	{"subscriptionUpdated", "customer.subscription.updated"},
+	{"subscriptionDeleted", "customer.subscription.deleted"},
+}
+
+// EventName is the contract's name for a Stripe event type, "" for one
+// the contract does not carry.
+func EventName(stripeType string) string {
+	for _, e := range Events {
+		if e.Type == stripeType {
+			return e.Name
+		}
+	}
+	return ""
+}
+
+// StripeType is the Stripe event type of a contract event's name.
+func StripeType(name string) string {
+	for _, e := range Events {
+		if e.Name == name {
+			return e.Type
+		}
+	}
+	return ""
+}
+
+var currency = regexp.MustCompile(`^[a-z]{3}$`)
+
+// CheckCheckout checks checkout.create's arguments the same way for every
+// type.
+func CheckCheckout(a CheckoutArgs) error {
+	switch {
+	case a.Key == "":
+		return connectors.Errorf(connectors.CodeInvalid, "a Checkout session needs a key")
+	case a.Mode != "payment" && a.Mode != "subscription":
+		return connectors.Errorf(connectors.CodeInvalid, "mode is payment or subscription, not %q", a.Mode)
+	case !strings.HasPrefix(a.SuccessURL, "https://") && !strings.HasPrefix(a.SuccessURL, "http://"):
+		return connectors.Errorf(connectors.CodeInvalid, "successUrl is the address the customer comes back to, starting https://")
+	case len(a.Lines) == 0 || len(a.Lines) > 100:
+		return connectors.Errorf(connectors.CodeInvalid, "a Checkout session takes 1 to 100 lines, not %d", len(a.Lines))
+	case a.TrialDays < 0 || (a.TrialDays > 0 && a.Mode != "subscription"):
+		return connectors.Errorf(connectors.CodeInvalid, "trialDays is for a subscription, and not below 0")
+	}
+	for i, l := range a.Lines {
+		if l.Quantity < 0 {
+			return connectors.Errorf(connectors.CodeInvalid, "line %d has a quantity below 0", i+1)
+		}
+		if l.Price == "" {
+			if strings.TrimSpace(l.Name) == "" || l.UnitAmount <= 0 || !currency.MatchString(l.Currency) {
+				return connectors.Errorf(connectors.CodeInvalid, "line %d names no price, so it needs a name, a unitAmount above 0 and a currency like usd", i+1)
+			}
+			if a.Mode == "subscription" {
+				return connectors.Errorf(connectors.CodeInvalid, "line %d: a subscription's lines name recurring prices", i+1)
+			}
+		}
+	}
+	return nil
+}
+
+// ValidCurrency is a lowercase three-letter ISO currency code.
+func ValidCurrency(c string) bool { return currency.MatchString(c) }
+
+func obj(props string, required ...string) json.RawMessage {
+	r := ""
+	if len(required) > 0 {
+		b, _ := json.Marshal(required)
+		r = `,"required":` + string(b)
+	}
+	return json.RawMessage(`{"type":"object","properties":{` + props + `}` + r + `}`)
+}
+
+const metadata = `{"type":"object","additionalProperties":{"type":"string"},"description":"Our own keys and values kept on the object, e.g. the invoice's record id"}`
+
+// The objects' JSON Schemas.
+const (
+	CustomerSchema = `{"type":"object","description":"A customer","properties":{
+  "id":{"type":"string","description":"The customer's id, cus_..."},
+  "email":{"type":"string","description":"Their email address"},
+  "name":{"type":"string","description":"Their name or their company's"},
+  "metadata":` + metadata + `},"required":["id"]}`
+	ProductSchema = `{"type":"object","description":"Something sold","properties":{
+  "id":{"type":"string","description":"The product's id, prod_..."},
+  "name":{"type":"string","description":"Its name"},
+  "description":{"type":"string","description":"What it is"},
+  "active":{"type":"boolean","description":"Whether it can be bought"}},"required":["id","name","active"]}`
+	recurringSchema = `{"type":"object","description":"How often a recurring price bills","properties":{
+  "interval":{"type":"string","enum":["day","week","month","year"],"description":"The period"},
+  "intervalCount":{"type":"integer","minimum":1,"description":"How many periods between bills; 1 when left out"}},"required":["interval"]}`
+	PriceSchema = `{"type":"object","description":"A product's price","properties":{
+  "id":{"type":"string","description":"The price's id, price_..."},
+  "product":{"type":"string","description":"The product's id"},
+  "currency":{"type":"string","description":"Lowercase ISO currency, e.g. usd"},
+  "unitAmount":{"type":"integer","description":"The price in the currency's smallest unit, e.g. cents"},
+  "recurring":` + recurringSchema + `,
+  "nickname":{"type":"string","description":"A name for the price, e.g. Team monthly"},
+  "active":{"type":"boolean","description":"Whether it can be used"}},"required":["id","product","currency","unitAmount","active"]}`
+	SessionSchema = `{"type":"object","description":"A Checkout session: Stripe's payment page","properties":{
+  "id":{"type":"string","description":"The session's id, cs_..."},
+  "url":{"type":"string","description":"The page to send the customer to, while it is open"},
+  "mode":{"type":"string","enum":["payment","subscription"],"description":"payment for a one-off payment, subscription to start a subscription"},
+  "status":{"type":"string","enum":["open","complete","expired"],"description":"open until the customer pays or it expires"},
+  "paymentStatus":{"type":"string","enum":["paid","unpaid","noPaymentRequired"],"description":"Whether the money was taken; noPaymentRequired for a free trial"},
+  "customer":{"type":"string","description":"The customer's id, once known"},
+  "customerEmail":{"type":"string","description":"The email address given"},
+  "paymentIntent":{"type":"string","description":"The payment's id, in payment mode"},
+  "subscription":{"type":"string","description":"The subscription's id, in subscription mode once complete"},
+  "invoice":{"type":"string","description":"The invoice's id, when one was made"},
+  "amountTotal":{"type":"integer","description":"The total in the currency's smallest unit"},
+  "currency":{"type":"string","description":"Lowercase ISO currency"},
+  "clientReference":{"type":"string","description":"Our id for what is paid for, as given"},
+  "metadata":` + metadata + `,
+  "expiresAt":{"type":"string","description":"When an open session expires, RFC 3339"}},"required":["id","mode","status","paymentStatus","amountTotal"]}`
+	PaymentIntentSchema = `{"type":"object","description":"A payment","properties":{
+  "id":{"type":"string","description":"The payment's id, pi_..."},
+  "status":{"type":"string","description":"succeeded, processing, requiresPaymentMethod, requiresConfirmation, requiresAction, requiresCapture or canceled"},
+  "amount":{"type":"integer","description":"The amount asked, in the currency's smallest unit"},
+  "amountReceived":{"type":"integer","description":"The amount taken"},
+  "currency":{"type":"string","description":"Lowercase ISO currency"},
+  "customer":{"type":"string","description":"The customer's id"},
+  "metadata":` + metadata + `},"required":["id","status","amount","amountReceived","currency"]}`
+	RefundSchema = `{"type":"object","description":"Money given back on a payment","properties":{
+  "id":{"type":"string","description":"The refund's id, re_..."},
+  "status":{"type":"string","enum":["pending","requiresAction","succeeded","failed","canceled"],"description":"Where the refund is"},
+  "amount":{"type":"integer","description":"The amount given back, in the currency's smallest unit"},
+  "currency":{"type":"string","description":"Lowercase ISO currency"},
+  "paymentIntent":{"type":"string","description":"The payment refunded"},
+  "reason":{"type":"string","description":"duplicate, fraudulent or requestedByCustomer"}},"required":["id","status","amount","currency","paymentIntent"]}`
+	InvoiceSchema = `{"type":"object","description":"A Stripe invoice, such as a subscription's for each period","properties":{
+  "id":{"type":"string","description":"The invoice's id, in_..."},
+  "number":{"type":"string","description":"Its number"},
+  "status":{"type":"string","enum":["draft","open","paid","uncollectible","void"],"description":"Where it is"},
+  "customer":{"type":"string","description":"The customer's id"},
+  "subscription":{"type":"string","description":"The subscription it bills, if any"},
+  "amountDue":{"type":"integer","description":"The amount due, in the currency's smallest unit"},
+  "amountPaid":{"type":"integer","description":"The amount paid"},
+  "currency":{"type":"string","description":"Lowercase ISO currency"},
+  "hostedUrl":{"type":"string","description":"Stripe's page where the customer sees and pays it"},
+  "paidAt":{"type":"string","description":"When it was paid, RFC 3339"},
+  "periodStart":{"type":"string","description":"The start of the period it bills, RFC 3339"},
+  "periodEnd":{"type":"string","description":"The end of the period it bills, RFC 3339"}},"required":["id","status","amountDue","amountPaid","currency"]}`
+	itemSchema = `{"type":"object","description":"A price on the subscription","properties":{
+  "id":{"type":"string","description":"The item's id, si_..."},
+  "price":{"type":"string","description":"The price's id"},
+  "quantity":{"type":"integer","description":"How many, e.g. seats"}},"required":["id","price","quantity"]}`
+	SubscriptionSchema = `{"type":"object","description":"A subscription","properties":{
+  "id":{"type":"string","description":"The subscription's id, sub_..."},
+  "status":{"type":"string","enum":["trialing","active","pastDue","unpaid","canceled","incomplete","incompleteExpired","paused"],"description":"Where it is: active and trialing are paid up"},
+  "customer":{"type":"string","description":"The customer's id"},
+  "items":{"type":"array","items":` + itemSchema + `,"description":"Its prices and quantities"},
+  "currentPeriodEnd":{"type":"string","description":"When the period paid for ends and the next bill is due, RFC 3339"},
+  "cancelAtPeriodEnd":{"type":"boolean","description":"Whether it ends at the end of the period instead of renewing"},
+  "trialEnd":{"type":"string","description":"When a trial ends, RFC 3339"},
+  "metadata":` + metadata + `},"required":["id","status","customer","items","cancelAtPeriodEnd"]}`
+	PortalSchema = `{"type":"object","description":"A customer portal session","properties":{
+  "id":{"type":"string","description":"The session's id"},
+  "url":{"type":"string","description":"The page to send the customer to, where they change their card, plan or cancel"}},"required":["id","url"]}`
+	lineSchema = `{"type":"object","description":"A line: a price, or a name, amount and currency for a one-off line","properties":{
+  "price":{"type":"string","description":"A price's id"},
+  "name":{"type":"string","description":"A one-off line's name"},
+  "unitAmount":{"type":"integer","minimum":1,"description":"A one-off line's amount, in the currency's smallest unit"},
+  "currency":{"type":"string","description":"A one-off line's currency, e.g. usd"},
+  "quantity":{"type":"integer","minimum":1,"description":"How many; 1 when left out"}}}`
+)
+
+// noticeSchema is an event's payload schema, about an object of schema.
+func noticeSchema(schema string) json.RawMessage {
+	return obj(`"id":{"type":"string","description":"The Stripe event's id, evt_..."},
+  "type":{"type":"string","description":"The Stripe event's type, e.g. invoice.paid"},
+  "at":{"type":"string","description":"When it happened, RFC 3339"},
+  "object":`+schema, "id", "type", "at", "object")
+}
+
+const (
+	exCustomer     = `{"id":"cus_1","email":"dana@ledgerly.test","name":"Ledgerly","metadata":{"company":"c-1"}}`
+	exProduct      = `{"id":"prod_1","name":"Axiom Team","active":true}`
+	exPrice        = `{"id":"price_1","product":"prod_1","currency":"usd","unitAmount":2900,"recurring":{"interval":"month","intervalCount":1},"nickname":"Team monthly","active":true}`
+	exSession      = `{"id":"cs_1","url":"https://checkout.stripe.com/c/pay/cs_1","mode":"payment","status":"open","paymentStatus":"unpaid","customer":"cus_1","paymentIntent":"pi_1","amountTotal":12000,"currency":"usd","clientReference":"inv-1042","expiresAt":"2026-12-12T15:00:00Z"}`
+	exSessionPaid  = `{"id":"cs_1","mode":"payment","status":"complete","paymentStatus":"paid","customer":"cus_1","paymentIntent":"pi_1","amountTotal":12000,"currency":"usd","clientReference":"inv-1042"}`
+	exPayment      = `{"id":"pi_1","status":"succeeded","amount":12000,"amountReceived":12000,"currency":"usd","customer":"cus_1"}`
+	exRefund       = `{"id":"re_1","status":"succeeded","amount":2000,"currency":"usd","paymentIntent":"pi_1","reason":"requestedByCustomer"}`
+	exInvoice      = `{"id":"in_1","number":"AX-0001","status":"paid","customer":"cus_1","subscription":"sub_1","amountDue":2900,"amountPaid":2900,"currency":"usd","paidAt":"2026-12-11T15:00:00Z","periodStart":"2026-12-11T15:00:00Z","periodEnd":"2027-01-11T15:00:00Z"}`
+	exSubscription = `{"id":"sub_1","status":"active","customer":"cus_1","items":[{"id":"si_1","price":"price_1","quantity":3}],"currentPeriodEnd":"2027-01-11T15:00:00Z","cancelAtPeriodEnd":false}`
+)
+
+func notice(id, typ, object string) json.RawMessage {
+	return json.RawMessage(`{"id":"` + id + `","type":"` + typ + `","at":"2026-12-11T15:00:00Z","object":` + object + `}`)
+}
+
+// Contract is payments.stripe@1.
+func Contract() connectors.Contract {
+	retryable := []string{connectors.CodeRateLimited, connectors.CodeUnavailable}
+	errs := func(more ...string) []string {
+		return append(append([]string{connectors.CodeAuth}, more...), retryable...)
+	}
+	both := []string{connectors.DeliveryWatch, connectors.DeliveryCallback}
+	byID := func(what string) json.RawMessage {
+		return obj(`"id":{"type":"string","description":"The `+what+`'s id"}`, "id")
+	}
+	ex := func(args, result string) []connectors.Example {
+		return []connectors.Example{{Args: json.RawMessage(args), Result: json.RawMessage(result)}}
+	}
+	var events []connectors.EventDef
+	for _, e := range []struct {
+		name, title, desc, schema, example string
+	}{
+		{"checkoutCompleted", "Checkout completed", "A customer finished a Checkout session: in payment mode the money was taken (paymentStatus paid) or is on its way; in subscription mode the subscription exists. Mark what was paid for (its clientReference) as paid once, keyed by the event.", SessionSchema, exSessionPaid},
+		{"checkoutExpired", "Checkout expired", "A Checkout session expired without being paid.", SessionSchema, `{"id":"cs_2","mode":"payment","status":"expired","paymentStatus":"unpaid","amountTotal":12000,"currency":"usd"}`},
+		{"paymentSucceeded", "Payment succeeded", "A payment's money was taken.", PaymentIntentSchema, exPayment},
+		{"paymentFailed", "Payment failed", "A payment attempt failed, such as a declined card; the customer may try again.", PaymentIntentSchema, `{"id":"pi_2","status":"requiresPaymentMethod","amount":12000,"amountReceived":0,"currency":"usd","customer":"cus_1"}`},
+		{"refundUpdated", "Refund updated", "A refund's status changed, such as from pending to succeeded or failed.", RefundSchema, exRefund},
+		{"invoicePaid", "Invoice paid", "A Stripe invoice was paid, such as a subscription's renewal; record and post it once, keyed by the event.", InvoiceSchema, exInvoice},
+		{"invoicePaymentFailed", "Invoice payment failed", "Paying a Stripe invoice failed, such as a renewal on an expired card; Stripe tries again on its schedule.", InvoiceSchema, `{"id":"in_2","status":"open","customer":"cus_1","subscription":"sub_1","amountDue":2900,"amountPaid":0,"currency":"usd"}`},
+		{"subscriptionCreated", "Subscription created", "A subscription began.", SubscriptionSchema, exSubscription},
+		{"subscriptionUpdated", "Subscription updated", "A subscription changed: its status (trialing to active, active to pastDue), its quantity or price, or its cancelAtPeriodEnd. Events may come twice and out of order: compare with what is kept.", SubscriptionSchema, exSubscription},
+		{"subscriptionDeleted", "Subscription ended", "A subscription ended (canceled).", SubscriptionSchema, `{"id":"sub_1","status":"canceled","customer":"cus_1","items":[{"id":"si_1","price":"price_1","quantity":3}],"cancelAtPeriodEnd":false}`},
+	} {
+		events = append(events, connectors.EventDef{
+			ID: e.name, Title: e.title, Description: e.desc,
+			Payload: noticeSchema(e.schema), Example: notice("evt_"+e.name, StripeType(e.name), e.example),
+			IDFields: []string{"id"}, Delivery: both, Subscription: StripeType(e.name),
+		})
+	}
+	return connectors.Contract{
+		ID: ContractID, Version: 1,
+		Meta: connectors.Meta{Title: "Payments (Stripe)", Description: "Takes payments through a Stripe account the tenant owns: customers, products and prices, Checkout sessions (Stripe's payment page) for one-off payments and subscriptions, payments and refunds, Stripe's invoices, subscriptions (changing a quantity such as seats, canceling) and the customer portal; and Stripe's events back: Checkout completed, payments, refunds, invoices paid or failed, subscriptions created, changed and ended. Amounts are integers in the currency's smallest unit (cents). Every create is keyed, so a retried call makes one object.", Tags: []string{"payments", "stripe", "billing", "subscriptions", "invoices", "checkout"}},
+		Operations: []connectors.Operation{
+			{
+				ID: "check", Title: "Check", Description: "Signs in: whether the connection's secret key works, and whether it is a test-mode key.",
+				Effect: connectors.EffectRead, Args: obj(``),
+				Result:   obj(`"ok":{"type":"boolean","description":"Always true: a failure is an error"},"livemode":{"type":"boolean","description":"Whether the key moves real money"}`, "ok", "livemode"),
+				Examples: ex(`{}`, `{"ok":true,"livemode":false}`),
+				Errors:   []string{connectors.CodeAuth, connectors.CodeUnavailable},
+			},
+			{
+				ID: "customer.create", Title: "Create a customer", Description: "Makes a Stripe customer for someone who pays, such as a CRM company; keep its id on the company.",
+				Effect: connectors.EffectWrite, Key: "key",
+				Args: obj(`"key":{"type":"string","description":"Our id for this customer, so a retried call makes one"},
+  "email":{"type":"string","description":"Where Stripe sends receipts"},
+  "name":{"type":"string","description":"The customer's or company's name"},
+  "metadata":`+metadata, "key"),
+				Result: json.RawMessage(CustomerSchema), Examples: ex(`{"key":"company-c-1","email":"dana@ledgerly.test","name":"Ledgerly","metadata":{"company":"c-1"}}`, exCustomer),
+				Errors: errs(connectors.CodeInvalid, connectors.CodeConflict),
+			},
+			{
+				ID: "customer.get", Title: "Read a customer", Description: "A customer by id.",
+				Effect: connectors.EffectRead, Args: byID("customer"),
+				Result: json.RawMessage(CustomerSchema), Examples: ex(`{"id":"cus_1"}`, exCustomer),
+				Errors: errs(connectors.CodeNotFound),
+			},
+			{
+				ID: "product.create", Title: "Create a product", Description: "Makes a product, such as a plan or an item sold; its prices are made with price.create.",
+				Effect: connectors.EffectWrite, Key: "key",
+				Args: obj(`"key":{"type":"string","description":"Our id for this product, so a retried call makes one"},
+  "name":{"type":"string","description":"Its name, shown at Checkout and on invoices"},
+  "description":{"type":"string","description":"What it is"}`, "key", "name"),
+				Result: json.RawMessage(ProductSchema), Examples: ex(`{"key":"item-team","name":"Axiom Team"}`, exProduct),
+				Errors: errs(connectors.CodeInvalid, connectors.CodeConflict),
+			},
+			{
+				ID: "price.create", Title: "Create a price", Description: "Makes a price for a product: once, or recurring each day, week, month or year. Prices do not change; make a new one and use it instead.",
+				Effect: connectors.EffectWrite, Key: "key",
+				Args: obj(`"key":{"type":"string","description":"Our id for this price, so a retried call makes one"},
+  "product":{"type":"string","description":"The product's id"},
+  "currency":{"type":"string","description":"Lowercase ISO currency, e.g. usd"},
+  "unitAmount":{"type":"integer","minimum":0,"description":"The price in the currency's smallest unit, e.g. 2900 for $29.00"},
+  "recurring":`+recurringSchema+`,
+  "nickname":{"type":"string","description":"A name for the price, e.g. Team monthly"}`, "key", "product", "currency", "unitAmount"),
+				Result: json.RawMessage(PriceSchema), Examples: ex(`{"key":"item-team-monthly","product":"prod_1","currency":"usd","unitAmount":2900,"recurring":{"interval":"month"},"nickname":"Team monthly"}`, exPrice),
+				Errors: errs(connectors.CodeInvalid, connectors.CodeNotFound, connectors.CodeConflict),
+			},
+			{
+				ID: "checkout.create", Title: "Make a Checkout session", Description: "Makes a Checkout session, Stripe's payment page, and gives its url to send the customer to: payment mode for a one-off payment (an invoice's Pay now), subscription mode to start a subscription on recurring prices, with an optional trial. clientReference is our id for what is paid for, given back when the checkoutCompleted event comes.",
+				Effect: connectors.EffectWrite, Key: "key",
+				Args: obj(`"key":{"type":"string","description":"Our id for this session, so a retried call makes one"},
+  "mode":{"type":"string","enum":["payment","subscription"],"description":"payment or subscription"},
+  "customer":{"type":"string","description":"An existing customer's id"},
+  "customerEmail":{"type":"string","description":"The email address to fill in when there is no customer yet"},
+  "lines":{"type":"array","minItems":1,"maxItems":100,"items":`+lineSchema+`,"description":"What is bought"},
+  "successUrl":{"type":"string","description":"Where the customer goes after paying"},
+  "cancelUrl":{"type":"string","description":"Where the customer goes if they go back"},
+  "trialDays":{"type":"integer","minimum":1,"description":"Days of free trial, in subscription mode"},
+  "clientReference":{"type":"string","description":"Our id for what is paid for, e.g. the invoice's record id"},
+  "metadata":`+metadata, "key", "mode", "lines", "successUrl"),
+				Result: json.RawMessage(SessionSchema), Examples: ex(`{"key":"inv-1042-pay-1","mode":"payment","customer":"cus_1","lines":[{"name":"Invoice AX-1042","unitAmount":12000,"currency":"usd","quantity":1}],"successUrl":"https://ledgerly.test/paid","clientReference":"inv-1042"}`, exSession),
+				Errors: errs(connectors.CodeInvalid, connectors.CodeNotFound, connectors.CodeConflict),
+			},
+			{
+				ID: "checkout.get", Title: "Read a Checkout session", Description: "A Checkout session by id: whether it was paid, and the payment, subscription and customer it made.",
+				Effect: connectors.EffectRead, Args: byID("session"),
+				Result: json.RawMessage(SessionSchema), Examples: ex(`{"id":"cs_1"}`, exSessionPaid),
+				Errors: errs(connectors.CodeNotFound),
+			},
+			{
+				ID: "payment.get", Title: "Read a payment", Description: "A payment (payment intent) by id: its status and the amount taken.",
+				Effect: connectors.EffectRead, Args: byID("payment"),
+				Result: json.RawMessage(PaymentIntentSchema), Examples: ex(`{"id":"pi_1"}`, exPayment),
+				Errors: errs(connectors.CodeNotFound),
+			},
+			{
+				ID: "refund.create", Title: "Refund a payment", Description: "Gives money back on a payment: all of it, or amount. It moves money, so it asks before it runs.",
+				Effect: connectors.EffectSend, Key: "key",
+				Args: obj(`"key":{"type":"string","description":"Our id for this refund, so a retried call refunds once"},
+  "paymentIntent":{"type":"string","description":"The payment's id"},
+  "amount":{"type":"integer","minimum":1,"description":"How much to give back, in the currency's smallest unit; all of what is left when left out"},
+  "reason":{"type":"string","enum":["duplicate","fraudulent","requestedByCustomer"],"description":"Why"}`, "key", "paymentIntent"),
+				Result: json.RawMessage(RefundSchema), Examples: ex(`{"key":"inv-1042-refund-1","paymentIntent":"pi_1","amount":2000,"reason":"requestedByCustomer"}`, exRefund),
+				Errors: errs(connectors.CodeInvalid, connectors.CodeNotFound, connectors.CodeConflict),
+			},
+			{
+				ID: "invoice.get", Title: "Read a Stripe invoice", Description: "A Stripe invoice by id, such as the one a subscription made for a period.",
+				Effect: connectors.EffectRead, Args: byID("invoice"),
+				Result: json.RawMessage(InvoiceSchema), Examples: ex(`{"id":"in_1"}`, exInvoice),
+				Errors: errs(connectors.CodeNotFound),
+			},
+			{
+				ID: "subscription.get", Title: "Read a subscription", Description: "A subscription by id: its status, items and quantities, and when its period ends.",
+				Effect: connectors.EffectRead, Args: byID("subscription"),
+				Result: json.RawMessage(SubscriptionSchema), Examples: ex(`{"id":"sub_1"}`, exSubscription),
+				Errors: errs(connectors.CodeNotFound),
+			},
+			{
+				ID: "subscription.update", Title: "Change a subscription", Description: "Changes a subscription's one item: its quantity (such as seats) or its price (a plan change), prorated by default; or whether it cancels at the end of the period (false takes a cancel back).",
+				Effect: connectors.EffectWrite, Key: "key",
+				Args: obj(`"key":{"type":"string","description":"Our id for this change, so a retried call changes it once"},
+  "id":{"type":"string","description":"The subscription's id"},
+  "quantity":{"type":"integer","minimum":1,"description":"The new quantity"},
+  "price":{"type":"string","description":"The new price's id"},
+  "cancelAtPeriodEnd":{"type":"boolean","description":"true ends it at the end of the period, false keeps it renewing"},
+  "prorate":{"type":"boolean","description":"Whether to charge or credit the difference for the rest of the period; true when left out"}`, "key", "id"),
+				Result: json.RawMessage(SubscriptionSchema), Examples: ex(`{"key":"seats-sub_1-4","id":"sub_1","quantity":4}`, `{"id":"sub_1","status":"active","customer":"cus_1","items":[{"id":"si_1","price":"price_1","quantity":4}],"currentPeriodEnd":"2027-01-11T15:00:00Z","cancelAtPeriodEnd":false}`),
+				Errors: errs(connectors.CodeInvalid, connectors.CodeNotFound, connectors.CodeConflict),
+			},
+			{
+				ID: "subscription.cancel", Title: "Cancel a subscription", Description: "Ends a subscription now; to end it at the end of the period instead, use subscription.update with cancelAtPeriodEnd.",
+				Effect: connectors.EffectWrite, Destructive: true, Key: "key",
+				Args: obj(`"key":{"type":"string","description":"Our id for this cancel"},
+  "id":{"type":"string","description":"The subscription's id"}`, "key", "id"),
+				Result: json.RawMessage(SubscriptionSchema), Examples: ex(`{"key":"cancel-sub_1","id":"sub_1"}`, `{"id":"sub_1","status":"canceled","customer":"cus_1","items":[{"id":"si_1","price":"price_1","quantity":3}],"cancelAtPeriodEnd":false}`),
+				Errors: errs(connectors.CodeNotFound),
+			},
+			{
+				ID: "portal.create", Title: "Open the customer portal", Description: "Makes a customer portal session and gives its url: Stripe's page where the customer changes their card or plan, sees their invoices, or cancels.",
+				Effect: connectors.EffectWrite,
+				Args: obj(`"customer":{"type":"string","description":"The customer's id"},
+  "returnUrl":{"type":"string","description":"Where the customer goes when they leave the portal"}`, "customer", "returnUrl"),
+				Result: json.RawMessage(PortalSchema), Examples: ex(`{"customer":"cus_1","returnUrl":"https://ledgerly.test/account"}`, `{"id":"bps_1","url":"https://billing.stripe.com/p/session/bps_1"}`),
+				Errors: errs(connectors.CodeInvalid, connectors.CodeNotFound),
+			},
+		},
+		Events: events,
+	}
+}
+
+// Contribute registers payments.stripe@1.
+func Contribute(reg *extensions.Registry) {
+	connectors.ContributeBuiltins(reg, "payments", []connectors.Contract{Contract()}, nil)
+}
