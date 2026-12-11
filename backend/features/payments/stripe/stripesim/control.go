@@ -99,7 +99,7 @@ func (s *Sim) invoice(a *Account, sub map[string]any, cust, cur string, amount i
 	a.n++
 	inv := map[string]any{"id": fmt.Sprintf("in_%d", a.n), "object": "invoice", "number": fmt.Sprintf("SIM-%04d", a.n), "customer": cust, "currency": cur,
 		"amount_due": amount, "amount_paid": 0, "status": "open", "hosted_invoice_url": s.base() + "/i/" + fmt.Sprint(a.n),
-		"parent": map[string]any{"type": "subscription_details", "subscription_details": map[string]any{"subscription": sub["id"]}},
+		"parent":       map[string]any{"type": "subscription_details", "subscription_details": map[string]any{"subscription": sub["id"]}},
 		"period_start": start.Unix(), "period_end": end.Unix(), "status_transitions": map[string]any{"paid_at": nil}}
 	if paid {
 		inv["status"], inv["amount_paid"] = "paid", amount
