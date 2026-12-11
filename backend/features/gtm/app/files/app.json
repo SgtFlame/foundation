@@ -646,6 +646,13 @@
       "title": "Revenue cohorts",
       "effect": "read",
       "description": "Subscription cohorts by the month each first paid (the last months months, 12 when left out): how many subscriptions and how much MRR each cohort started with, and how many and how much remain in each month since."
+    },
+    {
+      "name": "analyst",
+      "graph": "fn-gtm-analyst",
+      "title": "Set up the campaign analyst",
+      "effect": "write",
+      "description": "Sets up the campaign analyst (args {channel: a Nexus channel's id or name, weekday?: mon..sun, hour?: 0..23, zone?}): the caller's Go to market dashboard (made from the gtm template when they have none) sent every week with a short written summary of what changed, posted to the channel as the caller. Gives {dashboard, report, channel, nextAt, problem}."
     }
   ],
   "triggers": [
@@ -838,7 +845,8 @@
       "approvals",
       "clients",
       "forms",
-      "billing"
+      "billing",
+      "dashboards"
     ]
   },
   "queries": [
