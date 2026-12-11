@@ -105,6 +105,20 @@
       "action": "entity:billingRecurring.update",
       "title": "Bill a recurring invoice now",
       "description": "Bills a recurring invoice schedule's due date now instead of waiting for the daily run (target the schedule; args {}): the same background run the daily one starts, once per date. Refused when nothing is due yet."
+    },
+    {
+      "type": "invoice.setPdf",
+      "graph": "cmd-billing-invoice-setPdf",
+      "action": "entity:billingInvoice.update",
+      "title": "Keep an invoice's PDF",
+      "description": "Keeps the PDF the billing app drew of an invoice (target the invoice; args file, of (what it shows), at). Sent by the billing app's job; refused when the invoice changed since it was drawn, so an old PDF never replaces a newer one."
+    },
+    {
+      "type": "quote.setPdf",
+      "graph": "cmd-billing-quote-setPdf",
+      "action": "entity:billingQuote.update",
+      "title": "Keep a quote's PDF",
+      "description": "Keeps the PDF the billing app drew of a quote (target the quote; args file, of (what it shows), at). Sent by the billing app's job; refused when the quote changed since it was drawn, so an old PDF never replaces a newer one."
     }
   ],
   "queries": [
@@ -191,6 +205,13 @@
       "title": "Bill a recurring invoice now",
       "effect": "write",
       "description": "Bills a recurring invoice schedule's due date now instead of waiting for the daily run: makes that date's invoice (issued when the schedule says so) in the background, once. Answers the date and the invoice's id, or when it is next due."
+    },
+    {
+      "name": "documentPdf",
+      "graph": "fn-billing-documentPdf",
+      "title": "Get an invoice or quote PDF",
+      "effect": "read",
+      "description": "The PDF of an invoice or quote: its download link, whether it shows the document as it is now (a new one is drawn by itself after each change), and an email draft to the customer's contact with the PDF attached and, for an unpaid invoice, its Pay now link, for Mail to send."
     }
   ],
   "roles": [
@@ -325,6 +346,18 @@
       "graph": "billing-onRecurringDue",
       "title": "Recurring invoices, daily",
       "description": "Makes the invoice of each recurring schedule due today or earlier, once per date"
+    },
+    {
+      "id": "onInvoiceDoc",
+      "graph": "billing-onInvoiceDoc",
+      "title": "An invoice changed",
+      "description": "Draws its PDF again in the background when what it shows changed"
+    },
+    {
+      "id": "onQuoteDoc",
+      "graph": "billing-onQuoteDoc",
+      "title": "A quote changed",
+      "description": "Draws its PDF again in the background when what it shows changed"
     }
   ]
 }
