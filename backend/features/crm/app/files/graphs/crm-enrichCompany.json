@@ -1,7 +1,7 @@
 {
   "id": "crm-enrichCompany",
   "name": "Enrich a company",
-  "description": "The company enrichment job (forge 62k-3), run as the CRM app, keyed by the company and the request (crm-onCompanyEnrichAsked enqueues it): reads the enrichment settings (the data provider connection and the month's budget), looks the company up by its domain through crm.enrichment@1's company.enrich (the job's id is the lookup's key, so a retry pays once), and saves what it found with crm.company.saveEnrichment, which also counts the lookup and starts research for a company never researched. No connection, a spent budget or a refusal marks the enrichment failed with why.",
+  "description": "The company enrichment job (forge 62k-3), run as the CRM app, keyed by the company and the request (crm-onCompanyEnrichAsked enqueues it): reads the enrichment settings (the data provider connection and the month's budget), looks the company up by its domain through crm.enrichment@1's company.enrich (the job's id is the lookup's key, so a retry pays once), and saves what it found with crm.company.saveEnrichment, which also counts the lookup and starts research for a company never researched. No connection, a spent budget or a refusal marks the enrichment failed with why. A refused save is tried again, up to four attempts (forge 62k-4).",
   "kind": "server.action",
   "version": 1,
   "owner": "app:crm",
@@ -364,11 +364,76 @@
       }
     },
     {
+      "id": "info",
+      "type": "jobs.info",
+      "position": {
+        "x": 0,
+        "y": 800
+      }
+    },
+    {
+      "id": "retry",
+      "type": "data.expression",
+      "title": "Try the save again",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "attempt \u003c 4"
+      }
+    },
+    {
+      "id": "retryIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 400
+      }
+    },
+    {
+      "id": "retryWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the save was refused: \" + string(message ?? \"\")"
+      }
+    },
+    {
+      "id": "again",
+      "type": "jobs.fail",
+      "title": "Save again in a moment (a busy company may refuse it as changed)",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "againAfter",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"2s\""
+      }
+    },
+    {
       "id": "refusedStatus",
       "type": "data.expression",
       "position": {
         "x": 2720,
-        "y": 400
+        "y": 800
       },
       "config": {
         "type": "string",
@@ -381,7 +446,7 @@
       "title": "Not saved",
       "position": {
         "x": 3060,
-        "y": 0
+        "y": 200
       },
       "config": {
         "outputs": [
@@ -769,6 +834,76 @@
       "from": {
         "node": "save",
         "pin": "rejected"
+      },
+      "to": {
+        "node": "retryIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "info",
+        "pin": "attempt"
+      },
+      "to": {
+        "node": "retry",
+        "pin": "attempt"
+      }
+    },
+    {
+      "from": {
+        "node": "retry",
+        "pin": "value"
+      },
+      "to": {
+        "node": "retryIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "retryIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "again",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "retryWhy",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "retryWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "again",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "againAfter",
+        "pin": "value"
+      },
+      "to": {
+        "node": "again",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "retryIf",
+        "pin": "false"
       },
       "to": {
         "node": "refusedDone",

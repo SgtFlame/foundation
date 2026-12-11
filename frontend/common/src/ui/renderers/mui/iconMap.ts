@@ -50,6 +50,9 @@ import CompareArrowsIcon from '@mui/icons-material/CompareArrows'
 // Meetings (forge 18e)
 import RecordVoiceOverIcon from '@mui/icons-material/RecordVoiceOver'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
+// CSV import's buttons (forge 62k-4)
+import UploadIcon from '@mui/icons-material/Upload'
+import FactCheckIcon from '@mui/icons-material/FactCheck'
 // Discussions (forge 18c)
 import FormatQuoteIcon from '@mui/icons-material/FormatQuote'
 import DoneAllIcon from '@mui/icons-material/DoneAll'
@@ -271,6 +274,8 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   undo: UndoIcon,
   record_voice_over: RecordVoiceOverIcon,
   upload_file: UploadFileIcon,
+  upload: UploadIcon,
+  fact_check: FactCheckIcon,
   dashboard: DashboardIcon,
   dns: DnsIcon,
   inventory_2: Inventory2Icon,
