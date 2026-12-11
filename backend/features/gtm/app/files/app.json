@@ -816,6 +816,12 @@
       "graph": "gtm-onSubscriptionMrr",
       "title": "A subscription changed",
       "description": "Keeps its MRR and writes the movement when what it brings in changed (forge 62i-1), once per change and in order"
+    },
+    {
+      "id": "onRevenueMovement",
+      "graph": "gtm-onRevenueMovement",
+      "title": "Revenue moved a customer",
+      "description": "Makes a company's contacts customers on a new or reactivated subscription, and churned once none of its subscriptions counts (forge 62i-2)"
     }
   ],
   "requires": {

@@ -17,7 +17,9 @@
     "taskItem",
     "nexusMessage",
     "nexusChannel",
-    "gtmEnrollment"
+    "gtmEnrollment",
+    "gtmMrrMovement",
+    "billingSubscription"
   ],
   "commands": [
     {
@@ -148,6 +150,15 @@
         "entity:gtmEnrollment.update"
       ],
       "agentWarning": "A Sequence keeper changes every enrollment in every sales sequence"
+    },
+    {
+      "id": "revenueReader",
+      "title": "Revenue reader",
+      "description": "Held by the Workflows app itself (forge 62i-2) so its revenue trigger can read MRR movements and billing subscriptions; grant it to no one",
+      "actions": [
+        "entity:gtmMrrMovement.read",
+        "entity:billingSubscription.read"
+      ]
     }
   ],
   "tools": [
@@ -295,6 +306,18 @@
       "graph": "workflows-onSequenceRunEnded",
       "title": "A sequence's run ended",
       "description": "Marks the enrollment finished when its current run ends, unless it ended already"
+    },
+    {
+      "id": "onRevenue",
+      "graph": "workflows-onRevenue",
+      "title": "Subscription revenue moved",
+      "description": "Starts the workflows whose revenue trigger listens to an MRR movement of this kind"
+    },
+    {
+      "id": "onPastDue",
+      "graph": "workflows-onPastDue",
+      "title": "A subscription payment failed",
+      "description": "Starts the workflows whose revenue trigger listens to pastDue when a subscription turns pastDue"
     }
   ],
   "settings": {
@@ -328,7 +351,8 @@
       "crm",
       "tasks",
       "nexus",
-      "gtm"
+      "gtm",
+      "billing"
     ]
   }
 }

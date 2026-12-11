@@ -274,3 +274,12 @@ A **sales sequence** is a workflow (`Workflows.md`) whose trigger is `trigger.se
 - The tools read at most 5 000 subscriptions and movements.
 - Currencies are not converted.
 - A price older than the item's current one keeps the rate it had when last seen.
+
+## Built in forge 62i-2: lifecycle and workflows from revenue
+
+- **Lifecycle.** The trigger `onRevenueMovement` (on the app's own `gtmMrrMovement`s, `ownChanges`) moves every contact of the movement's company with `gtm.profile.stage` and `force`: `new` and `reactivation` make them `customer`, and `churn` makes them `churned` once none of the company's `gtmMrr` counts any more. Expansions and contractions change nothing.
+- **Workflows.** The Workflows app has the trigger `trigger.revenue {on}` (`new`, `expansion`, `contraction`, `churn`, `reactivation`, `pastDue`, or `any`, the default). Its trigger `onRevenue` fires on each movement with `{event, id, company: {id, name}, movement}`. `onPastDue` fires when a billing subscription turns `pastDue` with `{event, id, company, subscription}`. Both read through the role `revenueReader`, held only by the app, and run only while gtm or billing is installed.
+- **Templates.** *Failed payment follow-up* (pastDue → a task to reach out) and *Win back a churned customer* (churn → wait 30 days → a task).
+
+**Tests**: `TestGTMRevenue` also checks that the contact becomes a customer on conversion and churned on churn, and that a pastDue and a churn workflow each run once with the company's name.
+
