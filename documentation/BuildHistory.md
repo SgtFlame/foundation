@@ -1942,3 +1942,7 @@ Forge's screens for enrichment (forge `CRMApp.md` › *Built in part 62k-4*), wi
 ## Forge 62l-1 and 62l-2: the launch golden test
 
 Iteration 62's golden test is Forge's (`gtm-launch`, `TestGTMLaunch`); it changed the `gtm` app ([GTM.md](GTM.md) › *Built in forge 62l-1 and 62l-2*): `gtm.plan.draft` takes `campaigns`, a booking keeps the tracking visitor and joins the visit (`onVisitorBooked`, touch kind `booking`), the tracking snippet tags booking links, and `gtm-onContact` runs on the app's own changes. A trigger that must also see records its own app writes sets `ownChanges`.
+
+## Forge 62l-3: the Sequence runner role
+
+Forge's launch walk found that a sequence published by a Marketer sent nothing, since a workflow's agent holds only roles its publisher may grant. The `gtm` app now grants its own *Sequence runner* role to each sequence's workflow agent on that sequence (`onSequenceRunner`, [GTM.md](GTM.md) › *Changed in forge 62l-3*). An app whose records drive a workflow should grant that workflow's agent what its steps need, rather than rely on the publisher's grants.
