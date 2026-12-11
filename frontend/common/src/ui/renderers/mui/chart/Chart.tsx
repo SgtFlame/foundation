@@ -147,7 +147,7 @@ export default function MuiChart(p: RendererProps) {
       )
     } else {
       chart = (
-        <BarChart data={data}>
+        <BarChart data={data} stackOffset={stacked ? 'sign' : undefined}>
           {common}
           {series.map((s, i) => (
             <Bar key={s.key} dataKey={`s${i}`} name={s.label} stackId={stacked ? 'a' : undefined} fill={colorAt(i, s.other)} radius={stacked && i < series.length - 1 ? 0 : [4, 4, 0, 0]}

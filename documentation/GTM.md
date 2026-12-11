@@ -289,3 +289,8 @@ A **sales sequence** is a workflow (`Workflows.md`) whose trigger is `trigger.se
 - **Queries.** `revenueStats {months?}` (`qry-gtm-revenueStats`) is live and runs as the viewer. It gives this month's summary per currency, as `gtm.revenue` does, plus each of the last months' movements per currency (`months`) and chart rows `{x, series, y}` of the first currency's movements by kind. `revenueCohorts {months?}` gives `gtm.cohorts`'s cohorts plus a row per cohort: started, MRR then, still counting, MRR now, and `kept`, the share of the starting MRR kept. Forge's Revenue tab reads both.
 - **Dashboard widgets.** Dashboards' `gtm` template adds *MRR now*, *Net new MRR by month* and *MRR movements by kind* over `gtmMrr` and `gtmMrrMovement`.
 
+
+## Built in forge 62i-4: the strategist reads revenue
+
+- **The 🧭 GTM strategist** (`features/gtm/mode/strategist.json`) has `gtm.revenue` and `gtm.cohorts` among its tools, and its prompt tells it to answer revenue questions from them, never from Stripe.
+- **Charts.** `mui.chart`'s `stackedBar` stacks negative values below zero (Recharts' `sign` offset), so churn and contraction show as losses. The icon `paid` joins the icon map.
