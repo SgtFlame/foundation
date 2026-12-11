@@ -1,0 +1,770 @@
+{
+  "id": "cmd-crm-prospect-toCrm",
+  "name": "crm.prospect.toCrm",
+  "description": "Adds the target company prospect to the CRM in one commit (forge 63m-3), as the person who presses it: links the CRM company that has its domain, else makes one (id crm-\u003cprospect\u003e) with its name, website and domain, owned by the caller, which starts its research when researchOnCreate is on; makes a contact for each person prospect named in people (every one of its people not dismissed or added when people is left out) with their name, title, the company and where they were found (source), never an email; and marks the prospects added with the company and contact they became. Refused for a person prospect (add its company) and for one already added.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:crm",
+  "spec": {
+    "command": "prospect.toCrm",
+    "title": "Add a prospect to the CRM",
+    "description": "Adds the target company prospect to the CRM as a company (or links the one with its domain) and a contact for each of its person prospects chosen, without email; args {people?: [person prospect ids]}, all of its people not dismissed when left out",
+    "args": {
+      "type": "object",
+      "properties": {
+        "people": {
+          "type": "array",
+          "description": "The person prospects to add as contacts; every one of its people not dismissed when left out, none when empty",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "crmProspect",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "pQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {company: target}, fields: [\"name\", \"role\", \"state\", \"posts\", \"foundBy\"], limit: 200}"
+      }
+    },
+    {
+      "id": "people",
+      "type": "records.query",
+      "title": "Its people",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    },
+    {
+      "id": "cQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {domain: string(state?.domain ?? \"\") != \"\" ? string(state.domain) : \"-\"}, fields: [\"name\"], limit: 1}"
+      }
+    },
+    {
+      "id": "companies",
+      "type": "records.query",
+      "title": "The CRM company with its domain",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What to write",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let p = state;\nlet me = string(user ?? \"\");\nlet chosen = args?.people == nil ? filter(people ?? [], !(string(#?.state ?? \"\") in [\"dismissed\", \"added\"])) : filter(people ?? [], string(#._id) in map(args.people, string(#)) \u0026\u0026 string(#?.state ?? \"\") != \"added\");\nlet found = first(companies ?? []);\nlet co = found != nil ? string(found._id) : \"crm-\" + target;\n{problem: p == nil ? \"there is no prospect \" + target\n   : string(p?.kind ?? \"\") != \"company\" ? \"add the person's company prospect, choosing them\"\n   : string(p?.state ?? \"\") == \"added\" ? \"it is already in the CRM\" : \"\",\n makeCompany: found == nil, company: co,\n companyValues: {name: string(p?.name ?? \"\"), website: string(p?.website ?? \"\") != \"\" ? string(p.website) : nil, domain: string(p?.domain ?? \"\") != \"\" ? string(p.domain) : nil, owner: me != \"\" ? me : nil},\n contacts: map(chosen, ({id: string(#._id) + \"-c\", person: string(#._id), values: {name: string(#.name), title: string(#?.role ?? \"\") != \"\" ? string(#.role) : nil, company: co, owner: me != \"\" ? me : nil,\n    source: \"prospect \" + string(#._id) + (len(#?.posts ?? []) \u003e 0 ? \": \" + string(#.posts[0]?.url ?? \"\") : \"\") + \" (legitimate interest: B2B prospecting from a public post)\"}})),\n set: {state: \"added\", matchedCompany: co}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "steps",
+      "type": "flow.sequence",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "count": 3
+      }
+    },
+    {
+      "id": "makeB",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.makeCompany"
+      }
+    },
+    {
+      "id": "makeIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "coId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.company"
+      }
+    },
+    {
+      "id": "coValues",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.companyValues"
+      }
+    },
+    {
+      "id": "makeCo",
+      "type": "records.create",
+      "title": "The company",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "contacts",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.contacts"
+      }
+    },
+    {
+      "id": "eachContact",
+      "type": "flow.forEach",
+      "title": "Each person",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "ctId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.id)"
+      }
+    },
+    {
+      "id": "ctValues",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.values"
+      }
+    },
+    {
+      "id": "makeCt",
+      "type": "records.create",
+      "title": "Their contact",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "personId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.person)"
+      }
+    },
+    {
+      "id": "personSet",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{state: \"added\", matchedCompany: plan.company, matchedContact: string(item.id)}"
+      }
+    },
+    {
+      "id": "markPerson",
+      "type": "records.update",
+      "title": "They were added",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "markCompany",
+      "type": "records.update",
+      "title": "It was added",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "pQuery",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "pQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "people",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "cQuery",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "cQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "companies",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "people",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "companies",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "companies"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeB",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "makeIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "makeB",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "coId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "coValues",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "makeIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "makeCo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "coId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeCo",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "coValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeCo",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contacts",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "eachContact",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "contacts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachContact",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachContact",
+        "pin": "item"
+      },
+      "to": {
+        "node": "ctId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachContact",
+        "pin": "item"
+      },
+      "to": {
+        "node": "ctValues",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachContact",
+        "pin": "body"
+      },
+      "to": {
+        "node": "makeCt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ctId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeCt",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "ctValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeCt",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "eachContact",
+        "pin": "item"
+      },
+      "to": {
+        "node": "personId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachContact",
+        "pin": "item"
+      },
+      "to": {
+        "node": "personSet",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "personSet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "makeCt",
+        "pin": "then"
+      },
+      "to": {
+        "node": "markPerson",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "personId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markPerson",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "personSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markPerson",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "markCompany",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "markCompany",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markCompany",
+        "pin": "set"
+      }
+    }
+  ]
+}

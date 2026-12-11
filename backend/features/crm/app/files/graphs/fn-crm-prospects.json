@@ -1,7 +1,7 @@
 {
   "id": "fn-crm-prospects",
   "name": "Prospects",
-  "description": "Lists prospects (forge 63m-2) as the caller, newest first: a watch's (by id or name) or every watch's the caller may read, of a state (new when left out; any for every state), each with its fit, why it fits, its signals, its website and the posts behind it with their quotes.",
+  "description": "Lists prospects (forge 63m-2) as the caller, newest first: a watch's (by id or name) or every watch's the caller may read, of a state (new when left out; any for every state) and kind (company when left out), each with its decision makers (forge 63m-3), its fit, why it fits, its signals, its website and the posts behind it with their quotes.",
   "kind": "function",
   "version": 1,
   "owner": "app:crm",
@@ -26,6 +26,12 @@
             "type": "string",
             "optional": true,
             "description": "new (the default), kept, dismissed, added or any"
+          },
+          {
+            "id": "kind",
+            "type": "string",
+            "optional": true,
+            "description": "company (the default), person or any"
           },
           {
             "id": "limit",
@@ -69,7 +75,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let w = trim(string(watch ?? \"\"));\nlet hit = w == \"\" ? nil : find(watches ?? [], string(#._id) == w || lower(string(#?.name ?? \"\")) == lower(w));\nlet st = trim(string(state ?? \"\")) == \"\" ? \"new\" : trim(string(state));\nlet n = int(limit ?? 20) \u003c 1 ? 20 : int(limit ?? 20) \u003e 100 ? 100 : int(limit ?? 20);\nlet conds = filter([w == \"\" ? nil : {field: \"watch\", op: \"eq\", value: hit == nil ? \"-\" : string(hit._id)}, st == \"any\" ? nil : {field: \"state\", op: \"eq\", value: st}], # != nil);\n{filter: len(conds) == 0 ? nil : {\"and\": conds}, sort: [{field: \"foundAt\", desc: true}], limit: n, fields: [\"name\", \"website\", \"domain\", \"watch\", \"fit\", \"whyFits\", \"signals\", \"state\", \"posts\", \"foundBy\", \"foundAt\", \"dismissReason\"]}"
+        "expr": "let w = trim(string(watch ?? \"\"));\nlet hit = w == \"\" ? nil : find(watches ?? [], string(#._id) == w || lower(string(#?.name ?? \"\")) == lower(w));\nlet st = trim(string(state ?? \"\")) == \"\" ? \"new\" : trim(string(state));\nlet n = int(limit ?? 20) \u003c 1 ? 20 : int(limit ?? 20) \u003e 100 ? 100 : int(limit ?? 20);\nlet k = trim(string(kind ?? \"\")) == \"\" ? \"company\" : trim(string(kind));\nlet conds = filter([w == \"\" ? nil : {field: \"watch\", op: \"eq\", value: hit == nil ? \"-\" : string(hit._id)}, st == \"any\" ? nil : {field: \"state\", op: \"eq\", value: st}, k == \"any\" ? nil : {field: \"kind\", op: \"eq\", value: k}], # != nil);\n{filter: len(conds) == 0 ? nil : {\"and\": conds}, sort: [{field: \"foundAt\", desc: true}], limit: n, fields: [\"kind\", \"name\", \"role\", \"companyName\", \"company\", \"website\", \"domain\", \"watch\", \"fit\", \"whyFits\", \"signals\", \"state\", \"posts\", \"foundBy\", \"foundAt\", \"dismissReason\", \"peopleState\"]}"
       }
     },
     {
@@ -85,7 +91,7 @@
       }
     },
     {
-      "id": "out",
+      "id": "ppQuery",
       "type": "data.expression",
       "position": {
         "x": 1360,
@@ -93,26 +99,50 @@
       },
       "config": {
         "type": "json",
-        "expr": "map(found ?? [], ({id: string(#._id), name: string(#?.name ?? \"\"), website: string(#?.website ?? \"\"), watch: string(#?.watch ?? \"\"), fit: #?.fit, whyFits: string(#?.whyFits ?? \"\"),\n  signals: #?.signals ?? [], state: string(#?.state ?? \"\"), foundBy: string(#?.foundBy ?? \"\"), foundAt: string(#?.foundAt ?? \"\"), dismissReason: string(#?.dismissReason ?? \"\"),\n  posts: map((#?.posts ?? [])[:3], ({url: string(#?.url ?? \"\"), title: string(#?.title ?? \"\"), quote: string(#?.quote ?? \"\"), postedAt: string(#?.postedAt ?? \"\")}))}))"
+        "expr": "{filter: {field: \"company\", op: \"in\", value: len(found ?? []) \u003e 0 ? map(found, string(#._id)) : [\"-\"]}, fields: [\"name\", \"role\", \"company\", \"state\"], limit: 500}"
+      }
+    },
+    {
+      "id": "people",
+      "type": "records.query",
+      "title": "Their decision makers",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(found ?? [], { let pid = string(#._id); ({id: pid, kind: string(#?.kind ?? \"\"), name: string(#?.name ?? \"\"), role: string(#?.role ?? \"\"), companyName: string(#?.companyName ?? \"\"),\n  people: map(filter(people ?? [], string(#?.company ?? \"\") == pid), ({id: string(#._id), name: string(#?.name ?? \"\"), role: string(#?.role ?? \"\"), state: string(#?.state ?? \"\")})), peopleState: string(#?.peopleState ?? \"\"), website: string(#?.website ?? \"\"), watch: string(#?.watch ?? \"\"), fit: #?.fit, whyFits: string(#?.whyFits ?? \"\"),\n  signals: #?.signals ?? [], state: string(#?.state ?? \"\"), foundBy: string(#?.foundBy ?? \"\"), foundAt: string(#?.foundAt ?? \"\"), dismissReason: string(#?.dismissReason ?? \"\"),\n  posts: map((#?.posts ?? [])[:3], ({url: string(#?.url ?? \"\"), title: string(#?.title ?? \"\"), quote: string(#?.quote ?? \"\"), postedAt: string(#?.postedAt ?? \"\")}))}) })"
       }
     },
     {
       "id": "summary",
       "type": "data.expression",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 0
       },
       "config": {
         "type": "string",
-        "expr": "len(out) == 0 ? \"No prospects.\" : join(map(out, \"- **\" + #.name + \"** (\" + string(#.fit ?? 0) + \"): \" + #.whyFits + (len(#.posts) \u003e 0 ? \" [\" + #.posts[0].title + \"](\" + #.posts[0].url + \")\" : \"\")), \"\\n\")"
+        "expr": "len(out) == 0 ? \"No prospects.\" : join(map(out, \"- **\" + #.name + \"** (\" + string(#.fit ?? 0) + \"): \" + #.whyFits + (len(#.people) \u003e 0 ? \" People: \" + join(map(#.people, #.name + (#.role != \"\" ? \", \" + #.role : \"\")), \"; \") + \".\" : \"\") + (len(#.posts) \u003e 0 ? \" [\" + #.posts[0].title + \"](\" + #.posts[0].url + \")\" : \"\")), \"\\n\")"
       }
     },
     {
       "id": "done",
       "type": "flow.return",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -120,7 +150,7 @@
           {
             "id": "prospects",
             "type": "json",
-            "description": "[{id, name, website, watch, fit, whyFits, signals, state, foundBy, foundAt, dismissReason, posts: [{url, title, quote, postedAt}]}]"
+            "description": "[{id, kind, name, role, companyName, website, watch, fit, whyFits, signals, state, foundBy, foundAt, dismissReason, peopleState, people: [{id, name, role, state}], posts: [{url, title, quote, postedAt}]}]"
           },
           {
             "id": "summary",
@@ -170,6 +200,46 @@
       "to": {
         "node": "pQuery",
         "pin": "limit"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "pQuery",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "records"
+      },
+      "to": {
+        "node": "ppQuery",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "ppQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "people",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "people",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "people"
       }
     },
     {

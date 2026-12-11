@@ -229,6 +229,45 @@
       "type": "text",
       "description": "Why keeping it is lawful",
       "default": "legitimate interest: B2B prospecting from a public post"
+    },
+    {
+      "id": "peopleState",
+      "name": "Decision makers",
+      "type": "enum",
+      "description": "Whether the company's decision makers are being looked for (crm.prospect.findPeople), or were",
+      "options": [
+        {
+          "id": "running",
+          "name": "Looking"
+        },
+        {
+          "id": "done",
+          "name": "Done"
+        },
+        {
+          "id": "failed",
+          "name": "Failed"
+        }
+      ]
+    },
+    {
+      "id": "peopleRuns",
+      "name": "People runs",
+      "type": "number",
+      "description": "How many times decision makers were looked for",
+      "default": 0
+    },
+    {
+      "id": "peopleFound",
+      "name": "People found",
+      "type": "number",
+      "description": "How many decision makers the last look found"
+    },
+    {
+      "id": "peopleNote",
+      "name": "People note",
+      "type": "text",
+      "description": "What the last look read, or why it failed, in plain words"
     }
   ],
   "indexes": [
@@ -261,7 +300,10 @@
       "crm.prospect.save",
       "crm.prospect.keep",
       "crm.prospect.dismiss",
-      "crm.prospect.purge"
+      "crm.prospect.purge",
+      "crm.prospect.findPeople",
+      "crm.prospect.savePeople",
+      "crm.prospect.toCrm"
     ]
   }
 }
