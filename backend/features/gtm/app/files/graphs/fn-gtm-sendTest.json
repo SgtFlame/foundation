@@ -324,6 +324,7 @@
       "config": {
         "contract": "mail.bulk@1",
         "operation": "send",
+        "catchRetryable": true,
         "inputs": [
           {
             "id": "key",
@@ -404,8 +405,7 @@
             }
           ]
         },
-        "title": "Send to recipients",
-        "catchRetryable": true
+        "title": "Send to recipients"
       }
     },
     {

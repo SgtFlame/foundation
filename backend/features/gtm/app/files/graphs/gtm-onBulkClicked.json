@@ -19,28 +19,33 @@
         "outputs": [
           {
             "id": "id",
-            "name": "id",
-            "type": "string"
+            "name": "Id",
+            "type": "string",
+            "description": "The event's id at the provider"
           },
           {
             "id": "messageId",
-            "name": "messageId",
-            "type": "string"
+            "name": "MessageId",
+            "type": "string",
+            "description": "The message's id, as send gave it"
           },
           {
             "id": "to",
-            "name": "to",
-            "type": "string"
+            "name": "To",
+            "type": "string",
+            "description": "The recipient's address"
           },
           {
             "id": "at",
-            "name": "at",
-            "type": "string"
+            "name": "At",
+            "type": "string",
+            "description": "When it happened, RFC 3339"
           },
           {
             "id": "url",
-            "name": "url",
-            "type": "string"
+            "name": "Url",
+            "type": "string",
+            "description": "The link followed"
           }
         ]
       }

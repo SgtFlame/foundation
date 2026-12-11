@@ -58,7 +58,7 @@
             "id": "folder",
             "name": "Folder",
             "type": "string",
-            "description": "The folder"
+            "description": "The folder's path, e.g. INBOX or Archive/2026"
           },
           {
             "id": "uid",
@@ -69,6 +69,36 @@
         ],
         "outputs": [
           {
+            "id": "attachments",
+            "name": "Attachments",
+            "type": "json",
+            "description": "The attachments, inline images included"
+          },
+          {
+            "id": "bcc",
+            "name": "Bcc",
+            "type": "json",
+            "description": "The blind-copied recipients, known only on sent mail"
+          },
+          {
+            "id": "cc",
+            "name": "Cc",
+            "type": "json",
+            "description": "The copied recipients"
+          },
+          {
+            "id": "date",
+            "name": "Date",
+            "type": "string",
+            "description": "When it was sent, RFC 3339, by the sender's clock"
+          },
+          {
+            "id": "flags",
+            "name": "Flags",
+            "type": "json",
+            "description": "Standard flags (seen, flagged, answered, draft, deleted), from mail.mailbox fetch only"
+          },
+          {
             "id": "from",
             "name": "From",
             "type": "json",
@@ -78,62 +108,141 @@
             "id": "headers",
             "name": "Headers",
             "type": "json",
-            "description": "Its other headers"
+            "description": "Allow-listed headers: List-Id, List-Unsubscribe, Auto-Submitted, Precedence, X-Spam-Status"
+          },
+          {
+            "id": "html",
+            "name": "Html",
+            "type": "string",
+            "description": "The HTML, sanitized: nothing executable, remote images in data-src, cid: images in data-cid with their attachment's file id in data-file; empty without an HTML part"
           },
           {
             "id": "inReplyTo",
             "name": "InReplyTo",
             "type": "string",
-            "description": "The Message-ID it replies to"
+            "description": "The Message-ID this one replies to"
+          },
+          {
+            "id": "keywords",
+            "name": "Keywords",
+            "type": "json",
+            "description": "Keywords (labels), from mail.mailbox fetch only"
           },
           {
             "id": "messageId",
             "name": "MessageId",
             "type": "string",
-            "description": "Its Message-ID"
+            "description": "The Message-ID, without angle brackets"
+          },
+          {
+            "id": "raw",
+            "name": "Raw",
+            "type": "json",
+            "description": "The original MIME in the tenant's file store; absent when not stored"
           },
           {
             "id": "references",
             "name": "References",
             "type": "json",
-            "description": "The Message-IDs of its thread"
+            "description": "The Message-IDs of the thread, oldest first"
+          },
+          {
+            "id": "replyTo",
+            "name": "ReplyTo",
+            "type": "json",
+            "description": "Where replies go, when not to from"
+          },
+          {
+            "id": "sender",
+            "name": "Sender",
+            "type": "json",
+            "description": "Who sent it for the author, when not the author"
+          },
+          {
+            "id": "size",
+            "name": "Size",
+            "type": "number",
+            "description": "The raw message's size in bytes"
           },
           {
             "id": "snippet",
             "name": "Snippet",
             "type": "string",
-            "description": "The start of its text"
+            "description": "The first 200 characters of the text, quotes and signature removed"
           },
           {
             "id": "subject",
             "name": "Subject",
             "type": "string",
-            "description": "Its subject"
+            "description": "The subject, encoded words decoded"
           },
           {
             "id": "text",
             "name": "Text",
             "type": "string",
-            "description": "Its text"
+            "description": "The plain text, from the text part or derived from the HTML"
+          },
+          {
+            "id": "to",
+            "name": "To",
+            "type": "json",
+            "description": "The recipients"
+          },
+          {
+            "id": "warnings",
+            "name": "Warnings",
+            "type": "json",
+            "description": "What could not be read of broken MIME"
           }
         ],
         "connection": true,
         "effect": "read",
         "sample": {
-          "messageId": "r2@acme.example",
-          "inReplyTo": "sq-1@ledgerly.test",
-          "references": [
-            "sq-1@ledgerly.test"
+          "attachments": [
+            {
+              "contentType": "application/pdf",
+              "file": {
+                "contentType": "application/pdf",
+                "id": "7340032",
+                "name": "invoice-1042.pdf",
+                "size": 48213
+              },
+              "inline": false,
+              "name": "invoice-1042.pdf",
+              "size": 48213
+            }
           ],
+          "bcc": [],
+          "cc": [],
+          "date": "2026-11-10T09:30:00Z",
           "from": {
-            "address": "dana@acme.example"
+            "address": "ana@example.com",
+            "name": "Ana Lima"
           },
-          "subject": "Re: Quick question",
-          "text": "Yes, let's talk.",
-          "snippet": "Yes, let's talk.",
-          "headers": {}
+          "headers": {},
+          "html": "\u003cp\u003eHi,\u003c/p\u003e\u003cp\u003eInvoice 1042 charges us twice for November.\u003c/p\u003e\u003cp\u003eAna\u003c/p\u003e",
+          "inReplyTo": "",
+          "messageId": "CAF3x9@mail.example.com",
+          "raw": {
+            "contentType": "message/rfc822",
+            "id": "7340031",
+            "name": "message.eml",
+            "size": 71022
+          },
+          "references": [],
+          "replyTo": [],
+          "size": 71022,
+          "snippet": "Hi, Invoice 1042 charges us twice for November. Ana",
+          "subject": "Invoice 1042 is wrong",
+          "text": "Hi,\n\nInvoice 1042 charges us twice for November.\n\nAna",
+          "to": [
+            {
+              "address": "support@example.org",
+              "name": "Support"
+            }
+          ]
         },
-        "title": "Fetch the message"
+        "title": "Fetch a message"
       }
     },
     {
