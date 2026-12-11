@@ -1,1 +1,1 @@
-| [Ads.md](Ads.md) | Ad reporting: `ads.reporting@1` (accounts, campaigns, daily spend, read only), the Ads test server `adstest.ads`, the contract suite (forge 62j-6) |
+| [Ads.md](Ads.md) | Ad reporting: `ads.reporting@1` (accounts, campaigns, daily spend, read only), the Ads test server `adstest.ads`, the contract suite (forge 62j-6), Google Ads, Meta and LinkedIn Ads (62j-7) |
