@@ -1,0 +1,82 @@
+{
+  "id": "gtmAdAccount",
+  "name": "Ad account",
+  "owner": "app:gtm",
+  "description": "An ad network account whose spend counts toward marketing's cost (forge 62j-6): an ads.reporting@1 connection this record holds, the account's id at the network, and the plan channel its spend belongs to. Its daily spend is kept in gtmAdSpend by the app's keyed job, read once when it is added and every day after.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What to call it, like Google Ads (Axiom)",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "connection",
+      "name": "Connection",
+      "type": "connection",
+      "description": "The ads.reporting connection it is read through; held here, so the app reads it as itself",
+      "contract": "ads.reporting@1",
+      "required": true
+    },
+    {
+      "id": "account",
+      "name": "Account id",
+      "type": "text",
+      "description": "The account's id at the network, as accounts.list gives it",
+      "required": true
+    },
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "relation",
+      "description": "The plan channel its spend counts for; a campaign named like a go-to-market campaign's UTM counts for that campaign's channel when this is empty",
+      "relation": {
+        "entity": "gtmChannel"
+      }
+    },
+    {
+      "id": "currency",
+      "name": "Currency",
+      "type": "text",
+      "description": "The currency the network reports its spend in, like usd"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "active while its spend is read; error when the network refused the last read (problem says why)",
+      "options": [
+        {
+          "id": "active",
+          "name": "Active"
+        },
+        {
+          "id": "error",
+          "name": "Error"
+        }
+      ],
+      "default": "active"
+    },
+    {
+      "id": "problem",
+      "name": "Problem",
+      "type": "text",
+      "description": "Why the last read failed"
+    },
+    {
+      "id": "lastDay",
+      "name": "Last day",
+      "type": "text",
+      "description": "The last day with spend read, 2006-01-02"
+    },
+    {
+      "id": "readAt",
+      "name": "Read",
+      "type": "dateTime",
+      "description": "When its spend was last read"
+    }
+  ]
+}

@@ -51,7 +51,9 @@
     "gtmMrr",
     "gtmMrrMovement",
     "billingSubscription",
-    "billingSettings"
+    "billingSettings",
+    "gtmAdAccount",
+    "gtmAdSpend"
   ],
   "commands": [
     {
@@ -277,7 +279,9 @@
         "entity:gtmSequenceReply.*",
         "entity:gtmSdrAgent.*",
         "entity:gtmMrr.read",
-        "entity:gtmMrrMovement.read"
+        "entity:gtmMrrMovement.read",
+        "entity:gtmAdAccount.*",
+        "entity:gtmAdSpend.read"
       ]
     },
     {
@@ -315,7 +319,9 @@
         "entity:gtmSequenceReply.read",
         "entity:gtmSdrAgent.read",
         "entity:gtmMrr.read",
-        "entity:gtmMrrMovement.read"
+        "entity:gtmMrrMovement.read",
+        "entity:gtmAdAccount.read",
+        "entity:gtmAdSpend.read"
       ]
     },
     {
@@ -454,6 +460,18 @@
         "entity:crmCompany.read",
         "entity:gtmMrr.*",
         "entity:gtmMrrMovement.*"
+      ]
+    },
+    {
+      "id": "adSpendKeeper",
+      "title": "Ad spend keeper",
+      "description": "Held by the Go to market app itself (forge 62j-6) so it can read its ad accounts' spend through their connections and keep it as gtmAdSpend days; grant it to no one",
+      "agentWarning": "An Ad spend keeper reads every ad account's spend",
+      "actions": [
+        "entity:gtmAdAccount.*",
+        "entity:gtmAdSpend.*",
+        "entity:gtmCampaign.read",
+        "entity:gtmChannel.read"
       ]
     }
   ],
@@ -850,6 +868,18 @@
       "graph": "gtm-onRevenueMovement",
       "title": "Revenue moved a customer",
       "description": "Makes a company's contacts customers on a new or reactivated subscription, and churned once none of its subscriptions counts (forge 62i-2)"
+    },
+    {
+      "id": "onAdAccount",
+      "graph": "gtm-onAdAccount",
+      "title": "An ad account was added",
+      "description": "Reads a new ad account's last 30 days of spend at once, as the app, by the ad spend job (forge 62j-6)"
+    },
+    {
+      "id": "onAdSpendDay",
+      "graph": "gtm-onAdSpendDay",
+      "title": "Ad spend every day",
+      "description": "Every day at 06:30 UTC, as the app, enqueues the ad spend job for each ad account to read its last 7 days, once per account and day (forge 62j-6)"
     }
   ],
   "requires": {
