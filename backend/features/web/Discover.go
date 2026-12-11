@@ -19,11 +19,14 @@ const (
 	KindBlog      = "blog"
 	KindCareers   = "careers"
 	KindContact   = "contact"
-	KindOther     = "other"
+	// KindTeam is a page naming a company's people: team, leadership,
+	// founders (forge 63m-1, for 63m-3's decision makers).
+	KindTeam  = "team"
+	KindOther = "other"
 )
 
 // Kinds are the page kinds in the order discover lists them.
-var Kinds = []string{KindAbout, KindProducts, KindServices, KindPricing, KindCustomers, KindPress, KindNews, KindBlog, KindCareers, KindContact}
+var Kinds = []string{KindAbout, KindProducts, KindServices, KindPricing, KindCustomers, KindPress, KindNews, KindBlog, KindCareers, KindContact, KindTeam}
 
 // kindWords are the path segments and link words of each kind, tried in
 // Kinds' order but press before news (a newsroom is press).
@@ -34,7 +37,8 @@ var kindWords = []struct {
 	{KindPress, []string{"press", "press-releases", "pressreleases", "press-release", "newsroom", "news-room", "media", "media-center", "news-releases", "announcements"}},
 	{KindNews, []string{"news", "updates", "in-the-news", "events", "latest"}},
 	{KindBlog, []string{"blog", "blogs", "insights", "articles", "stories", "journal", "posts"}},
-	{KindAbout, []string{"about", "about-us", "aboutus", "company", "who-we-are", "our-story", "story", "mission", "team", "leadership", "our-team", "history"}},
+	{KindAbout, []string{"about", "about-us", "aboutus", "company", "who-we-are", "our-story", "story", "mission", "history"}},
+	{KindTeam, []string{"team", "our-team", "the-team", "meet-the-team", "people", "our-people", "leadership", "leadership-team", "management", "founders", "board", "executives"}},
 	{KindProducts, []string{"products", "product", "solutions", "solution", "platform", "features", "technology"}},
 	{KindServices, []string{"services", "service", "what-we-do", "capabilities", "offerings", "expertise", "industries"}},
 	{KindPricing, []string{"pricing", "plans", "prices"}},

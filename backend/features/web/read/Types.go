@@ -34,7 +34,13 @@ const (
 	KindHTML    Kind = "html"
 	KindFeed    Kind = "feed"
 	KindSitemap Kind = "sitemap"
+	// KindFragments is a JSON array of short HTML snippets (a forum's
+	// posts, forge 63m-1), each read as its plain text and links.
+	KindFragments Kind = "fragments"
 )
+
+// MaxFragments caps the snippets one fragments read takes.
+const MaxFragments = 500
 
 // Input is one thing to read: its kind, the URL it came from (to resolve
 // relative links), its media type (for the character set) and its bytes.
@@ -50,6 +56,15 @@ type Output struct {
 	Page    *Page    `json:"page,omitempty"`
 	Feed    *Feed    `json:"feed,omitempty"`
 	Sitemap *Sitemap `json:"sitemap,omitempty"`
+	// Fragments are a fragments read's snippets, in order.
+	Fragments []Fragment `json:"fragments,omitempty"`
+}
+
+// Fragment is one HTML snippet read: its plain text (paragraphs on their
+// own lines) and the absolute links it holds, in order.
+type Fragment struct {
+	Text  string   `json:"text"`
+	Links []string `json:"links,omitempty"`
 }
 
 // Page is an HTML page read.

@@ -62,7 +62,7 @@ func Contract() connectors.Contract {
 				Errors:   []string{connectors.CodeInvalid, connectors.CodeRefused, connectors.CodeNotFound, connectors.CodeRateLimited, connectors.CodeUnavailable},
 			},
 			{
-				ID: "discover", Title: "Find site pages", Description: "Finds a site's pages and sorts them by kind (about, products, services, pricing, customers, press, news, blog, careers, contact, other) from its home page's links and its sitemaps, with its feeds; a page under a section (one press release) is marked item, with its sitemap date. Reads at most a few pages of the site.",
+				ID: "discover", Title: "Find site pages", Description: "Finds a site's pages and sorts them by kind (about, products, services, pricing, customers, press, news, blog, careers, contact, team, other) from its home page's links and its sitemaps, with its feeds; a page under a section (one press release) is marked item, with its sitemap date. Reads at most a few pages of the site.",
 				Effect: connectors.EffectRead,
 				Args: json.RawMessage(`{"type":"object","properties":{
   "site":{"type":"string","description":"The site's address or domain, e.g. example.com"},

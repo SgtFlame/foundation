@@ -112,7 +112,7 @@ func ContributeNodes(reg *extensions.Registry, deps func() connectors.Deps) {
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: DiscoverNodeID, Source: source, Order: 971}, Title: "Find site pages", Category: "Web",
 		External: true, Sample: discoverSample,
-		Description: "Finds a website's pages and sorts them by kind (about, products, services, pricing, customers, press, news, blog, careers, contact, other) from its home page's links and sitemaps, with its RSS and Atom feeds; a page under a section, such as one press release, is marked item with its sitemap date (web.pages@1 discover through the connector bus).",
+		Description: "Finds a website's pages and sorts them by kind (about, products, services, pricing, customers, press, news, blog, careers, contact, team, other) from its home page's links and sitemaps, with its RSS and Atom feeds; a page under a section, such as one press release, is marked item with its sitemap date (web.pages@1 discover through the connector bus).",
 		Example:     "Find site pages on the company's website, then Filter the pages whose kind is about or products and Read web page on each",
 		Examples:    cognition.ConfigExample(DiscoverNodeID, `{"limit":10}`),
 		Tags:        []string{"web", "research", "sitemap", "site"},

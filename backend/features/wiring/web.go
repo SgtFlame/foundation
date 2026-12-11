@@ -39,28 +39,34 @@ func init() {
 		Adapter: func(o *adapter.Options) {
 			o.Types = append(o.Types, web.Type())
 			o.Contracts = append(o.Contracts, web.Contract())
-			o.Impls = append(o.Impls, web.Impl(func() web.Deps {
-				webOnce.Do(func() {
-					js := func(ctx context.Context, tenant uint64) (jetstream.JetStream, error) {
-						if webEnv == nil || webEnv.JetStreamFor == nil {
-							return nil, errors.New("no JetStream yet")
-						}
-						return webEnv.JetStreamFor(ctx, tenant)
-					}
-					// never parse a stranger's page in the server's own process
-					var reader read.Reader = func(context.Context, read.Input) (read.Output, error) {
-						return read.Output{}, errors.New("no program to read pages in")
-					}
-					if exe := webEnv.Executable(); exe != "" {
-						reader = read.Child(exe)
-					}
-					webDeps = web.Deps{
-						Fetcher: web.NewFetcher(web.KV(js), web.ParseHosts(os.Getenv("FOUNDATION_WEB_ALLOW_HOSTS"))),
-						Reader:  reader,
-					}
-				})
-				return webDeps
-			}))
+			o.Impls = append(o.Impls, web.Impl(webDepsOf))
 		},
 	})
+}
+
+// webDepsOf is the web feature's fetcher and reader, made once on first
+// use; the community feature reads Hacker News through them too.
+func webDepsOf() web.Deps {
+	webOnce.Do(func() {
+		js := func(ctx context.Context, tenant uint64) (jetstream.JetStream, error) {
+			if webEnv == nil || webEnv.JetStreamFor == nil {
+				return nil, errors.New("no JetStream yet")
+			}
+			return webEnv.JetStreamFor(ctx, tenant)
+		}
+		// never parse a stranger's page in the server's own process
+		var reader read.Reader = func(context.Context, read.Input) (read.Output, error) {
+			return read.Output{}, errors.New("no program to read pages in")
+		}
+		if webEnv != nil {
+			if exe := webEnv.Executable(); exe != "" {
+				reader = read.Child(exe)
+			}
+		}
+		webDeps = web.Deps{
+			Fetcher: web.NewFetcher(web.KV(js), web.ParseHosts(os.Getenv("FOUNDATION_WEB_ALLOW_HOSTS"))),
+			Reader:  reader,
+		}
+	})
+	return webDeps
 }
