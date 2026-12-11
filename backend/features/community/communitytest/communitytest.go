@@ -530,3 +530,41 @@ func (x *session) control(st *site, op string, args json.RawMessage) (json.RawMe
 	}
 	return nil, errf(connectors.CodeNotSupported, "the test server's control has no operation %s", op)
 }
+
+// Post adds a top-level post to a site of a tenant, as the post control
+// operation does, for Go tests; it gives the post's id. A post without a
+// kind takes the one its title implies (story when none).
+func (s *Server) Post(tenant uint64, site string, p community.Post) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p.Kind == "" {
+		p.Kind = community.TitleKind(p.Title)
+	}
+	if p.Kind == "" {
+		p.Kind = community.KindStory
+	}
+	p.Text = plain(p.Text)
+	return s.site(tenant, site).add(p, s.now(), nil)
+}
+
+// Reply adds a reply to a post of a site, as the reply control operation
+// does, for Go tests; it gives the reply's id, or "" when there is no such
+// post.
+func (s *Server) Reply(tenant uint64, site, parent, author, text string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.site(tenant, site)
+	n, _ := strconv.ParseInt(parent, 10, 64)
+	if st.items[n] == nil {
+		return ""
+	}
+	return st.add(community.Post{Text: plain(text), Link: firstLink(text), Author: author}, s.now(), st.items[n])
+}
+
+// Calls gives the community.posts calls a site of a tenant answered, for
+// Go tests.
+func (s *Server) Calls(tenant uint64, site string) []Call {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Call(nil), s.site(tenant, site).calls...)
+}

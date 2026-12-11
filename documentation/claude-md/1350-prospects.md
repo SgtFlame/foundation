@@ -1,0 +1,1 @@
+**Prospects** (forge 63m-2, `documentation/CRM.md` › *Built in forge 63m-2*): a `crmProspect` is written only by the `crm` app's watch job (`crm.prospect.save`) and `crm.prospect.keep|dismiss|purge`; a model's triage counts only with a quote found in the post it names, and a prospect never holds an email or phone.

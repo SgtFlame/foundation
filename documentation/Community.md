@@ -18,3 +18,9 @@ Reading what people and companies post in public on community sites (forge 63m):
 - **Wiring**: `wiring/community.go`, which reads Hacker News through `wiring/web.go`'s fetcher and reader (`webDepsOf`).
 
 Real HN Search answers are not recorded yet: hn.algolia.com is not reachable from the build machine.
+
+## Changed in forge 63m-2
+
+- The nodes' inputs but `id` (*Read thread*) are optional: a graph leaves out what it does not filter by. *Recent posts* still needs a kind.
+- `communitytest.Server` has Go helpers for tests that serve it themselves: `Post(tenant, site, post)` and `Reply(tenant, site, parent, author, text)` (each gives the new id) and `Calls(tenant, site)`.
+- The CRM's prospect watches read through these nodes ([CRM.md](CRM.md) › *Built in forge 63m-2*).

@@ -1,0 +1,193 @@
+{
+  "id": "crmProspectWatch",
+  "name": "Prospect watch",
+  "owner": "app:crm",
+  "description": "A standing search for prospects in public posts (forge 63m-2): who we sell to in the rep's words (brief, buyer roles), what to read (Hacker News kinds, searches, the monthly Who is hiring thread, feeds) and how much a day. Every day, and when a rep runs it (crm.prospect.watch.run), the CRM's watch job reads what was posted since its cursors, the triage agent picks the companies that fit with a quote from the post that shows it, and crm.prospect.save writes them as prospects and moves the cursors on. Reps change their own watches; the job's fields (cursors, seen, lastRun, runState) are written by the job only.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What it looks for, such as Dev tools launches",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "user",
+      "description": "Whose watch it is: the prospects it finds are theirs and they get its digest"
+    },
+    {
+      "id": "brief",
+      "name": "Brief",
+      "type": "longText",
+      "description": "Who we sell to and what makes a good moment to reach out, in the rep's words; the triage agent judges every post against it",
+      "searchable": true
+    },
+    {
+      "id": "buyerRoles",
+      "name": "Buyer roles",
+      "type": "tags",
+      "description": "Who decides to buy, such as CTO or Head of Finance"
+    },
+    {
+      "id": "keywords",
+      "name": "Keywords",
+      "type": "tags",
+      "description": "Only posts holding one of these words are read (any post when empty); a cheap filter before the agent"
+    },
+    {
+      "id": "hnKinds",
+      "name": "Post kinds",
+      "type": "multiEnum",
+      "description": "The kinds of Hacker News post read as they are posted (launch and show when empty)",
+      "options": [
+        {
+          "id": "launch",
+          "name": "Launch HN"
+        },
+        {
+          "id": "show",
+          "name": "Show HN"
+        },
+        {
+          "id": "ask",
+          "name": "Ask HN"
+        },
+        {
+          "id": "story",
+          "name": "Stories"
+        },
+        {
+          "id": "job",
+          "name": "Job posts"
+        }
+      ]
+    },
+    {
+      "id": "queries",
+      "name": "Searches",
+      "type": "tags",
+      "description": "Words searched for every day, at most three searches"
+    },
+    {
+      "id": "hiring",
+      "name": "Who is hiring",
+      "type": "bool",
+      "description": "Also read the companies in this month's Who is hiring thread",
+      "default": false
+    },
+    {
+      "id": "feeds",
+      "name": "Feeds",
+      "type": "tags",
+      "description": "RSS or Atom feeds read every day, such as a launch site's or a newsletter's"
+    },
+    {
+      "id": "connection",
+      "name": "Community site",
+      "type": "connection",
+      "description": "A community.posts connection to read in place of Hacker News (the Community test server's)",
+      "contract": "community.posts@1"
+    },
+    {
+      "id": "dailyBudget",
+      "name": "Posts a day",
+      "type": "number",
+      "description": "At most this many posts go to the triage agent a run",
+      "default": 100
+    },
+    {
+      "id": "minFit",
+      "name": "Lowest fit",
+      "type": "number",
+      "description": "Prospects whose fit (0 to 100) is below this are left out",
+      "default": 60
+    },
+    {
+      "id": "active",
+      "name": "Active",
+      "type": "bool",
+      "description": "Read every day; a paused watch runs only when asked",
+      "default": true
+    },
+    {
+      "id": "runState",
+      "name": "Run",
+      "type": "enum",
+      "description": "Whether a run is waiting or running; set by crm.prospect.watch.run and crm.prospect.save",
+      "options": [
+        {
+          "id": "running",
+          "name": "Running"
+        },
+        {
+          "id": "done",
+          "name": "Done"
+        },
+        {
+          "id": "failed",
+          "name": "Failed"
+        }
+      ]
+    },
+    {
+      "id": "runs",
+      "name": "Runs",
+      "type": "number",
+      "description": "How many runs were asked for",
+      "default": 0
+    },
+    {
+      "id": "lastRun",
+      "name": "Last run",
+      "type": "dateTime",
+      "description": "When it last read"
+    },
+    {
+      "id": "lastFound",
+      "name": "Found last run",
+      "type": "number",
+      "description": "How many prospects the last run found or added evidence to"
+    },
+    {
+      "id": "lastNote",
+      "name": "Last note",
+      "type": "text",
+      "description": "What the last run read, or why it failed, in plain words"
+    },
+    {
+      "id": "cursors",
+      "name": "Cursors",
+      "type": "json",
+      "description": "Where each source was read up to: {recent, searches}"
+    },
+    {
+      "id": "seen",
+      "name": "Seen posts",
+      "type": "json",
+      "description": "The ids of the posts already read (the last 3000), so a post is triaged once"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_owner",
+      "fields": [
+        "owner"
+      ]
+    },
+    {
+      "id": "by_active",
+      "fields": [
+        "active"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.owner || principal.hasRole('manager', 'tenant') || (record.owner ?? '') == '' || string(record.owner) == principal.user",
+    "update": "principal.kind == 'app' || principal.owner || principal.hasRole('manager', 'tenant') || (record.owner ?? '') == '' || string(record.owner) == principal.user",
+    "delete": "principal.kind == 'app' || principal.owner || principal.hasRole('manager', 'tenant') || (record.owner ?? '') == '' || string(record.owner) == principal.user"
+  }
+}
