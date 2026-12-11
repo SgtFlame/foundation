@@ -1938,3 +1938,7 @@ Built in forge 62k-3 (`documentation/CRM.md` › *Built in forge 62k-3*): the `c
 ## Forge 62k-4: the Sales app's enrichment
 
 Forge's screens for enrichment (forge `CRMApp.md` › *Built in part 62k-4*), with three Foundation changes ([Enrichment.md](Enrichment.md) › *Changed in forge 62k-4*): `enrichtest.Resolver` wired as *Verify email*'s resolver, the crm enrichment jobs retrying a refused save, and `Records.upload` sending multipart (browser uploads had been refused since they were built). Any new client method that posts a `FormData` must set `Content-Type: multipart/form-data`, because the shared client defaults to JSON. Part 62k is done.
+
+## Forge 62l-1 and 62l-2: the launch golden test
+
+Iteration 62's golden test is Forge's (`gtm-launch`, `TestGTMLaunch`); it changed the `gtm` app ([GTM.md](GTM.md) › *Built in forge 62l-1 and 62l-2*): `gtm.plan.draft` takes `campaigns`, a booking keeps the tracking visitor and joins the visit (`onVisitorBooked`, touch kind `booking`), the tracking snippet tags booking links, and `gtm-onContact` runs on the app's own changes. A trigger that must also see records its own app writes sets `ownChanges`.
