@@ -1,7 +1,7 @@
 {
   "id": "fn-gtm-draftPlan",
   "name": "Draft a plan",
-  "description": "Proposes a whole go-to-market plan as one draft, as the caller: the plan with its segments, personas, offers, channels, competitors, goals and decisions in one commit (gtm.plan.draft). The owner reviews it and keeps it, or removes it whole with discardDraft. Gives the plan's id.",
+  "description": "Proposes a whole go-to-market plan as one draft, as the caller: the plan with its segments, personas, offers, channels, competitors, goals, decisions and campaigns (each naming its channel and goal) in one commit (gtm.plan.draft). The owner reviews it and keeps it, or removes it whole with discardDraft. Gives the plan's id.",
   "kind": "function",
   "version": 1,
   "owner": "app:gtm",
@@ -73,6 +73,12 @@
             "type": "json",
             "optional": true,
             "description": "Questions the interview settled, [{question, choice}]"
+          },
+          {
+            "id": "campaigns",
+            "type": "json",
+            "optional": true,
+            "description": "Campaigns, one per channel or more, [{name, channel (a channel's name), goal (a goal's name), start, end (dates such as 2027-01-15), budget (a decimal), utm}]"
           }
         ]
       }
@@ -106,7 +112,7 @@
         "y": 200
       },
       "config": {
-        "expr": "{name: name, period: period, summary: summary, segments: segments ?? [], personas: personas ?? [], offers: offers ?? [], channels: channels ?? [], competitors: competitors ?? [], goals: goals ?? [], decisions: decisions ?? []}",
+        "expr": "{name: name, period: period, summary: summary, segments: segments ?? [], personas: personas ?? [], offers: offers ?? [], channels: channels ?? [], competitors: competitors ?? [], goals: goals ?? [], decisions: decisions ?? [], campaigns: campaigns ?? []}",
         "type": "json"
       }
     },
@@ -279,6 +285,16 @@
       "to": {
         "node": "args",
         "pin": "decisions"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "campaigns"
+      },
+      "to": {
+        "node": "args",
+        "pin": "campaigns"
       }
     },
     {

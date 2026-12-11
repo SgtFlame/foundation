@@ -11,6 +11,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -270,6 +271,7 @@ type bookArgs struct {
 	Zone    string            `json:"zone"`
 	Answers map[string]string `json:"answers"`
 	Website string            `json:"website"` // a field people never see: bots fill it
+	Visitor string            `json:"visitor"` // the tracking visitor id the snippet passed as ?axv= (forge 62l-2)
 }
 
 // book books a time the page offers, as the app.
@@ -332,7 +334,7 @@ func (s *Server) book(c *gin.Context) {
 		}
 	}
 	raw, _ := json.Marshal(map[string]any{"page": p.ID, "rep": a.Rep, "start": want, "name": limit(a.Name, 200), "email": limit(a.Email, 254),
-		"company": limit(a.Company, 200), "zone": loc.String(), "answers": answers, "cancelToken": secret, "cancelUrl": cancelURL})
+		"company": limit(a.Company, 200), "zone": loc.String(), "answers": answers, "cancelToken": secret, "cancelUrl": cancelURL, "visitor": visitorOf(a.Visitor)})
 	res := d.Records.Bus.Execute(bus.Request{ServiceArgs: p.as, ID: "book-" + id, Type: "gtm.booking.make", Target: id, Args: raw})
 	if res.Common.Code >= 300 {
 		if res.Common.ErrorCode == "slot_taken" || strings.Contains(res.Common.Message, "already a record") {
@@ -601,4 +603,17 @@ func ClientKey(c *gin.Context) string {
 		ip = h
 	}
 	return strings.NewReplacer(".", "_", ":", "_").Replace(ip)
+}
+
+// visitorRE is a tracking visitor id as the snippet makes it (forge 62f-2).
+var visitorRE = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+
+// visitorOf keeps a visitor id the booking page was opened with (?axv=,
+// forge 62l-2), so the visitor's touches go to the booking's contact;
+// anything else is dropped.
+func visitorOf(v string) string {
+	if visitorRE.MatchString(v) {
+		return v
+	}
+	return ""
 }

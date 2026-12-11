@@ -509,7 +509,7 @@
       "graph": "fn-gtm-draftPlan",
       "title": "Draft a plan",
       "effect": "write",
-      "description": "Proposes a whole plan as one draft (segments, personas, offers, channels, competitors, goals, decisions) in one commit; the owner keeps it or discards it whole"
+      "description": "Proposes a whole plan as one draft (segments, personas, offers, channels, competitors, goals, decisions, and campaigns naming their channel and goal) in one commit; the owner keeps it or discards it whole"
     },
     {
       "name": "discardDraft",
@@ -820,6 +820,12 @@
       "graph": "gtm-onVisitorSignedUp",
       "title": "A visitor signed up",
       "description": "When a form submission carries a tracking visitor id and made or updated a contact, keeps a form touch, gives the visitor's earlier touches that contact, and keeps the contact's first and last touch and lead source (forge 62f-2)"
+    },
+    {
+      "id": "onVisitorBooked",
+      "graph": "gtm-onVisitorBooked",
+      "title": "A tracked visitor booked a demo",
+      "description": "When a booking made from a tracked visit is given its contact, keeps a booking touch, gives the visitor's earlier touches that contact, and keeps the contact's first and last touch and lead source (forge 62l-2)"
     },
     {
       "id": "onSequenceSend",

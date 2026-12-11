@@ -156,7 +156,7 @@ func (s *Server) script(c *gin.Context) {
 		c.String(http.StatusOK, "/* Axiom tracking is off for this site */\n")
 		return
 	}
-	cfg, _ := json.Marshal(map[string]any{"k": c.Query("k"), "c": base + CollectPath, "consent": st.TrackingConsent, "f": base + "/f/"})
+	cfg, _ := json.Marshal(map[string]any{"k": c.Query("k"), "c": base + CollectPath, "consent": st.TrackingConsent, "f": base + "/f/", "b": base + "/book/"})
 	c.Header("Cache-Control", "public, max-age=300")
 	c.String(http.StatusOK, strings.Replace(snippet, "__CONFIG__", string(cfg), 1))
 }
