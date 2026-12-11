@@ -2,6 +2,7 @@ package wiring
 
 import (
 	"context"
+	"net"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
@@ -28,8 +29,8 @@ func init() {
 			enrichmentEnv = env
 			enrichment.Contribute(reg)
 			enrichtest.Contribute(reg)
-			enrichment.ContributeVerify(reg, nil)                                                // the system's resolver
-			enrichtest.ContributeLive(reg, func() connections.Deps { return env.Connections() }) // enrichtest.call, for forge enrichtest
+			enrichment.ContributeVerify(reg, func() enrichment.MXResolver { return enrichtest.Resolver(net.DefaultResolver) }) // the system's resolver; the test server's .test domains take mail (forge 62k-4)
+			enrichtest.ContributeLive(reg, func() connections.Deps { return env.Connections() })                               // enrichtest.call, for forge enrichtest
 			return nil
 		},
 		Adapter: func(o *adapter.Options) {

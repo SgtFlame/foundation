@@ -21,3 +21,8 @@ Data providers that fill in what is known about a person or a company (forge 62k
 ## Built in forge 62k-3: enrichment in the CRM
 
 The `crm` library app's enrichment settings, commands, jobs, tools and verified imports are in [CRM.md](CRM.md) › *Built in forge 62k-3*. The CRM calls the contract only from its jobs, as the app, through the connection its `crmEnrichSettings` record holds.
+
+## Changed in forge 62k-4
+- **`enrichtest.Resolver(next)`** is an `MXResolver` that gives the Enrichment test server's seeded domains (`northwind.test`, `bluefern.test`, `catchall.test`) the MX `mx.<domain>.` and asks `next` for any other; `wiring/enrichment.go` hands *Verify email* `enrichtest.Resolver(net.DefaultResolver)`, so a server's imports verify the test server's people without DNS while real domains still go to DNS.
+- **The CRM's enrichment jobs retry a refused save**: `crm-enrichContact` and `crm-enrichCompany` fail retryably (`jobs.fail`, after 2 s) when `saveEnrichment` is refused, up to four attempts, since a save can lose a race with an import's other writes to the same record; before, the job ended `done` and the contact stayed *running*.
+- **Browser uploads**: `Records.upload` (`frontend/common/src/services/Records.ts`) sends its form as `multipart/form-data`. The shared client's default `Content-Type: application/json` made axios send the form as JSON, so every upload from the browser (file fields, the composer's attachments, a profile photo, CSV imports) was refused with 400 `send the file under file`. The icon map gained `upload` and `fact_check`.

@@ -101,3 +101,13 @@ func TestMetadata(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+// The seeded domains take mail through Resolver; others ask the next one.
+func TestResolver(t *testing.T) {
+	r := enrichtest.Resolver(enrichment.StaticMX{"example.com": {"mx.example.com"}})
+	for email, want := range map[string]string{"ada@northwind.test": enrichment.Valid, "x@example.com": enrichment.Valid, "x@nowhere.test": enrichment.Invalid} {
+		if v := enrichment.VerifyEmail(context.Background(), r, email); v.Status != want {
+			t.Errorf("%s: %s (%s), want %s", email, v.Status, v.Reason, want)
+		}
+	}
+}

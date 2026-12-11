@@ -276,7 +276,11 @@ export const Records = {
     const form = new FormData()
     form.append('entity', entity)
     form.append('file', file)
-    const response = await http.post<UploadFileResponse>('/records/files/upload', form)
+    // multipart, not the client's JSON default, which axios would turn the
+    // form into (forge 62k-4: every browser upload was refused with 400)
+    const response = await http.post<UploadFileResponse>('/records/files/upload', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
     return response.data
   },
 }
