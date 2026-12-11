@@ -3,7 +3,10 @@
 // stripe, github, standard-webhooks, hmac-sha256, google-channel,
 // graph-client-state and slack. sns (Amazon SNS, forge 62c-1b) is
 // connectors.Receivers' too, but signed with a certificate SNS serves,
-// so mail.ses verifies it itself. A type's Receive
+// so mail.ses verifies it itself; postmark (a secret header the type
+// registered, Postmark signing nothing) and sendgrid (ECDSA with the
+// public key SendGrid gives a webhook) are verified by mail.postmark and
+// mail.sendgrid (forge 62c-2). A type's Receive
 // calls Verify with its connection's signing secret before it reads the
 // body. Sign makes a signed request for tests, as each service would.
 package verify
@@ -49,6 +52,13 @@ const (
 	// the message's fields with a certificate SNS serves, which Verify
 	// does not fetch; mail.ses verifies it itself.
 	SNS = "sns"
+	// Postmark is the secret header mail.postmark puts on the webhooks it
+	// registers (forge 62c-2); mail.postmark checks it itself.
+	Postmark = "postmark"
+	// SendGrid is SendGrid's signed event webhook (forge 62c-2): ECDSA
+	// P-256 over the timestamp and body with the webhook's public key;
+	// mail.sendgrid verifies it itself.
+	SendGrid = "sendgrid"
 )
 
 // The headers each scheme reads.
