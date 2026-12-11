@@ -1,0 +1,1012 @@
+{
+  "id": "crm-enrichContact",
+  "name": "Enrich a contact",
+  "description": "The contact enrichment job (forge 62k-3), run as the CRM app, keyed by the contact and the request (crm-onContactEnrichAsked enqueues it): reads the enrichment settings (the data provider connection and the month's budget), checks the contact's email without a provider (Verify email), looks the contact up through crm.enrichment@1's person.enrich (by email, else LinkedIn profile, else name with the company's domain; the job's id is the lookup's key, so a retry pays once), and saves what it found with crm.contact.saveEnrichment, which also counts the lookup. No connection, a spent budget or a refusal marks the enrichment failed with why.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:crm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "contact",
+            "type": "string",
+            "description": "The contact's id"
+          },
+          {
+            "id": "key",
+            "type": "string",
+            "description": "The lookup's key, the job's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getC",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "sId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"enrichment\""
+      }
+    },
+    {
+      "id": "getS",
+      "type": "records.get",
+      "title": "The enrichment settings",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmEnrichSettings"
+      }
+    },
+    {
+      "id": "coId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(c?.company ?? \"\")) != \"\" ? string(c.company) : \"none\""
+      }
+    },
+    {
+      "id": "getCo",
+      "type": "records.get",
+      "title": "Their company",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What to look up",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let month = date(time).UTC().Format(\"2006-01\");\nlet used = string(s?.month ?? \"\") == month ? int(s?.lookups ?? 0) : 0;\nlet budget = int(s?.monthlyBudget ?? 500);\nlet conn = string(s?.connection ?? \"\");\nlet email = lower(trim(string(c?.email ?? \"\")));\nlet linkedin = trim(string(c?.linkedinUrl ?? \"\"));\nlet site = trim(string(co?.website ?? \"\"));\nlet host = site == \"\" ? \"\" : lower(split(split(split(site contains \"://\" ? site : \"https://\" + site, \"://\")[-1], \"/\")[0], \":\")[0]);\nlet domain = trim(string(co?.domain ?? \"\")) != \"\" ? lower(trim(string(co.domain))) : host startsWith \"www.\" ? host[4:] : host;\nlet name = trim(string(c?.name ?? \"\"));\n{problem: c == nil ? \"The contact is gone.\"\n   : conn == \"\" ? \"Choose a data provider in the CRM's enrichment settings first.\"\n   : used \u003e= budget ? \"This month's enrichment budget of \" + string(budget) + \" lookups is spent; it starts again next month.\"\n   : email == \"\" \u0026\u0026 linkedin == \"\" \u0026\u0026 (name == \"\" || domain == \"\") ? \"There is nothing to look them up by: give them an email, a LinkedIn profile, or a company with a domain.\" : \"\",\n connection: conn, email: email, linkedin: email == \"\" ? linkedin : \"\", name: email == \"\" \u0026\u0026 linkedin == \"\" ? name : \"\", domain: email == \"\" \u0026\u0026 linkedin == \"\" ? domain : \"\"}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "badArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{failed: true, note: plan.problem}"
+      }
+    },
+    {
+      "id": "badSave",
+      "type": "live.sendCommand",
+      "title": "It cannot be looked up",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "crm.contact.saveEnrichment"
+      }
+    },
+    {
+      "id": "badStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed: \" + plan.problem"
+      }
+    },
+    {
+      "id": "badDone",
+      "type": "flow.return",
+      "title": "Not looked up",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pConn",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.connection"
+      }
+    },
+    {
+      "id": "pEmail",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.email"
+      }
+    },
+    {
+      "id": "pLinkedin",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.linkedin"
+      }
+    },
+    {
+      "id": "pName",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.name"
+      }
+    },
+    {
+      "id": "pDomain",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.domain"
+      }
+    },
+    {
+      "id": "check",
+      "type": "enrich.verifyEmail",
+      "title": "Check the email",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "look",
+      "type": "connector.call",
+      "title": "Look them up",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "contract": "crm.enrichment@1",
+        "operation": "person.enrich",
+        "inputs": [
+          {
+            "id": "key",
+            "name": "Key",
+            "type": "string",
+            "description": "Our id for this lookup, so a retried call is answered from the first and pays once"
+          },
+          {
+            "id": "email",
+            "name": "Email",
+            "type": "string",
+            "optional": true,
+            "description": "Their email address"
+          },
+          {
+            "id": "name",
+            "name": "Name",
+            "type": "string",
+            "optional": true,
+            "description": "Their full name, with domain"
+          },
+          {
+            "id": "domain",
+            "name": "Domain",
+            "type": "string",
+            "optional": true,
+            "description": "Their company's domain, with name"
+          },
+          {
+            "id": "linkedinUrl",
+            "name": "LinkedinUrl",
+            "type": "string",
+            "optional": true,
+            "description": "Their LinkedIn profile URL"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "found",
+            "name": "Found",
+            "type": "bool",
+            "description": "Whether the provider knows them"
+          },
+          {
+            "id": "person",
+            "name": "Person",
+            "type": "json",
+            "description": "What the provider knows of a person"
+          },
+          {
+            "id": "confidence",
+            "name": "Confidence",
+            "type": "number",
+            "description": "How sure the provider is, 0 to 100"
+          },
+          {
+            "id": "cost",
+            "name": "Cost",
+            "type": "number",
+            "description": "Credits the call spent at the provider; 0 when nothing was found or the answer came from its cache"
+          }
+        ],
+        "connection": true,
+        "effect": "read",
+        "sample": {
+          "confidence": 92,
+          "cost": 1,
+          "found": true,
+          "person": {
+            "company": {
+              "domain": "northwind.test",
+              "name": "Northwind Robotics"
+            },
+            "department": "operations",
+            "email": "ada@northwind.test",
+            "linkedinUrl": "https://www.linkedin.com/in/ada-byron-nw",
+            "location": "Austin, Texas, United States",
+            "name": "Ada Byron",
+            "seniority": "executive",
+            "title": "VP Operations"
+          }
+        },
+        "title": "Enrich a person"
+      }
+    },
+    {
+      "id": "failArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{failed: true, note: \"The data provider refused: \" + string(error?.message ?? \"it failed\")}"
+      }
+    },
+    {
+      "id": "failSave",
+      "type": "live.sendCommand",
+      "title": "The provider refused",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "crm.contact.saveEnrichment"
+      }
+    },
+    {
+      "id": "failStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed: \" + string(error?.message ?? \"\")"
+      }
+    },
+    {
+      "id": "failDone",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "saveArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{found: found ?? false, person: person ?? {}, confidence: int(confidence ?? 0), cost: cost ?? 0, verification: email != \"\" ? result : nil, lookup: true}"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Save what it found",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "command": "crm.contact.saveEnrichment"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"done\""
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Done",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed: \" + string(message ?? \"\")"
+      }
+    },
+    {
+      "id": "refusedDone",
+      "type": "flow.return",
+      "title": "Not saved",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "getC",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "sId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "getS",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getC",
+        "pin": "record"
+      },
+      "to": {
+        "node": "coId",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "coId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "getCo",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getC",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "getS",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "getCo",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "co"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "badSave",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "badSave",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "badArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badSave",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "badSave",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "badDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badStatus",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badDone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pConn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pEmail",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pLinkedin",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pName",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pDomain",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pEmail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "check",
+        "pin": "email"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "look",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pConn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "look",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "key"
+      },
+      "to": {
+        "node": "look",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "pEmail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "look",
+        "pin": "email"
+      }
+    },
+    {
+      "from": {
+        "node": "pLinkedin",
+        "pin": "value"
+      },
+      "to": {
+        "node": "look",
+        "pin": "linkedinUrl"
+      }
+    },
+    {
+      "from": {
+        "node": "pName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "look",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "pDomain",
+        "pin": "value"
+      },
+      "to": {
+        "node": "look",
+        "pin": "domain"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failSave",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failArgs",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "failSave",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "failArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failSave",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "failSave",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "failDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failStatus",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "failStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failDone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "found"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "person"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "confidence"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "confidence"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "cost"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "cost"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "result"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "pEmail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "email"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "then"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "saveArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedStatus",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedDone",
+        "pin": "status"
+      }
+    }
+  ]
+}

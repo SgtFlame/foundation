@@ -17,3 +17,7 @@ Data providers that fill in what is known about a person or a company (forge 62k
 - Costs are Hunter's credits: 1 for a search or enrichment that found something, 0.5 for a verification.
 - **Lookups are counted in Usage**: every request to Hunter is a usage record of feature `enrich`, provider `hunter`, the operation as its model and Hunter's HTTP status (so Usage tells found from not found), unpriced. Types get an `enrichment.Meter`; serve passes the usage recorder through `wiring.Env.Usage`, and `usage.Recorder.Lookup` writes the record.
 - Real accounts are not recorded yet (they wait for the tenant's key).
+
+## Built in forge 62k-3: enrichment in the CRM
+
+The `crm` library app's enrichment settings, commands, jobs, tools and verified imports are in [CRM.md](CRM.md) › *Built in forge 62k-3*. The CRM calls the contract only from its jobs, as the app, through the connection its `crmEnrichSettings` record holds.

@@ -2,7 +2,7 @@
   "id": "crmCompany",
   "name": "Company",
   "owner": "app:crm",
-  "description": "A company of the CRM library app (forge 40d): a customer, prospect or partner. Sales reps change the companies they own (and shared ones, with no owner); Sales managers change every one and reassign them. Invoicing, Support and Forms use it as their customer, requester or target. Research (forge 63l-2) fills what it does, its offerings, headquarters and founding year from its website, and keeps its recent press releases and news as crmCompanyNews.",
+  "description": "A company of the CRM library app (forge 40d): a customer, prospect or partner. Sales reps change the companies they own (and shared ones, with no owner); Sales managers change every one and reassign them. Invoicing, Support and Forms use it as their customer, requester or target. Research (forge 63l-2) fills what it does, its offerings, headquarters and founding year from its website, and keeps its recent press releases and news as crmCompanyNews. Enrichment (forge 62k-3): crm.company.enrich looks a company up by its domain at the tenant's data provider; a company never researched is then researched from its website.",
   "titleField": "name",
   "storage": {
     "projection": "sql"
@@ -157,6 +157,84 @@
       "name": "Research suggestions",
       "type": "json",
       "description": "Per field a person wrote that research found otherwise: {value, url, at}, for the rep to accept or dismiss"
+    },
+    {
+      "id": "employees",
+      "name": "Employees",
+      "type": "number",
+      "description": "About how many people work there"
+    },
+    {
+      "id": "linkedinUrl",
+      "name": "LinkedIn",
+      "type": "text",
+      "description": "Its LinkedIn page"
+    },
+    {
+      "id": "location",
+      "name": "Location",
+      "type": "text",
+      "description": "Where it is based: city, region, country"
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "longText",
+      "description": "What it does, in a sentence or two, from the data provider"
+    },
+    {
+      "type": "enum",
+      "options": [
+        {
+          "id": "idle",
+          "name": "Not enriched"
+        },
+        {
+          "id": "running",
+          "name": "Enriching"
+        },
+        {
+          "id": "done",
+          "name": "Enriched"
+        },
+        {
+          "id": "failed",
+          "name": "Failed"
+        }
+      ],
+      "id": "enrichState",
+      "name": "Enrichment",
+      "description": "Where its enrichment from the tenant's data provider stands (forge 62k-3): running while the job looks it up; set by crm.company.enrich and the import"
+    },
+    {
+      "id": "enrichedAt",
+      "name": "Enriched",
+      "type": "dateTime",
+      "description": "When enrichment last finished"
+    },
+    {
+      "id": "enrichNote",
+      "name": "Enrichment note",
+      "type": "text",
+      "description": "Why enrichment failed or found nothing, in plain words"
+    },
+    {
+      "id": "enrichConfidence",
+      "name": "Enrichment confidence",
+      "type": "number",
+      "description": "How sure the provider was, 0 to 100"
+    },
+    {
+      "id": "enrichSources",
+      "name": "Enrichment sources",
+      "type": "json",
+      "description": "{field: {provider, at, value}}: what enrichment wrote last in each field; a field still holding that value may be written again"
+    },
+    {
+      "id": "enrichSuggestions",
+      "name": "Enrichment suggestions",
+      "type": "json",
+      "description": "{field: {value, at}}: what enrichment found for a field a person had typed, for the rep to accept or dismiss"
     }
   ],
   "indexes": [

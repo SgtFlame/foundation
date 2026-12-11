@@ -1,0 +1,412 @@
+{
+  "id": "fn-crm-enrichContact",
+  "name": "Enrich a contact",
+  "description": "Starts enriching a contact (forge 62k-3), as the caller: the contact named, else the contact with that email. Enrichment runs as a background job (crm.contact.enrich); what the data provider knows (title, seniority, department, LinkedIn, location, phone, whether the email takes mail) lands on the contact within a minute, never over what a person typed. Each lookup spends one of the month's budget.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:crm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "contact",
+            "type": "string",
+            "optional": true,
+            "description": "The contact's id"
+          },
+          {
+            "id": "email",
+            "type": "string",
+            "optional": true,
+            "description": "The contact's email, to find them when the id is not known"
+          }
+        ]
+      }
+    },
+    {
+      "id": "eQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {email: trim(string(email ?? \"\")) != \"\" ? lower(trim(string(email))) : \"none\"}, fields: [\"email\"], limit: 1}"
+      }
+    },
+    {
+      "id": "byEmail",
+      "type": "records.query",
+      "title": "The contact with that email",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "Which contact",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let given = trim(string(contact ?? \"\"));\nlet found = first(byEmail ?? []);\ngiven != \"\" ? {id: given, problem: \"\"}\n  : found != nil ? {id: string(found._id), problem: \"\"}\n  : trim(string(email ?? \"\")) != \"\" ? {id: \"\", problem: \"there is no contact with the email \" + trim(string(email))}\n  : {id: \"\", problem: \"give the contact's id or email\"}"
+      }
+    },
+    {
+      "id": "refusedB",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "refusedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "early",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "noArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{}"
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Enrich it",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "command": "crm.contact.enrich"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"running\""
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Started",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "contact",
+            "type": "string",
+            "description": "The contact's id"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "running: what is found lands on the contact when the job is done"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedStart",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "email"
+      },
+      "to": {
+        "node": "eQuery",
+        "pin": "email"
+      }
+    },
+    {
+      "from": {
+        "node": "eQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "byEmail",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "email"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "email"
+      }
+    },
+    {
+      "from": {
+        "node": "byEmail",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "byEmail"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedB",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "refusedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedB",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "early",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "early",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "noArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedStart",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedStart",
+        "pin": "error"
+      }
+    }
+  ]
+}

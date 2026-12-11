@@ -2,7 +2,7 @@
   "id": "crmContact",
   "name": "Contact",
   "owner": "app:crm",
-  "description": "A person the CRM library app keeps (forge 40d), usually of a company. Sales reps change the contacts they own (and shared ones); Sales managers change every one. Imported with crm.importContacts, matched on email.",
+  "description": "A person the CRM library app keeps (forge 40d), usually of a company. Sales reps change the contacts they own (and shared ones); Sales managers change every one. Imported with crm.importContacts, matched on email. Enrichment (forge 62k-3): crm.contact.enrich looks a contact up at the tenant's data provider in the background; what it finds fills blank fields and becomes suggestions where a person typed something else.",
   "titleField": "name",
   "storage": {
     "projection": "sql"
@@ -60,6 +60,116 @@
       "name": "Source",
       "type": "text",
       "description": "Where the contact came from, such as import, mail or a form"
+    },
+    {
+      "id": "emailStatus",
+      "name": "Email status",
+      "type": "enum",
+      "description": "Whether the email takes mail (forge 62k-3): valid, invalid, catchAll (the domain takes every address), disposable, webmail (a free personal mailbox) or unknown; checked on import or enrichment",
+      "options": [
+        {
+          "id": "valid",
+          "name": "Valid"
+        },
+        {
+          "id": "invalid",
+          "name": "Invalid"
+        },
+        {
+          "id": "catchAll",
+          "name": "Catch-all"
+        },
+        {
+          "id": "disposable",
+          "name": "Throwaway"
+        },
+        {
+          "id": "webmail",
+          "name": "Personal"
+        },
+        {
+          "id": "unknown",
+          "name": "Unknown"
+        }
+      ]
+    },
+    {
+      "id": "linkedinUrl",
+      "name": "LinkedIn",
+      "type": "text",
+      "description": "Their LinkedIn profile"
+    },
+    {
+      "id": "seniority",
+      "name": "Seniority",
+      "type": "text",
+      "description": "Their level: owner, executive, director, manager, senior, entry"
+    },
+    {
+      "id": "department",
+      "name": "Department",
+      "type": "text",
+      "description": "Their department, such as sales or engineering"
+    },
+    {
+      "id": "location",
+      "name": "Location",
+      "type": "text",
+      "description": "Where they are: city, region, country"
+    },
+    {
+      "type": "enum",
+      "options": [
+        {
+          "id": "idle",
+          "name": "Not enriched"
+        },
+        {
+          "id": "running",
+          "name": "Enriching"
+        },
+        {
+          "id": "done",
+          "name": "Enriched"
+        },
+        {
+          "id": "failed",
+          "name": "Failed"
+        }
+      ],
+      "id": "enrichState",
+      "name": "Enrichment",
+      "description": "Where its enrichment from the tenant's data provider stands (forge 62k-3): running while the job looks it up; set by crm.contact.enrich and the import"
+    },
+    {
+      "id": "enrichedAt",
+      "name": "Enriched",
+      "type": "dateTime",
+      "description": "When enrichment last finished"
+    },
+    {
+      "id": "enrichNote",
+      "name": "Enrichment note",
+      "type": "text",
+      "description": "Why enrichment failed or found nothing, in plain words"
+    },
+    {
+      "id": "enrichConfidence",
+      "name": "Enrichment confidence",
+      "type": "number",
+      "description": "How sure the provider was, 0 to 100"
+    },
+    {
+      "id": "enrichSources",
+      "name": "Enrichment sources",
+      "type": "json",
+      "description": "{field: {provider, at, value}}: what enrichment wrote last in each field; a field still holding that value may be written again"
+    },
+    {
+      "id": "enrichSuggestions",
+      "name": "Enrichment suggestions",
+      "type": "json",
+      "description": "{field: {value, at}}: what enrichment found for a field a person had typed, for the rep to accept or dismiss"
     }
   ],
   "indexes": [

@@ -1,0 +1,412 @@
+{
+  "id": "fn-crm-enrichCompany",
+  "name": "Enrich a company",
+  "description": "Starts enriching a company (forge 62k-3), as the caller: the company named, else the company with that domain (or a website's). Enrichment runs as a background job (crm.company.enrich); what the data provider knows (industry, size, employees, location, LinkedIn, description, founded) lands on the company within a minute, never over what a person typed, and a company never researched is researched from its website next. Each lookup spends one of the month's budget.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:crm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "company",
+            "type": "string",
+            "optional": true,
+            "description": "The company's id"
+          },
+          {
+            "id": "domain",
+            "type": "string",
+            "optional": true,
+            "description": "The company's domain or website, to find it when the id is not known"
+          }
+        ]
+      }
+    },
+    {
+      "id": "eQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let w = trim(string(domain ?? \"\"));\nlet h = w == \"\" ? \"\" : lower(split(split(split(w contains \"://\" ? w : \"https://\" + w, \"://\")[-1], \"/\")[0], \":\")[0]);\nlet d = h startsWith \"www.\" ? h[4:] : h;\n{where: {domain: d != \"\" ? d : \"none\"}, fields: [\"domain\"], limit: 1}"
+      }
+    },
+    {
+      "id": "byDomain",
+      "type": "records.query",
+      "title": "The company with that domain",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "Which company",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let given = trim(string(company ?? \"\"));\nlet found = first(byDomain ?? []);\ngiven != \"\" ? {id: given, problem: \"\"}\n  : found != nil ? {id: string(found._id), problem: \"\"}\n  : trim(string(domain ?? \"\")) != \"\" ? {id: \"\", problem: \"there is no company with the domain \" + trim(string(domain))}\n  : {id: \"\", problem: \"give the company's id or domain\"}"
+      }
+    },
+    {
+      "id": "refusedB",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "refusedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "early",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "noArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{}"
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Enrich it",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "command": "crm.company.enrich"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"running\""
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Started",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "company",
+            "type": "string",
+            "description": "The company's id"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "running: what is found lands on the company when the job is done"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedStart",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "domain"
+      },
+      "to": {
+        "node": "eQuery",
+        "pin": "domain"
+      }
+    },
+    {
+      "from": {
+        "node": "eQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "byDomain",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "domain"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "domain"
+      }
+    },
+    {
+      "from": {
+        "node": "byDomain",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "byDomain"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedB",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "refusedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedB",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "early",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "early",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "noArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedStart",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedStart",
+        "pin": "error"
+      }
+    }
+  ]
+}
