@@ -84,6 +84,43 @@ var Templates = []Template{
 		},
 		Fill: []string{"Make the task: project"},
 	},
+	{
+		ID: "failed-payment", Title: "Failed payment follow-up",
+		Description: "When a customer's subscription payment fails, makes a task to reach out before the subscription lapses",
+		Apps:        []string{"gtm", "billing", "tasks"},
+		Trigger: TemplateStep{Name: "Payment failed", Action: TriggerRevenue, Params: map[string]any{"on": "pastDue"},
+			Sample: [][]any{{map[string]any{"event": "pastDue", "id": "sample",
+				"company":      map[string]any{"id": "acme", "name": "Acme"},
+				"subscription": map[string]any{"name": "Acme · Pro", "status": "pastDue", "rate": "49.00", "interval": "month", "quantity": 3}}}}},
+		Steps: []TemplateStep{
+			{Name: "Reach out", Action: "tasks.create", Params: map[string]any{
+				"project":     "",
+				"title":       "Payment failed: reach out to {{ $trigger.company.name }}",
+				"description": "{{ $trigger.subscription.name }} is past due. Ask them to update their card before it lapses.",
+				"priority":    "high",
+				"due":         "{{ $today }}"}},
+		},
+		Fill: []string{"Reach out: project"},
+	},
+	{
+		ID: "win-back", Title: "Win back a churned customer",
+		Description: "When a customer's last paying subscription ends, waits 30 days and makes a task to offer them a way back",
+		Apps:        []string{"gtm", "billing", "tasks"},
+		Trigger: TemplateStep{Name: "Customer churned", Action: TriggerRevenue, Params: map[string]any{"on": "churn"},
+			Sample: [][]any{{map[string]any{"event": "churn", "id": "sample",
+				"company":  map[string]any{"id": "acme", "name": "Acme"},
+				"movement": map[string]any{"kind": "churn", "from": "147.00", "to": "0.00", "delta": "-147.00", "currency": "usd", "item": "Pro"}}}}},
+		Steps: []TemplateStep{
+			{Name: "Wait a month", Action: StepDelay, Params: map[string]any{"minutes": 43200}},
+			{Name: "Offer a way back", Action: "tasks.create", Params: map[string]any{
+				"project":     "",
+				"title":       "Win back {{ $trigger.company.name }}",
+				"description": "They left {{ $trigger.movement.item }} ({{ $trigger.movement.from }} {{ $trigger.movement.currency }} a month) 30 days ago. Offer them a way back.",
+				"priority":    "medium",
+				"due":         "{{ $today }}"}},
+		},
+		Fill: []string{"Offer a way back: project"},
+	},
 }
 
 // TemplateList is Templates as plain JSON values, for graphs.

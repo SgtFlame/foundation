@@ -259,3 +259,27 @@ A **sales sequence** is a workflow (`Workflows.md`) whose trigger is `trigger.se
 - The 🧭 GTM strategist lists `gtm.newSequence`, `gtm.sequenceSteps` and `gtm.sequences`, and its instructions say how to make a sequence (a draft, then its steps in one call; it never enrolls anyone, and the person publishes, turns it on and enrolls on the Sequences tab).
 - `gtm.sequenceReview` sorts by `_createdAt`, so the queue keeps its order while a draft is edited.
 - Icons `forward_to_inbox`, `group_add` and `logout` in the MUI icon map.
+
+## Built in forge 62i-1: subscription MRR and movements
+
+- **Built on billing's subscriptions.** 55d's `billingSubscription` is the subscription; 62i never calls Stripe. `billing` is now among the gtm app's optional apps, and Forge's starter seeds billing before gtm. Billing keeps the price's `rate` and `interval` on the subscription whenever it applies an event whose price is the item's current one.
+- **Types.** `gtmMrr` (id the subscription's) holds the name, company, item, currency, status, `mrr`, `trialMrr`, `everCounted`, `cohort` (the month it first counted), `firstCountedAt`, `trialStartedAt`, `trialOutcome` (open, converted or lost), `trialEndedAt`, `churnedAt`, `movements` and `lastEventAt`. `gtmMrrMovement` (id `<subscription>-<n>`, never changed) holds `kind` (new, expansion, contraction, churn, reactivation), `from`, `to`, `delta`, `fromTrial`, currency, `at`, `month`, `cohort`, the company and item, and a `label`. Only `gtm.mrr.apply` writes either; Marketers and GTM viewers read them.
+- **MRR** is rate × quantity made monthly: a day's rate ×365/12, a week's ×52/12, a year's ÷12, to 2 decimals. It counts while the subscription is `active` or `pastDue`. `trialing` gives `trialMrr` instead, and any other status counts 0.
+- **In order, once.** The trigger `onSubscriptionMrr` (on billing's subscriptions, which the app reads through the role `revenueKeeper`, held only by the app) enqueues `gtm-mrrApply` once per change, keyed by subscription. The job reads the subscription as it is now and sends `gtm.mrr.apply` with the time of the Stripe event behind it. The command decides the movement against `gtmMrr` and writes both in one commit. It refuses a change older than `lastEventAt` (stale), and one that moves neither status nor MRR (unchanged), so a retry writes nothing twice. A movement is new the first time a subscription counts (`fromTrial` when its trial was open), reactivation when it counts again, churn when it stops, and otherwise expansion or contraction.
+- **Reading.** The tool `gtm.revenue {from?, to?}` (months, yyyy-mm; this month by default) answers per currency (none converted): `mrr`, `arr`, `trialMrr`, `paying`, `trialing`, `accounts`, `arpa`, the movements by kind (`count` and `mrr`), `netNewMrr`, `logosChurned`, and `trials {converted, lost, conversion}` for trials that ended in those months. `gtm.cohorts {months?}` (12 by default, at most 36) groups subscriptions by cohort month. It gives each cohort's starting subscriptions and MRR (each one's first MRR) and, for each month since, how many still count and what they bring at that month's end.
+
+**Tests**: Forge's `starter/crm` `TestGTMRevenue` runs against the Stripe test server. It covers a trial with no movement, conversion as new MRR from a trial, more seats and fewer, past due still counting, a yearly price at a twelfth, churn at the end of the period, `gtm.revenue` before and after, a stale apply refused, and the cohort.
+
+**Limits** (★):
+- The tools read at most 5 000 subscriptions and movements.
+- Currencies are not converted.
+- A price older than the item's current one keeps the rate it had when last seen.
+
+## Built in forge 62i-2: lifecycle and workflows from revenue
+
+- **Lifecycle.** The trigger `onRevenueMovement` (on the app's own `gtmMrrMovement`s, `ownChanges`) moves every contact of the movement's company with `gtm.profile.stage` and `force`: `new` and `reactivation` make them `customer`, and `churn` makes them `churned` once none of the company's `gtmMrr` counts any more. Expansions and contractions change nothing.
+- **Workflows.** The Workflows app has the trigger `trigger.revenue {on}` (`new`, `expansion`, `contraction`, `churn`, `reactivation`, `pastDue`, or `any`, the default). Its trigger `onRevenue` fires on each movement with `{event, id, company: {id, name}, movement}`. `onPastDue` fires when a billing subscription turns `pastDue` with `{event, id, company, subscription}`. Both read through the role `revenueReader`, held only by the app, and run only while gtm or billing is installed.
+- **Templates.** *Failed payment follow-up* (pastDue → a task to reach out) and *Win back a churned customer* (churn → wait 30 days → a task).
+
+**Tests**: `TestGTMRevenue` also checks that the contact becomes a customer on conversion and churned on churn, and that a pastDue and a churn workflow each run once with the company's name.
+

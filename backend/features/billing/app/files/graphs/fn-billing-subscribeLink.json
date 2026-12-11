@@ -258,7 +258,7 @@
       },
       "config": {
         "type": "number",
-        "expr": "plan.trial"
+        "expr": "plan.trial \u003e 0 ? plan.trial : nil"
       }
     },
     {

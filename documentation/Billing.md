@@ -81,6 +81,7 @@ Invoices, quotes, payments and credit notes are written only by the app's comman
 - A subscription has one item. A Stripe invoice becomes one line at the amount taken, with no tax broken out.
 - A failed renewal only marks the subscription past due; nobody is told yet.
 - The subscribe and portal links run as the caller, who needs to be able to use the Stripe connection.
+- Since 62i-1 a subscription also keeps its price's `rate` and `interval`, for the Go to market app's MRR.
 - Recurring dates are days in UTC.
 
 ## Built in forge 55e: invoice and quote PDFs

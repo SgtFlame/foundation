@@ -36,6 +36,9 @@ const (
 	// TriggerSequence starts a sales sequence's workflow once for each
 	// contact enrolled in it (forge 62e-1, the gtm app's gtmEnrollment).
 	TriggerSequence = "trigger.sequence"
+	// TriggerRevenue starts a workflow when subscription revenue moves
+	// (forge 62i-2): an MRR movement, or a subscription turning pastDue.
+	TriggerRevenue = "trigger.revenue"
 	StepFilter      = "wf.filter"
 	StepSet         = "wf.set"
 	StepIf          = "wf.if"
@@ -95,6 +98,9 @@ var Triggers = []Step{
 	{ID: TriggerSequence, Title: "A contact is enrolled in a sequence", App: "trigger", Effect: "none", Outputs: []string{"main"},
 		Description: "Runs once for each contact enrolled in a sales sequence (Go to market), and is cancelled when the contact leaves it (a reply, a meeting, an unsubscribe, by hand); $trigger is {enrollment, sequence, round, owner, email, contact}. Made by gtm.newSequence, which sets its sequence",
 		Input:       json.RawMessage(`{"type":"object","properties":{"sequence":{"type":"string","title":"Sequence","description":"The sequence's id, the workflow's own"}},"required":["sequence"]}`)},
+	{ID: TriggerRevenue, Title: "Subscription revenue moves", App: "trigger", Effect: "none", Outputs: []string{"main"},
+		Description: "Runs when a subscription's monthly revenue moves (Go to market with Billing: new, expansion, contraction, churn, reactivation) or a subscription's payment fails (pastDue); $trigger is {event, id, company: {id, name}, movement} for a movement (its from, to, delta, currency, item), {event, id, company, subscription} for pastDue",
+		Input:       json.RawMessage(`{"type":"object","properties":{"on":{"type":"string","enum":["new","expansion","contraction","churn","reactivation","pastDue","any"],"title":"When","description":"Which movement, a failed payment (pastDue), or any (the default)"}}}`)},
 }
 
 // skipped are tool families a workflow step never runs: building apps,

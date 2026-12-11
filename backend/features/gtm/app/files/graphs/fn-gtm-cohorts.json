@@ -1,0 +1,216 @@
+{
+  "id": "fn-gtm-cohorts",
+  "name": "Revenue cohorts",
+  "description": "Subscription cohorts (forge 62i-1), as the caller: subscriptions grouped by the month they first counted towards MRR, for the last months months (12 when left out, at most 36). For each cohort: how many subscriptions and how much MRR it started with (each one's first MRR), and for each month since, how many still count and the MRR they bring at that month's end, from their movements. Answers {cohorts: [{cohort, subscriptions, mrr, months: [{month, subscriptions, mrr}]}]}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "months",
+            "type": "number",
+            "description": "How many months of cohorts, back from this one; 12 when empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "allQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 5000}"
+      }
+    },
+    {
+      "id": "mrrs",
+      "type": "records.query",
+      "title": "Every subscription's MRR",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmMrr"
+      }
+    },
+    {
+      "id": "movQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{sort: [{field: \"at\"}], limit: 5000}"
+      }
+    },
+    {
+      "id": "movs",
+      "type": "records.query",
+      "title": "The movements",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmMrrMovement"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "answer",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = int(months ?? 0) \u003e 0 ? min(int(months), 36) : 12;\nlet base = date(string(clock)[0:7] + \"-01\");\nlet start = base.AddDate(0, 1 - n, 0).Format(\"2006-01\");\n      let ms = movs ?? [];\nlet groups = groupBy(filter(mrrs ?? [], string(#.cohort ?? \"\") \u003e= start \u0026\u0026 string(#.cohort ?? \"\") != \"\"), string(#.cohort));\nlet ks = sort(keys(groups));\n{cohorts: map(ks, {\n  let c = #;\n  let subs = groups[c];\n  let ids = map(subs, string(._id));\n  let mine = filter(ms, string(.subscription) in ids);\n  let firsts = filter(mine, .kind == \"new\");\n  let span = int((base.Year() - date(c + \"-01\").Year()) * 12 + int(base.Month()) - int(date(c + \"-01\").Month()));\n  ({cohort: c, subscriptions: len(subs), mrr: dec(decSum(firsts, \"to\"), 2),\n    months: map(0..span, {\n      let m = date(c + \"-01\").AddDate(0, #, 0).Format(\"2006-01\");\n      let upto = filter(mine, string(.month) \u003c= m);\n      let live = filter(map(ids, { let s = #; let mm = filter(upto, .subscription == s); len(mm) \u003e 0 ? string(mm[len(mm) - 1].to ?? \"0\") : \"0\" }), decCmp(#, 0) \u003e 0);\n      ({month: m, subscriptions: len(live), mrr: dec(decSum(live), 2)})\n    })})\n})}"
+      }
+    },
+    {
+      "id": "coh",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "answer.cohorts"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "cohorts",
+            "type": "json",
+            "description": "[{cohort, subscriptions, mrr, months: [{month, subscriptions, mrr}]}], oldest first"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "allQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mrrs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "movQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "movs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "months"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "months"
+      }
+    },
+    {
+      "from": {
+        "node": "mrrs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "mrrs"
+      }
+    },
+    {
+      "from": {
+        "node": "movs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "movs"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "coh",
+        "pin": "answer"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "coh",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "cohorts"
+      }
+    }
+  ]
+}

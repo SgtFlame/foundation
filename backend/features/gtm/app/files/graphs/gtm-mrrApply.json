@@ -1,0 +1,391 @@
+{
+  "id": "gtm-mrrApply",
+  "name": "Keep a subscription's MRR",
+  "description": "The job keeping one billing subscription's MRR (forge 62i-1), as the app, enqueued by gtm-onSubscriptionMrr and keyed by the subscription. Reads the subscription as it is now: its MRR is its rate times its quantity made monthly (a day's rate x365/12, a week's x52/12, a year's /12, to 2 decimals) while active or past due, its trial MRR the same while trialing, 0 otherwise; the currency is the business settings'. Sends gtm.mrr.apply with the time of the Stripe event behind it, which writes the movement, or refuses a change older than the last applied or one that moves nothing (answered unchanged).",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "subscription",
+            "type": "string",
+            "description": "The billing subscription's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sub",
+      "type": "records.get",
+      "title": "The subscription",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingSubscription"
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let st = string(s?.status ?? \"\");\nlet rate = string(s?.rate ?? \"\") != \"\" ? string(s.rate) : \"0\";\nlet base = decMul(rate, int(s?.quantity ?? 1));\nlet iv = string(s?.interval ?? \"month\");\nlet monthly = iv == \"day\" ? decDiv(decMul(base, 365), 12, 2) : iv == \"week\" ? decDiv(decMul(base, 52), 12, 2) : iv == \"year\" ? decDiv(base, 12, 2) : decRound(base, 2);\n{go: s != nil \u0026\u0026 string(s?.lastEventAt ?? \"\") != \"\",\n args: fromPairs(concat(\n   [[\"at\", string(s?.lastEventAt ?? \"\")], [\"status\", st],\n    [\"mrr\", st in [\"active\", \"pastDue\"] ? monthly : \"0.00\"], [\"trialMrr\", st == \"trialing\" ? monthly : \"0.00\"],\n    [\"name\", string(s?.name ?? id)], [\"currency\", lower(string(b?.currency ?? \"usd\"))], [\"item\", string(s?.item ?? \"\")]],\n   string(s?.customer ?? \"\") != \"\" ? [[\"company\", string(s.customer)]] : []))}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Nothing to keep",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, applied or unchanged"
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "apply",
+      "type": "live.sendCommand",
+      "title": "Keep the MRR",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "command": "gtm.mrr.apply"
+      }
+    },
+    {
+      "id": "okStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"applied\""
+      }
+    },
+    {
+      "id": "applied",
+      "type": "flow.return",
+      "title": "Applied",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, applied or unchanged"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sameStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"unchanged\""
+      }
+    },
+    {
+      "id": "same",
+      "type": "flow.return",
+      "title": "Older, or nothing moved",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, applied or unchanged"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "subscription"
+      },
+      "to": {
+        "node": "sub",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "sub",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subscription"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subscription"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "apply",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "applied",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "okStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "applied",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "apply",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "same",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sameStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "same",
+        "pin": "status"
+      }
+    }
+  ]
+}

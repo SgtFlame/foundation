@@ -1,0 +1,523 @@
+{
+  "id": "cmd-gtm-mrr-apply",
+  "name": "gtm.mrr.apply",
+  "description": "Keeps one subscription's MRR and writes its movement in the same commit (forge 62i-1), sent only by the Go to market app's job gtm-mrrApply. The movement is new (it first counts; fromTrial when it was trialing), expansion, contraction, churn (to 0) or reactivation (from 0 after counting before). A change older than the last applied (lastEventAt) is refused as stale, and one that moves neither status nor MRR as unchanged, so a retry writes nothing twice. It also keeps the cohort (the month it first counted), when its trial started and how it ended, and when it churned.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "mrr.apply",
+    "title": "Apply a subscription's MRR",
+    "description": "Keeps the target subscription's MRR (its billing id); args {at (when the Stripe event happened, RFC 3339), status, mrr, trialMrr (decimal strings), company?, item?, name?, currency?}.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "description": "When the Stripe event behind it happened, RFC 3339"
+        },
+        "status": {
+          "type": "string",
+          "description": "The subscription's status"
+        },
+        "mrr": {
+          "type": "string",
+          "description": "What it brings in a month now, a decimal string; 0.00 unless active or past due"
+        },
+        "trialMrr": {
+          "type": "string",
+          "description": "What it would bring in a month while trialing, a decimal string"
+        },
+        "company": {
+          "type": "string",
+          "description": "The CRM company that pays"
+        },
+        "item": {
+          "type": "string",
+          "description": "The billing item subscribed to"
+        },
+        "name": {
+          "type": "string",
+          "description": "The subscription's name"
+        },
+        "currency": {
+          "type": "string",
+          "description": "The currency, like usd"
+        }
+      },
+      "required": [
+        "at",
+        "status",
+        "mrr",
+        "trialMrr"
+      ]
+    },
+    "area": "rec",
+    "targetType": "gtmMrr",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let at = string(args?.at ?? \"\");\nlet prevAt = string(state?.lastEventAt ?? \"\");\nlet st = string(args?.status ?? \"\");\nlet m = dec(string(args?.mrr ?? \"0\"), 2);\nlet tm = dec(string(args?.trialMrr ?? \"0\"), 2);\nlet prev = dec(string(state?.mrr ?? \"0\"), 2);\nlet ever = state?.everCounted == true;\nlet trialOpen = string(state?.trialOutcome ?? \"\") == \"open\";\nlet up = decCmp(m, prev);\nlet kind = decCmp(prev, 0) == 0 \u0026\u0026 decCmp(m, 0) \u003e 0 ? (ever ? \"reactivation\" : \"new\") : decCmp(prev, 0) \u003e 0 \u0026\u0026 decCmp(m, 0) == 0 ? \"churn\" : up \u003e 0 ? \"expansion\" : up \u003c 0 ? \"contraction\" : \"\";\nlet n = int(state?.movements ?? 0) + (kind != \"\" ? 1 : 0);\nlet month = len(at) \u003e= 7 ? at[0:7] : \"\";\nlet name = string(args?.name ?? \"\") != \"\" ? string(args.name) : string(state?.name ?? target);\nlet company = string(args?.company ?? \"\") != \"\" ? string(args.company) : string(state?.company ?? \"\");\nlet item = string(args?.item ?? \"\") != \"\" ? string(args.item) : string(state?.item ?? \"\");\nlet cur = string(args?.currency ?? \"\") != \"\" ? lower(string(args.currency)) : string(state?.currency ?? \"usd\");\nlet cohort = kind == \"new\" ? month : string(state?.cohort ?? \"\");\nlet delta = dec(decSub(m, prev), 2);\nlet words = {new: \"New\", expansion: \"Expansion\", contraction: \"Contraction\", churn: \"Churn\", reactivation: \"Reactivation\"};\nlet changed = state == nil || st != string(state?.status ?? \"\") || up != 0 || decCmp(tm, dec(string(state?.trialMrr ?? \"0\"), 2)) != 0;\nlet vals = fromPairs(concat(\n  [[\"name\", name], [\"item\", item], [\"currency\", cur], [\"status\", st], [\"mrr\", m], [\"trialMrr\", tm],\n   [\"everCounted\", ever || decCmp(m, 0) \u003e 0], [\"lastEventAt\", at], [\"movements\", n]],\n  company != \"\" ? [[\"company\", company]] : [],\n  kind == \"new\" ? [[\"cohort\", month], [\"firstCountedAt\", at]] : [],\n  st == \"trialing\" \u0026\u0026 string(state?.trialStartedAt ?? \"\") == \"\" ? [[\"trialStartedAt\", at], [\"trialOutcome\", \"open\"]] : [],\n  trialOpen \u0026\u0026 st != \"trialing\" ? [[\"trialOutcome\", decCmp(m, 0) \u003e 0 ? \"converted\" : \"lost\"], [\"trialEndedAt\", at]] : [],\n  kind == \"churn\" ? [[\"churnedAt\", at]] : []));\n{problem: !(at matches \"^\\\\d{4}-\\\\d\\\\d-\\\\d\\\\dT\") ? \"at is when the Stripe event happened, RFC 3339\"\n    : prevAt != \"\" \u0026\u0026 date(at) \u003c date(prevAt) ? \"stale: the subscription's MRR already has a change from \" + prevAt\n    : !changed ? \"unchanged: nothing moved\"\n    : \"\",\n create: state == nil,\n values: vals,\n moved: kind != \"\",\n movementId: target + \"-\" + string(n),\n movement: fromPairs(concat(\n   [[\"label\", string(words[kind] ?? kind) + \": \" + name + \" \" + (decCmp(delta, 0) \u003e 0 ? \"+\" : \"\") + delta],\n    [\"subscription\", target], [\"item\", item], [\"kind\", kind], [\"from\", prev], [\"to\", m], [\"delta\", delta],\n    [\"fromTrial\", kind == \"new\" \u0026\u0026 trialOpen], [\"currency\", cur], [\"at\", at], [\"month\", month], [\"cohort\", cohort]],\n   company != \"\" ? [[\"company\", company]] : []))}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "isNew",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.create"
+      }
+    },
+    {
+      "id": "newIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "vals",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.values"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "Keep the MRR",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmMrr"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "Change the MRR",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmMrr"
+      }
+    },
+    {
+      "id": "moved",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.moved"
+      }
+    },
+    {
+      "id": "movedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "movId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.movementId"
+      }
+    },
+    {
+      "id": "movVals",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.movement"
+      }
+    },
+    {
+      "id": "record",
+      "type": "records.create",
+      "title": "Write the movement",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmMrrMovement"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isNew",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "newIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isNew",
+        "pin": "value"
+      },
+      "to": {
+        "node": "newIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "vals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "newIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "vals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "newIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "vals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "moved",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "then"
+      },
+      "to": {
+        "node": "movedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "movedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "moved",
+        "pin": "value"
+      },
+      "to": {
+        "node": "movedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "movId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "movVals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "movedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "record",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "movId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "movVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "values"
+      }
+    }
+  ]
+}
