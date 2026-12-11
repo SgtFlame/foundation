@@ -1,0 +1,281 @@
+{
+  "id": "fn-billing-createInvoice",
+  "name": "Draft an invoice",
+  "description": "Drafts an invoice (forge 55c), as the caller, through billing.invoice.save: a proposal a person checks and issues; nothing posts to the ledger until it is issued. Answers {invoice} (the draft's id) or {error}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "customer",
+            "type": "string",
+            "description": "The CRM company's id"
+          },
+          {
+            "id": "lines",
+            "type": "json",
+            "description": "[{item? (an item's id), description?, quantity?, rate?, taxRate?}]"
+          },
+          {
+            "id": "notes",
+            "type": "string",
+            "description": "Printed on the invoice"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nid",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "variable": "id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "idV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{customer: string(customer ?? \"\"), lines: lines ?? [], notes: string(notes ?? \"\")}"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Save the draft",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "billing.invoice.save"
+      }
+    },
+    {
+      "id": "answer",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{invoice: id}"
+      }
+    },
+    {
+      "id": "okOut",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "drafted",
+            "type": "json",
+            "description": "{invoice}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was not drafted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "noOut",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "drafted",
+            "type": "json",
+            "description": "{invoice}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was not drafted"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "nid",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "customer"
+      },
+      "to": {
+        "node": "args",
+        "pin": "customer"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "lines"
+      },
+      "to": {
+        "node": "args",
+        "pin": "lines"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "notes"
+      },
+      "to": {
+        "node": "args",
+        "pin": "notes"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "idV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "idV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "drafted"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "noOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "noOut",
+        "pin": "error"
+      }
+    }
+  ]
+}

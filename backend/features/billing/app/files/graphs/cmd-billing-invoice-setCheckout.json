@@ -1,0 +1,241 @@
+{
+  "id": "cmd-billing-invoice-setCheckout",
+  "name": "billing.invoice.setCheckout",
+  "description": "Keeps an open invoice's Pay now link (forge 55c-2): the Stripe Checkout session billing-checkoutLink made for its balance. Sent only by the billing app's job. Refused when the invoice is no longer open or its balance moved since the session was made, so a stale link never replaces a current one.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:billing",
+  "spec": {
+    "command": "invoice.setCheckout",
+    "title": "Keep an invoice's Pay now link",
+    "description": "Keeps the target open invoice's Checkout session; args {session, url, balance (the balance it was made for)}.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The Checkout session's id, cs_..."
+        },
+        "url": {
+          "type": "string",
+          "description": "The page the customer pays on"
+        },
+        "balance": {
+          "type": "string",
+          "description": "The balance the session asks for, a decimal string"
+        }
+      },
+      "required": [
+        "session",
+        "url",
+        "balance"
+      ]
+    },
+    "area": "rec",
+    "targetType": "billingInvoice",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "state == nil ? \"there is no invoice \" + target\n  : !(string(state.status ?? \"\") in [\"open\", \"partial\"]) ? \"the invoice \" + string(state.number ?? target) + \" is \" + string(state.status ?? \"draft\") + \", not open or partly paid\"\n  : decCmp(state.balance ?? \"0\", string(args?.balance ?? \"0\")) != 0 ? \"the invoice's balance is now \" + string(state.balance) + \", not \" + string(args?.balance ?? \"\")\n  : \"\""
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "why != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{checkoutSession: string(args.session), checkoutUrl: string(args.url)}"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "Keep the link",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "why",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "why",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "why",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "set",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    }
+  ]
+}

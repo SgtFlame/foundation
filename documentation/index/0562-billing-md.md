@@ -1,1 +1,1 @@
-| [Billing.md](Billing.md) | The `billing` library app (forge 55): exact decimal money, the ledger (accounts, months, journal entries and lines, balances), `billing.entry.post` and `billing.period.close` |
+| [Billing.md](Billing.md) | The `billing` library app (forge 55): exact decimal money, the ledger (accounts, months, journal entries and lines, balances), `billing.entry.post` and `billing.period.close`; quotes, invoices, payments and credit notes posted with their entries, Pay now through Stripe Checkout, reminders |

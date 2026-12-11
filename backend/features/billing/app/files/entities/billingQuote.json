@@ -1,0 +1,159 @@
+{
+  "id": "billingQuote",
+  "name": "Quote",
+  "owner": "app:billing",
+  "description": "A quote (estimate) to a customer (forge 55c): lines priced from items, valid until it expires. Accepting it (billing.quote.accept) makes a draft invoice with the same lines. Changed only by its commands.",
+  "titleField": "number",
+  "fields": [
+    {
+      "id": "seq",
+      "name": "Sequence",
+      "type": "autoNumber",
+      "description": "Its place in the count of quotes"
+    },
+    {
+      "id": "number",
+      "name": "Number",
+      "type": "formula",
+      "description": "The quote's number, Q- and 1000 plus its sequence: Q-1001",
+      "formula": "\"Q-\" + string(1000 + seq)"
+    },
+    {
+      "id": "customer",
+      "name": "Customer",
+      "type": "relation",
+      "description": "The CRM company it is for",
+      "relation": {
+        "entity": "crmCompany"
+      },
+      "required": true
+    },
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The person it goes to",
+      "relation": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "date",
+      "name": "Date",
+      "type": "date",
+      "description": "The quote's date",
+      "required": true
+    },
+    {
+      "id": "lines",
+      "name": "Lines",
+      "type": "json",
+      "description": "Its lines, as invoice.save worked them out: [{item, description, quantity, rate, amount, taxRate, taxPercent, tax, account}], amounts exact decimal strings"
+    },
+    {
+      "id": "subtotal",
+      "name": "Subtotal",
+      "type": "decimal",
+      "description": "The sum of the lines before tax",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "tax",
+      "name": "Tax",
+      "type": "decimal",
+      "description": "The sum of the lines' tax",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "total",
+      "name": "Total",
+      "type": "decimal",
+      "description": "Subtotal plus tax",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "currency",
+      "name": "Currency",
+      "type": "text",
+      "description": "Lowercase ISO, the home currency",
+      "default": "usd"
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "type": "longText",
+      "description": "Printed on the document"
+    },
+    {
+      "id": "expires",
+      "name": "Valid until",
+      "type": "date",
+      "description": "The last day it may be accepted"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "draft, sent, accepted, declined or expired",
+      "options": [
+        {
+          "id": "draft",
+          "name": "Draft"
+        },
+        {
+          "id": "sent",
+          "name": "Sent"
+        },
+        {
+          "id": "accepted",
+          "name": "Accepted"
+        },
+        {
+          "id": "declined",
+          "name": "Declined"
+        },
+        {
+          "id": "expired",
+          "name": "Expired"
+        }
+      ],
+      "default": "draft"
+    },
+    {
+      "id": "invoice",
+      "name": "Invoice",
+      "type": "text",
+      "description": "The id of the invoice accepting it made (text, not a relation: the invoice already relates to its quote, and a cycle would break the import order)"
+    },
+    {
+      "id": "acceptedAt",
+      "name": "Accepted at",
+      "type": "dateTime",
+      "description": "When it was accepted"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_customer",
+      "fields": [
+        "customer"
+      ]
+    },
+    {
+      "id": "by_status",
+      "fields": [
+        "status"
+      ]
+    }
+  ],
+  "access": {
+    "delete": "false",
+    "commands": [
+      "billing.quote.save",
+      "billing.quote.accept"
+    ]
+  }
+}

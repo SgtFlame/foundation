@@ -1,0 +1,329 @@
+{
+  "id": "billing-onReminders",
+  "name": "Tell people about overdue invoices",
+  "description": "Once a day (forge 55c-2), as the app: each open invoice past its due date that was not reminded in the last seven days notifies the person who made it (once per invoice and week late, key billing:\u003cinvoice\u003e:overdue-\u003cweek\u003e), linking to the invoice, so they can send a reminder with billing.sendReminder. Nothing is sent to a customer without a person.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onSchedule",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "every": "24h"
+      }
+    },
+    {
+      "id": "query",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 5000}"
+      }
+    },
+    {
+      "id": "open",
+      "type": "records.query",
+      "title": "The invoices",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "due",
+      "type": "data.expression",
+      "title": "Those overdue and not reminded this week",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let today = string(time)[0:10];\nlet weekAgo = date(time).Add(duration(\"-168h\"));\nmap(filter(records ?? [], string(#.status ?? \"\") in [\"open\", \"partial\"] \u0026\u0026 string(#.due ?? \"\") != \"\" \u0026\u0026 string(#.due) \u003c today \u0026\u0026 #._createdBy != nil \u0026\u0026 (string(#.remindedAt ?? \"\") == \"\" || date(string(#.remindedAt)) \u003c weekAgo)),\n  (let late = int((date(today).Unix() - date(string(#.due)).Unix()) / 86400);\n   {to: string(#._createdBy), title: \"Invoice \" + string(#.number) + \" is \" + string(late) + \" day\" + (late == 1 ? \"\" : \"s\") + \" overdue\",\n    body: upper(string(#.currency ?? \"usd\")) + \" \" + string(#.balance) + \" still owed. Draft a reminder with billing.sendReminder.\",\n    link: \"workbench:billingInvoice/\" + string(#._id), key: \"billing:\" + string(#._id) + \":overdue-\" + string(int(late / 7)),\n    subject: {entity: \"billingInvoice\", id: string(#._id)}}))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "to",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.to"
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.title"
+      }
+    },
+    {
+      "id": "body",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.body"
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.link"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.key"
+      }
+    },
+    {
+      "id": "subject",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.subject"
+      }
+    },
+    {
+      "id": "notify",
+      "type": "notify.send",
+      "title": "Tell its maker",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "query",
+        "pin": "value"
+      },
+      "to": {
+        "node": "open",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "open",
+        "pin": "records"
+      },
+      "to": {
+        "node": "due",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "time"
+      },
+      "to": {
+        "node": "due",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "due",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "to",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "title",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "body",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "link",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "key",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "subject",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "to",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "subject",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "subject"
+      }
+    }
+  ]
+}

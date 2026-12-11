@@ -2,13 +2,22 @@
   "id": "billing",
   "name": "Billing",
   "icon": "receipt_long",
-  "description": "Invoicing, payments and expenses for a small business, on a small ledger that is always right (forge 55): money in exact decimal, journal entries that always balance, closed months that never change. Quotes, invoices, Stripe payments and subscriptions, expenses and an accountant's QuickBooks or Xero come in later parts.",
+  "description": "Invoicing, payments and expenses for a small business, on a small ledger that is always right (forge 55): money in exact decimal, journal entries that always balance, closed months that never change; items, tax rates, quotes and invoices to CRM companies, payments and credit notes, each posted with its journal entry in one commit. Stripe payments, subscriptions, expenses and an accountant's QuickBooks or Xero come in later parts.",
   "entities": [
     "billingAccount",
     "billingPeriod",
     "billingEntry",
     "billingLine",
-    "billingBalance"
+    "billingBalance",
+    "billingSettings",
+    "billingItem",
+    "billingTaxRate",
+    "billingQuote",
+    "billingInvoice",
+    "billingPayment",
+    "billingCreditNote",
+    "crmCompany",
+    "crmContact"
   ],
   "commands": [
     {
@@ -16,7 +25,7 @@
       "graph": "cmd-billing-entry-post",
       "action": "entity:billingEntry.create",
       "title": "Post a journal entry",
-      "description": "Posts a balanced journal entry (target: the entry's id; args date YYYY-MM-DD, memo, lines [{account, debit or credit, memo?}], sourceKind?, sourceId?), or reverses one (args date, reverses: the entry's id). Refused, with nothing written, when the debits and credits differ, an account is missing or inactive, or the month is closed. Its lines and the accounts' balances commit with it."
+      "description": "Posts a balanced journal entry (target: the entry's id; args date YYYY-MM-DD, memo, lines [{account, debit or credit, memo?}], sourceKind?, sourceId?), or reverses one (args date, reverses: the entry's id). With effects it also, in the same commit, issues a draft invoice (issue), applies a payment or credit to an open invoice (apply {invoice, amount, kind}) and records the payment or credit note (record {entity, id, values}). Refused, with nothing written, when the debits and credits differ, an account is missing or inactive, the month is closed, or an effect does not fit its invoice."
     },
     {
       "type": "period.close",
@@ -24,6 +33,48 @@
       "action": "entity:billingPeriod.update",
       "title": "Close a month",
       "description": "Closes the target month (YYYY-MM) so nothing more posts in it; only the billing Owner (or the tenant's Owner) may."
+    },
+    {
+      "type": "invoice.save",
+      "graph": "cmd-billing-invoice-save",
+      "action": "entity:billingInvoice.create",
+      "title": "Save a draft invoice",
+      "description": "Makes or changes a draft invoice (target: its id; args customer, contact?, date?, due?, lines [{item?, description?, quantity, rate?, taxRate?}], notes?). Prices, tax and totals are worked out in exact decimal from the items and tax rates; an issued invoice cannot change."
+    },
+    {
+      "type": "invoice.void",
+      "graph": "cmd-billing-invoice-void",
+      "action": "entity:billingInvoice.update",
+      "title": "Void a draft invoice",
+      "description": "Voids a draft invoice (target). An issued invoice is credited with a credit note instead."
+    },
+    {
+      "type": "quote.save",
+      "graph": "cmd-billing-quote-save",
+      "action": "entity:billingQuote.create",
+      "title": "Save a quote",
+      "description": "Makes or changes a quote (target: its id; args customer, contact?, date?, expires?, lines, notes?, status? draft, sent or declined). An accepted quote cannot change."
+    },
+    {
+      "type": "quote.accept",
+      "graph": "cmd-billing-quote-accept",
+      "action": "entity:billingQuote.update",
+      "title": "Accept a quote",
+      "description": "Accepts a draft or sent quote (target) and makes a draft invoice with its lines (id <quote>-inv), in one commit."
+    },
+    {
+      "type": "invoice.setCheckout",
+      "graph": "cmd-billing-invoice-setCheckout",
+      "action": "entity:billingInvoice.update",
+      "title": "Keep an invoice's Pay now link",
+      "description": "Keeps the Stripe Checkout session made for an open invoice's balance (target; args session, url, balance). Sent by the billing app; refused when the invoice is no longer open or its balance moved."
+    },
+    {
+      "type": "invoice.remind",
+      "graph": "cmd-billing-invoice-remind",
+      "action": "entity:billingInvoice.update",
+      "title": "Count a reminder",
+      "description": "Counts a reminder sent for an open invoice (target; args {}): reminders goes up by one and remindedAt is now."
     }
   ],
   "queries": [
@@ -47,6 +98,48 @@
       "title": "Read a month's trial balance",
       "effect": "read",
       "description": "Each account's debits, credits and net in a month (args period YYYY-MM), the totals and whether they balance."
+    },
+    {
+      "name": "issueInvoice",
+      "graph": "fn-billing-issueInvoice",
+      "title": "Issue an invoice",
+      "effect": "write",
+      "description": "Issues a draft invoice (args invoice, date?): posts Accounts receivable against each line's income account and the tax accounts, and opens the invoice, in one commit."
+    },
+    {
+      "name": "recordPayment",
+      "graph": "fn-billing-recordPayment",
+      "title": "Record a payment",
+      "effect": "write",
+      "description": "Records money received against an open invoice (args invoice, amount (the balance when left out), date?, method? stripe|bank|cash|check|other, reference?, key? (once per key)): posts it into Bank (or Stripe balance) against Accounts receivable and lowers the invoice's balance."
+    },
+    {
+      "name": "issueCreditNote",
+      "graph": "fn-billing-issueCreditNote",
+      "title": "Credit an invoice",
+      "effect": "write",
+      "description": "Takes an amount off an open invoice with a credit note (args invoice, amount, reason, date?): posts Sales against Accounts receivable."
+    },
+    {
+      "name": "findInvoice",
+      "graph": "fn-billing-findInvoice",
+      "title": "Find invoices",
+      "effect": "read",
+      "description": "Invoices by number, customer (a CRM company's id) or status (draft, open, partial, paid, void, overdue), newest first, with their totals and balances."
+    },
+    {
+      "name": "createInvoice",
+      "graph": "fn-billing-createInvoice",
+      "title": "Draft an invoice",
+      "effect": "write",
+      "description": "Drafts an invoice for a customer (args customer, lines [{item? or description and rate, quantity}], notes?) for a person to check and issue; nothing is posted until it is issued."
+    },
+    {
+      "name": "sendReminder",
+      "graph": "fn-billing-sendReminder",
+      "title": "Draft a payment reminder",
+      "effect": "write",
+      "description": "Drafts a polite payment reminder for an open invoice (to its contact, with what is owed, how late it is and its Pay now link) for the person to review and send from their mail; call it again with sent true once they sent it, to count it on the invoice. Never sends anything itself."
     }
   ],
   "roles": [
@@ -57,10 +150,19 @@
       "installer": true,
       "actions": [
         "entity:billingAccount.*",
-        "entity:billingPeriod.*",
+        "entity:billingBalance.*",
+        "entity:billingCreditNote.*",
         "entity:billingEntry.*",
+        "entity:billingInvoice.*",
+        "entity:billingItem.*",
         "entity:billingLine.*",
-        "entity:billingBalance.*"
+        "entity:billingPayment.*",
+        "entity:billingPeriod.*",
+        "entity:billingQuote.*",
+        "entity:billingSettings.*",
+        "entity:billingTaxRate.*",
+        "entity:crmCompany.read",
+        "entity:crmContact.read"
       ]
     },
     {
@@ -69,10 +171,19 @@
       "description": "Posts entries and keeps the books; does not close months or change payment settings",
       "actions": [
         "entity:billingAccount.*",
-        "entity:billingPeriod.*",
+        "entity:billingBalance.*",
+        "entity:billingCreditNote.*",
         "entity:billingEntry.*",
+        "entity:billingInvoice.*",
+        "entity:billingItem.*",
         "entity:billingLine.*",
-        "entity:billingBalance.*"
+        "entity:billingPayment.*",
+        "entity:billingPeriod.*",
+        "entity:billingQuote.*",
+        "entity:billingSettings.*",
+        "entity:billingTaxRate.*",
+        "entity:crmCompany.read",
+        "entity:crmContact.read"
       ]
     },
     {
@@ -81,15 +192,46 @@
       "description": "Reads the books and reports",
       "actions": [
         "entity:billingAccount.read",
-        "entity:billingPeriod.read",
+        "entity:billingBalance.read",
+        "entity:billingCreditNote.read",
         "entity:billingEntry.read",
+        "entity:billingInvoice.read",
+        "entity:billingItem.read",
         "entity:billingLine.read",
-        "entity:billingBalance.read"
+        "entity:billingPayment.read",
+        "entity:billingPeriod.read",
+        "entity:billingQuote.read",
+        "entity:billingSettings.read",
+        "entity:billingTaxRate.read",
+        "entity:crmCompany.read",
+        "entity:crmContact.read"
       ]
     }
   ],
   "requires": {
     "primitives": [],
-    "apps": []
-  }
+    "apps": [
+      "crm"
+    ]
+  },
+  "triggers": [
+    {
+      "id": "onInvoiceOpen",
+      "graph": "billing-onInvoiceOpen",
+      "title": "An invoice opened or its balance moved",
+      "description": "Makes the invoice's Pay now link (a Stripe Checkout session for its balance) in the background when Stripe is set up"
+    },
+    {
+      "id": "onCheckoutCompleted",
+      "graph": "billing-onCheckoutCompleted",
+      "title": "A customer paid through Pay now",
+      "description": "Records the payment against its invoice, once per Checkout session"
+    },
+    {
+      "id": "onReminders",
+      "graph": "billing-onReminders",
+      "title": "Overdue invoices, daily",
+      "description": "Tells the maker of each overdue invoice not reminded this week"
+    }
+  ]
 }

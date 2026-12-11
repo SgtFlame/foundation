@@ -1,0 +1,237 @@
+{
+  "id": "billingInvoice",
+  "name": "Invoice",
+  "owner": "app:billing",
+  "description": "An invoice to a customer (forge 55c). A draft is edited by billing.invoice.save; issuing it (the issueInvoice tool) posts Accounts receivable against Sales and Sales tax payable and opens it; each payment and credit note posts against it and lowers its balance until it is paid. Never deleted: a draft is voided, an issued one is credited.",
+  "titleField": "number",
+  "fields": [
+    {
+      "id": "seq",
+      "name": "Sequence",
+      "type": "autoNumber",
+      "description": "Its place in the count of invoices"
+    },
+    {
+      "id": "number",
+      "name": "Number",
+      "type": "formula",
+      "description": "The invoice's number, INV- and 1000 plus its sequence: INV-1001",
+      "formula": "\"INV-\" + string(1000 + seq)"
+    },
+    {
+      "id": "customer",
+      "name": "Customer",
+      "type": "relation",
+      "description": "The CRM company it is for",
+      "relation": {
+        "entity": "crmCompany"
+      },
+      "required": true
+    },
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The person it goes to",
+      "relation": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "date",
+      "name": "Date",
+      "type": "date",
+      "description": "The invoice's date",
+      "required": true
+    },
+    {
+      "id": "lines",
+      "name": "Lines",
+      "type": "json",
+      "description": "Its lines, as invoice.save worked them out: [{item, description, quantity, rate, amount, taxRate, taxPercent, tax, account}], amounts exact decimal strings"
+    },
+    {
+      "id": "subtotal",
+      "name": "Subtotal",
+      "type": "decimal",
+      "description": "The sum of the lines before tax",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "tax",
+      "name": "Tax",
+      "type": "decimal",
+      "description": "The sum of the lines' tax",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "total",
+      "name": "Total",
+      "type": "decimal",
+      "description": "Subtotal plus tax",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "currency",
+      "name": "Currency",
+      "type": "text",
+      "description": "Lowercase ISO, the home currency",
+      "default": "usd"
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "type": "longText",
+      "description": "Printed on the document"
+    },
+    {
+      "id": "due",
+      "name": "Due",
+      "type": "date",
+      "description": "When it is due"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "draft, open (issued, unpaid), partial, paid or void",
+      "options": [
+        {
+          "id": "draft",
+          "name": "Draft"
+        },
+        {
+          "id": "open",
+          "name": "Open"
+        },
+        {
+          "id": "partial",
+          "name": "Partly paid"
+        },
+        {
+          "id": "paid",
+          "name": "Paid"
+        },
+        {
+          "id": "void",
+          "name": "Void"
+        }
+      ],
+      "default": "draft"
+    },
+    {
+      "id": "paid",
+      "name": "Paid",
+      "type": "decimal",
+      "description": "What payments have paid of it",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "credited",
+      "name": "Credited",
+      "type": "decimal",
+      "description": "What credit notes have taken off it",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "balance",
+      "name": "Balance",
+      "type": "decimal",
+      "description": "What is still owed",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "quote",
+      "name": "Quote",
+      "type": "relation",
+      "description": "The quote it came from",
+      "relation": {
+        "entity": "billingQuote"
+      }
+    },
+    {
+      "id": "entry",
+      "name": "Entry",
+      "type": "relation",
+      "description": "The journal entry issuing it posted",
+      "relation": {
+        "entity": "billingEntry"
+      }
+    },
+    {
+      "id": "issuedAt",
+      "name": "Issued at",
+      "type": "dateTime",
+      "description": "When it was issued"
+    },
+    {
+      "id": "paidAt",
+      "name": "Paid at",
+      "type": "dateTime",
+      "description": "When its balance reached zero"
+    },
+    {
+      "id": "checkoutUrl",
+      "name": "Pay now link",
+      "type": "text",
+      "description": "Stripe Checkout's page for its balance"
+    },
+    {
+      "id": "checkoutSession",
+      "name": "Checkout session",
+      "type": "text",
+      "description": "The Stripe Checkout session behind the link"
+    },
+    {
+      "id": "reminders",
+      "name": "Reminders",
+      "type": "number",
+      "description": "How many reminders were sent",
+      "default": 0
+    },
+    {
+      "id": "remindedAt",
+      "name": "Last reminded",
+      "type": "dateTime",
+      "description": "When the last reminder was sent"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_customer",
+      "fields": [
+        "customer"
+      ]
+    },
+    {
+      "id": "by_status",
+      "fields": [
+        "status"
+      ]
+    },
+    {
+      "id": "by_due",
+      "fields": [
+        "status",
+        "due"
+      ]
+    }
+  ],
+  "access": {
+    "delete": "false",
+    "commands": [
+      "billing.invoice.save",
+      "billing.invoice.void",
+      "billing.quote.accept",
+      "billing.entry.post",
+      "billing.invoice.setCheckout",
+      "billing.invoice.remind"
+    ]
+  }
+}

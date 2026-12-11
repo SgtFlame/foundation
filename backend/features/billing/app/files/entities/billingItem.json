@@ -1,0 +1,65 @@
+{
+  "id": "billingItem",
+  "name": "Item",
+  "owner": "app:billing",
+  "description": "A product or service sold (forge 55c): its name, rate, default tax rate and the income account its lines credit. Quotes and invoices copy what they use, so changing an item later changes no sent document.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What it is called on documents",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "longText",
+      "description": "The line's description by default"
+    },
+    {
+      "id": "rate",
+      "name": "Rate",
+      "type": "decimal",
+      "description": "The price of one, in the home currency",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "unit",
+      "name": "Unit",
+      "type": "text",
+      "description": "What one is, such as hour or seat"
+    },
+    {
+      "id": "taxRate",
+      "name": "Tax rate",
+      "type": "relation",
+      "description": "The tax charged on it by default",
+      "relation": {
+        "entity": "billingTaxRate"
+      }
+    },
+    {
+      "id": "account",
+      "name": "Income account",
+      "type": "relation",
+      "description": "The income account its lines credit (4000 Sales when left out)",
+      "relation": {
+        "entity": "billingAccount"
+      }
+    },
+    {
+      "id": "active",
+      "name": "Active",
+      "type": "bool",
+      "description": "Whether new lines may use it",
+      "default": true
+    }
+  ],
+  "access": {
+    "delete": "false"
+  }
+}

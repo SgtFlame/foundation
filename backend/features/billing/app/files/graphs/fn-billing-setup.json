@@ -1,7 +1,7 @@
 {
   "id": "fn-billing-setup",
   "name": "Set up the chart of accounts",
-  "description": "Makes the small-business chart of accounts (forge 55a) where its accounts are missing, as the caller: 1000 Bank, 1050 Stripe balance, 1100 Accounts receivable, 2000 Accounts payable, 2100 Sales tax payable, 2200 Credit card, 3000 Owner's equity, 3100 Retained earnings, 4000 Sales, 4100 Subscription revenue, 4900 Other income, 5000 Cost of sales and the usual expense accounts. Accounts already there are left alone.",
+  "description": "Makes the small-business chart of accounts (forge 55a) where its accounts are missing, and the business settings (forge 55c) when there are none, as the caller: 1000 Bank, 1050 Stripe balance, 1100 Accounts receivable, 2000 Accounts payable, 2100 Sales tax payable, 2200 Credit card, 3000 Owner's equity, 3100 Retained earnings, 4000 Sales, 4100 Subscription revenue, 4900 Other income, 5000 Cost of sales and the usual expense accounts. Accounts already there are left alone.",
   "kind": "function",
   "version": 1,
   "owner": "app:billing",
@@ -171,10 +171,78 @@
       }
     },
     {
+      "id": "after",
+      "type": "flow.sequence",
+      "title": "The settings, then the answer",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "bizIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "bizArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"billingSettings\", values: {name: \"My business\", currency: \"usd\", termsDays: 30, quoteDays: 30, incomeAccount: \"4000\"}}"
+      }
+    },
+    {
+      "id": "makeBiz",
+      "type": "live.sendCommand",
+      "title": "Make the business settings",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
       "id": "out",
       "type": "flow.return",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 400
       },
       "config": {
@@ -333,6 +401,76 @@
       "from": {
         "node": "each",
         "pin": "completed"
+      },
+      "to": {
+        "node": "after",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "after",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "bizIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "exists"
+      },
+      "to": {
+        "node": "bizIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "bizIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "makeBiz",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeBiz",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "bizArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeBiz",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "after",
+        "pin": "then2"
       },
       "to": {
         "node": "out",
