@@ -1,0 +1,952 @@
+{
+  "id": "gtm-adSpendSync",
+  "name": "Read an ad account's spend",
+  "description": "The job that reads one ad account's daily spend (forge 62j-6), as the app, through the connection the account holds: ads.reporting's spend.daily from days ago until today (UTC), each campaign-day kept as a gtmAdSpend at the key \u003caccount\u003e-\u003ccampaign\u003e-\u003cday\u003e by record.upsert (400 at a time), so a retried job writes each day once and a later read replaces a day's numbers. A day counts for the account's channel, else for the channel of the go-to-market campaign whose UTM (or name) the ad campaign's name carries. The account keeps its currency, last day and status active; a network that refuses makes it error with the reason; a busy or unreachable network fails the run, and the job tries again. Enqueued by the onAdAccount (30 days) and onAdSpendDay (7 days) triggers.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "adAccount",
+            "type": "string",
+            "description": "The ad account's id (gtmAdAccount)"
+          },
+          {
+            "id": "days",
+            "type": "number",
+            "description": "How many days back to read, 1 to 92"
+          }
+        ]
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The ad account",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmAdAccount"
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 2000}"
+      }
+    },
+    {
+      "id": "campaigns",
+      "type": "records.query",
+      "title": "The go-to-market campaigns",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmCampaign",
+        "quiet": true
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "The range and the connection",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = int(days ?? 7);\nlet back = n \u003c 1 ? 1 : n \u003e 92 ? 92 : n;\nlet today = date(clock).UTC();\n{ok: record != nil \u0026\u0026 string(record?.connection ?? \"\") != \"\" \u0026\u0026 string(record?.account ?? \"\") != \"\", connection: string(record?.connection ?? \"\"), account: string(record?.account ?? \"\"), channel: string(record?.channel ?? \"\"),\n from: today.AddDate(0, 0, 1 - back).Format(\"2006-01-02\"), until: today.Format(\"2006-01-02\")}"
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "ok",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.ok"
+      }
+    },
+    {
+      "id": "okIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "goneStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "zero",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "number",
+        "expr": "0"
+      }
+    },
+    {
+      "id": "gone",
+      "type": "flow.return",
+      "title": "No such account",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, error or read"
+          },
+          {
+            "id": "days",
+            "type": "number",
+            "description": "How many campaign-days were kept"
+          }
+        ]
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.connection"
+      }
+    },
+    {
+      "id": "acc",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.account"
+      }
+    },
+    {
+      "id": "from",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.from"
+      }
+    },
+    {
+      "id": "until",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.until"
+      }
+    },
+    {
+      "id": "read",
+      "type": "connector.call",
+      "title": "Read its spend",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "contract": "ads.reporting@1",
+        "operation": "spend.daily",
+        "inputs": [
+          {
+            "id": "account",
+            "name": "Account",
+            "type": "string",
+            "description": "The ad account's id"
+          },
+          {
+            "id": "from",
+            "name": "From",
+            "type": "string",
+            "description": "The first day, 2006-01-02"
+          },
+          {
+            "id": "until",
+            "name": "Until",
+            "type": "string",
+            "description": "The last day, 2006-01-02; at most 93 days after from"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "account",
+            "name": "Account",
+            "type": "string",
+            "description": "The account"
+          },
+          {
+            "id": "days",
+            "name": "Days",
+            "type": "json",
+            "description": "Campaign-days with spend, oldest first"
+          }
+        ],
+        "connection": true,
+        "effect": "read",
+        "sample": {
+          "account": "123-456-7890",
+          "days": [
+            {
+              "amount": "42.50",
+              "campaign": "c-1",
+              "campaignName": "launch-week",
+              "clicks": 87,
+              "conversions": 3,
+              "currency": "usd",
+              "day": "2026-12-01",
+              "impressions": 5100
+            }
+          ]
+        },
+        "title": "Read daily spend"
+      }
+    },
+    {
+      "id": "errArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmAdAccount\", set: {status: \"error\", problem: \"The network refused the read: \" + string(error?.message ?? \"an error\"), readAt: string(clock)}}"
+      }
+    },
+    {
+      "id": "markError",
+      "type": "live.sendCommand",
+      "title": "The account is in error",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "errStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"error\""
+      }
+    },
+    {
+      "id": "errored",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, error or read"
+          },
+          {
+            "id": "days",
+            "type": "number",
+            "description": "How many campaign-days were kept"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rows",
+      "type": "data.expression",
+      "title": "A row per campaign-day",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let byUtm = fromPairs(concat(map(filter(campaigns ?? [], string(#.utm ?? \"\") != \"\"), [lower(string(#.utm)), #]), map(campaigns ?? [], [lower(string(#.name ?? \"\")), #])));\nmap(filter(days ?? [], string(#.day ?? \"\") != \"\" \u0026\u0026 string(#.campaign ?? \"\") != \"\"), {\n  let d = #;\n  let nm = lower(string(d.campaignName ?? \"\"));\n  let hits = filter(keys(byUtm), # != \"\" \u0026\u0026 (nm == # || indexOf(nm, #) \u003e= 0));\n  let gc = len(hits) \u003e 0 ? byUtm[sortBy(hits, -len(#))[0]] : nil;\n  let ch = plan.channel != \"\" ? plan.channel : string(gc?.channel ?? \"\");\n  ({key: adAccount + \"-\" + string(d.campaign) + \"-\" + string(d.day), label: string(d.campaignName ?? d.campaign) + \" \" + string(d.day), adAccount: adAccount,\n    channel: ch == \"\" ? nil : ch, campaign: gc == nil ? nil : string(gc._id), adCampaign: string(d.campaign), adCampaignName: string(d.campaignName ?? \"\"),\n    day: string(d.day), month: string(d.day)[0:7], amount: dec(string(d.amount ?? \"0\"), 2), currency: string(d.currency ?? \"\"),\n    impressions: d.impressions, clicks: d.clicks, conversions: d.conversions})\n})"
+      }
+    },
+    {
+      "id": "chunks",
+      "type": "data.expression",
+      "title": "400 rows at a time",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let k = len(rows) == 0 ? -1 : int((len(rows) - 1) / 400);\nk \u003c 0 ? [] : map(0..k, rows[# * 400 : min((# + 1) * 400, len(rows))])"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each 400 rows",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "upArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmAdSpend\", match: \"key\", rows: item}"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "title": "Keep the days",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "record.upsert"
+      }
+    },
+    {
+      "id": "accArgs",
+      "type": "data.expression",
+      "title": "The account's currency and last day",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "len(rows) == 0 ? {entity: \"gtmAdAccount\", set: {status: \"active\", problem: nil, readAt: string(clock)}} :\n{entity: \"gtmAdAccount\", set: {status: \"active\", problem: nil, readAt: string(clock), currency: rows[0].currency, lastDay: last(sort(map(rows, #.day)))}}"
+      }
+    },
+    {
+      "id": "markRead",
+      "type": "live.sendCommand",
+      "title": "The account was read",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "count",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(len(rows))"
+      }
+    },
+    {
+      "id": "readStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"read\""
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Read",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, error or read"
+          },
+          {
+            "id": "days",
+            "type": "number",
+            "description": "How many campaign-days were kept"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "adAccount"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "campaigns",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "days"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "gone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "goneStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "gone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "zero",
+        "pin": "value"
+      },
+      "to": {
+        "node": "gone",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "acc",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "from",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "until",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "read",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "acc",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "account"
+      }
+    },
+    {
+      "from": {
+        "node": "from",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "until",
+        "pin": "value"
+      },
+      "to": {
+        "node": "read",
+        "pin": "until"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "error"
+      },
+      "to": {
+        "node": "errArgs",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "errArgs",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "markError",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "adAccount"
+      },
+      "to": {
+        "node": "markError",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "errArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markError",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "markError",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "errored",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "markError",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "errored",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "errStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errored",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "zero",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errored",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "days"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "adAccount"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "adAccount"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "campaigns",
+        "pin": "records"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "campaigns"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chunks",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "chunks",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "upArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "upArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "value"
+      },
+      "to": {
+        "node": "accArgs",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "accArgs",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "markRead",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "adAccount"
+      },
+      "to": {
+        "node": "markRead",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "accArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markRead",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "markRead",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "markRead",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "readStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "days"
+      }
+    }
+  ]
+}
