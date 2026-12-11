@@ -172,3 +172,16 @@ func (i *imageProvider) GenerateImages(ctx context.Context, in providers.ImageIn
 	}
 	return out, err
 }
+
+// Lookup records one call to a paid data service that is not a model
+// (forge 62k-2: an enrichment provider's lookups, feature "enrich"):
+// provider and operation (as the model), the service's HTTP status, no
+// tokens and no price, so Usage counts lookups by provider and status.
+func (r *Recorder) Lookup(ctx context.Context, feature, provider, op string, status int, start time.Time) {
+	if r == nil {
+		return
+	}
+	rec := newRecord(ctx, feature, provider, op, nil, start)
+	rec.Status = uint16(status)
+	r.Record(ctx, rec, aisettings.Tokens{})
+}

@@ -782,7 +782,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// tasks, …): a new feature adds a file there, not lines here
 		var gitMirrors volumeservice.Mirrors // the mirrored Volumes (forge 24e), set once the file events exist
 		var imageProvider providers.Images   // set once the AI provider is made (forge 35f-7)
-		wiringEnv = &wiring.Env{ConnectorDeps: &connectorDeps, ConnectionDeps: &connectionDeps, OAuth: &oauthDeps, Files: &transcriptFiles, Images: &imageProvider, Locator: loc, Records: &recordDeps, Mirrors: &gitMirrors, KB: &kbToolDeps}
+		var usageRecorder *usage.Recorder    // set once it is made (forge 62k-2)
+		wiringEnv = &wiring.Env{ConnectorDeps: &connectorDeps, ConnectionDeps: &connectionDeps, OAuth: &oauthDeps, Files: &transcriptFiles, Images: &imageProvider, Usage: &usageRecorder, Locator: loc, Records: &recordDeps, Mirrors: &gitMirrors, KB: &kbToolDeps}
 		if err := wiring.ContributeAll(registry, wiringEnv); err != nil {
 			return err
 		}
@@ -1031,6 +1032,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		})
 		defer recorder.Close()
 		imageProvider = usage.ImageProvider(provider, "gemini", recorder)
+		usageRecorder = recorder
 		usageService := usageproxy.Use(loc, func() usageservice.Service { return usageimpl.CreateService(usageimpl.WithDB(gdb)) })
 		embedService := embedproxy.Use(loc, func() embedservice.Service {
 			// The embedding model is ai.embedding's from the catalog, of any

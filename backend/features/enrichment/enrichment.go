@@ -10,8 +10,10 @@
 package enrichment
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
@@ -275,3 +277,10 @@ func Contract() connectors.Contract {
 func Contribute(reg *extensions.Registry) {
 	connectors.ContributeBuiltins(reg, "enrichment", []connectors.Contract{Contract()}, nil)
 }
+
+// Meter counts one lookup a provider type made (forge 62k-2): the
+// provider, the operation, the outside service's HTTP status (404 when it
+// knew nothing) and when it started. Serve hands the types one that
+// writes a usage record of feature "enrich" (usage.Recorder.Lookup); nil
+// counts nothing.
+type Meter func(ctx context.Context, provider, op string, status int, start time.Time)

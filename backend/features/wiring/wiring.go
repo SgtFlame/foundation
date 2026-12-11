@@ -37,6 +37,7 @@ import (
 	"sync"
 
 	"github.com/SgtFlame/foundation/backend/features/ai/providers"
+	"github.com/SgtFlame/foundation/backend/features/usage"
 	"github.com/SgtFlame/foundation/backend/features/apps/services/appservice"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
@@ -111,6 +112,9 @@ type Env struct {
 	// Images is the AI image provider, usage-recorded (forge 35f-7), set
 	// once the AI provider is made.
 	Images *providers.Images
+	// Usage is the usage recorder, set once it is made (forge 62k-2:
+	// enrichment providers count their lookups).
+	Usage **usage.Recorder
 	// KB is the knowledge base's root and services (forge 35a-2), set once
 	// they are made.
 	KB *kbtools.Deps
@@ -209,6 +213,14 @@ func (e *Env) ImageProvider() providers.Images {
 		return nil
 	}
 	return *e.Images
+}
+
+// Recorder is the usage recorder, or nil before it is made.
+func (e *Env) Recorder() *usage.Recorder {
+	if e == nil || e.Usage == nil {
+		return nil
+	}
+	return *e.Usage
 }
 
 // Executable is this binary's path, for features that parse in a child
