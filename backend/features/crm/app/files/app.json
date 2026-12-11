@@ -128,6 +128,27 @@
       "action": "entity:crmProspect.delete",
       "title": "Delete an expired prospect",
       "description": "Deletes the target prospect once it is new or dismissed and older than the retention setting; sent by the CRM app's retention trigger only"
+    },
+    {
+      "type": "prospect.findPeople",
+      "graph": "cmd-crm-prospect-findPeople",
+      "action": "entity:crmProspect.update",
+      "title": "Find a prospect's decision makers",
+      "description": "Looks in the target company prospect's posts and on its website's team and about pages for the people who decide to buy, in the background; they land as person prospects with the page or post that names them, never with an email or phone"
+    },
+    {
+      "type": "prospect.savePeople",
+      "graph": "cmd-crm-prospect-savePeople",
+      "action": "entity:crmProspect.update",
+      "title": "Save a prospect's decision makers",
+      "description": "Writes the decision makers found for the target company prospect as person prospects in one commit; sent by the CRM app's decision-maker job only"
+    },
+    {
+      "type": "prospect.toCrm",
+      "graph": "cmd-crm-prospect-toCrm",
+      "action": "entity:crmProspect.update",
+      "title": "Add a prospect to the CRM",
+      "description": "Adds the target company prospect to the CRM as a company with its website (which starts its research), or links the company already there by domain, and a contact for each person prospect chosen (all not dismissed when none are named), with name, title and where they were found but no email; marks them added. args {people?}"
     }
   ],
   "queries": [
@@ -276,7 +297,7 @@
       "graph": "fn-crm-prospects",
       "title": "Prospects",
       "effect": "read",
-      "description": "Lists prospects (newest first) of a watch or of every watch the caller may read, by state (new when left out), each with its fit, why it fits, its signals and the posts behind it"
+      "description": "Lists prospects (newest first) of a watch or of every watch the caller may read, by state (new when left out) and kind (company when left out), each with its fit, why it fits, its signals, the posts behind it and, for a company, its decision makers with their roles"
     }
   ],
   "settings": {
@@ -370,6 +391,12 @@
       "title": "Old prospects are deleted",
       "description": "Every day at 03:00 UTC, deletes new and dismissed prospects older than prospectRetentionDays (forge 63m-2)",
       "graph": "crm-onProspectRetention"
+    },
+    {
+      "id": "onPeopleAsked",
+      "title": "Decision makers asked for",
+      "description": "Enqueues the decision-maker job as the app when a company prospect's people are looked for (forge 63m-3)",
+      "graph": "crm-onPeopleAsked"
     }
   ]
 }

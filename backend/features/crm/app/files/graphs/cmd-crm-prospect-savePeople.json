@@ -1,0 +1,626 @@
+{
+  "id": "cmd-crm-prospect-savePeople",
+  "name": "crm.prospect.savePeople",
+  "description": "Writes the decision makers found for the target company prospect in one commit (forge 63m-3), sent by the decision-maker job as the app: a person prospect for each (id from the company prospect and the name, so a person is found once), with their role, the company prospect, the page or post that names them and the sentence that does, the company's fit, watch and owner; a person found before gets the new source and role. Never an email, phone or profile. Marks the company prospect's look done (or failed with the note).",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:crm",
+  "spec": {
+    "command": "prospect.savePeople",
+    "title": "Save a prospect's decision makers",
+    "description": "Saves the decision makers found for the target company prospect: people [{name, role, source, kind, title, quote}], note; or failed with a note. Sent by the CRM app's decision-maker job only.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "people": {
+          "type": "array",
+          "description": "The decision makers: [{name, role, source (url), kind (post, team, about), title, quote}]",
+          "items": {
+            "type": "object"
+          }
+        },
+        "failed": {
+          "type": "boolean",
+          "description": "The look failed; note says why"
+        },
+        "note": {
+          "type": "string",
+          "description": "What it read, or why it failed, in plain words"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "crmProspect",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "kQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {company: target}, fields: [\"name\", \"posts\", \"role\"], limit: 200}"
+      }
+    },
+    {
+      "id": "known",
+      "type": "records.query",
+      "title": "Its people found before",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What to write",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let p = state;\nlet at = date(time).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet failed = args?.failed ?? false;\nlet given = filter(args?.people ?? [], trim(string(#?.name ?? \"\")) != \"\" \u0026\u0026 !(string(#.name) contains \"@\"));\nlet rows = map(given, { let x = #; let slug = join(filter(split(lower(trim(string(x.name))), \"\"), # matches \"^[a-z0-9-]$\" || # == \" \"), \"\");\n  let id = target + \"-\" + replace(trim(slug), \" \", \"_\");\n  let post = {site: string(x?.kind ?? \"\") == \"post\" ? \"post\" : \"web\", url: string(x?.source ?? \"\"), kind: string(x?.kind ?? \"\"), title: string(x?.title ?? \"\"), quote: string(x?.quote ?? \"\")};\n  ({id: id, name: trim(string(x.name)), role: string(x?.role ?? \"\"), post: post, old: find(known ?? [], string(#._id) == id)}) });\nlet byId = groupBy(rows, .id);\nlet uniqRows = map(keys(byId), byId[#][0]);\n{problem: p == nil ? \"there is no prospect \" + target\n   : string(me ?? \"\") != \"app\" ? \"only the CRM's decision-maker job saves people\"\n   : string(p?.kind ?? \"\") != \"company\" ? \"people are saved on a company prospect\" : \"\",\n set: failed ? {peopleState: \"failed\", peopleNote: string(args?.note ?? \"the look failed\")}\n   : {peopleState: \"done\", peopleNote: string(args?.note ?? \"\"), peopleFound: len(uniqRows)},\n creates: failed ? [] : map(filter(uniqRows, #.old == nil), ({id: #.id, values: {kind: \"person\", name: #.name, role: #.role != \"\" ? #.role : nil, companyName: string(p?.name ?? \"\"),\n    company: target, watch: string(p?.watch ?? \"\"), foundBy: string(p?.foundBy ?? \"community\"), posts: [#.post], fit: p?.fit, whyFits: (#.role != \"\" ? #.role : \"Named\") + \" at \" + string(p?.name ?? \"the company\"),\n    state: \"new\", foundAt: at, lastSeen: at, owner: string(p?.owner ?? \"\") != \"\" ? string(p.owner) : nil, basis: \"legitimate interest: B2B prospecting from a public post or the company's own site\"}})),\n updates: failed ? [] : map(filter(uniqRows, #.old != nil), { let r = #; let urls = map(r.old?.posts ?? [], string(#?.url ?? \"\"));\n    ({id: r.id, set: {role: r.role != \"\" ? r.role : string(r.old?.role ?? \"\"), posts: r.post.url in urls ? (r.old?.posts ?? []) : flatten([[r.post], r.old?.posts ?? []])[:20], lastSeen: at}}) })}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "The company prospect",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    },
+    {
+      "id": "creates",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.creates"
+      }
+    },
+    {
+      "id": "eachNew",
+      "type": "flow.forEach",
+      "title": "Each new person",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.id)"
+      }
+    },
+    {
+      "id": "newValues",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.values"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "Make them",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    },
+    {
+      "id": "updates",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.updates"
+      }
+    },
+    {
+      "id": "eachOld",
+      "type": "flow.forEach",
+      "title": "Each person found before",
+      "position": {
+        "x": 2720,
+        "y": 400
+      }
+    },
+    {
+      "id": "oldId",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.id)"
+      }
+    },
+    {
+      "id": "oldSet",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.set"
+      }
+    },
+    {
+      "id": "add",
+      "type": "records.update",
+      "title": "Add the source",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "kQuery",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "kQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "known",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "known",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "known"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "creates",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "eachNew",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "creates",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachNew",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachNew",
+        "pin": "item"
+      },
+      "to": {
+        "node": "newId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachNew",
+        "pin": "item"
+      },
+      "to": {
+        "node": "newValues",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachNew",
+        "pin": "body"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "newValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updates",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "eachNew",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "eachOld",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "updates",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachOld",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachOld",
+        "pin": "item"
+      },
+      "to": {
+        "node": "oldId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachOld",
+        "pin": "item"
+      },
+      "to": {
+        "node": "oldSet",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachOld",
+        "pin": "body"
+      },
+      "to": {
+        "node": "add",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "oldId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "oldSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "set"
+      }
+    }
+  ]
+}
