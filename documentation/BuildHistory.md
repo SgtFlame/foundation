@@ -1896,3 +1896,7 @@ Built in forge 62i-2 (`documentation/GTM.md` › *Built in forge 62i-2*).
 ### Part 62i-3: revenue queries and widgets
 
 Built in forge 62i-3 (`documentation/GTM.md` › *Built in forge 62i-3*): the live queries `gtm.revenueStats` and `gtm.revenueCohorts`, and three revenue widgets in Dashboards' `gtm` template.
+
+### Part 62i-4: the strategist reads revenue
+
+Built in forge 62i-4 (`documentation/GTM.md` › *Built in forge 62i-4*): the GTM strategist's `gtm.revenue` and `gtm.cohorts` tools, `mui.chart` stacking negative values below zero, the `paid` icon. Part 62i is done.
