@@ -72,6 +72,12 @@
       "name": "After paying, go to",
       "type": "text",
       "description": "The page a customer lands on after paying an invoice online, such as your site's thank-you page; Pay now links are made only once it and the Stripe connection are set"
+    },
+    {
+      "id": "brandColor",
+      "name": "Brand colour",
+      "type": "text",
+      "description": "The colour of headings, rules and table heads on invoices and quotes, like #1f6feb; blue when empty"
     }
   ],
   "access": {

@@ -82,3 +82,25 @@ Invoices, quotes, payments and credit notes are written only by the app's comman
 - A failed renewal only marks the subscription past due; nobody is told yet.
 - The subscribe and portal links run as the caller, who needs to be able to use the Stripe connection.
 - Recurring dates are days in UTC.
+
+## Built in forge 55e: invoice and quote PDFs
+
+**Render PDF** (`features/text/pdfdoc`, node `pdf.render`, wired in `features/wiring/pdf.go`):
+
+- **A simplified layout, not HTML.** A document is `{size: letter|a4, title, author, accent: #rrggbb, footer, blocks}`. The blocks are `heading` (level 1 to 3), `text` (with line breaks, `bold`, `muted`, `size`, `align`), `link` (an `https://`, `http://` or `mailto:` URL only), `columns` (1 to 4 side by side, holding headings, text, links, rules and space), `table` (`head`, `rows`, relative `widths`, `aligns`; the head row repeats on each page), `totals` (right-aligned label and value lines, some bold), `rule` and `space`. `pdfdoc.Check` refuses anything else, and also more than 2000 blocks or rows, 12 columns, or 10 000 characters of text. Pages are numbered in the footer.
+- **Drawn in a child process.** The drawing uses go-pdf/fpdf (MIT) with the core fonts, so characters outside cp1252 print as `?`. It runs in a child of the same binary, as charts do: `FOUNDATION_PDF_CHILD`, the layout as JSON on stdin, the PDF on stdout, 10 seconds, 256 MB of heap and two children at a time (`pdfdoc.Child`; `pdfdoc.InProcess` in tests). Both `cli/main.go`s check `pdfdoc.ChildRequested()` first. The node gives the PDF as base64 for *Upload file* (encoding base64), a file name made from the title, and `problem` when the layout is refused. It never fails the run.
+
+**The billing app's documents**:
+
+- **Fields.** `billingInvoice` and `billingQuote` have `pdf` (a file), `pdfOf` (what the PDF shows) and `pdfAt`. `billingSettings.brandColor` colours headings, rules and table heads.
+- **Drawn again on every change that shows.** `pdfOf` is a fingerprint: the JSON of the fields a PDF prints (status, number, customer, contact, dates, lines, amounts, currency, notes and the Pay now link). The triggers `onInvoiceDoc` and `onQuoteDoc` (with `ownChanges`, so payments and issuing by the app count) enqueue `billing-renderPdf` as the app whenever the record's fingerprint differs from its `pdfOf`. Each change gets its own job (id `billing-pdf-<id>-<seq>`), keyed by the document so they run in order. Keeping a PDF changes nothing the fingerprint covers, so it never starts another job.
+- **The layout.** `billing-renderPdf` reads the document, its CRM company and contact, and the business settings. It skips a document whose PDF is already current. Otherwise it lays out the business's name, address and email; INVOICE or QUOTE with the number, dates and a stamp (DRAFT, PAID, VOID, ACCEPTED, DECLINED, EXPIRED); Bill to or Prepared for; the lines as a table; subtotal, tax and total, and for an invoice what was paid and credited and the balance due; the Pay now link while an invoice is open or partly paid; the notes; and the settings' footer. It draws the PDF, uploads it for the document's type and keeps it with `billing.invoice.setPdf` or `billing.quote.setPdf` `{file, of, at}`. Those commands refuse a drawing whose `of` no longer matches the record, so an old PDF never replaces a newer one, and a later job draws the change.
+- **For people and Mail.** The tool `billing.documentPdf {document}` (as the caller) answers with `pdf {url, name, drawnAt, current}` (the URL is served only to those who may read the document) and an email `draft {to, subject, body, attachments}`. The draft goes to the contact and names the total or the balance due, with the Pay now link for an unpaid invoice. The PDF is attached as a file held by the document (`heldBy {entity, record, field: "pdf"}`), so Mail may send it.
+
+**Tests**: Foundation's `text/pdfdoc` tests cover a one-page and a many-page document, refused layouts, and the child process. `text/nodes` `TestRenderPDF` covers the node. Forge's `starter/crm` `TestBillingPdf` checks that a draft, then the issued and the paid invoice, each get a new PDF, that a stale `setPdf` is refused, `documentPdf`'s link, freshness and draft, and a quote.
+
+**Limits** (★):
+- No logo, only the brand colour. The core fonts have no characters past Western European ones.
+- Every drawing keeps a new file, and older ones are not deleted.
+- A change to the customer's name or the business settings does not redraw existing PDFs.
+- The `download` action and the PDF in the billing app's pages come with the Billing app (55g).

@@ -133,6 +133,24 @@
       "name": "Accepted at",
       "type": "dateTime",
       "description": "When it was accepted"
+    },
+    {
+      "id": "pdf",
+      "name": "PDF",
+      "type": "file",
+      "description": "The quote as a PDF, drawn again by the billing app whenever what it shows changes"
+    },
+    {
+      "id": "pdfOf",
+      "name": "PDF drawn from",
+      "type": "longText",
+      "description": "What the PDF shows, as the billing app last drew it: when the quote no longer matches, a new PDF is on its way"
+    },
+    {
+      "id": "pdfAt",
+      "name": "PDF drawn",
+      "type": "dateTime",
+      "description": "When the PDF was drawn"
     }
   ],
   "indexes": [
@@ -153,7 +171,8 @@
     "delete": "false",
     "commands": [
       "billing.quote.save",
-      "billing.quote.accept"
+      "billing.quote.accept",
+      "billing.quote.setPdf"
     ]
   }
 }
