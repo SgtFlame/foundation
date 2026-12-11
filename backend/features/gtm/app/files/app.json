@@ -450,6 +450,25 @@
       "agentWarning": "An SDR agent writes the drafts of one sequence's emails"
     },
     {
+      "id": "sequenceRunner",
+      "title": "Sequence runner",
+      "description": "Granted by the Go to market app to a sequence's own workflow agent on that sequence (forge 62l-3): reads the sequence, its enrollments and SDR agent and queues its emails, whoever published it; grant it to no one",
+      "actions": [
+        "entity:gtmSequence.read",
+        "entity:gtmEnrollment.read",
+        "entity:gtmSdrAgent.read",
+        "entity:gtmSequenceSend.read",
+        "entity:gtmSequenceSend.create"
+      ],
+      "rowRules": {
+        "gtmSequence": "principal.hasRole('sequenceRunner', record._id ?? \"\")",
+        "gtmEnrollment": "principal.hasRole('sequenceRunner', record.sequence ?? \"\")",
+        "gtmSdrAgent": "principal.hasRole('sequenceRunner', record.sequence ?? \"\")",
+        "gtmSequenceSend": "principal.hasRole('sequenceRunner', record.sequence ?? \"\")"
+      },
+      "agentWarning": "A sequence's workflow reads its enrollments and queues its emails"
+    },
+    {
       "id": "revenueKeeper",
       "title": "Revenue keeper",
       "description": "Held by the Go to market app itself (forge 62i-1) so it can read billing's subscriptions and settings and keep each one's MRR and movements; grant it to no one",
@@ -856,6 +875,12 @@
       "graph": "gtm-onSdrAgent",
       "title": "An SDR agent was set",
       "description": "Gives the agent the SDR agent role on its sequence, once"
+    },
+    {
+      "id": "onSequenceRunner",
+      "graph": "gtm-onSequenceRunner",
+      "title": "A sequence was made",
+      "description": "Gives the sequence's own workflow agent the Sequence runner role on it, as the app, so its email steps run whoever published it (forge 62l-3)"
     },
     {
       "id": "onSequenceDraft",
