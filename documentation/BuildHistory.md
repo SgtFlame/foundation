@@ -1914,3 +1914,7 @@ Built in forge 62j-5 (`documentation/GTM.md` › *Built in forge 62j-5*): the li
 ### Part 62j-6: ad spend
 
 Built in forge 62j-6 (`documentation/Ads.md`, `documentation/GTM.md` › *Built in forge 62j-6*): the read-only contract `ads.reporting@1`, the Ads test server `adstest.ads` and the suite `ads/contracttest`; the Go to market app's `gtmAdAccount` and `gtmAdSpend`, kept by the keyed `gtm-adSpendSync` job, and actual ad spend in `gtm.roi`. Later ad network types (62j-7) only implement the contract and pass the suite. A connector's `auth` error marks the whole connection failed until it is updated: test an account's own error with a non-retryable code such as `notFound`.
+
+### Part 62j-7: Google Ads, Meta and LinkedIn Ads
+
+Built in forge 62j-7 (`documentation/Ads.md` › *Built in forge 62j-7*): `ads.google` (Google Ads API v26, developer token), `ads.meta` (Graph v27.0) and `ads.linkedin` (LinkedIn-Version 202611), each passing `ads/contracttest` against a simulator, wired in `wiring/ads.go`; the google, meta and linkedin OAuth providers declare the ads scopes. A new ad network only implements the contract and passes the suite. Rest.li query values (`dateRange`, `List(...)`) are written by hand, never through `url.Values`.
