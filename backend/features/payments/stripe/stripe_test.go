@@ -1,0 +1,238 @@
+package stripe_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
+	"github.com/SgtFlame/foundation/backend/features/connectors/hooks/verify"
+	"github.com/SgtFlame/foundation/backend/features/payments"
+	"github.com/SgtFlame/foundation/backend/features/payments/contracttest"
+	"github.com/SgtFlame/foundation/backend/features/payments/stripe"
+	"github.com/SgtFlame/foundation/backend/features/payments/stripe/stripesim"
+)
+
+const key = "sk_test_ledgerly"
+
+func ctx() adapter.Context {
+	return adapter.Context{Context: context.Background(), Contract: payments.ContractRef, Args: features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{TenantID: 1}}}
+}
+
+func conn(settings string) adapter.Connection {
+	return adapter.Connection{ID: "c1", Type: stripe.TypeID, Tenant: 1, Settings: json.RawMessage(settings)}
+}
+
+func setup(t *testing.T) (*stripesim.Sim, stripe.Options) {
+	sim := stripesim.New()
+	srv := httptest.NewServer(sim)
+	t.Cleanup(srv.Close)
+	return sim, stripe.Options{BaseURL: srv.URL, HTTP: srv.Client(), Poll: time.Millisecond}
+}
+
+func caller(t *testing.T, o stripe.Options, settings string) (contracttest.Caller, *stripe.Session) {
+	t.Helper()
+	sess, err := stripe.Open(conn(settings), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(op string, args any) (json.RawMessage, error) {
+		raw, _ := json.Marshal(args)
+		c := ctx()
+		c.Operation = op
+		return sess.Call(c, op, raw)
+	}, sess
+}
+
+// The suite through pushed events: the type registers its endpoint, and
+// each push the simulator signs is received.
+func TestContractSuitePushed(t *testing.T) {
+	sim, o := setup(t)
+	im := stripe.Impl(o)
+	reg, secret, err := im.Register.Register(ctx(), conn(`{"secretKey":"`+key+`"}`), "https://axiom.test/hooks/cx/h1", nil)
+	if err != nil || reg.ID == "" || !strings.HasPrefix(secret, "whsec_") {
+		t.Fatalf("register: %+v %q %v", reg, secret, err)
+	}
+	settings := `{"secretKey":"` + key + `","hookSecret":"` + secret + `"}`
+	call, _ := caller(t, o, settings)
+	var names []string
+	events := func() ([]string, error) {
+		for _, p := range sim.Pushes(key) {
+			evs, err := im.Receive.Receive(ctx(), conn(settings), adapter.Callback{Method: "POST", Header: p.Header, Body: p.Body, ReceivedAt: time.Now()})
+			if err != nil {
+				return nil, err
+			}
+			for _, e := range evs {
+				names = append(names, e.Name)
+			}
+		}
+		return names, nil
+	}
+	contracttest.Run(t, call, contracttest.Options{
+		Pay:         func(id string) error { return sim.Pay(key, id) },
+		FailPayment: func(id string) error { return sim.FailPayment(key, id) },
+		Renew:       func(id string) error { return sim.Renew(key, id) },
+		Events:      events,
+	})
+}
+
+// The suite through the polled event list.
+func TestContractSuiteWatched(t *testing.T) {
+	sim, o := setup(t)
+	call, sess := caller(t, o, `{"secretKey":"`+key+`"}`)
+	last, seen, err := sess.WatchOnce(ctx(), "", false, nil) // starts at the newest event
+	if err != nil || !seen {
+		t.Fatal(err)
+	}
+	var names []string
+	events := func() ([]string, error) {
+		var err error
+		last, seen, err = sess.WatchOnce(ctx(), last, seen, func(e adapter.Event) error {
+			names = append(names, e.Name)
+			if !strings.Contains(string(e.Cursor), e.ID) {
+				t.Fatalf("cursor %s for %s", e.Cursor, e.ID)
+			}
+			return nil
+		})
+		return names, err
+	}
+	contracttest.Run(t, call, contracttest.Options{
+		Pay:         func(id string) error { return sim.Pay(key, id) },
+		FailPayment: func(id string) error { return sim.FailPayment(key, id) },
+		Renew:       func(id string) error { return sim.Renew(key, id) },
+		Events:      events,
+	})
+}
+
+func TestWatchPagesOldestFirst(t *testing.T) {
+	sim, o := setup(t)
+	call, sess := caller(t, o, `{"secretKey":"`+key+`"}`)
+	for _, before := range []bool{false, true} {
+		t.Run(map[bool]string{false: "from an empty account", true: "after a cursor"}[before], func(t *testing.T) {
+			watchPages(t, sim, call, sess, before)
+		})
+	}
+}
+
+func watchPages(t *testing.T, sim *stripesim.Sim, call contracttest.Caller, sess *stripe.Session, before bool) {
+	pay := func(k string) {
+		raw, err := call("checkout.create", map[string]any{"key": k, "mode": "payment",
+			"lines": []map[string]any{{"name": "x", "unitAmount": 100, "currency": "usd"}}, "successUrl": "https://ledgerly.test/"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var s payments.Session
+		_ = json.Unmarshal(raw, &s)
+		if err := sim.Pay(key, s.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if before {
+		pay("before")
+	}
+	last, seen, _ := sess.WatchOnce(ctx(), "", false, nil)
+	// 150 sessions paid make 300 events: more than one page.
+	for i := 0; i < 150; i++ {
+		pay(map[bool]string{false: "a", true: "b"}[before] + strconv.Itoa(i))
+	}
+	var ids []string
+	_, _, err := sess.WatchOnce(ctx(), last, seen, func(e adapter.Event) error { ids = append(ids, e.ID); return nil })
+	if err != nil || len(ids) != 300 {
+		t.Fatalf("%d events, %v", len(ids), err)
+	}
+	for i := 1; i < len(ids); i++ {
+		if ids[i] <= ids[i-1] && len(ids[i]) <= len(ids[i-1]) {
+			t.Fatalf("not oldest first at %d: %s after %s", i, ids[i], ids[i-1])
+		}
+	}
+}
+
+func TestReceiveRefusesBadSignatures(t *testing.T) {
+	_, o := setup(t)
+	im := stripe.Impl(o)
+	body := []byte(`{"id":"evt_1","type":"invoice.paid","created":1765400000,"data":{"object":{"object":"invoice","id":"in_1","status":"paid","parent":{"subscription_details":{"subscription":"sub_1"}}}}}`)
+	h := verify.Sign(verify.Stripe, "whsec_other", body, time.Now())
+	if _, err := im.Receive.Receive(ctx(), conn(`{"secretKey":"`+key+`","hookSecret":"whsec_right"}`), adapter.Callback{Header: h, Body: body, ReceivedAt: time.Now()}); contracttest.Code(err) != "auth" {
+		t.Fatalf("a wrong signature: %v", err)
+	}
+	// A dashboard endpoint's secret is taken too.
+	evs, err := im.Receive.Receive(ctx(), conn(`{"secretKey":"`+key+`","hookSecret":"whsec_right","webhookSecret":"whsec_other"}`), adapter.Callback{Header: h, Body: body, ReceivedAt: time.Now()})
+	if err != nil || len(evs) != 1 || evs[0].Name != "invoicePaid" {
+		t.Fatalf("%v %v", evs, err)
+	}
+	var n struct {
+		Object payments.Invoice `json:"object"`
+	}
+	_ = json.Unmarshal(evs[0].Payload, &n)
+	if n.Object.Subscription != "sub_1" {
+		t.Fatalf("the invoice's subscription from its parent: %+v", n.Object)
+	}
+	// An old signature is a replay.
+	old := verify.Sign(verify.Stripe, "whsec_right", body, time.Now().Add(-time.Hour))
+	if _, err := im.Receive.Receive(ctx(), conn(`{"secretKey":"`+key+`","hookSecret":"whsec_right"}`), adapter.Callback{Header: old, Body: body, ReceivedAt: time.Now()}); err == nil {
+		t.Fatal("a signature an hour old was taken")
+	}
+}
+
+func TestRegisterAgainReplacesTheEndpoint(t *testing.T) {
+	sim, o := setup(t)
+	im := stripe.Impl(o)
+	c := conn(`{"secretKey":"` + key + `"}`)
+	r1, s1, err := im.Register.Register(ctx(), c, "https://axiom.test/hooks/cx/h1", []string{"invoice.paid"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2, s2, err := im.Register.Register(ctx(), c, "https://axiom.test/hooks/cx/h1", []string{"invoice.paid"})
+	if err != nil || r2.ID == r1.ID || s2 == s1 {
+		t.Fatalf("registered again: %v %v", r2, err)
+	}
+	if w := sim.Webhooks(key); len(w) != 1 {
+		t.Fatalf("endpoints: %v", w)
+	}
+	r3, s3, err := im.Register.Update(ctx(), c, r2, "https://axiom.test/hooks/cx/h2", []string{"invoice.paid", "customer.subscription.updated"})
+	if err != nil || r3.ID != r2.ID || s3 != "" {
+		t.Fatalf("update: %v %q %v", r3, s3, err)
+	}
+	if w := sim.Webhooks(key); len(w["https://axiom.test/hooks/cx/h2"]) != 2 {
+		t.Fatalf("endpoints: %v", w)
+	}
+	if err := im.Register.Unregister(ctx(), c, r3); err != nil || len(sim.Webhooks(key)) != 0 {
+		t.Fatalf("unregister: %v", err)
+	}
+	if err := im.Register.Unregister(ctx(), c, r3); err != nil {
+		t.Fatalf("unregistering one already gone: %v", err)
+	}
+}
+
+func TestErrors(t *testing.T) {
+	sim, o := setup(t)
+	call, _ := caller(t, o, `{"secretKey":"`+key+`"}`)
+	sim.Fault("GET", "/v1/balance", 429, 1, "invalid_request_error", "Too many requests")
+	if _, err := call("check", map[string]any{}); contracttest.Code(err) != "rateLimited" {
+		t.Fatalf("429: %v", err)
+	}
+	sim.Fault("GET", "/v1/balance", 500, 1, "api_error", "boom")
+	if _, err := call("check", map[string]any{}); contracttest.Code(err) != "unavailable" {
+		t.Fatalf("500: %v", err)
+	}
+	bad, _ := caller(t, o, `{"secretKey":"pk_test_wrong"}`)
+	if _, err := bad("check", map[string]any{}); contracttest.Code(err) != "auth" {
+		t.Fatalf("a publishable key: %v", err)
+	}
+	if _, err := stripe.Open(conn(`{}`), o); contracttest.Code(err) != "auth" {
+		t.Fatalf("no key: %v", err)
+	}
+}
+
+func TestCamel(t *testing.T) {
+	for in, want := range map[string]string{"requires_payment_method": "requiresPaymentMethod", "past_due": "pastDue", "paid": "paid", "no_payment_required": "noPaymentRequired"} {
+		if got := stripe.Camel(in); got != want || stripe.Snake(want) != in {
+			t.Fatalf("%s: %s / %s", in, got, stripe.Snake(want))
+		}
+	}
+}

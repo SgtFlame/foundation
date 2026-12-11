@@ -1,0 +1,95 @@
+{
+  "id": "billing",
+  "name": "Billing",
+  "icon": "receipt_long",
+  "description": "Invoicing, payments and expenses for a small business, on a small ledger that is always right (forge 55): money in exact decimal, journal entries that always balance, closed months that never change. Quotes, invoices, Stripe payments and subscriptions, expenses and an accountant's QuickBooks or Xero come in later parts.",
+  "entities": [
+    "billingAccount",
+    "billingPeriod",
+    "billingEntry",
+    "billingLine",
+    "billingBalance"
+  ],
+  "commands": [
+    {
+      "type": "entry.post",
+      "graph": "cmd-billing-entry-post",
+      "action": "entity:billingEntry.create",
+      "title": "Post a journal entry",
+      "description": "Posts a balanced journal entry (target: the entry's id; args date YYYY-MM-DD, memo, lines [{account, debit or credit, memo?}], sourceKind?, sourceId?), or reverses one (args date, reverses: the entry's id). Refused, with nothing written, when the debits and credits differ, an account is missing or inactive, or the month is closed. Its lines and the accounts' balances commit with it."
+    },
+    {
+      "type": "period.close",
+      "graph": "cmd-billing-period-close",
+      "action": "entity:billingPeriod.update",
+      "title": "Close a month",
+      "description": "Closes the target month (YYYY-MM) so nothing more posts in it; only the billing Owner (or the tenant's Owner) may."
+    }
+  ],
+  "queries": [
+    {
+      "name": "trialBalance",
+      "graph": "qry-billing-trialBalance",
+      "description": "A month's trial balance (params period YYYY-MM): each account's debits, credits and net, the totals, and whether they balance."
+    }
+  ],
+  "tools": [
+    {
+      "name": "setup",
+      "graph": "fn-billing-setup",
+      "title": "Set up the chart of accounts",
+      "effect": "write",
+      "description": "Makes the small-business chart of accounts (bank, receivables, payables, sales tax, equity, sales, subscriptions, expense accounts) where it is missing; returns how many accounts it made."
+    },
+    {
+      "name": "trialBalance",
+      "graph": "fn-billing-trialBalance",
+      "title": "Read a month's trial balance",
+      "effect": "read",
+      "description": "Each account's debits, credits and net in a month (args period YYYY-MM), the totals and whether they balance."
+    }
+  ],
+  "roles": [
+    {
+      "id": "owner",
+      "title": "Billing owner",
+      "description": "Everything in billing, closing months too",
+      "installer": true,
+      "actions": [
+        "entity:billingAccount.*",
+        "entity:billingPeriod.*",
+        "entity:billingEntry.*",
+        "entity:billingLine.*",
+        "entity:billingBalance.*"
+      ]
+    },
+    {
+      "id": "bookkeeper",
+      "title": "Bookkeeper",
+      "description": "Posts entries and keeps the books; does not close months or change payment settings",
+      "actions": [
+        "entity:billingAccount.*",
+        "entity:billingPeriod.*",
+        "entity:billingEntry.*",
+        "entity:billingLine.*",
+        "entity:billingBalance.*"
+      ]
+    },
+    {
+      "id": "viewer",
+      "title": "Billing viewer",
+      "description": "Reads the books and reports",
+      "actions": [
+        "entity:billingAccount.read",
+        "entity:billingPeriod.read",
+        "entity:billingEntry.read",
+        "entity:billingLine.read",
+        "entity:billingBalance.read"
+      ]
+    }
+  ],
+  "requires": {
+    "primitives": [],
+    "apps": []
+  }
+}

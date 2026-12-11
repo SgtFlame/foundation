@@ -265,3 +265,7 @@ For Forge's *Call connector* ([Connectors.md › Built in slice 46](Connectors.m
 
 ## Changed in forge 35e
 - ***Call graph*** with *Catch failures* keeps the `error` a callee returns itself (a Return's `error` output) and sets `""` only when it gives none; before, a caught call that returned normally always read `""`, hiding the callee's refusal. Test: `engine` `TestCallGraphCatchKeepsTheCalleesError`.
+
+## Changed in forge 55a
+
+- Expressions (the Expression node and every graph expression, workflows' parameters, prefabs' `=` expressions) have the exact-decimal functions `dec`, `decAdd`, `decSub`, `decMul`, `decDiv`, `decRound`, `decSum`, `decCmp`, `decNeg`, `decAbs` (`decimal.Functions`, `Billing.md` › *Built in forge 55a*): work out money with them, never with `+` and `*` on floats.

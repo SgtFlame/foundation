@@ -7,6 +7,7 @@ package workflows
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/SgtFlame/foundation/backend/features/decimal"
 	"regexp"
 	"strings"
 	"sync"
@@ -158,7 +159,7 @@ func Eval(src string, env map[string]any) (any, error) {
 		p = v.(*vm.Program)
 	} else {
 		var err error
-		if p, err = expr.Compile(src, expr.AllowUndefinedVariables()); err != nil {
+		if p, err = expr.Compile(src, append([]expr.Option{expr.AllowUndefinedVariables()}, decimal.Functions...)...); err != nil {
 			return nil, fmt.Errorf("%s: %s", src, firstLine(err.Error()))
 		}
 		programs.Store(src, p)

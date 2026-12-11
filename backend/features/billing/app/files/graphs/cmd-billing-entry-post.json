@@ -1,0 +1,1285 @@
+{
+  "id": "cmd-billing-entry-post",
+  "name": "billing.entry.post",
+  "description": "Posts a journal entry (forge 55a): the entry (the target), its lines and the balances of its accounts in its month commit as one batch that also changes the month's period record, so a posting and the month's close are strictly ordered. Refused with nothing written when the entry already exists, the date is not YYYY-MM-DD, there are fewer than two lines, an account is missing or inactive, a line is not exactly one of a debit or a credit above zero, the debits and credits differ in exact decimal, or the month is closed. With reverses, it posts the opposite of that entry's lines and marks it reversed.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:billing",
+  "spec": {
+    "command": "entry.post",
+    "title": "Post a journal entry",
+    "description": "Posts a balanced journal entry; target the entry's id; args {date, memo?, lines: [{account, debit?, credit?, memo?}], sourceKind?, sourceId?} or {date, reverses, memo?}. Amounts are decimal strings such as \"1500.00\"; nothing is written unless it balances and the month is open.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "description": "The day it counts on, YYYY-MM-DD"
+        },
+        "memo": {
+          "type": "string",
+          "description": "What it is for"
+        },
+        "lines": {
+          "type": "array",
+          "description": "Its lines: {account (the account's code), debit or credit (a decimal string above zero), memo?}",
+          "items": {
+            "type": "object"
+          }
+        },
+        "sourceKind": {
+          "type": "string",
+          "description": "What made it, such as invoice or payment; manual when left out"
+        },
+        "sourceId": {
+          "type": "string",
+          "description": "The source document's id"
+        },
+        "reverses": {
+          "type": "string",
+          "description": "An entry to reverse in place of lines"
+        }
+      },
+      "required": [
+        "date"
+      ]
+    },
+    "area": "rec",
+    "targetType": "billingEntry",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "pid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let d = string(args?.date ?? \"\"); d matches \"^[0-9]{4}-[0-9]{2}-[0-9]{2}$\" ? d[0:7] : \"none\""
+      }
+    },
+    {
+      "id": "per",
+      "type": "records.get",
+      "title": "The month",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingPeriod"
+      }
+    },
+    {
+      "id": "acctQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 1000}"
+      }
+    },
+    {
+      "id": "accts",
+      "type": "records.query",
+      "title": "The chart of accounts",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingAccount"
+      }
+    },
+    {
+      "id": "revId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args?.reverses ?? \"\") == \"\" ? \"none\" : string(args.reverses)"
+      }
+    },
+    {
+      "id": "orig",
+      "type": "records.get",
+      "title": "The entry it reverses",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingEntry"
+      }
+    },
+    {
+      "id": "origQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {entry: revId}, limit: 1000}"
+      }
+    },
+    {
+      "id": "origLines",
+      "type": "records.query",
+      "title": "Its lines",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingLine"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet rev = string(a.reverses ?? \"\");\nlet d = string(a.date ?? \"\");\nlet okDate = d matches \"^[0-9]{4}-[0-9]{2}-[0-9]{2}$\";\nlet p = okDate ? d[0:7] : \"\";\nlet raw = rev != \"\" ? map(found ?? [], ({account: string(#.account ?? \"\"), debit: #.credit ?? \"0\", credit: #.debit ?? \"0\", memo: string(#.memo ?? \"\")}))\n  : map(a.lines ?? [], ({account: string(#?.account ?? \"\"), debit: #?.debit ?? \"0\", credit: #?.credit ?? \"0\", memo: string(#?.memo ?? \"\")}));\nlet num = \"^-?[0-9]+(\\\\.[0-9]+)?$\";\nlet unread = filter(raw, {!(string(#.debit) matches num) || !(string(#.credit) matches num)});\nlet src = len(unread) \u003e 0 ? [] : map(raw, ({account: #.account, debit: dec(#.debit, 2), credit: dec(#.credit, 2), memo: #.memo}));\nlet known = map(chart ?? [], {string(#._id)});\nlet inactive = map(filter(chart ?? [], {#.active == false}), {string(#._id)});\nlet missing = filter(src, {!(#.account in known)});\nlet off = filter(src, {#.account in inactive});\nlet sided = filter(src, {decCmp(#.debit, 0) \u003c 0 || decCmp(#.credit, 0) \u003c 0 || (decCmp(#.debit, 0) == 0) == (decCmp(#.credit, 0) == 0)});\nlet dr = decSum(src, \"debit\");\nlet cr = decSum(src, \"credit\");\nlet byAcct = groupBy(src, .account);\nlet names = sort(keys(byAcct));\n{problem: state != nil ? \"the entry \" + target + \" is already posted; reverse it to change it\"\n   : !okDate ? \"date is YYYY-MM-DD, such as 2026-12-10\"\n   : rev != \"\" \u0026\u0026 old == nil ? \"there is no entry \" + rev\n   : rev != \"\" \u0026\u0026 string(old?.status ?? \"\") == \"reversed\" ? \"the entry \" + rev + \" is already reversed\"\n   : len(unread) \u003e 0 ? \"an amount is a decimal such as 1500.00, not \" + string(unread[0].debit) + \" / \" + string(unread[0].credit)\n   : len(src) \u003c 2 ? \"an entry has at least two lines\"\n   : len(src) \u003e 15 ? \"an entry has at most 15 lines: post one line per account (an invoice's items are one Sales line)\"\n   : len(missing) \u003e 0 ? \"there is no account \" + missing[0].account + \" (list them, or set up the chart with billing.setup)\"\n   : len(off) \u003e 0 ? \"the account \" + off[0].account + \" is inactive\"\n   : len(sided) \u003e 0 ? \"each line is either a debit or a credit, above zero (the account \" + sided[0].account + \")\"\n   : decCmp(dr, cr) != 0 ? \"the debits (\" + dec(dr, 2) + \") and credits (\" + dec(cr, 2) + \") differ by \" + dec(decSub(dr, cr), 2)\n   : month != nil \u0026\u0026 string(month.status ?? \"\") == \"closed\" ? \"the month \" + p + \" is closed\"\n   : \"\",\n period: p,\n periodNew: month == nil,\n periodValues: {name: p, start: p + \"-01\", status: \"open\", entries: 1},\n periodSet: {entries: int(month?.entries ?? 0) + 1},\n entry: {date: d, period: p, memo: rev != \"\" \u0026\u0026 string(a.memo ?? \"\") == \"\" ? \"Reverses \" + string(old?.memo ?? rev) : string(a.memo ?? \"\"),\n         total: dec(dr, 2), lineCount: len(src),\n         sourceKind: rev != \"\" ? \"reversal\" : string(a.sourceKind ?? \"\") == \"\" ? \"manual\" : string(a.sourceKind),\n         sourceId: rev != \"\" ? rev : string(a.sourceId ?? \"\"), status: \"posted\", reverses: rev != \"\" ? rev : nil,\n         postedAt: clock, postedBy: string(me ?? \"\")},\n lines: map(src, ({id: target + \"-\" + string(#index + 1), values: {entry: target, account: #.account, debit: #.debit, credit: #.credit, memo: #.memo, period: p, date: d}})),\n accounts: map(names, ({id: # + \"-\" + p, account: #, debit: decSum(byAcct[#], \"debit\"), credit: decSum(byAcct[#], \"credit\")})),\n reversing: rev != \"\",\n reverses: rev,\n reverseSet: {status: \"reversed\", reversedBy: target}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "steps",
+      "type": "flow.sequence",
+      "title": "Write the entry, its lines, the balances and the month",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "count": 5
+      }
+    },
+    {
+      "id": "entryVals",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "makeEntry",
+      "type": "records.create",
+      "title": "The entry",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingEntry"
+      }
+    },
+    {
+      "id": "lineList",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.lines"
+      }
+    },
+    {
+      "id": "eachLine",
+      "type": "flow.forEach",
+      "title": "Each line",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "lineId",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.id"
+      }
+    },
+    {
+      "id": "lineVals",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.values"
+      }
+    },
+    {
+      "id": "makeLine",
+      "type": "records.create",
+      "title": "The line",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingLine"
+      }
+    },
+    {
+      "id": "acctList",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.accounts"
+      }
+    },
+    {
+      "id": "eachAcct",
+      "type": "flow.forEach",
+      "title": "Each account's balance in the month",
+      "position": {
+        "x": 2720,
+        "y": 400
+      }
+    },
+    {
+      "id": "balId",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.id"
+      }
+    },
+    {
+      "id": "bal",
+      "type": "records.get",
+      "title": "The balance so far",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingBalance"
+      }
+    },
+    {
+      "id": "balIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 0
+      }
+    },
+    {
+      "id": "balSet",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let d = decAdd(b?.debit ?? \"0\", item.debit);\nlet c = decAdd(b?.credit ?? \"0\", item.credit);\n{debit: dec(d, 2), credit: dec(c, 2), net: dec(decSub(d, c), 2)}"
+      }
+    },
+    {
+      "id": "balUpd",
+      "type": "records.update",
+      "title": "Add to the balance",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingBalance"
+      }
+    },
+    {
+      "id": "balVals",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{account: item.account, period: p, debit: dec(item.debit, 2), credit: dec(item.credit, 2), net: dec(decSub(item.debit, item.credit), 2)}"
+      }
+    },
+    {
+      "id": "balNew",
+      "type": "records.create",
+      "title": "Start the balance",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingBalance"
+      }
+    },
+    {
+      "id": "perId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.period"
+      }
+    },
+    {
+      "id": "perNew",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.periodNew"
+      }
+    },
+    {
+      "id": "perIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 600
+      }
+    },
+    {
+      "id": "perVals",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.periodValues"
+      }
+    },
+    {
+      "id": "makePer",
+      "type": "records.create",
+      "title": "Open the month",
+      "position": {
+        "x": 3060,
+        "y": 800
+      },
+      "config": {
+        "entity": "billingPeriod"
+      }
+    },
+    {
+      "id": "perSet",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.periodSet"
+      }
+    },
+    {
+      "id": "updPer",
+      "type": "records.update",
+      "title": "Count the entry in the month",
+      "position": {
+        "x": 3060,
+        "y": 1000
+      },
+      "config": {
+        "entity": "billingPeriod"
+      }
+    },
+    {
+      "id": "revIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.reversing"
+      }
+    },
+    {
+      "id": "revIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 800
+      }
+    },
+    {
+      "id": "revTarget",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.reverses"
+      }
+    },
+    {
+      "id": "revSet",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.reverseSet"
+      }
+    },
+    {
+      "id": "markRev",
+      "type": "records.update",
+      "title": "Mark the reversed entry",
+      "position": {
+        "x": 3060,
+        "y": 1200
+      },
+      "config": {
+        "entity": "billingEntry"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "per",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "acctQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "accts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "revId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "revId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "orig",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "revId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "origQ",
+        "pin": "revId"
+      }
+    },
+    {
+      "from": {
+        "node": "origQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "origLines",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "per",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "month"
+      }
+    },
+    {
+      "from": {
+        "node": "accts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chart"
+      }
+    },
+    {
+      "from": {
+        "node": "orig",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "origLines",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entryVals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "makeEntry",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "makeEntry",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "entryVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeEntry",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lineList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "eachLine",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "lineList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachLine",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachLine",
+        "pin": "item"
+      },
+      "to": {
+        "node": "lineId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachLine",
+        "pin": "item"
+      },
+      "to": {
+        "node": "lineVals",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachLine",
+        "pin": "body"
+      },
+      "to": {
+        "node": "makeLine",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "lineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeLine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "lineVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeLine",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "acctList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "eachAcct",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "acctList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachAcct",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachAcct",
+        "pin": "item"
+      },
+      "to": {
+        "node": "balId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "balId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bal",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "eachAcct",
+        "pin": "body"
+      },
+      "to": {
+        "node": "balIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bal",
+        "pin": "exists"
+      },
+      "to": {
+        "node": "balIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "bal",
+        "pin": "record"
+      },
+      "to": {
+        "node": "balSet",
+        "pin": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "eachAcct",
+        "pin": "item"
+      },
+      "to": {
+        "node": "balSet",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "balIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "balUpd",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "balId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "balUpd",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "balSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "balUpd",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "eachAcct",
+        "pin": "item"
+      },
+      "to": {
+        "node": "balVals",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "perId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "balVals",
+        "pin": "p"
+      }
+    },
+    {
+      "from": {
+        "node": "balIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "balNew",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "balId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "balNew",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "balVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "balNew",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perNew",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then4"
+      },
+      "to": {
+        "node": "perIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "perNew",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perVals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "perIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "makePer",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "perId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makePer",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "perVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makePer",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "perSet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "perIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "updPer",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "perId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updPer",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "perSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updPer",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then5"
+      },
+      "to": {
+        "node": "revIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "revIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revTarget",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revSet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "revIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "markRev",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "revTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markRev",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "revSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markRev",
+        "pin": "set"
+      }
+    }
+  ]
+}

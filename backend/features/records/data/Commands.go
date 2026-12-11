@@ -284,6 +284,9 @@ func decideRecord(s spec, d live.Decision, deps Deps) ([]live.NewEvent, []live.P
 	if !s.internal && c.record != nil && !records.Allows(first(e.RuleFor(d.Context(), d.Principal, "read")), c.record, d.Principal) {
 		return nil, problem("target", fmt.Sprintf("there is no %s record %q", d.Target.Type, d.Target.ID), "list them with records.query")
 	}
+	if k := d.Principal.Kind; !s.internal && k != features.PrincipalApp && k != features.PrincipalService && !e.Access.WrittenBy(d.Command) {
+		return nil, []live.Problem{{Code: "written_by", Path: "entity", Message: fmt.Sprintf("%s records are written only by %s", e.Name, strings.Join(e.Access.Commands, ", ")), Fix: "send " + e.Access.Commands[0] + " rather than " + s.id}}
+	}
 	events, problems := s.decide(c)
 	if problems != nil || len(events) == 0 {
 		return events, problems

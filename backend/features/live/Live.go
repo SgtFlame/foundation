@@ -246,6 +246,11 @@ type Decision struct {
 	// on (forge 19a), "" for main: Target is the part's own id, State
 	// and Read the parts as the branch has them.
 	Branch string
+	// Command is the command being decided (its type as the bus resolved
+	// it, an installed app's <appId>.<name>), so what a command graph's
+	// record writes decide can tell which command wrote them (forge 55a,
+	// records.Access.Commands).
+	Command string
 	// Read is another target's state in a projection (nil when it has
 	// none), for a command whose events change it: the commit then expects
 	// it unchanged since, as it does the command's own target.
