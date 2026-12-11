@@ -283,3 +283,9 @@ A **sales sequence** is a workflow (`Workflows.md`) whose trigger is `trigger.se
 
 **Tests**: `TestGTMRevenue` also checks that the contact becomes a customer on conversion and churned on churn, and that a pastDue and a churn workflow each run once with the company's name.
 
+
+## Built in forge 62i-3: revenue queries and widgets
+
+- **Queries.** `revenueStats {months?}` (`qry-gtm-revenueStats`) is live and runs as the viewer. It gives this month's summary per currency, as `gtm.revenue` does, plus each of the last months' movements per currency (`months`) and chart rows `{x, series, y}` of the first currency's movements by kind. `revenueCohorts {months?}` gives `gtm.cohorts`'s cohorts plus a row per cohort: started, MRR then, still counting, MRR now, and `kept`, the share of the starting MRR kept. Forge's Revenue tab reads both.
+- **Dashboard widgets.** Dashboards' `gtm` template adds *MRR now*, *Net new MRR by month* and *MRR movements by kind* over `gtmMrr` and `gtmMrrMovement`.
+
