@@ -11,7 +11,8 @@
     "crmStage",
     "crmDeal",
     "crmActivity",
-    "crmSavedView"
+    "crmSavedView",
+    "crmEnrichSettings"
   ],
   "commands": [
     {
@@ -62,6 +63,34 @@
       "action": "entity:crmCompany.update",
       "title": "Save a company's research",
       "description": "Writes what research found for the target company and its new news items in one commit; sent by the CRM app's research job only"
+    },
+    {
+      "type": "contact.enrich",
+      "graph": "cmd-crm-contact-enrich",
+      "action": "entity:crmContact.update",
+      "title": "Enrich a contact",
+      "description": "Looks the target contact up at the tenant's data provider in the background (by email, LinkedIn profile, or name and company domain) and fills their title, seniority, department, LinkedIn, location and phone, checking their email too, never overwriting what a person typed"
+    },
+    {
+      "type": "company.enrich",
+      "graph": "cmd-crm-company-enrich",
+      "action": "entity:crmCompany.update",
+      "title": "Enrich a company",
+      "description": "Looks the target company up by its domain at the tenant's data provider in the background and fills its industry, size, employees, location, LinkedIn, description and founding year, never overwriting what a person typed; a company never researched is then researched from its website"
+    },
+    {
+      "type": "contact.saveEnrichment",
+      "graph": "cmd-crm-contact-saveEnrichment",
+      "action": "entity:crmContact.update",
+      "title": "Save a contact's enrichment",
+      "description": "Writes what enrichment found for the target contact and counts the lookup in one commit; sent by the CRM app's enrichment job only"
+    },
+    {
+      "type": "company.saveEnrichment",
+      "graph": "cmd-crm-company-saveEnrichment",
+      "action": "entity:crmCompany.update",
+      "title": "Save a company's enrichment",
+      "description": "Writes what enrichment found for the target company and counts the lookup in one commit; sent by the CRM app's enrichment job only"
     }
   ],
   "queries": [
@@ -95,7 +124,8 @@
         "entity:crmStage.*",
         "entity:crmDeal.*",
         "entity:crmActivity.*",
-        "entity:crmSavedView.*"
+        "entity:crmSavedView.*",
+        "entity:crmEnrichSettings.*"
       ]
     },
     {
@@ -110,7 +140,8 @@
         "entity:crmStage.*",
         "entity:crmDeal.*",
         "entity:crmActivity.*",
-        "entity:crmSavedView.*"
+        "entity:crmSavedView.*",
+        "entity:crmEnrichSettings.read"
       ]
     }
   ],
@@ -155,7 +186,7 @@
       "graph": "fn-crm-importContacts",
       "title": "Import contacts",
       "effect": "write",
-      "description": "Imports up to 500 contacts as one batch, matched on email, so importing again updates them"
+      "description": "Imports up to 500 contacts as one batch, matched on email, so importing again updates them; with verify, each email is checked first and invalid or throwaway ones are skipped with why; with enrich, each imported contact is looked up at the data provider"
     },
     {
       "name": "researchCompany",
@@ -177,6 +208,20 @@
       "title": "Agent options",
       "effect": "read",
       "description": "What the CRM gives agents: its tools and what each does, its records, proposals and how an agent gets access"
+    },
+    {
+      "name": "enrichContact",
+      "graph": "fn-crm-enrichContact",
+      "title": "Enrich a contact",
+      "effect": "write",
+      "description": "Looks a contact up at the tenant's data provider (by id, else by email): title, seniority, department, LinkedIn, location, phone and whether their email takes mail land on the contact within a minute; spends one lookup of the month's budget"
+    },
+    {
+      "name": "enrichCompany",
+      "graph": "fn-crm-enrichCompany",
+      "title": "Enrich a company",
+      "effect": "write",
+      "description": "Looks a company up at the tenant's data provider (by id, else by domain): industry, size, employees, location, LinkedIn, description and founding year land on the company within a minute; spends one lookup of the month's budget"
     }
   ],
   "settings": {
@@ -232,6 +277,18 @@
       "title": "Research asked for a company",
       "description": "Enqueues the research job as the app when a company's research starts",
       "graph": "crm-onResearchAsked"
+    },
+    {
+      "id": "onContactEnrichAsked",
+      "graph": "crm-onContactEnrichAsked",
+      "title": "Enrichment asked for a contact",
+      "description": "Looks the contact up at the data provider in the background, as the app (forge 62k-3)"
+    },
+    {
+      "id": "onCompanyEnrichAsked",
+      "graph": "crm-onCompanyEnrichAsked",
+      "title": "Enrichment asked for a company",
+      "description": "Looks the company up at the data provider in the background, as the app (forge 62k-3)"
     }
   ]
 }

@@ -1,0 +1,55 @@
+{
+  "id": "crmEnrichSettings",
+  "name": "Enrichment settings",
+  "owner": "app:crm",
+  "description": "The CRM's enrichment settings and this month's use (forge 62k-3), one record with id enrichment: the data provider connection (crm.enrichment@1) enrichment looks people and companies up through, the monthly lookup budget, and the lookups and credits spent this month, counted by crm.contact.saveEnrichment and crm.company.saveEnrichment. Without it, or with the budget spent, enrichment fails with why.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "Its name in lists",
+      "default": "Enrichment"
+    },
+    {
+      "id": "connection",
+      "name": "Data provider",
+      "type": "connection",
+      "description": "The data provider enrichment goes through, such as Hunter.io",
+      "contract": "crm.enrichment@1"
+    },
+    {
+      "id": "monthlyBudget",
+      "name": "Lookups a month",
+      "type": "number",
+      "description": "At most this many lookups a month; enrichment past it fails until the month turns",
+      "default": 500
+    },
+    {
+      "id": "month",
+      "name": "Month",
+      "type": "text",
+      "description": "The month the counts are for, YYYY-MM"
+    },
+    {
+      "id": "lookups",
+      "name": "Lookups",
+      "type": "number",
+      "description": "Lookups made this month",
+      "default": 0
+    },
+    {
+      "id": "credits",
+      "name": "Credits",
+      "type": "number",
+      "description": "Provider credits spent this month",
+      "default": 0
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.owner || principal.hasRole('manager', 'tenant')",
+    "update": "principal.kind == 'app' || principal.owner || principal.hasRole('manager', 'tenant')",
+    "delete": "false"
+  }
+}

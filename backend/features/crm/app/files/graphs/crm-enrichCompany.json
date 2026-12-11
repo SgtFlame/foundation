@@ -1,0 +1,799 @@
+{
+  "id": "crm-enrichCompany",
+  "name": "Enrich a company",
+  "description": "The company enrichment job (forge 62k-3), run as the CRM app, keyed by the company and the request (crm-onCompanyEnrichAsked enqueues it): reads the enrichment settings (the data provider connection and the month's budget), looks the company up by its domain through crm.enrichment@1's company.enrich (the job's id is the lookup's key, so a retry pays once), and saves what it found with crm.company.saveEnrichment, which also counts the lookup and starts research for a company never researched. No connection, a spent budget or a refusal marks the enrichment failed with why.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:crm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "company",
+            "type": "string",
+            "description": "The company's id"
+          },
+          {
+            "id": "key",
+            "type": "string",
+            "description": "The lookup's key, the job's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getC",
+      "type": "records.get",
+      "title": "The company",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "sId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"enrichment\""
+      }
+    },
+    {
+      "id": "getS",
+      "type": "records.get",
+      "title": "The enrichment settings",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmEnrichSettings"
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What to look up",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let month = date(time).UTC().Format(\"2006-01\");\nlet used = string(s?.month ?? \"\") == month ? int(s?.lookups ?? 0) : 0;\nlet budget = int(s?.monthlyBudget ?? 500);\nlet conn = string(s?.connection ?? \"\");\nlet site = trim(string(c?.website ?? \"\"));\nlet host = site == \"\" ? \"\" : lower(split(split(split(site contains \"://\" ? site : \"https://\" + site, \"://\")[-1], \"/\")[0], \":\")[0]);\nlet domain = trim(string(c?.domain ?? \"\")) != \"\" ? lower(trim(string(c.domain))) : host startsWith \"www.\" ? host[4:] : host;\n{problem: c == nil ? \"The company is gone.\"\n   : conn == \"\" ? \"Choose a data provider in the CRM's enrichment settings first.\"\n   : used \u003e= budget ? \"This month's enrichment budget of \" + string(budget) + \" lookups is spent; it starts again next month.\"\n   : !(domain contains \".\") ? \"The company has no domain to look it up by.\" : \"\",\n connection: conn, domain: domain}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "badArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{failed: true, note: plan.problem}"
+      }
+    },
+    {
+      "id": "badSave",
+      "type": "live.sendCommand",
+      "title": "It cannot be looked up",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "crm.company.saveEnrichment"
+      }
+    },
+    {
+      "id": "badStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed: \" + plan.problem"
+      }
+    },
+    {
+      "id": "badDone",
+      "type": "flow.return",
+      "title": "Not looked up",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pConn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.connection"
+      }
+    },
+    {
+      "id": "pDomain",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.domain"
+      }
+    },
+    {
+      "id": "look",
+      "type": "connector.call",
+      "title": "Look it up",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "contract": "crm.enrichment@1",
+        "operation": "company.enrich",
+        "inputs": [
+          {
+            "id": "key",
+            "name": "Key",
+            "type": "string",
+            "description": "Our id for this lookup, so a retried call is answered from the first and pays once"
+          },
+          {
+            "id": "domain",
+            "name": "Domain",
+            "type": "string",
+            "description": "The company's web domain, e.g. northwind.test"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "found",
+            "name": "Found",
+            "type": "bool",
+            "description": "Whether the provider knows it"
+          },
+          {
+            "id": "company",
+            "name": "Company",
+            "type": "json",
+            "description": "What the provider knows of a company"
+          },
+          {
+            "id": "confidence",
+            "name": "Confidence",
+            "type": "number",
+            "description": "How sure the provider is, 0 to 100"
+          },
+          {
+            "id": "cost",
+            "name": "Cost",
+            "type": "number",
+            "description": "Credits the call spent at the provider; 0 when nothing was found or the answer came from its cache"
+          }
+        ],
+        "connection": true,
+        "effect": "read",
+        "sample": {
+          "company": {
+            "description": "Warehouse picking robots for mid-size distributors.",
+            "domain": "northwind.test",
+            "employees": 140,
+            "founded": 2016,
+            "industry": "Industrial automation",
+            "linkedinUrl": "https://www.linkedin.com/company/northwind-robotics",
+            "location": "Austin, Texas, United States",
+            "name": "Northwind Robotics",
+            "size": "51-200"
+          },
+          "confidence": 95,
+          "cost": 1,
+          "found": true
+        },
+        "title": "Enrich a company"
+      }
+    },
+    {
+      "id": "failArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{failed: true, note: \"The data provider refused: \" + string(error?.message ?? \"it failed\")}"
+      }
+    },
+    {
+      "id": "failSave",
+      "type": "live.sendCommand",
+      "title": "The provider refused",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "crm.company.saveEnrichment"
+      }
+    },
+    {
+      "id": "failStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed: \" + string(error?.message ?? \"\")"
+      }
+    },
+    {
+      "id": "failDone",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "saveArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{found: found ?? false, company: company ?? {}, confidence: int(confidence ?? 0), cost: cost ?? 0, lookup: true}"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Save what it found",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "command": "crm.company.saveEnrichment"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"done\""
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Done",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed: \" + string(message ?? \"\")"
+      }
+    },
+    {
+      "id": "refusedDone",
+      "type": "flow.return",
+      "title": "Not saved",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "getC",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "sId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "getS",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getC",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "getS",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "badSave",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "badSave",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "badArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badSave",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "badSave",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "badDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badStatus",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badDone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pConn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pDomain",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "look",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pConn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "look",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "key"
+      },
+      "to": {
+        "node": "look",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "pDomain",
+        "pin": "value"
+      },
+      "to": {
+        "node": "look",
+        "pin": "domain"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failSave",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failArgs",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "failSave",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "failArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failSave",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "failSave",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "failDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failStatus",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "failStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failDone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "found"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "company"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "confidence"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "confidence"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "cost"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "cost"
+      }
+    },
+    {
+      "from": {
+        "node": "look",
+        "pin": "then"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "saveArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedStatus",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedDone",
+        "pin": "status"
+      }
+    }
+  ]
+}
