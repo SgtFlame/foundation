@@ -1934,3 +1934,7 @@ Built in forge 62k-1 and 62k-2 (`documentation/Enrichment.md`): `features/enrich
 ### Part 62k-3: enrichment in the CRM
 
 Built in forge 62k-3 (`documentation/CRM.md` › *Built in forge 62k-3*): the `crm` app's `crmEnrichSettings` (connection, monthly budget, the month's counts), enrichment fields on contacts and companies, `crm.contact.enrich`/`crm.company.enrich` with triggers enqueuing keyed jobs as the app, the app-only save commands writing with provenance and suggestions and counting the lookup, research started for a company never researched, the `enrichContact`/`enrichCompany` tools, and `importContacts`' `verify` and `enrich`. Generator `crm-builder/62k3` (project files). Every fixture seeding the starter registers the enrichment contract, the Enrichment test server's type and *Verify email*. A graph that calls a connector as an app passes a connection held in one of the app's own records.
+
+## Forge 62k-4: the Sales app's enrichment
+
+Forge's screens for enrichment (forge `CRMApp.md` › *Built in part 62k-4*), with three Foundation changes ([Enrichment.md](Enrichment.md) › *Changed in forge 62k-4*): `enrichtest.Resolver` wired as *Verify email*'s resolver, the crm enrichment jobs retrying a refused save, and `Records.upload` sending multipart (browser uploads had been refused since they were built). Any new client method that posts a `FormData` must set `Content-Type: multipart/form-data`, because the shared client defaults to JSON. Part 62k is done.
