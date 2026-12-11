@@ -1,0 +1,267 @@
+{
+  "id": "crmProspect",
+  "name": "Prospect",
+  "owner": "app:crm",
+  "description": "A company (or, from 63m-3, a person) a prospect watch found in public posts (forge 63m-2), with the posts behind it, each with the sentence that shows why it fits, its fit against the watch's brief and the signals it shows. Made and given new evidence only by the CRM's watch job (crm.prospect.save); a rep keeps or dismisses it (crm.prospect.keep, crm.prospect.dismiss), and keeps and dismissals with their reasons teach the triage agent. New and dismissed prospects are deleted after prospectRetentionDays (90). Basis for keeping it: legitimate interest, B2B prospecting from a public post; no email or phone is ever stored.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "A company, or a person (63m-3)",
+      "required": true,
+      "options": [
+        {
+          "id": "company",
+          "name": "Company"
+        },
+        {
+          "id": "person",
+          "name": "Person"
+        }
+      ]
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The company's (or person's) name",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "companyName",
+      "name": "Company name",
+      "type": "text",
+      "description": "A person's company"
+    },
+    {
+      "id": "website",
+      "name": "Website",
+      "type": "text",
+      "description": "Its website, from the post"
+    },
+    {
+      "id": "domain",
+      "name": "Domain",
+      "type": "text",
+      "description": "Its website's domain, which keeps one prospect per company and watch"
+    },
+    {
+      "id": "role",
+      "name": "Role",
+      "type": "text",
+      "description": "A person's role (63m-3)"
+    },
+    {
+      "id": "handle",
+      "name": "Handle",
+      "type": "text",
+      "description": "Who posted it on the site"
+    },
+    {
+      "id": "watch",
+      "name": "Watch",
+      "type": "relation",
+      "description": "The watch that found it",
+      "required": true,
+      "relation": {
+        "entity": "crmProspectWatch"
+      }
+    },
+    {
+      "id": "foundBy",
+      "name": "Found by",
+      "type": "enum",
+      "description": "Where it was found",
+      "options": [
+        {
+          "id": "community",
+          "name": "Recent posts"
+        },
+        {
+          "id": "search",
+          "name": "Search"
+        },
+        {
+          "id": "hiring",
+          "name": "Who is hiring"
+        },
+        {
+          "id": "feed",
+          "name": "Feed"
+        }
+      ]
+    },
+    {
+      "id": "posts",
+      "name": "Posts",
+      "type": "json",
+      "description": "The posts behind it, newest first: [{site, id, url, postedAt, kind, title, quote}]; quote is the sentence of the post that shows why it fits"
+    },
+    {
+      "id": "signals",
+      "name": "Signals",
+      "type": "multiEnum",
+      "description": "What the posts show",
+      "options": [
+        {
+          "id": "launched",
+          "name": "Launched"
+        },
+        {
+          "id": "hiring",
+          "name": "Hiring"
+        },
+        {
+          "id": "asked",
+          "name": "Asking for a tool"
+        },
+        {
+          "id": "raised",
+          "name": "Raised money"
+        },
+        {
+          "id": "switching",
+          "name": "Switching tools"
+        }
+      ]
+    },
+    {
+      "id": "fit",
+      "name": "Fit",
+      "type": "number",
+      "description": "How well it fits the watch's brief, 0 to 100"
+    },
+    {
+      "id": "whyFits",
+      "name": "Why it fits",
+      "type": "text",
+      "description": "One or two sentences on why",
+      "searchable": true
+    },
+    {
+      "id": "state",
+      "name": "State",
+      "type": "enum",
+      "description": "new until a rep keeps, dismisses or adds it",
+      "required": true,
+      "options": [
+        {
+          "id": "new",
+          "name": "New"
+        },
+        {
+          "id": "kept",
+          "name": "Kept"
+        },
+        {
+          "id": "dismissed",
+          "name": "Dismissed"
+        },
+        {
+          "id": "added",
+          "name": "Added to CRM"
+        }
+      ]
+    },
+    {
+      "id": "dismissReason",
+      "name": "Why dismissed",
+      "type": "text",
+      "description": "The rep's reason, which the triage agent learns from"
+    },
+    {
+      "id": "decidedAt",
+      "name": "Decided at",
+      "type": "dateTime",
+      "description": "When it was kept or dismissed"
+    },
+    {
+      "id": "foundAt",
+      "name": "Found at",
+      "type": "dateTime",
+      "description": "When it was first found"
+    },
+    {
+      "id": "lastSeen",
+      "name": "Last seen",
+      "type": "dateTime",
+      "description": "When a post last showed it"
+    },
+    {
+      "id": "matchedCompany",
+      "name": "CRM company",
+      "type": "relation",
+      "description": "The CRM company it is, once added or matched",
+      "relation": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "matchedContact",
+      "name": "CRM contact",
+      "type": "relation",
+      "description": "The CRM contact a person prospect is (63m-3)",
+      "relation": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "company",
+      "name": "Company prospect",
+      "type": "relation",
+      "description": "A person's company prospect (63m-3)",
+      "relation": {
+        "entity": "crmProspect"
+      }
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "user",
+      "description": "The watch's owner"
+    },
+    {
+      "id": "basis",
+      "name": "Basis",
+      "type": "text",
+      "description": "Why keeping it is lawful",
+      "default": "legitimate interest: B2B prospecting from a public post"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_watch",
+      "fields": [
+        "watch",
+        "state"
+      ]
+    },
+    {
+      "id": "by_domain",
+      "fields": [
+        "domain"
+      ]
+    },
+    {
+      "id": "by_state",
+      "fields": [
+        "state",
+        "foundAt"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.owner ?? '') == principal.user",
+    "update": "principal.kind == 'app' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.owner ?? '') == principal.user",
+    "delete": "principal.kind == 'app' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.owner ?? '') == principal.user",
+    "commands": [
+      "crm.prospect.save",
+      "crm.prospect.keep",
+      "crm.prospect.dismiss",
+      "crm.prospect.purge"
+    ]
+  }
+}

@@ -61,7 +61,13 @@ func samplePost() map[string]any {
 var failurePin = cognition.DataPin("failure", "Failure", "json", "Why it failed: {code, message, retryable}; rateLimited and unavailable are retryable")
 
 func connectionPin() cognition.Pin {
-	return cognition.DataPin("connection", "Connection", "string", "A community.posts connection (the Community test server's); Hacker News when empty")
+	return optional(cognition.DataPin("connection", "Connection", "string", "A community.posts connection (the Community test server's); Hacker News when empty"))
+}
+
+// optional marks an input a graph may leave unconnected.
+func optional(p cognition.Pin) cognition.Pin {
+	p.Optional = true
+	return p
 }
 
 func kindsOf(in cognition.Values) []string {
@@ -96,7 +102,7 @@ func number(in cognition.Values, id string) int {
 // bus.
 func ContributeNodes(reg *extensions.Registry, deps func() connectors.Deps) {
 	postsPin := cognition.DataPin("posts", "Posts", "json", "[{id, site, kind, url, link, title, text, author, postedAt, points, replies, parent}]")
-	kindsPin := cognition.DataPin("kinds", "Kinds", "json", `Kinds of post: ["launch","show","ask","story","job","comment"]`)
+	kindsPin := optional(cognition.DataPin("kinds", "Kinds", "json", `Kinds of post: ["launch","show","ask","story","job","comment"]; Search posts reads every kind but comments when empty, Recent posts needs one`))
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: SearchNodeID, Source: source, Order: 975}, Title: "Search posts", Category: "Web",
 		External: true, Sample: cognition.Values{"posts": []any{samplePost()}, "cursor": ""},
@@ -105,13 +111,13 @@ func ContributeNodes(reg *extensions.Registry, deps func() connectors.Deps) {
 		Tags:        []string{"community", "hacker news", "prospecting", "search", "launches"},
 		Pins: cognition.Pins{
 			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
-				cognition.DataPin("query", "Query", "string", "Words to look for; empty for every post"),
+				optional(cognition.DataPin("query", "Query", "string", "Words to look for; empty for every post")),
 				kindsPin,
-				cognition.DataPin("since", "Since", "string", "Only posts from this time on, RFC 3339 or YYYY-MM-DD"),
-				cognition.DataPin("until", "Until", "string", "Only posts before this time"),
-				cognition.DataPin("author", "Author", "string", "Only posts by this handle"),
-				cognition.DataPin("cursor", "Cursor", "string", "The page to read, from the last search's cursor"),
-				cognition.DataPin("limit", "Limit", "number", "The most posts, 1 to 100; 30 when empty"),
+				optional(cognition.DataPin("since", "Since", "string", "Only posts from this time on, RFC 3339 or YYYY-MM-DD")),
+				optional(cognition.DataPin("until", "Until", "string", "Only posts before this time")),
+				optional(cognition.DataPin("author", "Author", "string", "Only posts by this handle")),
+				optional(cognition.DataPin("cursor", "Cursor", "string", "The page to read, from the last search's cursor")),
+				optional(cognition.DataPin("limit", "Limit", "number", "The most posts, 1 to 100; 30 when empty")),
 				connectionPin()},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, "Done"), cognition.ExecPin("error", "Error"), postsPin,
 				cognition.DataPin("cursor", "Cursor", "string", "The next page's cursor; empty when there is none"), failurePin},
@@ -133,9 +139,9 @@ func ContributeNodes(reg *extensions.Registry, deps func() connectors.Deps) {
 		Tags:        []string{"community", "hacker news", "prospecting", "watch", "launches"},
 		Pins: cognition.Pins{
 			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""), kindsPin,
-				cognition.DataPin("since", "Since", "string", "Where to start without a cursor, RFC 3339 or YYYY-MM-DD"),
-				cognition.DataPin("cursor", "Cursor", "string", "The cursor the last read gave"),
-				cognition.DataPin("limit", "Limit", "number", "The most posts, 1 to 100; 30 when empty"),
+				optional(cognition.DataPin("since", "Since", "string", "Where to start without a cursor, RFC 3339 or YYYY-MM-DD")),
+				optional(cognition.DataPin("cursor", "Cursor", "string", "The cursor the last read gave")),
+				optional(cognition.DataPin("limit", "Limit", "number", "The most posts, 1 to 100; 30 when empty")),
 				connectionPin()},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, "Done"), cognition.ExecPin("error", "Error"), postsPin,
 				cognition.DataPin("cursor", "Cursor", "string", "The cursor after the last post; keep it for next time"),
@@ -159,7 +165,7 @@ func ContributeNodes(reg *extensions.Registry, deps func() connectors.Deps) {
 		Pins: cognition.Pins{
 			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
 				cognition.DataPin("id", "Post", "string", "The post's id"),
-				cognition.DataPin("depth", "Depth", "number", "How deep to read replies, 1 to 3; 1 when empty"),
+				optional(cognition.DataPin("depth", "Depth", "number", "How deep to read replies, 1 to 3; 1 when empty")),
 				connectionPin()},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, "Done"), cognition.ExecPin("error", "Error"),
 				cognition.DataPin("post", "Post", "json", "The post"),

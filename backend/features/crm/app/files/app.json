@@ -12,7 +12,9 @@
     "crmDeal",
     "crmActivity",
     "crmSavedView",
-    "crmEnrichSettings"
+    "crmEnrichSettings",
+    "crmProspectWatch",
+    "crmProspect"
   ],
   "commands": [
     {
@@ -91,6 +93,41 @@
       "action": "entity:crmCompany.update",
       "title": "Save a company's enrichment",
       "description": "Writes what enrichment found for the target company and counts the lookup in one commit; sent by the CRM app's enrichment job only"
+    },
+    {
+      "type": "prospect.watch.run",
+      "graph": "cmd-crm-prospect-watch-run",
+      "action": "entity:crmProspectWatch.update",
+      "title": "Run a prospect watch now",
+      "description": "Reads the target watch's sources now in the background, as the daily run does; its prospects land within a minute or two (runState running until done)"
+    },
+    {
+      "type": "prospect.save",
+      "graph": "cmd-crm-prospect-save",
+      "action": "entity:crmProspectWatch.update",
+      "title": "Save a watch's prospects",
+      "description": "Writes a run's new prospects, new evidence on known ones and the watch's cursors in one commit; sent by the CRM app's watch job only"
+    },
+    {
+      "type": "prospect.keep",
+      "graph": "cmd-crm-prospect-keep",
+      "action": "entity:crmProspect.update",
+      "title": "Keep a prospect",
+      "description": "Keeps the target prospect for follow-up: kept prospects are never deleted by retention and teach the triage agent what fits; args {reason?}"
+    },
+    {
+      "type": "prospect.dismiss",
+      "graph": "cmd-crm-prospect-dismiss",
+      "action": "entity:crmProspect.update",
+      "title": "Dismiss a prospect",
+      "description": "Dismisses the target prospect, with why: the reason teaches the triage agent what does not fit; args {reason?}"
+    },
+    {
+      "type": "prospect.purge",
+      "graph": "cmd-crm-prospect-purge",
+      "action": "entity:crmProspect.delete",
+      "title": "Delete an expired prospect",
+      "description": "Deletes the target prospect once it is new or dismissed and older than the retention setting; sent by the CRM app's retention trigger only"
     }
   ],
   "queries": [
@@ -125,7 +162,9 @@
         "entity:crmDeal.*",
         "entity:crmActivity.*",
         "entity:crmSavedView.*",
-        "entity:crmEnrichSettings.*"
+        "entity:crmEnrichSettings.*",
+        "entity:crmProspectWatch.*",
+        "entity:crmProspect.*"
       ]
     },
     {
@@ -141,7 +180,9 @@
         "entity:crmDeal.*",
         "entity:crmActivity.*",
         "entity:crmSavedView.*",
-        "entity:crmEnrichSettings.read"
+        "entity:crmEnrichSettings.read",
+        "entity:crmProspectWatch.*",
+        "entity:crmProspect.*"
       ]
     }
   ],
@@ -222,6 +263,20 @@
       "title": "Enrich a company",
       "effect": "write",
       "description": "Looks a company up at the tenant's data provider (by id, else by domain): industry, size, employees, location, LinkedIn, description and founding year land on the company within a minute; spends one lookup of the month's budget"
+    },
+    {
+      "name": "discoverProspects",
+      "graph": "fn-crm-discoverProspects",
+      "title": "Discover prospects",
+      "effect": "write",
+      "description": "Finds companies that fit in public posts: with a watch, runs it now (its prospects land within a minute or two); without, searches Hacker News for the words given and has the triage agent judge each post against the brief given, returning the candidates with the quote behind each, saving nothing"
+    },
+    {
+      "name": "prospects",
+      "graph": "fn-crm-prospects",
+      "title": "Prospects",
+      "effect": "read",
+      "description": "Lists prospects (newest first) of a watch or of every watch the caller may read, by state (new when left out), each with its fit, why it fits, its signals and the posts behind it"
     }
   ],
   "settings": {
@@ -244,13 +299,21 @@
           "description": "How far back research keeps a company's news",
           "minimum": 1,
           "maximum": 36
+        },
+        "prospectRetentionDays": {
+          "type": "integer",
+          "title": "Keep prospects for (days)",
+          "description": "New and dismissed prospects older than this are deleted with their quotes; kept and added ones stay",
+          "minimum": 7,
+          "maximum": 365
         }
       }
     },
     "defaults": {
       "researchOnCreate": true,
       "researchMonthly": true,
-      "researchMonths": 12
+      "researchMonths": 12,
+      "prospectRetentionDays": 90
     }
   },
   "triggers": [
@@ -289,6 +352,24 @@
       "graph": "crm-onCompanyEnrichAsked",
       "title": "Enrichment asked for a company",
       "description": "Looks the company up at the data provider in the background, as the app (forge 62k-3)"
+    },
+    {
+      "id": "onProspectDay",
+      "title": "Prospect watches read every day",
+      "description": "Every day at 07:00 UTC, enqueues each active watch's run as the app (forge 63m-2)",
+      "graph": "crm-onProspectDay"
+    },
+    {
+      "id": "onWatchRunAsked",
+      "title": "A watch run was asked for",
+      "description": "Enqueues the watch job as the app when a rep runs a watch (forge 63m-2)",
+      "graph": "crm-onWatchRunAsked"
+    },
+    {
+      "id": "onProspectRetention",
+      "title": "Old prospects are deleted",
+      "description": "Every day at 03:00 UTC, deletes new and dismissed prospects older than prospectRetentionDays (forge 63m-2)",
+      "graph": "crm-onProspectRetention"
     }
   ]
 }

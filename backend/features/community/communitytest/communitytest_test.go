@@ -120,3 +120,17 @@ func TestMetadata(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestGoHelpers(t *testing.T) {
+	s := communitytest.New()
+	id := s.Post(1, "demo", community.Post{Title: "Launch HN: Acme – Invoices", Author: "jane", Text: "<p>Hi HN</p>"})
+	if r := s.Reply(1, "demo", id, "sam", "Beta Corp | Remote | https://beta.example"); r == "" {
+		t.Fatal("no reply")
+	}
+	if s.Reply(1, "demo", "999999", "sam", "x") != "" {
+		t.Fatal("a reply to no post")
+	}
+	if len(s.Calls(1, "demo")) != 0 {
+		t.Fatal("calls before any call")
+	}
+}

@@ -1,0 +1,3169 @@
+{
+  "id": "crm-prospectWatch",
+  "name": "Read a prospect watch",
+  "description": "The watch job (forge 63m-2), run as the CRM app, keyed by watch and day (or run), one at a time per watch: reads the posts of the watch's kinds since its cursor (Recent posts, at most 100 a run), its searches since its last run (Search posts, at most three, 30 posts each), this month's Who is hiring thread when asked (its direct replies, one company each) and its feeds (Read feed, at most five), on Hacker News or the watch's own community connection; drops posts already seen and, when it has keywords, those without one; sends at most dailyBudget posts to the triage agent (crm-prospectTriage) in batches of 20 with the rep's last 20 keeps and dismissals; keeps the companies whose fit reaches minFit; a company already in the CRM (by domain, then name) notifies its owner instead, and a company the watch already found gets the post as new evidence. One command (crm.prospect.save) writes it all with the new cursors, refused when the watch ran meanwhile; then a digest notifies the watch's owner (key crm:watch:\u003cwatch\u003e:\u003cday\u003e).",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:crm",
+  "variables": [
+    {
+      "id": "posts",
+      "name": "Posts read",
+      "type": "json"
+    },
+    {
+      "id": "cursor",
+      "name": "New cursor",
+      "type": "string"
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "type": "json"
+    },
+    {
+      "id": "found",
+      "name": "Candidates",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "watch",
+            "type": "string",
+            "description": "The watch's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getW",
+      "type": "records.get",
+      "title": "The watch",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmProspectWatch"
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What to read",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let w = wr ?? {};\nlet fmt = \"2006-01-02T15:04:05Z\";\nlet prev = string(w?.lastRun ?? \"\");\n{ok: wr != nil,\n kinds: len(w?.hnKinds ?? []) \u003e 0 ? w.hnKinds : [\"launch\", \"show\"],\n cursor: string((w?.cursors ?? {})?.recent ?? \"\"),\n since: prev != \"\" ? prev : date(time).Add(duration(\"-24h\")).UTC().Format(fmt),\n searchSince: prev != \"\" ? prev : date(time).Add(duration(\"-168h\")).UTC().Format(fmt),\n hiringSince: date(time).Add(duration(\"-840h\")).UTC().Format(fmt),\n queries: filter(map(w?.queries ?? [], trim(string(#))), # != \"\")[:3],\n hiring: w?.hiring ?? false,\n feeds: filter(map(w?.feeds ?? [], trim(string(#))), # != \"\")[:5],\n connection: string(w?.connection ?? \"\"),\n budget: int(w?.dailyBudget ?? 100) \u003c 1 ? 100 : int(w?.dailyBudget ?? 100) \u003e 500 ? 500 : int(w.dailyBudget ?? 100),\n minFit: int(w?.minFit ?? 60),\n readRun: prev}"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.ok"
+      }
+    },
+    {
+      "id": "okIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "noWatch",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed: there is no watch \" + string(id ?? \"\")"
+      }
+    },
+    {
+      "id": "noWatchDone",
+      "type": "flow.return",
+      "title": "No watch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done with how many prospects, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "steps",
+      "type": "flow.sequence",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "count": 6
+      }
+    },
+    {
+      "id": "kinds",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.kinds"
+      }
+    },
+    {
+      "id": "cursorIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.cursor"
+      }
+    },
+    {
+      "id": "since",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.since"
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.connection"
+      }
+    },
+    {
+      "id": "limit",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "number",
+        "expr": "100"
+      }
+    },
+    {
+      "id": "recent",
+      "type": "community.recent",
+      "title": "What was posted since the cursor",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "postsA",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "posts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "addRecent",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([acc ?? [], map(got ?? [], ({key: string(#.site) + \":\" + string(#.id), id: string(#.id), site: string(#.site), kind: string(#.kind), url: string(#.url), link: string(#?.link ?? \"\"), title: string(#?.title ?? \"\"), text: len(string(#?.text ?? \"\")) \u003e 1500 ? string(#.text)[:1500] : string(#?.text ?? \"\"), author: string(#?.author ?? \"\"), postedAt: string(#?.postedAt ?? \"\"), foundBy: \"community\"}))])"
+      }
+    },
+    {
+      "id": "keepRecent",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "variable": "posts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "keepCursor",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "variable": "cursor",
+        "type": "string"
+      }
+    },
+    {
+      "id": "notesA",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "notes",
+        "type": "json"
+      }
+    },
+    {
+      "id": "noteRecent",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([acc ?? [], [\"recent posts: \" + string(failure?.message ?? \"failed\")]])"
+      }
+    },
+    {
+      "id": "keepNoteRecent",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "variable": "notes",
+        "type": "json"
+      }
+    },
+    {
+      "id": "queries",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.queries"
+      }
+    },
+    {
+      "id": "searchSince",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.searchSince"
+      }
+    },
+    {
+      "id": "searchLimit",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "number",
+        "expr": "30"
+      }
+    },
+    {
+      "id": "eachQuery",
+      "type": "flow.forEach",
+      "title": "Each search",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "search",
+      "type": "community.search",
+      "title": "Search for it",
+      "position": {
+        "x": 2380,
+        "y": 400
+      }
+    },
+    {
+      "id": "postsB",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "variable": "posts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "addSearch",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([acc ?? [], map(got ?? [], ({key: string(#.site) + \":\" + string(#.id), id: string(#.id), site: string(#.site), kind: string(#.kind), url: string(#.url), link: string(#?.link ?? \"\"), title: string(#?.title ?? \"\"), text: len(string(#?.text ?? \"\")) \u003e 1500 ? string(#.text)[:1500] : string(#?.text ?? \"\"), author: string(#?.author ?? \"\"), postedAt: string(#?.postedAt ?? \"\"), foundBy: \"search\"}))])"
+      }
+    },
+    {
+      "id": "keepSearch",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "variable": "posts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "notesB",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "variable": "notes",
+        "type": "json"
+      }
+    },
+    {
+      "id": "noteSearch",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([acc ?? [], [\"search \" + string(q) + \": \" + string(failure?.message ?? \"failed\")]])"
+      }
+    },
+    {
+      "id": "keepNoteSearch",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "variable": "notes",
+        "type": "json"
+      }
+    },
+    {
+      "id": "hiring",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.hiring"
+      }
+    },
+    {
+      "id": "hiringIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 400
+      }
+    },
+    {
+      "id": "hirer",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"whoishiring\""
+      }
+    },
+    {
+      "id": "hiringWords",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"who is hiring\""
+      }
+    },
+    {
+      "id": "hiringSince",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.hiringSince"
+      }
+    },
+    {
+      "id": "one",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2000
+      },
+      "config": {
+        "type": "number",
+        "expr": "1"
+      }
+    },
+    {
+      "id": "findHiring",
+      "type": "community.search",
+      "title": "This month's Who is hiring",
+      "position": {
+        "x": 2380,
+        "y": 600
+      }
+    },
+    {
+      "id": "hid",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "len(got ?? []) \u003e 0 ? string(got[0].id) : \"\""
+      }
+    },
+    {
+      "id": "hasThread",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "hid != \"\""
+      }
+    },
+    {
+      "id": "threadIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "thread",
+      "type": "community.thread",
+      "title": "Its companies",
+      "position": {
+        "x": 3740,
+        "y": 0
+      }
+    },
+    {
+      "id": "postsC",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2200
+      },
+      "config": {
+        "variable": "posts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "addHiring",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([acc ?? [], map(filter(got ?? [], string(#?.parent ?? \"\") == string(top?.id ?? \"\")), ({key: string(#.site) + \":\" + string(#.id), id: string(#.id), site: string(#.site), kind: \"job\", url: string(#.url), link: string(#?.link ?? \"\"), title: string(top?.title ?? \"\"), text: len(string(#?.text ?? \"\")) \u003e 1500 ? string(#.text)[:1500] : string(#?.text ?? \"\"), author: string(#?.author ?? \"\"), postedAt: string(#?.postedAt ?? \"\"), foundBy: \"hiring\"}))])"
+      }
+    },
+    {
+      "id": "keepHiring",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "variable": "posts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "notesC",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2400
+      },
+      "config": {
+        "variable": "notes",
+        "type": "json"
+      }
+    },
+    {
+      "id": "noteHiring",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([acc ?? [], [\"who is hiring: \" + string(failure?.message ?? \"failed\")]])"
+      }
+    },
+    {
+      "id": "keepNoteHiring",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 800
+      },
+      "config": {
+        "variable": "notes",
+        "type": "json"
+      }
+    },
+    {
+      "id": "feeds",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.feeds"
+      }
+    },
+    {
+      "id": "eachFeed",
+      "type": "flow.forEach",
+      "title": "Each feed",
+      "position": {
+        "x": 2040,
+        "y": 600
+      }
+    },
+    {
+      "id": "readFeed",
+      "type": "web.feed",
+      "title": "Read it",
+      "position": {
+        "x": 2380,
+        "y": 800
+      }
+    },
+    {
+      "id": "postsD",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2600
+      },
+      "config": {
+        "variable": "posts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "addFeed",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([acc ?? [], map(filter(got ?? [], string(#?.link ?? \"\") != \"\"), ({key: \"feed:\" + string(#.link), id: string(#.link), site: \"feed\", kind: \"story\", url: string(#.link), link: string(#.link), title: string(#?.title ?? \"\"), text: len(string(#?.summary ?? \"\")) \u003e 1500 ? string(#.summary)[:1500] : string(#?.summary ?? \"\"), author: string(feedTitle ?? \"\"), postedAt: string(#?.date ?? \"\"), foundBy: \"feed\"}))[:50]])"
+      }
+    },
+    {
+      "id": "keepFeed",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 1000
+      },
+      "config": {
+        "variable": "posts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "notesD",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2800
+      },
+      "config": {
+        "variable": "notes",
+        "type": "json"
+      }
+    },
+    {
+      "id": "noteFeed",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([acc ?? [], [\"feed \" + string(f) + \": \" + string(failure?.message ?? \"failed\")]])"
+      }
+    },
+    {
+      "id": "keepNoteFeed",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 1200
+      },
+      "config": {
+        "variable": "notes",
+        "type": "json"
+      }
+    },
+    {
+      "id": "postsE",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 3000
+      },
+      "config": {
+        "variable": "posts",
+        "type": "json"
+      }
+    },
+    {
+      "id": "pick",
+      "type": "data.expression",
+      "title": "Which posts the agent reads",
+      "position": {
+        "x": 1020,
+        "y": 2000
+      },
+      "config": {
+        "type": "json",
+        "expr": "let seen = map(wr?.seen ?? [], string(#));\nlet byKey = groupBy(filter(allPosts ?? [], !(#.key in seen)), .key);\nlet fresh = map(keys(byKey), byKey[#][0]);\nlet words = filter(map(wr?.keywords ?? [], lower(trim(string(#)))), # != \"\");\nlet wanted = len(words) == 0 ? fresh : filter(fresh, { let t = lower(#.title + \" \" + #.text); any(words, t contains #) });\nlet chosen = sortBy(wanted, #.postedAt, \"desc\")[:plan.budget];\n{chosen: chosen, seen: flatten([map(chosen, #.key), map(filter(fresh, { let k = #.key; none(wanted, .key == k) }), #.key)]), read: len(allPosts ?? []), skipped: len(fresh) - len(wanted), over: len(wanted) - len(chosen)}"
+      }
+    },
+    {
+      "id": "batches",
+      "type": "data.expression",
+      "title": "Batches of 20",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "len(pick.chosen) == 0 ? [] : map(0..int((len(pick.chosen) - 1) / 20), pick.chosen[# * 20:# * 20 + 20])"
+      }
+    },
+    {
+      "id": "exQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {watch: string(id)}, filter: {field: \"state\", op: \"in\", value: [\"kept\", \"dismissed\"]}, sort: [{field: \"decidedAt\", desc: true}], fields: [\"name\", \"state\", \"dismissReason\", \"whyFits\"], limit: 20}"
+      }
+    },
+    {
+      "id": "decided",
+      "type": "records.query",
+      "title": "The rep's last decisions",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    },
+    {
+      "id": "examples",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 2200
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(decided ?? [], ({name: string(#?.name ?? \"\"), state: string(#?.state ?? \"\"), reason: string(#?.dismissReason ?? \"\"), whyFits: string(#?.whyFits ?? \"\")}))"
+      }
+    },
+    {
+      "id": "brief",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(wr?.brief ?? \"\") != \"\" ? string(wr.brief) : string(wr?.name ?? \"\")"
+      }
+    },
+    {
+      "id": "roles",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "wr?.buyerRoles ?? []"
+      }
+    },
+    {
+      "id": "eachBatch",
+      "type": "flow.forEach",
+      "title": "Each batch",
+      "position": {
+        "x": 2040,
+        "y": 800
+      }
+    },
+    {
+      "id": "triage",
+      "type": "flow.callGraph",
+      "title": "The triage agent judges them",
+      "position": {
+        "x": 2380,
+        "y": 1000
+      },
+      "config": {
+        "graph": "crm-prospectTriage",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "brief",
+            "name": "brief",
+            "type": "string",
+            "description": "Who we sell to and what makes a good moment, in the rep's words"
+          },
+          {
+            "id": "buyerRoles",
+            "name": "buyerRoles",
+            "type": "json",
+            "optional": true,
+            "description": "Who decides to buy, such as [\"CTO\"]"
+          },
+          {
+            "id": "posts",
+            "name": "posts",
+            "type": "json",
+            "description": "The posts: [{id, kind, title, text, url, link, author, postedAt}]"
+          },
+          {
+            "id": "examples",
+            "name": "examples",
+            "type": "json",
+            "optional": true,
+            "description": "The rep's last decisions: [{name, state (kept or dismissed), reason, whyFits}]"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "candidates",
+            "name": "candidates",
+            "type": "json",
+            "optional": true,
+            "description": "[{post, company, website, fit, signals, whyFits, quote}], only those whose quote is in their post"
+          },
+          {
+            "id": "dropped",
+            "name": "dropped",
+            "type": "json",
+            "optional": true,
+            "description": "What it said that had no words behind it, in plain words"
+          }
+        ]
+      }
+    },
+    {
+      "id": "foundA",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 3200
+      },
+      "config": {
+        "variable": "found",
+        "type": "json"
+      }
+    },
+    {
+      "id": "addFound",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([acc ?? [], got ?? []])"
+      }
+    },
+    {
+      "id": "keepFound",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 1400
+      },
+      "config": {
+        "variable": "found",
+        "type": "json"
+      }
+    },
+    {
+      "id": "notesE",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 3400
+      },
+      "config": {
+        "variable": "notes",
+        "type": "json"
+      }
+    },
+    {
+      "id": "noteTriage",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 1800
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([acc ?? [], [\"triage: \" + string(error ?? \"failed\")]])"
+      }
+    },
+    {
+      "id": "keepNoteTriage",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 1600
+      },
+      "config": {
+        "variable": "notes",
+        "type": "json"
+      }
+    },
+    {
+      "id": "foundF",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 3600
+      },
+      "config": {
+        "variable": "found",
+        "type": "json"
+      }
+    },
+    {
+      "id": "cands",
+      "type": "data.expression",
+      "title": "The companies that fit",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let posts = pick.chosen;\nmap(filter(found ?? [], int(#?.fit ?? 0) \u003e= plan.minFit), { let c = #; let p = find(posts, .id == string(c.post));\n  let site = c.website != \"\" ? c.website : string(p?.link ?? \"\");\n  let host = site == \"\" ? \"\" : lower(split(split(split(site contains \"://\" ? site : \"https://\" + site, \"://\")[-1], \"/\")[0], \":\")[0]);\n  let bare = host startsWith \"www.\" ? host[4:] : host;\n  let dom = bare contains \".\" \u0026\u0026 !(bare in [\"news.ycombinator.com\", \"ycombinator.com\", \"github.com\", \"medium.com\", \"substack.com\", \"twitter.com\", \"x.com\", \"linkedin.com\", \"youtube.com\"]) ? bare : \"\";\n  let slug = join(map(filter(split(dom != \"\" ? dom : lower(c.company), \"\"), # matches \"^[a-z0-9.-]$\"), # == \".\" ? \"_\" : #), \"\");\n  ({id: \"p-\" + string(id) + \"-\" + (len(slug) \u003e 60 ? slug[:60] : slug), company: c.company, website: dom != \"\" ? (site contains \"://\" ? site : \"https://\" + site) : \"\", domain: dom, fit: int(c.fit), signals: c.signals, whyFits: c.whyFits,\n    handle: string(p?.author ?? \"\"), foundBy: string(p?.foundBy ?? \"community\"),\n    post: {site: string(p?.site ?? \"\"), id: string(p?.id ?? \"\"), url: string(p?.url ?? \"\"), postedAt: string(p?.postedAt ?? \"\"), kind: string(p?.kind ?? \"\"), title: string(p?.title ?? \"\"), quote: c.quote}}) })"
+      }
+    },
+    {
+      "id": "coQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let doms = uniq(filter(map(cands, #.domain), # != \"\"));\nlet names = uniq(map(cands, #.company));\n{filter: {\"or\": [{field: \"domain\", op: \"in\", value: len(doms) \u003e 0 ? doms : [\"-\"]}, {field: \"name\", op: \"in\", value: len(names) \u003e 0 ? names : [\"-\"]}]}, fields: [\"name\", \"domain\", \"owner\"], limit: 500}"
+      }
+    },
+    {
+      "id": "companies",
+      "type": "records.query",
+      "title": "Companies already in the CRM",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "prQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"_id\", op: \"in\", value: len(cands) \u003e 0 ? uniq(map(cands, #.id)) : [\"-\"]}, fields: [\"posts\", \"signals\", \"fit\", \"whyFits\", \"state\"], limit: 500}"
+      }
+    },
+    {
+      "id": "known",
+      "type": "records.query",
+      "title": "Prospects this watch found before",
+      "position": {
+        "x": 2040,
+        "y": 1200
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    },
+    {
+      "id": "cursorF",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 3800
+      },
+      "config": {
+        "variable": "cursor",
+        "type": "string"
+      }
+    },
+    {
+      "id": "notesF",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 4000
+      },
+      "config": {
+        "variable": "notes",
+        "type": "json"
+      }
+    },
+    {
+      "id": "outcome",
+      "type": "data.expression",
+      "title": "What to write",
+      "position": {
+        "x": 2380,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let at = date(time).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet byId = groupBy(cands, .id);\nlet groups = map(keys(byId), { let g = byId[#]; let best = sortBy(g, #.fit, \"desc\")[0];\n  ({id: #, company: best.company, website: best.website, domain: best.domain, fit: best.fit, whyFits: best.whyFits, handle: best.handle, foundBy: best.foundBy,\n    signals: uniq(flatten(map(g, #.signals))), posts: map(g, #.post)}) });\nlet crm = companies ?? [];\nlet judged = map(groups, { let g = #; let m = g.domain != \"\" ? find(crm, lower(string(#?.domain ?? \"\")) == g.domain) : nil;\n  let m2 = m != nil ? m : find(crm, lower(trim(string(#?.name ?? \"\"))) == lower(g.company));\n  ({g: g, match: m2, old: find(known ?? [], string(#._id) == g.id)}) });\nlet creates = map(filter(judged, #.match == nil \u0026\u0026 #.old == nil), ({id: #.g.id, values: {kind: \"company\", name: #.g.company, website: #.g.website != \"\" ? #.g.website : nil, domain: #.g.domain != \"\" ? #.g.domain : nil,\n    handle: #.g.handle, watch: string(id), foundBy: #.g.foundBy, posts: sortBy(#.g.posts, #.postedAt, \"desc\")[:20], signals: #.g.signals, fit: #.g.fit, whyFits: #.g.whyFits,\n    state: \"new\", foundAt: at, lastSeen: at, owner: string(wr?.owner ?? \"\") != \"\" ? string(wr.owner) : nil, basis: \"legitimate interest: B2B prospecting from a public post\"}}));\nlet updates = map(filter(judged, #.match == nil \u0026\u0026 #.old != nil), { let o = #.old; let g = #.g; let urls = map(o?.posts ?? [], string(#?.url ?? \"\"));\n  ({id: g.id, set: {posts: sortBy(flatten([filter(g.posts, !(#.url in urls)), o?.posts ?? []]), string(#?.postedAt ?? \"\"), \"desc\")[:20], signals: uniq(flatten([o?.signals ?? [], g.signals])),\n    fit: g.fit \u003e int(o?.fit ?? 0) ? g.fit : int(o?.fit ?? 0), whyFits: g.fit \u003e int(o?.fit ?? 0) ? g.whyFits : string(o?.whyFits ?? \"\"), lastSeen: at}}) });\nlet hits = map(filter(judged, #.match != nil), ({company: string(#.match._id), name: string(#.match?.name ?? #.g.company), owner: string(#.match?.owner ?? \"\") != \"\" ? string(#.match.owner) : string(wr?.owner ?? \"\"),\n    whyFits: #.g.whyFits, post: #.g.posts[0]}));\nlet notes = flatten([[string(pick.read) + \" posts read, \" + string(len(pick.chosen)) + \" triaged, \" + string(len(foundAll ?? [])) + \" judged a fit, \" + string(len(cands)) + \" at least the lowest fit\" + (pick.skipped \u003e 0 ? \", \" + string(pick.skipped) + \" without a keyword\" : \"\") + (pick.over \u003e 0 ? \", \" + string(pick.over) + \" over the budget\" : \"\") + \", \" + string(len(creates)) + \" new prospects, \" + string(len(updates)) + \" with new posts, \" + string(len(hits)) + \" already in the CRM\"], notesIn ?? []]);\nlet cur = wr?.cursors ?? {};\n{args: {readRun: plan.readRun, creates: creates, updates: updates, found: len(creates) + len(updates),\n   cursors: {recent: string(newCursor ?? \"\") != \"\" ? string(newCursor) : string(cur?.recent ?? \"\")},\n   seen: flatten([pick.seen, map(wr?.seen ?? [], string(#))])[:3000], note: join(notes, \"; \")},\n hits: hits, creates: creates}"
+      }
+    },
+    {
+      "id": "saveArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 2000
+      },
+      "config": {
+        "type": "json",
+        "expr": "outcome.args"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Save what it found",
+      "position": {
+        "x": 3060,
+        "y": 1800
+      },
+      "config": {
+        "command": "crm.prospect.save"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed: \" + string(message ?? \"\")"
+      }
+    },
+    {
+      "id": "refusedDone",
+      "type": "flow.return",
+      "title": "Not saved",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done with how many prospects, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "after",
+      "type": "flow.sequence",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "matches",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 2200
+      },
+      "config": {
+        "type": "json",
+        "expr": "outcome.hits"
+      }
+    },
+    {
+      "id": "eachMatch",
+      "type": "flow.forEach",
+      "title": "Each company already in the CRM",
+      "position": {
+        "x": 3740,
+        "y": 400
+      }
+    },
+    {
+      "id": "mNote",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{to: item.owner != \"\" ? [item.owner] : [], title: item.name + \" was posted about: \" + string(item.post?.title ?? \"\"),\n body: item.whyFits + \" \\\"\" + string(item.post?.quote ?? \"\") + \"\\\"\", link: \"workbench:crmCompany/\" + item.company,\n key: \"crm:watch:\" + string(id) + \":\" + item.company + \":\" + join(map(filter(split(string(item.post?.id ?? \"\"), \"\"), # matches \"^[A-Za-z0-9_-]$\"), #), \"\")}"
+      }
+    },
+    {
+      "id": "mTo",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "mNote.to"
+      }
+    },
+    {
+      "id": "mTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "mNote.title"
+      }
+    },
+    {
+      "id": "mBody",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "mNote.body"
+      }
+    },
+    {
+      "id": "mLink",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "mNote.link"
+      }
+    },
+    {
+      "id": "mKey",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "mNote.key"
+      }
+    },
+    {
+      "id": "mNotify",
+      "type": "notify.send",
+      "title": "Tell its owner",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "kind": "prospectSignal",
+        "app": "crm"
+      }
+    },
+    {
+      "id": "digest",
+      "type": "data.expression",
+      "title": "The digest",
+      "position": {
+        "x": 2720,
+        "y": 2400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = len(outcome.creates);\nlet owner = string(wr?.owner ?? \"\");\n{go: n \u003e 0 \u0026\u0026 owner != \"\", to: [owner], title: string(n) + \" new prospect\" + (n == 1 ? \"\" : \"s\") + \" from \" + string(wr?.name ?? \"a watch\"),\n body: join(map(sortBy(outcome.creates, #.values.fit, \"desc\")[:3], #.values.name + \" (\" + string(#.values.fit) + \"): \" + #.values.whyFits), \"\\n\"),\n link: \"workbench:crmProspectWatch/\" + string(id), key: \"crm:watch:\" + string(id) + \":\" + date(time).Format(\"20060102\")}"
+      }
+    },
+    {
+      "id": "digestGo",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 2000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "digest.go"
+      }
+    },
+    {
+      "id": "digestIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 600
+      }
+    },
+    {
+      "id": "dTo",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 2200
+      },
+      "config": {
+        "type": "json",
+        "expr": "digest.to"
+      }
+    },
+    {
+      "id": "dTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 2400
+      },
+      "config": {
+        "type": "string",
+        "expr": "digest.title"
+      }
+    },
+    {
+      "id": "dBody",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 2600
+      },
+      "config": {
+        "type": "string",
+        "expr": "digest.body"
+      }
+    },
+    {
+      "id": "dLink",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 2800
+      },
+      "config": {
+        "type": "string",
+        "expr": "digest.link"
+      }
+    },
+    {
+      "id": "dKey",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 3000
+      },
+      "config": {
+        "type": "string",
+        "expr": "digest.key"
+      }
+    },
+    {
+      "id": "dNotify",
+      "type": "notify.send",
+      "title": "Tell the watch's owner",
+      "position": {
+        "x": 4080,
+        "y": 400
+      },
+      "config": {
+        "kind": "prospectDigest",
+        "app": "crm"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 2600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"done: \" + string(outcome.args.found) + \" prospects\""
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Done",
+      "position": {
+        "x": 4420,
+        "y": 1200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done with how many prospects, or failed: why"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "watch"
+      },
+      "to": {
+        "node": "getW",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getW",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "wr"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ok",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "noWatchDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "watch"
+      },
+      "to": {
+        "node": "noWatch",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "noWatch",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noWatchDone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kinds",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cursorIn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "since",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "recent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "kinds",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recent",
+        "pin": "kinds"
+      }
+    },
+    {
+      "from": {
+        "node": "cursorIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recent",
+        "pin": "cursor"
+      }
+    },
+    {
+      "from": {
+        "node": "since",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recent",
+        "pin": "since"
+      }
+    },
+    {
+      "from": {
+        "node": "limit",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recent",
+        "pin": "limit"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recent",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "postsA",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addRecent",
+        "pin": "acc"
+      }
+    },
+    {
+      "from": {
+        "node": "recent",
+        "pin": "posts"
+      },
+      "to": {
+        "node": "addRecent",
+        "pin": "got"
+      }
+    },
+    {
+      "from": {
+        "node": "recent",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepRecent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "addRecent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepRecent",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "keepRecent",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepCursor",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "recent",
+        "pin": "cursor"
+      },
+      "to": {
+        "node": "keepCursor",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "notesA",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noteRecent",
+        "pin": "acc"
+      }
+    },
+    {
+      "from": {
+        "node": "recent",
+        "pin": "failure"
+      },
+      "to": {
+        "node": "noteRecent",
+        "pin": "failure"
+      }
+    },
+    {
+      "from": {
+        "node": "recent",
+        "pin": "error"
+      },
+      "to": {
+        "node": "keepNoteRecent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "noteRecent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepNoteRecent",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "queries",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "searchSince",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "eachQuery",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "queries",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachQuery",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachQuery",
+        "pin": "body"
+      },
+      "to": {
+        "node": "search",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eachQuery",
+        "pin": "item"
+      },
+      "to": {
+        "node": "search",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "kinds",
+        "pin": "value"
+      },
+      "to": {
+        "node": "search",
+        "pin": "kinds"
+      }
+    },
+    {
+      "from": {
+        "node": "searchSince",
+        "pin": "value"
+      },
+      "to": {
+        "node": "search",
+        "pin": "since"
+      }
+    },
+    {
+      "from": {
+        "node": "searchLimit",
+        "pin": "value"
+      },
+      "to": {
+        "node": "search",
+        "pin": "limit"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "search",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "postsB",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addSearch",
+        "pin": "acc"
+      }
+    },
+    {
+      "from": {
+        "node": "search",
+        "pin": "posts"
+      },
+      "to": {
+        "node": "addSearch",
+        "pin": "got"
+      }
+    },
+    {
+      "from": {
+        "node": "search",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepSearch",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "addSearch",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepSearch",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "notesB",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noteSearch",
+        "pin": "acc"
+      }
+    },
+    {
+      "from": {
+        "node": "eachQuery",
+        "pin": "item"
+      },
+      "to": {
+        "node": "noteSearch",
+        "pin": "q"
+      }
+    },
+    {
+      "from": {
+        "node": "search",
+        "pin": "failure"
+      },
+      "to": {
+        "node": "noteSearch",
+        "pin": "failure"
+      }
+    },
+    {
+      "from": {
+        "node": "search",
+        "pin": "error"
+      },
+      "to": {
+        "node": "keepNoteSearch",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "noteSearch",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepNoteSearch",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hiring",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hiringSince",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "hiringIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hiring",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hiringIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "hiringIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "findHiring",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hiringWords",
+        "pin": "value"
+      },
+      "to": {
+        "node": "findHiring",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "hirer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "findHiring",
+        "pin": "author"
+      }
+    },
+    {
+      "from": {
+        "node": "hiringSince",
+        "pin": "value"
+      },
+      "to": {
+        "node": "findHiring",
+        "pin": "since"
+      }
+    },
+    {
+      "from": {
+        "node": "one",
+        "pin": "value"
+      },
+      "to": {
+        "node": "findHiring",
+        "pin": "limit"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "findHiring",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "findHiring",
+        "pin": "posts"
+      },
+      "to": {
+        "node": "hid",
+        "pin": "got"
+      }
+    },
+    {
+      "from": {
+        "node": "hid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasThread",
+        "pin": "hid"
+      }
+    },
+    {
+      "from": {
+        "node": "findHiring",
+        "pin": "then"
+      },
+      "to": {
+        "node": "threadIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasThread",
+        "pin": "value"
+      },
+      "to": {
+        "node": "threadIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "threadIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "thread",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "thread",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "one",
+        "pin": "value"
+      },
+      "to": {
+        "node": "thread",
+        "pin": "depth"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "thread",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "postsC",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addHiring",
+        "pin": "acc"
+      }
+    },
+    {
+      "from": {
+        "node": "thread",
+        "pin": "replies"
+      },
+      "to": {
+        "node": "addHiring",
+        "pin": "got"
+      }
+    },
+    {
+      "from": {
+        "node": "thread",
+        "pin": "post"
+      },
+      "to": {
+        "node": "addHiring",
+        "pin": "top"
+      }
+    },
+    {
+      "from": {
+        "node": "thread",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepHiring",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "addHiring",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepHiring",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "notesC",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noteHiring",
+        "pin": "acc"
+      }
+    },
+    {
+      "from": {
+        "node": "findHiring",
+        "pin": "failure"
+      },
+      "to": {
+        "node": "noteHiring",
+        "pin": "failure"
+      }
+    },
+    {
+      "from": {
+        "node": "findHiring",
+        "pin": "error"
+      },
+      "to": {
+        "node": "keepNoteHiring",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "noteHiring",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepNoteHiring",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "feeds",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then4"
+      },
+      "to": {
+        "node": "eachFeed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "feeds",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachFeed",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachFeed",
+        "pin": "body"
+      },
+      "to": {
+        "node": "readFeed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eachFeed",
+        "pin": "item"
+      },
+      "to": {
+        "node": "readFeed",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "postsD",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addFeed",
+        "pin": "acc"
+      }
+    },
+    {
+      "from": {
+        "node": "readFeed",
+        "pin": "entries"
+      },
+      "to": {
+        "node": "addFeed",
+        "pin": "got"
+      }
+    },
+    {
+      "from": {
+        "node": "readFeed",
+        "pin": "title"
+      },
+      "to": {
+        "node": "addFeed",
+        "pin": "feedTitle"
+      }
+    },
+    {
+      "from": {
+        "node": "readFeed",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepFeed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "addFeed",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepFeed",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "notesD",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noteFeed",
+        "pin": "acc"
+      }
+    },
+    {
+      "from": {
+        "node": "eachFeed",
+        "pin": "item"
+      },
+      "to": {
+        "node": "noteFeed",
+        "pin": "f"
+      }
+    },
+    {
+      "from": {
+        "node": "readFeed",
+        "pin": "failure"
+      },
+      "to": {
+        "node": "noteFeed",
+        "pin": "failure"
+      }
+    },
+    {
+      "from": {
+        "node": "readFeed",
+        "pin": "error"
+      },
+      "to": {
+        "node": "keepNoteFeed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "noteFeed",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepNoteFeed",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "postsE",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "allPosts"
+      }
+    },
+    {
+      "from": {
+        "node": "getW",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "wr"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "batches",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "watch"
+      },
+      "to": {
+        "node": "exQuery",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "exQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decided",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "decided",
+        "pin": "records"
+      },
+      "to": {
+        "node": "examples",
+        "pin": "decided"
+      }
+    },
+    {
+      "from": {
+        "node": "getW",
+        "pin": "record"
+      },
+      "to": {
+        "node": "brief",
+        "pin": "wr"
+      }
+    },
+    {
+      "from": {
+        "node": "getW",
+        "pin": "record"
+      },
+      "to": {
+        "node": "roles",
+        "pin": "wr"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then5"
+      },
+      "to": {
+        "node": "eachBatch",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "batches",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachBatch",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachBatch",
+        "pin": "body"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "brief",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "brief"
+      }
+    },
+    {
+      "from": {
+        "node": "roles",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "buyerRoles"
+      }
+    },
+    {
+      "from": {
+        "node": "eachBatch",
+        "pin": "item"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "examples",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "examples"
+      }
+    },
+    {
+      "from": {
+        "node": "foundA",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addFound",
+        "pin": "acc"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "candidates"
+      },
+      "to": {
+        "node": "addFound",
+        "pin": "got"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepFound",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "addFound",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepFound",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "notesE",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noteTriage",
+        "pin": "acc"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "error"
+      },
+      "to": {
+        "node": "noteTriage",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "keepNoteTriage",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "noteTriage",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepNoteTriage",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "foundF",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cands",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cands",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cands",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "watch"
+      },
+      "to": {
+        "node": "cands",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cands",
+        "pin": "value"
+      },
+      "to": {
+        "node": "coQuery",
+        "pin": "cands"
+      }
+    },
+    {
+      "from": {
+        "node": "coQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "companies",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cands",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prQuery",
+        "pin": "cands"
+      }
+    },
+    {
+      "from": {
+        "node": "prQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "known",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cands",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "cands"
+      }
+    },
+    {
+      "from": {
+        "node": "foundF",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "foundAll"
+      }
+    },
+    {
+      "from": {
+        "node": "companies",
+        "pin": "records"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "companies"
+      }
+    },
+    {
+      "from": {
+        "node": "known",
+        "pin": "records"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "known"
+      }
+    },
+    {
+      "from": {
+        "node": "getW",
+        "pin": "record"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "wr"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "cursorF",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "newCursor"
+      }
+    },
+    {
+      "from": {
+        "node": "notesF",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "notesIn"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "watch"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "outcome",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "outcome"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then6"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "watch"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "saveArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedDone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "after",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "outcome",
+        "pin": "value"
+      },
+      "to": {
+        "node": "matches",
+        "pin": "outcome"
+      }
+    },
+    {
+      "from": {
+        "node": "after",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "eachMatch",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "matches",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachMatch",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachMatch",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mNote",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "watch"
+      },
+      "to": {
+        "node": "mNote",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mNote",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mTo",
+        "pin": "mNote"
+      }
+    },
+    {
+      "from": {
+        "node": "mNote",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mTitle",
+        "pin": "mNote"
+      }
+    },
+    {
+      "from": {
+        "node": "mNote",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mBody",
+        "pin": "mNote"
+      }
+    },
+    {
+      "from": {
+        "node": "mNote",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mLink",
+        "pin": "mNote"
+      }
+    },
+    {
+      "from": {
+        "node": "mNote",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mKey",
+        "pin": "mNote"
+      }
+    },
+    {
+      "from": {
+        "node": "eachMatch",
+        "pin": "body"
+      },
+      "to": {
+        "node": "mNotify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mTo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mNotify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "mTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mNotify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "mBody",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mNotify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "mLink",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mNotify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "mKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mNotify",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "outcome",
+        "pin": "value"
+      },
+      "to": {
+        "node": "digest",
+        "pin": "outcome"
+      }
+    },
+    {
+      "from": {
+        "node": "getW",
+        "pin": "record"
+      },
+      "to": {
+        "node": "digest",
+        "pin": "wr"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "watch"
+      },
+      "to": {
+        "node": "digest",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "digest",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "digest",
+        "pin": "value"
+      },
+      "to": {
+        "node": "digestGo",
+        "pin": "digest"
+      }
+    },
+    {
+      "from": {
+        "node": "after",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "digestIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "digestGo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "digestIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "digest",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dTo",
+        "pin": "digest"
+      }
+    },
+    {
+      "from": {
+        "node": "digest",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dTitle",
+        "pin": "digest"
+      }
+    },
+    {
+      "from": {
+        "node": "digest",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dBody",
+        "pin": "digest"
+      }
+    },
+    {
+      "from": {
+        "node": "digest",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dLink",
+        "pin": "digest"
+      }
+    },
+    {
+      "from": {
+        "node": "digest",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dKey",
+        "pin": "digest"
+      }
+    },
+    {
+      "from": {
+        "node": "digestIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "dNotify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "dTo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dNotify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "dTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dNotify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "dBody",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dNotify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "dLink",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dNotify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "dKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dNotify",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "outcome",
+        "pin": "value"
+      },
+      "to": {
+        "node": "status",
+        "pin": "outcome"
+      }
+    },
+    {
+      "from": {
+        "node": "digestIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "dNotify",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    }
+  ]
+}

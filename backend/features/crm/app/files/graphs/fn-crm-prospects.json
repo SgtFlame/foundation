@@ -1,0 +1,246 @@
+{
+  "id": "fn-crm-prospects",
+  "name": "Prospects",
+  "description": "Lists prospects (forge 63m-2) as the caller, newest first: a watch's (by id or name) or every watch's the caller may read, of a state (new when left out; any for every state), each with its fit, why it fits, its signals, its website and the posts behind it with their quotes.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:crm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "watch",
+            "type": "string",
+            "optional": true,
+            "description": "A watch's id or name; every watch when left out"
+          },
+          {
+            "id": "state",
+            "type": "string",
+            "optional": true,
+            "description": "new (the default), kept, dismissed, added or any"
+          },
+          {
+            "id": "limit",
+            "type": "number",
+            "optional": true,
+            "description": "The most prospects, up to 100; 20 when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{fields: [\"name\"], limit: 500}"
+      }
+    },
+    {
+      "id": "watches",
+      "type": "records.query",
+      "title": "The watches",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmProspectWatch"
+      }
+    },
+    {
+      "id": "pQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let w = trim(string(watch ?? \"\"));\nlet hit = w == \"\" ? nil : find(watches ?? [], string(#._id) == w || lower(string(#?.name ?? \"\")) == lower(w));\nlet st = trim(string(state ?? \"\")) == \"\" ? \"new\" : trim(string(state));\nlet n = int(limit ?? 20) \u003c 1 ? 20 : int(limit ?? 20) \u003e 100 ? 100 : int(limit ?? 20);\nlet conds = filter([w == \"\" ? nil : {field: \"watch\", op: \"eq\", value: hit == nil ? \"-\" : string(hit._id)}, st == \"any\" ? nil : {field: \"state\", op: \"eq\", value: st}], # != nil);\n{filter: len(conds) == 0 ? nil : {\"and\": conds}, sort: [{field: \"foundAt\", desc: true}], limit: n, fields: [\"name\", \"website\", \"domain\", \"watch\", \"fit\", \"whyFits\", \"signals\", \"state\", \"posts\", \"foundBy\", \"foundAt\", \"dismissReason\"]}"
+      }
+    },
+    {
+      "id": "found",
+      "type": "records.query",
+      "title": "The prospects",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(found ?? [], ({id: string(#._id), name: string(#?.name ?? \"\"), website: string(#?.website ?? \"\"), watch: string(#?.watch ?? \"\"), fit: #?.fit, whyFits: string(#?.whyFits ?? \"\"),\n  signals: #?.signals ?? [], state: string(#?.state ?? \"\"), foundBy: string(#?.foundBy ?? \"\"), foundAt: string(#?.foundAt ?? \"\"), dismissReason: string(#?.dismissReason ?? \"\"),\n  posts: map((#?.posts ?? [])[:3], ({url: string(#?.url ?? \"\"), title: string(#?.title ?? \"\"), quote: string(#?.quote ?? \"\"), postedAt: string(#?.postedAt ?? \"\")}))}))"
+      }
+    },
+    {
+      "id": "summary",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "len(out) == 0 ? \"No prospects.\" : join(map(out, \"- **\" + #.name + \"** (\" + string(#.fit ?? 0) + \"): \" + #.whyFits + (len(#.posts) \u003e 0 ? \" [\" + #.posts[0].title + \"](\" + #.posts[0].url + \")\" : \"\")), \"\\n\")"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "prospects",
+            "type": "json",
+            "description": "[{id, name, website, watch, fit, whyFits, signals, state, foundBy, foundAt, dismissReason, posts: [{url, title, quote, postedAt}]}]"
+          },
+          {
+            "id": "summary",
+            "type": "string",
+            "description": "The prospects as a short list"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "wQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "watches",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "watch"
+      },
+      "to": {
+        "node": "pQuery",
+        "pin": "watch"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "state"
+      },
+      "to": {
+        "node": "pQuery",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "limit"
+      },
+      "to": {
+        "node": "pQuery",
+        "pin": "limit"
+      }
+    },
+    {
+      "from": {
+        "node": "watches",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pQuery",
+        "pin": "watches"
+      }
+    },
+    {
+      "from": {
+        "node": "pQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "prospects"
+      }
+    },
+    {
+      "from": {
+        "node": "summary",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "summary"
+      }
+    }
+  ]
+}
