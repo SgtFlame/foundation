@@ -8,7 +8,7 @@
   "spec": {
     "command": "subscription.apply",
     "title": "Apply a Stripe subscription event",
-    "description": "Makes or changes the target subscription (its Stripe id); args {at (when the event happened, RFC 3339), status, customer?, item?, name?, quantity?, price?, stripeCustomer?, currentPeriodEnd?, cancelAtPeriodEnd?, trialEnd?}.",
+    "description": "Makes or changes the target subscription (its Stripe id); args {at (when the event happened, RFC 3339), status, customer?, item?, name?, quantity?, price?, stripeCustomer?, currentPeriodEnd?, cancelAtPeriodEnd?, trialEnd?, rate?, interval?}.",
     "args": {
       "type": "object",
       "properties": {
@@ -55,6 +55,14 @@
         "trialEnd": {
           "type": "string",
           "description": "When its trial ends, RFC 3339"
+        },
+        "rate": {
+          "type": "string",
+          "description": "The price's amount per unit and period, a decimal string, when known"
+        },
+        "interval": {
+          "type": "string",
+          "description": "The price's period, day, week, month or year, when known"
         }
       },
       "required": [
@@ -92,7 +100,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let at = string(args?.at ?? \"\");\nlet st = string(args?.status ?? \"\");\nlet prev = string(state?.lastEventAt ?? \"\");\nlet vals = {status: st, lastEventAt: at,\n  name: string(args?.name ?? \"\") != \"\" ? string(args.name) : string(state?.name ?? target),\n  quantity: int(args?.quantity ?? state?.quantity ?? 1),\n  price: string(args?.price ?? state?.price ?? \"\"),\n  stripeCustomer: string(args?.stripeCustomer ?? state?.stripeCustomer ?? \"\"),\n  cancelAtPeriodEnd: args?.cancelAtPeriodEnd == true};\nlet c = string(args?.customer ?? \"\") != \"\" ? string(args.customer) : string(state?.customer ?? \"\");\nlet i = string(args?.item ?? \"\") != \"\" ? string(args.item) : string(state?.item ?? \"\");\nlet pe = string(args?.currentPeriodEnd ?? \"\");\nlet te = string(args?.trialEnd ?? \"\");\nlet more = concat(c != \"\" ? [[\"customer\", c]] : [], i != \"\" ? [[\"item\", i]] : [], pe != \"\" ? [[\"currentPeriodEnd\", pe]] : [], te != \"\" ? [[\"trialEnd\", te]] : [], st == \"canceled\" \u0026\u0026 string(state?.endedAt ?? \"\") == \"\" ? [[\"endedAt\", at]] : []);\n{problem: !(st in [\"trialing\", \"active\", \"pastDue\", \"unpaid\", \"canceled\", \"incomplete\", \"incompleteExpired\", \"paused\"]) ? \"status \" + st + \" is not a subscription's\"\n    : !(at matches \"^\\\\d{4}-\\\\d\\\\d-\\\\d\\\\dT\") ? \"at is when the event happened, RFC 3339\"\n    : prev != \"\" \u0026\u0026 date(at) \u003c date(prev) ? \"stale: the subscription already has an event from \" + prev\n    : string(state?.status ?? \"\") == \"canceled\" \u0026\u0026 st != \"canceled\" ? \"stale: the subscription is already canceled\"\n    : \"\",\n create: state == nil,\n values: fromPairs(concat(toPairs(vals), more))}"
+        "expr": "let at = string(args?.at ?? \"\");\nlet st = string(args?.status ?? \"\");\nlet prev = string(state?.lastEventAt ?? \"\");\nlet vals = {status: st, lastEventAt: at,\n  name: string(args?.name ?? \"\") != \"\" ? string(args.name) : string(state?.name ?? target),\n  quantity: int(args?.quantity ?? state?.quantity ?? 1),\n  price: string(args?.price ?? state?.price ?? \"\"),\n  stripeCustomer: string(args?.stripeCustomer ?? state?.stripeCustomer ?? \"\"),\n  cancelAtPeriodEnd: args?.cancelAtPeriodEnd == true};\nlet c = string(args?.customer ?? \"\") != \"\" ? string(args.customer) : string(state?.customer ?? \"\");\nlet i = string(args?.item ?? \"\") != \"\" ? string(args.item) : string(state?.item ?? \"\");\nlet pe = string(args?.currentPeriodEnd ?? \"\");\nlet te = string(args?.trialEnd ?? \"\");\nlet more = concat(c != \"\" ? [[\"customer\", c]] : [], i != \"\" ? [[\"item\", i]] : [], pe != \"\" ? [[\"currentPeriodEnd\", pe]] : [], te != \"\" ? [[\"trialEnd\", te]] : [], st == \"canceled\" \u0026\u0026 string(state?.endedAt ?? \"\") == \"\" ? [[\"endedAt\", at]] : [],\n  string(args?.rate ?? \"\") != \"\" ? [[\"rate\", dec(string(args.rate), 2)]] : [], string(args?.interval ?? \"\") in [\"day\", \"week\", \"month\", \"year\"] ? [[\"interval\", string(args.interval)]] : []);\n{problem: !(st in [\"trialing\", \"active\", \"pastDue\", \"unpaid\", \"canceled\", \"incomplete\", \"incompleteExpired\", \"paused\"]) ? \"status \" + st + \" is not a subscription's\"\n    : !(at matches \"^\\\\d{4}-\\\\d\\\\d-\\\\d\\\\dT\") ? \"at is when the event happened, RFC 3339\"\n    : prev != \"\" \u0026\u0026 date(at) \u003c date(prev) ? \"stale: the subscription already has an event from \" + prev\n    : string(state?.status ?? \"\") == \"canceled\" \u0026\u0026 st != \"canceled\" ? \"stale: the subscription is already canceled\"\n    : \"\",\n create: state == nil,\n values: fromPairs(concat(toPairs(vals), more))}"
       }
     },
     {

@@ -120,6 +120,19 @@
       "name": "Last event",
       "type": "dateTime",
       "description": "When the last Stripe event applied happened; older events are ignored"
+    },
+    {
+      "id": "rate",
+      "name": "Rate",
+      "type": "decimal",
+      "scale": 2,
+      "description": "The price's amount per unit and period (62i), from the item when the price billed is its current one"
+    },
+    {
+      "id": "interval",
+      "name": "Billed every",
+      "type": "text",
+      "description": "The price's period: day, week, month or year (62i)"
     }
   ],
   "access": {
