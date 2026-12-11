@@ -1826,3 +1826,11 @@ Also: *On record changed* gives `seq`, the change's place in the records' stream
 ## Forge 62e-6: the strategist drafts sequences
 
 `GTM.md` › *Built in forge 62e-6*: the `gtm.sequenceSteps` tool (steps added at the end of a sequence's chain through `workflows.step.insert`), the GTM strategist's sequence tools and instructions, the review queue ordered by creation, and three more icons. Part 62e is done.
+
+## Forge 55a: exact money and the ledger
+
+`Billing.md` › *Built in forge 55a*: `features/decimal` and its expression functions; the `billing` library app's ledger (accounts, periods, entries, lines, balances), `billing.entry.post`, `billing.period.close`, `billing.setup`, `billing.trialBalance`. Also `records.Access.Commands` (records written only by named commands, `Records.md` › *Changed in forge 55a*), `live.Decision.Command`, and stale reads decided again (`Live.md` › *Changed in forge 55a*). Later parts: post every source document (invoices, payments, expenses) through `billing.entry.post`, and work out amounts with the `dec*` functions.
+
+## Forge 55b: Stripe
+
+`Payments.md` › *Built in forge 55b*: the `payments.stripe@1` contract, the `stripe.api` type (REST, pinned API version `2026-11-18.endive`, idempotency keys, webhook registration with the signing secret kept as the hook secret, signature checks, the polled event list), `stripe/stripesim`, the Stripe test server `stripe.test` with `stripetest.control@1` and `stripetest.call`, and `payments/contracttest`. Later parts: take payments and run subscriptions only through this contract (55c Checkout for invoices, 55d subscriptions), each call keyed by the record it is for, and test against `stripe.test`.
