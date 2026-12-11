@@ -1,0 +1,131 @@
+{
+  "id": "billingSubscription",
+  "name": "Subscription",
+  "owner": "app:billing",
+  "description": "A customer's Stripe subscription to an item (forge 55d), its id Stripe's (sub_...). Kept only by billing.subscription.apply from Stripe's subscription events, in the order they happened: an older event never undoes a newer one, and a canceled subscription stays canceled. Each paid period becomes an issued, paid invoice.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The item subscribed to, as shown in lists",
+      "searchable": true
+    },
+    {
+      "id": "customer",
+      "name": "Customer",
+      "type": "relation",
+      "description": "The CRM company that pays",
+      "relation": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "item",
+      "name": "Item",
+      "type": "relation",
+      "description": "The item subscribed to",
+      "relation": {
+        "entity": "billingItem"
+      }
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "trialing, active, pastDue, unpaid, canceled, incomplete, incompleteExpired or paused; trialing and active are paid up",
+      "options": [
+        {
+          "id": "trialing",
+          "name": "Trial"
+        },
+        {
+          "id": "active",
+          "name": "Active"
+        },
+        {
+          "id": "pastDue",
+          "name": "Past due"
+        },
+        {
+          "id": "unpaid",
+          "name": "Unpaid"
+        },
+        {
+          "id": "canceled",
+          "name": "Canceled"
+        },
+        {
+          "id": "incomplete",
+          "name": "Incomplete"
+        },
+        {
+          "id": "incompleteExpired",
+          "name": "Expired before starting"
+        },
+        {
+          "id": "paused",
+          "name": "Paused"
+        }
+      ],
+      "default": "incomplete"
+    },
+    {
+      "id": "quantity",
+      "name": "Quantity",
+      "type": "number",
+      "description": "How many, such as seats",
+      "default": 1
+    },
+    {
+      "id": "price",
+      "name": "Stripe price",
+      "type": "text",
+      "description": "The Stripe price billed (price_...)"
+    },
+    {
+      "id": "stripeCustomer",
+      "name": "Stripe customer",
+      "type": "text",
+      "description": "The Stripe customer that pays (cus_...), for the customer portal"
+    },
+    {
+      "id": "currentPeriodEnd",
+      "name": "Renews",
+      "type": "dateTime",
+      "description": "When the period paid for ends and the next bill is due"
+    },
+    {
+      "id": "cancelAtPeriodEnd",
+      "name": "Ends at period end",
+      "type": "bool",
+      "description": "Whether it ends at the end of the period instead of renewing",
+      "default": false
+    },
+    {
+      "id": "trialEnd",
+      "name": "Trial ends",
+      "type": "dateTime",
+      "description": "When its free trial ends"
+    },
+    {
+      "id": "endedAt",
+      "name": "Ended",
+      "type": "dateTime",
+      "description": "When it was canceled"
+    },
+    {
+      "id": "lastEventAt",
+      "name": "Last event",
+      "type": "dateTime",
+      "description": "When the last Stripe event applied happened; older events are ignored"
+    }
+  ],
+  "access": {
+    "delete": "false",
+    "commands": [
+      "billing.subscription.apply"
+    ]
+  }
+}
