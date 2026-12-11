@@ -1892,3 +1892,7 @@ Built in forge 62i-2 (`documentation/GTM.md` › *Built in forge 62i-2*).
 
 **For later parts**
 - Start revenue automation from `trigger.revenue`, never from billing's or Stripe's events directly.
+
+### Part 62i-3: revenue queries and widgets
+
+Built in forge 62i-3 (`documentation/GTM.md` › *Built in forge 62i-3*): the live queries `gtm.revenueStats` and `gtm.revenueCohorts`, and three revenue widgets in Dashboards' `gtm` template.
