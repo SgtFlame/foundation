@@ -18,28 +18,40 @@
         "event": "messageArrived",
         "outputs": [
           {
+            "id": "date",
+            "name": "Date",
+            "type": "string",
+            "description": "When the server received it, RFC 3339"
+          },
+          {
+            "id": "flags",
+            "name": "Flags",
+            "type": "json",
+            "description": "Its flags and keywords"
+          },
+          {
             "id": "folder",
             "name": "Folder",
             "type": "string",
-            "description": "The folder it is in"
-          },
-          {
-            "id": "uid",
-            "name": "Uid",
-            "type": "number",
-            "description": "Its UID in the folder"
-          },
-          {
-            "id": "uidValidity",
-            "name": "UidValidity",
-            "type": "number",
-            "description": "The folder's UIDVALIDITY"
+            "description": "The folder's path"
           },
           {
             "id": "messageId",
             "name": "MessageId",
             "type": "string",
             "description": "Its Message-ID"
+          },
+          {
+            "id": "uid",
+            "name": "Uid",
+            "type": "number",
+            "description": "The message's UID"
+          },
+          {
+            "id": "uidValidity",
+            "name": "UidValidity",
+            "type": "number",
+            "description": "The folder's UIDVALIDITY"
           }
         ]
       }
