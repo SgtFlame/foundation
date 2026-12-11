@@ -28,6 +28,7 @@ const (
 	GoogleMail          = "https://mail.google.com/"
 	GoogleCalendar      = "https://www.googleapis.com/auth/calendar"
 	GoogleDriveReadonly = "https://www.googleapis.com/auth/drive.readonly"
+	GoogleAdwords       = "https://www.googleapis.com/auth/adwords"
 	MicrosoftIMAP       = "https://outlook.office.com/IMAP.AccessAsUser.All"
 	MicrosoftPOP        = "https://outlook.office.com/POP.AccessAsUser.All"
 	MicrosoftSMTP       = "https://outlook.office.com/SMTP.Send"
@@ -55,6 +56,7 @@ func GoogleProvider() connectors.OAuthProvider {
 			GoogleDriveReadonly: "Reads the files in the account's Drive, such as its Google Docs",
 			"https://www.googleapis.com/auth/calendar.events":   "Reads and changes events on the account's calendars",
 			"https://www.googleapis.com/auth/calendar.readonly": "Reads the account's calendars",
+			GoogleAdwords: "Reads the Google Ads accounts the account can reach (reporting only in Axiom)",
 		},
 		AccountField: "id_token.email",
 		Register:     "https://console.cloud.google.com/apis/credentials",
@@ -155,6 +157,7 @@ func MetaProvider() connectors.OAuthProvider {
 			"instagram_basic":           "Reads the Instagram professional account linked to a Page",
 			"instagram_content_publish": "Publishes images and carousels to that Instagram account",
 			"instagram_manage_insights": "Reads that Instagram account's insights",
+			"ads_read":                  "Reads the ad accounts the person may see: campaigns and their spend",
 		},
 		UserInfoURL:  "https://graph.facebook.com/" + MetaGraph + "/me?fields=id,name",
 		AccountField: "name",
@@ -179,6 +182,8 @@ func LinkedInProvider() connectors.OAuthProvider {
 			"openid":          "Signs in with LinkedIn (OpenID Connect)",
 			"profile":         "Reads the person's name and picture",
 			"w_member_social": "Publishes and deletes posts as the person",
+			"r_ads":           "Reads the person's LinkedIn ad accounts and campaigns (Advertising API)",
+			"r_ads_reporting": "Reads the ad accounts' reporting: spend, impressions, clicks, conversions (Advertising API)",
 		},
 		UserInfoURL:  "https://api.linkedin.com/v2/userinfo",
 		AccountField: "name",
