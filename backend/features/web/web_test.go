@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -261,5 +262,41 @@ func TestDiscover(t *testing.T) {
 	}
 	if !strings.Contains(r.Description, "pallets") {
 		t.Fatalf("description %q", r.Description)
+	}
+}
+
+// API takes JSON only, honours robots.txt and never caches (forge 63m-1).
+func TestAPI(t *testing.T) {
+	n := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			_, _ = w.Write([]byte("User-agent: *\nDisallow: /private\n"))
+		case "/page":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<p>hi</p>"))
+		default:
+			n++
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			_, _ = w.Write([]byte(`{"n":` + strconv.Itoa(n) + `}`))
+		}
+	}))
+	defer srv.Close()
+	f := NewFetcher(Memory(), ParseHosts(strings.TrimPrefix(srv.URL, "http://")))
+	f.Gap = time.Millisecond
+	ctx := context.Background()
+	a, e := f.API(ctx, 1, srv.URL+"/v1/items")
+	b, e2 := f.API(ctx, 1, srv.URL+"/v1/items")
+	if e != nil || e2 != nil || string(a.Body) != `{"n":1}` || string(b.Body) != `{"n":2}` {
+		t.Fatalf("%s %s %v %v", a.Body, b.Body, e, e2)
+	}
+	if _, e := f.API(ctx, 1, srv.URL+"/page"); e == nil || e.Code != connectors.CodeRefused {
+		t.Fatalf("html through API: %v", e)
+	}
+	if _, e := f.API(ctx, 1, srv.URL+"/private/x"); e == nil || e.Code != connectors.CodeRefused {
+		t.Fatalf("robots: %v", e)
+	}
+	if _, e := f.Fetch(ctx, 1, srv.URL+"/v1/items"); e == nil || e.Code != connectors.CodeRefused {
+		t.Fatalf("json through Fetch: %v", e)
 	}
 }

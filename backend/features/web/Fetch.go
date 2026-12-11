@@ -25,6 +25,8 @@ const UserAgent = "AxiomResearch/1 (+https://codeandcastles.com/bot)"
 const (
 	// MaxPage is the most bytes kept of a page; a longer one is cut.
 	MaxPage = 2 << 20
+	// MaxAPI is the most bytes kept of an API's answer (a long thread).
+	MaxAPI = 8 << 20
 	// MaxRedirects is the most redirects a fetch follows.
 	MaxRedirects = 5
 	// PageTimeout is how long one request may take.
@@ -38,6 +40,9 @@ var readable = map[string]bool{
 	"text/html": true, "application/xhtml+xml": true, "text/xml": true, "application/xml": true,
 	"application/rss+xml": true, "application/atom+xml": true, "application/rdf+xml": true, "text/plain": true,
 }
+
+// apiTypes are the media types API reads the fetcher keeps (forge 63m-1).
+var apiTypes = map[string]bool{"application/json": true, "text/json": true}
 
 // Response is a page fetched.
 type Response struct {
@@ -107,14 +112,30 @@ func (f *Fetcher) Fetch(ctx context.Context, tenant uint64, raw string) (Respons
 	return r, nil
 }
 
+// API reads one answer of a public JSON API for an adapter (forge 63m-1:
+// Hacker News), with the same checks as a page (address, redirects,
+// robots.txt, a turn per host) but taking only JSON and never caching,
+// since an API's lists change by the minute.
+func (f *Fetcher) API(ctx context.Context, tenant uint64, raw string) (Response, *connectors.Error) {
+	u, e := CheckURL(raw, f.Allow)
+	if e != nil {
+		return Response{}, e
+	}
+	return f.followAs(ctx, tenant, u, true)
+}
+
 // follow fetches u and the redirects it leads to, checking each.
 func (f *Fetcher) follow(ctx context.Context, tenant uint64, u *url.URL) (Response, *connectors.Error) {
+	return f.followAs(ctx, tenant, u, false)
+}
+
+func (f *Fetcher) followAs(ctx context.Context, tenant uint64, u *url.URL, api bool) (Response, *connectors.Error) {
 	first := u.String()
 	for hop := 0; ; hop++ {
 		if e := f.allowed(ctx, tenant, u); e != nil {
 			return Response{}, e
 		}
-		res, e := f.get(ctx, tenant, u)
+		res, e := f.get(ctx, tenant, u, api)
 		if e != nil {
 			return Response{}, e
 		}
@@ -135,11 +156,11 @@ func (f *Fetcher) follow(ctx context.Context, tenant uint64, u *url.URL) (Respon
 			continue
 		}
 		defer res.Body.Close()
-		return f.body(res, first, u)
+		return f.body(res, first, u, api)
 	}
 }
 
-func (f *Fetcher) get(ctx context.Context, tenant uint64, u *url.URL) (*http.Response, *connectors.Error) {
+func (f *Fetcher) get(ctx context.Context, tenant uint64, u *url.URL, api bool) (*http.Response, *connectors.Error) {
 	gap := f.Gap
 	if rb := f.robots(ctx, tenant, u); rb.Delay > 0 {
 		gap = max(gap, time.Duration(rb.Delay*float64(time.Second)))
@@ -152,7 +173,11 @@ func (f *Fetcher) get(ctx context.Context, tenant uint64, u *url.URL) (*http.Res
 		return nil, connectors.Errorf(connectors.CodeInvalid, "%v", err)
 	}
 	req.Header.Set("User-Agent", UserAgent)
-	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,application/rss+xml;q=0.9,application/atom+xml;q=0.9,text/plain;q=0.5")
+	if api {
+		req.Header.Set("Accept", "application/json")
+	} else {
+		req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,application/rss+xml;q=0.9,application/atom+xml;q=0.9,text/plain;q=0.5")
+	}
 	req.Header.Set("Accept-Language", "en;q=1, *;q=0.5")
 	res, err := f.client.Do(req)
 	if err != nil {
@@ -170,7 +195,7 @@ func (f *Fetcher) get(ctx context.Context, tenant uint64, u *url.URL) (*http.Res
 }
 
 // body keeps a response's bytes, refusing types it does not read.
-func (f *Fetcher) body(res *http.Response, first string, u *url.URL) (Response, *connectors.Error) {
+func (f *Fetcher) body(res *http.Response, first string, u *url.URL, api bool) (Response, *connectors.Error) {
 	switch {
 	case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone:
 		return Response{}, connectors.Errorf(connectors.CodeNotFound, "%s does not exist (%d)", u, res.StatusCode)
@@ -188,12 +213,18 @@ func (f *Fetcher) body(res *http.Response, first string, u *url.URL) (Response, 
 	if media == "" {
 		media = "text/html"
 	}
-	if !readable[media] {
+	if api && !apiTypes[media] {
+		return Response{}, connectors.Errorf(connectors.CodeRefused, "%s is %s, not JSON", u, media)
+	}
+	if !api && !readable[media] {
 		return Response{}, connectors.Errorf(connectors.CodeRefused, "%s is %s, not a page that is read", u, media)
 	}
 	limit := f.MaxBytes
 	if limit <= 0 {
 		limit = MaxPage
+	}
+	if api {
+		limit = max(limit, MaxAPI)
 	}
 	b, err := io.ReadAll(io.LimitReader(res.Body, int64(limit)+1))
 	if err != nil && len(b) == 0 {
@@ -201,6 +232,9 @@ func (f *Fetcher) body(res *http.Response, first string, u *url.URL) (Response, 
 	}
 	r := Response{URL: first, FinalURL: u.String(), Status: res.StatusCode, ContentType: ct, Body: b, FetchedAt: time.Now().UTC().Format(time.RFC3339)}
 	if len(b) > limit {
+		if api {
+			return Response{}, connectors.Errorf(connectors.CodeUnavailable, "%s answered more than %d bytes", u, limit)
+		}
 		r.Body, r.Truncated = b[:limit], true
 	}
 	return r, nil

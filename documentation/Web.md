@@ -43,3 +43,10 @@ A page is a stranger's file, so it is parsed only in a child process of the serv
 ### Testing
 
 `features/web/webtest` is the Web test site: Northwind Robotics' website (about, products, a newsroom of three dated press releases, an RSS feed, a sitemap) with traps (a path robots.txt forbids, a 3 MB page, a PDF, redirects to `169.254.169.254`, to `localhost` and in a loop). `go test ./features/web/...` covers the guard, robots.txt, the cache and turns, cutting and refusals, discover's kinds, the reader in a child (and a child that crashes or hangs) and the tool over the bus with the KV store. Forge's `forge webtest serve` runs the site for walks.
+
+## Changed in forge 63m-1
+
+- **`web.Fetcher.API`** reads one answer of a public JSON API for an adapter (Hacker News, `Community.md`) with the same address, redirect, robots.txt and per-site turn checks as a page, taking only `application/json`, never caching (an API's lists change by the minute) and keeping up to 8 MB (`MaxAPI`; a longer answer is `unavailable` rather than cut). `Fetch` still refuses JSON.
+- **`read.KindFragments`**: the reader takes a JSON array of up to 500 short HTML snippets (a forum's posts) and gives each as plain text (paragraphs and line breaks on their own lines, scripts and styles dropped, entities decoded) with its absolute `http(s)` links, in the child like a page.
+- **`discover` sorts a kind `team`** (team, people, leadership, management, founders, board pages), which `about` no longer takes, for 63m-3's decision makers.
+

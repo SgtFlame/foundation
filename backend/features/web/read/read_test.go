@@ -161,3 +161,22 @@ func TestChildFails(t *testing.T) {
 		t.Fatal("an oversized document was sent to a child")
 	}
 }
+
+// Fragments read HN-style snippets as text with their links, dropping
+// scripts and resolving relative links.
+func TestFragments(t *testing.T) {
+	out, err := Read(Input{Kind: KindFragments, URL: "https://news.ycombinator.com/item?id=1", Body: []byte(`["Acme | Remote | <a href=\"https:&#x2F;&#x2F;acme.example&#x2F;jobs\" rel=\"nofollow\">https:&#x2F;&#x2F;acme.example&#x2F;jo...</a><p>We are hiring a Go engineer &amp; a designer.<script>alert(1)</script>", "<i>plain</i> <a href=\"/user?id=pg\">pg</a>"]`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := out.Fragments
+	if len(f) != 2 || f[0].Text != "Acme | Remote | https://acme.example/jo...\nWe are hiring a Go engineer & a designer." || len(f[0].Links) != 1 || f[0].Links[0] != "https://acme.example/jobs" {
+		t.Fatalf("%+v", f)
+	}
+	if f[1].Text != "plain pg" || f[1].Links[0] != "https://news.ycombinator.com/user?id=pg" {
+		t.Fatalf("%+v", f[1])
+	}
+	if _, err := Read(Input{Kind: KindFragments, Body: []byte(`{}`)}); err == nil {
+		t.Fatal("an object read as fragments")
+	}
+}

@@ -204,6 +204,9 @@ func Read(in Input) (Output, error) {
 	case KindSitemap:
 		s, err := ParseSitemap(in.Body, in.URL)
 		return Output{Sitemap: s}, err
+	case KindFragments:
+		f, err := Fragments(in.Body, in.URL)
+		return Output{Fragments: f}, err
 	}
 	return Output{}, errors.New("unknown kind " + string(in.Kind))
 }
