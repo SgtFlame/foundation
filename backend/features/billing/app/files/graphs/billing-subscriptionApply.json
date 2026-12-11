@@ -1,0 +1,480 @@
+{
+  "id": "billing-subscriptionApply",
+  "name": "Apply a Stripe subscription event",
+  "description": "The job keeping a subscription from one of Stripe's subscription events (forge 55d), as the app, enqueued by the subscription triggers once per event and keyed by the subscription. Only events on the connection the business settings name count. The CRM company and the item come from the subscription's metadata (company, item: what billing's subscribe link sets), else the item whose Stripe price it bills. Sends billing.subscription.apply, which refuses an event older than the last applied (answered stale).",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "subscription",
+            "type": "json",
+            "description": "The subscription as payments.stripe@1 gives it"
+          },
+          {
+            "id": "at",
+            "type": "string",
+            "description": "When the event happened, RFC 3339"
+          },
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The Stripe connection the event came from"
+          },
+          {
+            "id": "ended",
+            "type": "bool",
+            "description": "Whether it was the subscriptionDeleted event"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "byPrice",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let it = (sub?.items ?? [])[0] ?? {};\nlet p = string(it?.price ?? \"\");\n{where: {stripePrice: p == \"\" ? \"none\" : p}, limit: 1}"
+      }
+    },
+    {
+      "id": "items",
+      "type": "records.query",
+      "title": "The item with its price",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingItem"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let it = (sub?.items ?? [])[0] ?? {};\nlet meta = sub?.metadata ?? {};\nlet found = (items ?? [])[0] ?? {};\nlet item = string(meta?.item ?? \"\") != \"\" ? string(meta.item) : string(found?._id ?? \"\");\nlet st = ended == true ? \"canceled\" : string(sub?.status ?? \"\");\n{go: string(s?.stripeConnection ?? \"\") != \"\" \u0026\u0026 string(s.stripeConnection) == string(conn ?? \"\") \u0026\u0026 string(sub?.id ?? \"\") != \"\",\n target: string(sub?.id ?? \"\"),\n args: fromPairs(concat(\n   [[\"at\", string(at ?? \"\")], [\"status\", st], [\"quantity\", int(it?.quantity ?? 1)], [\"price\", string(it?.price ?? \"\")],\n    [\"stripeCustomer\", string(sub?.customer ?? \"\")], [\"cancelAtPeriodEnd\", sub?.cancelAtPeriodEnd == true]],\n   string(meta?.company ?? \"\") matches \"^[A-Za-z0-9_-]+$\" ? [[\"customer\", string(meta.company)]] : [],\n   item matches \"^[A-Za-z0-9_-]+$\" ? [[\"item\", item]] : [],\n   string(found?.name ?? \"\") != \"\" ? [[\"name\", string(found.name)]] : [],\n   string(sub?.currentPeriodEnd ?? \"\") != \"\" ? [[\"currentPeriodEnd\", string(sub.currentPeriodEnd)]] : [],\n   string(sub?.trialEnd ?? \"\") != \"\" ? [[\"trialEnd\", string(sub.trialEnd)]] : []))}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Not this business's connection",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, applied or stale"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.target"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "apply",
+      "type": "live.sendCommand",
+      "title": "Apply it",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "command": "billing.subscription.apply"
+      }
+    },
+    {
+      "id": "okStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"applied\""
+      }
+    },
+    {
+      "id": "applied",
+      "type": "flow.return",
+      "title": "Applied",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, applied or stale"
+          }
+        ]
+      }
+    },
+    {
+      "id": "staleStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"stale\""
+      }
+    },
+    {
+      "id": "stale",
+      "type": "flow.return",
+      "title": "Older than what is kept",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, applied or stale"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subscription"
+      },
+      "to": {
+        "node": "byPrice",
+        "pin": "sub"
+      }
+    },
+    {
+      "from": {
+        "node": "byPrice",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subscription"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sub"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "at"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "conn"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "ended"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "ended"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "apply",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "apply",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "applied",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "okStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "applied",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "apply",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "staleStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "status"
+      }
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "id": "billingRecurring",
+  "name": "Recurring invoice",
+  "owner": "app:billing",
+  "description": "A schedule of invoices billed by Axiom itself, not Stripe (forge 55d-2): the same customer and lines on each date of a repeat rule (RFC 5545, such as FREQ=MONTHLY;BYMONTHDAY=1) from its start, each made as invoice rec-<schedule>-<yyyymmdd> once and issued when autoIssue is on. next is the date it bills next, kept by billing.recurring.advance.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What the schedule bills, such as Monthly retainer",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "customer",
+      "name": "Customer",
+      "type": "relation",
+      "description": "The CRM company billed",
+      "relation": {
+        "entity": "crmCompany"
+      },
+      "required": true
+    },
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The person each invoice goes to",
+      "relation": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "lines",
+      "name": "Lines",
+      "type": "json",
+      "description": "Each invoice's lines, as billing.invoice.save takes them: [{item?, description?, quantity?, rate?, taxRate?}]"
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "type": "longText",
+      "description": "Printed on each invoice"
+    },
+    {
+      "id": "rrule",
+      "name": "Repeats",
+      "type": "text",
+      "description": "The repeat rule, RFC 5545, such as FREQ=MONTHLY;BYMONTHDAY=1 or FREQ=WEEKLY;BYDAY=MO;COUNT=12",
+      "required": true
+    },
+    {
+      "id": "start",
+      "name": "Starts",
+      "type": "date",
+      "description": "The first day it may bill",
+      "required": true
+    },
+    {
+      "id": "autoIssue",
+      "name": "Issue automatically",
+      "type": "bool",
+      "description": "Issue each invoice when it is made; off leaves drafts for a person to check and issue",
+      "default": true
+    },
+    {
+      "id": "active",
+      "name": "Active",
+      "type": "bool",
+      "description": "Whether it still bills",
+      "default": true
+    },
+    {
+      "id": "next",
+      "name": "Next invoice",
+      "type": "date",
+      "description": "The date it bills next; empty until its first run, and once its rule has ended"
+    },
+    {
+      "id": "made",
+      "name": "Invoices made",
+      "type": "number",
+      "description": "How many invoices it has made",
+      "default": 0
+    },
+    {
+      "id": "lastInvoice",
+      "name": "Last invoice",
+      "type": "relation",
+      "description": "The last invoice it made",
+      "relation": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "lastDate",
+      "name": "Last billed",
+      "type": "date",
+      "description": "The date of the last invoice it made"
+    },
+    {
+      "id": "askedAt",
+      "name": "Last asked to bill",
+      "type": "dateTime",
+      "description": "When a person last asked it to bill its due date now (billing.recurring.billNow)"
+    }
+  ],
+  "access": {
+    "delete": "false"
+  }
+}

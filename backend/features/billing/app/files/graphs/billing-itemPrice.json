@@ -1,0 +1,1142 @@
+{
+  "id": "billing-itemPrice",
+  "name": "Make an item's Stripe price",
+  "description": "The job making a recurring item's Stripe product and price (forge 55d), as the app, enqueued by billing-onItemChanged with an id naming the item, its rate in cents and its period. Does nothing unless the item is billed every day, week, month or year at a rate above zero, its price is not already for that rate and period, and the business settings name a Stripe connection. Makes the product once (product.create keyed billing-prod-\u003citem\u003e) when the item has none, then a recurring price for the rate (price.create keyed by the item, cents and period, so a retry makes one), then keeps both on the item (billing.item.setStripe), which refuses a price for a rate or period that has moved. A retryable connector error retries the job; another is returned.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:billing",
+  "variables": [
+    {
+      "id": "product",
+      "name": "Product",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "item",
+            "type": "string",
+            "description": "The item's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "it",
+      "type": "records.get",
+      "title": "The item",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingItem"
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rate = string(i?.rate ?? \"0\");\nlet iv = string(i?.interval ?? \"none\");\nlet cents = int(decMul(rate, 100, 0));\nlet words = {day: \"daily\", week: \"weekly\", month: \"monthly\", year: \"yearly\"};\n{go: i != nil \u0026\u0026 iv in [\"day\", \"week\", \"month\", \"year\"] \u0026\u0026 decCmp(rate, 0) \u003e 0 \u0026\u0026 string(s?.stripeConnection ?? \"\") != \"\"\n      \u0026\u0026 !(string(i?.stripePrice ?? \"\") != \"\" \u0026\u0026 decCmp(string(i?.stripeRate ?? \"0\"), rate) == 0 \u0026\u0026 string(i?.stripeInterval ?? \"\") == iv),\n connection: string(s?.stripeConnection ?? \"\"),\n product: string(i?.stripeProduct ?? \"\"),\n needProduct: string(i?.stripeProduct ?? \"\") == \"\",\n productKey: \"billing-prod-\" + string(id),\n name: string(i?.name ?? id),\n priceKey: \"billing-price-\" + string(id) + \"-\" + string(cents) + \"-\" + iv,\n currency: string(s?.currency ?? \"usd\"),\n cents: cents,\n recurring: {interval: iv},\n nickname: string(i?.name ?? id) + \" \" + string(words[iv] ?? iv),\n rate: dec(rate, 2), interval: iv}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Nothing to do",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "prodNow",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.product"
+      }
+    },
+    {
+      "id": "setProd",
+      "type": "data.setVariable",
+      "title": "Keep the product it has",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "variable": "product",
+        "type": "string"
+      }
+    },
+    {
+      "id": "need",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.needProduct"
+      }
+    },
+    {
+      "id": "needIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.connection"
+      }
+    },
+    {
+      "id": "pKey",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.productKey"
+      }
+    },
+    {
+      "id": "pName",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.name"
+      }
+    },
+    {
+      "id": "mkProd",
+      "type": "connector.call",
+      "title": "Make the Stripe product",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "contract": "payments.stripe@1",
+        "operation": "product.create",
+        "inputs": [
+          {
+            "id": "key",
+            "name": "Key",
+            "type": "string",
+            "description": "Our id for this product, so a retried call makes one"
+          },
+          {
+            "id": "name",
+            "name": "Name",
+            "type": "string",
+            "description": "Its name, shown at Checkout and on invoices"
+          },
+          {
+            "id": "description",
+            "name": "Description",
+            "type": "string",
+            "optional": true,
+            "description": "What it is"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "Id",
+            "type": "string",
+            "description": "The product's id, prod_..."
+          },
+          {
+            "id": "name",
+            "name": "Name",
+            "type": "string",
+            "description": "Its name"
+          },
+          {
+            "id": "description",
+            "name": "Description",
+            "type": "string",
+            "description": "What it is"
+          },
+          {
+            "id": "active",
+            "name": "Active",
+            "type": "bool",
+            "description": "Whether it can be bought"
+          }
+        ],
+        "connection": true,
+        "effect": "write",
+        "sample": {
+          "active": true,
+          "id": "prod_1",
+          "name": "Axiom Team"
+        },
+        "title": "Create a product"
+      }
+    },
+    {
+      "id": "setMade",
+      "type": "data.setVariable",
+      "title": "Keep the product made",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "variable": "product",
+        "type": "string"
+      }
+    },
+    {
+      "id": "prodV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "product",
+        "type": "string"
+      }
+    },
+    {
+      "id": "prKey",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.priceKey"
+      }
+    },
+    {
+      "id": "prCur",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.currency"
+      }
+    },
+    {
+      "id": "prCents",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1600
+      },
+      "config": {
+        "type": "number",
+        "expr": "plan.cents"
+      }
+    },
+    {
+      "id": "prRec",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.recurring"
+      }
+    },
+    {
+      "id": "prNick",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 2000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.nickname"
+      }
+    },
+    {
+      "id": "mkPrice",
+      "type": "connector.call",
+      "title": "Make the Stripe price",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "contract": "payments.stripe@1",
+        "operation": "price.create",
+        "inputs": [
+          {
+            "id": "key",
+            "name": "Key",
+            "type": "string",
+            "description": "Our id for this price, so a retried call makes one"
+          },
+          {
+            "id": "product",
+            "name": "Product",
+            "type": "string",
+            "description": "The product's id"
+          },
+          {
+            "id": "currency",
+            "name": "Currency",
+            "type": "string",
+            "description": "Lowercase ISO currency, e.g. usd"
+          },
+          {
+            "id": "unitAmount",
+            "name": "UnitAmount",
+            "type": "number",
+            "description": "The price in the currency's smallest unit, e.g. 2900 for $29.00"
+          },
+          {
+            "id": "recurring",
+            "name": "Recurring",
+            "type": "json",
+            "optional": true,
+            "description": "How often a recurring price bills"
+          },
+          {
+            "id": "nickname",
+            "name": "Nickname",
+            "type": "string",
+            "optional": true,
+            "description": "A name for the price, e.g. Team monthly"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "Id",
+            "type": "string",
+            "description": "The price's id, price_..."
+          },
+          {
+            "id": "product",
+            "name": "Product",
+            "type": "string",
+            "description": "The product's id"
+          },
+          {
+            "id": "currency",
+            "name": "Currency",
+            "type": "string",
+            "description": "Lowercase ISO currency, e.g. usd"
+          },
+          {
+            "id": "unitAmount",
+            "name": "UnitAmount",
+            "type": "number",
+            "description": "The price in the currency's smallest unit, e.g. cents"
+          },
+          {
+            "id": "recurring",
+            "name": "Recurring",
+            "type": "json",
+            "description": "How often a recurring price bills"
+          },
+          {
+            "id": "nickname",
+            "name": "Nickname",
+            "type": "string",
+            "description": "A name for the price, e.g. Team monthly"
+          },
+          {
+            "id": "active",
+            "name": "Active",
+            "type": "bool",
+            "description": "Whether it can be used"
+          }
+        ],
+        "connection": true,
+        "effect": "write",
+        "sample": {
+          "active": true,
+          "currency": "usd",
+          "id": "price_1",
+          "nickname": "Team monthly",
+          "product": "prod_1",
+          "recurring": {
+            "interval": "month",
+            "intervalCount": 1
+          },
+          "unitAmount": 2900
+        },
+        "title": "Create a price"
+      }
+    },
+    {
+      "id": "failStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed\""
+      }
+    },
+    {
+      "id": "prodFailed",
+      "type": "flow.return",
+      "title": "Stripe refused the product",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "priceFailed",
+      "type": "flow.return",
+      "title": "Stripe refused the price",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{product: prod, price: string(pid), rate: plan.rate, interval: plan.interval}"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "title": "Keep the price on the item",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "billing.item.setStripe"
+      }
+    },
+    {
+      "id": "keptStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"kept\""
+      }
+    },
+    {
+      "id": "kept",
+      "type": "flow.return",
+      "title": "Kept",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "staleStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"stale\""
+      }
+    },
+    {
+      "id": "stale",
+      "type": "flow.return",
+      "title": "The rate or period moved",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "item"
+      },
+      "to": {
+        "node": "it",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "it",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "i"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "item"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prodNow",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "setProd",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "prodNow",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setProd",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "need",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "setProd",
+        "pin": "then"
+      },
+      "to": {
+        "node": "needIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "need",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pName",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "needIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "mkProd",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkProd",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "pKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkProd",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "pName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkProd",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "mkProd",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "prodFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "failStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prodFailed",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "mkProd",
+        "pin": "then"
+      },
+      "to": {
+        "node": "setMade",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mkProd",
+        "pin": "id"
+      },
+      "to": {
+        "node": "setMade",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setMade",
+        "pin": "then"
+      },
+      "to": {
+        "node": "mkPrice",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "needIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "mkPrice",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prCur",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prCents",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prRec",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prNick",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkPrice",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "prKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkPrice",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "prodV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkPrice",
+        "pin": "product"
+      }
+    },
+    {
+      "from": {
+        "node": "prCur",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkPrice",
+        "pin": "currency"
+      }
+    },
+    {
+      "from": {
+        "node": "prCents",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkPrice",
+        "pin": "unitAmount"
+      }
+    },
+    {
+      "from": {
+        "node": "prRec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkPrice",
+        "pin": "recurring"
+      }
+    },
+    {
+      "from": {
+        "node": "prNick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkPrice",
+        "pin": "nickname"
+      }
+    },
+    {
+      "from": {
+        "node": "mkPrice",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "priceFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "failStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "priceFailed",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "prodV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "prod"
+      }
+    },
+    {
+      "from": {
+        "node": "mkPrice",
+        "pin": "id"
+      },
+      "to": {
+        "node": "args",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "mkPrice",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "item"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keptStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "staleStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "status"
+      }
+    }
+  ]
+}

@@ -17,7 +17,9 @@
     "billingPayment",
     "billingCreditNote",
     "crmCompany",
-    "crmContact"
+    "crmContact",
+    "billingSubscription",
+    "billingRecurring"
   ],
   "commands": [
     {
@@ -75,6 +77,34 @@
       "action": "entity:billingInvoice.update",
       "title": "Count a reminder",
       "description": "Counts a reminder sent for an open invoice (target; args {}): reminders goes up by one and remindedAt is now."
+    },
+    {
+      "type": "item.setStripe",
+      "graph": "cmd-billing-item-setStripe",
+      "action": "entity:billingItem.update",
+      "title": "Keep an item's Stripe price",
+      "description": "Keeps the Stripe product and recurring price made for an item's rate and period (target the item; args product, price, rate, interval). Sent by the billing app; refused when the item's rate or period moved since."
+    },
+    {
+      "type": "subscription.apply",
+      "graph": "cmd-billing-subscription-apply",
+      "action": "entity:billingSubscription.update",
+      "title": "Apply a Stripe subscription event",
+      "description": "Makes or changes a subscription from a Stripe subscription event (target the subscription's id; args at, status, quantity, price, ...). Sent by the billing app; an event older than the last applied is refused, and a canceled subscription stays canceled."
+    },
+    {
+      "type": "recurring.advance",
+      "graph": "cmd-billing-recurring-advance",
+      "action": "entity:billingRecurring.update",
+      "title": "Move a recurring invoice on",
+      "description": "Moves a recurring invoice schedule to the date it bills next, counting the invoice just made (target the schedule; args from (the next date it had), next, invoice?, date?). Sent by the billing app's run; refused when the schedule already moved on, so each date bills once."
+    },
+    {
+      "type": "recurring.billNow",
+      "graph": "cmd-billing-recurring-billNow",
+      "action": "entity:billingRecurring.update",
+      "title": "Bill a recurring invoice now",
+      "description": "Bills a recurring invoice schedule's due date now instead of waiting for the daily run (target the schedule; args {}): the same background run the daily one starts, once per date. Refused when nothing is due yet."
     }
   ],
   "queries": [
@@ -140,6 +170,27 @@
       "title": "Draft a payment reminder",
       "effect": "write",
       "description": "Drafts a polite payment reminder for an open invoice (to its contact, with what is owed, how late it is and its Pay now link) for the person to review and send from their mail; call it again with sent true once they sent it, to count it on the invoice. Never sends anything itself."
+    },
+    {
+      "name": "subscribeLink",
+      "graph": "fn-billing-subscribeLink",
+      "title": "Make a subscribe link",
+      "effect": "write",
+      "description": "Makes a Stripe Checkout link that starts a customer's subscription to a recurring item (billed every day, week, month or year), with an optional free trial and quantity (seats). Send the link to the customer; once they pay, the subscription appears in billing by itself. Needs the Stripe connection and the return page in the business settings."
+    },
+    {
+      "name": "portalLink",
+      "graph": "fn-billing-portalLink",
+      "title": "Make a customer portal link",
+      "effect": "write",
+      "description": "Makes a link to Stripe's customer portal for a subscription's customer, where they change their card or plan, see their invoices or cancel."
+    },
+    {
+      "name": "invoiceRecurring",
+      "graph": "fn-billing-invoiceRecurring",
+      "title": "Bill a recurring invoice now",
+      "effect": "write",
+      "description": "Bills a recurring invoice schedule's due date now instead of waiting for the daily run: makes that date's invoice (issued when the schedule says so) in the background, once. Answers the date and the invoice's id, or when it is next due."
     }
   ],
   "roles": [
@@ -159,7 +210,9 @@
         "entity:billingPayment.*",
         "entity:billingPeriod.*",
         "entity:billingQuote.*",
+        "entity:billingRecurring.*",
         "entity:billingSettings.*",
+        "entity:billingSubscription.*",
         "entity:billingTaxRate.*",
         "entity:crmCompany.read",
         "entity:crmContact.read"
@@ -180,7 +233,9 @@
         "entity:billingPayment.*",
         "entity:billingPeriod.*",
         "entity:billingQuote.*",
+        "entity:billingRecurring.*",
         "entity:billingSettings.*",
+        "entity:billingSubscription.*",
         "entity:billingTaxRate.*",
         "entity:crmCompany.read",
         "entity:crmContact.read"
@@ -201,7 +256,9 @@
         "entity:billingPayment.read",
         "entity:billingPeriod.read",
         "entity:billingQuote.read",
+        "entity:billingRecurring.read",
         "entity:billingSettings.read",
+        "entity:billingSubscription.read",
         "entity:billingTaxRate.read",
         "entity:crmCompany.read",
         "entity:crmContact.read"
@@ -232,6 +289,42 @@
       "graph": "billing-onReminders",
       "title": "Overdue invoices, daily",
       "description": "Tells the maker of each overdue invoice not reminded this week"
+    },
+    {
+      "id": "onItemChanged",
+      "graph": "billing-onItemChanged",
+      "title": "A recurring item's rate or period changed",
+      "description": "Makes its Stripe product and recurring price in the background when Stripe is set up"
+    },
+    {
+      "id": "onSubscriptionCreated",
+      "graph": "billing-onSubscriptionCreated",
+      "title": "A Stripe subscription began",
+      "description": "Keeps it as a subscription, once per event, in order"
+    },
+    {
+      "id": "onSubscriptionUpdated",
+      "graph": "billing-onSubscriptionUpdated",
+      "title": "A Stripe subscription changed",
+      "description": "Applies the change (status, quantity, renewal, cancel at period end), once per event, in order"
+    },
+    {
+      "id": "onSubscriptionDeleted",
+      "graph": "billing-onSubscriptionDeleted",
+      "title": "A Stripe subscription ended",
+      "description": "Marks it canceled"
+    },
+    {
+      "id": "onStripeInvoicePaid",
+      "graph": "billing-onStripeInvoicePaid",
+      "title": "A subscription's period was paid",
+      "description": "Issues an invoice for the period and records Stripe's payment on it, once per Stripe invoice"
+    },
+    {
+      "id": "onRecurringDue",
+      "graph": "billing-onRecurringDue",
+      "title": "Recurring invoices, daily",
+      "description": "Makes the invoice of each recurring schedule due today or earlier, once per date"
     }
   ]
 }
