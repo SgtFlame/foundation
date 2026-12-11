@@ -929,6 +929,11 @@
       "name": "revenueCohorts",
       "graph": "qry-gtm-revenueCohorts",
       "description": "Subscription cohorts by the month they first counted, with what each keeps, for the Revenue tab: params {months?}"
+    },
+    {
+      "name": "growthStats",
+      "graph": "qry-gtm-growthStats",
+      "description": "The funnel of the last 90 days by first source, ROI of the last three months by channel, and the MRR forecast, for the Revenue tab: params {months?}"
     }
   ],
   "settings": {
