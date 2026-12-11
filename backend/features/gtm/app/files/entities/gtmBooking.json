@@ -145,6 +145,12 @@
       "name": "Problem",
       "type": "text",
       "description": "What went wrong following it up, when something did"
+    },
+    {
+      "id": "visitor",
+      "name": "Visitor",
+      "type": "text",
+      "description": "The tracking visitor id the booking page was opened with, when the visit was tracked (forge 62l-2); the visitor's touches go to the booking's contact"
     }
   ],
   "indexes": [

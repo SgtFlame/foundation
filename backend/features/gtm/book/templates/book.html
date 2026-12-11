@@ -156,7 +156,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
       submit.disabled = true; submit.textContent = "Booking…";
       fetch(base, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify({ start: chosen.start, rep: chosen.rep, name: name, email: email, company: document.getElementById("company").value.trim(),
-          zone: zoneSel.value, answers: answers, website: document.getElementById("website").value }) })
+          zone: zoneSel.value, answers: answers, website: document.getElementById("website").value,
+          visitor: new URLSearchParams(location.search).get("axv") || "" }) })
         .then(function (r) { return r.json(); })
         .then(function (out) {
           submit.disabled = false; submit.textContent = "Book";

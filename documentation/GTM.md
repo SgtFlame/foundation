@@ -327,3 +327,9 @@ A **sales sequence** is a workflow (`Workflows.md`) whose trigger is `trigger.se
 ## Built in forge 62j-8: no CAC without spend
 
 `gtm.roi` (and so `gtm.growthStats`) gives `cac` and `payback` as `null` for a row whose counted spend is `0.00`, such as `unattributed` customers or a range with no budget lines or ad spend, rather than a CAC of `0.00` and a payback of `0.0` months. Part 62j is built; its golden test and walk are Forge's (`gtm-roi`, `walks/062j.json`).
+
+## Built in forge 62l-1 and 62l-2: campaigns in a drafted plan, bookings join the visit
+
+- **`gtm.plan.draft` takes `campaigns`** (`name`, `channel` and `goal` by name, matched without case against the same draft's channels and goals, `start`, `end`, `budget`, `utm`): each becomes a `gtmCampaign` `<plan>-cam<i>`, `planned`, owned by the drafter, in the draft's one commit, and `gtm.plan.discard` takes it back with the rest. A name matching no channel or goal leaves that link empty. The `gtm.draftPlan` tool passes them.
+- **A booking joins the tracked visit.** The tracking config gives `b`, the tenant's booking address, and the snippet adds the visitor id `axv` to links starting with it; the booking page sends it as `visitor`, which `gtm.booking.make` keeps on `gtmBooking.visitor` when it looks like a visitor id (16 to 64 of `[A-Za-z0-9_-]`). The trigger `onVisitorBooked` (on the app's own changes, once the booking's contact is set) keeps a touch `booking-<booking>` of kind `booking` (*demo booking*, with the source, landing page, campaign and address of the visitor's last view), gives the visitor's earlier touches to the contact and attributes again through `fn-gtm-attribute`, retrying while the profile is not made yet.
+- **`gtm-onContact` runs on the app's own changes**, so contacts the app makes (a booking's) get a marketing profile.

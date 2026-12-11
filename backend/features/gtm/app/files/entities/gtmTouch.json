@@ -24,7 +24,7 @@
       "id": "kind",
       "name": "Kind",
       "type": "enum",
-      "description": "view (a page view) or form (a form sign-up)",
+      "description": "view (a page view), form (a form sign-up) or booking (a demo booked, forge 62l-2)",
       "options": [
         {
           "id": "view",
@@ -33,6 +33,10 @@
         {
           "id": "form",
           "name": "Form sign-up"
+        },
+        {
+          "id": "booking",
+          "name": "Demo booking"
         }
       ],
       "default": "view"
