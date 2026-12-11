@@ -249,7 +249,7 @@ type SurfaceInfo struct {
 }
 
 // Receivers are the known callback verification schemes.
-var Receivers = []string{"stripe", "github", "standard-webhooks", "hmac-sha256", "google-channel", "graph-client-state", "slack", "sns"}
+var Receivers = []string{"stripe", "github", "standard-webhooks", "hmac-sha256", "google-channel", "graph-client-state", "slack", "sns", "postmark", "sendgrid"}
 
 // Ref is a contract reference, id@version.
 func Ref(id string, version int) string { return id + "@" + strconv.Itoa(version) }
