@@ -24,6 +24,7 @@ for (const [id, component] of Object.entries({ ...muiRenderers, ...starterRender
 extensions.contribute(renderers, { id: 'layout.flex', source: 'ui', component: lazy(() => import('./renderers/flexlayout/FlexLayout.tsx')) })
 extensions.contribute(renderers, { id: 'doc.markdown', source: 'ui', component: lazy(() => import('./renderers/doc/DocMarkdown.tsx')) })
 extensions.contribute(renderers, { id: 'doc.richText', source: 'ui', component: lazy(() => import('./renderers/doc/DocRichText.tsx')) })
+extensions.contribute(renderers, { id: 'doc.pinnedHeader', source: 'ui', component: lazy(() => import('./renderers/doc/PinnedHeader.tsx')) })
 extensions.contribute(renderers, { id: 'doc.blocks', source: 'ui', component: lazy(() => import('./renderers/doc/DocBlocks.tsx')) })
 extensions.contribute(renderers, { id: 'app.panels', source: 'ui', component: lazy(() => import('./renderers/apps/AppPanels.tsx')) })
 extensions.contribute(renderers, { id: 'graph.canvas', source: 'ui', component: lazy(() => import('./renderers/graph/GraphCanvas.tsx')) })

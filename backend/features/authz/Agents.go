@@ -267,7 +267,8 @@ func recordRule(id string) string {
 // IsOwner tells whether p is a user holding the tenant's Owner role on its
 // tenant, or the Super Administrator (forge 07o: row rules test it with
 // principal.owner, so an app can let Owners read what Administrators may
-// not without a grant).
+// not without a grant). In the global tenant, a Global spaces
+// administrator is its Owner (forge 68r-1).
 func IsOwner(ctx context.Context, p features.Principal) bool {
 	pol := installed.Load()
 	if pol == nil || p.Kind != features.PrincipalUser {
@@ -284,6 +285,8 @@ func IsOwner(ctx context.Context, p features.Principal) bool {
 		case g.RoleID == RoleSuperAdmin:
 			return true
 		case g.RoleID == RoleOwner && len(path) == 1 && path[0] == tenant:
+			return true
+		case g.RoleID == RoleGlobalSpacesAdmin && p.TenantID == features.GlobalTenantID && !p.Guest && len(path) == 1 && path[0] == tenant:
 			return true
 		}
 	}

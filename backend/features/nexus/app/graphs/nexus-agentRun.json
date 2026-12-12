@@ -108,6 +108,30 @@
       }
     },
     {
+      "id": "spcId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "chan == nil || string(chan.space ?? \"\") == \"\" ? \"none\" : string(chan.space)\n"
+      }
+    },
+    {
+      "id": "spc",
+      "type": "records.get",
+      "title": "The channel's space",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
       "id": "membershipId",
       "type": "data.expression",
       "position": {
@@ -124,7 +148,7 @@
       "type": "records.get",
       "position": {
         "x": 1700,
-        "y": 0
+        "y": 200
       },
       "config": {
         "entity": "nexusMember"
@@ -170,7 +194,7 @@
       "type": "records.query",
       "position": {
         "x": 1700,
-        "y": 200
+        "y": 400
       },
       "config": {
         "entity": "nexusMessage"
@@ -193,7 +217,7 @@
       "type": "records.query",
       "position": {
         "x": 1700,
-        "y": 400
+        "y": 600
       },
       "config": {
         "entity": "nexusMember"
@@ -242,7 +266,7 @@
       "title": "The last 30 messages, newest first",
       "position": {
         "x": 1700,
-        "y": 600
+        "y": 800
       },
       "config": {
         "entity": "nexusMessage"
@@ -252,19 +276,19 @@
       "id": "plan",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       },
       "config": {
         "type": "json",
-        "expr": "let ag = agreedMsg != nil \u0026\u0026 string(agreedMsg.agent ?? \"\") == aid \u0026\u0026 string(agreedMsg.approvedBy ?? \"\") != \"\" \u0026\u0026 !(agreedMsg.proposed ?? false) \u0026\u0026 len(agreedMsg.planned ?? []) \u003e 0 ? agreedMsg : nil;\nlet isHeard = (heard ?? \"\") == \"true\";\nlet forum = string(chan?.style ?? \"\") == \"forum\";\nlet topicHeard = isHeard \u0026\u0026 forum \u0026\u0026 msg != nil \u0026\u0026 string(msg.parent ?? \"\") == \"\";\nlet answered = len(filter(replies ?? [], !(#.deleted ?? false))) \u003e 0;\nlet newer = topicHeard ? false : isHeard \u0026\u0026 msg != nil ? len(filter(recent ?? [], string(#._id) != mid \u0026\u0026 string(#.agent ?? \"\") == \"\" \u0026\u0026 !(#.deleted ?? false) \u0026\u0026 string(#.createdAt ?? \"\") != \"\" \u0026\u0026 date(string(#.createdAt)) \u003e date(string(msg.createdAt)))) \u003e 0 : false;\nlet ok = msg != nil \u0026\u0026 !(msg.deleted ?? false) \u0026\u0026 agentRec != nil \u0026\u0026 (agentRec.enabled ?? true) \u0026\u0026 membership != nil \u0026\u0026 chan != nil \u0026\u0026 ((agreed ?? \"\") == \"\" || ag != nil) \u0026\u0026 !newer \u0026\u0026 (!isHeard || agentRec?.listens == true) \u0026\u0026 !(topicHeard \u0026\u0026 answered);\nlet titled = rootMsg != nil \u0026\u0026 string(rootMsg.subject ?? \"\") != \"\";\nlet thread = topicHeard ? concat(rootMsg == nil ? [] : [rootMsg], replies ?? []) : isHeard ? reverse(recent ?? []) : concat(rootMsg == nil ? [] : [rootMsg], replies ?? []);\nlet standing = msg == nil ? \"outside\" : string(msg.author ?? \"\") != \"\" ? (string(msg.standing ?? \"\") == \"guest\" ? \"guest\" : \"member\") : string(msg.agent ?? \"\") != \"\" ? \"agent\" : string(msg.standing ?? \"outside\");\nlet asker = string(msg?.author ?? \"\") != \"\" ? string(msg.author) : string(msg?.linkedUser ?? \"\");\n{ok: ok,\n name: string(agentRec?.name ?? \"\"), instructions: string(agentRec?.instructions ?? \"\"), tools: concat(agentRec?.tools ?? [], topicHeard \u0026\u0026 !(\"nexus.similarTopics\" in (agentRec?.tools ?? [])) ? [\"nexus.similarTopics\"] : []), level: string(agentRec?.level ?? \"standard\"), graph: string(agentRec?.graph ?? \"\"),\n channel: cid, root: rootId, replyId: ag != nil ? \"done-\" + ag._id : (isHeard ? \"heard-\" : \"reply-\") + mid + \"-\" + aid, asker: asker,\n hold: ag == nil \u0026\u0026 standing != \"member\",\n reach: {entity: \"nexusChannel\", id: cid},\n facts: {channel: {name: string(chan?.name ?? \"\"), topic: string(chan?.topic ?? \"\"), subject: chan?.botSubject},\n         members: map(members ?? [], (string(#.agent ?? \"\") != \"\" ? {agent: string(#.agent), name: string(#.name ?? \"\")} : {user: string(#.user ?? \"\")})),\n         thread: map(thread, ({id: #._id, author: string(#.author ?? \"\") != \"\" ? string(#.author) : string(#.linkedUser ?? \"\"), agent: string(#.agent ?? \"\"), name: string(#.authorName ?? \"\"), standing: string(#.author ?? \"\") != \"\" ? (string(#.standing ?? \"\") == \"guest\" ? \"guest\" : \"member\") : string(#.agent ?? \"\") != \"\" ? \"agent\" : string(#.standing ?? \"outside\"), text: (#.deleted ?? false) ? \"(deleted)\" : string(#.text ?? \"\")})),\n         message: mid, link: \"workbench:nexusChannel/\" + cid + \"?message=\" + mid, text: string(msg?.text ?? \"\"), mentions: msg?.mentions ?? [], asker: asker, askerName: string(msg?.authorName ?? \"\"), standing: standing,\n         plan: ag == nil \u0026\u0026 standing != \"member\", heard: isHeard, newTopic: topicHeard,\n         topic: titled ? {id: rootId, channel: cid, style: string(chan?.style ?? \"\"), subject: string(rootMsg.subject), tags: rootMsg.tags ?? [], solved: rootMsg.solved ?? false, link: \"workbench:nexusChannel/\" + cid + \"?message=\" + rootId} : nil,\n         agreed: ag == nil ? nil : {by: string(ag.approvedBy), plan: string(ag.text ?? \"\"), planned: ag.planned},\n         volumes: map(agentRec?.volumes ?? [], type(#) == \"map\" ? string(#.id ?? \"\") : string(#)), autonomy: string(agentRec?.autonomy ?? \"post\")}}"
+        "expr": "let ag = agreedMsg != nil \u0026\u0026 string(agreedMsg.agent ?? \"\") == aid \u0026\u0026 string(agreedMsg.approvedBy ?? \"\") != \"\" \u0026\u0026 !(agreedMsg.proposed ?? false) \u0026\u0026 len(agreedMsg.planned ?? []) \u003e 0 ? agreedMsg : nil;\nlet isHeard = (heard ?? \"\") == \"true\";\nlet forum = string(chan?.style ?? \"\") == \"forum\";\nlet topicHeard = isHeard \u0026\u0026 forum \u0026\u0026 msg != nil \u0026\u0026 string(msg.parent ?? \"\") == \"\";\nlet answered = len(filter(replies ?? [], !(#.deleted ?? false))) \u003e 0;\nlet newer = topicHeard ? false : isHeard \u0026\u0026 msg != nil ? len(filter(recent ?? [], string(#._id) != mid \u0026\u0026 string(#.agent ?? \"\") == \"\" \u0026\u0026 !(#.deleted ?? false) \u0026\u0026 string(#.createdAt ?? \"\") != \"\" \u0026\u0026 date(string(#.createdAt)) \u003e date(string(msg.createdAt)))) \u003e 0 : false;\nlet ok = msg != nil \u0026\u0026 !(msg.deleted ?? false) \u0026\u0026 agentRec != nil \u0026\u0026 (agentRec.enabled ?? true) \u0026\u0026 membership != nil \u0026\u0026 chan != nil \u0026\u0026 ((agreed ?? \"\") == \"\" || ag != nil) \u0026\u0026 !newer \u0026\u0026 (!isHeard || agentRec?.listens == true) \u0026\u0026 !(topicHeard \u0026\u0026 answered);\nlet titled = rootMsg != nil \u0026\u0026 string(rootMsg.subject ?? \"\") != \"\";\nlet thread = topicHeard ? concat(rootMsg == nil ? [] : [rootMsg], replies ?? []) : isHeard ? reverse(recent ?? []) : concat(rootMsg == nil ? [] : [rootMsg], replies ?? []);\nlet standing = msg == nil ? \"outside\" : string(msg.author ?? \"\") != \"\" ? (string(msg.standing ?? \"\") == \"guest\" ? \"guest\" : \"member\") : string(msg.agent ?? \"\") != \"\" ? \"agent\" : string(msg.standing ?? \"outside\");\nlet asker = string(msg?.author ?? \"\") != \"\" ? string(msg.author) : string(msg?.linkedUser ?? \"\");\n{ok: ok,\n name: string(agentRec?.name ?? \"\"), instructions: string(agentRec?.instructions ?? \"\"), tools: concat(agentRec?.tools ?? [], topicHeard \u0026\u0026 !(\"nexus.similarTopics\" in (agentRec?.tools ?? [])) ? [\"nexus.similarTopics\"] : []), level: string(agentRec?.level ?? \"standard\"), graph: string(agentRec?.graph ?? \"\"),\n channel: cid, root: rootId, replyId: ag != nil ? \"done-\" + ag._id : (isHeard ? \"heard-\" : \"reply-\") + mid + \"-\" + aid, asker: asker,\n hold: ag == nil \u0026\u0026 standing != \"member\",\n reach: {entity: \"nexusChannel\", id: cid},\n facts: {channel: {name: string(chan?.name ?? \"\"), topic: string(chan?.topic ?? \"\"), subject: chan?.botSubject, document: string(chan?.style ?? \"\") == \"forum\" ? string(chan?.blurb ?? \"\") : string(chan?.docText ?? \"\")},\n         space: spc == nil ? nil : {name: string(spc.name ?? \"\"), document: string(spc.docText ?? \"\")},\n         members: map(members ?? [], (string(#.agent ?? \"\") != \"\" ? {agent: string(#.agent), name: string(#.name ?? \"\")} : {user: string(#.user ?? \"\")})),\n         thread: map(thread, ({id: #._id, author: string(#.author ?? \"\") != \"\" ? string(#.author) : string(#.linkedUser ?? \"\"), agent: string(#.agent ?? \"\"), name: string(#.authorName ?? \"\"), standing: string(#.author ?? \"\") != \"\" ? (string(#.standing ?? \"\") == \"guest\" ? \"guest\" : \"member\") : string(#.agent ?? \"\") != \"\" ? \"agent\" : string(#.standing ?? \"outside\"), text: (#.deleted ?? false) ? \"(deleted)\" : string(#.text ?? \"\")})),\n         message: mid, link: \"workbench:nexusChannel/\" + cid + \"?message=\" + mid, text: string(msg?.text ?? \"\"), mentions: msg?.mentions ?? [], asker: asker, askerName: string(msg?.authorName ?? \"\"), standing: standing,\n         plan: ag == nil \u0026\u0026 standing != \"member\", heard: isHeard, newTopic: topicHeard,\n         topic: titled ? {id: rootId, channel: cid, style: string(chan?.style ?? \"\"), subject: string(rootMsg.subject), tags: rootMsg.tags ?? [], solved: rootMsg.solved ?? false, link: \"workbench:nexusChannel/\" + cid + \"?message=\" + rootId} : nil,\n         agreed: ag == nil ? nil : {by: string(ag.approvedBy), plan: string(ag.text ?? \"\"), planned: ag.planned},\n         volumes: map(agentRec?.volumes ?? [], type(#) == \"map\" ? string(#.id ?? \"\") : string(#)), autonomy: string(agentRec?.autonomy ?? \"post\")}}"
       }
     },
     {
       "id": "ok?",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -276,7 +300,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 0
       }
     },
@@ -284,7 +308,7 @@
       "id": "pName",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 200
       },
       "config": {
@@ -296,7 +320,7 @@
       "id": "pInstructions",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 400
       },
       "config": {
@@ -308,7 +332,7 @@
       "id": "pTools",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 600
       },
       "config": {
@@ -320,7 +344,7 @@
       "id": "pLevel",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 800
       },
       "config": {
@@ -332,7 +356,7 @@
       "id": "pChannel",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 1000
       },
       "config": {
@@ -344,7 +368,7 @@
       "id": "pRoot",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 1200
       },
       "config": {
@@ -356,7 +380,7 @@
       "id": "pReply",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 1400
       },
       "config": {
@@ -368,7 +392,7 @@
       "id": "pAsker",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 1600
       },
       "config": {
@@ -380,7 +404,7 @@
       "id": "pFacts",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 1800
       },
       "config": {
@@ -392,7 +416,7 @@
       "id": "pReach",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 2000
       },
       "config": {
@@ -404,7 +428,7 @@
       "id": "pGraph",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 2200
       },
       "config": {
@@ -417,7 +441,7 @@
       "type": "flow.callGraph",
       "title": "The agent, as the agent",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 0
       },
       "config": {
@@ -476,7 +500,7 @@
             "id": "facts",
             "name": "facts",
             "type": "json",
-            "description": "What the mention brought: {channel: {name, topic, subject: what the channel is about, {type, id, label, link}, when it is bound}, members: [{user} or {agent, name}], thread: [{id, author, agent, name, standing, text}], message, text, mentions, asker, askerName, standing (member, agent, guest or outside), plan (hold every write: an outsider asked), agreed ({by, plan, planned}: a member approved its held plan), volumes (the Volume ids it searches), autonomy (post or propose), heard (it listens and was not mentioned: its thread is the channel's last 30 messages), newTopic (a heard run on a new forum topic: its thread is that topic, forge 26k-4b), topic ({id, channel, style, subject, tags, solved, link} of the post or forum topic the thread is under)}"
+            "description": "What the mention brought: {channel: {name, topic, subject: what the channel is about, {type, id, label, link}, when it is bound, document: its document's text (a forum's blurb), forge 68r-1}, space: {name, document} of the channel's space, members: [{user} or {agent, name}], thread: [{id, author, agent, name, standing, text}], message, text, mentions, asker, askerName, standing (member, agent, guest or outside), plan (hold every write: an outsider asked), agreed ({by, plan, planned}: a member approved its held plan), volumes (the Volume ids it searches), autonomy (post or propose), heard (it listens and was not mentioned: its thread is the channel's last 30 messages), newTopic (a heard run on a new forum topic: its thread is that topic, forge 26k-4b), topic ({id, channel, style, subject, tags, solved, link} of the post or forum topic the thread is under)}"
           }
         ],
         "outputs": [
@@ -517,7 +541,7 @@
       "id": "skipped",
       "type": "flow.return",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 200
       },
       "config": {
@@ -535,7 +559,7 @@
       "type": "data.expression",
       "title": "The writes it held",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 0
       },
       "config": {
@@ -547,7 +571,7 @@
       "id": "hold?",
       "type": "data.expression",
       "position": {
-        "x": 3740,
+        "x": 4080,
         "y": 0
       },
       "config": {
@@ -560,7 +584,7 @@
       "type": "flow.branch",
       "title": "Did it hold writes for a member?",
       "position": {
-        "x": 4080,
+        "x": 4420,
         "y": 0
       }
     },
@@ -568,7 +592,7 @@
       "id": "posted",
       "type": "data.expression",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 200
       },
       "config": {
@@ -580,7 +604,7 @@
       "id": "holdArgs",
       "type": "data.expression",
       "position": {
-        "x": 3740,
+        "x": 4080,
         "y": 200
       },
       "config": {
@@ -593,7 +617,7 @@
       "type": "live.sendCommand",
       "title": "Keep its plan on the reply",
       "position": {
-        "x": 4420,
+        "x": 4760,
         "y": 0
       },
       "config": {
@@ -604,7 +628,7 @@
       "id": "answered",
       "type": "flow.return",
       "position": {
-        "x": 4760,
+        "x": 5100,
         "y": 0
       },
       "config": {
@@ -633,7 +657,7 @@
       "id": "answeredStatus",
       "type": "data.expression",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 400
       },
       "config": {
@@ -646,7 +670,7 @@
       "type": "jobs.fail",
       "title": "The run failed",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 600
       }
     }
@@ -880,6 +904,36 @@
       "to": {
         "node": "plan",
         "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "spcId",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "spcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "spc"
       }
     },
     {

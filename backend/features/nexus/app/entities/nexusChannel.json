@@ -178,6 +178,42 @@
       "id": "createdBy",
       "name": "Made by",
       "type": "createdBy"
+    },
+    {
+      "id": "doc",
+      "name": "Document",
+      "type": "richText",
+      "description": "The channel's document (forge 68r-1): drawn first in it, collapsing to a pinned line; edited together in its room (nexusDoc) by its owner and moderators, saved only by the app"
+    },
+    {
+      "id": "docTitle",
+      "name": "Document title",
+      "type": "text",
+      "description": "Its title; empty for About <name>"
+    },
+    {
+      "id": "docText",
+      "name": "Document text",
+      "type": "text",
+      "description": "The document's plain text, kept by the app, for agents and the pinned line"
+    },
+    {
+      "id": "docAt",
+      "name": "Document changed",
+      "type": "dateTime",
+      "description": "When the document (or a forum's blurb) last changed (RFC 3339): readers see Updated until they mark it seen"
+    },
+    {
+      "id": "docBy",
+      "name": "Document changed by",
+      "type": "text",
+      "description": "Who last changed it (a user id)"
+    },
+    {
+      "id": "blurb",
+      "name": "Blurb",
+      "type": "text",
+      "description": "A forum's short description in Markdown, at most 500 characters, shown above its boards (forge 68r-1); a forum has no document"
     }
   ],
   "indexes": [
@@ -189,7 +225,7 @@
     }
   ],
   "access": {
-    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.owner) == principal.user)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.owner) == principal.user || principal.hasRole('spaceModerator', record.space ?? '') || (!principal.guest && (principal.owner || principal.hasRole('admin', 'tenant')))))",
     "delete": "principal.kind == 'app' || principal.kind == 'service'"
   }
 }
