@@ -1,0 +1,349 @@
+{
+  "id": "cmd-nexus-space-setAudiences",
+  "name": "nexus.space.setAudiences",
+  "description": "Sets who in the tenant is in the target space without being added (forge 68a-2): args.audiences, a list of {who, role} with who members (every member of the tenant, never a guest) or role:\u003cid\u003e (everyone holding that tenant role), and role viewer, writer or moderator. Only the space's owner sets them; an empty list removes them all. Memberships audiences gave follow within the hour.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "space.setAudiences",
+    "title": "Set a space's audiences",
+    "description": "Sets who in the tenant is in the target space without being added (forge 68a-2): args.audiences, a list of {who, role} with who members (every member of the tenant, never a guest) or role:\u003cid\u003e (everyone holding that tenant role), and role viewer, writer or moderator. Only the space's owner sets them; an empty list removes them all.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "audiences": {
+          "type": "array",
+          "description": "The audiences, at most 20: each {who, role}; who is members or role:\u003ctenant role id\u003e, role is viewer, writer or moderator",
+          "items": {
+            "type": "object",
+            "properties": {
+              "who": {
+                "type": "string",
+                "description": "members, or role:\u003cid\u003e naming a tenant role"
+              },
+              "role": {
+                "type": "string",
+                "description": "viewer, writer or moderator"
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "audiences"
+      ]
+    },
+    "area": "rec",
+    "targetType": "nexusSpace",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "seen",
+      "type": "records.get",
+      "title": "The space as the caller may see it",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "let list = args.audiences ?? [];\nlet bad = filter(list, !(string(#.who ?? \"\") == \"members\" || string(#.who ?? \"\") matches \"^role:[0-9]+$\") || !(string(#.role ?? \"\") in [\"viewer\", \"writer\", \"moderator\"]));\nlet auds = map(list, ({who: string(#.who), role: string(#.role)}));\n{problem: state == nil || seen == nil ? \"there is no space \" + target : state.archived ?? false ? \"the space is archived\" : string(state.owner ?? \"\") != me ? \"only the space's owner sets its audiences\" : len(list) \u003e 20 ? \"a space has at most 20 audiences\" : len(bad) \u003e 0 ? \"an audience is {who, role}: who is members or role:\u003cid\u003e, role is viewer, writer or moderator\" : len(uniq(map(auds, #.who))) != len(auds) ? \"name each audience once\" : \"\",\n set: {audiences: auds}, expect: seen?._seq}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "x",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.expect",
+        "type": "number"
+      }
+    },
+    {
+      "id": "w",
+      "type": "records.update",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "seen",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "seen"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "x",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "x",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w",
+        "pin": "expect"
+      }
+    }
+  ]
+}

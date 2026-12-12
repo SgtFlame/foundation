@@ -1,6 +1,6 @@
 {
   "name": "Space member",
-  "description": "One membership of a space (forge 26k-1), with its role there. Its id is <space>-<user>. Made by space.create, space.join and space.addMember; the app then makes the person a member of the space's channels that are not private themselves, and takes them out when the membership goes",
+  "description": "One membership of a space (forge 26k-1), with its role there (viewer, writer, moderator or owner, forge 68a-1). Its id is <space>-<user>. Made by space.create, space.join and space.addMember, its role changed by space.setRole; the app then makes the person a member of the space's channels that are not private themselves, and takes them out when the membership goes",
   "owner": "app:nexus",
   "titleField": "user",
   "fields": [
@@ -25,8 +25,12 @@
       "type": "enum",
       "options": [
         {
-          "id": "member",
-          "name": "Member"
+          "id": "viewer",
+          "name": "Viewer"
+        },
+        {
+          "id": "writer",
+          "name": "Writer"
         },
         {
           "id": "moderator",
@@ -35,10 +39,20 @@
         {
           "id": "owner",
           "name": "Owner"
+        },
+        {
+          "id": "member",
+          "name": "Writer (before forge 68a)"
         }
       ],
-      "default": "member",
-      "description": "Owners and moderators add and remove members, make channels in it and post in its announcements-only channels"
+      "default": "writer",
+      "description": "Forge 68a-1: viewers read and react but never post; writers post; moderators also add and remove viewers and writers, make channels and moderate; the owner also makes moderators. A guest is at most a moderator. member, from before 68a, counts as writer"
+    },
+    {
+      "id": "via",
+      "name": "Via",
+      "type": "text",
+      "description": "Forge 68a-2: audience when the person joined through one of the space's audiences, so the hourly sweep keeps the role in step with it and removes the membership when no audience reaches them; empty for someone added, who joined an open space or whose role was set by hand"
     },
     {
       "id": "private",
@@ -74,7 +88,15 @@
     }
   ],
   "access": {
-    "update": "principal.kind == 'app' || principal.kind == 'service'",
-    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.user ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)))"
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.owner ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)))",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.user ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)))",
+    "commands": [
+      "nexus.space.create",
+      "nexus.space.join",
+      "nexus.space.addMember",
+      "nexus.space.setRole",
+      "nexus.space.removeMember",
+      "nexus.space.leave"
+    ]
   }
 }

@@ -1,14 +1,14 @@
 {
   "id": "qry-nexus-channels",
   "name": "channels",
-  "description": "The caller's channels and direct conversations, from their memberships ({channels: [{id, name, topic, kind, style, space, announcements, private, archived, peer, peerName, role, seen}], spaces: [{id, name, description, icon, private, role}], others: [spaces not private that the caller may join]}), named channels by name, then direct conversations, and spaces by name (forge 26k-1); with the unread query per channel for its counts.",
+  "description": "The caller's channels and direct conversations, from their memberships ({channels: [{id, name, topic, kind, style, space, announcements, postRole, private, archived, peer, peerName, role, seen}], spaces: [{id, name, description, icon, private, role (viewer, writer, moderator or owner, forge 68a-1; the higher of their own and the space's audiences', forge 68a-2)}], others: [spaces not private, or reached by an audience, that the caller may join, with the role joining gives]}), named channels by name, then direct conversations, and spaces by name (forge 26k-1); with the unread query per channel for its counts.",
   "kind": "data.query",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "query": "channels",
     "title": "My channels",
-    "description": "The caller's channels and direct conversations, from their memberships ({channels: [{id, name, topic, kind, style, space, announcements, private, archived, peer, peerName, role, seen}], spaces: [{id, name, description, icon, private, role}], others: [spaces not private that the caller may join]}), named channels by name, then direct conversations, and spaces by name (forge 26k-1); with the unread query per channel for its counts.",
+    "description": "The caller's channels and direct conversations, from their memberships ({channels: [{id, name, topic, kind, style, space, announcements, postRole, private, archived, peer, peerName, role, seen}], spaces: [{id, name, description, icon, private, role (viewer, writer, moderator or owner, forge 68a-1; the higher of their own and the space's audiences', forge 68a-2)}], others: [spaces not private, or reached by an audience, that the caller may join, with the role joining gives]}), named channels by name, then direct conversations, and spaces by name (forge 26k-1); with the unread query per channel for its counts.",
     "params": {
       "type": "object",
       "properties": {}
@@ -128,6 +128,15 @@
       }
     },
     {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The caller's tenant roles, for audiences",
+      "position": {
+        "x": 0,
+        "y": 800
+      }
+    },
+    {
       "id": "out",
       "type": "data.expression",
       "position": {
@@ -136,7 +145,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let names = fromPairs(map(dms ?? [], [#._id, string(#.owner ?? \"\") == me ? string(#._expanded?.peer?._title ?? \"\") : string(#._expanded?.owner?._title ?? \"\")]));\nlet rows = map(filter(mine ?? [], #._expanded?.channel != nil), { let c = #._expanded.channel;\n  ({id: c._id, name: c.name ?? \"\", topic: c.topic ?? \"\", kind: c.kind ?? \"channel\", style: c.kind == \"direct\" || string(c.style ?? \"\") == \"\" ? \"chat\" : c.style, space: c.space ?? \"\", announcements: c.announcements ?? false, private: c.private ?? false, archived: c.archived ?? false,\n    peer: string(c.owner ?? \"\") == me ? string(c.peer ?? \"\") : string(c.owner ?? \"\"), peerName: names[c._id] ?? \"\", role: #.role ?? \"member\", seen: #.seen ?? 0}) });\nlet roles = fromPairs(map(smine ?? [], [string(#.space ?? \"\"), string(#.role ?? \"member\")]));\nlet live = filter(spaces ?? [], !(#.archived ?? false));\n{channels: concat(sortBy(filter(rows, #.kind != \"direct\"), #.name), filter(rows, #.kind == \"direct\")),\n spaces: sortBy(map(filter(live, roles[#._id] != nil), ({id: #._id, name: #.name ?? \"\", description: #.description ?? \"\", icon: #.icon ?? \"\", private: #.private ?? false, role: roles[#._id] ?? \"\"})), #.name),\n others: sortBy(map(filter(live, roles[#._id] == nil \u0026\u0026 !(#.private ?? false)), ({id: #._id, name: #.name ?? \"\", description: #.description ?? \"\", icon: #.icon ?? \"\", private: #.private ?? false, role: roles[#._id] ?? \"\"})), #.name)}"
+        "expr": "let names = fromPairs(map(dms ?? [], [#._id, string(#.owner ?? \"\") == me ? string(#._expanded?.peer?._title ?? \"\") : string(#._expanded?.owner?._title ?? \"\")]));\nlet rows = map(filter(mine ?? [], #._expanded?.channel != nil), { let c = #._expanded.channel;\n  ({id: c._id, name: c.name ?? \"\", topic: c.topic ?? \"\", kind: c.kind ?? \"channel\", style: c.kind == \"direct\" || string(c.style ?? \"\") == \"\" ? \"chat\" : c.style, space: c.space ?? \"\", announcements: c.announcements ?? false, postRole: c.postRole ?? \"\", private: c.private ?? false, archived: c.archived ?? false,\n    peer: string(c.owner ?? \"\") == me ? string(c.peer ?? \"\") : string(c.owner ?? \"\"), peerName: names[c._id] ?? \"\", role: #.role ?? \"member\", seen: #.seen ?? 0}) });\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet rnames = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet aud = fromPairs(map(spaces ?? [], let sp = #; [string(sp._id), max(concat([0], map(filter(sp.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))))]));\nlet own = fromPairs(map(filter(smine ?? [], string(#.via ?? \"\") != \"audience\"), [string(#.space ?? \"\"), rank[string(#.role ?? \"\")] ?? 2]));\nlet joined = map(smine ?? [], string(#.space ?? \"\"));\nlet eff = fromPairs(map(spaces ?? [], [string(#._id), max(own[string(#._id)] ?? 0, (aud[string(#._id)] ?? 0))]));\nlet roles = fromPairs(map(filter(spaces ?? [], string(#._id) in joined \u0026\u0026 eff[string(#._id)] \u003e 0), [string(#._id), rnames[eff[string(#._id)]]]));\nlet live = filter(spaces ?? [], !(#.archived ?? false));\n{channels: concat(sortBy(filter(rows, #.kind != \"direct\"), #.name), filter(rows, #.kind == \"direct\")),\n spaces: sortBy(map(filter(live, roles[#._id] != nil), ({id: #._id, name: #.name ?? \"\", description: #.description ?? \"\", icon: #.icon ?? \"\", private: #.private ?? false, role: roles[#._id] ?? \"\"})), #.name),\n others: sortBy(map(filter(live, roles[#._id] == nil \u0026\u0026 !(string(#._id) in joined \u0026\u0026 (eff[string(#._id)] ?? 0) \u003e 0) \u0026\u0026 (!(#.private ?? false) || (aud[string(#._id)] ?? 0) \u003e 0)), ({id: #._id, name: #.name ?? \"\", description: #.description ?? \"\", icon: #.icon ?? \"\", private: #.private ?? false, role: (aud[string(#._id)] ?? 0) \u003e 0 ? names[(aud[string(#._id)] ?? 0)] : \"writer\"})), #.name)}"
       }
     },
     {
@@ -286,6 +295,26 @@
       "to": {
         "node": "out",
         "pin": "spaces"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "out",
+        "pin": "troles"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "member"
+      },
+      "to": {
+        "node": "out",
+        "pin": "tmember"
       }
     }
   ]

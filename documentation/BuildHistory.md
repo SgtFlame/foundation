@@ -1966,3 +1966,29 @@ Built in forge 67a (`documentation/WebSearch.md`): `features/web/search` with `w
 ### Part 49a-1: the Assignments app
 
 Built in forge 49a-1 (`documentation/Assignments.md`): `features/assignments`, the `assignments` library app seeded in every tenant (`wiring/assignments.go`): `asgAssignment`, `asgStep`, `asgWait`, `asgEntry`, `asgCall`; the people's commands (`create`, `steer`, `answer`, `pause`, `resume`, `cancel`, `setBudget`, `step.add|update|move|remove`), each with a journal entry; roles `manager`, `member`, and `asker`, `follower`, `assignee` granted per assignment by the `onAssignment` trigger; the budget settings and ceilings. Commands decide who may by the assignment itself (`askedBy`), since the per-record roles arrive a moment later from the trigger. Later parts write turns, waits, calls and spending only as the app.
+
+### Part 49a-2: assignment turns and durable waits
+
+Built in forge 49a-2 (`documentation/Assignments.md` › *Built in forge 49a-2*): an assignment's turns run as its agent in the keyed `assignments-turn` job (`asg-<id>`, one id per turn), each starting with `turn.start`, running the editable `assignments-turnAgent` graph over facts with steer notes first, and ending with `turn.end`, which records what it cost and enqueues the next turn (at once, or at a wait's timeout). Waits are `asgWait` records with no ceiling but the deadline; steer notes, answers, resume and a new budget enqueue a wake. The agent's tools (`addStep`, `updateStep`, `note`, `wait`, `finish`, `fail`) send the `agent.*` and `step.*` commands. Later parts: a record-scoped role reaches the other types of its app only through a row rule for each (the `assignee` role's); a turn's facts read what it woke from from its wait record, never from the assignment's status, which `turn.start` has already changed.
+
+### Part 68a-1: space roles
+
+Built in forge 68a-1 (`documentation/Nexus.md` › *Changed in forge 68a-1*): a Nexus space's roles are viewer, writer, moderator and owner; viewers read, react and reply in threads but start nothing; `nexus.space.setRole` changes roles (moderators only between viewer and writer, the owner makes moderators, nobody becomes owner); `nexusSpaceMember` is written only by the space commands (`access.commands`); a channel's `postRole: moderator` keeps posting to its leads. Old `member` rows read as writer. Later parts compare space roles with `member` mapped to `writer`.
+
+### Part 49a-3: the transcript, live views and long turns
+
+Built in forge 49a-3 (`documentation/Assignments.md` › *Built in forge 49a-3*): the Agent node's *Recorder* input (a function graph handed each model call and tool call as it ends, and live views while it runs; `tools.RunArgs.OnModelCall`), the assignment's transcript as `asgCall` records written by `assignments.turn.call` and read by `assignments.transcript`, the live view of a running turn on the app's `live` ephemeral topic, `wallSeconds` on *Enqueue job* (`jobs.Request.WallSeconds`, at most six hours), and *Wait* bounded only by the run's wall. Later parts: show a turn from the transcript and the live topic, never from usage captures or Cognition traces.
+
+### Part 68a-2: audiences
+
+Built in forge 68a-2 (`documentation/Nexus.md` › *Changed in forge 68a-2*): a Nexus space's audiences give everyone holding a tenant role, or every member, a role in it, checked at each request; `nexus.space.setAudiences`, the hourly `onAudienceSweep`, the *Tenant roles* node (`authz.tenantRoles`, `authz.TenantRoles`, `HoldsRole`, `IsMember`) and `principal.holdsRole`/`principal.member` in row rules.
+
+Later parts must: read a person's space role through the audience-aware expression the space commands use (own role or audience role, the higher), never `nexusSpaceMember.role` alone; never let an audience reach a guest (`member` and `holdsRole` are false for guests); and give an app role that sends space commands `entity:nexusSpace.read` (with a `false` row rule if it should see none), since those commands now read the space.
+
+### Part 49d-1: fork and join inside a run
+
+Built in forge 49d-1 (`documentation/Cognition.md` › *Built in forge 49d-1*): *Start graph* (`flow.start`) and *Start tool* (`tools.start`) start work in the background and give a `pending` handle (`cognition.Pending`, `cognition.Launch`); *Await* (`flow.await`) collects all or any of them with a timeout and cancels what it leaves running; *Parallel* (`flow.parallel`) maps a graph over a list at most `limit` at once. Branches are runs of their own on a context derived from the node's, so they keep the principal, sandbox and dry run and end with the run. Later parts: run independent slow work of one turn this way instead of making it a child assignment; a child assignment (49c) is for work that outlives a run or needs its own agent.
+
+### Part 49c-1: sub-assignments and joins
+
+Built in forge 49c-1 (`documentation/Assignments.md` › *Built in forge 49c-1*): `assignments.agent.spawn` (tool `assignments.spawn`) makes child assignments `<parent>-k<n>` with budgets set aside from the parent's (`carvedUsd`), bounded by `maxDepth` and `maxChildren`; their first turns start when the spawning turn ends; `assignments.wait {for: "children", of?, need?}` joins all, any or a number of them, woken by the keyed `asg-<parent>-wake-c<child>` job each ending child enqueues; the `onEnded` trigger reports a child to its parent (`assignments.child.report`) and cancels a cancelled assignment's running children. Later parts: a thread per child (49b-1) and people's steps (49c-2) hang off the same `parent` link; a child whose agent may not run the parent's agent wakes its parent only at the wait's timeout until that is decided.

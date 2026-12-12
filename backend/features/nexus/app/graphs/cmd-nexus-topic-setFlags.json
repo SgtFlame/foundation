@@ -184,7 +184,7 @@
       "id": "plan",
       "type": "data.expression",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 0
       },
       "config": {
@@ -196,7 +196,7 @@
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       },
       "config": {
@@ -208,7 +208,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 0
       }
     },
@@ -216,7 +216,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 200
       },
       "config": {
@@ -228,7 +228,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 0
       }
     },
@@ -236,7 +236,7 @@
       "id": "w0list",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 400
       },
       "config": {
@@ -249,7 +249,7 @@
       "type": "flow.forEach",
       "title": "create nexusTopicMark (marks)",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 200
       }
     },
@@ -257,7 +257,7 @@
       "id": "w0id",
       "type": "data.expression",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 0
       },
       "config": {
@@ -269,7 +269,7 @@
       "id": "w0w",
       "type": "records.create",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 0
       },
       "config": {
@@ -280,12 +280,58 @@
       "id": "w0v",
       "type": "data.expression",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 200
       },
       "config": {
         "expr": "item.values",
         "type": "json"
+      }
+    },
+    {
+      "id": "spcId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(chan?.space ?? \"\") == \"\" ? \"none\" : string(chan.space)"
+      }
+    },
+    {
+      "id": "spc",
+      "type": "records.get",
+      "title": "The channel's space, for its audiences",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The sender's tenant roles",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "smineR",
+      "type": "data.expression",
+      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
       }
     }
   ],
@@ -382,12 +428,72 @@
     },
     {
       "from": {
-        "node": "smine",
-        "pin": "record"
+        "node": "smineR",
+        "pin": "value"
       },
       "to": {
         "node": "plan",
         "pin": "smine"
+      }
+    },
+    {
+      "from": {
+        "node": "smine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "smineR",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "smineR",
+        "pin": "spc"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "smineR",
+        "pin": "troles"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "member"
+      },
+      "to": {
+        "node": "smineR",
+        "pin": "tmember"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "spcId",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "spcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spc",
+        "pin": "id"
       }
     },
     {

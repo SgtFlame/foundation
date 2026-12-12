@@ -1,0 +1,1 @@
+**Audiences by tenant role** (forge 68a-2, `documentation/Nexus.md` › *Changed in forge 68a-2*): to give something to everyone holding a tenant role, check it at each request with *Tenant roles* (`authz.tenantRoles`) or `principal.holdsRole('role:<id>')`/`principal.member` in row rules, never by copying people into records; guests hold none of them.

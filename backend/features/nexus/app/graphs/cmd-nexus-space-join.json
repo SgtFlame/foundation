@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-space-join",
   "name": "nexus.space.join",
-  "description": "Joins the target space (forge 26k-1) as a member, and with it each of its channels that is not private itself. Only a space that is not private or archived; joining again changes nothing.",
+  "description": "Joins the target space (forge 26k-1) as a writer (forge 68a-1), or with the role its audiences give the caller (forge 68a-2, a private space too: everyone holding a tenant role, or all members), and with it each of its channels that is not private itself. Only a space that is not archived, and not private unless an audience reaches the caller; joining again changes nothing.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "space.join",
     "title": "Join a space",
-    "description": "Joins the target space (forge 26k-1) as a member, and with it each of its channels that is not private itself. Only a space that is not private or archived; joining again changes nothing.",
+    "description": "Joins the target space (forge 26k-1) as a writer (forge 68a-1), or with the role its audiences give the caller (forge 68a-2, a private space too: everyone holding a tenant role, or all members), and with it each of its channels that is not private itself. Only a space that is not archived, and not private unless an audience reaches the caller; joining again changes nothing.",
     "args": {
       "type": "object",
       "properties": {}
@@ -79,6 +79,15 @@
       }
     },
     {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The caller's tenant roles, for audiences",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -86,7 +95,7 @@
         "y": 0
       },
       "config": {
-        "expr": "{problem: state == nil || seen == nil ? \"there is no space \" + target : me == \"\" ? \"only a person joins a space\" : state.private ?? false ? \"a private space is joined only when its owner or a moderator adds you\" : state.archived ?? false ? \"the space is archived\" : \"\",\n members: mine != nil ? [] : [{id: target + \"-\" + me, values: {space: target, user: me, role: \"member\", private: false, owner: state.owner}}]}\n",
+        "expr": "let held = map(troles ?? [], \"role:\" + string(#));\nlet rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet aud = seen == nil ? 0 : max(concat([0], map(filter(seen.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\n{problem: state == nil || seen == nil ? \"there is no space \" + target : me == \"\" ? \"only a person joins a space\" : (state.private ?? false) \u0026\u0026 aud == 0 ? \"a private space is joined only when its owner or a moderator adds you\" : state.archived ?? false ? \"the space is archived\" : \"\",\n members: mine != nil ? [] : [{id: target + \"-\" + me, values: {space: target, user: me, role: names[max(aud, (state.private ?? false) ? 0 : 2)], via: aud \u003e ((state.private ?? false) ? 0 : 2) ? \"audience\" : \"\", private: state.private ?? false, owner: state.owner}}]}\n",
         "type": "json"
       }
     },
@@ -416,6 +425,26 @@
       "to": {
         "node": "w0w",
         "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "troles"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "member"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tmember"
       }
     }
   ]
