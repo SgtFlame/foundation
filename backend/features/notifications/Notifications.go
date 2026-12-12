@@ -61,6 +61,18 @@ type Notification struct {
 	// Subject is the record it is about, when there is one: a recipient
 	// who may not read it is not notified (forge 26e).
 	Subject *Subject `json:"subject,omitempty"`
+	// Action is one button the recipient may press (forge 49c-2), such as
+	// Done on a step given to them: a command of the sending app, sent as
+	// the recipient, so it decides as for anything they send.
+	Action *Button `json:"action,omitempty"`
+}
+
+// Button is a notification's action: a command of the app that sent it.
+type Button struct {
+	Title   string          `json:"title"`
+	Command string          `json:"command"`
+	Target  string          `json:"target,omitempty"`
+	Args    json.RawMessage `json:"args,omitempty"`
 }
 
 // Subject is a record a notification is about.
@@ -117,8 +129,9 @@ func Ensure(ctx context.Context, d Deps, tenant uint64) error {
 	}
 	args := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipal(tenant)}
 	var last string
+	want := fieldIDs(entityJSON)
 	for try := 0; try < 5; try++ {
-		if v, ok, err := d.Projections.Get(ctx, tenant, entities.PublishedProjector, "entity."+Entity); err == nil && ok && v.Value != nil {
+		if v, ok, err := d.Projections.Get(ctx, tenant, entities.PublishedProjector, "entity."+Entity); err == nil && ok && v.Value != nil && hasFields(v.Value, want) {
 			ensured.Store(key, true)
 			return nil
 		}
@@ -134,11 +147,13 @@ func Ensure(ctx context.Context, d Deps, tenant uint64) error {
 		if err != nil {
 			return log.Wrap(err)
 		}
-		if !ok || v.Value == nil {
+		if !ok || v.Value == nil || !hasFields(v.Value, want) {
+			// Missing, or made before a field was added (forge 49c-2's
+			// action): the type as defined, as a whole new draft
 			var e map[string]any
 			_ = json.Unmarshal(entityJSON, &e)
 			raw, _ := json.Marshal(map[string]any{"entity": e})
-			res := d.Bus.Execute(bus.Request{ServiceArgs: args, ID: "notifications-entity-import-1", Type: "entity.import", Target: Entity, Args: raw})
+			res := d.Bus.Execute(bus.Request{ServiceArgs: args, ID: "notifications-entity-import-" + strconv.Itoa(len(want)), Type: "entity.import", Target: Entity, Args: raw})
 			if res.Common.Code >= 300 {
 				last = res.Common.Message
 				continue
@@ -161,11 +176,58 @@ func Ensure(ctx context.Context, d Deps, tenant uint64) error {
 			return log.Wrap(err)
 		}
 	}
-	if v, ok, err := d.Projections.Get(ctx, tenant, entities.PublishedProjector, "entity."+Entity); err == nil && ok && v.Value != nil {
+	if v, ok, err := d.Projections.Get(ctx, tenant, entities.PublishedProjector, "entity."+Entity); err == nil && ok && v.Value != nil && hasFields(v.Value, want) {
 		ensured.Store(key, true)
 		return nil
 	}
 	return log.Code("notifications_unavailable").Errorf("cannot publish the notification entity type: %s", last)
+}
+
+// fieldIDs are the ids of an entity type's fields, in a definition or a
+// projection's value.
+func fieldIDs(raw []byte) []string {
+	var e struct {
+		Fields json.RawMessage `json:"fields"`
+		Entity *struct {
+			Fields json.RawMessage `json:"fields"`
+		} `json:"entity"`
+	}
+	_ = json.Unmarshal(raw, &e)
+	fs := e.Fields
+	if len(fs) == 0 && e.Entity != nil {
+		fs = e.Entity.Fields
+	}
+	ids := []string{}
+	var list []struct {
+		ID string `json:"id"`
+	}
+	if json.Unmarshal(fs, &list) == nil {
+		for _, f := range list {
+			ids = append(ids, f.ID)
+		}
+		return ids
+	}
+	var byID map[string]json.RawMessage
+	if json.Unmarshal(fs, &byID) == nil {
+		for id := range byID {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// hasFields says whether an entity type's projected value has every field.
+func hasFields(raw []byte, want []string) bool {
+	have := map[string]bool{}
+	for _, id := range fieldIDs(raw) {
+		have[id] = true
+	}
+	for _, id := range want {
+		if !have[id] {
+			return false
+		}
+	}
+	return true
 }
 
 // RecordID is a notification's record id: from its recipient and key, so
@@ -200,6 +262,11 @@ func Notify(args features.ServiceArgs, d Deps, n Notification) ([]string, *featu
 	if n.App == "" && p.Kind == features.PrincipalApp {
 		n.App = p.App
 	}
+	if a := n.Action; a != nil {
+		if strings.TrimSpace(a.Title) == "" || n.App == "" || !strings.HasPrefix(a.Command, n.App+".") {
+			return nil, args.Fail(http.StatusBadRequest, log.Code("bad_notification").New("a notification's action is a titled command of the app that sends it"))
+		}
+	}
 	as := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipal(p.TenantID), Meta: args.Meta}
 	ids := []string{}
 	seen := map[string]bool{}
@@ -223,8 +290,11 @@ func Notify(args features.ServiceArgs, d Deps, n Notification) ([]string, *featu
 			ids = append(ids, id) // sent before
 			continue
 		}
-		raw, _ := json.Marshal(map[string]any{"entity": Entity, "values": map[string]any{
-			"recipient": to, "app": n.App, "kind": n.Kind, "title": n.Title, "body": n.Body, "link": n.Link, "key": n.Key, "read": false}})
+		values := map[string]any{"recipient": to, "app": n.App, "kind": n.Kind, "title": n.Title, "body": n.Body, "link": n.Link, "key": n.Key, "read": false}
+		if n.Action != nil {
+			values["action"] = n.Action
+		}
+		raw, _ := json.Marshal(map[string]any{"entity": Entity, "values": values})
 		res := d.Bus.Execute(bus.Request{ServiceArgs: as, ID: "notify-" + id, Type: "record.create", Target: id, Args: raw})
 		if res.Common.Code >= 300 {
 			// Made meanwhile by another process: the same notification

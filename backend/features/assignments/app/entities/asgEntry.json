@@ -219,7 +219,9 @@
       "assignments.board.open",
       "assignments.board.discuss",
       "assignments.board.reply",
-      "assignments.agent.handOff"
+      "assignments.agent.handOff",
+      "assignments.agent.askPerson",
+      "assignments.person.done"
     ]
   }
 }
