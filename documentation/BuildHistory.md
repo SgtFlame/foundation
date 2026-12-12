@@ -2075,6 +2075,18 @@ Later parts must: draw a channel's and space's document with `doc.pinnedHeader` 
 
 An assignment homed in a Nexus thread keeps its status in one card message, edited in place in 5-second windows and pinned, which a bridge carries to Slack, Discord and Teams; one-word replies (`pause`, `stop`, `resume` from its asker, `status` from anyone) control it; `assignments.card` is the live status card; an agent with autonomy `propose` holds its writes, which its askers approve or dismiss on the card and the app makes as the agent ([Assignments.md › Built in forge 49b-2](../Assignments.md#built-in-forge-49b-2)). The Agent node's plan takes `planExcept` ([Tools.md › Changed in forge 49b-2](../Tools.md#changed-in-forge-49b-2)); Nexus agents edit and pin their own messages ([Nexus.md › Changed in forge 49b-2](../Nexus.md#changed-in-forge-49b-2-agents-edit-and-pin-their-own-messages)). Later parts must know: a job id built from a time needs `int(...)` (an expression's division is a float, and `3.59e+08` is no job id); an app trigger's branches must all reach the next step (a `jobs.enqueue` exec out is `then`); a record-scoped role reaches another type only with a row rule for it.
 
+### Part 68f-1: the Access tab's server side
+
+Built in forge 68f-1 (`documentation/Nexus.md` › *Changed in forge 68f-1*): the `nexus.access` query over the node *Space access facts* (`nexus.accessFacts`) and `authz.TenantRoleChoices`; `nexus.space.askToWrite`, `nexusSpaceMember.askedAt` and the `onAskToWrite` trigger, cleared by `nexus.space.setRole`; `asked` on the `nexus.channels` query's spaces; `nexus.block.create {user}` through *Guest's email* (`nexus.guestEmail`); `identity.SpaceGuestCount`, `MemberCount` and `GuestEmail`.
+
+Later parts must: read a space's access facts only through `nexus.access` (the guest client's role badge, 68g), and register `invites.ContributeAccess` in any registry that seeds the Nexus app (Forge's starter and golden fixtures do).
+
 ### Part 49f-1: standing assignments
 
 A standing assignment (`standing`, `wakes`) never runs out of days: it sleeps between turns and wakes on schedules, other apps' record changes its agent may read and connector events its asker may use, sent as `assignments.wake` by `assignments.StartWakes`; its budget is per day, its journal is compacted into its summary by `fn-assignments-compact`, and a homed one posts a daily digest ([Assignments.md › Built in forge 49f-1](../Assignments.md#built-in-forge-49f-1)). Later parts must know: *Ask model*'s `value` is set only with a `jsonSchema` (read `text` otherwise); a `dateTime` field is cleared with null, never `""`, and a `set` that filters nulls must add the clear itself; a job enqueued for another assignment from a trigger goes as the app with `As`, since agents hold no `job.create`.
+
+### Part 68f-2: templates, moderators' channels and documents in channels
+
+Built in forge 68f-2 (`documentation/Nexus.md` and `Live.md` › *Changed in forge 68f-2*): the `support` and `training` templates and `audiences` on `nexus.space.create`; `nexusChannel.moderators` kept by `nexus-onSpaceMember`; `nexus.doc {orSpace}`; `nexus.access` with no space; collaboration rooms remembering their tenant and `OpenDoc {tenant}` through the exported `liveservice.MemberArgs`; `AppEditorObject.tenant` sent in `ui.open` and on document rooms; icons `admin_panel_settings`, `how_to_reg`, `lock`, `person_remove` and `pin` in the renderer's icon map.
+
+Later parts must: reach another tenant from a member's request only through `liveservice.MemberArgs`; give a new room-backed document kind the room's tenant (the room keeps the one it was opened in).
