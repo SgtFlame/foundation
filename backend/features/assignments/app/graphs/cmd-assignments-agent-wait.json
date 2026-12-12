@@ -1,0 +1,509 @@
+{
+  "id": "cmd-assignments-agent-wait",
+  "name": "assignments.agent.wait",
+  "description": "Ends the running turn of the target assignment in a wait (forge 49a-2), from its agent: for a time (minutes, or until in RFC 3339), a message in its home, or an answer to a question (with optional choices) from its askers. It wakes when that comes or at the timeout, its deadline at the latest; there is no shorter ceiling.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "agent.wait",
+    "title": "Wait",
+    "description": "Ends the running turn of the target assignment in a wait (forge 49a-2), from its agent: for a time (minutes, or until in RFC 3339), a message in its home, or an answer to a question (with optional choices) from its askers. It wakes when that comes or at the timeout, its deadline at the latest; there is no shorter ceiling.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "for": {
+          "type": "string",
+          "description": "time, message or answer"
+        },
+        "minutes": {
+          "type": "number",
+          "description": "How many minutes at most"
+        },
+        "until": {
+          "type": "string",
+          "description": "When at the latest, RFC 3339"
+        },
+        "question": {
+          "type": "string",
+          "description": "What it asks its askers, waiting for an answer"
+        },
+        "choices": {
+          "type": "array",
+          "description": "Answers to offer",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "for"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet wkind = string(a.for ?? \"\");\nlet mins = float(a.minutes ?? 0);\nlet lim = string(a0?.until ?? \"\");\nlet asked = string(a.until ?? \"\") != \"\" ? date(string(a.until)).UTC().Format(\"2006-01-02T15:04:05Z\") : mins \u003e 0 ? date(clock).UTC().Add(duration(string(int(mins * 60)) + \"s\")).Format(\"2006-01-02T15:04:05Z\") : \"\";\nlet until = asked == \"\" ? lim : lim != \"\" \u0026\u0026 date(asked) \u003e date(lim) ? lim : asked;\nlet q = trim(string(a.question ?? \"\"));\nlet ch = map(a.choices ?? [], string(#));\n{problem: a0 == nil ? \"there is no assignment \" + target\n  : !isAgent ? \"only its agent does this, in a turn\"\n  : !open ? \"it has no turn running\"\n   : a0?.decision == \"wait\" ? \"it already waits after this turn\"\n   : !(wkind in [\"time\", \"message\", \"answer\"]) ? \"for is time, message or answer\"\n   : wkind == \"time\" \u0026\u0026 asked == \"\" ? \"say how long: minutes or until\"\n   : asked != \"\" \u0026\u0026 date(asked) \u003c= date(clock) ? \"until must be in the future\"\n   : wkind == \"answer\" \u0026\u0026 q == \"\" ? \"say what you ask: question\"\n   : len(q) \u003e 4000 ? \"a question is at most 4000 characters\"\n   : \"\",\n set: {decision: \"wait\", waitKind: wkind, waitUntil: until, question: q, choices: wkind == \"answer\" \u0026\u0026 len(ch) \u003e 0 ? ch : nil},\n waitId: target + \"-w\" + string(int(a0?.turn ?? 0)),\n wait: {assignment: target, turn: int(a0?.turn ?? 0), kind: wkind == \"answer\" ? \"approval\" : wkind, at: wkind == \"time\" ? until : nil, question: q, choices: len(ch) \u003e 0 ? ch : nil, until: until, met: false},\n entry: {assignment: target, turn: int(a0?.turn ?? 0), kind: wkind == \"answer\" ? \"question\" : \"note\", text: wkind == \"answer\" ? q : \"Waiting for \" + (wkind == \"time\" ? \"the time\" : \"a message\") + (until == \"\" ? \"\" : \" until \" + until), byKind: \"agent\", byId: string(a0?.agent ?? \"\"), read: true, at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The assignment",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-e\" + string(id)"
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Its journal entry",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "waitId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.waitId"
+      }
+    },
+    {
+      "id": "wvals",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.wait"
+      }
+    },
+    {
+      "id": "mkWait",
+      "type": "records.create",
+      "title": "Its wait",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgWait"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "mkWait",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wvals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "waitId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkWait",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wvals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkWait",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "mkWait",
+        "pin": "then"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    }
+  ]
+}

@@ -220,6 +220,43 @@
       ]
     },
     {
+      "id": "turnOpen",
+      "name": "Turn running",
+      "type": "bool",
+      "description": "Whether a turn has started and not ended (49a-2)",
+      "default": false
+    },
+    {
+      "id": "decision",
+      "name": "Decision",
+      "type": "text",
+      "description": "What the running turn decided with its tools: wait, finish or fail; empty is continue"
+    },
+    {
+      "id": "waitKind",
+      "name": "Waiting on",
+      "type": "text",
+      "description": "time, message or approval while it waits"
+    },
+    {
+      "id": "waitUntil",
+      "name": "Waits until",
+      "type": "dateTime",
+      "description": "When its wait times out and it wakes anyway"
+    },
+    {
+      "id": "question",
+      "name": "Question",
+      "type": "text",
+      "description": "What it asked its askers, while it waits for an answer"
+    },
+    {
+      "id": "choices",
+      "name": "Choices",
+      "type": "json",
+      "description": "The choices it offered with its question"
+    },
+    {
       "id": "pendingSteers",
       "name": "Steers waiting",
       "type": "number",
@@ -311,8 +348,8 @@
   ],
   "access": {
     "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || any(record.followers ?? [], string(#) == principal.user) || principal.hasRole('asker', record._id) || principal.hasRole('follower', record._id) || principal.hasRole('assignee', record._id)",
-    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id)",
-    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id)",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent)",
     "delete": "principal.kind == 'app' || principal.kind == 'service'",
     "commands": [
       "assignments.create",
@@ -321,7 +358,14 @@
       "assignments.resume",
       "assignments.cancel",
       "assignments.setBudget",
-      "assignments.answer"
+      "assignments.answer",
+      "assignments.turn.start",
+      "assignments.turn.stop",
+      "assignments.turn.end",
+      "assignments.agent.note",
+      "assignments.agent.wait",
+      "assignments.agent.finish",
+      "assignments.agent.fail"
     ]
   }
 }

@@ -205,6 +205,15 @@
       }
     },
     {
+      "id": "mayRun",
+      "type": "authz.mayUseAgent",
+      "title": "May the caller run it",
+      "position": {
+        "x": 680,
+        "y": 200
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -213,7 +222,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet goal = trim(string(a.goal ?? \"\"));\nlet title0 = trim(string(a.title ?? \"\"));\nlet firstLine = trim(split(goal, \"\\n\")[0]);\nlet title = title0 != \"\" ? title0 : (len(firstLine) \u003e 80 ? firstLine[:80] : firstLine);\nlet b = a.budget ?? {};\nlet usd = b.costUsd != nil ? float(b.costUsd) : float(defUsd ?? 3);\nlet turns = b.turns != nil ? int(b.turns) : int(defTurns ?? 50);\nlet days = b.days != nil ? int(b.days) : int(defDays ?? 7);\nlet home = a.home ?? {};\nlet hk = string(home.kind ?? \"\");\nlet auto = string(agent?.autonomy ?? \"\");\nlet autonomy = string(a.autonomy ?? \"\") == \"propose\" || auto == \"propose\" || auto == \"suggest\" ? \"propose\" : \"auto\";\nlet fol = map(filter(a.followers ?? [], string(#) != \"\" \u0026\u0026 string(#) != string(me)), string(#));\nlet until = date(clock).UTC().Add(duration(string(days * 24) + \"h\")).Format(\"2006-01-02T15:04:05Z\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet name = string(agent?._title ?? agent?.name ?? agentId);\n{problem: state != nil ? \"there is already an assignment \" + target\n   : kind != \"user\" ? \"only a person gives an assignment here\"\n   : goal == \"\" ? \"say what the assignment is: its goal\"\n   : len(goal) \u003e 20000 ? \"the goal is longer than 20000 characters\"\n   : agentEntity == \"\" || agent == nil ? \"there is no agent \" + agentId + \" of \" + agentEntity + \" you may see\"\n   : hk != \"\" \u0026\u0026 !(hk in [\"nexusThread\", \"conversation\", \"record\"]) ? \"a home's kind is nexusThread, conversation or record\"\n   : usd \u003c 0 || usd \u003e float(maxUsd ?? 50) ? \"the budget is at most $\" + string(maxUsd ?? 50)\n   : turns \u003c 1 || turns \u003e int(maxTurns ?? 500) ? \"the turns are 1 to \" + string(maxTurns ?? 500)\n   : days \u003c 1 || days \u003e int(maxDays ?? 90) ? \"the deadline is 1 to \" + string(maxDays ?? 90) + \" days away\"\n   : \"\",\n values: {title: title, goal: goal, agentEntity: agentEntity, agent: agentId, agentName: name, askedBy: string(me), followers: fol,\n          home: len(home) == 0 ? nil : home, homeLink: string(home.link ?? \"\"), root: target, depth: 0, mode: \"sync\", standing: false,\n          status: \"planning\", turn: 0, budgetUsd: usd, budgetTurns: turns, until: until, spentUsd: 0, spentTurns: 0,\n          autonomy: autonomy, pendingSteers: 0},\n entry: {assignment: target, turn: 0, kind: \"system\", text: \"Assigned to \" + name + \": \" + title, byKind: \"person\", byUser: string(me), read: true, at: stamp}}"
+        "expr": "let a = args ?? {};\nlet goal = trim(string(a.goal ?? \"\"));\nlet title0 = trim(string(a.title ?? \"\"));\nlet firstLine = trim(split(goal, \"\\n\")[0]);\nlet title = title0 != \"\" ? title0 : (len(firstLine) \u003e 80 ? firstLine[:80] : firstLine);\nlet b = a.budget ?? {};\nlet usd = b.costUsd != nil ? float(b.costUsd) : float(defUsd ?? 3);\nlet turns = b.turns != nil ? int(b.turns) : int(defTurns ?? 50);\nlet days = b.days != nil ? int(b.days) : int(defDays ?? 7);\nlet home = a.home ?? {};\nlet hk = string(home.kind ?? \"\");\nlet auto = string(agent?.autonomy ?? \"\");\nlet autonomy = string(a.autonomy ?? \"\") == \"propose\" || auto == \"propose\" || auto == \"suggest\" ? \"propose\" : \"auto\";\nlet fol = map(filter(a.followers ?? [], string(#) != \"\" \u0026\u0026 string(#) != string(me)), string(#));\nlet until = date(clock).UTC().Add(duration(string(days * 24) + \"h\")).Format(\"2006-01-02T15:04:05Z\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet name = string(agent?._title ?? agent?.name ?? agentId);\n{problem: state != nil ? \"there is already an assignment \" + target\n   : kind != \"user\" ? \"only a person gives an assignment here\"\n   : goal == \"\" ? \"say what the assignment is: its goal\"\n   : len(goal) \u003e 20000 ? \"the goal is longer than 20000 characters\"\n   : agentEntity == \"\" || agent == nil ? \"there is no agent \" + agentId + \" of \" + agentEntity + \" you may see\"\n   : !mayRun ? \"you may not run agent \" + name + \": its maker, or someone who may use it, gives it assignments\"\n   : hk != \"\" \u0026\u0026 !(hk in [\"nexusThread\", \"conversation\", \"record\"]) ? \"a home's kind is nexusThread, conversation or record\"\n   : usd \u003c 0 || usd \u003e float(maxUsd ?? 50) ? \"the budget is at most $\" + string(maxUsd ?? 50)\n   : turns \u003c 1 || turns \u003e int(maxTurns ?? 500) ? \"the turns are 1 to \" + string(maxTurns ?? 500)\n   : days \u003c 1 || days \u003e int(maxDays ?? 90) ? \"the deadline is 1 to \" + string(maxDays ?? 90) + \" days away\"\n   : \"\",\n values: {title: title, goal: goal, agentEntity: agentEntity, agent: agentId, agentName: name, askedBy: string(me), followers: fol,\n          home: len(home) == 0 ? nil : home, homeLink: string(home.link ?? \"\"), root: target, depth: 0, mode: \"sync\", standing: false,\n          status: \"planning\", turn: 0, budgetUsd: usd, budgetTurns: turns, until: until, spentUsd: 0, spentTurns: 0,\n          autonomy: autonomy, pendingSteers: 0},\n entry: {assignment: target, turn: 0, kind: \"system\", text: \"Assigned to \" + name + \": \" + title, byKind: \"person\", byUser: string(me), read: true, at: stamp}}"
       }
     },
     {
@@ -314,6 +323,54 @@
       },
       "config": {
         "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + target + \"-t1\""
+      }
+    },
+    {
+      "id": "jobKey",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + target"
+      }
+    },
+    {
+      "id": "jobIn",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: target, turn: 1}"
+      }
+    },
+    {
+      "id": "first",
+      "type": "jobs.enqueue",
+      "title": "Its first turn, as its agent",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-turn"
       }
     }
   ],
@@ -666,6 +723,106 @@
       "to": {
         "node": "log",
         "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "agentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayRun",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "mayRun",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mayRun"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "jobKey",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "jobIn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "log",
+        "pin": "then"
+      },
+      "to": {
+        "node": "first",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "first",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "jobKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "first",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "jobIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "first",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "agentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "first",
+        "pin": "as"
       }
     }
   ]

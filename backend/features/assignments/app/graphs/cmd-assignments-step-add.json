@@ -1,14 +1,14 @@
 {
   "id": "cmd-assignments-step-add",
   "name": "assignments.step.add",
-  "description": "Adds a step to an assignment's plan (forge 49a-1), its target the new step's id: assignment, text, after (a step's id; last when left out), ownerKind (agent, child, person) and owner. Its askers and managers add steps; refused once it has ended.",
+  "description": "Adds a step to an assignment's plan (forge 49a-1), its target the new step's id: assignment, text, after (a step's id; last when left out), ownerKind (agent, child, person) and owner. Its askers, managers and its agent (in a turn, 49a-2) add steps; refused once it has ended.",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
   "spec": {
     "command": "step.add",
     "title": "Add a step",
-    "description": "Adds a step to an assignment's plan (forge 49a-1), its target the new step's id: assignment, text, after (a step's id; last when left out), ownerKind (agent, child, person) and owner. Its askers and managers add steps; refused once it has ended.",
+    "description": "Adds a step to an assignment's plan (forge 49a-1), its target the new step's id: assignment, text, after (a step's id; last when left out), ownerKind (agent, child, person) and owner. Its askers, managers and its agent (in a turn, 49a-2) add steps; refused once it has ended.",
     "args": {
       "type": "object",
       "properties": {
@@ -204,7 +204,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = string(a0?.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"];\nlet text = trim(string(a.text ?? \"\"));\nlet ok = string(a.ownerKind ?? \"agent\") in [\"agent\", \"child\", \"person\"];\n{problem: state != nil ? \"there is already a step \" + target : a0 == nil ? \"there is no assignment \" + aid + \" you may see\" : !may ? \"only its askers and managers change its plan\" : ended ? \"it has already ended\" : text == \"\" ? \"say what the step is\" : len(text) \u003e 500 ? \"a step is at most 500 characters\" : !ok ? \"ownerKind is agent, child or person\" : string(a.after ?? \"\") != \"\" \u0026\u0026 afterRank == \"\" ? \"there is no step \" + string(a.after) + \" in its plan\" : \"\",\n values: {assignment: aid, text: text, status: \"todo\", ownerKind: string(a.ownerKind ?? \"agent\"), owner: string(a.owner ?? \"\"), rank: rank}}"
+        "expr": "let a = args ?? {};\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet ended = string(a0?.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"];\nlet text = trim(string(a.text ?? \"\"));\nlet ok = string(a.ownerKind ?? \"agent\") in [\"agent\", \"child\", \"person\"];\n{problem: state != nil ? \"there is already a step \" + target : a0 == nil ? \"there is no assignment \" + aid + \" you may see\" : !may ? \"only its askers, managers and agent change its plan\" : ended ? \"it has already ended\" : text == \"\" ? \"say what the step is\" : len(text) \u003e 500 ? \"a step is at most 500 characters\" : !ok ? \"ownerKind is agent, child or person\" : string(a.after ?? \"\") != \"\" \u0026\u0026 afterRank == \"\" ? \"there is no step \" + string(a.after) + \" in its plan\" : \"\",\n values: {assignment: aid, text: text, status: \"todo\", ownerKind: string(a.ownerKind ?? \"agent\"), owner: string(a.owner ?? \"\"), rank: rank}}"
       }
     },
     {
@@ -361,6 +361,26 @@
       "to": {
         "node": "plan",
         "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
       }
     },
     {

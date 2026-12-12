@@ -1,6 +1,7 @@
 package assignments_test
 
 import (
+	"encoding/json"
 	"context"
 	"fmt"
 	"strings"
@@ -21,7 +22,7 @@ func TestDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Parts.Entities) != 5 || len(d.Parts.Graphs) != 12 {
+	if len(d.Parts.Entities) != 5 || len(d.Parts.Graphs) != 27 {
 		t.Fatalf("%d entity types and %d graphs", len(d.Parts.Entities), len(d.Parts.Graphs))
 	}
 }
@@ -35,6 +36,22 @@ func (f *fixture) give(agent string, extra map[string]any) string {
 		args[k] = v
 	}
 	f.okOn(ana, "assignments.create", assignments.EntityAssignment, id, args)
+	f.chat.mu.Lock()
+	held := f.chat.held
+	f.chat.mu.Unlock()
+	if held { // its first turn has started and stays running
+		defer func() {
+			if f.t.Failed() {
+				v, _, _ := f.subs.Once(user(owner), "jobs.list", []byte(`{}`))
+				b, _ := json.Marshal(v)
+				f.t.Logf("jobs: %s", b)
+			}
+		}()
+		eventually(f.t, "turn 1 started", 10*time.Second, func() bool {
+			a := f.get(assignments.EntityAssignment, id)
+			return a["turnOpen"] == true && fmt.Sprint(a["turn"]) == "1"
+		})
+	}
 	return id
 }
 
@@ -52,12 +69,12 @@ func TestCreate(t *testing.T) {
 	id := f.give(scout, map[string]any{"followers": []string{sid(cy)}, "home": map[string]any{"kind": "record", "entity": "bot", "id": scout, "link": "workbench:bot/" + scout}})
 	a := f.get(assignments.EntityAssignment, id)
 	until, _ := time.Parse(time.RFC3339, fmt.Sprint(a["until"]))
-	if a["status"] != "planning" || a["title"] != "Find five podcasts that interview dev-tool founders" || fmt.Sprint(a["askedBy"]) != sid(ana) ||
+	if a["status"] != "working" || a["title"] != "Find five podcasts that interview dev-tool founders" || fmt.Sprint(a["askedBy"]) != sid(ana) ||
 		fmt.Sprint(a["budgetUsd"]) != "3" || fmt.Sprint(a["budgetTurns"]) != "50" || a["agentName"] != "Scout" || a["root"] != id || a["autonomy"] != "auto" ||
 		time.Until(until) < 6*24*time.Hour || time.Until(until) > 8*24*time.Hour {
 		t.Fatalf("the assignment: %v", a)
 	}
-	if j := f.journal(id); len(j) != 1 || j[0]["kind"] != "system" || !strings.HasPrefix(fmt.Sprint(j[0]["text"]), "Assigned to Scout") {
+	if j := byKind(f.journal(id), "system"); len(j) != 1 || !strings.HasPrefix(fmt.Sprint(j[0]["text"]), "Assigned to Scout") {
 		t.Fatalf("the journal: %v", j)
 	}
 	eventually(t, "the roles", 5*time.Second, func() bool { return has(ana, "asker", id) && has(cy, "follower", id) })
@@ -73,7 +90,7 @@ func TestCreate(t *testing.T) {
 	if got := len(f.find(f.asAgent(scout), assignments.EntityAssignment, map[string]any{"_id": id})); got != 1 {
 		t.Fatalf("the agent reads %d", got)
 	}
-	if got := len(f.find(user(cy), assignments.EntityEntry, map[string]any{"assignment": id})); got != 1 {
+	if got := len(f.find(user(cy), assignments.EntityEntry, map[string]any{"assignment": id})); got != 2 { // assigned, and turn 1
 		t.Fatalf("the follower reads %d journal entries", got)
 	}
 	// a propose agent's assignment holds its writes
@@ -106,19 +123,19 @@ func TestSteerPauseCancel(t *testing.T) {
 			steer = e
 		}
 	}
-	if steer == nil || steer["text"] != "Skip anything under 1k listeners" || steer["read"] != false || fmt.Sprint(steer["turn"]) != "1" || fmt.Sprint(steer["byUser"]) != sid(ana) {
+	if steer == nil || steer["text"] != "Skip anything under 1k listeners" || steer["read"] != false || fmt.Sprint(steer["turn"]) != "2" || fmt.Sprint(steer["byUser"]) != sid(ana) {
 		t.Fatalf("the steer note: %v", steer)
 	}
 	f.refused(user(bo), "assignments.steer", id, map[string]any{"text": "do it my way"}, "only its askers")
 	f.refused(user(cy), "assignments.steer", id, map[string]any{"text": "follower's idea"}, "only its askers")
 	f.okOn(ana, "assignments.answer", assignments.EntityAssignment, id, map[string]any{"choice": "Send", "text": "from my mailbox"})
 	f.okOn(ana, "assignments.pause", assignments.EntityAssignment, id, map[string]any{"reason": "waiting for the budget"})
-	if a := f.get(assignments.EntityAssignment, id); a["status"] != "paused" || a["pausedFrom"] != "planning" || a["pausedWhy"] != "person" {
+	if a := f.get(assignments.EntityAssignment, id); a["status"] != "paused" || a["pausedFrom"] != "working" || a["pausedWhy"] != "person" {
 		t.Fatalf("paused: %v", a)
 	}
 	f.refused(user(ana), "assignments.pause", id, map[string]any{}, "already paused")
 	f.okOn(owner, "assignments.resume", assignments.EntityAssignment, id, map[string]any{})
-	if a := f.get(assignments.EntityAssignment, id); a["status"] != "planning" || a["pausedFrom"] != "" {
+	if a := f.get(assignments.EntityAssignment, id); a["status"] != "working" || a["pausedFrom"] != "" {
 		t.Fatalf("resumed: %v", a)
 	}
 	f.refused(user(ana), "assignments.resume", id, map[string]any{}, "not paused")
@@ -127,7 +144,7 @@ func TestSteerPauseCancel(t *testing.T) {
 		t.Fatalf("cancelled: %v", a)
 	}
 	f.refused(user(ana), "assignments.steer", id, map[string]any{"text": "one more thing"}, "already ended")
-	if j := f.journal(id); len(j) != 6 {
+	if j := f.journal(id); len(j) != 7 { // with turn 1's
 		t.Fatalf("%d journal entries: %v", len(j), j)
 	}
 }
@@ -201,4 +218,14 @@ func sortStrings(s []string) {
 			s[j], s[j-1] = s[j-1], s[j]
 		}
 	}
+}
+
+func byKind(entries []map[string]any, kind string) []map[string]any {
+	var out []map[string]any
+	for _, e := range entries {
+		if e["kind"] == kind {
+			out = append(out, e)
+		}
+	}
+	return out
 }
