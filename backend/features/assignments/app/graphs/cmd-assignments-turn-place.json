@@ -1,0 +1,472 @@
+{
+  "id": "cmd-assignments-turn-place",
+  "name": "assignments.turn.place",
+  "description": "Hands turn job job of the target placed assignment (forge 49i-1) to its own queue, which only its worker takes: enqueues \u003cjob\u003e-p there as its agent, keyed asg-\u003cid\u003e, with the same turn and ended, once. Sent by the turn job as its agent when it runs on another queue; refused unless the sender is its agent and the assignment has a queue.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "turn.place",
+    "title": "Hand a turn to its worker",
+    "description": "Hands turn job job of the target placed assignment (forge 49i-1) to its own queue, which only its worker takes: enqueues \u003cjob\u003e-p there as its agent, keyed asg-\u003cid\u003e, with the same turn and ended, once. Sent by the turn job as its agent when it runs on another queue; refused unless the sender is its agent and the assignment has a queue.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "type": "string",
+          "description": "The turn job being handed on"
+        },
+        "turn": {
+          "type": "integer",
+          "description": "The turn it takes; 0 its next"
+        },
+        "ended": {
+          "type": "string",
+          "description": "The child whose end woke it, if any"
+        }
+      },
+      "required": [
+        "job"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet isAgent = string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\");\nlet job = trim(string(a.job ?? \"\"));\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !isAgent ? \"only its agent's turn job hands its turns on\"\n   : string(a0?.queue ?? \"\") == \"\" ? \"it has no queue of its own\"\n   : job == \"\" ? \"job names the turn job\"\n   : \"\",\n set: {placedJob: job},\n id: job + \"-p\", queue: string(a0?.queue ?? \"\"), as: string(a0?.agent ?? \"\"), key: \"asg-\" + target,\n inputs: {assignment: target, turn: int(a.turn ?? 0), ended: string(a.ended ?? \"\")}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The assignment",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "jid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "jq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.queue"
+      }
+    },
+    {
+      "id": "jas",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.as"
+      }
+    },
+    {
+      "id": "jkey",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "jin",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.inputs"
+      }
+    },
+    {
+      "id": "forward",
+      "type": "jobs.enqueue",
+      "title": "The turn, on its own queue",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jq",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jas",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jkey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jin",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "forward",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "forward",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "jq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "forward",
+        "pin": "queue"
+      }
+    },
+    {
+      "from": {
+        "node": "jas",
+        "pin": "value"
+      },
+      "to": {
+        "node": "forward",
+        "pin": "as"
+      }
+    },
+    {
+      "from": {
+        "node": "jkey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "forward",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "jin",
+        "pin": "value"
+      },
+      "to": {
+        "node": "forward",
+        "pin": "inputs"
+      }
+    }
+  ]
+}

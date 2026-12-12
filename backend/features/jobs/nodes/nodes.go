@@ -57,6 +57,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				{ID: "delay", Name: "Delay", Type: "string", Optional: true, Description: "How long to wait before it runs, such as 10s or 5m"},
 				{ID: "runAt", Name: "Run at", Type: "string", Optional: true, Description: "When it runs, RFC 3339, in place of a delay"},
 				{ID: "id", Name: "ID", Type: "string", Optional: true, Description: "The job's id: a job with an id already enqueued is not enqueued again; a new one when empty"},
+				{ID: "queue", Name: "Queue", Type: "string", Optional: true, Description: "The queue it waits in, in place of the configured one, such as a placed queue (placed-…) only its own worker takes"},
 				{ID: "as", Name: "As agent", Type: "string", Optional: true, Description: "An agent's id to run the job as, held to the agent's own roles; the run's principal must have made the agent or hold agent.use on it"}},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""), cognition.DataPin("id", "ID", "string", "The job's id, for Cancel job")},
 		},
@@ -100,6 +101,12 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				runAt = time.Now().Add(delay).UTC()
 			}
 			key, _ := cognition.Get[string](in, "key")
+			if q, _ := cognition.Get[string](in, "queue"); q != "" {
+				if !live.ValidToken(q) {
+					return nil, "", fmt.Errorf("%q is not a queue name: use letters, digits, - and _", q)
+				}
+				c.Queue = q
+			}
 			var inputs json.RawMessage
 			if v := in["inputs"]; v != nil {
 				inputs, _ = json.Marshal(v)
@@ -195,10 +202,11 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			cognition.DataPin("attempt", "Attempt", "number", "Which attempt this run is, from 1"),
 			cognition.DataPin("event", "Event", "json", "The event or tick that started the trigger"),
 			cognition.DataPin("app", "App", "string", "The app whose job it is"),
-			cognition.DataPin("trigger", "Trigger", "string", "The manifest trigger it runs for")}},
+			cognition.DataPin("trigger", "Trigger", "string", "The manifest trigger it runs for"),
+			cognition.DataPin("queue", "Queue", "string", "The queue it ran from, such as default or a placed queue (forge 49i-1)")}},
 		Run: func(x *cognition.Exec, _ cognition.Values) (cognition.Values, string, error) {
 			i, _ := jobs.InfoOf(x.Context())
-			return cognition.Values{"id": i.ID, "attempt": i.Attempt, "event": i.Event, "app": i.App, "trigger": i.Trigger}, "", nil
+			return cognition.Values{"id": i.ID, "attempt": i.Attempt, "event": i.Event, "app": i.App, "trigger": i.Trigger, "queue": i.Queue}, "", nil
 		},
 	})
 }

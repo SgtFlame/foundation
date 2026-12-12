@@ -114,6 +114,13 @@
       "description": "Ends turn n of the target assignment (49a-2), sent by its turn job as its agent: adds the turn's cost and calls to what it spent, writes the agent's reply into the turn's journal entry and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until its timeout; else working), pausing it when its budget is spent or its deadline passed. Enqueues its next turn: now when working, at the wait's timeout when waiting."
     },
     {
+      "type": "turn.place",
+      "graph": "cmd-assignments-turn-place",
+      "action": "entity:asgAssignment.update",
+      "title": "Hand a turn to its worker",
+      "description": "Hands turn job job of the target placed assignment (49i-1) to its own queue, sent by the turn job as its agent when it runs elsewhere: enqueues job-p on the assignment's queue, which only its worker takes, with the same turn and ended. Refused unless the sender is its agent and it has a queue."
+    },
+    {
       "type": "agent.note",
       "graph": "cmd-assignments-agent-note",
       "action": "entity:asgAssignment.update",

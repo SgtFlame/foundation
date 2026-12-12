@@ -203,12 +203,18 @@ func (x *proc) Close() {
 // start starts a process whose runner serves tenant 1.
 func (f *fixture) start(name string, ackWait time.Duration) *proc {
 	f.t.Helper()
+	return f.startWith(jobs.Options{Name: name, AckWait: ackWait, Discover: 200 * time.Millisecond})
+}
+
+// startWith starts a process whose runner has these options.
+func (f *fixture) startWith(o jobs.Options) *proc {
+	f.t.Helper()
 	p := project.New(f.srv.JS(), f.reg)
 	b := bus.New(p)
 	b.Resolve = f.bus.Resolve
 	d := f.deps
 	d.Projections, d.Bus = p, b
-	x := &proc{r: jobs.New(d, jobs.Options{Name: name, AckWait: ackWait, Discover: 200 * time.Millisecond}), p: p}
+	x := &proc{r: jobs.New(d, o), p: p}
 	f.t.Cleanup(x.Close)
 	if err := x.r.Serve(features.LocalTenantID); err != nil {
 		f.t.Fatal(err)

@@ -257,6 +257,7 @@ import (
 
 var (
 	serveAddr         string
+	serveJobQueues    []string
 	servePublicURL    string
 	serveKBRoot       string
 	serveDataDir      string
@@ -1265,7 +1266,9 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// This process runs its share of every tenant's jobs; other
 		// processes on the same JetStream share the queues (forge 07a)
 		jobDeps = jobs.Deps{Projections: projections, Bus: liveBus, Engine: cognitionEngine, Config: configService}
-		jobRunner := jobs.New(jobDeps, jobs.Options{})
+		// With --jobs-queues it is a worker taking only those queues' jobs,
+		// placed ones included (forge 49i-1)
+		jobRunner := jobs.New(jobDeps, jobs.Options{Queues: serveJobQueues})
 		defer jobRunner.Close() // before the projections close
 		jobNodeDeps = jobsnodes.Deps{Runner: jobRunner, Store: projections}
 		branchDeps.Outbox = jobRunner.Outbox // a commit's semantic diff job (forge 19d)
@@ -1562,6 +1565,7 @@ func init() {
 	// is called directly, e.g.:
 	// serveCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 	serveCmd.Flags().StringVar(&serveAddr, "addr", ":8080", "address to listen on")
+	serveCmd.Flags().StringSliceVar(&serveJobQueues, "jobs-queues", nil, "run only these job queues' jobs, placed ones (placed-…) included, as a worker beside the processes that run the rest (forge 49i-1; cli assignments worker)")
 	serveCmd.Flags().StringVar(&servePublicURL, "public-url", "", "the server's public URL, such as https://axiom.example.com, where OAuth providers send people back (default $FOUNDATION_PUBLIC_URL; an OAuth app registration's redirect base wins)")
 	serveCmd.Flags().StringVar(&serveKBRoot, "kb-root", "", "absolute knowledge base root directory (default ~/.foundation/kb)")
 	serveCmd.Flags().StringVar(&serveDataDir, "data-dir", "", "directory of the database, the LanceDB index and (without Vault) secret.key (default ~/.foundation)")
