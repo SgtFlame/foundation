@@ -1,0 +1,933 @@
+{
+  "id": "cmd-assignments-board-reply",
+  "name": "assignments.board.reply",
+  "description": "Posts in the target discussion (49e-2): text, mentions, assignment (an agent's), as board.discuss allows.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "board.reply",
+    "title": "Reply in a discussion",
+    "description": "Posts in the target discussion (49e-2): text, mentions, assignment (an agent's), as board.discuss allows.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "What to say"
+        },
+        "mentions": {
+          "type": "array",
+          "description": "Ids of assignments on the board to answer"
+        },
+        "assignment": {
+          "type": "string",
+          "description": "For an agent, the assignment on the board whose running turn posts"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgDiscussion",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let s = trim(string(args?.assignment ?? \"\")); s == \"\" ? \"none\" : s"
+      }
+    },
+    {
+      "id": "asg",
+      "type": "records.get",
+      "title": "The assignment whose turn does it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "bid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.board ?? \"none\")"
+      }
+    },
+    {
+      "id": "b",
+      "type": "records.get",
+      "title": "The board",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgBoard"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet d = state;\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet k = string(kind ?? \"\");\nlet isApp = k == \"app\" || k == \"service\";\nlet isPerson = k == \"user\" \u0026\u0026 any(b?.people ?? [], string(#) == string(me));\nlet isAgent = k == \"agent\" \u0026\u0026 asg != nil \u0026\u0026 string(asg?.agent ?? \"\") == string(agentId ?? \"\") \u0026\u0026 (asg?.turnOpen ?? false) \u0026\u0026 string(asg?._id ?? \"\") in (b?.members ?? []);\nlet who = isAgent ? string(asg._id) : isPerson ? \"user \" + string(me) : \"the app\";\nlet notOn = !(isApp || isPerson || isAgent) ? (k == \"agent\" ? \"only the agent of an assignment on the board, during its turn (assignment), does this\" : \"only a person on the board does this\") : \"\";\nlet text = trim(string(a.text ?? \"\"));\nlet quote = string(d?.quote ?? \"\");\nlet did = target;\nlet postN = int(d?.count ?? 0) + 1;\nlet ms = map(filter(a.mentions ?? [], type(#) == \"string\"), trim(#));\nlet rs = filter(tree ?? [], string(#._id) in ms \u0026\u0026 string(#._id) in (b?.members ?? []) \u0026\u0026 string(#._id) != string(asg?._id ?? \"\")\n  \u0026\u0026 !(string(#.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"]));\nlet mtext = \"In discussion \" + did + \" on the board \" + string(b?.title ?? \"\") + (string(quote ?? \"\") != \"\" ? \" (about \\\"\" + string(quote) + \"\\\")\" : \"\") + \", \" + who + \" wrote: \" + text + \" (answer with the reply tool, discussion \" + did + \")\";\nlet mentions = map(rs, {let r = #; ({id: string(r._id), agent: string(r.agent ?? \"\"),\n  set: {pendingSteers: int(r.pendingSteers ?? 0) + 1, lastSteerAt: stamp},\n  entryId: string(r._id) + \"-d\" + did + \"-\" + string(postN),\n  entry: {assignment: string(r._id), turn: int(r.turn ?? 0) + 1, kind: \"message\", via: \"board\", text: mtext,\n    byKind: isAgent ? \"agent\" : \"person\", byId: isAgent ? string(asg._id) : nil, byAgent: isAgent ? string(agentId) : nil, byUser: isPerson ? string(me) : nil,\n    standing: isAgent ? \"agent\" : \"member\", read: false, at: stamp},\n  wake: isPerson \u0026\u0026 string(r.status ?? \"\") == \"waiting\",\n  jobId: \"asg-\" + string(r._id) + \"-wake-d\" + did + \"-\" + string(postN), inputs: {assignment: string(r._id), turn: int(r.turn ?? 0) + 1}})});\n{problem: d == nil ? \"there is no discussion \" + target\n   : b == nil ? \"its board is gone, or you are not on it\"\n   : notOn != \"\" ? notOn\n   : text == \"\" ? \"say what: text\"\n   : len(text) \u003e 4000 ? \"a post is at most 4000 characters\"\n   : \"\",\n set: {posts: concat(d?.posts ?? [], [{n: postN, text: text, byKind: isAgent ? \"agent\" : isPerson ? \"person\" : \"system\", byId: isAgent ? string(asg._id) : nil, byUser: isPerson ? string(me) : nil, mentions: map(mentions, #.id), at: stamp}]),\n   count: postN, at: stamp, status: string(d?.status ?? \"\") == \"resolved\" ? \"open\" : string(d?.status ?? \"open\")},\n mentions: mentions}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The discussion",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgDiscussion"
+      }
+    },
+    {
+      "id": "treeQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {root: string(b?.root ?? \"none\")}, limit: 200}"
+      }
+    },
+    {
+      "id": "tree",
+      "type": "records.query",
+      "title": "The board's tree",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "mlist",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.mentions"
+      }
+    },
+    {
+      "id": "mEach",
+      "type": "flow.forEach",
+      "title": "Each assignment mentioned",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "mId",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.id"
+      }
+    },
+    {
+      "id": "mSet",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.set"
+      }
+    },
+    {
+      "id": "mBump",
+      "type": "records.update",
+      "title": "Its pending notes",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "mEid",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.entryId"
+      }
+    },
+    {
+      "id": "mVals",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.entry"
+      }
+    },
+    {
+      "id": "mLog",
+      "type": "records.create",
+      "title": "The mention in its journal",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "mAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.agent"
+      }
+    },
+    {
+      "id": "mMay",
+      "type": "authz.mayUseAgent",
+      "title": "May the poster run its agent",
+      "position": {
+        "x": 3740,
+        "y": 200
+      }
+    },
+    {
+      "id": "mWake?",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "item.wake \u0026\u0026 mMay"
+      }
+    },
+    {
+      "id": "mIfWake",
+      "type": "flow.branch",
+      "position": {
+        "x": 4420,
+        "y": 0
+      }
+    },
+    {
+      "id": "mJob",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.jobId"
+      }
+    },
+    {
+      "id": "mKey",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + item.id"
+      }
+    },
+    {
+      "id": "mIn",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.inputs"
+      }
+    },
+    {
+      "id": "mTurn",
+      "type": "jobs.enqueue",
+      "title": "Wake it, as its agent",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "b",
+        "pin": "record"
+      },
+      "to": {
+        "node": "treeQ",
+        "pin": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "treeQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tree",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "tree",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tree"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mlist",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "mEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mlist",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "mEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mSet",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "mBump",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mBump",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mBump",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "mEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mEid",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mVals",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mBump",
+        "pin": "then"
+      },
+      "to": {
+        "node": "mLog",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mEid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mLog",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mLog",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "mEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mAgent",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mMay",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "mEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mWake?",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mMay",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "mWake?",
+        "pin": "mMay"
+      }
+    },
+    {
+      "from": {
+        "node": "mLog",
+        "pin": "then"
+      },
+      "to": {
+        "node": "mIfWake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mWake?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mIfWake",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "mEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mJob",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mKey",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mIn",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mIfWake",
+        "pin": "true"
+      },
+      "to": {
+        "node": "mTurn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mJob",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mTurn",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mTurn",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "mIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mTurn",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "mAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mTurn",
+        "pin": "as"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "asg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "asg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "asg"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "b",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "b",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "b"
+      }
+    }
+  ]
+}

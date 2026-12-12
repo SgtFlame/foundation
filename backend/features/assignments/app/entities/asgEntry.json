@@ -122,6 +122,18 @@
       "description": "member, or outside for a message from outside the home's members (never steers)"
     },
     {
+      "id": "via",
+      "name": "Via",
+      "type": "text",
+      "description": "board, for a mention in a board's discussion (49e-2)"
+    },
+    {
+      "id": "byAgent",
+      "name": "Agent",
+      "type": "text",
+      "description": "The posting agent's id, for a mention (49e-2)"
+    },
+    {
       "id": "read",
       "name": "Read",
       "type": "bool",
@@ -182,7 +194,7 @@
   ],
   "access": {
     "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment)",
-    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || string(record.byUser ?? '') == principal.user || principal.hasRole('assignee', record.assignment) || (principal.kind == 'agent' && string(record.kind ?? '') == 'system' && string(record.byKind ?? '') == 'agent' && string(record.byId ?? '') == principal.agent)",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || string(record.byUser ?? '') == principal.user || principal.hasRole('assignee', record.assignment) || (principal.kind == 'agent' && string(record.kind ?? '') == 'system' && string(record.byKind ?? '') == 'agent' && string(record.byId ?? '') == principal.agent) || (string(record.kind ?? '') == 'message' && string(record.via ?? '') == 'board' && ((principal.kind == 'agent' && string(record.byAgent ?? '') == principal.agent) || string(record.byUser ?? '') == principal.user))",
     "update": "principal.kind == 'app' || principal.kind == 'service' || principal.hasRole('assignee', record.assignment)",
     "delete": "principal.kind == 'app' || principal.kind == 'service'",
     "commands": [
@@ -204,7 +216,10 @@
       "assignments.child.report",
       "assignments.agent.heard",
       "assignments.agent.message",
-      "assignments.board.open"
+      "assignments.board.open",
+      "assignments.board.discuss",
+      "assignments.board.reply",
+      "assignments.agent.handOff"
     ]
   }
 }
