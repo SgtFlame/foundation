@@ -16,8 +16,8 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/identity/guest/home"
 	"github.com/SgtFlame/foundation/backend/features/identity/services/tenantservice"
-	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
+	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
 	"github.com/SgtFlame/foundation/backend/features/nexus"
 	"github.com/SgtFlame/foundation/backend/features/nexus/global"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
@@ -146,7 +146,9 @@ func TestGlobalSpaces(t *testing.T) {
 	// Bo, a member of tenant 1, joins the open space
 	added := 0
 	deps := global.Deps{Records: s.data,
-		User: func(_ context.Context, u uint64) (string, string) { return fmt.Sprintf("u%d@example.com", u), fmt.Sprint("User ", u) },
+		User: func(_ context.Context, u uint64) (string, string) {
+			return fmt.Sprintf("u%d@example.com", u), fmt.Sprint("User ", u)
+		},
 		AddGuest: func(a tenantservice.AddGuestArgs) tenantservice.AddGuestResponse {
 			if a.TenantID != g || !a.Space {
 				t.Fatalf("added a guest with %+v", a)
