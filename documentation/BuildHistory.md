@@ -2061,6 +2061,10 @@ Built in forge 68e-1 (`documentation/Nexus.md` › *Changed in forge 68e-1*): th
 
 Later parts must: open global spaces in the Messaging app through frames naming tenant `2` (68f-2), label a global space's `members` audience *Every Axiom member*, and join members through `nexus.global.join`, never by an invite.
 
+### Part 49c-2: people's steps
+
+An agent asks a person to do a step with `askPerson`: a sub-assignment with `person` and no agent, as a Tasks task when the agent names a project, else a notification with a *Done* button; reminders daily from the due date, time-out after four, and its end wakes the parent like any child's ([Assignments.md › Built in forge 49c-2](../Assignments.md#built-in-forge-49c-2)). Notifications gained an action button ([Notifications.md › Changed in forge 49c-2](../Notifications.md#changed-in-forge-49c-2-an-action-button)). Later parts must know: a library app seeded before another may not name its types; read them with a dynamic `entity` input as a principal the other app allows, and notice their changes by a keyed check job rather than a trigger. A notification's button sends only the sender app's own command, as the recipient.
+
 ### Part 68r-1: space and channel documents
 
 Built in forge 68r-1 (`documentation/Nexus.md` and `ServerUI.md` › *Changed in forge 68r-1*): `doc`, `docTitle`, `docText`, `docAt`, `docBy` on Nexus spaces and channels and a forum's `blurb`; the `nexusDoc` collaboration kind (`features/nexus/spacedocs`) whose saves are the app's `saveDoc` commands; `setDoc`, `docSeen`, `nexusDocSeen` and the `nexus.doc` query; starter documents; channel agents given the documents; `doc.pinnedHeader` and `doc.richText`'s `room` prop; `authz.IsOwner` true for a Global spaces administrator in the global tenant.
