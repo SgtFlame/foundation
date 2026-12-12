@@ -340,6 +340,13 @@
       "description": "Lets in a person waiting to join the target space (forge 68c-2): args.user. The space's owner and moderators approve; space.removeMember turns them away."
     },
     {
+      "type": "space.askToWrite",
+      "graph": "cmd-nexus-space-askToWrite",
+      "action": "entity:nexusSpace.read",
+      "title": "Ask to write in a space",
+      "description": "A viewer asks the space's moderators to let them write (forge 68f-1)"
+    },
+    {
       "type": "space.joinEveryone",
       "graph": "cmd-nexus-space-joinEveryone",
       "action": "entity:nexusSpace.read",
@@ -412,6 +419,13 @@
       "name": "doc",
       "graph": "qry-nexus-doc",
       "description": "A space's or channel's document (forge 68r-1), params {space} or {channel}: {found, kind, id, name, forum, title, doc, blurb, text, empty, at, by, updated}, kept current; drawn first in a channel or space, collapsing to a pinned line.",
+      "guests": true
+    },
+    {
+      "name": "access",
+      "graph": "qry-nexus-access",
+      "title": "A space's access facts",
+      "description": "What a space's Access tab shows beside its records: the caller's role, the guest allowance, the invite sender, the tenant roles an audience may name (forge 68f-1)",
       "guests": true
     }
   ],
@@ -899,6 +913,12 @@
       "description": "Tells a space's owner and moderators that someone joined by an invite needing approval and waits (forge 68c-2)."
     },
     {
+      "id": "onAskToWrite",
+      "graph": "nexus-onAskToWrite",
+      "title": "Tell the moderators a viewer asks to write",
+      "description": "Tells a space's owner and moderators that a viewer asked to write (forge 68f-1)."
+    },
+    {
       "id": "onSpaceLeft",
       "graph": "nexus-onSpaceLeft",
       "title": "A guest left their last space",
@@ -945,7 +965,7 @@
       "graph": "fn-nexus-react",
       "title": "React to a message",
       "effect": "write",
-      "description": "Toggles an emoji reaction (the character, such as 👍) on a message as the caller (nexus.reaction.toggle): added, or taken away when they had it."
+      "description": "Toggles an emoji reaction (the character, such as \ud83d\udc4d) on a message as the caller (nexus.reaction.toggle): added, or taken away when they had it."
     },
     {
       "name": "agentOptions",

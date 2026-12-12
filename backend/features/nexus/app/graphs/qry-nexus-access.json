@@ -1,0 +1,447 @@
+{
+  "id": "qry-nexus-access",
+  "name": "access",
+  "description": "What a space's Access tab shows beside its records (forge 68f-1), params {space}: {found, role (the caller's: viewer, writer, moderator or owner, with audiences; empty when not in it), manage (owner or moderator), owner (the space's owner is the caller), allowance (the tenant's space guests allowance), guests (space guests so far), members (the tenant's members, whom a members audience reaches), roles ([{id, name, people}], the tenant roles an audience may name), sender (tenant when the tenant names an invite sender, deployment when the deployment's is set, else none), joinBase (where invite links point, before the token), guestUsers (which of its people are guests), audiences (the space's)}; only owners and moderators get more than found and role.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "query": "access",
+    "title": "A space's access facts",
+    "description": "What a space's Access tab shows beside its records (forge 68f-1), params {space}: {found, role (the caller's: viewer, writer, moderator or owner, with audiences; empty when not in it), manage (owner or moderator), owner (the space's owner is the caller), allowance (the tenant's space guests allowance), guests (space guests so far), members (the tenant's members, whom a members audience reaches), roles ([{id, name, people}], the tenant roles an audience may name), sender (tenant when the tenant names an invite sender, deployment when the deployment's is set, else none), joinBase (where invite links point, before the token), guestUsers (which of its people are guests), audiences (the space's)}; only owners and moderators get more than found and role.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "type": "string",
+          "description": "The space's id"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "space",
+            "name": "space",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(space ?? \"\") == \"\" ? \"none\" : string(space)\n"
+      }
+    },
+    {
+      "id": "spc",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "mineId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "sid + \"-\" + me"
+      }
+    },
+    {
+      "id": "mine",
+      "type": "records.get",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The caller's tenant roles",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "pq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {space: sid}, limit: 1000}"
+      }
+    },
+    {
+      "id": "people",
+      "type": "records.query",
+      "title": "The space's memberships, to tell its guests",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "uids",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(people ?? [], string(#.user ?? \"\"))"
+      }
+    },
+    {
+      "id": "facts",
+      "type": "nexus.accessFacts",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "allowance",
+      "type": "apps.setting",
+      "title": "The space guests allowance",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "app": "nexus",
+        "key": "guestAllowance"
+      }
+    },
+    {
+      "id": "sender",
+      "type": "apps.setting",
+      "title": "The tenant's invite sender",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "app": "nexus",
+        "key": "inviteConnection"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet own = m == nil || string(m.via ?? \"\") == \"audience\" ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet isOwner = spc != nil \u0026\u0026 string(spc.owner ?? \"\") == me;\nlet r = isOwner ? 4 : max(own, aud);\nlet manage = r \u003e= 3;\nspc == nil ? {found: false, role: \"\", manage: false} :\n!manage ? {found: true, role: names[r], manage: false, owner: false, asked: string(m?.askedAt ?? \"\") != \"\"} :\n{found: true, role: names[r], manage: true, owner: isOwner, asked: false,\n allowance: int(allow ?? 100), guests: int(fguests ?? 0), members: int(fmembers ?? 0), roles: froles ?? [],\n sender: string(conn ?? \"\") != \"\" ? \"tenant\" : (fmail ?? false) ? \"deployment\" : \"none\", joinBase: string(fjoin ?? \"\"), guestUsers: fguests2 ?? [],\n audiences: spc.audiences ?? []}\n"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "space"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "mineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "spc"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "out",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "out",
+        "pin": "troles"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "member"
+      },
+      "to": {
+        "node": "out",
+        "pin": "tmember"
+      }
+    },
+    {
+      "from": {
+        "node": "allowance",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "allow"
+      }
+    },
+    {
+      "from": {
+        "node": "sender",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "conn"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "guests"
+      },
+      "to": {
+        "node": "out",
+        "pin": "fguests"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "members"
+      },
+      "to": {
+        "node": "out",
+        "pin": "fmembers"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "out",
+        "pin": "froles"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "deploymentMail"
+      },
+      "to": {
+        "node": "out",
+        "pin": "fmail"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "joinBase"
+      },
+      "to": {
+        "node": "out",
+        "pin": "fjoin"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "guestUsers"
+      },
+      "to": {
+        "node": "out",
+        "pin": "fguests2"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "people",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "people",
+        "pin": "records"
+      },
+      "to": {
+        "node": "uids",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "uids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "users"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

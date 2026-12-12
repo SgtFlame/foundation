@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 )
@@ -76,4 +77,51 @@ func SetMembersAnywhere(f MemberAnywhere) {
 		return
 	}
 	anywhere.Store(&f)
+}
+
+// RoleChoice is a tenant role an audience may name (forge 68f-1), with how
+// many people hold it on the tenant.
+type RoleChoice struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	People int    `json:"people"`
+}
+
+// TenantRoleChoices lists the tenant roles an audience of the tenant may
+// name (forge 68f-1, a space's Access tab): the built-in tenant roles, the
+// contributed ones and the tenant's custom roles, never an app's roles or a
+// role pinned to another tenant, each with the people holding it on the
+// tenant itself, by name.
+func TenantRoleChoices(ctx context.Context, tenant uint64) []RoleChoice {
+	pol := installed.Load()
+	out := []RoleChoice{}
+	if pol == nil {
+		return out
+	}
+	roles, err := pol.Roles()
+	if err != nil {
+		return out
+	}
+	people := map[uint64]map[uint64]bool{}
+	if pol.db != nil {
+		if grants, err := pol.GrantsOn(pol.db.WithContext(ctx), Resource("tenant", tenant), false); err == nil {
+			for _, g := range grants {
+				if g.UserID == 0 || g.AgentID != 0 || (g.ExpiresAt != nil && g.ExpiresAt.Before(time.Now())) {
+					continue
+				}
+				if people[g.RoleID] == nil {
+					people[g.RoleID] = map[uint64]bool{}
+				}
+				people[g.RoleID][g.UserID] = true
+			}
+		}
+	}
+	for id, r := range roles {
+		if r.Scope != OnTenant || r.App != "" || (r.TenantID != 0 && r.TenantID != tenant) || (r.Pinned != 0 && r.Pinned != tenant) {
+			continue
+		}
+		out = append(out, RoleChoice{ID: strconv.FormatUint(id, 10), Name: r.Name, People: len(people[id])})
+	}
+	slices.SortFunc(out, func(a, b RoleChoice) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	return out
 }

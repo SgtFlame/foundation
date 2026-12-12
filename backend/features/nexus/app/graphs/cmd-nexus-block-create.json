@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-block-create",
   "name": "nexus.block.create",
-  "description": "Blocks an email address in the tenant from the target space (forge 68c-1, Block this email): args.email, args.reason. No personal invite is mailed to it and no one joins any space of the tenant with it. Only the space's owner and moderators block.",
+  "description": "Blocks an email address in the tenant from the target space (forge 68c-1, Block this email): args.email, args.reason; or args.user, a guest of the tenant, whose own address is blocked (forge 68f-1, Block on the Access tab's People). No personal invite is mailed to it and no one joins any space of the tenant with it. Only the space's owner and moderators block.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "block.create",
     "title": "Block an email address",
-    "description": "Blocks an email address in the tenant from the target space (forge 68c-1, Block this email): args.email, args.reason. No personal invite is mailed to it and no one joins any space of the tenant with it. Only the space's owner and moderators block.",
+    "description": "Blocks an email address in the tenant from the target space (forge 68c-1, Block this email): args.email, args.reason; or args.user, a guest of the tenant, whose own address is blocked (forge 68f-1, Block on the Access tab's People). No personal invite is mailed to it and no one joins any space of the tenant with it. Only the space's owner and moderators block.",
     "args": {
       "type": "object",
       "properties": {
@@ -19,11 +19,12 @@
         "reason": {
           "type": "string",
           "description": "Why, for the other moderators"
+        },
+        "user": {
+          "type": "string",
+          "description": "A guest's user id, in place of email (forge 68f-1)"
         }
-      },
-      "required": [
-        "email"
-      ]
+      }
     },
     "area": "rec",
     "targetType": "nexusSpace",
@@ -112,6 +113,27 @@
       }
     },
     {
+      "id": "guser",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.user ?? \"\")"
+      }
+    },
+    {
+      "id": "gmail",
+      "type": "nexus.guestEmail",
+      "title": "The guest's own address, when args.user names one",
+      "position": {
+        "x": 680,
+        "y": 400
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -120,7 +142,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let email = lower(trim(string(args.email ?? \"\")));\nlet mrole = string(mine?.role ?? \"\");\n{problem: state == nil || seen == nil ? \"there is no space \" + target : !(mrole in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator blocks an address\" : !(email matches \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\") ? \"name the email address to block\" : len(string(args.reason ?? \"\")) \u003e 500 ? \"a reason is at most 500 characters\" : \"\",\n values: {email: email, space: target, by: me, reason: string(args.reason ?? \"\")}}\n"
+        "expr": "let email = lower(trim(string(args.email ?? \"\") != \"\" ? string(args.email) : string(gmail ?? \"\")));\nlet mrole = string(mine?.role ?? \"\");\n{problem: state == nil || seen == nil ? \"there is no space \" + target : !(mrole in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator blocks an address\" : !(email matches \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\") ? (string(args.user ?? \"\") != \"\" ? \"only a guest's address is blocked by naming them\" : \"name the email address to block\") : len(string(args.reason ?? \"\")) \u003e 500 ? \"a reason is at most 500 characters\" : \"\",\n values: {email: email, space: target, by: me, reason: string(args.reason ?? \"\")}}\n"
       }
     },
     {
@@ -193,7 +215,7 @@
       "title": "The target as the caller may see it",
       "position": {
         "x": 340,
-        "y": 200
+        "y": 400
       },
       "config": {
         "entity": "nexusSpace"
@@ -351,6 +373,36 @@
       "to": {
         "node": "plan",
         "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "guser",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "guser",
+        "pin": "value"
+      },
+      "to": {
+        "node": "gmail",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "gmail",
+        "pin": "email"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "gmail"
       }
     },
     {
