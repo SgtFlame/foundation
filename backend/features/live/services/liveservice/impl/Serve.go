@@ -344,6 +344,11 @@ func (c *conn) subscribe(f liveservice.SubscribeFrame) {
 		return
 	}
 	base, refused := c.ArgsFor(f.Tenant)
+	if c.guests != nil && f.Tenant == "" {
+		// a guest's tenantless query (forge 68d-2, guest.home) runs as
+		// their session, which subscribe.Open lets only such a query use
+		base, refused = c.args, nil
+	}
 	if refused != nil {
 		fail(refused.Code, refused.Message, refused.ErrorCode)
 		return

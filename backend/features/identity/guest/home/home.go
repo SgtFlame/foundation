@@ -1,0 +1,486 @@
+// Package home is guest.home (forge 68d-2): one live view of every tenant a
+// guest is in, with their spaces, channels, unread counts and unread
+// notifications, merged from each tenant's own queries run as the guest
+// there and kept current.
+package home
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"sort"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/identity"
+	"github.com/SgtFlame/foundation/backend/features/live"
+	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
+	"github.com/SgtFlame/foundation/backend/features/logging"
+)
+
+var log = logging.In("guest").Tags("home")
+
+// Query is the live query's name.
+const Query = "guest.home"
+
+// The queries it merges, each run in a tenant as the guest.
+const (
+	channelsQuery = "nexus.channels"
+	unreadQuery   = "nexus.unread"
+	countQuery    = "notifications.count"
+)
+
+// Deps are what the query reads.
+type Deps struct {
+	// Tenants lists the tenants a user is a guest of (identity.GuestTenants).
+	Tenants func(ctx context.Context, user uint64) ([]identity.GuestTenant, error)
+	// Subscriptions opens the tenants' queries.
+	Subscriptions *subscribe.Subscriptions
+	// Refresh is how often the tenants are read again when nothing else
+	// changes (30 s by default); they are read again after every change
+	// in a tenant too.
+	Refresh time.Duration
+	// Settle is how long changes are gathered before one is sent (100 ms).
+	Settle time.Duration
+}
+
+// Result is what the query gives.
+type Result struct {
+	Tenants []Tenant `json:"tenants"`
+	// Notifications is the unread notifications of every tenant together,
+	// the guest client's bell.
+	Notifications int `json:"notifications"`
+	// Unread is the unread messages of every channel together.
+	Unread int `json:"unread"`
+}
+
+// Tenant is one tenant the guest is in.
+type Tenant struct {
+	ID            string    `json:"id"`
+	Name          string    `json:"name"`
+	Global        bool      `json:"global,omitempty"`
+	Notifications int       `json:"notifications"`
+	Unread        int       `json:"unread"`
+	Spaces        []Space   `json:"spaces"`
+	Channels      []Channel `json:"channels"` // outside any space: direct conversations
+	Ready         bool      `json:"ready"`    // its channels have answered
+}
+
+// Space is one space with the guest's role in it and its channels.
+type Space struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Icon     string    `json:"icon,omitempty"`
+	Role     string    `json:"role,omitempty"`
+	Unread   int       `json:"unread"`
+	Channels []Channel `json:"channels"`
+}
+
+// Channel is one channel with its unread count.
+type Channel struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Kind   string `json:"kind,omitempty"`
+	Style  string `json:"style,omitempty"`
+	Peer   string `json:"peer,omitempty"`
+	Unread int    `json:"unread"`
+	LastAt string `json:"lastAt,omitempty"`
+}
+
+// Contribute registers guest.home.
+func Contribute(reg *extensions.Registry, deps func() Deps) {
+	live.Queries.Register(reg, live.Query{
+		Descriptor:  extensions.Descriptor{ID: Query, Source: "guest"},
+		Title:       "Guest home",
+		Description: "Every tenant the caller is a guest of (forge 68d-2), each with its Nexus spaces (the caller's role), channels and direct conversations with unread counts, and its unread notifications, summed across tenants ({tenants: [{id, name, notifications, unread, spaces: [{id, name, icon, role, unread, channels}], channels, ready}], notifications, unread}); kept current, a tenant dropped as soon as the caller is no longer a guest there. The guest client's tenant rail and bell.",
+		Guests:      true,
+		Tenantless:  true,
+		Run: func(f live.Feed) error {
+			p := f.Args().Principal
+			if p.Kind != features.PrincipalUser || p.UserID == 0 {
+				f.Snapshot(Result{Tenants: []Tenant{}}, nil)
+				<-f.Context().Done()
+				return nil
+			}
+			return run(f, deps())
+		},
+	})
+}
+
+// home is one open guest.home.
+type home struct {
+	f    live.Feed
+	d    Deps
+	user uint64
+
+	mu      sync.Mutex
+	tenants map[uint64]*tenant
+	order   []identity.GuestTenant
+	poke    chan struct{} // something changed
+	reread  chan struct{} // read the tenants again
+}
+
+// tenant is one tenant's open queries and what they last said.
+type tenant struct {
+	info     identity.GuestTenant
+	cancel   context.CancelFunc
+	args     features.ServiceArgs
+	channels any // nexus.channels' result
+	ready    bool
+	count    any            // notifications.count's
+	unread   map[string]any // nexus.unread's per channel
+	opened   map[string]context.CancelFunc
+}
+
+func run(f live.Feed, d Deps) error {
+	if d.Refresh <= 0 {
+		d.Refresh = 30 * time.Second
+	}
+	if d.Settle <= 0 {
+		d.Settle = 100 * time.Millisecond
+	}
+	h := &home{f: f, d: d, user: f.Args().Principal.UserID, tenants: map[uint64]*tenant{},
+		poke: make(chan struct{}, 1), reread: make(chan struct{}, 1)}
+	defer h.closeAll()
+	if err := h.readTenants(); err != nil {
+		return err
+	}
+	var last any
+	sent := false
+	send := func() {
+		r := h.result()
+		if sent && reflect.DeepEqual(r, last) {
+			return
+		}
+		if !sent {
+			f.Snapshot(r, nil)
+		} else {
+			raw, _ := json.Marshal(r)
+			f.Change(live.Delta{Op: "replace", Value: raw}, nil)
+		}
+		last, sent = r, true
+	}
+	send()
+	tick := time.NewTicker(d.Refresh)
+	defer tick.Stop()
+	var settle <-chan time.Time
+	for {
+		select {
+		case <-f.Context().Done():
+			return nil
+		case <-tick.C:
+			if err := h.readTenants(); err != nil {
+				log.Warn(f.Context(), "reading a guest's tenants: %v", err)
+			}
+			send()
+		case <-h.reread:
+			if err := h.readTenants(); err != nil {
+				log.Warn(f.Context(), "reading a guest's tenants: %v", err)
+			}
+			if settle == nil {
+				settle = time.After(d.Settle)
+			}
+		case <-h.poke:
+			if settle == nil {
+				settle = time.After(d.Settle)
+			}
+		case <-settle:
+			settle = nil
+			send()
+		}
+	}
+}
+
+// signal asks the loop to read the tenants again and send.
+func (h *home) signal() {
+	select {
+	case h.reread <- struct{}{}:
+	default:
+	}
+}
+
+func (h *home) changed() {
+	select {
+	case h.poke <- struct{}{}:
+	default:
+	}
+}
+
+// readTenants opens the queries of tenants the guest joined and closes
+// those of tenants they left.
+func (h *home) readTenants() error {
+	list, err := h.d.Tenants(h.f.Context(), h.user)
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	keep := map[uint64]bool{}
+	for _, t := range list {
+		keep[t.ID] = true
+		if h.tenants[t.ID] == nil {
+			h.open(t)
+		} else {
+			h.tenants[t.ID].info = t
+		}
+	}
+	for id, t := range h.tenants {
+		if !keep[id] {
+			t.cancel()
+			delete(h.tenants, id)
+		}
+	}
+	h.order = list
+	return nil
+}
+
+// open starts a tenant's queries, as the guest there; h.mu is held.
+func (h *home) open(info identity.GuestTenant) {
+	ctx, cancel := context.WithCancel(h.f.Context())
+	args := h.f.Args()
+	args.Ctx = ctx
+	args.Principal = features.Principal{Kind: features.PrincipalUser, UserID: h.user, TenantID: info.ID, Guest: true}
+	t := &tenant{info: info, cancel: cancel, args: args, unread: map[string]any{}, opened: map[string]context.CancelFunc{}}
+	h.tenants[info.ID] = t
+	h.subscribe(args, channelsQuery, nil, func(v any, ok bool) {
+		h.mu.Lock()
+		t.channels, t.ready = v, true
+		if !ok {
+			t.channels = nil
+		}
+		h.followUnread(t)
+		h.mu.Unlock()
+		h.signal() // a change in the guest's channels may be a space left
+	})
+	h.subscribe(args, countQuery, nil, func(v any, _ bool) {
+		h.mu.Lock()
+		t.count = v
+		h.mu.Unlock()
+		h.changed()
+	})
+}
+
+// followUnread keeps an unread query open for each of a tenant's channels;
+// h.mu is held.
+func (h *home) followUnread(t *tenant) {
+	want := map[string]bool{}
+	for _, c := range channelsOf(t.channels) {
+		want[c.ID] = true
+		if t.opened[c.ID] != nil {
+			continue
+		}
+		ctx, cancel := context.WithCancel(t.args.Context())
+		t.opened[c.ID] = cancel
+		args := t.args
+		args.Ctx = ctx
+		id := c.ID
+		params, _ := json.Marshal(map[string]string{"channel": id})
+		h.subscribe(args, unreadQuery, params, func(v any, _ bool) {
+			h.mu.Lock()
+			t.unread[id] = v
+			h.mu.Unlock()
+			h.changed()
+		})
+	}
+	for id, cancel := range t.opened {
+		if !want[id] {
+			cancel()
+			delete(t.opened, id)
+			delete(t.unread, id)
+		}
+	}
+}
+
+// subscribe opens one query and calls fn with its value each time it
+// changes (ok false when it failed, which stops it).
+func (h *home) subscribe(args features.ServiceArgs, query string, params json.RawMessage, fn func(v any, ok bool)) {
+	if h.d.Subscriptions == nil {
+		return
+	}
+	s := &sink{fn: fn}
+	if fail := h.d.Subscriptions.Open(subscribe.OpenArgs{ServiceArgs: args, Query: query, Params: params, Sink: s}); fail != nil {
+		// the app may not be installed there, or the guest gone
+		go fn(nil, false)
+	}
+}
+
+func (h *home) closeAll() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, t := range h.tenants {
+		t.cancel()
+	}
+}
+
+// sink keeps one query's value.
+type sink struct {
+	mu    sync.Mutex
+	value any
+	fn    func(v any, ok bool)
+}
+
+func (s *sink) Snapshot(data any, _ live.Position) {
+	raw, _ := json.Marshal(data)
+	var v any
+	_ = json.Unmarshal(raw, &v)
+	s.mu.Lock()
+	s.value = v
+	s.mu.Unlock()
+	s.fn(v, true)
+}
+
+func (s *sink) Change(d live.Delta, _ live.Position) {
+	if d.Op == "reached" {
+		return
+	}
+	s.mu.Lock()
+	s.value = live.Apply(s.value, d)
+	v := s.value
+	s.mu.Unlock()
+	s.fn(v, true)
+}
+
+func (s *sink) Failed(features.ServiceResponse) { s.fn(nil, false) }
+
+// result builds what the query gives from every tenant's last answers.
+func (h *home) result() Result {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	r := Result{Tenants: []Tenant{}}
+	for _, info := range h.order {
+		t := h.tenants[info.ID]
+		if t == nil {
+			continue
+		}
+		out := Tenant{ID: strconv.FormatUint(info.ID, 10), Name: info.Name, Global: info.ID == features.GlobalTenantID,
+			Notifications: countOf(t.count), Spaces: []Space{}, Channels: []Channel{}, Ready: t.ready}
+		spaces := map[string]*Space{}
+		var order []string
+		for _, s := range spacesOf(t.channels) {
+			s := s
+			s.Channels = []Channel{}
+			spaces[s.ID] = &s
+			order = append(order, s.ID)
+		}
+		for _, c := range channelsOf(t.channels) {
+			ch := Channel{ID: c.ID, Name: c.Name, Kind: c.Kind, Style: c.Style, Peer: c.PeerName}
+			count, lastAt := unreadOf(t.unread[c.ID])
+			if n := count - c.Seen; n > 0 {
+				ch.Unread = n
+			}
+			ch.LastAt = lastAt
+			out.Unread += ch.Unread
+			if s := spaces[c.Space]; s != nil {
+				s.Channels = append(s.Channels, ch)
+				s.Unread += ch.Unread
+				continue
+			}
+			out.Channels = append(out.Channels, ch)
+		}
+		for _, id := range order {
+			out.Spaces = append(out.Spaces, *spaces[id])
+		}
+		r.Notifications += out.Notifications
+		r.Unread += out.Unread
+		r.Tenants = append(r.Tenants, out)
+	}
+	sort.SliceStable(r.Tenants, func(i, j int) bool { return r.Tenants[i].Global && !r.Tenants[j].Global })
+	return r
+}
+
+// The shapes read from nexus.channels.
+type channelRow struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	Style    string `json:"style"`
+	Space    string `json:"space"`
+	PeerName string `json:"peerName"`
+	Seen     int    `json:"seen"`
+}
+
+func decode(v any, into any) {
+	raw, err := json.Marshal(v)
+	if err == nil {
+		_ = json.Unmarshal(raw, into)
+	}
+}
+
+func channelsOf(v any) []channelRow {
+	var r struct {
+		Channels []json.RawMessage `json:"channels"`
+	}
+	decode(v, &r)
+	out := make([]channelRow, 0, len(r.Channels))
+	for _, raw := range r.Channels {
+		var m map[string]any
+		_ = json.Unmarshal(raw, &m)
+		c := channelRow{ID: text(m["id"]), Name: text(m["name"]), Kind: text(m["kind"]), Style: text(m["style"]),
+			Space: text(m["space"]), PeerName: text(m["peerName"]), Seen: number(m["seen"])}
+		if c.ID != "" {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func spacesOf(v any) []Space {
+	var r struct {
+		Spaces []map[string]any `json:"spaces"`
+	}
+	decode(v, &r)
+	out := make([]Space, 0, len(r.Spaces))
+	for _, m := range r.Spaces {
+		if id := text(m["id"]); id != "" {
+			out = append(out, Space{ID: id, Name: text(m["name"]), Icon: text(m["icon"]), Role: text(m["role"])})
+		}
+	}
+	return out
+}
+
+// countOf reads notifications.count's {groups: [{values: {count}}]}.
+func countOf(v any) int {
+	var r struct {
+		Groups []struct {
+			Values map[string]any `json:"values"`
+		} `json:"groups"`
+	}
+	decode(v, &r)
+	if len(r.Groups) == 0 {
+		return 0
+	}
+	return number(r.Groups[0].Values["count"])
+}
+
+// unreadOf reads nexus.unread's {count, lastAt}.
+func unreadOf(v any) (int, string) {
+	m, _ := v.(map[string]any)
+	return number(m["count"]), text(m["lastAt"])
+}
+
+func text(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case float64:
+		return strconv.FormatFloat(x, 'f', -1, 64)
+	case nil:
+		return ""
+	}
+	raw, _ := json.Marshal(v)
+	return string(raw)
+}
+
+func number(v any) int {
+	switch x := v.(type) {
+	case float64:
+		return int(x)
+	case string:
+		n, _ := strconv.Atoi(x)
+		return n
+	}
+	return 0
+}

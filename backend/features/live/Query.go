@@ -27,6 +27,10 @@ type Query struct {
 	Resource func(p features.Principal, params json.RawMessage) string
 	// Guests may subscribe to it (forge 68d-1), as Command.Guests.
 	Guests bool
+	// Tenantless runs it for a guest with no tenant (forge 68d-2): a guest's
+	// subscription that names no tenant runs as their guest session, which
+	// only such a query accepts (guest.home, across their tenants).
+	Tenantless bool
 	// Run feeds the subscription until f.Context() ends; it returns early
 	// only on failure.
 	Run func(f Feed) error
@@ -212,4 +216,10 @@ func Apply(data any, d Delta) any {
 // 68d-1), before authz runs.
 func NotForGuests(args features.ServiceArgs, what string) *features.ServiceResponse {
 	return args.Fail(http.StatusForbidden, Log.Code("not_for_guests").Public("guests cannot use "+what).Errorf("%s is not marked for guests", what))
+}
+
+// NeedsTenant refuses a guest's subscription that names no tenant to a
+// query that is not Tenantless (forge 68d-2).
+func NeedsTenant(args features.ServiceArgs, what string) *features.ServiceResponse {
+	return args.Fail(http.StatusForbidden, Log.Code("not_a_guest").Public("name the tenant for "+what).Errorf("%s needs a tenant", what))
 }

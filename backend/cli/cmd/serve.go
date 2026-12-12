@@ -1123,6 +1123,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		defer projections.Close()
 		liveBus := bus.New(projections)
 		subscriptions := subscribe.New(projections, registry)
+		wiringEnv.Subscriptions = subscriptions // guest.home (forge 68d-2)
 		livePresence = presence.New(nats.JS(), userName)
 		livePresence.SetAccounts(natsAccounts)
 		// Graph drafts are edited by bp.* commands; the engine runs their

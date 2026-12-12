@@ -79,3 +79,26 @@ func IsGuest(ctx context.Context, gdb *gorm.DB, tenant, user uint64) bool {
 		Count(&n).Error
 	return err == nil && n > 0
 }
+
+// GuestTenant is a tenant a user is a guest of (forge 68d-2).
+type GuestTenant struct {
+	ID   uint64
+	Name string
+}
+
+// GuestTenants lists the tenants user is a guest of, by name (forge 68d-2:
+// guest.home), none once the user is disabled.
+func GuestTenants(ctx context.Context, gdb *gorm.DB, user uint64) ([]GuestTenant, error) {
+	var out []GuestTenant
+	if gdb == nil || user == 0 {
+		return out, nil
+	}
+	err := gdb.WithContext(ctx).Model(&Membership{}).
+		Select("memberships.tenant_id AS id, COALESCE(tenants.name, '') AS name").
+		Joins("JOIN users ON users.id = memberships.user_id").
+		Joins("LEFT JOIN tenants ON tenants.id = memberships.tenant_id").
+		Where("memberships.user_id = ? AND memberships.kind = ? AND users.disabled = ?", user, KindGuest, false).
+		Order("tenants.name, memberships.tenant_id").
+		Scan(&out).Error
+	return out, err
+}

@@ -276,3 +276,6 @@ A guest (68b's guest session, which has no tenant) holds **one live connection a
 - Presence is held per tenant on a guest's connection. Collaboration rooms and files are not open to guests.
 
 `TestGuestFrames` (two tenants on one connection, each seeing only its own data; a tenant they are no guest of, an unmarked command or query, and a membership removed mid-connection all refused) and `TestMemberFramesIgnoreTenant` cover it.
+
+`live.Query.Tenantless` (forge 68d-2) marks a query a guest's subscription with no `tenant` may open, running as the guest session (tenant 0): only `guest.home` (`MultiTenant.md` › *Changed in forge 68d-2*). `subscribe.Open` refuses a tenantless guest any other query with 403 `not_a_guest`, before resolving it.
+

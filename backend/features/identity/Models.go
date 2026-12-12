@@ -46,6 +46,14 @@ type User struct {
 	CodeSignIns int `gorm:"not null;default:0"`
 	// AskMethodAfter is when to ask again after *Ask me later*.
 	AskMethodAfter *time.Time
+	// Avatar is the picture shown beside the name in every tenant (forge
+	// 68d-2), a small image as a data URL; empty shows initials.
+	Avatar string `gorm:"not null;default:''"`
+	// Zone is the person's time zone (an IANA name, from the browser).
+	Zone string `gorm:"not null;default:''"`
+	// GuestDigest sends a guest a daily email of the mentions and replies
+	// they have not seen (forge 68d-2), off until they turn it on.
+	GuestDigest bool `gorm:"not null;default:false"`
 }
 
 // The guest sign-in methods (forge 68b-2).

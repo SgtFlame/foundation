@@ -37,7 +37,6 @@ import (
 	"sync"
 
 	"github.com/SgtFlame/foundation/backend/features/ai/providers"
-	"github.com/SgtFlame/foundation/backend/features/usage"
 	"github.com/SgtFlame/foundation/backend/features/apps/services/appservice"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
@@ -48,9 +47,11 @@ import (
 	kbtools "github.com/SgtFlame/foundation/backend/features/kb/tools"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
+	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	"github.com/SgtFlame/foundation/backend/features/services"
+	"github.com/SgtFlame/foundation/backend/features/usage"
 	"github.com/gin-gonic/gin"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -136,6 +137,9 @@ type Env struct {
 	// Identity is the application database, token signer and services
 	// JetStream (forge 68b-1: guests' sign-in), set once they are made.
 	Identity *Identity
+	// Subscriptions opens queries (forge 68d-2: guest.home runs each
+	// tenant's queries as the guest), set once they are made.
+	Subscriptions *subscribe.Subscriptions
 }
 
 // OAuthDeps is OAuth sign-in's deps, or empty ones.
