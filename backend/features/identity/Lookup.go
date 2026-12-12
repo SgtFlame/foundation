@@ -102,3 +102,20 @@ func GuestTenants(ctx context.Context, gdb *gorm.DB, user uint64) ([]GuestTenant
 		Scan(&out).Error
 	return out, err
 }
+
+// UserEmail is the user's email address and how they are named to others
+// (forge 68e-1: a member joining a global space becomes its guest by it).
+func UserEmail(ctx context.Context, gdb *gorm.DB, user uint64) (string, string) {
+	if gdb == nil {
+		return "", ""
+	}
+	var u User
+	if err := gdb.WithContext(ctx).Where("id = ?", user).Limit(1).Find(&u).Error; err != nil || u.ID == 0 {
+		return "", ""
+	}
+	name := u.DisplayName
+	if name == "" {
+		name = u.Username
+	}
+	return u.Email, name
+}

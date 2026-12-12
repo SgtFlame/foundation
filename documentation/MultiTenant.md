@@ -178,3 +178,7 @@ A guest who joined a Nexus space has `Membership.Via` `space` (`identity.ViaSpac
 - **The digest's link**: every digest ends with *Click here to disable or change the frequency of these digests*, a link to `https://<guest host>/digest/<token>` (`guest.DigestToken`: the user's id and a MAC with the deployment's guest key), a small server-rendered page on the guest host that opens without signing in and saves the frequency and day, or turns the digest off.
 
 `TestGuestHome` (two tenants with Nexus, unread counts followed, a tenant dropped on leaving), `TestGuestDigest` (daily before and after eight in the guest's zone with two processes at once, hourly, weekly on its day, off), `TestGuestAccount` and `TestDigestLink` cover it.
+
+## Changed in forge 68e-1: the global tenant's row
+
+The global tenant (2) now has a row, made by `identity.EnsureGlobalTenant` at start, and hosts the global spaces. It has no members: it is refused as a target of `add-member` and `delete` (409 `global_tenant`) and left out of `tenants/list`; people are in it only as guests, joined through `nexus.global.join` (`Nexus.md` › *Changed in forge 68e-1*).

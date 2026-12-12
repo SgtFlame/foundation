@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -55,6 +56,10 @@ type Result struct {
 	Notifications int `json:"notifications"`
 	// Unread is the unread messages of every channel together.
 	Unread int `json:"unread"`
+	// Offered is, for a member's workbench (forge 68e-1), the global spaces
+	// open to every Axiom member that they have not joined yet, each with
+	// the role it gives; nexus.global.join joins one.
+	Offered []Space `json:"offered,omitempty"`
 }
 
 // Tenant is one tenant the guest is in.
@@ -95,7 +100,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 	live.Queries.Register(reg, live.Query{
 		Descriptor:  extensions.Descriptor{ID: Query, Source: "guest"},
 		Title:       "Guest home",
-		Description: "Every tenant the caller is a guest of (forge 68d-2), each with its Nexus spaces (the caller's role), channels and direct conversations with unread counts, and its unread notifications, summed across tenants ({tenants: [{id, name, notifications, unread, spaces: [{id, name, icon, role, unread, channels}], channels, ready}], notifications, unread}); kept current, a tenant dropped as soon as the caller is no longer a guest there. The guest client's tenant rail and bell.",
+		Description: "Every tenant the caller is a guest of (forge 68d-2), each with its Nexus spaces (the caller's role), channels and direct conversations with unread counts, and its unread notifications, summed across tenants ({tenants: [{id, name, notifications, unread, spaces: [{id, name, icon, role, unread, channels}], channels, ready}], notifications, unread}); kept current, a tenant dropped as soon as the caller is no longer a guest there. On a member's session (forge 68e-1) it shows only the global tenant, plus offered: the global spaces open to every Axiom member they have not joined ([{id, name, icon, role}], joined with nexus.global.join). The guest client's tenant rail and bell.",
 		Guests:      true,
 		Tenantless:  true,
 		Run: func(f live.Feed) error {
@@ -121,6 +126,10 @@ type home struct {
 	order   []identity.GuestTenant
 	poke    chan struct{} // something changed
 	reread  chan struct{} // read the tenants again
+	// member is set when a member's workbench asks (forge 68e-1): only the
+	// global tenant is shown, with the global spaces they may join
+	member  bool
+	globals any // records.list of the global tenant's spaces, for offered
 }
 
 // tenant is one tenant's open queries and what they last said.
@@ -142,9 +151,13 @@ func run(f live.Feed, d Deps) error {
 	if d.Settle <= 0 {
 		d.Settle = 100 * time.Millisecond
 	}
-	h := &home{f: f, d: d, user: f.Args().Principal.UserID, tenants: map[uint64]*tenant{},
-		poke: make(chan struct{}, 1), reread: make(chan struct{}, 1)}
+	p := f.Args().Principal
+	h := &home{f: f, d: d, user: p.UserID, tenants: map[uint64]*tenant{},
+		poke: make(chan struct{}, 1), reread: make(chan struct{}, 1), member: !p.Guest && p.TenantID != 0}
 	defer h.closeAll()
+	if h.member {
+		h.followGlobals()
+	}
 	if err := h.readTenants(); err != nil {
 		return err
 	}
@@ -215,6 +228,11 @@ func (h *home) readTenants() error {
 	list, err := h.d.Tenants(h.f.Context(), h.user)
 	if err != nil {
 		return err
+	}
+	if h.member {
+		// a member's workbench shows only the global tenant (forge 68e-1),
+		// never the tenants where they are a guest
+		list = slices.DeleteFunc(slices.Clone(list), func(t identity.GuestTenant) bool { return t.ID != features.GlobalTenantID })
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -388,7 +406,66 @@ func (h *home) result() Result {
 		r.Tenants = append(r.Tenants, out)
 	}
 	sort.SliceStable(r.Tenants, func(i, j int) bool { return r.Tenants[i].Global && !r.Tenants[j].Global })
+	if h.member {
+		r.Offered = h.offered()
+	}
 	return r
+}
+
+// followGlobals follows the global tenant's spaces, as its service
+// principal, for the spaces a member may join (forge 68e-1).
+func (h *home) followGlobals() {
+	args := h.f.Args()
+	args.Principal = features.ServicePrincipal(features.GlobalTenantID)
+	params, _ := json.Marshal(map[string]string{"entity": "nexusSpace"})
+	h.subscribe(args, "records.list", params, func(v any, ok bool) {
+		h.mu.Lock()
+		h.globals = v
+		if !ok {
+			h.globals = nil
+		}
+		h.mu.Unlock()
+		h.changed()
+	})
+}
+
+// offered is the global spaces open to every Axiom member (a members
+// audience, viewer or writer) that the member is not in; h.mu is held.
+func (h *home) offered() []Space {
+	joined := map[string]bool{}
+	if t := h.tenants[features.GlobalTenantID]; t != nil {
+		for _, s := range spacesOf(t.channels) {
+			joined[s.ID] = true
+		}
+	}
+	var rows map[string]map[string]any
+	decode(h.globals, &rows)
+	out := []Space{}
+	for _, m := range rows {
+		id := text(m["_id"])
+		if id == "" || joined[id] || m["archived"] == true {
+			continue
+		}
+		role := ""
+		auds, _ := m["audiences"].([]any)
+		for _, a := range auds {
+			am, _ := a.(map[string]any)
+			if text(am["who"]) != "members" {
+				continue
+			}
+			switch r := text(am["role"]); {
+			case r == "viewer" && role == "":
+				role = r
+			case r == "writer" || r == "moderator":
+				role = "writer" // an Axiom member joins as a writer at most
+			}
+		}
+		if role != "" {
+			out = append(out, Space{ID: id, Name: text(m["name"]), Icon: text(m["icon"]), Role: role, Channels: []Channel{}})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 // The shapes read from nexus.channels.

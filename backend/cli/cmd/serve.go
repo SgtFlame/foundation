@@ -813,7 +813,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// Access is checked against the grants from here on; slice 10's
 		// administrator flag becomes grants once
 		policy := authz.NewPolicy(appDB, registry)
-		authz.SetGuests(identity.GuestFinder(appDB)) // who is a guest where (forge 26j-4a)
+		authz.SetGuests(identity.GuestFinder(appDB))              // who is a guest where (forge 26j-4a)
+		authz.SetMembersAnywhere(identity.MembersAnywhere(appDB)) // every Axiom member, in the global tenant (forge 68e-1)
 		if err := identity.MigrateRoles(ctx, appDB, policy); err != nil {
 			return err
 		}
@@ -1117,7 +1118,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 
 		// Commands decide on the projections; queries are subscriptions
 		projections := project.New(nats.JS(), registry)
-		wiringEnv.JetStreamFor = projections.JetStreamFor // features' per-tenant buckets (features/wiring: forms)
+		wiringEnv.JetStreamFor = projections.JetStreamFor                                                  // features' per-tenant buckets (features/wiring: forms)
 		wiringEnv.Identity = &wiring.Identity{DB: appDB, Signer: signer, JetStream: projections.JetStream} // guests' sign-in (forge 68b-1)
 		projections.SetAccounts(natsAccounts)
 		// Installed apps' projectors are read as app.<appId>.<name> (forge 26d-1)

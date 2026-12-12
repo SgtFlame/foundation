@@ -263,6 +263,9 @@ func (pol *Policy) allowing(ctx context.Context, p features.Principal, typ Resou
 		if typ.Tenant != 0 && (len(grant) == 0 || grant[0] != Resource("tenant", typ.Tenant)) {
 			continue // a pinned type is reached only by grants in its tenant
 		}
+		if role.Pinned != 0 && (len(grant) == 0 || grant[0] != Resource("tenant", role.Pinned)) {
+			continue // a pinned role holds only in its tenant (forge 68e-1)
+		}
 		held := Held{Grant: g, Role: role}
 		if !Covers(grant, path) {
 			// A grant on one record reaches records of its scope's types
@@ -379,9 +382,10 @@ func crosses(typ ResourceType, role Role, action string, grant, path []string) b
 }
 
 // CrossesFences tells whether the role reaches past every fence: the Super
-// Administrator, the tenant's Owner and Administrator.
+// Administrator, the tenant's Owner and Administrator, and a contributed
+// role marked Fences (forge 68e-1).
 func (r Role) CrossesFences() bool {
-	return r.ID == RoleSuperAdmin || r.ID == RoleOwner || r.ID == RoleAdmin
+	return r.ID == RoleSuperAdmin || r.ID == RoleOwner || r.ID == RoleAdmin || r.Fences
 }
 
 // RowRules are the row rules p's roles put on a resource for action

@@ -3,6 +3,7 @@ package authz
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/SgtFlame/foundation/backend/features"
@@ -96,6 +97,12 @@ func (pol *Policy) MayGrant(ctx context.Context, p features.Principal, role Role
 			return Decision{Allowed: true, Reason: "an app grants its own roles on its own records"}
 		}
 		return Decision{Reason: "an app grants only its own roles, on its own records"}
+	}
+	if role.SuperOnly {
+		// forge 68e-1: only a Super Administrator gives it, never a holder
+		if ids, err := pol.SuperAdmins(nil); err != nil || p.Kind != features.PrincipalUser || !slices.Contains(ids, p.UserID) {
+			return Decision{Reason: role.Name + " is granted only by a Super Administrator"}
+		}
 	}
 	if d := pol.Explain(ctx, p, "grant.write", resource); !d.Allowed {
 		return d

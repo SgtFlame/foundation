@@ -3,6 +3,7 @@ package liveservice
 import (
 	"context"
 	"encoding/json"
+	"sync/atomic"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/live"
@@ -142,6 +143,33 @@ type ServeArgs struct {
 // read again for every frame so a removed membership is refused at once.
 type Guests interface {
 	Guest(ctx context.Context, user, tenant uint64) bool
+}
+
+// Global tells how a member reaches the global tenant (forge 68e-1): as
+// its guest, after opening one of its spaces, or as a holder of the
+// Global spaces administrator role, who acts there without membership.
+type Global interface {
+	Reach(ctx context.Context, user uint64) (guest, admin bool)
+}
+
+var global atomic.Pointer[Global]
+
+// SetGlobal sets who answers for the global tenant (wired by serve); nil
+// forgets it, and a member's frame then never reaches it.
+func SetGlobal(g Global) {
+	if g == nil {
+		global.Store(nil)
+		return
+	}
+	global.Store(&g)
+}
+
+// GlobalReach is the answer SetGlobal set, or nil.
+func GlobalReach() Global {
+	if g := global.Load(); g != nil {
+		return *g
+	}
+	return nil
 }
 
 // ServeResponse is returned once the connection ends.

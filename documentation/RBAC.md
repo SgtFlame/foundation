@@ -292,3 +292,7 @@ An agent of the tenant holds the app roles with `members: true` as a member does
 ## Changed in forge 49e-3
 
 An app manifest's role may set `appRuns` (`apps.Role.AppRuns`, kept as `CustomRole.AppRuns` and `Role.AppRuns`): the app's own principal (its triggers and jobs) may then run, through `MayUseAgent` and `AsAgent`, any agent that holds a grant of that role, and no other agent. The run is still the agent held to its own grants, acting for the agent's creator. The Assignments app marks `assignee` so, to wake a parent's agent when a sub-assignment on another agent ends. Mark a role `appRuns` only when the app hands that role to an agent to do work the app must resume.
+
+## Changed in forge 68e-1
+
+A role may be `Pinned` to one tenant (granted only on `tenant:<id>`, `GrantableOn`, and ignored on any other path), `Fences` (crosses app fences as an Owner does) and `SuperOnly` (only a Super Administrator grants it, and never to a guest). The *Global spaces administrator* (120) is all three, pinned to the global tenant. `IsMember` in the global tenant asks `SetMembersAnywhere` whether the user is a member of some tenant (`Nexus.md` › *Changed in forge 68e-1*).
