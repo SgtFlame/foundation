@@ -375,3 +375,17 @@ A space's owner lets people of the tenant in without adding them one by one: `ne
 - Agents hold `entity:nexusSpace.read` with the row rule `false`, so commands they send read no space.
 
 `TestSpaceAudiences` covers it.
+
+## Changed in forge 68c-1: invites
+
+A space's owner and moderators invite people (`nexusInvite`, new, written only by `nexus.invite.create|revoke`):
+
+- **Personal** invites (`invite.create {email, role?, days?}`) are for one address, used once. The `onInvite` trigger (as the app) mails a join link, `https://<first guest host>/join/<token>`, with a fixed text naming the space, the tenant and who invited, through the tenant's sender (the app setting `inviteConnection`, a `mail.transport@1` connection, sent as the tenant's service principal) or the deployment's sender (`identity.mail`, 68b-1). An address of a member of the tenant is instead added to the space at once, with the invite's role and no mail. The invite's `status` then says `sent`, `added` (with `member`) or `failed` (with `error`).
+- **Open** invites (`invite.create {kind: "open", maxUses?, domains?, approval?}`) are a link and an eight-letter `code` from a 31-letter alphabet without look-alikes. The code is unique in the deployment: the *Invite code* node (`nexus.inviteCode`, `features/nexus/invites`) reserves it in the services account's KV `nexus_invite_codes` (`code.<CODE>` → tenant and invite), and `invites.Lookup` finds an invite from a code as typed. 68c-2 joins with them.
+- Defaults (Q9, as proposed): 30 days, 100 uses for an open invite, no domain limit, no approval. A moderator invites viewers and writers; only the owner invites a moderator, and only by email, never by link. `token` is `i<tenant>_` and 43 random characters (*Random token*).
+- The space's moderators and whoever made an invite see it; `invite.revoke` (the same people) sets `revoked`.
+- **Block this email** (`nexusBlock`, new, written only by `nexus.block.create|remove`): a moderator blocks an address in the whole tenant from a space they moderate. A personal invite to a blocked address is never mailed (`failed`, "blocked"), and 68c-2's join refuses it. The space's moderators see and remove the blocks made from it.
+- A membership the app makes from an invite names it (`nexusSpaceMember.invite`), and `onSpaceMember` vouches for it because the app made it (`_createdBy` 0) with an invite, granting *Space moderator* for a moderator's invite.
+- *Mail an invite* (`nexus.inviteMail`, trigger kind) and *Invite code* run only for the Nexus app; their dependencies are wired from `wiring/nexusinvites.go` (`identity.MemberByEmail`, `TenantName`, `UserName`, the guest hosts, the senders).
+
+`TestInvites`, `TestJoinMember`, `TestBlock` and `TestInviteMailFails` cover it, and `features/nexus/invites`' `TestCodes` and `TestNodes` cover the codes and the nodes (the tenant's sender is tested at the node, given a connection, not through the app setting, which the Nexus test stack does not serve).

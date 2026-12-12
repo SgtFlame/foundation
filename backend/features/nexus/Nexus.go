@@ -60,6 +60,8 @@ const (
 	EntityWatch         = "nexusWatch"         // forge 26k-3b: one person watching a forum, board or topic
 	EntityModAction     = "nexusModAction"     // forge 26k-3c: a moderator's action on a forum topic, applied by nexus.mod.apply
 	EntityReport        = "nexusReport"        // forge 26k-3c-2: a member's report of a forum post to its moderators
+	EntityInvite        = "nexusInvite"        // forge 68c-1: an invitation into a space, personal or open
+	EntityBlock         = "nexusBlock"         // forge 68c-1: an email address blocked in the tenant
 )
 
 //go:embed app

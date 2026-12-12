@@ -55,6 +55,12 @@
       "description": "Forge 68a-2: audience when the person joined through one of the space's audiences, so the hourly sweep keeps the role in step with it and removes the membership when no audience reaches them; empty for someone added, who joined an open space or whose role was set by hand"
     },
     {
+      "id": "invite",
+      "name": "Invite",
+      "type": "text",
+      "description": "Forge 68c-1: the invite (nexusInvite id) the person joined or was added by; the app makes such memberships, vouched for by the invite's maker"
+    },
+    {
       "id": "private",
       "name": "Private",
       "type": "bool",
