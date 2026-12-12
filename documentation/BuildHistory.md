@@ -1975,6 +1975,10 @@ Built in forge 49a-2 (`documentation/Assignments.md` › *Built in forge 49a-2*)
 
 Built in forge 68a-1 (`documentation/Nexus.md` › *Changed in forge 68a-1*): a Nexus space's roles are viewer, writer, moderator and owner; viewers read, react and reply in threads but start nothing; `nexus.space.setRole` changes roles (moderators only between viewer and writer, the owner makes moderators, nobody becomes owner); `nexusSpaceMember` is written only by the space commands (`access.commands`); a channel's `postRole: moderator` keeps posting to its leads. Old `member` rows read as writer. Later parts compare space roles with `member` mapped to `writer`.
 
+### Part 49a-3: the transcript, live views and long turns
+
+Built in forge 49a-3 (`documentation/Assignments.md` › *Built in forge 49a-3*): the Agent node's *Recorder* input (a function graph handed each model call and tool call as it ends, and live views while it runs; `tools.RunArgs.OnModelCall`), the assignment's transcript as `asgCall` records written by `assignments.turn.call` and read by `assignments.transcript`, the live view of a running turn on the app's `live` ephemeral topic, `wallSeconds` on *Enqueue job* (`jobs.Request.WallSeconds`, at most six hours), and *Wait* bounded only by the run's wall. Later parts: show a turn from the transcript and the live topic, never from usage captures or Cognition traces.
+
 ### Part 68a-2: audiences
 
 Built in forge 68a-2 (`documentation/Nexus.md` › *Changed in forge 68a-2*): a Nexus space's audiences give everyone holding a tenant role, or every member, a role in it, checked at each request; `nexus.space.setAudiences`, the hourly `onAudienceSweep`, the *Tenant roles* node (`authz.tenantRoles`, `authz.TenantRoles`, `HoldsRole`, `IsMember`) and `principal.holdsRole`/`principal.member` in row rules.
