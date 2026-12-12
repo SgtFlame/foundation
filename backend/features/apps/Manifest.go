@@ -79,6 +79,9 @@ type Page struct {
 	// Description is what the page shows and who it is for, for a model
 	// (forge 06d).
 	Description string `json:"description,omitempty"`
+	// Guests may open it (forge 68d-1); a guest's UI session of any other
+	// page is refused before it opens.
+	Guests bool `json:"guests,omitempty"`
 }
 
 // NavItem is one entry of the frame's navigation.
@@ -130,6 +133,9 @@ type Query struct {
 	Name        string `json:"name"`
 	Graph       string `json:"graph"`
 	Description string `json:"description,omitempty"`
+	// Guests may subscribe to it (forge 68d-1); its graph must then read
+	// only what a guest's row rules allow.
+	Guests bool `json:"guests,omitempty"`
 }
 
 // Role becomes a custom role in a tenant the app is installed in (forge
@@ -314,3 +320,23 @@ func Normalize(m *Manifest) {
 
 // Owner is the owner an app's parts carry.
 func Owner(appID string) string { return "app:" + appID }
+
+// ForGuests tells whether a role marked guests: true holds the action
+// (forge 68d-1: such a command is usable by guests).
+func (m Manifest) ForGuests(action string) bool {
+	entity, acts, ok := EntityAction(action)
+	if !ok {
+		return false
+	}
+	for _, r := range m.Roles {
+		if !r.Guests {
+			continue
+		}
+		for _, a := range r.Actions {
+			if e, held, ok := EntityAction(a); ok && e == entity && len(acts) == 1 && slices.Contains(held, acts[0]) {
+				return true
+			}
+		}
+	}
+	return false
+}

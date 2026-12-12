@@ -1,0 +1,487 @@
+{
+  "id": "cmd-nexus-block-create",
+  "name": "nexus.block.create",
+  "description": "Blocks an email address in the tenant from the target space (forge 68c-1, Block this email): args.email, args.reason. No personal invite is mailed to it and no one joins any space of the tenant with it. Only the space's owner and moderators block.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "block.create",
+    "title": "Block an email address",
+    "description": "Blocks an email address in the tenant from the target space (forge 68c-1, Block this email): args.email, args.reason. No personal invite is mailed to it and no one joins any space of the tenant with it. Only the space's owner and moderators block.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The address to block"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why, for the other moderators"
+        }
+      },
+      "required": [
+        "email"
+      ]
+    },
+    "area": "rec",
+    "targetType": "nexusSpace",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "spaceId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "target"
+      }
+    },
+    {
+      "id": "seen",
+      "type": "records.get",
+      "title": "The space as the caller may see it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "mineId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "sid + \"-\" + me"
+      }
+    },
+    {
+      "id": "mine",
+      "type": "records.get",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "blockId",
+      "type": "data.newId",
+      "title": "The block's id",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let email = lower(trim(string(args.email ?? \"\")));\nlet mrole = string(mine?.role ?? \"\");\n{problem: state == nil || seen == nil ? \"there is no space \" + target : !(mrole in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator blocks an address\" : !(email matches \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\") ? \"name the email address to block\" : len(string(args.reason ?? \"\")) \u003e 500 ? \"a reason is at most 500 characters\" : \"\",\n values: {email: email, space: target, by: me, reason: string(args.reason ?? \"\")}}\n"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "vals",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The block",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusBlock"
+      }
+    },
+    {
+      "id": "seenT",
+      "type": "records.get",
+      "title": "The target as the caller may see it",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The sender's tenant roles",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "mineR",
+      "type": "data.expression",
+      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "seenT",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "spaceId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seen",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "mineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "spc"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "troles"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "member"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "tmember"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "seen"
+      }
+    },
+    {
+      "from": {
+        "node": "mineR",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "blockId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "vals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "vals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}

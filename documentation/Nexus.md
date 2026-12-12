@@ -379,3 +379,42 @@ A space's owner lets people of the tenant in without adding them one by one: `ne
 ## Changed in forge 49b-1: assignments in threads
 
 A member asking a mentioned agent to take the work on (`/assign`, or *take this*, *take it*, *take on*, *take over*) makes `nexus-onMention` enqueue `nexus-takeOn` as that agent (`take-<message>-<agent>`) instead of `nexus-agentRun`: it makes the work an assignment of the Assignments app homed in the thread and posts `ack-tk-<message>-<agent>` with a card `{kind: assignment, assignment}` (`documentation/Assignments.md` › *Built in forge 49b-1*). An agent with an assignment card in a thread is not run by a mention there; the new `onAssignmentReply` trigger passes each reply in such a thread to its assignments (`nexus-assignmentHeard`, as the agent, sending `assignments.agent.heard`), and the assignment's turn reports are the agent's own messages in the thread, carrying the same card. Without the Assignments app installed, take-on answers that it could not take the work on.
+
+## Changed in forge 68c-1: invites
+
+A space's owner and moderators invite people (`nexusInvite`, new, written only by `nexus.invite.create|revoke`):
+
+- **Personal** invites (`invite.create {email, role?, days?}`) are for one address, used once. The `onInvite` trigger (as the app) mails a join link, `https://<first guest host>/join/<token>`, with a fixed text naming the space, the tenant and who invited, through the tenant's sender (the app setting `inviteConnection`, a `mail.transport@1` connection, sent as the tenant's service principal) or the deployment's sender (`identity.mail`, 68b-1). An address of a member of the tenant is instead added to the space at once, with the invite's role and no mail. The invite's `status` then says `sent`, `added` (with `member`) or `failed` (with `error`).
+- **Open** invites (`invite.create {kind: "open", maxUses?, domains?, approval?}`) are a link and an eight-letter `code` from a 31-letter alphabet without look-alikes. The code is unique in the deployment: the *Invite code* node (`nexus.inviteCode`, `features/nexus/invites`) reserves it in the services account's KV `nexus_invite_codes` (`code.<CODE>` → tenant and invite), and `invites.Lookup` finds an invite from a code as typed. 68c-2 joins with them.
+- Defaults (Q9, as proposed): 30 days, 100 uses for an open invite, no domain limit, no approval. A moderator invites viewers and writers; only the owner invites a moderator, and only by email, never by link. `token` is `i<tenant>_` and 43 random characters (*Random token*).
+- The space's moderators and whoever made an invite see it; `invite.revoke` (the same people) sets `revoked`.
+- **Block this email** (`nexusBlock`, new, written only by `nexus.block.create|remove`): a moderator blocks an address in the whole tenant from a space they moderate. A personal invite to a blocked address is never mailed (`failed`, "blocked"), and 68c-2's join refuses it. The space's moderators see and remove the blocks made from it.
+- A membership the app makes from an invite names it (`nexusSpaceMember.invite`), and `onSpaceMember` vouches for it because the app made it (`_createdBy` 0) with an invite, granting *Space moderator* for a moderator's invite.
+- *Mail an invite* (`nexus.inviteMail`, trigger kind) and *Invite code* run only for the Nexus app; their dependencies are wired from `wiring/nexusinvites.go` (`identity.MemberByEmail`, `TenantName`, `UserName`, the guest hosts, the senders).
+
+`TestInvites`, `TestJoinMember`, `TestBlock` and `TestInviteMailFails` cover it, and `features/nexus/invites`' `TestCodes` and `TestNodes` cover the codes and the nodes (the tenant's sender is tested at the node, given a connection, not through the app setting, which the Nexus test stack does not serve).
+
+## Changed in forge 68c-2: joining and leaving
+
+People join a space by invite on the guest host (`features/nexus/public`, wired as routes from `wiring/nexusinvites.go`):
+
+- **Pages**: `/join` asks for an open invite's code and forwards `/join?code=` to `/join/<token>` (codes found with `invites.Lookup`); `/join/<token>` shows the space's name, icon, description and tenant and asks for the email address. They are plain server-rendered pages (a strict CSP, `noindex`, never cached) until the guest client draws them (68g-1), and they answer only on a guest host.
+- **API**: `POST /api/v1/guest/join/<token>/code {email, stamp?, solution?}` checks the invite lets the address in and mails a six-digit code with 68b's `guest.IssueCode` (a blocked address is answered the same and mailed nothing); `POST /api/v1/guest/join/<token> {email, code, name?}` checks it with `guest.CheckCode`, adds the person as a **space guest** of the tenant (`tenantservice.AddGuest` with `Space`; a member of the tenant is answered `member: true` and added as themselves), and sends `nexus.invite.join` as the Nexus app; a guest's guest session starts on the same code (`guest.SignedIn`), answering `{status: joined|requested, space, tenant, member}`.
+- **Limits**: joins an hour per invite and per tenant (the app setting `joinsPerHour`, 60), in the services account's KV `nexus_join_rates`; while an invite's bucket is below half, the code needs proof of work first (428 `challenge` with a signed `stamp` used once, `nexus_join_stamps`, difficulty from forms' `DifficultyFor`). Turnstile is not used here yet.
+- **The space guests allowance** (Q8, Q18): space guests (`Membership.Via` `space`) count against the app setting `guestAllowance` (100), apart from other guests' cap; past it the join is refused with *This space is full* and the tenant's Owners are notified once a day (`authz.Owners`). Global spaces (tenant 2) have no allowance.
+- **The join** (`nexus.invite.join`, sent only by the app or a service; `cmd-nexus-invite-join`): refuses a revoked, expired, used-up or blocked invite, a personal invite for another address and an open one outside its `domains`; counts the use in the same commit (expect `_seq`), so two joiners never take the last use; makes the `nexusSpaceMember` with the invite's role, `status: requested` when the invite needs approval. Someone already in the space uses nothing.
+- **Approval**: `onJoinRequest` notifies the space's owner and moderators; `nexus.space.approve {user}` (a moderator) sets `status: active`, and only then `onSpaceMember` grants the space roles. `space.removeMember` turns them away.
+- **Leaving**: `onSpaceLeft` runs *Leave tenant* (`nexus.leaveTenant`, the Nexus app only) when a person's last space membership in the tenant goes, which removes a space guest's membership of the tenant (`identity.SpaceGuest`, then `RemoveMember`); members and other guests stay.
+- **Guests' standing**: a message a guest posts carries `standing: guest` (*Current user*'s new `guest` output), which the message's create rule allows only for a guest, and channel agents weigh it as an outsider's (26j-3c).
+- *Space member*, *Space moderator* and *Private channel member* are `guests: true`, so the app grants them to guests; what else guests reach is 68d-1's allow list.
+
+`TestJoins`, `TestGuestStanding` and `TestJoinPages` (two processes over one JetStream) cover it, with `tenantservice`'s `TestGuestAllowance`.
+
+## Changed in forge 68d-1: what guests reach
+
+- A manifest may mark **queries** and **pages** `guests: true`; an installed app's **command** is open to guests when a role with `guests: true` holds its action (`apps.Manifest.ForGuests`). Nothing else of an app reaches a guest, even where a row rule would let it.
+- Nexus marks `nexus.channels`, `nexus.messages` and `nexus.unread`. Its commands open to guests follow its `guests: true` roles: *Space member*, *Space moderator*, *Private channel member* and the new **Channel guest** (`channelGuest`).
+- **Channel guest** is held per channel: `onGuestMember` (on `nexusMember` created or deleted, its own changes too) grants it to a person who is not a member of the tenant (*Tenant roles*' `member`) when they join a channel and takes it back when they leave. It reads the channel and its members, messages, reactions, votes, pins, post versions, boards, topic marks and moderation actions, and makes messages, reactions, votes, topic reads, watches and reports, all by `principal.hasRole('channelGuest', record.channel)`.
+
+`TestGuestChannelAccess` covers it, with `apps`' `TestForGuests`.
+

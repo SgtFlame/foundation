@@ -132,6 +132,16 @@ type Socket interface {
 type ServeArgs struct {
 	features.ServiceArgs // the connection's principal; Ctx ends it
 	Socket               Socket
+	// Guests makes it a guest's connection (forge 68d-1): the principal is
+	// a guest session's (no tenant), and each frame names the tenant it
+	// runs in, allowed only where Guests says the user is a guest.
+	Guests Guests
+}
+
+// Guests tells whether a user is a guest of a tenant now (forge 68d-1),
+// read again for every frame so a removed membership is refused at once.
+type Guests interface {
+	Guest(ctx context.Context, user, tenant uint64) bool
 }
 
 // ServeResponse is returned once the connection ends.

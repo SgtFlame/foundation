@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -310,4 +311,24 @@ func MayRemember(p features.Principal, user uint64) error {
 		return nil
 	}
 	return log.Code("memory_refused").Public("No one's memory may be searched here").Errorf("a %s principal cannot name whose memory an agent searches", p.Kind)
+}
+
+// Owners are the users holding the tenant's Owner role on it (forge 68c-2:
+// told once a day when the space guests allowance is full).
+func Owners(tenant uint64) []uint64 {
+	pol := installed.Load()
+	if pol == nil {
+		return nil
+	}
+	grants, err := pol.GrantsOn(nil, Resource("tenant", tenant), false)
+	if err != nil {
+		return nil
+	}
+	var out []uint64
+	for _, g := range grants {
+		if g.RoleID == RoleOwner && g.UserID != 0 && !slices.Contains(out, g.UserID) {
+			out = append(out, g.UserID)
+		}
+	}
+	return out
 }

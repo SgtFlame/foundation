@@ -55,6 +55,29 @@
       "description": "Forge 68a-2: audience when the person joined through one of the space's audiences, so the hourly sweep keeps the role in step with it and removes the membership when no audience reaches them; empty for someone added, who joined an open space or whose role was set by hand"
     },
     {
+      "id": "invite",
+      "name": "Invite",
+      "type": "text",
+      "description": "Forge 68c-1: the invite (nexusInvite id) the person joined or was added by; the app makes such memberships, vouched for by the invite's maker"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "options": [
+        {
+          "id": "active",
+          "name": "In"
+        },
+        {
+          "id": "requested",
+          "name": "Waiting for approval"
+        }
+      ],
+      "default": "active",
+      "description": "Forge 68c-2: requested while a person who joined by an invite needing approval waits for a moderator (space.approve lets them in, space.removeMember turns them away); they get the space's channels only once active"
+    },
+    {
       "id": "private",
       "name": "Private",
       "type": "bool",
@@ -96,7 +119,9 @@
       "nexus.space.addMember",
       "nexus.space.setRole",
       "nexus.space.removeMember",
-      "nexus.space.leave"
+      "nexus.space.leave",
+      "nexus.invite.join",
+      "nexus.space.approve"
     ]
   }
 }

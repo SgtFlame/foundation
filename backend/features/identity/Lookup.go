@@ -1,0 +1,104 @@
+package identity
+
+import (
+	"context"
+	"strings"
+
+	"gorm.io/gorm"
+)
+
+// MemberByEmail is the enabled member (not a guest) of the tenant whose
+// email is address, compared without case (forge 68c-1: an invite to a
+// member adds them to the space at once).
+func MemberByEmail(ctx context.Context, gdb *gorm.DB, tenant uint64, address string) (uint64, bool) {
+	address = strings.ToLower(strings.TrimSpace(address))
+	if gdb == nil || address == "" {
+		return 0, false
+	}
+	var ids []uint64
+	err := gdb.WithContext(ctx).Model(&User{}).
+		Joins("JOIN memberships ON memberships.user_id = users.id").
+		Where("memberships.tenant_id = ? AND memberships.kind = ? AND LOWER(users.email) = ? AND users.disabled = ?", tenant, KindMember, address, false).
+		Limit(1).Pluck("users.id", &ids).Error
+	if err != nil || len(ids) == 0 {
+		return 0, false
+	}
+	return ids[0], true
+}
+
+// TenantName is the tenant's name; empty when there is none.
+func TenantName(ctx context.Context, gdb *gorm.DB, tenant uint64) string {
+	if gdb == nil {
+		return ""
+	}
+	var t Tenant
+	if err := gdb.WithContext(ctx).Where("id = ?", tenant).Limit(1).Find(&t).Error; err != nil {
+		return ""
+	}
+	return t.Name
+}
+
+// UserName is how the user is named to others: their display name, else
+// their username; empty when there is none.
+func UserName(ctx context.Context, gdb *gorm.DB, user uint64) string {
+	if gdb == nil {
+		return ""
+	}
+	var u User
+	if err := gdb.WithContext(ctx).Where("id = ?", user).Limit(1).Find(&u).Error; err != nil {
+		return ""
+	}
+	if u.DisplayName != "" {
+		return u.DisplayName
+	}
+	return u.Username
+}
+
+// SpaceGuest reports whether the user is in the tenant only as a guest who
+// joined a space (forge 68c-2: leaving their last space takes them out).
+func SpaceGuest(ctx context.Context, gdb *gorm.DB, tenant, user uint64) bool {
+	if gdb == nil {
+		return false
+	}
+	var n int64
+	err := gdb.WithContext(ctx).Model(&Membership{}).
+		Where("tenant_id = ? AND user_id = ? AND kind = ? AND via = ?", tenant, user, KindGuest, ViaSpace).Count(&n).Error
+	return err == nil && n > 0
+}
+
+// IsGuest reports whether the enabled user is a guest of the tenant (forge
+// 68d-1: a guest's live frame runs there only then).
+func IsGuest(ctx context.Context, gdb *gorm.DB, tenant, user uint64) bool {
+	if gdb == nil || tenant == 0 || user == 0 {
+		return false
+	}
+	var n int64
+	err := gdb.WithContext(ctx).Model(&Membership{}).
+		Joins("JOIN users ON users.id = memberships.user_id").
+		Where("memberships.tenant_id = ? AND memberships.user_id = ? AND memberships.kind = ? AND users.disabled = ?", tenant, user, KindGuest, false).
+		Count(&n).Error
+	return err == nil && n > 0
+}
+
+// GuestTenant is a tenant a user is a guest of (forge 68d-2).
+type GuestTenant struct {
+	ID   uint64
+	Name string
+}
+
+// GuestTenants lists the tenants user is a guest of, by name (forge 68d-2:
+// guest.home), none once the user is disabled.
+func GuestTenants(ctx context.Context, gdb *gorm.DB, user uint64) ([]GuestTenant, error) {
+	var out []GuestTenant
+	if gdb == nil || user == 0 {
+		return out, nil
+	}
+	err := gdb.WithContext(ctx).Model(&Membership{}).
+		Select("memberships.tenant_id AS id, COALESCE(tenants.name, '') AS name").
+		Joins("JOIN users ON users.id = memberships.user_id").
+		Joins("LEFT JOIN tenants ON tenants.id = memberships.tenant_id").
+		Where("memberships.user_id = ? AND memberships.kind = ? AND users.disabled = ?", user, KindGuest, false).
+		Order("tenants.name, memberships.tenant_id").
+		Scan(&out).Error
+	return out, err
+}

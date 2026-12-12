@@ -88,6 +88,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Description: "The caller's own notifications, newest first, as records.find gives them ({records, next, plan}, changing by insert, update, move and remove): each with recipient, app, kind, title, body, link (a workbench: link), key, read and created. unread keeps only those not read; limit is the page's size (50 when left out).",
 		Params:      json.RawMessage(`{"type":"object","properties":{"unread":{"type":"boolean","description":"Only those not read yet"},"limit":{"type":"integer","description":"The page's size, 50 when left out"},"cursor":{"type":"string","description":"A previous result's next"}}}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"unread":true,"limit":20}`)},
+		Guests:      true, // a guest's own, in the tenant the frame names (forge 68d-1)
 		Run: delegate(reg, deps, "records.find", func(user string, in json.RawMessage) (any, error) {
 			var a struct {
 				Unread bool
@@ -110,6 +111,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Description: "The number of the caller's unread notifications, as records.aggregate gives it: {groups: [{key: null, values: {count}}]} (no groups when there are none), kept current.",
 		Params:      json.RawMessage(`{"type":"object","properties":{}}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{}`)},
+		Guests:      true,
 		Run: delegate(reg, deps, "records.aggregate", func(user string, _ json.RawMessage) (any, error) {
 			return map[string]any{"entity": Entity, "where": map[string]any{"recipient": user, "read": false}, "aggregates": []any{map[string]any{"op": "count"}}}, nil
 		}),
@@ -118,6 +120,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 	live.Calls.Register(reg, live.Call{
 		Descriptor: extensions.Descriptor{ID: ReadAll, Source: source}, Title: "Mark all my notifications read",
 		Description: "Marks every unread notification of the caller read, as the caller; ends with a done event giving {count}.",
+		Guests:      true,
 		Run: func(c live.CallRun) *features.ServiceResponse {
 			n, fail := MarkAllRead(c.ServiceArgs, deps())
 			if fail != nil {
