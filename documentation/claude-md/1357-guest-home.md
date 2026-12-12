@@ -1,0 +1,1 @@
+**A guest's home** (forge 68d-2, `documentation/MultiTenant.md` › *Changed in forge 68d-2*): what a guest sees across tenants is `guest.home`, a `Tenantless` query that runs each tenant's own queries as the guest there; a guest subscription naming no tenant opens nothing else, and a guest's name and avatar live on their `User`, the same in every tenant.

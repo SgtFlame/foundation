@@ -1118,12 +1118,14 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// Commands decide on the projections; queries are subscriptions
 		projections := project.New(nats.JS(), registry)
 		wiringEnv.JetStreamFor = projections.JetStreamFor // features' per-tenant buckets (features/wiring: forms)
+		wiringEnv.Identity = &wiring.Identity{DB: appDB, Signer: signer, JetStream: projections.JetStream} // guests' sign-in (forge 68b-1)
 		projections.SetAccounts(natsAccounts)
 		// Installed apps' projectors are read as app.<appId>.<name> (forge 26d-1)
 		projections.SetResolver(installs.ProjectorResolver(func() installs.Deps { return installDeps }))
 		defer projections.Close()
 		liveBus := bus.New(projections)
 		subscriptions := subscribe.New(projections, registry)
+		wiringEnv.Subscriptions = subscriptions // guest.home (forge 68d-2)
 		livePresence = presence.New(nats.JS(), userName)
 		livePresence.SetAccounts(natsAccounts)
 		// Graph drafts are edited by bp.* commands; the engine runs their

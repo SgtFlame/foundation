@@ -17,6 +17,7 @@ const routes = [
   'chronicle',
   'cognition',
   'identity',
+  'guest',
   'authz',
   'secrets',
   'bootstrap',

@@ -209,7 +209,18 @@ func Contribute(reg *extensions.Registry, presence func() *Presence) {
 		Description: "The connections present in one object (\"<type>.<id>\", e.g. \"app.hello\"), each with its user, colour and state (selection, cursor). Changes as people come, go and select.",
 		Params:      json.RawMessage(`{"type":"object","properties":{"object":{"type":"string","description":"The object, \"<type>.<id>\""}},"required":["object"]}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"object":"app.hello"}`)},
-		Run:         func(f live.Feed) error { return presence().run(f) },
+		// Guests see who is in the Nexus app's records only (forge 68d-1)
+		Guests: true,
+		Run: func(f live.Feed) error {
+			if f.Args().Principal.Guest {
+				var p struct{ Object string }
+				_ = json.Unmarshal(f.Params(), &p)
+				if !GuestObject(p.Object) {
+					return live.Log.Code("not_for_guests").Errorf("guests see presence only in the Nexus app's records")
+				}
+			}
+			return presence().run(f)
+		},
 	})
 }
 
@@ -292,3 +303,9 @@ func (p *Presence) run(f live.Feed) error {
 // SetAccounts keeps each tenant's data in its own NATS account (forge
 // 20a-3); before it is called every tenant uses the store's JetStream.
 func (x *Presence) SetAccounts(a natsd.Accounts) { x.acc = a }
+
+// GuestObject is an object a guest may be present in and see presence in
+// (forge 68d-1): the Nexus app's records.
+func GuestObject(object string) bool {
+	return strings.HasPrefix(object, "record_nexus")
+}

@@ -30,15 +30,15 @@ func (s *service) Serve(args liveservice.ServeArgs) liveservice.ServeResponse {
 	c := &conn{
 		svc: s, id: strconv.FormatUint(features.NewTSID(), 10), args: args.ServiceArgs, cancel: cancel, socket: args.Socket,
 		out: make(chan out, queueSize), commands: make(chan liveservice.CommandFrame, 256),
-		subs: map[string]context.CancelFunc{}, calls: map[string]context.CancelFunc{}, presence: map[string]json.RawMessage{},
-		binary: map[uint32]func([]byte){}, handlers: map[string]live.ConnHandler{},
+		subs: map[string]context.CancelFunc{}, calls: map[string]context.CancelFunc{}, presence: map[string]held{},
+		binary: map[uint32]func([]byte){}, handlers: map[string]live.ConnHandler{}, guests: args.Guests,
 	}
 	go c.writeLoop(ctx)
 	go c.commandLoop(ctx)
 	go c.presenceLoop(ctx)
 	c.attach()
 	defer c.close()
-	c.Send(liveservice.HelloFrame{Type: "hello", Connection: c.id, UserID: c.args.Principal.UserID, Color: presence.ColorOf(c.args.Principal.UserID)})
+	c.Send(liveservice.HelloFrame{Type: "hello", Connection: c.id, UserID: c.args.Principal.UserID, Color: presence.ColorOf(c.args.Principal.UserID), Guest: c.guests != nil})
 
 	for {
 		isBinary, msg, err := args.Socket.Read(ctx)
@@ -71,10 +71,35 @@ type conn struct {
 	mu       sync.Mutex
 	subs     map[string]context.CancelFunc
 	calls    map[string]context.CancelFunc
-	presence map[string]json.RawMessage // objects this connection is in, with its state
+	presence map[string]held // objects this connection is in (by tenant and object), with its state
 	binary   map[uint32]func([]byte)
 	handlers map[string]live.ConnHandler // by frame type
 	attached []live.ConnHandler
+	// guests is set on a guest's connection (forge 68d-1)
+	guests liveservice.Guests
+}
+
+// held is the connection's presence in one object.
+type held struct {
+	args   features.ServiceArgs
+	object string
+	state  json.RawMessage
+}
+
+// ArgsFor is what a frame naming tenant runs as (forge 68d-1): on a
+// member's connection its own principal; on a guest's, the guest in that
+// tenant, only while they are a guest there.
+func (c *conn) ArgsFor(tenant string) (features.ServiceArgs, *features.ServiceResponse) {
+	if c.guests == nil {
+		return c.args, nil
+	}
+	id, err := strconv.ParseUint(tenant, 10, 64)
+	if err != nil || id == 0 || !c.guests.Guest(c.args.Context(), c.args.Principal.UserID, id) {
+		return c.args, c.args.Fail(http.StatusForbidden, log.Code("not_a_guest").Public("you are not a guest there").Errorf("user %d is no guest of tenant %q", c.args.Principal.UserID, tenant))
+	}
+	args := c.args
+	args.Principal = features.Principal{Kind: features.PrincipalUser, UserID: c.args.Principal.UserID, TenantID: id, Guest: true}
+	return args, nil
 }
 
 // live.Conn, for the connection extensions
@@ -141,6 +166,9 @@ func (c *conn) attach() {
 		return
 	}
 	for _, ext := range live.Extensions.All(c.svc.reg) {
+		if c.guests != nil && !ext.Guests {
+			continue // guests reach only what is marked for them (forge 68d-1)
+		}
 		h := ext.Attach(c)
 		if h == nil {
 			continue
@@ -161,15 +189,15 @@ func (c *conn) close() {
 		cancel()
 	}
 	objects := c.presence
-	c.presence = map[string]json.RawMessage{}
+	c.presence = map[string]held{}
 	c.mu.Unlock()
 	for _, h := range c.attached {
 		h.Close()
 	}
 	if c.svc.presence != nil {
 		bg := context.WithoutCancel(c.args.Context())
-		for object := range objects {
-			c.svc.presence.Clear(bg, c.args.Principal.TenantID, object, c.id)
+		for _, h := range objects {
+			c.svc.presence.Clear(bg, h.args.Principal.TenantID, h.object, c.id)
 		}
 	}
 }
@@ -177,7 +205,11 @@ func (c *conn) close() {
 // traced is the connection's args with the frame's trace, so the work a
 // frame causes logs together.
 func (c *conn) traced(ctx context.Context, trace string) features.ServiceArgs {
-	args := c.args
+	return withTrace(c.args, ctx, trace)
+}
+
+// withTrace is args on ctx with the frame's trace.
+func withTrace(args features.ServiceArgs, ctx context.Context, trace string) features.ServiceArgs {
 	if trace == "" {
 		trace = logging.NewTraceID()
 	}
@@ -268,7 +300,11 @@ func (c *conn) execute(ctx context.Context, f liveservice.CommandFrame) any {
 	if c.svc.bus == nil {
 		return liveservice.RejectedFrame{Type: "rejected", ID: f.ID, Code: http.StatusServiceUnavailable, Message: "commands are not available"}
 	}
-	res := c.svc.bus.Execute(bus.Request{ServiceArgs: c.traced(ctx, f.Trace), ID: f.ID, Type: f.Command, Target: f.Target, RequestID: f.Request, App: f.App, Actor: f.Actor, Branch: f.Branch, Args: f.Args})
+	base, refused := c.ArgsFor(f.Tenant)
+	if refused != nil {
+		return liveservice.RejectedFrame{Type: "rejected", ID: f.ID, Code: refused.Code, Message: refused.Message, ErrorCode: refused.ErrorCode}
+	}
+	res := c.svc.bus.Execute(bus.Request{ServiceArgs: withTrace(base, ctx, f.Trace), ID: f.ID, Type: f.Command, Target: f.Target, RequestID: f.Request, App: f.App, Actor: f.Actor, Branch: f.Branch, Args: f.Args})
 	if res.Common.Code >= 300 {
 		return liveservice.RejectedFrame{Type: "rejected", ID: f.ID, Code: res.Common.Code, Message: res.Common.Message, ErrorCode: res.Common.ErrorCode, Problems: res.Problems}
 	}
@@ -307,6 +343,16 @@ func (c *conn) subscribe(f liveservice.SubscribeFrame) {
 		fail(http.StatusServiceUnavailable, "queries are not available", "")
 		return
 	}
+	base, refused := c.ArgsFor(f.Tenant)
+	if c.guests != nil && f.Tenant == "" {
+		// a guest's tenantless query (forge 68d-2, guest.home) runs as
+		// their session, which subscribe.Open lets only such a query use
+		base, refused = c.args, nil
+	}
+	if refused != nil {
+		fail(refused.Code, refused.Message, refused.ErrorCode)
+		return
+	}
 	c.mu.Lock()
 	if old := c.subs[f.Sub]; old != nil {
 		old() // a resubscribe replaces the subscription
@@ -319,7 +365,7 @@ func (c *conn) subscribe(f liveservice.SubscribeFrame) {
 	ctx, cancel := context.WithCancel(c.args.Context())
 	c.subs[f.Sub] = cancel
 	c.mu.Unlock()
-	args := c.traced(ctx, f.Trace)
+	args := withTrace(base, ctx, f.Trace)
 	if resp := c.svc.subs.Open(subscribe.OpenArgs{ServiceArgs: args, Query: f.Query, Params: f.Params, After: f.After, Sink: subSink{c, f.Sub}}); resp != nil {
 		c.unsubscribe(f.Sub)
 		fail(resp.Code, resp.Message, resp.ErrorCode)
@@ -339,18 +385,23 @@ func (c *conn) setPresence(f liveservice.PresenceFrame) {
 	if c.svc.presence == nil || !presence.ValidObject(f.Object) {
 		return
 	}
+	args, refused := c.ArgsFor(f.Tenant)
+	if refused != nil || (c.guests != nil && !presence.GuestObject(f.Object)) {
+		return
+	}
 	ctx := c.args.Context()
+	key := strconv.FormatUint(args.Principal.TenantID, 10) + "|" + f.Object
 	if f.Leave {
 		c.mu.Lock()
-		delete(c.presence, f.Object)
+		delete(c.presence, key)
 		c.mu.Unlock()
-		c.svc.presence.Clear(ctx, c.args.Principal.TenantID, f.Object, c.id)
+		c.svc.presence.Clear(ctx, args.Principal.TenantID, f.Object, c.id)
 		return
 	}
 	c.mu.Lock()
-	c.presence[f.Object] = f.State
+	c.presence[key] = held{args: args, object: f.Object, state: f.State}
 	c.mu.Unlock()
-	if err := c.svc.presence.Set(ctx, c.args.Principal, f.Object, c.id, f.State); err != nil {
+	if err := c.svc.presence.Set(ctx, args.Principal, f.Object, c.id, f.State); err != nil {
 		log.Error(ctx, err, "cannot set presence in %s", f.Object)
 	}
 }
@@ -368,13 +419,13 @@ func (c *conn) presenceLoop(ctx context.Context) {
 			return
 		case <-tick.C:
 			c.mu.Lock()
-			objects := make(map[string]json.RawMessage, len(c.presence))
-			for k, v := range c.presence {
-				objects[k] = v
+			objects := make([]held, 0, len(c.presence))
+			for _, h := range c.presence {
+				objects = append(objects, h)
 			}
 			c.mu.Unlock()
-			for object, state := range objects {
-				_ = c.svc.presence.Set(ctx, c.args.Principal, object, c.id, state)
+			for _, h := range objects {
+				_ = c.svc.presence.Set(ctx, h.args.Principal, h.object, c.id, h.state)
 			}
 		}
 	}
@@ -397,6 +448,16 @@ func (c *conn) call(f liveservice.CallFrame) {
 		end(http.StatusNotFound, "there is no call "+f.Call, "unknown_call")
 		return
 	}
+	base, refused := c.ArgsFor(f.Tenant)
+	if refused != nil {
+		end(refused.Code, refused.Message, refused.ErrorCode)
+		return
+	}
+	if base.Principal.Guest && !call.Guests {
+		f := live.NotForGuests(base, "the call "+call.ID)
+		end(f.Code, f.Message, f.ErrorCode)
+		return
+	}
 	c.mu.Lock()
 	if len(c.calls) >= c.svc.maxCalls {
 		c.mu.Unlock()
@@ -413,7 +474,7 @@ func (c *conn) call(f liveservice.CallFrame) {
 			c.mu.Unlock()
 			cancel()
 		}()
-		resp := call.Run(live.CallRun{ServiceArgs: c.traced(ctx, f.Trace), Args: f.Args, Emit: func(event string, data any) {
+		resp := call.Run(live.CallRun{ServiceArgs: withTrace(base, ctx, f.Trace), Args: f.Args, Emit: func(event string, data any) {
 			c.Send(liveservice.EventFrame{Type: "event", ID: f.ID, Event: event, Data: data})
 		}})
 		if resp != nil && resp.Code >= 300 {

@@ -18,6 +18,9 @@ type OpenFrame struct {
 	Params  json.RawMessage `json:"params,omitempty"`
 	Client  ui.Client       `json:"client,omitempty"`
 	Trace   string          `json:"trace,omitempty"`
+	// Tenant is the tenant a guest's session opens in (forge 68d-1); the
+	// session's later frames run there too.
+	Tenant string `json:"tenant,omitempty"`
 }
 
 // ClientFrame → ui.client: what the browser says about itself changed

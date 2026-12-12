@@ -1,0 +1,731 @@
+{
+  "id": "cmd-nexus-invite-join",
+  "name": "nexus.invite.join",
+  "description": "Joins a person to the target invite's space (forge 68c-2), sent only by the app once the person proved the address with a code: args.user (a user id) and args.email. Checks the invite (not revoked, not expired, not used up, a personal one only for its email, an open one only for its domains), counts the use in the same commit so two joiners never take the last use, and makes the membership with the invite's role, waiting as requested when the invite needs approval. Someone already in the space is left as they are and uses nothing.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "invite.join",
+    "title": "Join a space by invite",
+    "description": "Joins a person to the target invite's space (forge 68c-2), sent only by the app once the person proved the address with a code: args.user (a user id) and args.email. Checks the invite (not revoked, not expired, not used up, a personal one only for its email, an open one only for its domains), counts the use in the same commit so two joiners never take the last use, and makes the membership with the invite's role, waiting as requested when the invite needs approval. Someone already in the space is left as they are and uses nothing.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "user": {
+          "type": "string",
+          "description": "The joining person's user id"
+        },
+        "email": {
+          "type": "string",
+          "description": "The address they proved with a code"
+        }
+      },
+      "required": [
+        "user",
+        "email"
+      ]
+    },
+    "area": "rec",
+    "targetType": "nexusInvite",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.space ?? \"none\")"
+      }
+    },
+    {
+      "id": "space",
+      "type": "records.get",
+      "title": "The invite's space",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "theirsId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "sid + \"-\" + string(args.user ?? \"\")"
+      }
+    },
+    {
+      "id": "theirs",
+      "type": "records.get",
+      "title": "Their membership, if any",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "bq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {email: lower(trim(string(args.email ?? \"none\")))}, limit: 1}"
+      }
+    },
+    {
+      "id": "blocks",
+      "type": "records.query",
+      "title": "Blocks of the address",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusBlock"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let email = lower(trim(string(args.email ?? \"\")));\nlet u = string(args.user ?? \"\");\nlet parts = split(email, \"@\");\nlet dom = len(parts) == 2 ? parts[1] : \"\";\nlet doms = state?.domains ?? [];\nlet expired = string(state?.expiresAt ?? \"\") != \"\" \u0026\u0026 date(string(state.expiresAt)) \u003c now();\nlet uses = int(state?.uses ?? 0);\nlet already = theirs != nil;\n{problem: kind != \"app\" \u0026\u0026 kind != \"service\" ? \"only the app joins people by invite\" : state == nil ? \"there is no invite \" + target : u == \"\" || dom == \"\" ? \"name the person and their email address\" : state.revoked ?? false ? \"this invite was revoked\" : expired ? \"this invite has expired\" : space == nil || (space.archived ?? false) ? \"the space is gone\" : len(blocks ?? []) \u003e 0 ? \"this address may not join\" : string(state.kind ?? \"\") == \"personal\" \u0026\u0026 email != string(state.email ?? \"\") ? \"this invite is for another email address\" : len(doms) \u003e 0 \u0026\u0026 !(dom in doms) ? \"this invite is only for addresses at \" + join(doms, \", \") : !already \u0026\u0026 uses \u003e= int(state.maxUses ?? 1) ? \"this invite has been used up\" : \"\",\n status: already ? string(theirs.status ?? \"\") == \"requested\" ? \"requested\" : \"member\" : (state?.approval ?? false) ? \"requested\" : \"joined\",\n members: already ? [] : [{id: theirsId, values: {space: sid, user: u, role: string(state?.role ?? \"writer\"), invite: target, status: (state?.approval ?? false) ? \"requested\" : \"active\", private: space?.private ?? false, owner: space?.owner}}],\n uses: already ? [] : [{id: target, set: {uses: uses + 1}, expect: state?._seq ?? 0}]}\n"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "seq",
+      "type": "flow.sequence",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "mList",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.members ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "mLoop",
+      "type": "flow.forEach",
+      "title": "The membership",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "mId",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "mVals",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "uList",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.uses ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "uLoop",
+      "type": "flow.forEach",
+      "title": "Count the use",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "uId",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "uSet",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "uExpect",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 800
+      },
+      "config": {
+        "expr": "item.expect",
+        "type": "number"
+      }
+    },
+    {
+      "id": "count",
+      "type": "records.update",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusInvite"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "space",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "theirsId",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "theirsId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "theirsId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "theirs",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "bq",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "bq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "blocks",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "space",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "theirs",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "theirs"
+      }
+    },
+    {
+      "from": {
+        "node": "theirsId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "theirsId"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "blocks",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "mLoop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mLoop",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "mLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mVals",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mLoop",
+        "pin": "body"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "uList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "uLoop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "uList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "uLoop",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "uLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "uId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "uLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "uSet",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "uLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "uExpect",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "uLoop",
+        "pin": "body"
+      },
+      "to": {
+        "node": "count",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "uId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "uSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "uExpect",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "expect"
+      }
+    }
+  ]
+}

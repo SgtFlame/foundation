@@ -33,6 +33,7 @@ func (s *service) AddGuest(args tenantservice.AddGuestArgs) tenantservice.AddGue
 		name = email
 	}
 	var user uint64
+	var member bool
 	var refused *features.ServiceResponse
 	err := s.db.WithContext(args.Context()).Transaction(func(tx *gorm.DB) error {
 		var found []identity.User
@@ -46,19 +47,38 @@ func (s *service) AddGuest(args tenantservice.AddGuestArgs) tenantservice.AddGue
 				return err
 			}
 			if len(m) == 1 {
+				if m[0].Kind != identity.KindGuest && args.Space {
+					member = true
+					return nil
+				}
 				if m[0].Kind != identity.KindGuest {
 					refused = args.Fail(http.StatusConflict, log.Code("already_member").With("userId", user).Public(email+" is already a member of this tenant").New("a member cannot be added as a guest"))
 				}
 				return nil
 			}
 		}
+		via, limit := "", s.maxGuests
+		if args.Space {
+			via, limit = identity.ViaSpace, args.Allowance
+		}
 		var guests int64
-		if err := tx.Model(&identity.Membership{}).Where("tenant_id = ? AND kind = ?", args.TenantID, identity.KindGuest).Count(&guests).Error; err != nil {
+		q := tx.Model(&identity.Membership{}).Where("tenant_id = ? AND kind = ?", args.TenantID, identity.KindGuest)
+		if args.Space {
+			q = q.Where("via = ?", identity.ViaSpace)
+		} else {
+			q = q.Where("via <> ?", identity.ViaSpace)
+		}
+		if err := q.Count(&guests).Error; err != nil {
 			return err
 		}
-		if int(guests) >= s.maxGuests {
+		if args.Space && limit > 0 && int(guests) >= limit {
+			refused = args.Fail(http.StatusConflict, log.Code("space_full").With("tenantId", args.TenantID).
+				Public("This space is full").New("the space guests allowance is reached"))
+			return nil
+		}
+		if !args.Space && int(guests) >= limit {
 			refused = args.Fail(http.StatusConflict, log.Code("too_many_guests").With("tenantId", args.TenantID).
-				Public(fmt.Sprintf("This tenant has its %d guests: remove one first", s.maxGuests)).New("the guest cap is reached"))
+				Public(fmt.Sprintf("This tenant has its %d guests: remove one first", limit)).New("the guest cap is reached"))
 			return nil
 		}
 		if user == 0 {
@@ -68,7 +88,7 @@ func (s *service) AddGuest(args tenantservice.AddGuestArgs) tenantservice.AddGue
 			}
 			user = u.ID
 		}
-		if err := tx.Create(&identity.Membership{TenantID: args.TenantID, UserID: user, Kind: identity.KindGuest}).Error; err != nil {
+		if err := tx.Create(&identity.Membership{TenantID: args.TenantID, UserID: user, Kind: identity.KindGuest, Via: via}).Error; err != nil {
 			return err
 		}
 		return tx.Model(&identity.User{}).Where("id = ?", user).UpdateColumn("policy_version", gorm.Expr("policy_version + 1")).Error
@@ -78,6 +98,9 @@ func (s *service) AddGuest(args tenantservice.AddGuestArgs) tenantservice.AddGue
 	}
 	if refused != nil {
 		return tenantservice.AddGuestResponse{Common: *refused}
+	}
+	if member {
+		return tenantservice.AddGuestResponse{Common: features.OK(), UserID: user, Member: true}
 	}
 	identity.Changed()
 	log.With("tenantId", args.TenantID, "userId", user).Info(args.Context(), "added a guest")

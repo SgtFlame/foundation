@@ -75,6 +75,27 @@ var (
 // RefreshGrace ago only gets a new access token; one replaced earlier is
 // taken as stolen, and its whole family is revoked.
 func (s Sessions) Rotate(ctx context.Context, token string) (Session, error) {
+	return s.rotate(ctx, token, false)
+}
+
+// StartGuest begins a guest session for u (forge 68b-1): no tenant, so
+// its token is a guest's; u needs a guest membership somewhere.
+func (s Sessions) StartGuest(ctx context.Context, u User) (Session, error) {
+	tx := s.DB.WithContext(ctx)
+	if _, err := usable(tx, u.ID, 0); err != nil {
+		return Session{}, err
+	}
+	return s.issue(tx, u, 0, features.NewTSID())
+}
+
+// RotateGuest is Rotate for a guest session's refresh token (forge
+// 68b-1): it re-reads the guest memberships, and the last one gone ends
+// the session.
+func (s Sessions) RotateGuest(ctx context.Context, token string) (Session, error) {
+	return s.rotate(ctx, token, true)
+}
+
+func (s Sessions) rotate(ctx context.Context, token string, guest bool) (Session, error) {
 	var out Session
 	var reused bool
 	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -85,6 +106,9 @@ func (s Sessions) Rotate(ctx context.Context, token string) (Session, error) {
 		}
 		if err != nil {
 			return err
+		}
+		if (row.TenantID == 0) != guest {
+			return ErrBadRefresh // the other kind of session's token
 		}
 		now := s.now()
 		inGrace := row.ReplacedAt != nil && now.Sub(*row.ReplacedAt) < RefreshGrace
@@ -129,7 +153,8 @@ func (s Sessions) Rotate(ctx context.Context, token string) (Session, error) {
 	return out, err
 }
 
-// usable is the user, if they are enabled and a member of tenant.
+// usable is the user, if they are enabled and a member of tenant; for
+// tenant 0 (a guest session, forge 68b-1), a guest somewhere.
 func usable(tx *gorm.DB, userID, tenant uint64) (User, error) {
 	var u User
 	if err := tx.First(&u, userID).Error; err != nil {
@@ -142,7 +167,11 @@ func usable(tx *gorm.DB, userID, tenant uint64) (User, error) {
 		return User{}, ErrBadRefresh
 	}
 	var n int64
-	if err := tx.Model(&Membership{}).Where("tenant_id = ? AND user_id = ? AND kind <> ?", tenant, userID, KindGuest).Count(&n).Error; err != nil {
+	q := tx.Model(&Membership{}).Where("tenant_id = ? AND user_id = ? AND kind <> ?", tenant, userID, KindGuest)
+	if tenant == 0 {
+		q = tx.Model(&Membership{}).Where("user_id = ? AND kind = ?", userID, KindGuest)
+	}
+	if err := q.Count(&n).Error; err != nil {
 		return User{}, err
 	}
 	if n == 0 {
