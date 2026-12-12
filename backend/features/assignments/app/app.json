@@ -484,7 +484,7 @@
       "id": "assignee",
       "title": "Assignee",
       "agentWarning": "It lets the agent read its own assignment, plan and journal; its turns change them through the app.",
-      "description": "Granted by the app on one assignment to its agent: reads the assignment, its plan, waits, journal and calls, and through the app's turn commands starts and ends its turns, edits its plan, notes, waits, finishes or fails",
+      "description": "Granted by the app on one assignment to its agent: reads the assignment, its plan, waits, journal and calls, and through the app's turn commands starts and ends its turns, edits its plan, notes, waits, finishes or fails; the app may run an agent holding it, to wake it when a sub-assignment ends",
       "actions": [
         "entity:asgAssignment.read",
         "entity:asgAssignment.update",
@@ -508,7 +508,8 @@
         "asgEntry": "principal.hasRole('assignee', record.assignment)",
         "asgCall": "principal.hasRole('assignee', record.assignment)",
         "asgAssignment": "principal.hasRole('assignee', record.parent ?? '')"
-      }
+      },
+      "appRuns": true
     },
     {
       "id": "boardMember",

@@ -213,6 +213,67 @@
       "config": {
         "entity": "asgEntry"
       }
+    },
+    {
+      "id": "wakeJob",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + target + \"-wake-c\" + string(args?.child ?? \"\")"
+      }
+    },
+    {
+      "id": "wakeKey",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + target"
+      }
+    },
+    {
+      "id": "wakeIn",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: target, turn: 0, ended: string(args?.child ?? \"\")}"
+      }
+    },
+    {
+      "id": "wakeAs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.agent ?? \"\")"
+      }
+    },
+    {
+      "id": "wake",
+      "type": "jobs.enqueue",
+      "title": "Its next turn, as its agent (the app runs it through the Assignee role)",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
+      }
     }
   ],
   "edges": [
@@ -484,6 +545,116 @@
       "to": {
         "node": "log",
         "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "log",
+        "pin": "then"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wakeJob",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "wakeJob",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wakeKey",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wakeIn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "wakeIn",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "wakeAs",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeJob",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeAs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "as"
       }
     }
   ]
