@@ -148,7 +148,8 @@
           {
             "id": "state",
             "name": "state",
-            "type": "json"
+            "type": "json",
+            "optional": true
           }
         ]
       }
