@@ -15,6 +15,7 @@
       },
       "config": {
         "entity": "nexusSpaceMember",
+        "ownChanges": true,
         "events": [
           "created",
           "updated",
@@ -128,6 +129,27 @@
       }
     },
     {
+      "id": "tuser",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(rec.user ?? \"\")"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The member's tenant roles, for audiences",
+      "position": {
+        "x": 1020,
+        "y": 800
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -136,7 +158,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let user = string(rec.user ?? \"\");\nlet creator = string(rec._createdBy ?? \"\");\nlet owner = string(space?.owner ?? \"\");\nlet mods = map(filter(grants ?? [], #.role == \"spaceModerator\"), string(#.user ?? \"\"));\nlet held = map(filter(grants ?? [], #.role == \"spaceMember\"), string(#.user ?? \"\"));\nlet role = string(rec.role ?? \"member\");\nlet open = !(space?.private ?? false);\nlet vouched = creator == owner || creator in mods || (open \u0026\u0026 creator == user);\nlet moderates = (role == \"moderator\" || role == \"owner\") \u0026\u0026 (creator == owner || creator in mods);\nlet joined = map(mine ?? [], string(#.channel ?? \"\"));\nlet shared = filter(chans ?? [], !(#.archived ?? false) \u0026\u0026 (!(#.private ?? false) || (#.spaceOpen ?? false)));\nlet made = kind == \"created\" \u0026\u0026 space != nil \u0026\u0026 user != \"\" \u0026\u0026 vouched;\nlet gone = kind == \"deleted\" \u0026\u0026 user != \"\";\nlet changer = string(rec._updatedBy ?? \"\");\nlet was = string(old?.role ?? \"\");\nlet raised = kind == \"updated\" \u0026\u0026 space != nil \u0026\u0026 user != \"\" \u0026\u0026 was != role \u0026\u0026 (role == \"moderator\") \u0026\u0026 changer == owner;\nlet lowered = kind == \"updated\" \u0026\u0026 user != \"\" \u0026\u0026 was != role \u0026\u0026 !(role in [\"moderator\", \"owner\"]) \u0026\u0026 (changer == owner || creator == owner || changer in mods);\n{creates: made ? map(filter(shared, !(string(#._id) in joined)), ({target: string(#._id) + \"-\" + user, args: {entity: \"nexusMember\", values: {channel: string(#._id), user: user, role: \"member\", private: #.private ?? false, owner: #.owner, seen: 0}}})) : [],\n grants: raised \u0026\u0026 !(user in mods) ? [{user: user, role: \"spaceModerator\", entity: \"nexusSpace\", record: sid}] : made ? concat(user in held ? [] : [{user: user, role: \"spaceMember\", entity: \"nexusSpace\", record: sid}],\n                       moderates \u0026\u0026 !(user in mods) ? [{user: user, role: \"spaceModerator\", entity: \"nexusSpace\", record: sid}] : [],\n                       map(filter(shared, #.spaceOpen ?? false), ({user: user, role: \"member\", entity: \"nexusChannel\", record: string(#._id)}))) : [],\n deletes: gone ? map(filter(shared, string(#._id) in joined), ({target: string(#._id) + \"-\" + user, args: {entity: \"nexusMember\"}})) : [],\n revokes: lowered \u0026\u0026 user in mods ? [{user: user, role: \"spaceModerator\", entity: \"nexusSpace\", record: sid}] : gone ? concat(user in held ? [{user: user, role: \"spaceMember\", entity: \"nexusSpace\", record: sid}] : [],\n                        user in mods ? [{user: user, role: \"spaceModerator\", entity: \"nexusSpace\", record: sid}] : [],\n                        map(filter(shared, (#.spaceOpen ?? false) \u0026\u0026 string(#._id) in joined), ({user: user, role: \"member\", entity: \"nexusChannel\", record: string(#._id)}))) : []}\n"
+        "expr": "let user = string(rec.user ?? \"\");\nlet creator = string(rec._createdBy ?? \"\");\nlet owner = string(space?.owner ?? \"\");\nlet mods = map(filter(grants ?? [], #.role == \"spaceModerator\"), string(#.user ?? \"\"));\nlet held = map(filter(grants ?? [], #.role == \"spaceMember\"), string(#.user ?? \"\"));\nlet role = string(rec.role ?? \"member\");\nlet open = !(space?.private ?? false);\nlet theld = map(troles ?? [], \"role:\" + string(#));\nlet audRole = max(concat([0], map(filter(space?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in theld), min({viewer: 1, writer: 2, moderator: 3}[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(rec.via ?? \"\") == \"audience\" \u0026\u0026 creator == user \u0026\u0026 audRole \u003e 0;\nlet vouched = creator == owner || creator in mods || (open \u0026\u0026 creator == user) || viaAud;\nlet moderates = (role == \"moderator\" || role == \"owner\") \u0026\u0026 (creator == owner || creator in mods || (viaAud \u0026\u0026 audRole \u003e= 3));\nlet joined = map(mine ?? [], string(#.channel ?? \"\"));\nlet shared = filter(chans ?? [], !(#.archived ?? false) \u0026\u0026 (!(#.private ?? false) || (#.spaceOpen ?? false)));\nlet made = kind == \"created\" \u0026\u0026 space != nil \u0026\u0026 user != \"\" \u0026\u0026 vouched;\nlet gone = kind == \"deleted\" \u0026\u0026 user != \"\";\nlet changer = string(rec._updatedBy ?? \"\");\nlet was = string(old?.role ?? \"\");\nlet raised = kind == \"updated\" \u0026\u0026 space != nil \u0026\u0026 user != \"\" \u0026\u0026 was != role \u0026\u0026 (role == \"moderator\") \u0026\u0026 (changer == owner || (viaAud \u0026\u0026 audRole \u003e= 3));\nlet lowered = kind == \"updated\" \u0026\u0026 user != \"\" \u0026\u0026 was != role \u0026\u0026 !(role in [\"moderator\", \"owner\"]) \u0026\u0026 (changer == owner || creator == owner || changer in mods || (string(rec.via ?? \"\") == \"audience\" \u0026\u0026 audRole \u003c 3));\n{creates: made ? map(filter(shared, !(string(#._id) in joined)), ({target: string(#._id) + \"-\" + user, args: {entity: \"nexusMember\", values: {channel: string(#._id), user: user, role: \"member\", private: #.private ?? false, owner: #.owner, seen: 0}}})) : [],\n grants: raised \u0026\u0026 !(user in mods) ? [{user: user, role: \"spaceModerator\", entity: \"nexusSpace\", record: sid}] : made ? concat(user in held ? [] : [{user: user, role: \"spaceMember\", entity: \"nexusSpace\", record: sid}],\n                       moderates \u0026\u0026 !(user in mods) ? [{user: user, role: \"spaceModerator\", entity: \"nexusSpace\", record: sid}] : [],\n                       map(filter(shared, #.spaceOpen ?? false), ({user: user, role: \"member\", entity: \"nexusChannel\", record: string(#._id)}))) : [],\n deletes: gone ? map(filter(shared, string(#._id) in joined), ({target: string(#._id) + \"-\" + user, args: {entity: \"nexusMember\"}})) : [],\n revokes: lowered \u0026\u0026 user in mods ? [{user: user, role: \"spaceModerator\", entity: \"nexusSpace\", record: sid}] : gone ? concat(user in held ? [{user: user, role: \"spaceMember\", entity: \"nexusSpace\", record: sid}] : [],\n                        user in mods ? [{user: user, role: \"spaceModerator\", entity: \"nexusSpace\", record: sid}] : [],\n                        map(filter(shared, (#.spaceOpen ?? false) \u0026\u0026 string(#._id) in joined), ({user: user, role: \"member\", entity: \"nexusChannel\", record: string(#._id)}))) : []}\n"
       }
     },
     {
@@ -1009,6 +1031,46 @@
       "to": {
         "node": "take",
         "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tuser",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "tuser",
+        "pin": "value"
+      },
+      "to": {
+        "node": "troles",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "troles"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "member"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tmember"
       }
     }
   ]

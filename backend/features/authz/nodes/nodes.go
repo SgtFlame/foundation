@@ -26,6 +26,8 @@ const (
 	GrantID   = "authz.grantRole"
 	RevokeID  = "authz.revokeRole"
 	HasRoleID = "authz.hasRole"
+	// TenantRolesID is Tenant roles (forge 68a-2).
+	TenantRolesID = "authz.tenantRoles"
 	// CanID tells whether the run's principal holds an action (forge 15b)
 	CanID = "authz.can"
 	// GrantsID lists the grants on an entity type's records (forge 18a)
@@ -46,6 +48,7 @@ var inPins = []cognition.Pin{
 
 // Contribute registers the nodes.
 func Contribute(reg *extensions.Registry) {
+	contributeTenantRoles(reg)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: CanID, Source: source, Order: 975}, Title: "May", Category: "Access",
 		Description: "Whether the run's principal holds an action on a resource (the tenant when none is given), as authz.Check decides it (forge 15b): for a page to show a control only to those who may use it, such as the agent editor's Customize, which needs cognition.write and cognition.publish. The server still checks every command; this only decides what to show.",
@@ -180,6 +183,43 @@ func Contribute(reg *extensions.Registry) {
 			}
 			record, _ := cognition.Get[string](in, "record")
 			return cognition.Values{"has": authz.HasRole(x.Context(), x.Principal, role, record)}, "", nil
+		},
+	})
+}
+
+// contributeTenantRoles registers Tenant roles (forge 68a-2).
+func contributeTenantRoles(reg *extensions.Registry) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: TenantRolesID, Source: source, Order: 963}, Title: "Tenant roles", Category: "Access",
+		Description: "The tenant roles a person holds on their tenant (built-in, custom and contributed, by id as text) and whether they are a member rather than a guest (forge 68a-2), for an app that gives something to everyone holding a role, such as a Nexus space's audiences, checked at each request. The run's principal by default; another person's (the user input) only for an app's own principal or the service, as a trigger acting for that person. A guest holds none here.",
+		Example:     "Tenant roles of the sender, then the space's audiences matched against them",
+		Examples:    cognition.ConfigExample(TenantRolesID, `{}`),
+		Tags:        []string{"rbac", "role", "audience", "tenant"},
+		Kinds:       append([]string{livenodes.KindCommand, livenodes.KindQuery}, kinds...),
+		Sample:      cognition.Values{"roles": []any{"8"}, "member": true},
+		Pins: cognition.Pins{In: []cognition.Pin{
+			{ID: "user", Name: "User", Type: "string", Optional: true, Description: "Another person's user id; the run's principal when empty"},
+		}, Out: []cognition.Pin{
+			cognition.DataPin("roles", "Roles", "json", "The ids of the tenant roles held on the tenant, as text"),
+			cognition.DataPin("member", "Member", "bool", "Whether they are a member of the tenant, not a guest"),
+		}},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			p := x.Principal
+			if u, _ := cognition.Get[string](in, "user"); strings.TrimSpace(u) != "" && strings.TrimSpace(u) != strconv.FormatUint(p.UserID, 10) {
+				if p.Kind != features.PrincipalApp && p.Kind != features.PrincipalService {
+					return cognition.Values{"roles": []any{}, "member": false}, "", nil
+				}
+				id, err := strconv.ParseUint(strings.TrimSpace(u), 10, 64)
+				if err != nil {
+					return cognition.Values{"roles": []any{}, "member": false}, "", nil
+				}
+				p = authz.MarkGuest(x.Context(), features.Principal{Kind: features.PrincipalUser, UserID: id, TenantID: p.TenantID})
+			}
+			roles := []any{}
+			for _, r := range authz.TenantRoles(x.Context(), p) {
+				roles = append(roles, r)
+			}
+			return cognition.Values{"roles": roles, "member": authz.IsMember(p)}, "", nil
 		},
 	})
 }
