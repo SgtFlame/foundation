@@ -82,7 +82,7 @@ The `assignee` role reaches the assignment's steps, waits, journal and calls thr
 
 **In every turn.** The turn job reads the tree's boards as the agent and gives the turn the ones its assignment is on (`facts.boards`: id, title, role, version, whether the draft changed since, the draft up to 6000 characters); the turn's prompt shows each as `## Board: <title> (<id>…)`, and the agent graph offers `boardRead`, `boardEdit`, `boardCommit` and `boardOpen`.
 
-Not built yet: the Lead (49e-3), the status card and outside chats (49b-2), workers in containers (see the plan's slices).
+Not built yet: the status card and outside chats (49b-2), workers in containers (see the plan's slices).
 
 ## Built in forge 49e-2
 
@@ -95,3 +95,13 @@ Not built yet: the Lead (49e-3), the status card and outside chats (49b-2), work
 **Claims.** Before working on an item, an agent claims it on a board with `assignments.board.claim {board, item}` (tool `claim`): the claim (`asgClaim`) is `<board>-c-<slug of the item>`, so two assignments naming the same item name the same record, and the bus's expected sequence lets only one of them hold it; the other is refused with *already claimed by …*. `assignments.board.release` (tool `release`) gives it back, and the `onClaimsEnded` trigger releases an ended assignment's claims. Every turn's facts give each board its held claims and its open discussions (the last four posts), and the prompt shows them under the board.
 
 **Hand-off.** `assignments.agent.handOff {agent, agentEntity?, note?}` (tool `handOff`), from the assignment's running turn, names another agent the current one may use (`agent.use`, or its creator); when the turn ends, `assignments.turn.end` moves the assignment to that agent (`agent`, `agentEntity`, `agentName`), records `handOff {from, to, note, at, done}` with a log entry, and enqueues the next turn as the new agent. The `onHandOff` trigger grants it the *Assignee* role and puts it on the boards the assignment is on. Plan, steps, transcript and boards stay with the assignment.
+
+## Built in forge 49e-3
+
+**The Lead.** An assignment made with `lead: true` (`assignments.create`, or spawn's `lead` for a sub-team's lead) runs its turns with the editable agent graph `assignments-lead` in place of `assignments-turnAgent` (the turn job's *Call graph* override; same inputs and outputs, so a customized Lead must keep them). It runs at the Deep level and is told to plan the goal as parts, list the agents it may give work to, spawn each part to the agent whose description fits it (a part with several pieces to a lead of its own on a new board), keep the plan and who does what on the tree's board, wait, review each result against the goal, ask for rework or give a failed part to another agent, and finish when the parts together meet it. Everything else about its turns (facts, boards, transcript, budget) is a turn's.
+
+**Choosing agents.** The `agents` tool (`fn-assignments-agents`) lists the agents the calling agent may run, through Foundation's *Agents to use* node (`authz.agentsToUse`): the tenant's agents for which *May use agent* holds, each `{id, name, entity, app, description, self}`, the description being the agent record's `description`, `purpose` or `instructions` field (up to 400 characters). An agent type that wants to be chosen well gives its records a `description`.
+
+**Rework.** The `rework` tool (`fn-assignments-rework`) asks for an ended sub-assignment to be done again: it spawns a new sub-assignment on the same agent with `assignments.agent.spawn {reworkOf}`, its goal the old goal, the old result (or error) and the feedback, so the parent waits for it as for any other. Spawn refuses a `reworkOf` that is not an ended sub-assignment of the parent. A turn's facts give each sub-assignment its agent, `lead` and `reworkOf`, and the prompt shows them.
+
+**Waking a lead.** A sub-assignment on an agent that may not run its parent's agent cannot wake it when it ends (as decided for 49c-1, until 49i): the parent's wait meets at its timeout, where the ended children count. So the Lead is told to wait for such children with `minutes`.

@@ -96,6 +96,19 @@
       "description": "A hand-off its agent asked for in a turn (49e-2): {agent, agentEntity, note}; done when its turn ends"
     },
     {
+      "id": "lead",
+      "name": "Leads",
+      "type": "bool",
+      "description": "Whether its turns run the Lead's graph (49e-3), assignments-lead: it plans, gives parts to other agents by their descriptions, reviews their results and asks for rework",
+      "default": false
+    },
+    {
+      "id": "reworkOf",
+      "name": "Rework of",
+      "type": "text",
+      "description": "The sub-assignment of the same parent it redoes (49e-3), with what to change in its goal"
+    },
+    {
       "id": "parent",
       "name": "Parent",
       "type": "relation",

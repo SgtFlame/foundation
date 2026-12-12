@@ -7,6 +7,7 @@ package authznodes
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -34,6 +35,8 @@ const (
 	MayUseAgentID = "authz.mayUseAgent"
 	// GrantsID lists the grants on an entity type's records (forge 18a)
 	GrantsID = "authz.grants"
+	// AgentsToUseID lists the agents the run's principal may run (forge 49e-3)
+	AgentsToUseID = "authz.agentsToUse"
 )
 
 var kinds = []string{livenodes.KindAction, livenodes.KindTrigger, uinodes.KindHandler, cognition.KindFunction, cognition.KindAgent}
@@ -94,6 +97,44 @@ func Contribute(reg *extensions.Registry) {
 				return cognition.Values{"allowed": false, "reason": "you may not run agent " + s}, "", nil
 			}
 			return cognition.Values{"allowed": true, "reason": ""}, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: AgentsToUseID, Source: source, Order: 977}, Title: "Agents to use", Category: "Access",
+		Description: "The tenant's agents the run's principal may run, as May use agent decides it (forge 49e-3), each with what its record says it does: for a lead agent to give work to others by their descriptions. An agent's own run lists itself too, marked self.",
+		Example:     "Agents to use, for the Lead's agents tool, which the model reads before it spawns sub-assignments",
+		Tags:        []string{"rbac", "agent", "delegate", "list"},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{{ID: "entity", Name: "Entity", Type: "string", Optional: true, Description: "Only agents whose records are of this entity type; every type when empty"}},
+			Out: []cognition.Pin{cognition.DataPin("agents", "Agents", "json",
+				"[{id, name, entity, app, description, self}], at most 100, by name; description is the record's description, purpose or instructions, cut to 400 characters")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			entity, _ := cognition.Get[string](in, "entity")
+			all, err := authz.ListAgents(x.Context(), x.Principal.TenantID)
+			if err != nil {
+				return nil, "", err
+			}
+			out := []any{}
+			for _, a := range all {
+				if len(out) >= 100 {
+					break
+				}
+				if e := strings.TrimSpace(entity); e != "" && a.Entity != e {
+					continue
+				}
+				full, err := authz.MayUseAgent(x.Context(), x.Principal, a.ID)
+				if err != nil {
+					continue
+				}
+				out = append(out, map[string]any{
+					"id": strconv.FormatUint(a.ID, 10), "name": a.Name, "entity": a.Entity, "app": a.App,
+					"description": agentDescription(full.Record),
+					"self":        x.Principal.Kind == features.PrincipalAgent && x.Principal.AgentID == a.ID,
+				})
+			}
+			sortByName(out)
+			return cognition.Values{"agents": out}, "", nil
 		},
 	})
 	cognition.Nodes.Register(reg, cognition.NodeType{
@@ -403,4 +444,25 @@ func prepare(x *cognition.Exec, in cognition.Values) (*authz.Policy, grantArgs, 
 		return nil, a, fail("%s cannot be granted on %s", a.role.Name, a.resource)
 	}
 	return pol, a, nil
+}
+
+// agentDescription is what an agent's record says it does, for a model
+// choosing whom to give work to.
+func agentDescription(r map[string]any) string {
+	for _, k := range []string{"description", "purpose", "instructions"} {
+		if v, ok := r[k].(string); ok && strings.TrimSpace(v) != "" {
+			v = strings.TrimSpace(v)
+			if rs := []rune(v); len(rs) > 400 {
+				v = string(rs[:400]) + "…"
+			}
+			return v
+		}
+	}
+	return ""
+}
+
+func sortByName(l []any) {
+	sort.SliceStable(l, func(i, j int) bool {
+		return strings.ToLower(l[i].(map[string]any)["name"].(string)) < strings.ToLower(l[j].(map[string]any)["name"].(string))
+	})
 }

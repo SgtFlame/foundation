@@ -375,6 +375,20 @@
       "description": "Hands this assignment to another agent you may use, when you lack a tool or grant it needs: agent (its id), agentEntity (its record's type; yours when left out), note (what it should know). Its plan, journal and boards stay; end your turn after it."
     },
     {
+      "name": "agents",
+      "graph": "fn-assignments-agents",
+      "title": "Agents to give work to",
+      "effect": "read",
+      "description": "Lists the agents you may give sub-assignments to, each with its id, entity type and what it does: read it before you spawn, and give each part to the agent whose description fits it."
+    },
+    {
+      "name": "rework",
+      "graph": "fn-assignments-rework",
+      "title": "Ask for rework",
+      "effect": "write",
+      "description": "Asks for a sub-assignment of yours that ended short of its goal to be done again: child (its id), feedback (what to change), costUsd and turns (out of what your budget has left). A new sub-assignment on the same agent gets its goal, its result and your feedback; wait for it as for any other."
+    },
+    {
       "name": "finish",
       "graph": "fn-assignments-finish",
       "title": "Finish the assignment",

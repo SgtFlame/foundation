@@ -431,7 +431,7 @@ func (f *fixture) agent(name, autonomy string) string {
 	f.t.Helper()
 	f.botOnce.Do(func() {
 		res := f.doAs(user(owner), "entity.create", "bot", map[string]any{"name": "Bot", "titleField": "name", "fields": []map[string]any{
-			{"name": "name", "type": "text"}, {"name": "autonomy", "type": "text"}, {"name": "principal", "type": "principal", "kind": "agent"}}})
+			{"name": "name", "type": "text"}, {"name": "autonomy", "type": "text"}, {"name": "description", "type": "text"}, {"name": "principal", "type": "principal", "kind": "agent"}}})
 		if res.Common.Code >= 300 {
 			f.t.Fatalf("the agent type: %s %+v", res.Common.Message, res.Problems)
 		}
