@@ -1,0 +1,551 @@
+{
+  "id": "cmd-assignments-setBudget",
+  "name": "assignments.setBudget",
+  "description": "Sets the target assignment's budget (forge 49a-1): costUsd, turns, until (RFC 3339), each within the app's ceilings and not below what is spent. One paused by its budget or deadline goes back to work once they allow it. Its askers and managers change it; refused once it has ended.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "setBudget",
+    "title": "Change an assignment's budget",
+    "description": "Sets the target assignment's budget (forge 49a-1): costUsd, turns, until (RFC 3339), each within the app's ceilings and not below what is spent. One paused by its budget or deadline goes back to work once they allow it. Its askers and managers change it; refused once it has ended.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "costUsd": {
+          "type": "number",
+          "description": "The most its turns may cost, in US dollars"
+        },
+        "turns": {
+          "type": "integer",
+          "description": "The most turns it may take"
+        },
+        "until": {
+          "type": "string",
+          "description": "Its deadline, RFC 3339"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "tenantId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tenant\""
+      }
+    },
+    {
+      "id": "isMgr",
+      "type": "authz.hasRole",
+      "title": "Holds Assignment manager",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "role": "manager"
+      }
+    },
+    {
+      "id": "isAsker",
+      "type": "authz.hasRole",
+      "title": "Holds Asker on it",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "role": "asker"
+      }
+    },
+    {
+      "id": "maxUsd",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "app": "assignments",
+        "key": "maxUsd"
+      }
+    },
+    {
+      "id": "maxTurns",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "app": "assignments",
+        "key": "maxTurns"
+      }
+    },
+    {
+      "id": "maxDays",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "app": "assignments",
+        "key": "maxDays"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\nlet usd = a.costUsd != nil ? float(a.costUsd) : float(a0?.budgetUsd ?? 0);\nlet turns = a.turns != nil ? int(a.turns) : int(a0?.budgetTurns ?? 0);\nlet until = a.until != nil ? date(string(a.until)).UTC().Format(\"2006-01-02T15:04:05Z\") : string(a0?.until ?? \"\");\nlet ceilingAt = date(clock).UTC().Add(duration(string(int(maxDays ?? 90) * 24) + \"h\"));\nlet byBudget = st == \"paused\" \u0026\u0026 string(a0?.pausedWhy ?? \"\") in [\"budget\", \"deadline\"];\nlet fits = usd \u003e float(a0?.spentUsd ?? 0) \u0026\u0026 turns \u003e int(a0?.spentTurns ?? 0) \u0026\u0026 (until == \"\" || date(until) \u003e date(clock));\nlet back = string(a0?.pausedFrom ?? \"\") in [\"planning\", \"working\", \"waiting\"] ? string(a0?.pausedFrom) : \"working\";\n{problem: a0 == nil ? \"there is no assignment \" + target : !may ? \"only its askers and managers change its budget\" : ended ? \"it has already ended (\" + st + \")\"\n   : usd \u003c float(a0?.spentUsd ?? 0) ? \"it has already spent $\" + string(a0?.spentUsd) : usd \u003e float(maxUsd ?? 50) ? \"the budget is at most $\" + string(maxUsd ?? 50)\n   : turns \u003c int(a0?.spentTurns ?? 0) ? \"it has already taken \" + string(a0?.spentTurns) + \" turns\" : turns \u003e int(maxTurns ?? 500) ? \"the turns are at most \" + string(maxTurns ?? 500)\n   : until != \"\" \u0026\u0026 date(until) \u003e ceilingAt ? \"the deadline is at most \" + string(maxDays ?? 90) + \" days away\" : \"\",\n set: byBudget \u0026\u0026 fits ? {budgetUsd: usd, budgetTurns: turns, until: until, status: back, pausedFrom: \"\", pausedWhy: \"\"} : {budgetUsd: usd, budgetTurns: turns, until: until},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: \"system\", text: \"Budget set to $\" + string(usd) + \", \" + string(turns) + \" turns\" + (until == \"\" ? \"\" : \", until \" + until), byKind: \"person\", byUser: string(me), read: true, at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The assignment",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-e\" + string(id)"
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Its journal entry",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "tenantId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isMgr",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "isAsker",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "isMgr",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mgr"
+      }
+    },
+    {
+      "from": {
+        "node": "isAsker",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "asker"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "maxUsd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "maxUsd"
+      }
+    },
+    {
+      "from": {
+        "node": "maxTurns",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "maxTurns"
+      }
+    },
+    {
+      "from": {
+        "node": "maxDays",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "maxDays"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    }
+  ]
+}

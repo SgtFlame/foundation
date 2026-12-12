@@ -1,0 +1,112 @@
+{
+  "id": "asgStep",
+  "name": "Step",
+  "owner": "app:assignments",
+  "description": "One step of an assignment's plan (forge 49a), in order: what is to be done, who does it (the agent, a child assignment or a person) and how far it is. Its askers edit, add, move and remove steps with the app's commands; the agent edits them through its turn tools.",
+  "titleField": "text",
+  "fields": [
+    {
+      "id": "assignment",
+      "name": "Assignment",
+      "type": "relation",
+      "description": "The assignment it belongs to",
+      "required": true,
+      "relation": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "rank",
+      "name": "Position",
+      "type": "rank",
+      "description": "Its place in the plan, set only by moving it",
+      "scope": "assignment"
+    },
+    {
+      "id": "text",
+      "name": "Step",
+      "type": "text",
+      "description": "What is to be done",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "How far it is",
+      "required": true,
+      "options": [
+        {
+          "id": "todo",
+          "name": "To do"
+        },
+        {
+          "id": "doing",
+          "name": "Doing"
+        },
+        {
+          "id": "done",
+          "name": "Done"
+        },
+        {
+          "id": "skipped",
+          "name": "Skipped"
+        }
+      ]
+    },
+    {
+      "id": "ownerKind",
+      "name": "Done by",
+      "type": "enum",
+      "description": "Who does it",
+      "options": [
+        {
+          "id": "agent",
+          "name": "The agent"
+        },
+        {
+          "id": "child",
+          "name": "A sub-assignment"
+        },
+        {
+          "id": "person",
+          "name": "A person"
+        }
+      ]
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "text",
+      "description": "The child assignment's id or the person's user id"
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "text",
+      "description": "A note on it, such as why it was skipped"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_assignment",
+      "fields": [
+        "assignment",
+        "rank"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment)",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.kind == 'user'",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.kind == 'user'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.kind == 'user'",
+    "commands": [
+      "assignments.step.add",
+      "assignments.step.update",
+      "assignments.step.move",
+      "assignments.step.remove"
+    ]
+  }
+}

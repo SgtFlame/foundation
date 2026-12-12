@@ -1,0 +1,263 @@
+{
+  "id": "assignments",
+  "name": "Assignments",
+  "icon": "assignment",
+  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. A library app other apps' agents take assignments in.",
+  "entities": [
+    "asgAssignment",
+    "asgStep",
+    "asgWait",
+    "asgEntry",
+    "asgCall"
+  ],
+  "commands": [
+    {
+      "type": "create",
+      "graph": "cmd-assignments-create",
+      "action": "entity:asgAssignment.create",
+      "title": "Give an assignment",
+      "description": "Gives an agent an assignment, its target the new assignment's id: title and goal (the asker's words), the agent (agentEntity and agent, an agent the caller may use), where it reports (home {kind, entity, id, link}), followers (user ids), a budget (costUsd, turns, days; the app's defaults when left out, at most its ceilings) and autonomy propose to hold its writes for approval. It starts in planning; its first turn plans."
+    },
+    {
+      "type": "steer",
+      "graph": "cmd-assignments-steer",
+      "action": "entity:asgAssignment.update",
+      "title": "Steer an assignment",
+      "description": "Gives the target assignment a steer note (text): what to change, skip or add. Its next turn reads it before anything else. Only its askers (and managers) steer; refused once it has ended."
+    },
+    {
+      "type": "pause",
+      "graph": "cmd-assignments-pause",
+      "action": "entity:asgAssignment.update",
+      "title": "Pause an assignment",
+      "description": "Pauses the target assignment: no new turn starts until it is resumed (a turn running ends first). Its askers and managers pause; refused once it has ended."
+    },
+    {
+      "type": "resume",
+      "graph": "cmd-assignments-resume",
+      "action": "entity:asgAssignment.update",
+      "title": "Resume an assignment",
+      "description": "Resumes the target paused assignment where it was (planning, working or waiting). Its askers and managers resume; one paused by its budget or deadline resumes only once they are raised."
+    },
+    {
+      "type": "cancel",
+      "graph": "cmd-assignments-cancel",
+      "action": "entity:asgAssignment.update",
+      "title": "Cancel an assignment",
+      "description": "Cancels the target assignment for good, with an optional reason: no turn starts again and its waits are dropped (its children too, from 49c). Its askers and managers cancel."
+    },
+    {
+      "type": "setBudget",
+      "graph": "cmd-assignments-setBudget",
+      "action": "entity:asgAssignment.update",
+      "title": "Change an assignment's budget",
+      "description": "Sets the target assignment's budget: costUsd, turns, until (RFC 3339), each at most the app's ceilings and not below what is spent. An assignment paused by its budget or deadline goes back to work once they allow it. Its askers and managers change it."
+    },
+    {
+      "type": "answer",
+      "graph": "cmd-assignments-answer",
+      "action": "entity:asgAssignment.update",
+      "title": "Answer an assignment",
+      "description": "Answers the target assignment's question (text, or a choice): its next turn reads the answer. Its askers and managers answer."
+    },
+    {
+      "type": "step.add",
+      "graph": "cmd-assignments-step-add",
+      "action": "entity:asgStep.create",
+      "title": "Add a step",
+      "description": "Adds a step to an assignment's plan, its target the new step's id: assignment, text, after (a step's id; last when left out), ownerKind and owner. Its askers and managers add steps."
+    },
+    {
+      "type": "step.update",
+      "graph": "cmd-assignments-step-update",
+      "action": "entity:asgStep.update",
+      "title": "Change a step",
+      "description": "Changes the target step: text, status (todo, doing, done, skipped), note. Its assignment's askers and managers change steps."
+    },
+    {
+      "type": "step.move",
+      "graph": "cmd-assignments-step-move",
+      "action": "entity:asgStep.update",
+      "title": "Move a step",
+      "description": "Moves the target step in its plan: after or before another step of the same assignment. Its assignment's askers and managers move steps."
+    },
+    {
+      "type": "step.remove",
+      "graph": "cmd-assignments-step-remove",
+      "action": "entity:asgStep.delete",
+      "title": "Remove a step",
+      "description": "Removes the target step from its plan. Its assignment's askers and managers remove steps."
+    }
+  ],
+  "roles": [
+    {
+      "id": "manager",
+      "title": "Assignment manager",
+      "installer": true,
+      "description": "Reads every assignment and pauses, resumes, cancels and changes any",
+      "actions": [
+        "entity:asgAssignment.*",
+        "entity:asgStep.*",
+        "entity:asgWait.*",
+        "entity:asgEntry.*",
+        "entity:asgCall.*"
+      ]
+    },
+    {
+      "id": "member",
+      "title": "Member",
+      "members": true,
+      "description": "Held by every member of the tenant without a grant: gives agents assignments and reads, steers and edits those they asked for or follow (the types' access rules keep each to their own)",
+      "actions": [
+        "entity:asgAssignment.read",
+        "entity:asgAssignment.create",
+        "entity:asgAssignment.update",
+        "entity:asgStep.read",
+        "entity:asgStep.create",
+        "entity:asgStep.update",
+        "entity:asgStep.delete",
+        "entity:asgWait.read",
+        "entity:asgEntry.read",
+        "entity:asgEntry.create",
+        "entity:asgCall.read"
+      ]
+    },
+    {
+      "id": "asker",
+      "title": "Asker",
+      "description": "Granted by the app on one assignment to who gave it: reads it with its plan, journal and calls, steers it and edits its plan",
+      "actions": [
+        "entity:asgAssignment.read",
+        "entity:asgAssignment.update",
+        "entity:asgStep.read",
+        "entity:asgStep.create",
+        "entity:asgStep.update",
+        "entity:asgStep.delete",
+        "entity:asgWait.read",
+        "entity:asgEntry.read",
+        "entity:asgEntry.create",
+        "entity:asgCall.read"
+      ]
+    },
+    {
+      "id": "follower",
+      "title": "Follower",
+      "description": "Granted by the app on one assignment to its followers: reads it with its plan, journal and calls",
+      "actions": [
+        "entity:asgAssignment.read",
+        "entity:asgStep.read",
+        "entity:asgWait.read",
+        "entity:asgEntry.read",
+        "entity:asgCall.read"
+      ]
+    },
+    {
+      "id": "assignee",
+      "title": "Assignee",
+      "agentWarning": "It lets the agent read its own assignment, plan and journal; its turns change them through the app.",
+      "description": "Granted by the app on one assignment to its agent: reads the assignment, its plan, waits, journal and calls",
+      "actions": [
+        "entity:asgAssignment.read",
+        "entity:asgStep.read",
+        "entity:asgWait.read",
+        "entity:asgEntry.read",
+        "entity:asgCall.read"
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "onAssignment",
+      "graph": "assignments-onAssignment",
+      "title": "An assignment was given",
+      "description": "Grants the asker, the followers and the agent their roles on a new assignment, as the app."
+    }
+  ],
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "defaultUsd": {
+          "type": "number",
+          "title": "Default budget, USD",
+          "description": "What an assignment may cost when its asker names no budget",
+          "min": 0
+        },
+        "defaultTurns": {
+          "type": "integer",
+          "title": "Default turns",
+          "description": "How many turns an assignment may take when its asker names no budget",
+          "min": 1
+        },
+        "defaultDays": {
+          "type": "integer",
+          "title": "Default days",
+          "description": "How many days an assignment has when its asker names no deadline",
+          "min": 1
+        },
+        "maxUsd": {
+          "type": "number",
+          "title": "Largest budget, USD",
+          "description": "The most anyone may give one assignment",
+          "min": 0
+        },
+        "maxTurns": {
+          "type": "integer",
+          "title": "Most turns",
+          "description": "The most turns anyone may give one assignment",
+          "min": 1
+        },
+        "maxDays": {
+          "type": "integer",
+          "title": "Longest, days",
+          "description": "The furthest deadline anyone may give one assignment",
+          "min": 1
+        },
+        "maxDepth": {
+          "type": "integer",
+          "title": "Deepest sub-assignment",
+          "description": "How many levels of sub-assignments a tree may have",
+          "min": 0,
+          "max": 10
+        },
+        "maxChildren": {
+          "type": "integer",
+          "title": "Most children",
+          "description": "How many sub-assignments one assignment may spawn",
+          "min": 0,
+          "max": 100
+        },
+        "maxActive": {
+          "type": "integer",
+          "title": "Most at once per agent",
+          "description": "How many assignments one agent works on at once; more wait their turn",
+          "min": 1
+        },
+        "standingUsdPerDay": {
+          "type": "number",
+          "title": "Standing budget, USD a day",
+          "description": "What a standing assignment may spend a day",
+          "min": 0
+        }
+      }
+    },
+    "defaults": {
+      "defaultUsd": 3,
+      "defaultTurns": 50,
+      "defaultDays": 7,
+      "maxUsd": 50,
+      "maxTurns": 500,
+      "maxDays": 90,
+      "maxDepth": 3,
+      "maxChildren": 10,
+      "maxActive": 5,
+      "standingUsdPerDay": 1
+    }
+  },
+  "requires": {
+    "primitives": [
+      "mui",
+      "record"
+    ]
+  }
+}

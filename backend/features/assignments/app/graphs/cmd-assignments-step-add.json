@@ -1,0 +1,607 @@
+{
+  "id": "cmd-assignments-step-add",
+  "name": "assignments.step.add",
+  "description": "Adds a step to an assignment's plan (forge 49a-1), its target the new step's id: assignment, text, after (a step's id; last when left out), ownerKind (agent, child, person) and owner. Its askers and managers add steps; refused once it has ended.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "step.add",
+    "title": "Add a step",
+    "description": "Adds a step to an assignment's plan (forge 49a-1), its target the new step's id: assignment, text, after (a step's id; last when left out), ownerKind (agent, child, person) and owner. Its askers and managers add steps; refused once it has ended.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "assignment": {
+          "type": "string",
+          "description": "The assignment's id"
+        },
+        "text": {
+          "type": "string",
+          "description": "What is to be done"
+        },
+        "after": {
+          "type": "string",
+          "description": "The step it goes after; last when left out"
+        },
+        "ownerKind": {
+          "type": "string",
+          "description": "agent, child or person"
+        },
+        "owner": {
+          "type": "string",
+          "description": "The child assignment's id or the person's user id"
+        }
+      },
+      "required": [
+        "assignment",
+        "text"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgStep",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "tenantId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tenant\""
+      }
+    },
+    {
+      "id": "isMgr",
+      "type": "authz.hasRole",
+      "title": "Holds Assignment manager",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "role": "manager"
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let x = trim(string(args?.assignment ?? \"\")); x == \"\" ? \"0\" : x"
+      }
+    },
+    {
+      "id": "isAsker",
+      "type": "authz.hasRole",
+      "title": "Holds Asker on its assignment",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "role": "asker"
+      }
+    },
+    {
+      "id": "asg",
+      "type": "records.get",
+      "title": "Its assignment",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {assignment: aid}, sort: [{field: \"rank\"}], limit: 500}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgStep"
+      }
+    },
+    {
+      "id": "around",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rows = steps ?? [];\nlet after = string(args?.after ?? \"\");\nlet i = after == \"\" ? len(rows) - 1 : findIndex(rows, string(#._id) == after) ?? -1;\n{after: i \u003e= 0 \u0026\u0026 i \u003c len(rows) ? string(rows[i].rank ?? \"\") : \"\", before: i + 1 \u003e= 0 \u0026\u0026 i + 1 \u003c len(rows) ? string(rows[i + 1].rank ?? \"\") : \"\"}"
+      }
+    },
+    {
+      "id": "afterRank",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "around.after"
+      }
+    },
+    {
+      "id": "beforeRank",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "around.before"
+      }
+    },
+    {
+      "id": "rank",
+      "type": "records.rankBetween",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = string(a0?.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"];\nlet text = trim(string(a.text ?? \"\"));\nlet ok = string(a.ownerKind ?? \"agent\") in [\"agent\", \"child\", \"person\"];\n{problem: state != nil ? \"there is already a step \" + target : a0 == nil ? \"there is no assignment \" + aid + \" you may see\" : !may ? \"only its askers and managers change its plan\" : ended ? \"it has already ended\" : text == \"\" ? \"say what the step is\" : len(text) \u003e 500 ? \"a step is at most 500 characters\" : !ok ? \"ownerKind is agent, child or person\" : string(a.after ?? \"\") != \"\" \u0026\u0026 afterRank == \"\" ? \"there is no step \" + string(a.after) + \" in its plan\" : \"\",\n values: {assignment: aid, text: text, status: \"todo\", ownerKind: string(a.ownerKind ?? \"agent\"), owner: string(a.owner ?? \"\"), rank: rank}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "vals",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.values"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The step",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgStep"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "tenantId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isMgr",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isAsker",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "asg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "isMgr",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mgr"
+      }
+    },
+    {
+      "from": {
+        "node": "isAsker",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "asker"
+      }
+    },
+    {
+      "from": {
+        "node": "asg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "a0"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "around",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "around",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "around",
+        "pin": "value"
+      },
+      "to": {
+        "node": "afterRank",
+        "pin": "around"
+      }
+    },
+    {
+      "from": {
+        "node": "around",
+        "pin": "value"
+      },
+      "to": {
+        "node": "beforeRank",
+        "pin": "around"
+      }
+    },
+    {
+      "from": {
+        "node": "afterRank",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rank",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "beforeRank",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rank",
+        "pin": "before"
+      }
+    },
+    {
+      "from": {
+        "node": "rank",
+        "pin": "rank"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rank"
+      }
+    },
+    {
+      "from": {
+        "node": "afterRank",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "afterRank"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "vals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "vals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}
