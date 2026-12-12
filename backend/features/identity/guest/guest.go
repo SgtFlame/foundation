@@ -296,6 +296,80 @@ func clientIP(c *gin.Context) string {
 	return c.ClientIP()
 }
 
+// Failure is why a code was not issued or not accepted: an HTTP status,
+// an error code and a message for the person.
+type Failure struct {
+	Status        int
+	Code, Message string
+}
+
+func (f *Failure) answer(c *gin.Context) { fail(c, f.Status, f.Code, f.Message) }
+
+// Answer writes the failure as the guest routes do.
+func (f *Failure) Answer(c *gin.Context) { f.answer(c) }
+
+// IssueCode keeps a new six-digit code for the address, within the limits
+// (per client address ip and per email), and mails message(code) when it
+// gives one: a code is kept for every address so verifying answers the
+// same for anyone, and only the caller decides whom it is sent to (forge
+// 68c-2: joining a space mails anyone the invite lets in).
+func IssueCode(ctx context.Context, d Deps, ip, email string, message func(code string) *Message) *Failure {
+	d.Limits = d.Limits.withDefaults()
+	if d.Configured == nil || !d.Configured(ctx) || d.Send == nil {
+		return &Failure{http.StatusServiceUnavailable, "mail_not_configured", "guest sign-in is not set up yet: the deployment has no mail sender"}
+	}
+	at := d.now()
+	rates, err := kvOf(ctx, d.JetStream, ratesBucket, "Guest sign-in rate limits (forge 68b-1)", 2*time.Hour)
+	if err != nil {
+		log.Error(ctx, log.Wrap(err), "cannot read the guest rate limits")
+		return &Failure{http.StatusServiceUnavailable, "unavailable", "try again in a minute"}
+	}
+	if ok, _, err := take(ctx, rates, "ip."+emailKey(ip), d.Limits.CodesPerHourPerIP/3600, d.Limits.CodesPerHourPerIP, at); err == nil && !ok {
+		return &Failure{http.StatusTooManyRequests, "too_many_codes", "too many codes were asked for from here; try again later"}
+	}
+	ek := emailKey(email)
+	if ok, _, err := take(ctx, rates, "email."+ek, d.Limits.CodesPer10Min/600, d.Limits.CodesPer10Min, at); err == nil && !ok {
+		return &Failure{http.StatusTooManyRequests, "too_many_codes", "several codes were sent a moment ago; use the latest one, or wait ten minutes"}
+	}
+	k, kerr := key(ctx, d.JetStream)
+	codes, cerr := kvOf(ctx, d.JetStream, codesBucket, "Guest sign-in codes (forge 68b-1)", 2*time.Hour)
+	if kerr != nil || cerr != nil {
+		log.Error(ctx, log.Wrap(errors.Join(kerr, cerr)), "cannot keep a guest code")
+		return &Failure{http.StatusServiceUnavailable, "unavailable", "try again in a minute"}
+	}
+	var held code
+	rev := uint64(0)
+	if e, err := codes.Get(ctx, ek); err == nil {
+		rev = e.Revision()
+		_ = json.Unmarshal(e.Value(), &held)
+	}
+	if held.Locked > at.Unix() {
+		return &Failure{http.StatusTooManyRequests, "locked", "too many wrong codes were tried; try again in an hour"}
+	}
+	// wrong tries count across codes
+	n := newCode()
+	raw, _ := json.Marshal(code{Mac: mac(k, "code", ek, n), Exp: at.Add(d.Limits.CodeTTL).Unix(), Tries: held.Tries})
+	if rev == 0 {
+		_, err = codes.Create(ctx, ek, raw)
+	} else {
+		_, err = codes.Update(ctx, ek, raw, rev)
+	}
+	if err != nil {
+		return &Failure{http.StatusConflict, "code_just_sent", "a code was just sent; use that one"}
+	}
+	if m := message(n); m != nil {
+		// sent apart from the answer, so its time tells nothing either
+		go func() {
+			sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+			defer cancel()
+			if err := d.Send(sctx, *m); err != nil {
+				log.Error(sctx, log.Wrap(err), "cannot send a guest's code")
+			}
+		}()
+	}
+	return nil
+}
+
 // code mails a six-digit code to the address when it belongs to a guest,
 // and answers the same whether or not it does, so it tells nobody who is
 // a guest.
@@ -311,69 +385,65 @@ func (s *Server) code(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "bad_email", "give an email address")
 		return
 	}
-	if d.Configured == nil || !d.Configured(ctx) || d.Send == nil {
-		fail(c, http.StatusServiceUnavailable, "mail_not_configured", "guest sign-in is not set up yet: the deployment has no mail sender")
+	f := IssueCode(ctx, d, clientIP(c), req.Email, func(n string) *Message {
+		u, ok := guestUser(ctx, d.DB, req.Email)
+		if !ok {
+			return nil
+		}
+		return &Message{To: u.Email, Subject: n + " is your sign-in code",
+			Body: "Your code to sign in as a guest is " + n + ".\n\nIt works for ten minutes. If you did not ask for it, you can ignore this email."}
+	})
+	if f != nil {
+		f.answer(c)
 		return
 	}
-	at := d.now()
-	rates, err := kvOf(ctx, d.JetStream, ratesBucket, "Guest sign-in rate limits (forge 68b-1)", 2*time.Hour)
-	if err != nil {
-		log.Error(ctx, log.Wrap(err), "cannot read the guest rate limits")
-		fail(c, http.StatusServiceUnavailable, "unavailable", "try again in a minute")
-		return
-	}
-	if ok, _, err := take(ctx, rates, "ip."+emailKey(clientIP(c)), d.Limits.CodesPerHourPerIP/3600, d.Limits.CodesPerHourPerIP, at); err == nil && !ok {
-		fail(c, http.StatusTooManyRequests, "too_many_codes", "too many codes were asked for from here; try again later")
-		return
-	}
-	ek := emailKey(req.Email)
-	if ok, _, err := take(ctx, rates, "email."+ek, d.Limits.CodesPer10Min/600, d.Limits.CodesPer10Min, at); err == nil && !ok {
-		fail(c, http.StatusTooManyRequests, "too_many_codes", "several codes were sent a moment ago; use the latest one, or wait ten minutes")
-		return
-	}
+	c.JSON(http.StatusOK, gin.H{"sent": true, "expiresAt": d.now().Add(d.Limits.CodeTTL).UTC().Format(time.RFC3339)})
+}
+
+// CheckCode accepts the address's code once, or says why not; five wrong
+// codes lock the address for an hour.
+func CheckCode(ctx context.Context, d Deps, email, given string) *Failure {
+	d.Limits = d.Limits.withDefaults()
 	k, kerr := key(ctx, d.JetStream)
 	codes, cerr := kvOf(ctx, d.JetStream, codesBucket, "Guest sign-in codes (forge 68b-1)", 2*time.Hour)
 	if kerr != nil || cerr != nil {
-		log.Error(ctx, log.Wrap(errors.Join(kerr, cerr)), "cannot keep a guest code")
-		fail(c, http.StatusServiceUnavailable, "unavailable", "try again in a minute")
-		return
+		return &Failure{http.StatusServiceUnavailable, "unavailable", "try again in a minute"}
 	}
-	var held code
-	rev := uint64(0)
-	if e, err := codes.Get(ctx, ek); err == nil {
-		rev = e.Revision()
+	ek := emailKey(email)
+	given = strings.TrimSpace(given)
+	at := d.now()
+	for try := 0; try < 5; try++ {
+		e, err := codes.Get(ctx, ek)
+		if err != nil {
+			return &Failure{http.StatusBadRequest, "no_code", "ask for a code first"}
+		}
+		var held code
 		_ = json.Unmarshal(e.Value(), &held)
-	}
-	if held.Locked > at.Unix() {
-		fail(c, http.StatusTooManyRequests, "locked", "too many wrong codes were tried; try again in an hour")
-		return
-	}
-	// A code is kept for every address, sent only to a guest's, so
-	// verifying answers the same for anyone; wrong tries count across codes
-	n := newCode()
-	raw, _ := json.Marshal(code{Mac: mac(k, "code", ek, n), Exp: at.Add(d.Limits.CodeTTL).Unix(), Tries: held.Tries})
-	if rev == 0 {
-		_, err = codes.Create(ctx, ek, raw)
-	} else {
-		_, err = codes.Update(ctx, ek, raw, rev)
-	}
-	if err != nil {
-		fail(c, http.StatusConflict, "code_just_sent", "a code was just sent; use that one")
-		return
-	}
-	if u, ok := guestUser(ctx, d.DB, req.Email); ok {
-		// sent apart from the answer, so its time tells nothing either
-		m := Message{To: u.Email, Subject: n + " is your sign-in code",
-			Body: "Your code to sign in as a guest is " + n + ".\n\nIt works for ten minutes. If you did not ask for it, you can ignore this email."}
-		go func() {
-			sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
-			defer cancel()
-			if err := d.Send(sctx, m); err != nil {
-				log.Error(sctx, log.Wrap(err), "cannot send a guest's sign-in code")
+		switch {
+		case held.Locked > at.Unix():
+			return &Failure{http.StatusTooManyRequests, "locked", "too many wrong codes were tried; try again in an hour"}
+		case held.Mac == "" || at.Unix() >= held.Exp:
+			return &Failure{http.StatusBadRequest, "code_expired", "that code has expired; ask for a new one"}
+		case hmac.Equal([]byte(held.Mac), []byte(mac(k, "code", ek, given))):
+			// used once
+			if err := codes.Delete(ctx, ek, jetstream.LastRevision(e.Revision())); err != nil {
+				continue
 			}
-		}()
+			return nil
+		}
+		held.Tries++
+		f := &Failure{http.StatusBadRequest, "bad_code", "that code is not right; check the latest email"}
+		if held.Tries >= d.Limits.Tries {
+			held = code{Locked: at.Add(d.Limits.Lock).Unix()}
+			f = &Failure{http.StatusTooManyRequests, "locked", "too many wrong codes were tried; try again in an hour"}
+		}
+		raw, _ := json.Marshal(held)
+		if _, err := codes.Update(ctx, ek, raw, e.Revision()); err != nil {
+			continue
+		}
+		return f
 	}
-	c.JSON(http.StatusOK, gin.H{"sent": true, "expiresAt": at.Add(d.Limits.CodeTTL).UTC().Format(time.RFC3339)})
+	return &Failure{http.StatusConflict, "conflict", "try again"}
 }
 
 // verify checks a code: right, and the address a guest's, it starts the
@@ -383,74 +453,72 @@ func (s *Server) verify(c *gin.Context) {
 		return
 	}
 	d := s.Deps()
-	d.Limits = d.Limits.withDefaults()
 	ctx := c.Request.Context()
 	var req emailRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		fail(c, http.StatusBadRequest, "bad_code", "give the email address and its code")
 		return
 	}
-	k, kerr := key(ctx, d.JetStream)
-	codes, cerr := kvOf(ctx, d.JetStream, codesBucket, "Guest sign-in codes (forge 68b-1)", 2*time.Hour)
-	if kerr != nil || cerr != nil {
-		fail(c, http.StatusServiceUnavailable, "unavailable", "try again in a minute")
+	if f := CheckCode(ctx, d, req.Email, req.Code); f != nil {
+		f.answer(c)
 		return
 	}
-	ek := emailKey(req.Email)
-	given := strings.TrimSpace(req.Code)
-	at := d.now()
-	for try := 0; try < 5; try++ {
-		e, err := codes.Get(ctx, ek)
-		if err != nil {
-			fail(c, http.StatusBadRequest, "no_code", "ask for a code first")
-			return
-		}
-		var held code
-		_ = json.Unmarshal(e.Value(), &held)
-		switch {
-		case held.Locked > at.Unix():
-			fail(c, http.StatusTooManyRequests, "locked", "too many wrong codes were tried; try again in an hour")
-			return
-		case held.Mac == "" || at.Unix() >= held.Exp:
-			fail(c, http.StatusBadRequest, "code_expired", "that code has expired; ask for a new one")
-			return
-		case hmac.Equal([]byte(held.Mac), []byte(mac(k, "code", ek, given))):
-			// used once
-			if err := codes.Delete(ctx, ek, jetstream.LastRevision(e.Revision())); err != nil {
-				continue
-			}
-			u, ok := guestUser(ctx, d.DB, req.Email)
-			if !ok {
-				// a code for an address that is no guest's was never sent
-				fail(c, http.StatusBadRequest, "bad_code", "that code is not right; check the latest email")
-				return
-			}
-			if err := d.DB.WithContext(ctx).Model(&identity.User{}).Where("id = ?", u.ID).
-				Update("code_sign_ins", gorm.Expr("code_sign_ins + 1")).Error; err != nil {
-				log.Error(ctx, log.Wrap(err), "cannot count a guest's sign-in")
-			}
-			u.CodeSignIns++
-			s.start(c, d, u)
-			return
-		}
-		held.Tries++
-		status, errCode, msg := http.StatusBadRequest, "bad_code", "that code is not right; check the latest email"
-		if held.Tries >= d.Limits.Tries {
-			held = code{Locked: at.Add(d.Limits.Lock).Unix()}
-			status, errCode, msg = http.StatusTooManyRequests, "locked", "too many wrong codes were tried; try again in an hour"
-		}
-		raw, _ := json.Marshal(held)
-		if _, err := codes.Update(ctx, ek, raw, e.Revision()); err != nil {
-			continue
-		}
-		fail(c, status, errCode, msg)
+	u, ok := guestUser(ctx, d.DB, req.Email)
+	if !ok {
+		// a code for an address that is no guest's was never sent
+		fail(c, http.StatusBadRequest, "bad_code", "that code is not right; check the latest email")
 		return
 	}
-	fail(c, http.StatusConflict, "conflict", "try again")
+	SignedIn(c, d, u)
 }
 
+// SignedIn counts a sign-in by code for u and starts u's guest session,
+// answering with it (forge 68c-2: a join's code is the sign-in too).
+func SignedIn(c *gin.Context, d Deps, u identity.User, extra ...gin.H) {
+	ctx := c.Request.Context()
+	if err := d.DB.WithContext(ctx).Model(&identity.User{}).Where("id = ?", u.ID).
+		Update("code_sign_ins", gorm.Expr("code_sign_ins + 1")).Error; err != nil {
+		log.Error(ctx, log.Wrap(err), "cannot count a guest's sign-in")
+	}
+	u.CodeSignIns++
+	(&Server{}).start(c, d, u, extra...)
+}
+
+// Take takes one from the token bucket id in kv, refilled at rate a second
+// up to burst; false when it is empty (shared by the guest pages, forge
+// 68c-2). Tokens left are given for a page that shows a challenge when
+// they run low.
+func Take(ctx context.Context, kv jetstream.KeyValue, id string, rate, burst float64, now time.Time) (bool, float64, error) {
+	ok, _, err := take(ctx, kv, id, rate, burst, now)
+	if err != nil || !ok {
+		return ok, 0, err
+	}
+	left, _ := level(ctx, kv, id, rate, burst, now)
+	return ok, left, nil
+}
+
+// KV is one of the services account's buckets for the guest pages,
+// made on first use.
+func KV(ctx context.Context, js jetstream.JetStream, bucket, about string, ttl time.Duration) (jetstream.KeyValue, error) {
+	return kvOf(ctx, js, bucket, about, ttl)
+}
+
+// Key is the guest pages' signing key, kept in the services account.
+func Key(ctx context.Context, js jetstream.JetStream) ([]byte, error) { return key(ctx, js) }
+
+// GuestUser is the guest with this email, if any.
+func GuestUser(ctx context.Context, gdb *gorm.DB, email string) (identity.User, bool) {
+	return guestUser(ctx, gdb, email)
+}
+
+// ClientIP is the request's client address, as the guest routes count it.
+func ClientIP(c *gin.Context) string { return clientIP(c) }
+
+// OnHost answers 403 wrong_host and reports false off the guest hosts.
+func OnHost(c *gin.Context) bool { return onHost(c) }
+
 // start begins u's guest session and answers with it.
-func (s *Server) start(c *gin.Context, d Deps, u identity.User) {
+func (s *Server) start(c *gin.Context, d Deps, u identity.User, extra ...gin.H) {
 	ctx := c.Request.Context()
 	sess, err := d.sessions().StartGuest(ctx, u)
 	if err != nil {
@@ -459,7 +527,13 @@ func (s *Server) start(c *gin.Context, d Deps, u identity.User) {
 		return
 	}
 	setSession(c, sess)
-	c.JSON(http.StatusOK, gin.H{"expiresAt": sess.AccessExpires.UTC().Format(time.RFC3339), "account": account(u), "askMethod": askMethod(u, d.now())})
+	out := gin.H{"expiresAt": sess.AccessExpires.UTC().Format(time.RFC3339), "account": account(u), "askMethod": askMethod(u, d.now())}
+	for _, e := range extra {
+		for k, v := range e {
+			out[k] = v
+		}
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 type loginRequest struct {
@@ -638,4 +712,9 @@ func setCookie(c *gin.Context, name, value, path string, expires time.Time) {
 		HttpOnly: true, SameSite: http.SameSiteStrictMode,
 		Secure: c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https",
 	})
+}
+
+// Level is a bucket's tokens now, without taking one (forge 68c-2).
+func Level(ctx context.Context, kv jetstream.KeyValue, id string, rate, burst float64, now time.Time) (float64, error) {
+	return level(ctx, kv, id, rate, burst, now)
 }

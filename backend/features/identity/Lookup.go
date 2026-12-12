@@ -53,3 +53,15 @@ func UserName(ctx context.Context, gdb *gorm.DB, user uint64) string {
 	}
 	return u.Username
 }
+
+// SpaceGuest reports whether the user is in the tenant only as a guest who
+// joined a space (forge 68c-2: leaving their last space takes them out).
+func SpaceGuest(ctx context.Context, gdb *gorm.DB, tenant, user uint64) bool {
+	if gdb == nil {
+		return false
+	}
+	var n int64
+	err := gdb.WithContext(ctx).Model(&Membership{}).
+		Where("tenant_id = ? AND user_id = ? AND kind = ? AND via = ?", tenant, user, KindGuest, ViaSpace).Count(&n).Error
+	return err == nil && n > 0
+}

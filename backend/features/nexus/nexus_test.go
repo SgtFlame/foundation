@@ -90,6 +90,8 @@ type stack struct {
 	jobs *jobs.Runner
 	// mail holds the invites mailed (forge 68c-1)
 	mail *mailbox
+	// left are the guests taken out of the tenant (forge 68c-2)
+	left *sync.Map
 }
 
 // mailbox is where the invite mail goes in these tests (forge 68c-1).
@@ -175,6 +177,7 @@ func newStack(t *testing.T) *stack {
 	authz.ContributeAgents(reg)
 	// Invites (forge 68c-1): codes in the server's JetStream, mail in a box
 	box := &mailbox{}
+	left := &sync.Map{}
 	var inviteJS jetstream.JetStream
 	invites.Contribute(reg, func() invites.Deps {
 		return invites.Deps{JetStream: inviteJS,
@@ -185,6 +188,17 @@ func newStack(t *testing.T) *stack {
 			TenantName: func(context.Context, uint64) string { return "Acme" },
 			UserName:   func(_ context.Context, id uint64) string { return fmt.Sprint("User ", id) },
 			Hosts:      func(context.Context) []string { return []string{"chat.example.com"} },
+			LeaveTenant: func(_ context.Context, _ uint64, user uint64) (bool, error) {
+				member := false
+				for _, id := range memberEmails {
+					member = member || id == user
+				}
+				if member {
+					return false, nil
+				}
+				left.Store(user, true)
+				return true, nil
+			},
 			Send: func(_ context.Context, _ uint64, connection string, m invites.Mail) error {
 				box.mu.Lock()
 				defer box.mu.Unlock()
@@ -323,7 +337,7 @@ func newStack(t *testing.T) *stack {
 		t.Fatal(err)
 	}
 	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps, jobs: nodesRunner,
-		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol, gone: gone, mail: box}
+		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol, gone: gone, mail: box, left: left}
 }
 
 func until(t *testing.T, what string, ok func() bool) {
@@ -335,6 +349,13 @@ func until(t *testing.T, what string, ok func() bool) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
+}
+
+// asApp sends a Nexus command as the Nexus app (forge 68c-2: joins).
+func (s *stack) asApp(command, target string, args any) bus.Result {
+	raw, _ := json.Marshal(args)
+	return s.bus.Execute(bus.Request{ServiceArgs: features.ServiceArgs{Ctx: context.Background(), Principal: features.AppPrincipal(features.LocalTenantID, nexus.AppID)},
+		ID: fmt.Sprintf("c%d", s.n.Add(1)), Type: "nexus." + command, Target: target, Args: raw})
 }
 
 // do sends a Nexus command as a user.

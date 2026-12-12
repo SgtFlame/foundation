@@ -41,17 +41,21 @@ func init() {
 				return
 			}
 			identity.SetGuestHosts(func(ctx context.Context) []string { return guestSettings(ctx, env).Hosts })
-			guest.Register(router, func() guest.Deps {
-				return guest.Deps{DB: env.Identity.DB, Signer: env.Identity.Signer, JetStream: env.Identity.JetStream(),
-					Send: func(ctx context.Context, m guest.Message) error { return sendDeploymentMail(ctx, env, m) },
-					Configured: func(ctx context.Context) bool {
-						return deploymentMail(ctx, env).Connection != "" && env.Connectors().Dispatcher != nil
-					},
-					Brand: func(ctx context.Context) guest.Brand { return guestSettings(ctx, env).Brand },
-				}
-			})
+			guest.Register(router, func() guest.Deps { return guestDeps(env) })
 		},
 	})
+}
+
+// guestDeps are the guest sign-in's deps (forge 68c-2: the join pages
+// share them).
+func guestDeps(env *Env) guest.Deps {
+	return guest.Deps{DB: env.Identity.DB, Signer: env.Identity.Signer, JetStream: env.Identity.JetStream(),
+		Send: func(ctx context.Context, m guest.Message) error { return sendDeploymentMail(ctx, env, m) },
+		Configured: func(ctx context.Context) bool {
+			return deploymentMail(ctx, env).Connection != "" && env.Connectors().Dispatcher != nil
+		},
+		Brand: func(ctx context.Context) guest.Brand { return guestSettings(ctx, env).Brand },
+	}
 }
 
 // deploymentArgs are the root tenant's service principal's, which holds

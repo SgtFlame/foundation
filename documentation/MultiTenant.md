@@ -165,3 +165,7 @@ A person with a guest membership somewhere signs in on a **guest host** with a c
 - **Deviation from the plan**: the tests use a stand-in for the deployment's sender (`guest.Deps.Send`) rather than a stand-in `mail.transport@1` type. The wiring's sender is a small adapter over the connector bus, as review codes' is (66c-2).
 
 `TestGuestCodes` (two processes), `TestGuestHosts`, `TestGuestSessionKind` and `TestGuestPassword` cover it.
+
+## Changed in forge 68c-2: space guests
+
+A guest who joined a Nexus space has `Membership.Via` `space` (`identity.ViaSpace`): `tenantservice.AddGuest {Space: true, Allowance}` adds them, counting only space guests against `Allowance` (409 `space_full`, *This space is full*; 0 is unlimited) and other guests against the tenant's cap, and answers a member of the tenant with `Member: true`, adding nothing. `identity.SpaceGuest` tells whether a user is in the tenant only that way, so leaving their last space removes them (`Nexus.md` › *Changed in forge 68c-2*). `authz.Owners(tenant)` lists the tenant's Owners.

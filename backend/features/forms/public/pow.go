@@ -59,3 +59,7 @@ func zeroBits(b []byte) int {
 	}
 	return n
 }
+
+// DifficultyFor is the challenge's difficulty, in bits, while a bucket
+// holds tokens of burst (forge 68c-2: the join page shares it).
+func DifficultyFor(tokens, burst float64) int { return difficultyFor(tokens, burst) }

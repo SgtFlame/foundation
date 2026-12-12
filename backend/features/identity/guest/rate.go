@@ -64,3 +64,22 @@ func take(ctx context.Context, kv jetstream.KeyValue, id string, rate, burst flo
 	}
 	return false, 0, nil
 }
+
+// level is the tokens left in a bucket, without taking one.
+func level(ctx context.Context, kv jetstream.KeyValue, id string, rate, burst float64, now time.Time) (float64, error) {
+	e, err := kv.Get(ctx, id)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return burst, nil
+	}
+	if err != nil {
+		return burst, err
+	}
+	var b bucket
+	if json.Unmarshal(e.Value(), &b) != nil {
+		return burst, nil
+	}
+	if dt := now.Sub(b.At).Seconds(); dt > 0 {
+		b.Tokens = math.Min(burst, b.Tokens+dt*rate)
+	}
+	return b.Tokens, nil
+}

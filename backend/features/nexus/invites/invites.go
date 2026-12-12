@@ -26,6 +26,8 @@ import (
 const (
 	CodeID = "nexus.inviteCode"
 	MailID = "nexus.inviteMail"
+	// LeaveID is Leave tenant (forge 68c-2).
+	LeaveID = "nexus.leaveTenant"
 	// AppID is the only app whose graphs may use them.
 	AppID = "nexus"
 )
@@ -62,6 +64,10 @@ type Deps struct {
 	// Send mails through the tenant's connection, or through the
 	// deployment's sender when connection is empty.
 	Send func(ctx context.Context, tenant uint64, connection string, m Mail) error
+	// LeaveTenant takes away the user's guest membership of the tenant
+	// when they are a guest who only joined spaces (forge 68c-2); a member,
+	// or a guest holding other roles, is left as they are.
+	LeaveTenant func(ctx context.Context, tenant, user uint64) (bool, error)
 }
 
 // Target is an invite's code entry.
@@ -275,6 +281,41 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				return cognition.Values{"error": err.Error(), "sent": false}, "failed", nil
 			}
 			return cognition.Values{"member": "", "sent": true}, cognition.Then, nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: LeaveID, Source: "nexus", Order: 992}, Title: "Leave tenant", Category: "Messaging",
+		Description: "Takes away a space guest's membership of the run's tenant (forge 68c-2), as the Nexus app only, once they are in none of its spaces: a guest who only joined spaces leaves the tenant, losing its grants and sessions; a member of the tenant, or a guest the tenant added for other work, is left as they are.",
+		Example:     "Leave tenant for a person whose last space membership went",
+		Tags:        []string{"guest", "space", "nexus", "leave"},
+		Kinds:       []string{livenodes.KindTrigger},
+		Effects:     true,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				cognition.ExecPin(cognition.Then, ""),
+				cognition.DataPin("user", "User", "string", "The person's user id"),
+			},
+			Out: []cognition.Pin{
+				cognition.ExecPin(cognition.Then, ""),
+				cognition.DataPin("left", "Left", "bool", "Whether a guest membership was taken away"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			p := x.Principal
+			if !nexusOnly(p) {
+				return nil, "", errors.New("only the Nexus app takes guests out of a tenant")
+			}
+			s, _ := cognition.Get[string](in, "user")
+			id, err := strconv.ParseUint(s, 10, 64)
+			d := deps()
+			if err != nil || d.LeaveTenant == nil {
+				return cognition.Values{"left": false}, cognition.Then, nil
+			}
+			left, err := d.LeaveTenant(x.Context(), p.TenantID, id)
+			if err != nil {
+				return nil, "", err
+			}
+			return cognition.Values{"left": left}, cognition.Then, nil
 		},
 	})
 }

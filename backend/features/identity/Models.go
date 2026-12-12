@@ -64,12 +64,18 @@ type Membership struct {
 	// the tenant added who never signs in there, yet holds roles and is
 	// the principal of the bot runs they start (Guests.go).
 	Kind string `gorm:"not null;default:''"`
+	// Via is space for a guest whose only access is space membership
+	// (forge 68c-2): such guests count against the tenant's space guests
+	// allowance, not the cap on other guests.
+	Via string `gorm:"not null;default:''"`
 }
 
 // The kinds of membership (forge 26j-4a).
 const (
 	KindMember = ""
 	KindGuest  = "guest"
+	// ViaSpace marks a guest who joined a space (forge 68c-2).
+	ViaSpace = "space"
 )
 
 // RefreshToken is a session's refresh token, stored only as its SHA-256.

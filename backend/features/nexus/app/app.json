@@ -323,6 +323,20 @@
       "action": "entity:nexusBlock.read",
       "title": "Unblock an email address",
       "description": "Removes the target block (forge 68c-1), so the address may be invited and join again. The space's owner and moderators of the space it was blocked from remove it, and its maker."
+    },
+    {
+      "type": "invite.join",
+      "graph": "cmd-nexus-invite-join",
+      "action": "entity:nexusInvite.read",
+      "title": "Join a space by invite",
+      "description": "Joins a person to the target invite's space (forge 68c-2), sent only by the app once the person proved the address with a code: args.user and args.email. Checks the invite, counts the use in the same commit, and makes the membership with the invite's role, waiting as requested when the invite needs approval."
+    },
+    {
+      "type": "space.approve",
+      "graph": "cmd-nexus-space-approve",
+      "action": "entity:nexusSpace.read",
+      "title": "Let someone into a space",
+      "description": "Lets in a person waiting to join the target space (forge 68c-2): args.user. The space's owner and moderators approve; space.removeMember turns them away."
     }
   ],
   "queries": [
@@ -485,7 +499,7 @@
     {
       "id": "member",
       "title": "Private channel member",
-      "description": "Granted on one private channel by the app to each of its members: sees the channel, its members, messages and reactions",
+      "description": "Granted on one private channel by the app to each of its members: sees the channel, its members, messages and reactions; guests hold it too (forge 68c-2)",
       "actions": [
         "entity:nexusChannel.read",
         "entity:nexusMember.read",
@@ -511,7 +525,8 @@
         "nexusBoard": "principal.hasRole('member', record.channel)",
         "nexusTopicMark": "principal.hasRole('member', record.channel)",
         "nexusModAction": "principal.hasRole('member', record.channel)"
-      }
+      },
+      "guests": true
     },
     {
       "id": "channelAgent",
@@ -541,7 +556,7 @@
     {
       "id": "spaceMember",
       "title": "Space member",
-      "description": "Granted on one space by the app to each of its members (forge 26k-1): sees a private space and its members",
+      "description": "Granted on one space by the app to each of its members (forge 26k-1): sees a private space and its members; guests hold it too (forge 68c-2)",
       "actions": [
         "entity:nexusSpace.read",
         "entity:nexusSpaceMember.read"
@@ -549,12 +564,13 @@
       "rowRules": {
         "nexusSpace": "principal.hasRole('spaceMember', record._id)",
         "nexusSpaceMember": "principal.hasRole('spaceMember', record.space)"
-      }
+      },
+      "guests": true
     },
     {
       "id": "spaceModerator",
       "title": "Space moderator",
-      "description": "Granted on one space by the app to its owner and moderators (forge 26k-1): adds and removes its members, makes channels in it and starts posts in its announcements-only channels",
+      "description": "Granted on one space by the app to its owner and moderators (forge 26k-1): adds and removes its members, makes channels in it and starts posts in its announcements-only channels; guests hold it too (forge 68c-2)",
       "actions": [
         "entity:nexusSpace.read",
         "entity:nexusSpaceMember.read",
@@ -568,7 +584,8 @@
         "nexusSpaceMember": "principal.hasRole('spaceModerator', record.space)",
         "nexusInvite": "principal.hasRole('spaceModerator', record.space)",
         "nexusBlock": "principal.hasRole('spaceModerator', record.space)"
-      }
+      },
+      "guests": true
     }
   ],
   "triggers": [
@@ -739,6 +756,18 @@
       "graph": "nexus-onInvite",
       "title": "Send a personal invite",
       "description": "Mails a new personal invite, as the app (forge 68c-1): through the tenant's invite connection (the inviteConnection setting) or the deployment's sender, naming the space, the tenant and who invited; an address of a member of the tenant is added to the space at once instead, and a blocked address gets nothing. The invite's status says what happened."
+    },
+    {
+      "id": "onJoinRequest",
+      "graph": "nexus-onJoinRequest",
+      "title": "Tell the moderators someone asks to join",
+      "description": "Tells a space's owner and moderators that someone joined by an invite needing approval and waits (forge 68c-2)."
+    },
+    {
+      "id": "onSpaceLeft",
+      "graph": "nexus-onSpaceLeft",
+      "title": "A guest left their last space",
+      "description": "Takes away a space guest's membership of the tenant once they are in none of its spaces (forge 68c-2)."
     }
   ],
   "tools": [
@@ -775,7 +804,7 @@
       "graph": "fn-nexus-react",
       "title": "React to a message",
       "effect": "write",
-      "description": "Toggles an emoji reaction (the character, such as \ud83d\udc4d) on a message as the caller (nexus.reaction.toggle): added, or taken away when they had it."
+      "description": "Toggles an emoji reaction (the character, such as 👍) on a message as the caller (nexus.reaction.toggle): added, or taken away when they had it."
     },
     {
       "name": "agentOptions",
@@ -809,6 +838,18 @@
           "type": "string",
           "title": "Invite sender",
           "description": "Forge 68c-1: the mail.transport@1 connection personal space invites are mailed through; the deployment's sender when empty"
+        },
+        "joinsPerHour": {
+          "type": "integer",
+          "title": "Joins an hour",
+          "description": "Forge 68c-2: how many people may join the tenant's spaces by invite in an hour, per invite and for the whole tenant",
+          "min": 1
+        },
+        "guestAllowance": {
+          "type": "integer",
+          "title": "Space guests",
+          "description": "Forge 68c-2: how many guests who only joined spaces the tenant may have (its space guests allowance, until billing's plans set it); a join past it is refused with This space is full",
+          "min": 0
         }
       }
     },
@@ -816,7 +857,9 @@
       "publicUrl": "",
       "linkPage": "/workbench?app=messaging&route=/link/",
       "guestRunsPerHour": 20,
-      "inviteConnection": ""
+      "inviteConnection": "",
+      "joinsPerHour": 60,
+      "guestAllowance": 100
     }
   },
   "ephemeral": [
