@@ -29,6 +29,7 @@ func init() {
 		Name: "nexusinvites",
 		Contribute: func(reg *extensions.Registry, env *Env) error {
 			invites.Contribute(reg, func() invites.Deps { return inviteDeps(env) })
+			invites.ContributeAccess(reg, func() invites.AccessDeps { return accessDeps(env) })
 			return nil
 		},
 		// The join pages and their API on the guest host (forge 68c-2).
@@ -126,4 +127,25 @@ func leaveTenant(ctx context.Context, env *Env, tenant, user uint64) (bool, erro
 		return false, errors.New(resp.Common.Message)
 	}
 	return true, nil
+}
+
+// accessDeps are the Access tab's (forge 68f-1): counts from the
+// application database and whether the deployment's sender is set.
+func accessDeps(env *Env) invites.AccessDeps {
+	if env == nil || env.Identity == nil {
+		return invites.AccessDeps{}
+	}
+	id := env.Identity
+	return invites.AccessDeps{
+		SpaceGuests: func(ctx context.Context, tenant uint64) int { return identity.SpaceGuestCount(ctx, id.DB, tenant) },
+		Members:     func(ctx context.Context, tenant uint64) int { return identity.MemberCount(ctx, id.DB, tenant) },
+		GuestEmail: func(ctx context.Context, tenant, user uint64) string {
+			return identity.GuestEmail(ctx, id.DB, tenant, user)
+		},
+		DeploymentMail: func(ctx context.Context) bool {
+			return deploymentMail(ctx, env).Connection != "" && env.Connectors().Dispatcher != nil
+		},
+		Hosts:   func(ctx context.Context) []string { return guestSettings(ctx, env).Hosts },
+		IsGuest: func(ctx context.Context, tenant, user uint64) bool { return identity.IsGuest(ctx, id.DB, tenant, user) },
+	}
 }

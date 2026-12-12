@@ -119,3 +119,47 @@ func UserEmail(ctx context.Context, gdb *gorm.DB, user uint64) (string, string) 
 	}
 	return u.Email, name
 }
+
+// SpaceGuestCount is how many guests joined the tenant by a space and are
+// still enabled (forge 68f-1: the Access tab's allowance line), as
+// AddGuest counts them against the allowance.
+func SpaceGuestCount(ctx context.Context, gdb *gorm.DB, tenant uint64) int {
+	if gdb == nil {
+		return 0
+	}
+	var n int64
+	err := gdb.WithContext(ctx).Model(&Membership{}).
+		Where("tenant_id = ? AND kind = ? AND via = ?", tenant, KindGuest, ViaSpace).Count(&n).Error
+	if err != nil {
+		return 0
+	}
+	return int(n)
+}
+
+// MemberCount is how many enabled members (not guests) the tenant has
+// (forge 68f-1: how many people a members audience reaches).
+func MemberCount(ctx context.Context, gdb *gorm.DB, tenant uint64) int {
+	if gdb == nil {
+		return 0
+	}
+	var n int64
+	err := gdb.WithContext(ctx).Model(&Membership{}).
+		Joins("JOIN users ON users.id = memberships.user_id").
+		Where("memberships.tenant_id = ? AND memberships.kind = ? AND users.disabled = ?", tenant, KindMember, false).
+		Count(&n).Error
+	if err != nil {
+		return 0
+	}
+	return int(n)
+}
+
+// GuestEmail is a guest's email address when the user is a guest of the
+// tenant (forge 68f-1: Block on a space's People blocks the guest's
+// address); empty for a member or a stranger.
+func GuestEmail(ctx context.Context, gdb *gorm.DB, tenant, user uint64) string {
+	if !IsGuest(ctx, gdb, tenant, user) {
+		return ""
+	}
+	email, _ := UserEmail(ctx, gdb, user)
+	return email
+}

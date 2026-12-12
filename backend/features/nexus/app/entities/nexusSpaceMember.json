@@ -94,6 +94,12 @@
       "id": "createdAt",
       "name": "Joined",
       "type": "createdAt"
+    },
+    {
+      "id": "askedAt",
+      "name": "Asked to write",
+      "type": "dateTime",
+      "description": "When a viewer asked to write (forge 68f-1, space.askToWrite); cleared when a moderator answers with space.setRole"
     }
   ],
   "indexes": [
@@ -111,7 +117,7 @@
     }
   ],
   "access": {
-    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.owner ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)))",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.owner ?? '') == principal.user || string(record.user ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)))",
     "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.user ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)))",
     "commands": [
       "nexus.space.create",
@@ -122,7 +128,8 @@
       "nexus.space.leave",
       "nexus.invite.join",
       "nexus.space.approve",
-      "nexus.space.joinEveryone"
+      "nexus.space.joinEveryone",
+      "nexus.space.askToWrite"
     ]
   }
 }

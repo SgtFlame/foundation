@@ -446,3 +446,15 @@ Every space and every chat or posts channel has a document, drawn first in it an
 Deviation: the document is drawn above the transcript and folds when the transcript scrolls, rather than being the transcript's first row, since `mui.virtualList` windows its rows on the server.
 
 `TestSpaceDocuments` covers it (the starter document, the room's writers and readers, saves by the app only, *Updated* per person, the title's editors, a forum's blurb, an agent given both documents).
+
+## Changed in forge 68f-1: the Access tab's server side
+
+What a space's Access tab (Forge's Messaging app) needs beyond 68a's and 68c's commands.
+
+- **Access facts**: the `nexus.access {space}` query (guests too) gives the caller's role in the space (`viewer`, `writer`, `moderator` or `owner`, with its audiences) and `asked`; for the space's owner and moderators also `allowance` (the app setting `guestAllowance`), `guests` (guests who joined the tenant by a space), `members` (whom a members audience reaches), `roles` (`[{id, name, people}]`, the tenant roles an audience may name: built-in, contributed and the tenant's custom roles, never an app's, from `authz.TenantRoleChoices`), `sender` (`tenant` when the app setting `inviteConnection` is set, `deployment` when the deployment's `identity.mail` sender is, else `none`), `joinBase` (where invite links point, before the token), `guestUsers` (which of its people are guests) and `audiences`. The facts come from the node *Space access facts* (`nexus.accessFacts`, `nexus/invites`), only the Nexus app's graphs use it and a guest learns none of it.
+- **Ask to write**: `nexus.space.askToWrite` (a viewer who joined, guests too) sets `askedAt` on their `nexusSpaceMember`, and the trigger `onAskToWrite` tells the space's owner and moderators (key `nexus:<space>:write:<user>:<askedAt>`, linking `workbench:nexusSpace/<space>`). `nexus.space.setRole` answers it: `writer` lets them write, `viewer` keeps them a viewer, and either clears `askedAt`. The `nexus.channels` query's spaces say `asked`. A person may now update their own membership, still only through the commands `nexusSpaceMember`'s `access.commands` lists.
+- **Block a guest by name**: `nexus.block.create` takes `user` in place of `email`, blocking the address a guest of the tenant joined with (the node *Guest's email*, `nexus.guestEmail`); naming a member is refused.
+
+Deviation: the slice asked that each gesture undo by request; the Access tab's gestures are record commands, which are not ops of the operation log, so each has its own way back (*Remove* and invite again, *Revoke*, the role select, *Remove* on an audience) rather than *Undo*.
+
+`TestSpaceAccess` covers it (the owner's, a moderator's and a viewer's facts, the ask told to the moderators and cleared by either answer, blocking a guest's address and refusing a member's).
