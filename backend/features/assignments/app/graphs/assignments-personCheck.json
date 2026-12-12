@@ -1,0 +1,1487 @@
+{
+  "id": "assignments-personCheck",
+  "name": "Check a person's step",
+  "description": "The check of a person's step (forge 49c-2), as the app, keyed asg-\u003cid\u003e-check, its id naming the check: stops once the step has ended; cancels it when its parent has ended (person.done cancelled); reads its Tasks task as the parent's agent (fn-assignments-taskState) and ends it done when the task was completed, declined when it was dismissed; when the task is gone (Tasks uninstalled, the task deleted, or no longer the agent's to read) notifies the person with Done instead and clears the task (person.set); from its due date sends a reminder a day, four in all (at the due date and on the three days after), and a day after the last ends it timedOut; else checks again an hour on while it is a task (the app cannot follow another app's records), a day on otherwise, or at the due date when that is sooner.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:assignments",
+  "variables": [
+    {
+      "id": "taskSt",
+      "name": "Task state",
+      "type": "json",
+      "description": "Its task as the parent's agent read it: {exists, completed, dismissed}"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "assignment",
+            "type": "string",
+            "description": "The person's step, a sub-assignment"
+          },
+          {
+            "id": "n",
+            "type": "number",
+            "description": "Which check this is"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "c",
+      "type": "records.get",
+      "title": "The step",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "pid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let p = string(c?.parent ?? \"\"); p == \"\" ? \"none\" : p"
+      }
+    },
+    {
+      "id": "p",
+      "type": "records.get",
+      "title": "Its parent",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "tid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(c?.task ?? \"\")"
+      }
+    },
+    {
+      "id": "hasTask",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "tid != \"\" \u0026\u0026 string(c?.status ?? \"\") == \"waiting\""
+      }
+    },
+    {
+      "id": "ifTask",
+      "type": "flow.branch",
+      "title": "A Tasks task?",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "pAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(p?.agent ?? \"\")"
+      }
+    },
+    {
+      "id": "readTask",
+      "type": "flow.callGraph",
+      "title": "Its task, as the parent's agent",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-assignments-taskState",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "task",
+            "name": "task",
+            "type": "string",
+            "description": "The task's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "state",
+            "name": "state",
+            "type": "json",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "keepSt",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "variable": "taskSt"
+      }
+    },
+    {
+      "id": "lostSt",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{exists: false}"
+      }
+    },
+    {
+      "id": "keepLost",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "variable": "taskSt"
+      }
+    },
+    {
+      "id": "task",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "variable": "taskSt"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let tnow = date(clock);\nlet id0 = string(assignment ?? \"\");\nlet ended = c == nil || string(c?.status ?? \"\") != \"waiting\";\nlet pEnded = p == nil || string(p?.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"];\nlet hasTask = string(c?.task ?? \"\") != \"\";\nlet lost = hasTask \u0026\u0026 !(task?.exists ?? false);\nlet taskDone = hasTask \u0026\u0026 (task?.completed ?? false);\nlet taskGone = hasTask \u0026\u0026 (task?.dismissed ?? false);\nlet due = string(c?.due ?? \"\");\nlet past = due != \"\" \u0026\u0026 date(due) \u003c= tnow;\nlet r = int(c?.reminders ?? 0);\nlet act = ended ? \"stop\" : pEnded ? \"cancelled\" : taskDone ? \"done\" : taskGone ? \"declined\" : past \u0026\u0026 r \u003e= 4 ? \"timedOut\" : past ? \"remind\" : \"wait\";\nlet day = tnow.Add(duration(\"24h\"));\nlet viaTask = hasTask \u0026\u0026 !lost;\nlet step = viaTask \u0026\u0026 !past ? tnow.Add(duration(\"1h\")) : day;\nlet next = past ? day : (due != \"\" \u0026\u0026 date(due) \u003c step ? date(due) : step);\nlet k = int(n ?? 1) + 1;\nlet tl = string(c?.title ?? id0);\nlet goal = string(c?.goal ?? \"\");\n{act: act, end: act in [\"cancelled\", \"done\", \"declined\", \"timedOut\"], endArgs: {outcome: act, note: act == \"done\" ? \"Completed in Tasks (task \" + string(c?.task ?? \"\") + \")\" : act == \"declined\" ? \"Dismissed in Tasks\" : \"\"},\n remind: act == \"remind\", again: act in [\"remind\", \"wait\"], fallback: lost \u0026\u0026 !ended \u0026\u0026 !pEnded \u0026\u0026 act != \"timedOut\",\n person: string(c?.person ?? \"\"),\n fbTitle: \"A step for you: \" + tl + (due != \"\" ? \" (due \" + due[:10] + \")\" : \"\"), fbBody: len(goal) \u003e 280 ? goal[:280] + \"…\" : goal, fbKey: \"assignments:\" + id0 + \":fallback\",\n rTitle: \"Reminder: \" + tl + \" was due \" + (due != \"\" ? due[:10] : \"\") + (r \u003e= 3 ? \"; last reminder\" : \"\"), rKey: \"assignments:\" + id0 + \":remind\" + string(r + 1),\n rLink: viaTask ? \"workbench:taskItem/\" + string(c?.task ?? \"\") : \"\",\n action: {title: \"Done\", command: \"assignments.person.done\", target: id0, args: {outcome: \"done\"}},\n rAction: viaTask ? nil : {title: \"Done\", command: \"assignments.person.done\", target: id0, args: {outcome: \"done\"}},\n fbSet: {task: \"\"}, rSet: {reminders: r + 1},\n job: \"asg-\" + id0 + \"-check-\" + string(k), jobKey: \"asg-\" + id0 + \"-check\", at: next.UTC().Format(\"2006-01-02T15:04:05Z\"), inputs: {assignment: id0, n: k}}"
+      }
+    },
+    {
+      "id": "fb?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.fallback"
+      }
+    },
+    {
+      "id": "ifFb",
+      "type": "flow.branch",
+      "title": "Its task is gone?",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "person",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.person"
+      }
+    },
+    {
+      "id": "fbTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.fbTitle"
+      }
+    },
+    {
+      "id": "fbBody",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.fbBody"
+      }
+    },
+    {
+      "id": "fbKey",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.fbKey"
+      }
+    },
+    {
+      "id": "action",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.action"
+      }
+    },
+    {
+      "id": "tellFb",
+      "type": "notify.send",
+      "title": "Tell the person, with Done, instead",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "kind": "step"
+      }
+    },
+    {
+      "id": "fbSet",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.fbSet"
+      }
+    },
+    {
+      "id": "clearTask",
+      "type": "live.sendCommand",
+      "title": "Forget the task",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.person.set"
+      }
+    },
+    {
+      "id": "end?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.end"
+      }
+    },
+    {
+      "id": "ifEnd",
+      "type": "flow.branch",
+      "title": "Ends now?",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "endArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.endArgs"
+      }
+    },
+    {
+      "id": "endIt",
+      "type": "live.sendCommand",
+      "title": "End the step",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.person.done"
+      }
+    },
+    {
+      "id": "remind?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.remind"
+      }
+    },
+    {
+      "id": "ifRemind",
+      "type": "flow.branch",
+      "title": "Past due?",
+      "position": {
+        "x": 3740,
+        "y": 200
+      }
+    },
+    {
+      "id": "rTitle",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.rTitle"
+      }
+    },
+    {
+      "id": "rKey",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.rKey"
+      }
+    },
+    {
+      "id": "rLink",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.rLink"
+      }
+    },
+    {
+      "id": "rAction",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 2800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.rAction"
+      }
+    },
+    {
+      "id": "tellR",
+      "type": "notify.send",
+      "title": "Remind the person",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "kind": "reminder"
+      }
+    },
+    {
+      "id": "rSet",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 3000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.rSet"
+      }
+    },
+    {
+      "id": "counted",
+      "type": "live.sendCommand",
+      "title": "Count the reminder",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.person.set"
+      }
+    },
+    {
+      "id": "again?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 3200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.again"
+      }
+    },
+    {
+      "id": "ifAgain",
+      "type": "flow.branch",
+      "title": "Check again?",
+      "position": {
+        "x": 4760,
+        "y": 0
+      }
+    },
+    {
+      "id": "jid",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 3400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.job"
+      }
+    },
+    {
+      "id": "jkey",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 3600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.jobKey"
+      }
+    },
+    {
+      "id": "jat",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 3800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.at"
+      }
+    },
+    {
+      "id": "jin",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 4000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.inputs"
+      }
+    },
+    {
+      "id": "next",
+      "type": "jobs.enqueue",
+      "title": "The next check",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-personCheck"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 4200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.act"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "c",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "c",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "p",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "c",
+        "pin": "record"
+      },
+      "to": {
+        "node": "tid",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasTask",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "c",
+        "pin": "record"
+      },
+      "to": {
+        "node": "hasTask",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "p",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pAgent",
+        "pin": "p"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifTask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasTask",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifTask",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifTask",
+        "pin": "true"
+      },
+      "to": {
+        "node": "readTask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "readTask",
+        "pin": "task"
+      }
+    },
+    {
+      "from": {
+        "node": "pAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "readTask",
+        "pin": "asAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "readTask",
+        "pin": "state"
+      },
+      "to": {
+        "node": "keepSt",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "readTask",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepSt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "readTask",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "keepLost",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "lostSt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepLost",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "n"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "n"
+      }
+    },
+    {
+      "from": {
+        "node": "c",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "p",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "p"
+      }
+    },
+    {
+      "from": {
+        "node": "task",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "task"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fb?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifTask",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifFb",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepSt",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifFb",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepLost",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifFb",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fb?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifFb",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "person",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fbTitle",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fbBody",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fbKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "action",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifFb",
+        "pin": "true"
+      },
+      "to": {
+        "node": "tellFb",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tellFb",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "fbTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tellFb",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "fbBody",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tellFb",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "fbKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tellFb",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "action",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tellFb",
+        "pin": "action"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fbSet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "tellFb",
+        "pin": "then"
+      },
+      "to": {
+        "node": "clearTask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "clearTask",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "fbSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "clearTask",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "end?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifFb",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifEnd",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "clearTask",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ifEnd",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "clearTask",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "ifEnd",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "end?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifEnd",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "endArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifEnd",
+        "pin": "true"
+      },
+      "to": {
+        "node": "endIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "endIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "endArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "endIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "remind?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifEnd",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifRemind",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "remind?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifRemind",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rTitle",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rLink",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rAction",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifRemind",
+        "pin": "true"
+      },
+      "to": {
+        "node": "tellR",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tellR",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "rTitle",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tellR",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "fbBody",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tellR",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "rKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tellR",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "rLink",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tellR",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "rAction",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tellR",
+        "pin": "action"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rSet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "tellR",
+        "pin": "then"
+      },
+      "to": {
+        "node": "counted",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "counted",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "rSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "counted",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "again?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifRemind",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifAgain",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "counted",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ifAgain",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "counted",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "ifAgain",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "again?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifAgain",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jkey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jat",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jin",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifAgain",
+        "pin": "true"
+      },
+      "to": {
+        "node": "next",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "jkey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "jat",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "jin",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "status",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ifAgain",
+        "pin": "false"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "endIt",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "endIt",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    }
+  ]
+}

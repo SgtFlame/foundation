@@ -1,0 +1,151 @@
+{
+  "id": "fn-assignments-taskState",
+  "name": "Read a person's task",
+  "description": "Reads a Tasks task for the Assignments app's check of a person's step (forge 49c-2), run as the agent that made it (the parent's, through its Assignee role): whether it still exists for that agent, and whether it was completed or dismissed (archived without being completed). The entity type is given as data, so the app names no Tasks type and installs where Tasks is not.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "task",
+            "type": "string",
+            "description": "The task's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ent",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"taskItem\""
+      }
+    },
+    {
+      "id": "tid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let t = trim(string(task ?? \"\")); t == \"\" ? \"none\" : t"
+      }
+    },
+    {
+      "id": "t",
+      "type": "records.get",
+      "title": "The task, as the agent reads it",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "state",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{exists: rec != nil, completed: rec != nil \u0026\u0026 rec?.completedAt != nil, dismissed: rec != nil \u0026\u0026 rec?.completedAt == nil \u0026\u0026 string(rec?.state ?? \"\") == \"archived\"}"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "state",
+            "name": "state",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "task"
+      },
+      "to": {
+        "node": "tid",
+        "pin": "task"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "t",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "ent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "t",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "t",
+        "pin": "record"
+      },
+      "to": {
+        "node": "state",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "state",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "state"
+      }
+    }
+  ]
+}

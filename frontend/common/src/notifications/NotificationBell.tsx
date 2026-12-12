@@ -5,7 +5,9 @@
 // hidden. Opening one follows its workbench: link and marks it read.
 // While the person is on Do not disturb or away (forge 26l-3c) new ones
 // are held: the panel says until when, Resume ends it, and what was held
-// is given once, as one toast, when the quiet time ends.
+// is given once, as one toast, when the quiet time ends. A notification
+// with an action (forge 49c-2) shows its one button, which sends the
+// sending app's command as the person and marks it read.
 
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -45,6 +47,7 @@ function NotificationBell({ registry }: { registry: EditorRegistry }) {
   const quietKey = mineNow ? `${mineNow.state}:${mineNow.until}` : ''
   const paused = quiet(mineNow?.state) && resumed !== quietKey
   const held = useRef<Notification[]>([])
+  const [pressed, setPressed] = useState<Record<string, 'sending' | 'done' | string>>({})
   const wasPaused = useRef(false)
 
   // New ones: a toast while the tab shows, a browser notification while hidden
@@ -110,6 +113,21 @@ function NotificationBell({ registry }: { registry: EditorRegistry }) {
     if (n.link && !(await openWorkbenchLink(registry, n.link))) bellLog.With('link', n.link).info('nothing opens %s', n.link)
   }
 
+  const act = (n: Notification) => {
+    const a = n.action
+    if (!a?.command) return
+    setPressed((p) => ({ ...p, [n._id]: 'sending' }))
+    live.command(a.command, a.target ?? '', a.args ?? {})
+      .then(() => {
+        setPressed((p) => ({ ...p, [n._id]: 'done' }))
+        markRead(n)
+      })
+      .catch((err) => {
+        bellLog.fromError(err).With('command', a.command).warn('the notification\'s action was refused')
+        setPressed((p) => ({ ...p, [n._id]: err instanceof Error ? err.message : 'Refused' }))
+      })
+  }
+
   const readAll = () => {
     live.call('notifications.readAll', {}, () => {}).catch((err) => bellLog.fromError(err).warn('cannot mark notifications read'))
   }
@@ -156,7 +174,24 @@ function NotificationBell({ registry }: { registry: EditorRegistry }) {
                     secondary={n.body}
                     slotProps={{ primary: { sx: { fontWeight: n.read ? 400 : 600 } }, secondary: { sx: { overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' } } }}
                   />
-                  <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0, mt: 0.5 }}>{ago(n.created)}</Typography>
+                  <Stack spacing={0.5} sx={{ flexShrink: 0, mt: 0.5, alignItems: 'flex-end' }}>
+                    <Typography variant="caption" color="text.secondary">{ago(n.created)}</Typography>
+                    {n.action?.command && (
+                      <Tooltip title={pressed[n._id] && !['sending', 'done'].includes(pressed[n._id]) ? pressed[n._id] : ''}>
+                        <span>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color={pressed[n._id] && !['sending', 'done'].includes(pressed[n._id]) ? 'error' : 'primary'}
+                            disabled={pressed[n._id] === 'sending' || pressed[n._id] === 'done'}
+                            onClick={(e) => { e.stopPropagation(); act(n) }}
+                          >
+                            {pressed[n._id] === 'done' ? 'Sent' : n.action.title || 'Do it'}
+                          </Button>
+                        </span>
+                      </Tooltip>
+                    )}
+                  </Stack>
                 </ListItemButton>
               ))}
             </List>

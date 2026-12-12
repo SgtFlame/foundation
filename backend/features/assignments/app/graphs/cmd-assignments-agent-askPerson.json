@@ -1,0 +1,764 @@
+{
+  "id": "cmd-assignments-agent-askPerson",
+  "name": "assignments.agent.askPerson",
+  "description": "Asks a person to do a step of the target assignment during its running turn (forge 49c-2), from its agent: person (a user id: its asker, a follower, or someone whose reply in its thread steered it; never a guest, who steers nothing), goal (what to do), title, due (YYYY-MM-DD or RFC 3339; the assignment's deadline when left out), step (the plan step it does, which becomes the person's), mode (sync or async), task (the Tasks task the askPerson tool made for it, as the agent) and taskError (why none was made). It is the sub-assignment \u003cid\u003e-k\u003cn\u003e, with the person and no agent, waiting until the person is done; the person follows it. Its end wakes the target as any child's does. Refused past the app's maxChildren.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "agent.askPerson",
+    "title": "Ask a person",
+    "description": "Asks a person to do a step of the target assignment during its running turn (forge 49c-2), from its agent: person (a user id: its asker, a follower, or someone whose reply in its thread steered it; never a guest, who steers nothing), goal (what to do), title, due (YYYY-MM-DD or RFC 3339; the assignment's deadline when left out), step (the plan step it does, which becomes the person's), mode (sync or async), task (the Tasks task the askPerson tool made for it, as the agent) and taskError (why none was made). It is the sub-assignment \u003cid\u003e-k\u003cn\u003e, with the person and no agent, waiting until the person is done; the person follows it. Its end wakes the target as any child's does. Refused past the app's maxChildren.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "person": {
+          "type": "string",
+          "description": "The person's user id"
+        },
+        "goal": {
+          "type": "string",
+          "description": "What the person is asked to do"
+        },
+        "title": {
+          "type": "string",
+          "description": "What it is, in a few words"
+        },
+        "due": {
+          "type": "string",
+          "description": "When it is due, YYYY-MM-DD or RFC 3339"
+        },
+        "step": {
+          "type": "string",
+          "description": "The plan step it does"
+        },
+        "mode": {
+          "type": "string",
+          "description": "sync (the assignment will wait for it) or async"
+        },
+        "task": {
+          "type": "string",
+          "description": "The Tasks task made for it, if any"
+        },
+        "taskError": {
+          "type": "string",
+          "description": "Why no Tasks task was made, if one was tried"
+        }
+      },
+      "required": [
+        "person",
+        "goal"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "maxChildren",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "app": "assignments",
+        "key": "maxChildren"
+      }
+    },
+    {
+      "id": "eq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {assignment: target}, limit: 500}"
+      }
+    },
+    {
+      "id": "entries",
+      "type": "records.query",
+      "title": "Its journal, for who steered it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "stepId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let s = trim(string(args?.step ?? \"\")); s == \"\" ? \"none\" : s"
+      }
+    },
+    {
+      "id": "theStep",
+      "type": "records.get",
+      "title": "The plan step, if named",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgStep"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet person = trim(string(a.person ?? \"\"));\nlet goal = trim(string(a.goal ?? \"\"));\nlet t0 = trim(string(a.title ?? \"\"));\nlet fl = trim(split(goal, \"\\n\")[0]);\nlet title = t0 != \"\" ? t0 : (len(fl) \u003e 80 ? fl[:80] : fl);\nlet asker = string(a0?.askedBy ?? \"\");\nlet followers = map(a0?.followers ?? [], string(#));\nlet steered = any(entries ?? [], string(#.kind ?? \"\") == \"steer\" \u0026\u0026 string(#.byUser ?? \"\") == person);\nlet known = person != \"\" \u0026\u0026 (person == asker || person in followers || steered);\nlet d = trim(string(a.due ?? \"\"));\nlet dueOk = d == \"\" || d matches \"^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:.]+(Z|[+-][0-9:]+))?$\";\nlet due = !dueOk ? \"\" : d == \"\" ? string(a0?.until ?? \"\") : len(d) == 10 ? d + \"T23:59:59Z\" : date(d).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet k = int(a0?.children ?? 0) + 1;\nlet cid = target + \"-k\" + string(k);\nlet mode = string(a.mode ?? \"sync\") == \"async\" ? \"async\" : \"sync\";\nlet sid = trim(string(a.step ?? \"\"));\nlet task = trim(string(a.task ?? \"\"));\nlet terr = trim(string(a.taskError ?? \"\"));\nlet child = {title: title, goal: goal, person: person, agent: \"\", agentEntity: \"\", agentName: \"\", askedBy: asker, followers: concat(filter(followers, # != person), [person]),\n  parent: target, parentAgent: string(a0?.agent ?? \"\"), root: string(a0?.root ?? \"\") != \"\" ? string(a0?.root) : target, depth: int(a0?.depth ?? 0) + 1, mode: mode, standing: false,\n  status: \"waiting\", waitKind: \"person\", turn: 0, budgetUsd: 0, budgetTurns: 0, spentUsd: 0, spentTurns: 0, autonomy: string(a0?.autonomy ?? \"auto\"), pendingSteers: 0,\n  due: due != \"\" ? due : nil, step: sid != \"\" ? sid : nil, task: task != \"\" ? task : nil, reminders: 0};\n{problem: a0 == nil ? \"there is no assignment \" + target\n  : !isAgent ? \"only its agent does this, in a turn\"\n  : !open ? \"it has no turn running\"\n  : !(person matches \"^[0-9]+$\") ? \"person is a user id, such as your asker's\"\n  : !known ? \"ask only your asker, a follower or someone who steered you in your thread; \" + person + \" is none of them\"\n  : goal == \"\" ? \"say what the person is to do: goal\"\n  : len(goal) \u003e 8000 ? \"a goal is at most 8000 characters\"\n  : !dueOk ? \"due is a date, YYYY-MM-DD, or an RFC 3339 time\"\n  : k \u003e int(maxChildren ?? 10) ? \"an assignment has at most \" + string(maxChildren ?? 10) + \" sub-assignments\"\n  : sid != \"\" \u0026\u0026 (theStep == nil || string(theStep.assignment ?? \"\") != target) ? \"there is no step \" + sid + \" in its plan\"\n  : \"\",\n set: {children: k},\n childId: cid,\n child: fromPairs(filter(toPairs(child), #[1] != nil)),\n stepSet: {ownerKind: \"person\", owner: person, status: \"doing\"},\n hasStep: sid != \"\",\n entry: {assignment: target, turn: int(a0?.turn ?? 0), kind: \"child\", text: \"Asked user \" + person + \" (\" + cid + (task != \"\" ? \", task \" + task : \"\") + \"): \" + title + (terr != \"\" ? \" (no task: \" + terr + \")\" : \"\"), byKind: \"agent\", byId: string(a0?.agent ?? \"\"), read: true, at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The assignment",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-e\" + string(id)"
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Its journal entry",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.childId"
+      }
+    },
+    {
+      "id": "cvals",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.child"
+      }
+    },
+    {
+      "id": "mkChild",
+      "type": "records.create",
+      "title": "The person's step, a sub-assignment",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "hasStep",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.hasStep"
+      }
+    },
+    {
+      "id": "ifStep",
+      "type": "flow.branch",
+      "title": "A plan step named?",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "sset",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.stepSet"
+      }
+    },
+    {
+      "id": "stepTo",
+      "type": "records.update",
+      "title": "The step is the person's now",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgStep"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "maxChildren",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "maxChildren"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "eq",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "eq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entries",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "entries",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "entries"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "stepId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "stepId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "theStep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "theStep",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "theStep"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cvals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "log",
+        "pin": "then"
+      },
+      "to": {
+        "node": "mkChild",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkChild",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cvals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkChild",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasStep",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "mkChild",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifStep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasStep",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifStep",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sset",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifStep",
+        "pin": "true"
+      },
+      "to": {
+        "node": "stepTo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stepId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stepTo",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "sset",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stepTo",
+        "pin": "set"
+      }
+    }
+  ]
+}
