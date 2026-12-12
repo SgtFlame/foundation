@@ -337,6 +337,13 @@
       "action": "entity:nexusSpace.read",
       "title": "Let someone into a space",
       "description": "Lets in a person waiting to join the target space (forge 68c-2): args.user. The space's owner and moderators approve; space.removeMember turns them away."
+    },
+    {
+      "type": "space.joinEveryone",
+      "graph": "cmd-nexus-space-joinEveryone",
+      "action": "entity:nexusSpace.read",
+      "title": "Join a global space as an Axiom member",
+      "description": "Joins args.user to the target global space (forge 68e-1), sent only by the app when a member of any tenant opens a global space whose members audience takes every Axiom member: with that audience's role, at most writer."
     }
   ],
   "queries": [

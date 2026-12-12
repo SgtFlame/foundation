@@ -121,7 +121,8 @@
       "nexus.space.removeMember",
       "nexus.space.leave",
       "nexus.invite.join",
-      "nexus.space.approve"
+      "nexus.space.approve",
+      "nexus.space.joinEveryone"
     ]
   }
 }

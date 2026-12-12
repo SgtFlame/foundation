@@ -814,6 +814,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// administrator flag becomes grants once
 		policy := authz.NewPolicy(appDB, registry)
 		authz.SetGuests(identity.GuestFinder(appDB)) // who is a guest where (forge 26j-4a)
+		authz.SetMembersAnywhere(identity.MembersAnywhere(appDB)) // every Axiom member, in the global tenant (forge 68e-1)
 		if err := identity.MigrateRoles(ctx, appDB, policy); err != nil {
 			return err
 		}

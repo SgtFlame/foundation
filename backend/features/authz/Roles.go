@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 )
 
@@ -52,6 +53,16 @@ type Role struct {
 	// AppRuns tells that the app's own principal may run an agent holding
 	// this app role (forge 49e-3, MayUseAgent).
 	AppRuns bool
+	// Pinned is the one tenant a contributed role is granted and held in
+	// (forge 68e-1: the Global spaces administrator, on the global
+	// tenant); a grant of it anywhere else is refused and holds nothing.
+	Pinned uint64
+	// Fences tells that a contributed role reaches past every fence, as the
+	// tenant's Owner does (forge 68e-1).
+	Fences bool
+	// SuperOnly tells that only a Super Administrator grants the role, and
+	// that a guest never holds it (forge 68e-1).
+	SuperOnly bool
 }
 
 // Holds tells whether the role contains permission.
@@ -154,6 +165,19 @@ const (
 	FirstContributedRole uint64 = 100
 	LastContributedRole  uint64 = 999
 )
+
+// RoleGlobalSpacesAdmin is the contributed role that runs the global
+// tenant's spaces (forge 68e-1), pinned to the global tenant, granted only
+// by a Super Administrator; its holders act in the global tenant as its
+// Owner would, without being its members.
+const RoleGlobalSpacesAdmin uint64 = 120
+
+// GlobalSpacesAdmin is that role, which the server contributes.
+func GlobalSpacesAdmin() Role {
+	return Role{ID: RoleGlobalSpacesAdmin, Name: "Global spaces administrator",
+		Description: "Runs the deployment's global spaces in the global tenant: makes them, sets who moderates and reads them, and invites people from every tenant",
+		Permissions: []string{"*"}, Pinned: features.GlobalTenantID, Fences: true, SuperOnly: true}
+}
 
 // ContributedRoles is the point contributed built-in roles are registered on.
 var ContributedRoles = extensions.NewPoint[ContributedRole]("authz.role", "Built-in tenant roles contributed by features, with fixed permissions")

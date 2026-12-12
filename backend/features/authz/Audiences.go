@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/SgtFlame/foundation/backend/features"
 )
@@ -45,7 +46,34 @@ func HoldsRole(ctx context.Context, p features.Principal, role string) bool {
 }
 
 // IsMember tells whether p is a person who is a member of their tenant,
-// not a guest (forge 68a-2): an audience of "members" holds them.
+// not a guest (forge 68a-2): an audience of "members" holds them. In the
+// global tenant, which has no members (forge 68e-1), it is every Axiom
+// member: a person who is a member of some tenant, as SetMembersAnywhere
+// answers, so a global space's members audience is every Axiom member.
 func IsMember(p features.Principal) bool {
-	return p.Kind == features.PrincipalUser && !p.Guest && p.UserID != 0
+	if p.Kind != features.PrincipalUser || p.UserID == 0 {
+		return false
+	}
+	if p.TenantID == features.GlobalTenantID {
+		f := anywhere.Load()
+		return f != nil && (*f)(context.Background(), p.UserID)
+	}
+	return !p.Guest
+}
+
+// MemberAnywhere tells whether a user is a member (not a guest) of any
+// tenant.
+type MemberAnywhere func(ctx context.Context, user uint64) bool
+
+var anywhere atomic.Pointer[MemberAnywhere]
+
+// SetMembersAnywhere sets who answers whether a user is a member of some
+// tenant (identity, wired by serve; forge 68e-1); nil forgets it, and
+// nobody is then a member in the global tenant.
+func SetMembersAnywhere(f MemberAnywhere) {
+	if f == nil {
+		anywhere.Store(nil)
+		return
+	}
+	anywhere.Store(&f)
 }
