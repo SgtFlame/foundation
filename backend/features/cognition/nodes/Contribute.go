@@ -54,6 +54,7 @@ func Contribute(reg *extensions.Registry) {
 		{Descriptor: extensions.Descriptor{ID: "bool"}, Color: "#c62828", Description: "True or false"},
 		{Descriptor: extensions.Descriptor{ID: "json"}, Color: "#ff9800", Description: "Any JSON value"},
 		{Descriptor: extensions.Descriptor{ID: cognition.Any}, Color: "#9e9e9e", Description: "Any type: takes the type of what it is joined to"},
+		{Descriptor: extensions.Descriptor{ID: cognition.PendingType}, Color: "#5c6bc0", Description: "Work started in the background (Start graph, Start tool), collected by Await"},
 	} {
 		t.Order, t.Source = i, source
 		cognition.Types.Register(reg, t)
@@ -61,6 +62,7 @@ func Contribute(reg *extensions.Registry) {
 	contributeConversions(reg)
 	contributeKinds(reg)
 	contributeFlow(reg)
+	contributeParallel(reg)
 	contributeData(reg)
 	contributeDataNodes(reg)
 	contributeTemplates(reg)
