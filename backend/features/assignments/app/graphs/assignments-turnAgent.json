@@ -1,7 +1,7 @@
 {
   "id": "assignments-turnAgent",
   "name": "An agent takes a turn on its assignment",
-  "description": "The agent graph an assignment's turn runs (forge 49a-2), as the assignment's agent, confined to its assignment: works the goal a step at a time with the tools it holds, keeps its plan with assignments.addStep and updateStep, notes what it found with assignments.note, and ends the turn by waiting (assignments.wait: a time, a message or an answer, with no ceiling but the deadline), finishing (assignments.finish) or giving up (assignments.fail); a turn that does none of these continues in the next. Steer notes and answers since the last turn come first. Edit its templates to change how every assignment works.",
+  "description": "The agent graph an assignment's turn runs (forge 49a-2), as the assignment's agent, confined to its assignment: works the goal a step at a time with the tools it holds, keeps its plan with assignments.addStep and updateStep, notes what it found with assignments.note, and ends the turn by waiting (assignments.wait: a time, a message or an answer, with no ceiling but the deadline), finishing (assignments.finish) or giving up (assignments.fail); a turn that does none of these continues in the next. Steer notes and answers since the last turn come first. Every model call and tool call goes to its transcript through the Agent node's recorder, fn-assignments-recordCall (forge 49a-3), with a live view of the call under way. Edit its templates to change how every assignment works.",
   "kind": "agent",
   "version": 1,
   "owner": "app:assignments",
@@ -19,6 +19,11 @@
             "id": "name",
             "type": "string",
             "description": "The agent's name"
+          },
+          {
+            "id": "assignment",
+            "type": "string",
+            "description": "The assignment's id, which its transcript and live view are kept under"
           },
           {
             "id": "facts",
@@ -71,6 +76,31 @@
       "position": {
         "x": 340,
         "y": 400
+      }
+    },
+    {
+      "id": "recorder",
+      "type": "data.expression",
+      "title": "Keeps every call in its transcript",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"fn-assignments-recordCall\""
+      }
+    },
+    {
+      "id": "recordContext",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: assignment, turn: int(facts?.turn ?? 0)}"
       }
     },
     {
@@ -181,6 +211,46 @@
       "to": {
         "node": "agent",
         "pin": "system"
+      }
+    },
+    {
+      "from": {
+        "node": "recorder",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "recorder"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "recordContext",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "facts"
+      },
+      "to": {
+        "node": "recordContext",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "recordContext",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "recordContext"
       }
     },
     {

@@ -136,6 +136,13 @@
       "action": "entity:asgAssignment.update",
       "title": "Give up",
       "description": "Ends the target assignment as failed after the running turn (49a-2), from its agent, with why."
+    },
+    {
+      "type": "turn.call",
+      "graph": "cmd-assignments-turn-call",
+      "action": "entity:asgCall.create",
+      "title": "Record a call",
+      "description": "Records one model call or tool call of the running turn n of the target assignment in its transcript (49a-3), from its agent's recorder: an asgCall <id>-t<n>-c<seq>. Refused unless the sender is its agent and turn n is running."
     }
   ],
   "tools": [
@@ -262,7 +269,8 @@
         "entity:asgEntry.read",
         "entity:asgEntry.create",
         "entity:asgEntry.update",
-        "entity:asgCall.read"
+        "entity:asgCall.read",
+        "entity:asgCall.create"
       ],
       "rowRules": {
         "asgStep": "principal.hasRole('assignee', record.assignment)",
@@ -361,6 +369,22 @@
       "standingUsdPerDay": 1
     }
   },
+  "queries": [
+    {
+      "name": "transcript",
+      "graph": "qry-assignments-transcript",
+      "description": "An assignment's transcript (49a-3), live: every model call and tool call of its turns in order, or of one turn ({assignment, turn?}): [{id, turn, seq, kind, title, model, system, messages, tools, reply, tool, args, output, approval, status, error, tokensIn, tokensOut, costUsd, startedAt, ms}], read as the viewer."
+    }
+  ],
+  "ephemeral": [
+    {
+      "topic": "live",
+      "title": "A turn, live",
+      "description": "The model call under way in an assignment's running turn (49a-3), keyed by the assignment's id: {turn, step, text (its text so far, the last 8 KB), running: [{id, name, status, args}]}, sent by its agent's recorder at most every 0.4 s, never stored; the transcript keeps each call once it ends. Read by whoever may read the assignment",
+      "read": "entity:asgAssignment.read",
+      "write": "entity:asgAssignment.update"
+    }
+  ],
   "requires": {
     "primitives": [
       "mui",

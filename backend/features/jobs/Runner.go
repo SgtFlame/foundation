@@ -541,6 +541,9 @@ func (r *Runner) run(t *tenant, j Job) finishArgs {
 	}
 	args.Ctx = WithInfo(r.ctx, info)
 	run := engine.RunArgs{ServiceArgs: args, GraphID: g.ID, Event: event, Inputs: inputs, Trigger: "job:" + j.ID, Trace: engine.TraceAll}
+	if j.WallSeconds > 0 {
+		run.Wall = min(time.Duration(j.WallSeconds)*time.Second, MaxWall)
+	}
 	if pinned {
 		run.Graph = &g
 	}

@@ -416,6 +416,12 @@
             "description": "The agent's name"
           },
           {
+            "id": "assignment",
+            "name": "assignment",
+            "type": "string",
+            "description": "The assignment's id, which its transcript and live view are kept under"
+          },
+          {
             "id": "facts",
             "name": "facts",
             "type": "json",
@@ -989,6 +995,16 @@
       "to": {
         "node": "run",
         "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "run",
+        "pin": "assignment"
       }
     },
     {

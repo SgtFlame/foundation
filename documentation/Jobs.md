@@ -152,3 +152,7 @@ In Forge (the user's app), on a fresh `serve` with Vite, a Playwright walk over 
 ## Changed in forge 62e-5: a trigger's event keeps its place
 
 A trigger's job stores its event's `stream` and `seq` beside the event (the event's JSON leaves them out), and the runner puts them back before the trigger event reads its inputs. *On record changed* gives that sequence as `seq`: one per change, unlike `record._seq`, which is the record's latest change once the projection is settled. Key work done once per change by `seq`; the Workflows app's record triggers make their runs' `source` from it.
+
+## Changed in forge 49a-3: a job's run time
+
+`jobs.Request.WallSeconds` (and `live.Job.WallSeconds`, carried from a command's *Enqueue job*), set by *Enqueue job*'s `wallSeconds` config, is how long the job's run may last in place of the `cognition` section's `maxWallSeconds`, at most `jobs.MaxWall` (six hours). An assignment's turn asks for an hour. The runner keeps a long run's message in progress as before.
