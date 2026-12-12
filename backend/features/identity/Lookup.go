@@ -65,3 +65,17 @@ func SpaceGuest(ctx context.Context, gdb *gorm.DB, tenant, user uint64) bool {
 		Where("tenant_id = ? AND user_id = ? AND kind = ? AND via = ?", tenant, user, KindGuest, ViaSpace).Count(&n).Error
 	return err == nil && n > 0
 }
+
+// IsGuest reports whether the enabled user is a guest of the tenant (forge
+// 68d-1: a guest's live frame runs there only then).
+func IsGuest(ctx context.Context, gdb *gorm.DB, tenant, user uint64) bool {
+	if gdb == nil || tenant == 0 || user == 0 {
+		return false
+	}
+	var n int64
+	err := gdb.WithContext(ctx).Model(&Membership{}).
+		Joins("JOIN users ON users.id = memberships.user_id").
+		Where("memberships.tenant_id = ? AND memberships.user_id = ? AND memberships.kind = ? AND users.disabled = ?", tenant, user, KindGuest, false).
+		Count(&n).Error
+	return err == nil && n > 0
+}

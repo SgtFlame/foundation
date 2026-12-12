@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 
 	foundation "github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/config"
@@ -11,6 +12,10 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/identity/guest"
+	"github.com/SgtFlame/foundation/backend/features/live/rest/livehandlers"
+	"github.com/SgtFlame/foundation/backend/features/live/services/liveservice"
+	liveimpl "github.com/SgtFlame/foundation/backend/features/live/services/liveservice/impl"
+	liveproxy "github.com/SgtFlame/foundation/backend/features/live/services/liveservice/proxy"
 	"github.com/gin-gonic/gin"
 	"github.com/nats-io/nats.go/jetstream"
 	"gorm.io/gorm"
@@ -42,8 +47,19 @@ func init() {
 			}
 			identity.SetGuestHosts(func(ctx context.Context) []string { return guestSettings(ctx, env).Hosts })
 			guest.Register(router, func() guest.Deps { return guestDeps(env) })
+			// A guest's one live connection across their tenants (forge 68d-1)
+			router.GET(guest.Path+"live", livehandlers.Guest(func() liveservice.Service {
+				return liveproxy.Use(env.Services(), func() liveservice.Service { return liveimpl.CreateService() })
+			}, func(r *http.Request) (foundation.Principal, error) { return guest.Authenticate(r, env.Identity.Signer) }, guestTenants{env.Identity.DB}))
 		},
 	})
+}
+
+// guestTenants tells the live connection where a user is a guest.
+type guestTenants struct{ db *gorm.DB }
+
+func (g guestTenants) Guest(ctx context.Context, user, tenant uint64) bool {
+	return identity.IsGuest(ctx, g.db, tenant, user)
 }
 
 // guestDeps are the guest sign-in's deps (forge 68c-2: the join pages

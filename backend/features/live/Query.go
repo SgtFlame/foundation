@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"net/http"
 	"slices"
 
 	"github.com/SgtFlame/foundation/backend/features"
@@ -24,6 +25,8 @@ type Query struct {
 	// opens and again when grants change.
 	Action   string
 	Resource func(p features.Principal, params json.RawMessage) string
+	// Guests may subscribe to it (forge 68d-1), as Command.Guests.
+	Guests bool
 	// Run feeds the subscription until f.Context() ends; it returns early
 	// only on failure.
 	Run func(f Feed) error
@@ -203,4 +206,10 @@ func Apply(data any, d Delta) any {
 		}
 	}
 	return data
+}
+
+// NotForGuests refuses a guest what is not marked for guests (forge
+// 68d-1), before authz runs.
+func NotForGuests(args features.ServiceArgs, what string) *features.ServiceResponse {
+	return args.Fail(http.StatusForbidden, Log.Code("not_for_guests").Public("guests cannot use "+what).Errorf("%s is not marked for guests", what))
 }

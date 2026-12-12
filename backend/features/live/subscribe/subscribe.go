@@ -68,6 +68,9 @@ func (s *Subscriptions) Open(args OpenArgs) *features.ServiceResponse {
 	if !ok {
 		return args.Fail(http.StatusNotFound, log.Code("unknown_query").Errorf("there is no query %q", args.Query))
 	}
+	if args.Principal.Guest && !q.Guests {
+		return live.NotForGuests(args.ServiceArgs, "the query "+args.Query)
+	}
 	resource := authz.Tenant(args.Principal)
 	if q.Resource != nil {
 		resource = q.Resource(args.Principal, args.Params)

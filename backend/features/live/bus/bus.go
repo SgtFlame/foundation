@@ -147,6 +147,9 @@ func (b *Bus) Execute(r Request) Result {
 	if !ok {
 		return Result{Common: *r.Fail(http.StatusNotFound, log.Code("unknown_command").Errorf("there is no command %q", r.Type))}
 	}
+	if r.Principal.Guest && !cmd.Guests {
+		return Result{Common: *live.NotForGuests(r.ServiceArgs, "the command "+r.Type)}
+	}
 	if r.ID == "" {
 		return rejected(live.Problem{Path: "id", Message: "a command needs an id", Fix: "send a new unique id with every command"})
 	}

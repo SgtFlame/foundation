@@ -405,3 +405,12 @@ People join a space by invite on the guest host (`features/nexus/public`, wired 
 - *Space member*, *Space moderator* and *Private channel member* are `guests: true`, so the app grants them to guests; what else guests reach is 68d-1's allow list.
 
 `TestJoins`, `TestGuestStanding` and `TestJoinPages` (two processes over one JetStream) cover it, with `tenantservice`'s `TestGuestAllowance`.
+
+## Changed in forge 68d-1: what guests reach
+
+- A manifest may mark **queries** and **pages** `guests: true`; an installed app's **command** is open to guests when a role with `guests: true` holds its action (`apps.Manifest.ForGuests`). Nothing else of an app reaches a guest, even where a row rule would let it.
+- Nexus marks `nexus.channels`, `nexus.messages` and `nexus.unread`. Its commands open to guests follow its `guests: true` roles: *Space member*, *Space moderator*, *Private channel member* and the new **Channel guest** (`channelGuest`).
+- **Channel guest** is held per channel: `onGuestMember` (on `nexusMember` created or deleted, its own changes too) grants it to a person who is not a member of the tenant (*Tenant roles*' `member`) when they join a channel and takes it back when they leave. It reads the channel and its members, messages, reactions, votes, pins, post versions, boards, topic marks and moderation actions, and makes messages, reactions, votes, topic reads, watches and reports, all by `principal.hasRole('channelGuest', record.channel)`.
+
+`TestGuestChannelAccess` covers it, with `apps`' `TestForGuests`.
+

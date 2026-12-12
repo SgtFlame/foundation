@@ -30,6 +30,9 @@ type CommandFrame struct {
 	// Branch is the branch of App the command changes (forge 19a).
 	Branch string `json:"branch,omitempty"`
 	Trace  string `json:"trace,omitempty"`
+	// Tenant is the tenant a guest's frame runs in (forge 68d-1); a
+	// member's connection ignores it.
+	Tenant string `json:"tenant,omitempty"`
 }
 
 // AckFrame ← a committed command.
@@ -60,6 +63,7 @@ type SubscribeFrame struct {
 	Params json.RawMessage `json:"params,omitempty"`
 	After  live.Position   `json:"after,omitempty"`
 	Trace  string          `json:"trace,omitempty"`
+	Tenant string          `json:"tenant,omitempty"` // a guest's (forge 68d-1)
 }
 
 // UnsubscribeFrame → closes one.
@@ -98,14 +102,16 @@ type PresenceFrame struct {
 	Object string          `json:"object"`
 	State  json.RawMessage `json:"state,omitempty"`
 	Leave  bool            `json:"leave,omitempty"`
+	Tenant string          `json:"tenant,omitempty"` // a guest's (forge 68d-1)
 }
 
 // CallFrame → starts a call; CancelFrame → stops it.
 type CallFrame struct {
 	ID    string          `json:"id"`
 	Call  string          `json:"call"`
-	Args  json.RawMessage `json:"args,omitempty"`
-	Trace string          `json:"trace,omitempty"`
+	Args   json.RawMessage `json:"args,omitempty"`
+	Trace  string          `json:"trace,omitempty"`
+	Tenant string          `json:"tenant,omitempty"` // a guest's (forge 68d-1)
 }
 
 type CancelFrame struct {
@@ -135,4 +141,7 @@ type HelloFrame struct {
 	Connection string `json:"connection"`
 	UserID     uint64 `json:"userId,string"`
 	Color      string `json:"color"`
+	// Guest is set on a guest's connection (forge 68d-1): every frame then
+	// names its tenant.
+	Guest bool `json:"guest,omitempty"`
 }
