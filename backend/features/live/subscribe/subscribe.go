@@ -62,11 +62,19 @@ type OpenArgs struct {
 // args.Ctx ends.
 func (s *Subscriptions) Open(args OpenArgs) *features.ServiceResponse {
 	q, ok := s.Query(args.Query)
+	if args.Principal.Guest && args.Principal.TenantID == 0 && (!ok || !q.Tenantless) {
+		// a guest's session names no tenant: only a tenantless query
+		// (forge 68d-2), never an app's, which lives in a tenant
+		return live.NeedsTenant(args.ServiceArgs, "the query "+args.Query)
+	}
 	if !ok && s.Resolve != nil {
 		q, ok = s.Resolve(args.ServiceArgs, args.Query)
 	}
 	if !ok {
 		return args.Fail(http.StatusNotFound, log.Code("unknown_query").Errorf("there is no query %q", args.Query))
+	}
+	if args.Principal.Guest && !q.Guests {
+		return live.NotForGuests(args.ServiceArgs, "the query "+args.Query)
 	}
 	resource := authz.Tenant(args.Principal)
 	if q.Resource != nil {

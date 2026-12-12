@@ -38,7 +38,32 @@ type User struct {
 	// PolicyVersion goes up whenever what the user may do changes; tokens
 	// carry it (MultiTenant.md › Identity).
 	PolicyVersion int
+	// SignInMethod is how the person signs in as a guest (forge 68b-2):
+	// empty until they choose, code, or password. Codes always work.
+	SignInMethod string `gorm:"not null;default:''"`
+	// CodeSignIns counts their guest sign-ins by code; after the second,
+	// the guest client asks once how they want to sign in.
+	CodeSignIns int `gorm:"not null;default:0"`
+	// AskMethodAfter is when to ask again after *Ask me later*.
+	AskMethodAfter *time.Time
+	// Avatar is the picture shown beside the name in every tenant (forge
+	// 68d-2), a small image as a data URL; empty shows initials.
+	Avatar string `gorm:"not null;default:''"`
+	// Zone is the person's time zone (an IANA name, from the browser).
+	Zone string `gorm:"not null;default:''"`
+	// Digest is how often a guest is mailed the mentions and replies they
+	// have not seen (forge 68d-2, Tony 2026-12-12): hourly, daily (the
+	// default), weekly or off; empty is daily.
+	Digest string `gorm:"not null;default:'daily'"`
+	// DigestDay is a weekly digest's day, 0 Sunday to 6 Saturday (1).
+	DigestDay int `gorm:"not null;default:1"`
 }
+
+// The guest sign-in methods (forge 68b-2).
+const (
+	SignInCode     = "code"
+	SignInPassword = "password"
+)
 
 // Membership puts a user in a tenant. What they may do there comes from
 // their role grants (features/authz).
@@ -50,12 +75,18 @@ type Membership struct {
 	// the tenant added who never signs in there, yet holds roles and is
 	// the principal of the bot runs they start (Guests.go).
 	Kind string `gorm:"not null;default:''"`
+	// Via is space for a guest whose only access is space membership
+	// (forge 68c-2): such guests count against the tenant's space guests
+	// allowance, not the cap on other guests.
+	Via string `gorm:"not null;default:''"`
 }
 
 // The kinds of membership (forge 26j-4a).
 const (
 	KindMember = ""
 	KindGuest  = "guest"
+	// ViaSpace marks a guest who joined a space (forge 68c-2).
+	ViaSpace = "space"
 )
 
 // RefreshToken is a session's refresh token, stored only as its SHA-256.
@@ -83,4 +114,21 @@ type SigningKey struct {
 // Models are identity's tables, for the application database.
 func Models() []any {
 	return []any{&Tenant{}, &User{}, &Membership{}, &RefreshToken{}, &SigningKey{}}
+}
+
+// The guest digest's frequencies (forge 68d-2).
+const (
+	DigestHourly = "hourly"
+	DigestDaily  = "daily"
+	DigestWeekly = "weekly"
+	DigestOff    = "off"
+)
+
+// DigestOf is u's digest frequency, daily when unset.
+func DigestOf(u User) string {
+	switch u.Digest {
+	case DigestHourly, DigestWeekly, DigestOff:
+		return u.Digest
+	}
+	return DigestDaily
 }

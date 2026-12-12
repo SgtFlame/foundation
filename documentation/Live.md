@@ -265,3 +265,17 @@ A projector folds an atomic batch from its first event, reading the rest from th
 
 - `live.Decision.Command` is the command being decided (an installed app's `<appId>.<name>`), set by `bus.Execute`, `Transact` and dry runs.
 - **A stale read is decided again**: when a decision reads a target through `Decision.Read` twice and the second read finds it changed since the first, the bus decides again (waiting for that change and locking the target), as it does after a conflict; the last try keeps what it decided. Without it a command graph that read a record early (a posting's period) and wrote it later found nothing to change at the write's own read, so the commit held no event on it, nothing checked the first read, and an increment was lost. Test: `bus` `TestStaleReadIsDecidedAgain`.
+
+## Changed in forge 68d-1: guest connections
+
+A guest (68b's guest session, which has no tenant) holds **one live connection across every tenant they are a guest of**, at `GET /api/v1/guest/live` on a guest host (`livehandlers.Guest`, wired in `wiring/guest.go` with `guest.Authenticate`):
+
+- `liveservice.ServeArgs.Guests` (a `liveservice.Guests`, `identity.IsGuest` in the server) makes it a guest's connection; `hello` says `guest: true`.
+- Every `command`, `subscribe`, `presence` and `call` frame names its `tenant`, and runs as `{user, tenant, Guest: true}` there (`Conn.ArgsFor`), only while the user is a guest of that tenant: membership is read again for each frame, so a removed guest is refused at their next frame with 403 `not_a_guest`. A member's connection ignores `tenant`.
+- **The allow list**: a guest reaches only what is marked for guests: `live.Command.Guests`, `live.Query.Guests`, `live.Call.Guests` and `live.Extension.Guests` (the `ui` extension is). Anything else is refused with 403 `not_for_guests` (`live.NotForGuests`), by the bus, `subscribe.Open` and the connection, whatever its row rules say. Marked today: `live.presence` (on Nexus objects only, `presence.GuestObject`), `notifications.mine`, `notifications.count`, `notifications.readAll`, and an installed app's commands and queries as its manifest says (`Nexus.md` › *Changed in forge 68d-1*).
+- Presence is held per tenant on a guest's connection. Collaboration rooms and files are not open to guests.
+
+`TestGuestFrames` (two tenants on one connection, each seeing only its own data; a tenant they are no guest of, an unmarked command or query, and a membership removed mid-connection all refused) and `TestMemberFramesIgnoreTenant` cover it.
+
+`live.Query.Tenantless` (forge 68d-2) marks a query a guest's subscription with no `tenant` may open, running as the guest session (tenant 0): only `guest.home` (`MultiTenant.md` › *Changed in forge 68d-2*). `subscribe.Open` refuses a tenantless guest any other query with 403 `not_a_guest`, before resolving it.
+

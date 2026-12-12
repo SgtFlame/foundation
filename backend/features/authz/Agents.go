@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -338,4 +339,24 @@ func appRuns(app string, agent uint64) bool {
 		}
 	}
 	return false
+}
+
+// Owners are the users holding the tenant's Owner role on it (forge 68c-2:
+// told once a day when the space guests allowance is full).
+func Owners(tenant uint64) []uint64 {
+	pol := installed.Load()
+	if pol == nil {
+		return nil
+	}
+	grants, err := pol.GrantsOn(nil, Resource("tenant", tenant), false)
+	if err != nil {
+		return nil
+	}
+	var out []uint64
+	for _, g := range grants {
+		if g.RoleID == RoleOwner && g.UserID != 0 && !slices.Contains(out, g.UserID) {
+			out = append(out, g.UserID)
+		}
+	}
+	return out
 }

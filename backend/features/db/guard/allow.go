@@ -86,4 +86,19 @@ var Allow = []Row{
 	{Package: "features/controlplane/daemon", Owner: "controlplane", Storage: "control account", Imports: []string{jsImp}},
 	{Package: "features/controlplane/issuer", Owner: "controlplane", Storage: "control account", Imports: []string{jsImp}},
 	{Package: "features/controlplane/packages", Owner: "controlplane", Storage: "control account object store", Imports: []string{jsImp}},
+
+	// Features' own small state in JetStream: public routes' codes, sessions
+	// and rate limits (forms 45b, approvals 66c-2, guests 68b), keys and
+	// paces, and invite codes (forge 68c-1). Wiring hands guests' sign-in
+	// the application database and the services account (68b-1).
+	{Package: "features/approvals/public", Owner: "approvals", Storage: "review codes, sessions and rates (tenant KV)", Imports: []string{jsImp}},
+	{Package: "features/forms/public", Owner: "forms", Storage: "form keys, nonces and rates (tenant KV)", Imports: []string{jsImp}},
+	{Package: "features/gtm/book", Owner: "gtm", Storage: "booking pages' rate limits (tenant KV)", Imports: []string{jsImp}},
+	{Package: "features/gtm/prefs", Owner: "gtm", Storage: "preference links' signing key (tenant KV)", Imports: []string{jsImp}},
+	{Package: "features/identity/guest", Owner: "identity", Storage: "application DB; guests' codes, keys and rates (services KV)", Imports: []string{gormImp, jsImp}},
+	{Package: "features/mailbulk/pace", Owner: "mailbulk", Storage: "daily caps and pace per connection (tenant KV)", Imports: []string{jsImp}},
+	{Package: "features/nexus/invites", Owner: "nexus", Storage: "open invites' codes (services KV nexus_invite_codes)", Imports: []string{jsImp}},
+	{Package: "features/web/search", Owner: "web", Storage: "search cache (tenant KV)", Imports: []string{jsImp}},
+	{Package: "features/wiring", Owner: "serve (wiring)", Storage: "hands features their stores", Imports: []string{gormImp, jsImp}},
+	{Package: "features/workflows/hooks", Owner: "workflows", Storage: "workflow webhooks' rate limits (tenant KV)", Imports: []string{jsImp}},
 }

@@ -1989,22 +1989,56 @@ Later parts must: read a person's space role through the audience-aware expressi
 
 Built in forge 49d-1 (`documentation/Cognition.md` › *Built in forge 49d-1*): *Start graph* (`flow.start`) and *Start tool* (`tools.start`) start work in the background and give a `pending` handle (`cognition.Pending`, `cognition.Launch`); *Await* (`flow.await`) collects all or any of them with a timeout and cancels what it leaves running; *Parallel* (`flow.parallel`) maps a graph over a list at most `limit` at once. Branches are runs of their own on a context derived from the node's, so they keep the principal, sandbox and dry run and end with the run. Later parts: run independent slow work of one turn this way instead of making it a child assignment; a child assignment (49c) is for work that outlives a run or needs its own agent.
 
+### Part 68b-1: guest codes and the guest session
+
+Built in forge 68b-1 (`documentation/MultiTenant.md` › *Changed in forge 68b-1 and 68b-2*): `features/identity/guest` (the `/api/v1/guest/` routes: status, code, verify, refresh, logout), the `identity.mail` and `identity.guest` app-scope sections, guest hosts (`identity.OnGuestHost`, `wrong_host` both ways), and guest sessions with no tenant (`Signer.VerifyGuest`, `Sessions.StartGuest`/`RotateGuest`, `axiom_guest_*` cookies). `wiring.Env.Identity` gives a feature the application database, the signer and the services JetStream.
+
+Later parts must: accept a guest session only where the guest feature says (the live connection in 68d through `guest.Authenticate`), never behind `rest.RequireUser()`; send deployment mail (codes, invites, digests) only through `identity.mail`, never a tenant's connection, unless the tenant set its own invite sender.
+
 ### Part 49c-1: sub-assignments and joins
 
 Built in forge 49c-1 (`documentation/Assignments.md` › *Built in forge 49c-1*): `assignments.agent.spawn` (tool `assignments.spawn`) makes child assignments `<parent>-k<n>` with budgets set aside from the parent's (`carvedUsd`), bounded by `maxDepth` and `maxChildren`; their first turns start when the spawning turn ends; `assignments.wait {for: "children", of?, need?}` joins all, any or a number of them, woken by the keyed `asg-<parent>-wake-c<child>` job each ending child enqueues; the `onEnded` trigger reports a child to its parent (`assignments.child.report`) and cancels a cancelled assignment's running children. Later parts: a thread per child (49b-1) and people's steps (49c-2) hang off the same `parent` link; a child whose agent may not run the parent's agent wakes its parent only at the wait's timeout until that is decided.
+
+### Part 68b-2: a guest's password or codes
+
+Built in forge 68b-2 (`documentation/MultiTenant.md` › *Changed in forge 68b-1 and 68b-2*): after a guest's second sign-in by code the guest client is told to ask once how they want to sign in (`askMethod`); `POST /api/v1/guest/method` and `/login`; `User.SignInMethod`, `CodeSignIns`, `AskMethodAfter`. Codes always remain a way in. The guest client (68g) draws the question and the password form.
 
 ### Part 49b-1: assignments homed in Nexus threads
 
 Built in forge 49b-1 (`documentation/Assignments.md` › *Built in forge 49b-1*): a member asking a Nexus agent in a thread to take work on makes it an assignment homed there (`nexus-takeOn`, as the agent, through `assignments.create` with `askedFor`, checked against the message); each turn reports in the thread (`fn-assignments-homePost`), a sub-assignment gets a thread of its own, replies reach the assignment (`nexus-onAssignmentReply` → `assignments.agent.heard`: a member's steers and wakes it, anyone else's is information only), and assignments of one tree message each other (`assignments.agent.message`, woken by the sender's `turn.end`). Later parts must know: an agent may create only `system` journal entries as itself before its assignee role arrives; a job enqueued from inside a run confined to one assignment keeps that reach, so wake other assignments from `turn.end`; the assignments app names Nexus types only through dynamic `entity` inputs.
 
+### Part 68c-1: invites
+
+Built in forge 68c-1 (`documentation/Nexus.md` › *Changed in forge 68c-1*): Nexus space invites, personal (mailed through the tenant's `inviteConnection` or the deployment's sender, a member added at once) and open (a link and an eight-letter code unique in the deployment, `nexus_invite_codes`), `nexus.invite.create|revoke`, *Block this email* (`nexusBlock`, `nexus.block.create|remove`), the *Invite code* and *Mail an invite* nodes (`features/nexus/invites`, wired in `wiring/nexusinvites.go`), and `identity.MemberByEmail`, `TenantName`, `UserName`.
+
+Later parts must: find an open invite only through `invites.Lookup` (codes are in the services account, not the tenant's); refuse a join whose address has a `nexusBlock` in the tenant; make the guest's membership as the app with `invite` set, so `onSpaceMember` vouches for it; and count an invite's `uses` with an expected-sequence update.
+
 ### Part 49e-1: blackboards for assignment trees
 
 Built in forge 49e-1 (`documentation/Assignments.md` › *Built in forge 49e-1*): every assignment tree has a board (`asgBoard`, `<root>-board`, made with its root) and may open more per role or sub-team (`assignments.board.open`); agents edit a board's Markdown draft together with people through *Edit text together* (tool `boardEdit`) and commit versions (`asgBoardVersion`, `assignments.board.commit`), each described by the app's editable `assignments-boardDiff` job (*Text diff*, the model, *Anchor resolve*); a child spawned onto a board joins it, and every turn's prompt shows the boards its assignment is on. Later parts must know: who is on a board is its `agents`, `people` and `members` lists, kept by the commands that put assignments on it (the *Board member* role the `onBoard` trigger grants follows them); a blank draft is written with `record.update`, since an edit needs text to find; expressions have no regular-expression replace, so slugs are made character by character.
+
+### Part 68c-2: joining and leaving
+
+Built in forge 68c-2 (`documentation/Nexus.md` › *Changed in forge 68c-2*): the join pages and API on the guest host (`features/nexus/public`), `nexus.invite.join` and `nexus.space.approve`, `onJoinRequest` and `onSpaceLeft` with *Leave tenant* (`nexus.leaveTenant`), space guests (`Membership.Via`, `AddGuestArgs.Space`/`Allowance`, `space_full`) and the space guests allowance, joins an hour with proof of work, guests' `standing: guest`, *Current user*'s `guest` output, `authz.Owners`, `identity.SpaceGuest`, and `guest.IssueCode`, `CheckCode`, `SignedIn`, `Level` for other guest pages.
+
+Later parts must: join people only through `nexus.invite.join` as the app; count space guests only through `AddGuest` with `Space`; and grant guests only roles marked `guests: true`.
 
 ### Part 49e-2: discussions, claims and hand-off
 
 Built in forge 49e-2 (`documentation/Assignments.md` › *Built in forge 49e-2*): discussions on a board (`asgDiscussion`, about a quote of the draft, with an optional suggestion applied by the app's `assignments-applySuggestion` job through *Edit text together*), mentions that give the mentioned assignments the post as a steer and wake them, claims on board items (`asgClaim`, keyed by the item's slug, so one assignment holds an item), and hand-off of an assignment to another agent (`assignments.agent.handOff`, applied by `turn.end`). Later parts must know: an assignment's update rule now lets users and agents through, since only its listed commands may write it; a post's mention reaches an agent as a message entry with `via` `board`; a hand-off takes effect when the turn that asked ends, and the next turn runs as the new agent.
 
+### Part 68d-1: guest frames and the allow list
+
+Built in forge 68d-1 (`documentation/Live.md`, `ServerUI.md` and `Nexus.md` › *Changed in forge 68d-1*): a guest's one live connection (`GET /api/v1/guest/live`, `livehandlers.Guest`, `ServeArgs.Guests`, `identity.IsGuest`) whose frames name their `tenant` and run as the guest there (`Conn.ArgsFor`, 403 `not_a_guest`, read per frame); the allow list (`live.Command|Query|Call|Extension.Guests`, `ui.Page.Guests`, `live.NotForGuests`, 403 `not_for_guests`); manifest `guests: true` on queries and pages and `Manifest.ForGuests` for commands; Nexus's `channelGuest` role kept by `onGuestMember`.
+
+Later parts must: mark for guests (`Guests: true`, a manifest's `guests: true`) only what a guest needs, never open a whole feature; and add `tenant` to every frame the guest client sends.
+
 ### Part 49e-3: the Lead
 
 Built in forge 49e-3 (`documentation/Assignments.md` › *Built in forge 49e-3*): lead assignments (`lead`) whose turns run the editable `assignments-lead` agent graph at the Deep level, the `agents` tool over the new *Agents to use* node (`authz.agentsToUse`, the agents the run's principal may run with their records' descriptions), and rework as a new sub-assignment (`assignments.agent.spawn {reworkOf}`, the `rework` tool). Later parts must know: the turn job picks the Lead's graph by *Call graph*'s override, so a graph put in its place keeps `assignments-turnAgent`'s inputs and outputs; a child on another agent still wakes its parent only at the wait's timeout (49i), so the Lead waits with `minutes`.
+
+### Part 68d-2: a guest's home, account and digest
+
+Built in forge 68d-2 (`documentation/MultiTenant.md` › *Changed in forge 68d-2*): `guest.home`, a tenantless live query (`live.Query.Tenantless`) merging each guest tenant's Nexus channels, unread counts and notifications run as the guest there (`wiring.Env.Subscriptions`, `identity.GuestTenants`); the guest account route (`User.Avatar`, `Zone`, `GuestDigest`); the mention digest (hourly, daily by default, weekly or off) swept by every process and claimed per guest per period in `identity_guest_digests` (`guest.SendDigests`, `notifications.UnreadSince`), with a signed link to change it (`guest.DigestToken`, `/digest/<token>`).
+
+Later parts must: draw the guest client's tenant rail and bell from `guest.home` (68g), and show a guest's name and avatar from their `User`, never a per-tenant profile.

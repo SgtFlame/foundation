@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{if .Space}}Join {{.Space}}{{else}}Join a space{{end}}</title>{{template "style"}}</head>
+<body><main>
+{{if .Space}}
+{{if .Icon}}<div class="icon">{{.Icon}}</div>{{end}}
+<h1>{{.Space}}</h1>
+{{if .Tenant}}<p class="muted">in {{.Tenant}}</p>{{end}}
+{{if .Description}}<p>{{.Description}}</p>{{end}}
+{{end}}
+{{if .Problem}}<p class="problem" id="problem">{{.Problem}}</p>
+{{else}}
+<p class="problem" id="problem" hidden></p>
+<form id="ask">
+<label for="email">Your email address</label>
+<input id="email" type="email" autocomplete="email" required maxlength="254">
+<label for="name">Your name <span class="muted">(how others see you)</span></label>
+<input id="name" autocomplete="name" maxlength="80">
+<button type="submit" id="send">Email me a code</button>
+</form>
+<form id="check" hidden>
+<p>We emailed a code to <b id="to"></b>. It works for ten minutes.</p>
+<label for="code">Code</label>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="12">
+<button type="submit" id="join">Join{{if .Approval}} (a moderator approves){{end}}</button>
+</form>
+<p class="done" id="done" hidden></p>
+<script>
+(function(){
+var token = {{.Token}};
+var $ = function(id){ return document.getElementById(id); };
+function problem(text){ var p = $('problem'); p.textContent = text || ''; p.hidden = !text; }
+async function post(path, body){
+  var r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', body:JSON.stringify(body)});
+  var data = {}; try { data = await r.json(); } catch (e) {}
+  return {status: r.status, data: data};
+}
+function zeroBits(b){ var n = 0; for (var i = 0; i < b.length; i++){ if (b[i] === 0){ n += 8; continue; } var x = b[i]; while (!(x & 0x80)){ n++; x <<= 1; } return n; } return n; }
+async function solve(stamp, difficulty){
+  var enc = new TextEncoder();
+  for (var n = 0; ; n++){
+    var sum = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(stamp + ':' + n)));
+    if (zeroBits(sum) >= difficulty) return String(n);
+  }
+}
+var email = '';
+$('ask').addEventListener('submit', async function(e){
+  e.preventDefault(); problem('');
+  email = $('email').value.trim();
+  $('send').disabled = true;
+  try {
+    var body = {email: email}, r = await post('/api/v1/guest/join/' + token + '/code', body);
+    if (r.status === 428 && r.data.stamp){
+      $('send').textContent = 'One moment…';
+      body.stamp = r.data.stamp; body.solution = await solve(r.data.stamp, r.data.difficulty);
+      r = await post('/api/v1/guest/join/' + token + '/code', body);
+    }
+    if (r.status !== 200){ problem(r.data.message || 'Something went wrong. Try again.'); return; }
+    $('to').textContent = email; $('ask').hidden = true; $('check').hidden = false; $('code').focus();
+  } finally { $('send').disabled = false; $('send').textContent = 'Email me a code'; }
+});
+$('check').addEventListener('submit', async function(e){
+  e.preventDefault(); problem('');
+  $('join').disabled = true;
+  try {
+    var r = await post('/api/v1/guest/join/' + token, {email: email, code: $('code').value.trim(), name: $('name').value.trim()});
+    if (r.status !== 200){ problem(r.data.message || 'Something went wrong. Try again.'); return; }
+    $('check').hidden = true; var d = $('done'); d.hidden = false;
+    if (r.data.status === 'requested') d.textContent = 'Asked. A moderator lets you in; sign in with your email once they have.';
+    else if (r.data.member) d.textContent = 'You joined. Open the space from your workspace.';
+    else d.textContent = 'You joined. You are signed in on this browser.';
+  } finally { $('join').disabled = false; }
+});
+})();
+</script>
+{{end}}
+</main></body></html>

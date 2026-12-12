@@ -661,3 +661,7 @@ Built 2026-12-09 (forge part 47a-2). Inside a prefab, a `mui.timeline` given `en
   - Typing stays in the browser and goes out as `change {value}` after `debounce` ms (400), and at once on blur.
   - `multiline`, `placeholder`, `helperText` and `disabled` work as on `mui.textField`.
   - The workflows' step settings use it, with the variables of `workflows.chain`.
+
+## Changed in forge 68d-1: pages for guests
+
+`ui.Page.Guests` marks a page a guest may open; `uiservice.Open` refuses a guest any other page with 403 `not_for_guests`. On a guest's live connection `ui.open` names its `tenant` and the session runs as the guest there, its handlers and queries too. An installed app's page is for guests when its manifest page says `guests: true` (an editor kind's page follows its route's page). `TestGuestPages` covers it. The pieces a page draws with beyond its own queries (prefab definitions, `ui.overlay`, `app.settings`, `people.name`) are opened to guests with the guest client (68g).

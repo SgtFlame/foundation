@@ -1,0 +1,203 @@
+{
+  "name": "Space invite",
+  "description": "An invitation into a space (forge 68c-1): personal (to one email, mailed a join link on the guest host, used once) or open (a link and an eight-letter code to post or say aloud). Made and revoked only by invite.create and invite.revoke, by the space's owner and moderators; the app mails personal ones and counts uses",
+  "owner": "app:nexus",
+  "titleField": "email",
+  "fields": [
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "required": true,
+      "description": "The space's id"
+    },
+    {
+      "id": "role",
+      "name": "Role",
+      "type": "enum",
+      "options": [
+        {
+          "id": "viewer",
+          "name": "Viewer"
+        },
+        {
+          "id": "writer",
+          "name": "Writer"
+        },
+        {
+          "id": "moderator",
+          "name": "Moderator"
+        }
+      ],
+      "default": "writer",
+      "description": "The role a joiner gets: viewer or writer; moderator only on a personal invite from the space's owner"
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "options": [
+        {
+          "id": "personal",
+          "name": "Personal"
+        },
+        {
+          "id": "open",
+          "name": "Open"
+        }
+      ],
+      "default": "personal",
+      "description": "personal: for one email, used once; open: anyone with the link or code, up to maxUses"
+    },
+    {
+      "id": "email",
+      "name": "Email",
+      "type": "text",
+      "description": "A personal invite's address, in lower case; empty for an open one"
+    },
+    {
+      "id": "token",
+      "name": "Token",
+      "type": "text",
+      "description": "The secret in the join link (/join/<token>): i<tenant>_ and 43 random characters"
+    },
+    {
+      "id": "code",
+      "name": "Code",
+      "type": "text",
+      "description": "An open invite's code, eight letters and digits unique in the deployment, typed at /join; empty for a personal one"
+    },
+    {
+      "id": "by",
+      "name": "Invited by",
+      "type": "relation",
+      "relation": {
+        "entity": "user"
+      },
+      "description": "Who made the invite"
+    },
+    {
+      "id": "expiresAt",
+      "name": "Expires",
+      "type": "dateTime",
+      "description": "When it stops working (30 days after it was made by default)"
+    },
+    {
+      "id": "maxUses",
+      "name": "Uses allowed",
+      "type": "number",
+      "description": "How many people may join with it: 1 for a personal invite, 100 by default for an open one"
+    },
+    {
+      "id": "uses",
+      "name": "Uses",
+      "type": "number",
+      "default": 0,
+      "description": "How many people joined with it, counted by the app"
+    },
+    {
+      "id": "domains",
+      "name": "Email domains",
+      "type": "list",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      },
+      "description": "When set, only addresses at these domains may join with it"
+    },
+    {
+      "id": "approval",
+      "name": "Needs approval",
+      "type": "bool",
+      "default": false,
+      "description": "Whether a moderator approves each joiner before they are in"
+    },
+    {
+      "id": "revoked",
+      "name": "Revoked",
+      "type": "bool",
+      "default": false,
+      "description": "Set by invite.revoke; a revoked invite works no more"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "options": [
+        {
+          "id": "open",
+          "name": "Open"
+        },
+        {
+          "id": "sending",
+          "name": "Sending"
+        },
+        {
+          "id": "sent",
+          "name": "Sent"
+        },
+        {
+          "id": "added",
+          "name": "Added"
+        },
+        {
+          "id": "failed",
+          "name": "Not sent"
+        }
+      ],
+      "description": "open for an open invite; a personal one is sending, then sent (mailed), added (the address was a member's of the tenant, added at once) or failed (see error)"
+    },
+    {
+      "id": "member",
+      "name": "Member added",
+      "type": "text",
+      "description": "The user id of the tenant's member the invite added at once; empty otherwise"
+    },
+    {
+      "id": "error",
+      "name": "Error",
+      "type": "text",
+      "description": "Why a personal invite could not be mailed"
+    },
+    {
+      "id": "private",
+      "name": "Private",
+      "type": "bool",
+      "default": false,
+      "description": "Its space's, copied"
+    },
+    {
+      "id": "createdAt",
+      "name": "Made",
+      "type": "createdAt"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_space",
+      "fields": [
+        "space"
+      ]
+    },
+    {
+      "id": "by_token",
+      "fields": [
+        "token"
+      ]
+    },
+    {
+      "id": "by_email",
+      "fields": [
+        "email"
+      ]
+    }
+  ],
+  "access": {
+    "commands": [
+      "nexus.invite.create",
+      "nexus.invite.revoke",
+      "nexus.invite.join"
+    ]
+  }
+}

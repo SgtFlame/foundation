@@ -1,0 +1,20 @@
+{
+  "name": "Blocked email",
+  "description": "An email address blocked in the tenant (forge 68c-1, Block this email): no invite is made for it and no one joins a space with it. Made by block.create from a space its maker moderates, removed by block.remove",
+  "owner": "app:nexus",
+  "titleField": "email",
+  "fields": [
+    {"id": "email", "name": "Email", "type": "text", "required": true, "description": "The blocked address, in lower case"},
+    {"id": "space", "name": "Space", "type": "text", "description": "The space it was blocked from; the block holds in every space of the tenant"},
+    {"id": "by", "name": "Blocked by", "type": "relation", "relation": {"entity": "user"}, "description": "Who blocked it"},
+    {"id": "reason", "name": "Reason", "type": "text", "description": "Why, for the other moderators"},
+    {"id": "createdAt", "name": "Blocked", "type": "createdAt"}
+  ],
+  "indexes": [
+    {"id": "by_email", "fields": ["email"]},
+    {"id": "by_space", "fields": ["space"]}
+  ],
+  "access": {
+    "commands": ["nexus.block.create", "nexus.block.remove"]
+  }
+}

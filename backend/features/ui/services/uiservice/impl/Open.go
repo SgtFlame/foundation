@@ -40,6 +40,9 @@ func (s *service) Open(args uiservice.OpenArgs) uiservice.OpenResponse {
 	if page == nil {
 		return fail(args.Fail(http.StatusNotFound, log.Code("page_not_found").Errorf("there is no page %q", args.Page)))
 	}
+	if args.Principal.Guest && !page.Guests {
+		return fail(live.NotForGuests(args.ServiceArgs, "the page "+page.ID))
+	}
 	if !live.ValidToken(args.Session) {
 		return fail(args.Fail(http.StatusBadRequest, log.Code("invalid_session").Errorf("%q is not a session id", args.Session)))
 	}

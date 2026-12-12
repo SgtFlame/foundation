@@ -1,0 +1,1 @@
+**Guest sessions** (forge 68b-1, `documentation/MultiTenant.md` › *Changed in forge 68b-1*): a guest signs in only on a guest host (`identity.OnGuestHost`) into a session with no tenant (`guest.Authenticate`, `Signer.VerifyGuest`) that every member route refuses; mail that belongs to no one tenant goes through the deployment's `identity.mail` sender.

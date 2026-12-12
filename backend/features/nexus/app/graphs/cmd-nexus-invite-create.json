@@ -1,0 +1,599 @@
+{
+  "id": "cmd-nexus-invite-create",
+  "name": "nexus.invite.create",
+  "description": "Invites people into the target space (forge 68c-1): args.kind personal (args.email, one address, mailed a join link on the guest host, used once) or open (a link and an eight-letter code to post or say aloud); args.role viewer or writer (writer when left out), or moderator on a personal invite from the space's owner; args.days until it expires (30), args.maxUses (100 for an open invite), args.domains (only addresses at these domains join) and args.approval (a moderator approves each joiner). Only the space's owner and moderators invite. An invite to a member of the tenant adds them at once, with no link mailed.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "invite.create",
+    "title": "Invite people into a space",
+    "description": "Invites people into the target space (forge 68c-1): args.kind personal (args.email, one address, mailed a join link on the guest host, used once) or open (a link and an eight-letter code to post or say aloud); args.role viewer or writer (writer when left out), or moderator on a personal invite from the space's owner; args.days until it expires (30), args.maxUses (100 for an open invite), args.domains (only addresses at these domains join) and args.approval (a moderator approves each joiner). Only the space's owner and moderators invite. An invite to a member of the tenant adds them at once, with no link mailed.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "personal (to args.email) or open (a link and a code); personal when an email is given, else open"
+        },
+        "email": {
+          "type": "string",
+          "description": "A personal invite's email address"
+        },
+        "role": {
+          "type": "string",
+          "description": "viewer or writer (writer when left out); moderator only on a personal invite from the space's owner"
+        },
+        "days": {
+          "type": "integer",
+          "description": "Days until the invite expires, 1 to 365; 30 when left out"
+        },
+        "maxUses": {
+          "type": "integer",
+          "description": "How many people may join with an open invite, 1 to 10000; 100 when left out (a personal invite is used once)"
+        },
+        "domains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Only addresses at these email domains may join with it (example.com); anyone when left out"
+        },
+        "approval": {
+          "type": "boolean",
+          "description": "Whether a moderator approves each joiner before they are in"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "nexusSpace",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "seen",
+      "type": "records.get",
+      "title": "The space as the caller may see it",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "mineId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-\" + me"
+      }
+    },
+    {
+      "id": "mine",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "inviteId",
+      "type": "data.newId",
+      "title": "The invite's id",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "secret",
+      "type": "data.randomToken",
+      "title": "The link's secret",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "idv",
+      "type": "data.expression",
+      "title": "The invite's id, read once",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{id: id, open: string(args.kind ?? \"\") == \"open\" || (string(args.kind ?? \"\") == \"\" \u0026\u0026 trim(string(args.email ?? \"\")) == \"\")}"
+      }
+    },
+    {
+      "id": "codeFor",
+      "type": "data.expression",
+      "title": "Only an open invite gets a code",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "idv.open ? idv.id : \"\""
+      }
+    },
+    {
+      "id": "makeId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "idv.id"
+      }
+    },
+    {
+      "id": "code",
+      "type": "nexus.inviteCode",
+      "title": "The open invite's code",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let email = lower(trim(string(args.email ?? \"\")));\nlet k0 = string(args.kind ?? \"\");\nlet kind = k0 != \"\" ? k0 : email != \"\" ? \"personal\" : \"open\";\nlet r0 = string(args.role ?? \"\");\nlet role = r0 == \"\" ? \"writer\" : r0;\nlet days = int(args.days ?? 30);\nlet uses = kind == \"personal\" ? 1 : int(args.maxUses ?? 100);\nlet doms = uniq(map(args.domains ?? [], lower(trim(trimPrefix(trim(string(#)), \"@\")))));\nlet mrole = string(mine?.role ?? \"\");\n{problem: state == nil || seen == nil ? \"there is no space \" + target : state.archived ?? false ? \"the space is archived\" : !(mrole in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator invites people\" : !(kind in [\"personal\", \"open\"]) ? \"an invite is personal (to one email address) or open (a link and a code)\" : kind == \"personal\" \u0026\u0026 !(email matches \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\") ? \"a personal invite needs an email address\" : kind == \"open\" \u0026\u0026 email != \"\" ? \"an open invite names no email; make a personal one\" : !(role in [\"viewer\", \"writer\", \"moderator\"]) ? \"an invite's role is viewer or writer\" : role == \"moderator\" \u0026\u0026 kind == \"open\" ? \"moderators are never invited by link; the space's owner invites them by email\" : role == \"moderator\" \u0026\u0026 mrole != \"owner\" ? \"only the space's owner invites moderators\" : days \u003c 1 || days \u003e 365 ? \"an invite lasts 1 to 365 days\" : uses \u003c 1 || uses \u003e 10000 ? \"an open invite allows 1 to 10000 uses\" : len(doms) \u003e 20 ? \"an invite names at most 20 email domains\" : any(doms, # == \"\" || !(# matches \"^[a-z0-9.-]+\\\\.[a-z]+$\")) ? \"an email domain looks like example.com\" : kind == \"open\" \u0026\u0026 code == \"\" ? \"no code was found for the invite; try again\" : \"\",\n values: {space: target, role: role, kind: kind, email: email, token: \"i\" + tenant + \"_\" + secret, code: kind == \"open\" ? code : \"\", by: me,\n          expiresAt: now().UTC().Add(duration(string(days * 24) + \"h\")).Format(\"2006-01-02T15:04:05Z\"), maxUses: uses, uses: 0, domains: doms,\n          approval: (args.approval ?? false) == true, revoked: false, status: kind == \"open\" ? \"open\" : \"sending\", private: state?.private ?? false}}\n"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "vals",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The invite",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusInvite"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The sender's tenant roles",
+      "position": {
+        "x": 0,
+        "y": 800
+      }
+    },
+    {
+      "id": "mineR",
+      "type": "data.expression",
+      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "seen",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "mineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "spc"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "troles"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "member"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "tmember"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "idv",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "inviteId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "idv",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "idv",
+        "pin": "value"
+      },
+      "to": {
+        "node": "codeFor",
+        "pin": "idv"
+      }
+    },
+    {
+      "from": {
+        "node": "idv",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeId",
+        "pin": "idv"
+      }
+    },
+    {
+      "from": {
+        "node": "codeFor",
+        "pin": "value"
+      },
+      "to": {
+        "node": "code",
+        "pin": "invite"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "seen"
+      }
+    },
+    {
+      "from": {
+        "node": "mineR",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "tenant"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tenant"
+      }
+    },
+    {
+      "from": {
+        "node": "secret",
+        "pin": "token"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "secret"
+      }
+    },
+    {
+      "from": {
+        "node": "code",
+        "pin": "code"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "code"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "vals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "makeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "vals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}
