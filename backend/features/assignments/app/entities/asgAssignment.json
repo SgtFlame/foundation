@@ -83,6 +83,13 @@
       "description": "The Nexus message it was taken on from (49b-1), for one an agent took on in a thread"
     },
     {
+      "id": "boards",
+      "name": "Boards opened",
+      "type": "number",
+      "description": "How many boards it opened (49e-1)",
+      "default": 0
+    },
+    {
       "id": "parent",
       "name": "Parent",
       "type": "relation",
@@ -413,7 +420,8 @@
       "assignments.agent.spawn",
       "assignments.child.report",
       "assignments.agent.heard",
-      "assignments.agent.message"
+      "assignments.agent.message",
+      "assignments.board.open"
     ]
   }
 }

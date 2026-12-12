@@ -203,7 +203,8 @@
       "assignments.agent.spawn",
       "assignments.child.report",
       "assignments.agent.heard",
-      "assignments.agent.message"
+      "assignments.agent.message",
+      "assignments.board.open"
     ]
   }
 }

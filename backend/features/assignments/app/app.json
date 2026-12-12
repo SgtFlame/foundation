@@ -2,13 +2,15 @@
   "id": "assignments",
   "name": "Assignments",
   "icon": "assignment",
-  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). A library app other apps' agents take assignments in.",
+  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). Each tree shares boards its agents and people edit together and commit as versions (49e-1). A library app other apps' agents take assignments in.",
   "entities": [
     "asgAssignment",
     "asgStep",
     "asgWait",
     "asgEntry",
-    "asgCall"
+    "asgCall",
+    "asgBoard",
+    "asgBoardVersion"
   ],
   "commands": [
     {
@@ -166,6 +168,27 @@
       "description": "Sends the target assignment a message from another assignment of its tree (49b-1), from that one's agent in a running turn (from, text): its next turn reads it among its steer notes, it wakes when it waits, and its home thread shows it."
     },
     {
+      "type": "board.open",
+      "graph": "cmd-assignments-board-open",
+      "action": "entity:asgAssignment.update",
+      "title": "Open a board",
+      "description": "Opens a board for a role or sub-team in the target assignment's tree (49e-1), from its agent in a running turn: title, role. It is <root>-board-<slug>, on the target alone until sub-assignments are spawned onto it."
+    },
+    {
+      "type": "board.commit",
+      "graph": "cmd-assignments-board-commit",
+      "action": "entity:asgBoard.update",
+      "title": "Commit a board",
+      "description": "Commits the target board's draft as its next version (49e-1), <board>-v<n>, with a summary: by a person on it, or by the agent of an assignment on it (assignment) during its turn. Refused when the draft did not change since the last version. The app then describes the version's changes."
+    },
+    {
+      "type": "board.setDiff",
+      "graph": "cmd-assignments-board-setDiff",
+      "action": "entity:asgBoardVersion.update",
+      "title": "Write a version's changes",
+      "description": "Writes the target board version's semantic diff (diff) or why it could not be made (error), from the app's boardDiff job only (49e-1)."
+    },
+    {
       "type": "turn.call",
       "graph": "cmd-assignments-turn-call",
       "action": "entity:asgCall.create",
@@ -217,6 +240,34 @@
       "description": "Sends a message to another assignment of your tree, such as your parent or one of your sub-assignments: to (its id), text. It reads it in its next turn, wakes if it waits, and it shows in its thread."
     },
     {
+      "name": "boardRead",
+      "graph": "fn-assignments-boardRead",
+      "title": "Read a board",
+      "effect": "read",
+      "description": "Reads a board of your tree you are on, now (your turn's prompt has them as they were when it started): board (its id; your tree's own when left out). Gives its draft, its last version's number and whether the draft changed since, and its last versions' summaries."
+    },
+    {
+      "name": "boardEdit",
+      "graph": "fn-assignments-boardEdit",
+      "title": "Edit a board",
+      "effect": "write",
+      "description": "Edits the draft of a board you are on, together with whoever has it open: board (your tree's own when left out); edits, [{find, replace}] where each find occurs exactly once in the draft; or append, Markdown to add at its end. Others see it at once; commit it with boardCommit when a part is settled."
+    },
+    {
+      "name": "boardCommit",
+      "graph": "fn-assignments-boardCommit",
+      "title": "Commit a board",
+      "effect": "write",
+      "description": "Commits a board's draft as its next version: board (your tree's own when left out), summary (what this version settles, in a sentence). Do it when findings or decisions on it are settled, not after every edit."
+    },
+    {
+      "name": "boardOpen",
+      "graph": "fn-assignments-boardOpen",
+      "title": "Open a board",
+      "effect": "write",
+      "description": "Opens a new board in your tree for a role or sub-team: title, role. Gives its id; spawn sub-assignments onto it with spawn's board so they share it."
+    },
+    {
       "name": "finish",
       "graph": "fn-assignments-finish",
       "title": "Finish the assignment",
@@ -242,7 +293,9 @@
         "entity:asgStep.*",
         "entity:asgWait.*",
         "entity:asgEntry.*",
-        "entity:asgCall.*"
+        "entity:asgCall.*",
+        "entity:asgBoard.*",
+        "entity:asgBoardVersion.*"
       ]
     },
     {
@@ -261,7 +314,12 @@
         "entity:asgWait.read",
         "entity:asgEntry.read",
         "entity:asgEntry.create",
-        "entity:asgCall.read"
+        "entity:asgCall.read",
+        "entity:asgBoard.read",
+        "entity:asgBoard.create",
+        "entity:asgBoard.update",
+        "entity:asgBoardVersion.read",
+        "entity:asgBoardVersion.create"
       ]
     },
     {
@@ -322,6 +380,20 @@
         "asgCall": "principal.hasRole('assignee', record.assignment)",
         "asgAssignment": "principal.hasRole('assignee', record.parent ?? '')"
       }
+    },
+    {
+      "id": "boardMember",
+      "title": "Board member",
+      "agentWarning": "It lets the agent read and edit one board of an assignment tree and read its versions.",
+      "description": "Granted by the app on one board (49e-1) to the agents and people of the assignments on it: reads and edits its draft and reads its versions",
+      "actions": [
+        "entity:asgBoard.read",
+        "entity:asgBoard.update",
+        "entity:asgBoardVersion.read"
+      ],
+      "rowRules": {
+        "asgBoardVersion": "principal.hasRole('boardMember', record.board)"
+      }
     }
   ],
   "triggers": [
@@ -336,6 +408,18 @@
       "graph": "assignments-onEnded",
       "title": "An assignment ended",
       "description": "When an assignment ends (49c-1): reports a child's end to its parent (child.report) and, when it was cancelled, cancels its children still running, as the app."
+    },
+    {
+      "id": "onBoard",
+      "graph": "assignments-onBoard",
+      "title": "A board was made or joined",
+      "description": "Grants the agents and people on a board the Board member role on it, as the app (49e-1)."
+    },
+    {
+      "id": "onBoardVersion",
+      "graph": "assignments-onBoardVersion",
+      "title": "A board version was committed",
+      "description": "Enqueues the job describing a new board version's changes, once per version, as the app (49e-1)."
     }
   ],
   "settings": {

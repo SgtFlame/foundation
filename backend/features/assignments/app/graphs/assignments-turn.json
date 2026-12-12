@@ -416,6 +416,30 @@
       }
     },
     {
+      "id": "bq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = string(a?.root ?? \"\"); {where: {root: r != \"\" ? r : assignment}, limit: 50}"
+      }
+    },
+    {
+      "id": "boards",
+      "type": "records.query",
+      "title": "Its tree's boards (49e-1)",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgBoard"
+      }
+    },
+    {
       "id": "facts",
       "type": "data.expression",
       "position": {
@@ -424,7 +448,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let n = int(turn ?? 0);\nlet rows = entries ?? [];\nlet turns = sortBy(filter(rows, string(#.kind ?? \"\") == \"turn\" \u0026\u0026 int(#.turn ?? 0) \u003c n), int(#.turn ?? 0));\nlet recent = len(turns) \u003e 5 ? turns[len(turns) - 5:] : turns;\n{title: string(a2?.title ?? \"\"), goal: string(a2?.goal ?? \"\"), turn: n, summary: string(a2?.summary ?? \"\"),\n budget: {usd: float(a2?.budgetUsd ?? 0), spentUsd: float(a2?.spentUsd ?? 0), turns: int(a2?.budgetTurns ?? 0), spentTurns: int(a2?.spentTurns ?? 0), until: string(a2?.until ?? \"\")},\n woke: w != nil \u0026\u0026 (w?.met ?? false) ? {kind: string(w?.kind ?? \"\") == \"approval\" ? \"answer\" : string(w?.kind ?? \"\"), question: string(w?.question ?? \"\"), timedOut: w?.timedOut ?? false} : nil,\n steers: map(filter(rows, string(#.kind ?? \"\") in [\"steer\", \"answer\", \"message\"] \u0026\u0026 int(#.turn ?? 0) == n), ({kind: string(#.kind), text: string(#.text ?? \"\"), by: string(#.kind) == \"message\" ? string(#.byId ?? \"\") : string(#.byUser ?? \"\")})),\n heard: map(filter(rows, string(#.kind ?? \"\") == \"heard\" \u0026\u0026 int(#.turn ?? 0) == n), string(#.text ?? \"\")),\n plan: map(steps ?? [], ({id: string(#._id), text: string(#.text ?? \"\"), status: string(#.status ?? \"todo\"), owner: string(#.ownerKind ?? \"agent\")})),\n recent: map(recent, ({turn: int(#.turn ?? 0), decision: string(#.decision ?? \"\"), text: len(string(#.text ?? \"\")) \u003e 1500 ? string(#.text)[:1500] + \"…\" : string(#.text ?? \"\")})),\n notes: map(filter(rows, string(#.kind ?? \"\") == \"note\" \u0026\u0026 int(#.turn ?? 0) == n - 1), string(#.text ?? \"\")),\n children: map(kids ?? [], ({id: string(#._id), title: string(#.title ?? \"\"), status: string(#.status ?? \"\"), mode: string(#.mode ?? \"\"),\n   result: len(string(#.result ?? \"\")) \u003e 2000 ? string(#.result)[:2000] + \"…\" : string(#.result ?? \"\"), error: string(#.error ?? \"\"), spentUsd: float(#.spentUsd ?? 0)}))}"
+        "expr": "let n = int(turn ?? 0);\nlet rows = entries ?? [];\nlet turns = sortBy(filter(rows, string(#.kind ?? \"\") == \"turn\" \u0026\u0026 int(#.turn ?? 0) \u003c n), int(#.turn ?? 0));\nlet recent = len(turns) \u003e 5 ? turns[len(turns) - 5:] : turns;\n{title: string(a2?.title ?? \"\"), goal: string(a2?.goal ?? \"\"), turn: n, summary: string(a2?.summary ?? \"\"),\n budget: {usd: float(a2?.budgetUsd ?? 0), spentUsd: float(a2?.spentUsd ?? 0), turns: int(a2?.budgetTurns ?? 0), spentTurns: int(a2?.spentTurns ?? 0), until: string(a2?.until ?? \"\")},\n woke: w != nil \u0026\u0026 (w?.met ?? false) ? {kind: string(w?.kind ?? \"\") == \"approval\" ? \"answer\" : string(w?.kind ?? \"\"), question: string(w?.question ?? \"\"), timedOut: w?.timedOut ?? false} : nil,\n steers: map(filter(rows, string(#.kind ?? \"\") in [\"steer\", \"answer\", \"message\"] \u0026\u0026 int(#.turn ?? 0) == n), ({kind: string(#.kind), text: string(#.text ?? \"\"), by: string(#.kind) == \"message\" ? string(#.byId ?? \"\") : string(#.byUser ?? \"\")})),\n heard: map(filter(rows, string(#.kind ?? \"\") == \"heard\" \u0026\u0026 int(#.turn ?? 0) == n), string(#.text ?? \"\")),\n plan: map(steps ?? [], ({id: string(#._id), text: string(#.text ?? \"\"), status: string(#.status ?? \"todo\"), owner: string(#.ownerKind ?? \"agent\")})),\n recent: map(recent, ({turn: int(#.turn ?? 0), decision: string(#.decision ?? \"\"), text: len(string(#.text ?? \"\")) \u003e 1500 ? string(#.text)[:1500] + \"…\" : string(#.text ?? \"\")})),\n notes: map(filter(rows, string(#.kind ?? \"\") == \"note\" \u0026\u0026 int(#.turn ?? 0) == n - 1), string(#.text ?? \"\")),\n children: map(kids ?? [], ({id: string(#._id), title: string(#.title ?? \"\"), status: string(#.status ?? \"\"), mode: string(#.mode ?? \"\"),\n   result: len(string(#.result ?? \"\")) \u003e 2000 ? string(#.result)[:2000] + \"…\" : string(#.result ?? \"\"), error: string(#.error ?? \"\"), spentUsd: float(#.spentUsd ?? 0)})),\n boards: map(sortBy(filter(boards ?? [], assignment in (#.members ?? [])), string(#._id)), ({id: string(#._id), title: string(#.title ?? \"\"), role: string(#.role ?? \"\"), version: int(#.head ?? 0),\n   changed: string(#.markdown ?? \"\") != string(#.headMarkdown ?? \"\"), text: len(string(#.markdown ?? \"\")) \u003e 6000 ? string(#.markdown)[:6000] + \"…\" : string(#.markdown ?? \"\")}))}"
       }
     },
     {
@@ -432,7 +456,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 800
+        "y": 1000
       },
       "config": {
         "type": "string",
@@ -444,7 +468,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 1000
+        "y": 1200
       },
       "config": {
         "type": "string",
@@ -491,7 +515,7 @@
             "id": "facts",
             "name": "facts",
             "type": "json",
-            "description": "What the turn works from: {title, goal, turn, summary, budget: {usd, spentUsd, turns, spentTurns, until}, woke: {kind, question, timedOut} when it woke from a wait, steers: [{kind: steer|answer|message, text, by}], heard: [unverified replies in its thread], plan: [{id, text, status, owner}], recent: [{turn, decision, text}], notes: [last turn's notes], children: [{id, title, status, mode, result, error, spentUsd}]}"
+            "description": "What the turn works from: {title, goal, turn, summary, budget: {usd, spentUsd, turns, spentTurns, until}, woke: {kind, question, timedOut} when it woke from a wait, steers: [{kind: steer|answer|message, text, by}], heard: [unverified replies in its thread], plan: [{id, text, status, owner}], recent: [{turn, decision, text}], notes: [last turn's notes], children: [{id, title, status, mode, result, error, spentUsd}], boards: [{id, title, role, version, changed, text}] (49e-1)}"
           }
         ],
         "outputs": [
@@ -1440,6 +1464,56 @@
       "to": {
         "node": "nturn",
         "pin": "gate"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "bq",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "bq",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "bq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "boards",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "boards",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "boards"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "assignment"
       }
     }
   ]

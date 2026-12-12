@@ -1,14 +1,14 @@
 {
   "id": "cmd-assignments-agent-spawn",
   "name": "assignments.agent.spawn",
-  "description": "Spawns a sub-assignment of the target assignment during its running turn (forge 49c-1), from its agent: goal, title, agent (its own when left out; another it may use, with agentEntity), budget {costUsd, turns} (costUsd set aside from what the parent has left; when left out, half of that, at most the app's default) and mode (sync: the parent will wait for it; async: it reports back). It is \u003cid\u003e-k\u003cn\u003e, asked by the parent's askers, with the parent's deadline and autonomy; refused past the app's maxDepth or maxChildren. Its first turn starts when the parent's turn ends. A parent homed in a Nexus thread gives it a thread of its own in the same channel, \u003cchild\u003e-h, started by its first report (49b-1).",
+  "description": "Spawns a sub-assignment of the target assignment during its running turn (forge 49c-1), from its agent: goal, title, agent (its own when left out; another it may use, with agentEntity), budget {costUsd, turns} (costUsd set aside from what the parent has left; when left out, half of that, at most the app's default) and mode (sync: the parent will wait for it; async: it reports back). It is \u003cid\u003e-k\u003cn\u003e, asked by the parent's askers, with the parent's deadline and autonomy; refused past the app's maxDepth or maxChildren. Its first turn starts when the parent's turn ends. A parent homed in a Nexus thread gives it a thread of its own in the same channel, \u003cchild\u003e-h, started by its first report (49b-1). It joins the tree's board, and board, one more of the tree the parent is on (49e-1).",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
   "spec": {
     "command": "agent.spawn",
     "title": "Spawn a sub-assignment",
-    "description": "Spawns a sub-assignment of the target assignment during its running turn (forge 49c-1), from its agent: goal, title, agent (its own when left out; another it may use, with agentEntity), budget {costUsd, turns} (costUsd set aside from what the parent has left; when left out, half of that, at most the app's default) and mode (sync: the parent will wait for it; async: it reports back). It is \u003cid\u003e-k\u003cn\u003e, asked by the parent's askers, with the parent's deadline and autonomy; refused past the app's maxDepth or maxChildren. Its first turn starts when the parent's turn ends. A parent homed in a Nexus thread gives it a thread of its own in the same channel, \u003cchild\u003e-h, started by its first report (49b-1).",
+    "description": "Spawns a sub-assignment of the target assignment during its running turn (forge 49c-1), from its agent: goal, title, agent (its own when left out; another it may use, with agentEntity), budget {costUsd, turns} (costUsd set aside from what the parent has left; when left out, half of that, at most the app's default) and mode (sync: the parent will wait for it; async: it reports back). It is \u003cid\u003e-k\u003cn\u003e, asked by the parent's askers, with the parent's deadline and autonomy; refused past the app's maxDepth or maxChildren. Its first turn starts when the parent's turn ends. A parent homed in a Nexus thread gives it a thread of its own in the same channel, \u003cchild\u003e-h, started by its first report (49b-1). It joins the tree's board, and board, one more of the tree the parent is on (49e-1).",
     "args": {
       "type": "object",
       "properties": {
@@ -35,6 +35,10 @@
         "mode": {
           "type": "string",
           "description": "sync (the parent waits for it) or async (it reports back)"
+        },
+        "board": {
+          "type": "string",
+          "description": "A board of the tree the parent is on that the child joins too, besides the tree's own (49e-1)"
         }
       },
       "required": [
@@ -164,7 +168,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet goal = trim(string(a.goal ?? \"\"));\nlet t0 = trim(string(a.title ?? \"\"));\nlet fl = trim(split(goal, \"\\n\")[0]);\nlet title = t0 != \"\" ? t0 : (len(fl) \u003e 80 ? fl[:80] : fl);\nlet pa = string(a0?.agent ?? \"\");\nlet ag = trim(string(a.agent ?? \"\"));\nlet same = ag == \"\" || ag == pa;\nlet b = a.budget ?? {};\nlet left = float(a0?.budgetUsd ?? 0) - float(a0?.spentUsd ?? 0) - float(a0?.carvedUsd ?? 0);\nlet usd = b.costUsd != nil ? float(b.costUsd) : min(left / 2, float(defUsd ?? 3));\nlet turnsLeft = int(a0?.budgetTurns ?? 0) - int(a0?.spentTurns ?? 0);\nlet turns = b.turns != nil ? int(b.turns) : min(int(defTurns ?? 50), max(turnsLeft, 1));\nlet depth = int(a0?.depth ?? 0) + 1;\nlet k = int(a0?.children ?? 0) + 1;\nlet cid = target + \"-k\" + string(k);\nlet mode = string(a.mode ?? \"sync\") == \"async\" ? \"async\" : \"sync\";\nlet ph = a0?.home ?? {};\nlet nx = string(ph.kind ?? \"\") == \"nexusThread\" \u0026\u0026 string(ph.channel ?? \"\") != \"\";\nlet child = {title: title, goal: goal, agentEntity: same ? string(a0?.agentEntity ?? \"\") : trim(string(a.agentEntity ?? a0?.agentEntity ?? \"\")), agent: same ? pa : ag,\n  agentName: same ? string(a0?.agentName ?? \"\") : ag, askedBy: string(a0?.askedBy ?? \"\"), followers: a0?.followers ?? [], parent: target, parentAgent: pa,\n  root: string(a0?.root ?? \"\") != \"\" ? string(a0?.root) : target, depth: depth, mode: mode, standing: false, status: \"planning\", turn: 0,\n  budgetUsd: usd, budgetTurns: turns, until: a0?.until, spentUsd: 0, spentTurns: 0, autonomy: string(a0?.autonomy ?? \"auto\"), pendingSteers: 0, reach: a0?.reach,\n  home: nx ? {kind: \"nexusThread\", entity: \"nexusMessage\", channel: string(ph.channel), id: cid + \"-h\", root: true, link: \"workbench:nexusMessage/\" + cid + \"-h\"} : nil,\n  homeThread: nx ? cid + \"-h\" : nil};\n{problem: a0 == nil ? \"there is no assignment \" + target\n  : !isAgent ? \"only its agent does this, in a turn\"\n  : !open ? \"it has no turn running\"\n   : goal == \"\" ? \"say what the sub-assignment is to do: goal\"\n   : len(goal) \u003e 20000 ? \"a goal is at most 20000 characters\"\n   : depth \u003e int(maxDepth ?? 3) ? \"sub-assignments go at most \" + string(maxDepth ?? 3) + \" levels deep\"\n   : k \u003e int(maxChildren ?? 10) ? \"an assignment has at most \" + string(maxChildren ?? 10) + \" sub-assignments\"\n   : !same \u0026\u0026 !mayRun ? \"your agent may not run agent \" + ag\n   : usd \u003c= 0 || usd \u003e left ? \"its budget is above $0 and at most the $\" + string(left) + \" yours has left\"\n   : turns \u003c 1 ? \"its turns are at least 1\"\n   : \"\",\n set: {children: k, carvedUsd: float(a0?.carvedUsd ?? 0) + usd},\n childId: cid,\n child: fromPairs(filter(toPairs(child), #[1] != nil)),\n entry: {assignment: target, turn: int(a0?.turn ?? 0), kind: \"child\", text: \"Spawned \" + cid + \" (\" + mode + \", $\" + string(usd) + \"): \" + title, byKind: \"agent\", byId: string(a0?.agent ?? \"\"), read: true, at: stamp}}"
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet goal = trim(string(a.goal ?? \"\"));\nlet t0 = trim(string(a.title ?? \"\"));\nlet fl = trim(split(goal, \"\\n\")[0]);\nlet title = t0 != \"\" ? t0 : (len(fl) \u003e 80 ? fl[:80] : fl);\nlet pa = string(a0?.agent ?? \"\");\nlet ag = trim(string(a.agent ?? \"\"));\nlet same = ag == \"\" || ag == pa;\nlet b = a.budget ?? {};\nlet left = float(a0?.budgetUsd ?? 0) - float(a0?.spentUsd ?? 0) - float(a0?.carvedUsd ?? 0);\nlet usd = b.costUsd != nil ? float(b.costUsd) : min(left / 2, float(defUsd ?? 3));\nlet turnsLeft = int(a0?.budgetTurns ?? 0) - int(a0?.spentTurns ?? 0);\nlet turns = b.turns != nil ? int(b.turns) : min(int(defTurns ?? 50), max(turnsLeft, 1));\nlet depth = int(a0?.depth ?? 0) + 1;\nlet k = int(a0?.children ?? 0) + 1;\nlet cid = target + \"-k\" + string(k);\nlet mode = string(a.mode ?? \"sync\") == \"async\" ? \"async\" : \"sync\";\nlet bArg = trim(string(a.board ?? \"\"));\nlet ph = a0?.home ?? {};\nlet nx = string(ph.kind ?? \"\") == \"nexusThread\" \u0026\u0026 string(ph.channel ?? \"\") != \"\";\nlet child = {title: title, goal: goal, agentEntity: same ? string(a0?.agentEntity ?? \"\") : trim(string(a.agentEntity ?? a0?.agentEntity ?? \"\")), agent: same ? pa : ag,\n  agentName: same ? string(a0?.agentName ?? \"\") : ag, askedBy: string(a0?.askedBy ?? \"\"), followers: a0?.followers ?? [], parent: target, parentAgent: pa,\n  root: string(a0?.root ?? \"\") != \"\" ? string(a0?.root) : target, depth: depth, mode: mode, standing: false, status: \"planning\", turn: 0,\n  budgetUsd: usd, budgetTurns: turns, until: a0?.until, spentUsd: 0, spentTurns: 0, autonomy: string(a0?.autonomy ?? \"auto\"), pendingSteers: 0, reach: a0?.reach,\n  home: nx ? {kind: \"nexusThread\", entity: \"nexusMessage\", channel: string(ph.channel), id: cid + \"-h\", root: true, link: \"workbench:nexusMessage/\" + cid + \"-h\"} : nil,\n  homeThread: nx ? cid + \"-h\" : nil};\n{problem: a0 == nil ? \"there is no assignment \" + target\n  : !isAgent ? \"only its agent does this, in a turn\"\n  : !open ? \"it has no turn running\"\n   : goal == \"\" ? \"say what the sub-assignment is to do: goal\"\n   : len(goal) \u003e 20000 ? \"a goal is at most 20000 characters\"\n   : depth \u003e int(maxDepth ?? 3) ? \"sub-assignments go at most \" + string(maxDepth ?? 3) + \" levels deep\"\n   : k \u003e int(maxChildren ?? 10) ? \"an assignment has at most \" + string(maxChildren ?? 10) + \" sub-assignments\"\n   : !same \u0026\u0026 !mayRun ? \"your agent may not run agent \" + ag\n   : usd \u003c= 0 || usd \u003e left ? \"its budget is above $0 and at most the $\" + string(left) + \" yours has left\"\n   : turns \u003c 1 ? \"its turns are at least 1\"\n   : bArg != \"\" \u0026\u0026 (onBoard == nil || string(onBoard.root ?? \"\") != string(child.root) || !(target in (onBoard.members ?? []))) ? \"there is no board \" + bArg + \" of this tree that you are on\"\n   : \"\",\n boards: map(filter([treeBoard, onBoard], # != nil), { let bd = #;\n   ({id: string(bd._id), set: {members: concat(filter(bd.members ?? [], # != cid), [cid]),\n     agents: concat(filter(bd.agents ?? [], string(#) != string(child.agent)), [string(child.agent)]),\n     people: concat(filter(bd.people ?? [], string(#) != string(child.askedBy)), string(child.askedBy) matches \"^[0-9]+$\" ? [string(child.askedBy)] : [])}}) }),\n set: {children: k, carvedUsd: float(a0?.carvedUsd ?? 0) + usd},\n childId: cid,\n child: fromPairs(filter(toPairs(child), #[1] != nil)),\n entry: {assignment: target, turn: int(a0?.turn ?? 0), kind: \"child\", text: \"Spawned \" + cid + \" (\" + mode + \", $\" + string(usd) + \"): \" + title, byKind: \"agent\", byId: string(a0?.agent ?? \"\"), read: true, at: stamp}}"
       }
     },
     {
@@ -301,6 +305,111 @@
       },
       "config": {
         "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "treeBoardId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "(string(state?.root ?? \"\") != \"\" ? string(state?.root) : target) + \"-board\""
+      }
+    },
+    {
+      "id": "treeBoard",
+      "type": "records.get",
+      "title": "The tree's board (49e-1)",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgBoard"
+      }
+    },
+    {
+      "id": "onBoardId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "let b = trim(string(args?.board ?? \"\")); b == \"\" ? \"none\" : b"
+      }
+    },
+    {
+      "id": "onBoard",
+      "type": "records.get",
+      "title": "The board it is spawned onto",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "asgBoard"
+      }
+    },
+    {
+      "id": "blist",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.boards"
+      }
+    },
+    {
+      "id": "beach",
+      "type": "flow.forEach",
+      "title": "Each board it joins",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "bid",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.id"
+      }
+    },
+    {
+      "id": "bset",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.set"
+      }
+    },
+    {
+      "id": "bjoin",
+      "type": "records.update",
+      "title": "Put it on the board",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgBoard"
       }
     }
   ],
@@ -653,6 +762,156 @@
       "to": {
         "node": "mkChild",
         "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "treeBoardId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "treeBoardId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "treeBoardId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "treeBoard",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "treeBoard",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "treeBoard"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "onBoardId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "onBoardId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "onBoard",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "onBoard",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "onBoard"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "blist",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "mkChild",
+        "pin": "then"
+      },
+      "to": {
+        "node": "beach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "blist",
+        "pin": "value"
+      },
+      "to": {
+        "node": "beach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "beach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "beach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "bset",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "beach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "bjoin",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bjoin",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "bset",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bjoin",
+        "pin": "set"
       }
     }
   ]
