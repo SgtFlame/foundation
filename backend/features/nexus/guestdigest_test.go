@@ -55,7 +55,7 @@ func TestGuestDigest(t *testing.T) {
 		t.Fatal(err)
 	}
 	gdb.Create(&identity.Tenant{Model: db.Model{ID: 1}, Name: "Acme"})
-	gdb.Create(&identity.User{Model: db.Model{ID: gil}, Username: "gil@out.org", Email: "gil@out.org", PasswordHash: "x", Zone: "Asia/Tokyo", GuestDigest: true})
+	gdb.Create(&identity.User{Model: db.Model{ID: gil}, Username: "gil@out.org", Email: "gil@out.org", PasswordHash: "x", Zone: "Asia/Tokyo"}) // the digest is daily by default
 	gdb.Create(&identity.Membership{TenantID: 1, UserID: gil, Kind: identity.KindGuest})
 
 	s.ok(ana, "space.create", "gd", map[string]any{"name": "Beta"})
@@ -73,6 +73,7 @@ func TestGuestDigest(t *testing.T) {
 	now := time.Date(2026, 12, 12, 22, 30, 0, 0, time.UTC) // 07:30 on the 13th in Tokyo
 	clock := func() time.Time { return now }
 	deps := guest.DigestDeps{Deps: guest.Deps{DB: gdb, JetStream: s.srv.JS(), Send: box.send, Now: func() time.Time { return clock() }},
+		Host: func(context.Context) string { return "chat.example.test" },
 		Unseen: func(ctx context.Context, user, tenant uint64, _ time.Time) ([]guest.Unseen, error) {
 			args := features.ServiceArgs{Ctx: ctx, Principal: features.Principal{Kind: features.PrincipalUser, UserID: user, TenantID: tenant, Guest: true}}
 			list, err := notifications.UnreadSince(args, s.data, time.Now().Add(-time.Hour))
@@ -105,13 +106,37 @@ func TestGuestDigest(t *testing.T) {
 		t.Fatalf("digests sent: %d", box.count())
 	}
 	m := box.sent[0]
-	if m.To != "gil@out.org" || m.Subject != "1 new mention" || !strings.Contains(m.Body, "Acme") || !strings.Contains(m.Body, "mentioned") {
+	if m.To != "gil@out.org" || m.Subject != "1 new mention" || !strings.Contains(m.Body, "Acme") || !strings.Contains(m.Body, "mentioned") ||
+		!strings.Contains(m.Body, "Click here to disable or change the frequency of these digests: https://chat.example.test/digest/31.") {
 		t.Fatalf("the digest: %+v", m)
 	}
-	// Turned off: nothing the next day
-	gdb.Model(&identity.User{}).Where("id = ?", gil).Update("guest_digest", false)
+	set := func(digest string, day int) {
+		gdb.Model(&identity.User{}).Where("id = ?", gil).Updates(map[string]any{"digest": digest, "digest_day": day})
+	}
+	// Hourly: the next hour sends again, the same hour does not
+	set(identity.DigestHourly, 1)
+	now = now.Add(time.Hour)
+	if n, err := guest.SendDigests(t.Context(), deps); err != nil || n != 1 {
+		t.Fatalf("hourly: %d %v", n, err)
+	}
+	if n, _ := guest.SendDigests(t.Context(), deps); n != 0 {
+		t.Fatalf("hourly, the same hour again: %d", n)
+	}
+	// Weekly on Tuesday: not on Monday the 14th in Tokyo, then on Tuesday the 15th
+	set(identity.DigestWeekly, 2)
+	now = now.Add(24 * time.Hour) // the 14th, a Monday in Tokyo
+	if n, _ := guest.SendDigests(t.Context(), deps); n != 0 {
+		t.Fatalf("weekly on another day: %d", n)
+	}
 	now = now.Add(24 * time.Hour)
-	if n, _ := guest.SendDigests(t.Context(), deps); n != 0 || box.count() != 1 {
+	if n, _ := guest.SendDigests(t.Context(), deps); n != 1 || !strings.Contains(box.sent[len(box.sent)-1].Body, "once a week") {
+		t.Fatalf("weekly on its day: %d", n)
+	}
+	// Off: nothing
+	set(identity.DigestOff, 2)
+	before := box.count()
+	now = now.Add(7 * 24 * time.Hour)
+	if n, _ := guest.SendDigests(t.Context(), deps); n != 0 || box.count() != before {
 		t.Fatalf("after turning it off: %d", box.count())
 	}
 }

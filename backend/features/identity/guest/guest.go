@@ -136,6 +136,8 @@ func Register(router gin.IRouter, deps func() Deps) *Server {
 	router.POST(Path+"login", s.login)
 	router.POST(Path+"method", s.method)
 	router.POST(Path+"account", s.saveAccount)
+	router.GET("/digest/:token", s.digestPage)
+	router.POST("/digest/:token", s.digestPage)
 	return s
 }
 
@@ -193,7 +195,7 @@ func (s *Server) status(c *gin.Context) {
 
 func account(u identity.User) gin.H {
 	return gin.H{"id": fmt.Sprint(u.ID), "name": u.DisplayName, "email": u.Email, "signInMethod": u.SignInMethod,
-		"avatar": u.Avatar, "zone": u.Zone, "digest": u.GuestDigest}
+		"avatar": u.Avatar, "zone": u.Zone, "digest": identity.DigestOf(u), "digestDay": u.DigestDay}
 }
 
 // askMethod tells whether the guest client should ask how u wants to sign

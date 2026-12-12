@@ -51,9 +51,12 @@ type User struct {
 	Avatar string `gorm:"not null;default:''"`
 	// Zone is the person's time zone (an IANA name, from the browser).
 	Zone string `gorm:"not null;default:''"`
-	// GuestDigest sends a guest a daily email of the mentions and replies
-	// they have not seen (forge 68d-2), off until they turn it on.
-	GuestDigest bool `gorm:"not null;default:false"`
+	// Digest is how often a guest is mailed the mentions and replies they
+	// have not seen (forge 68d-2, Tony 2026-12-12): hourly, daily (the
+	// default), weekly or off; empty is daily.
+	Digest string `gorm:"not null;default:'daily'"`
+	// DigestDay is a weekly digest's day, 0 Sunday to 6 Saturday (1).
+	DigestDay int `gorm:"not null;default:1"`
 }
 
 // The guest sign-in methods (forge 68b-2).
@@ -111,4 +114,21 @@ type SigningKey struct {
 // Models are identity's tables, for the application database.
 func Models() []any {
 	return []any{&Tenant{}, &User{}, &Membership{}, &RefreshToken{}, &SigningKey{}}
+}
+
+// The guest digest's frequencies (forge 68d-2).
+const (
+	DigestHourly = "hourly"
+	DigestDaily  = "daily"
+	DigestWeekly = "weekly"
+	DigestOff    = "off"
+)
+
+// DigestOf is u's digest frequency, daily when unset.
+func DigestOf(u User) string {
+	switch u.Digest {
+	case DigestHourly, DigestWeekly, DigestOff:
+		return u.Digest
+	}
+	return DigestDaily
 }

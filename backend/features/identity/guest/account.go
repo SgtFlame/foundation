@@ -19,15 +19,16 @@ const MaxAvatarBytes = 64 << 10
 // accountRequest changes what the guest client's account page shows
 // (forge 68d-2); a field left out is kept.
 type accountRequest struct {
-	Name   *string `json:"name"`
-	Avatar *string `json:"avatar"` // a data URL of a PNG, JPEG or WebP, or "" to remove
-	Zone   *string `json:"zone"`
-	Digest *bool   `json:"digest"`
+	Name      *string `json:"name"`
+	Avatar    *string `json:"avatar"` // a data URL of a PNG, JPEG or WebP, or "" to remove
+	Zone      *string `json:"zone"`
+	Digest    *string `json:"digest"`    // hourly, daily, weekly or off
+	DigestDay *int    `json:"digestDay"` // a weekly digest's day, 0 Sunday to 6 Saturday
 }
 
 // saveAccount sets a guest's name and picture, the same in every tenant
-// (Q10), their time zone, and the daily mention digest (Q11, off until
-// they turn it on).
+// (Q10), their time zone, and how often the mention digest comes (Q11:
+// daily unless they change it).
 func (s *Server) saveAccount(c *gin.Context) {
 	if !onHost(c) {
 		return
@@ -71,8 +72,8 @@ func (s *Server) saveAccount(c *gin.Context) {
 		}
 		set["zone"] = *req.Zone
 	}
-	if req.Digest != nil {
-		set["guest_digest"] = *req.Digest
+	if !digestSet(c, set, req.Digest, req.DigestDay) {
+		return
 	}
 	var u identity.User
 	if err := d.DB.WithContext(ctx).First(&u, p.UserID).Error; err != nil || u.Disabled {
@@ -126,4 +127,25 @@ func looksLike(kind string, b []byte) bool {
 		return len(b) > 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP"
 	}
 	return false
+}
+
+// digestSet adds a digest frequency and day to set, or answers 400.
+func digestSet(c *gin.Context, set map[string]any, digest *string, day *int) bool {
+	if digest != nil {
+		switch *digest {
+		case identity.DigestHourly, identity.DigestDaily, identity.DigestWeekly, identity.DigestOff:
+			set["digest"] = *digest
+		default:
+			fail(c, http.StatusBadRequest, "bad_digest", "the digest is hourly, daily, weekly or off")
+			return false
+		}
+	}
+	if day != nil {
+		if *day < 0 || *day > 6 {
+			fail(c, http.StatusBadRequest, "bad_digest_day", "a day is 0 (Sunday) to 6 (Saturday)")
+			return false
+		}
+		set["digest_day"] = *day
+	}
+	return true
 }

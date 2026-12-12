@@ -54,7 +54,7 @@ func init() {
 			})
 			return nil
 		},
-		// The daily mention digest (forge 68d-2): every process sweeps every
+		// The mention digest (forge 68d-2: hourly, daily or weekly): every process sweeps every
 		// quarter hour; the day's key lets one send each guest's.
 		Start: func(ctx context.Context, env *Env) error {
 			if env == nil || env.Identity == nil {
@@ -165,6 +165,12 @@ var guestLog = logging.In("guest").Tags("digest")
 // notifications in each tenant, read as the guest there.
 func digestDeps(env *Env) guest.DigestDeps {
 	return guest.DigestDeps{Deps: guestDeps(env),
+		Host: func(ctx context.Context) string {
+			if hosts := guestSettings(ctx, env).Hosts; len(hosts) > 0 {
+				return hosts[0]
+			}
+			return ""
+		},
 		Unseen: func(ctx context.Context, user, tenant uint64, since time.Time) ([]guest.Unseen, error) {
 			args := foundation.ServiceArgs{Ctx: ctx, Principal: foundation.Principal{Kind: foundation.PrincipalUser, UserID: user, TenantID: tenant, Guest: true}}
 			list, err := notifications.UnreadSince(args, env.RecordDeps(), since)
