@@ -1,0 +1,176 @@
+{
+  "id": "qry-assignments-transcript",
+  "name": "transcript",
+  "description": "An assignment's transcript (forge 49a-3), live, read as the viewer: every model call and tool call of its turns in order, or of one turn. params {assignment, turn?}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "query": "transcript",
+    "title": "Transcript",
+    "description": "Every model call and tool call of an assignment's turns, in order, or of one turn. params {assignment, turn?}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "assignment": {
+          "type": "string",
+          "description": "The assignment's id"
+        },
+        "turn": {
+          "type": "number",
+          "description": "Only this turn's calls"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "assignment",
+            "name": "assignment",
+            "type": "string"
+          },
+          {
+            "id": "turn",
+            "name": "turn",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "int(turn ?? 0) \u003e 0 ? {where: {assignment: string(assignment ?? \"\"), turn: int(turn)}, limit: 1000} : {where: {assignment: string(assignment ?? \"\")}, limit: 1000}"
+      }
+    },
+    {
+      "id": "calls",
+      "type": "records.query",
+      "title": "Its calls",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgCall"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rows = sortBy(found ?? [], int(#.turn ?? 0) * 100000 + int(#.seq ?? 0));\n{assignment: string(assignment ?? \"\"), calls: map(rows, ({id: string(#._id), turn: int(#.turn ?? 0), seq: int(#.seq ?? 0), kind: string(#.kind ?? \"\"), title: string(#.title ?? \"\"),\n  model: string(#.model ?? \"\"), system: string(#.system ?? \"\"), messages: #.messages ?? [], tools: #.tools ?? [], reply: string(#.reply ?? \"\"),\n  tool: string(#.tool ?? \"\"), args: #.args, output: #.output, approval: string(#.approval ?? \"\"), status: string(#.status ?? \"\"), error: string(#.error ?? \"\"),\n  tokensIn: int(#.tokensIn ?? 0), tokensOut: int(#.tokensOut ?? 0), costUsd: float(#.costUsd ?? 0), startedAt: string(#.startedAt ?? \"\"), ms: int(#.ms ?? 0)}))}"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "{assignment, calls: [{id, turn, seq, kind, title, model, system, messages, tools, reply, tool, args, output, approval, status, error, tokensIn, tokensOut, costUsd, startedAt, ms}]}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "q",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "turn"
+      },
+      "to": {
+        "node": "q",
+        "pin": "turn"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "calls",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "calls",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "result",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "result"
+      }
+    }
+  ]
+}

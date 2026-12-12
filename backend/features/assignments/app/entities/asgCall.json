@@ -68,7 +68,7 @@
       "id": "messages",
       "name": "Messages",
       "type": "json",
-      "description": "model: the messages sent [{role, text, toolCalls?, results?}]"
+      "description": "model: the messages new since the turn's last model call (the first holds the prompt, later ones the tool results) [{role, content, toolCalls?, results?}]"
     },
     {
       "id": "tools",
@@ -98,7 +98,7 @@
       "id": "args",
       "name": "Arguments",
       "type": "json",
-      "description": "tool: its arguments"
+      "description": "tool: its arguments; model: the tool calls it asked for {toolCalls: [{id, name, args}]}"
     },
     {
       "id": "output",
@@ -167,8 +167,11 @@
   ],
   "access": {
     "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment)",
-    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.hasRole('assignee', record.assignment)",
     "update": "principal.kind == 'app' || principal.kind == 'service'",
-    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+    "delete": "principal.kind == 'app' || principal.kind == 'service'",
+    "commands": [
+      "assignments.turn.call"
+    ]
   }
 }

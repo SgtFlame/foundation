@@ -201,7 +201,7 @@ func contributeEphemeral(reg *extensions.Registry, deps func() Deps) {
 
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: "live.publish", Source: "apps", Order: 580}, Title: "Publish", Category: "Commands", Effects: true,
-		Kinds:       []string{"ui.handler", "server.action", "prefab.logic"},
+		Kinds:       []string{"ui.handler", "server.action", "prefab.logic", "function"},
 		Description: "Sends an ephemeral signal of one of the app's topics (its manifest's ephemeral), keyed by a record, as the run's user: never stored, seen by whoever may read that record and follows the topic now, until its time to live passes. For typing and the like, never for data.",
 		Example:     "Publish typing on the channel's id with value true, for 5 seconds",
 		Examples:    cognition.ConfigExample("live.publish", `{"topic":"typing"}`),

@@ -269,3 +269,7 @@ For Forge's *Call connector* ([Connectors.md › Built in slice 46](Connectors.m
 ## Changed in forge 55a
 
 - Expressions (the Expression node and every graph expression, workflows' parameters, prefabs' `=` expressions) have the exact-decimal functions `dec`, `decAdd`, `decSub`, `decMul`, `decDiv`, `decRound`, `decSum`, `decCmp`, `decNeg`, `decAbs` (`decimal.Functions`, `Billing.md` › *Built in forge 55a*): work out money with them, never with `+` and `*` on floats.
+
+## Changed in forge 49a-3: Wait has no five-minute ceiling
+
+*Wait* (`flow.wait`) waits as long as it is asked, bounded only by the run's wall (the `cognition` section's `maxWallSeconds`, a job's `wallSeconds`, a chat round's two hours); `MaxWait` is gone. Work that waits for hours or days is still a durable wait (a record and a scheduled job, as an assignment's), never a long *Wait*.

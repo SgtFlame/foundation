@@ -93,6 +93,8 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				{ID: "tools", Name: "Tools", Type: TypeToolSet, Optional: true, Description: "The tools it may call, in place of its config's"},
 				{ID: "level", Name: "Level", Type: "string", Optional: true, Description: "An ai.chat.levels id, in place of its config's (forge 7m: an agent record's level)"},
 				{ID: "plan", Name: "Plan", Type: "bool", Optional: true, Description: "Makes no change (forge 26j-3c): every write it would make is held, its call's status planned, for someone to agree to before a second run without Plan"},
+				{ID: "recorder", Name: "Recorder", Type: "string", Optional: true, Description: "A function graph (On call inputs call and context) handed each model call and tool call once it ends, whole (kind model: step, system and tools on the first, the messages new since the last call, reply, toolCalls, model, tokens, costUsd, ms; kind tool: id, tool, args, output, status, approval, error, ms), and while it runs a live view (kind live: step, the text so far, the tool calls running) at most every 0.4 s (forge 49a-3: an assignment's transcript). A failing recorder never fails the run"},
+				{ID: "recordContext", Name: "Record context", Type: cognition.Any, Optional: true, Description: "Given to the recorder with every call, such as the assignment and turn"},
 				{ID: "retrieval", Name: "Retrieval", Type: "json", Optional: true, Description: "Narrows how kb.search searches during the run (forge 15a, 15b): {sources, volumeIds} from an agent's record, never from the model. Its Volumes are searched, and its sources are intersected with the Retrieval group's: it never widens them. Whose memory the chronicle source reads is the run's principal's (Call graph's Memory of)"},
 			}, ModelPins()...),
 			Out: []cognition.Pin{
@@ -419,13 +421,18 @@ func runAgent(x *cognition.Exec, in cognition.Values, d Deps) (cognition.Values,
 	args := chatservice.CompleteArgs{ServiceArgs: sa, Level: cfg.Level, System: system,
 		Messages: []chatservice.Message{{Role: chatservice.RoleUser, Content: prompt}}}
 	m.Apply(&args)
-	out := tools.Loop{Calls: d.Calls, Chat: d.Chat}.Run(tools.RunArgs{
+	run := tools.RunArgs{
 		CompleteArgs: args,
 		Tools:        offered,
 		Settings:     settings,
 		Cite:         kept.Cite,
 		Plan:         plan,
-	})
+	}
+	if graph, _ := cognition.Get[string](in, "recorder"); strings.TrimSpace(graph) != "" {
+		r := newRecorder(x, d, strings.TrimSpace(graph), in["recordContext"], cfg.Level, m)
+		run.Stream, run.OnDelta, run.OnModelCall, run.OnCall = true, r.delta, r.modelCall, r.toolCall
+	}
+	out := tools.Loop{Calls: d.Calls, Chat: d.Chat}.Run(run)
 	if c := out.Response.Common; c.Code >= 300 {
 		return nil, "", tools.Log.Code("agent_failed").With("status", c.Code).Errorf("the model failed: %s", c.Message)
 	}

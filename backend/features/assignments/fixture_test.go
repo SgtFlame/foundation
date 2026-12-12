@@ -67,6 +67,7 @@ type fixture struct {
 	t       *testing.T
 	reg     *extensions.Registry
 	p       *project.Projections
+	srv     *natsd.Server
 	bus     *bus.Bus
 	eng     *engine.Engine
 	subs    *subscribe.Subscriptions
@@ -149,7 +150,7 @@ func setup(t *testing.T) *fixture {
 	t.Cleanup(p.Close)
 	eng := engine.New(traces.In(gdb), reg, settings{})
 	eng.SetSource(drafts.Source{Store: p})
-	f := &fixture{t: t, reg: reg, p: p, bus: bus.New(p), eng: eng, data: &dataDeps, chat: chat}
+	f := &fixture{t: t, reg: reg, p: p, srv: srv, bus: bus.New(p), eng: eng, data: &dataDeps, chat: chat}
 	f.subs = subscribe.New(p, reg)
 	nodeDeps = livenodes.Deps{Engine: eng, Bus: f.bus, Subscriptions: f.subs, Store: p}
 	draftDeps = drafts.Deps{Engine: eng, Projections: p}

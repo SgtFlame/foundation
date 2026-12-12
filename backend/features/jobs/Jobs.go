@@ -96,6 +96,9 @@ type Request struct {
 	RunAt time.Time `json:"runAt,omitzero"`
 	// MaxAttempts overrides the jobs section's for this job.
 	MaxAttempts int `json:"maxAttempts,omitempty"`
+	// WallSeconds, when set, is how long its run may last, in place of the
+	// cognition section's maxWallSeconds, at most MaxWall (forge 49a-3).
+	WallSeconds int `json:"wallSeconds,omitempty"`
 	// Request is the request that enqueued it (the command's or round's).
 	Request string `json:"request,omitempty"`
 }
@@ -125,6 +128,9 @@ const (
 const keepRuns = 20
 
 // Job is a job's state, as jobs.job holds it.
+// MaxWall is the longest a job's own WallSeconds lets its run last.
+const MaxWall = 6 * time.Hour
+
 type Job struct {
 	Request
 	Status     string    `json:"status"`

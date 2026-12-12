@@ -327,7 +327,8 @@
         "y": 0
       },
       "config": {
-        "graph": "assignments-turn"
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
       }
     }
   ],

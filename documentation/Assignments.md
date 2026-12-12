@@ -38,4 +38,12 @@ The **facts** a turn works from: `{title, goal, turn, summary, budget, woke: {ki
 
 The `assignee` role reaches the assignment's steps, waits, journal and calls through row rules (`principal.hasRole('assignee', record.assignment)`), since a grant on one record reaches another type only through its role's row rule for it. The *May use agent* node (`authz.mayUseAgent`) tells a command whether its sender may run an agent, so `create` refuses one it may not before enqueueing work as it.
 
-Not built yet: live transcripts as `asgCall` records (49a-3), sub-assignments, boards, homes in Nexus, workers in containers (see the plan's slices).
+## Built in forge 49a-3
+
+**The transcript.** Every model call and tool call of a turn is kept whole as an `asgCall` record `<id>-t<n>-c<seq>`, in the order it ended: `assignments-turnAgent` gives its Agent node the recorder `fn-assignments-recordCall` with the context `{assignment, turn}` (`Tools.md` › *Changed in forge 49a-3*), which sends each call by `assignments.turn.call {turn, call}` as the agent (refused unless the sender is its agent and turn *n* is running; `asgCall`'s `access.commands`). A model call keeps its model, the system prompt and the tools offered (on the turn's first call), the messages new since the last call (the prompt, then the tool results), the reply, the tool calls it asked for (in `args`), its status, tokens, cost, start and duration; a tool call its name, arguments, result (cut as the tools section says), status, approval and error. Reasoning summaries wait for providers to give them. `assignments.transcript {assignment, turn?}` (`qry-assignments-transcript`) is the live list in order, read as the viewer, so whoever may read the assignment reads its transcript and nobody else does.
+
+**Live.** While a turn runs, the recorder publishes the model call under way on the app's ephemeral topic `live`, keyed by the assignment (`eph.<tenant>.assignments.live.<id>`): `{turn, step, text, running}`, the text so far (its last 8 KB) and the tool calls running, at most every 0.4 s, lasting a minute. Follow it with the `live.ephemeral` query or *Subscribe to signals*; *Publish* now runs in function graphs too.
+
+**Long turns.** A turn's job asks for an hour's run time (*Enqueue job*'s `wallSeconds`, `Jobs.md` › *Changed in forge 49a-3*), and *Wait* inside a run is bounded only by the run's wall (`Cognition.md` › *Changed in forge 49a-3*).
+
+Not built yet: sub-assignments, boards, homes in Nexus, workers in containers (see the plan's slices).
