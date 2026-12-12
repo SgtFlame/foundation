@@ -2035,10 +2035,14 @@ Later parts must: mark for guests (`Guests: true`, a manifest's `guests: true`) 
 
 ### Part 49e-3: the Lead
 
-Built in forge 49e-3 (`documentation/Assignments.md` › *Built in forge 49e-3*): lead assignments (`lead`) whose turns run the editable `assignments-lead` agent graph at the Deep level, the `agents` tool over the new *Agents to use* node (`authz.agentsToUse`, the agents the run's principal may run with their records' descriptions), and rework as a new sub-assignment (`assignments.agent.spawn {reworkOf}`, the `rework` tool). Later parts must know: the turn job picks the Lead's graph by *Call graph*'s override, so a graph put in its place keeps `assignments-turnAgent`'s inputs and outputs; a child on another agent still wakes its parent only at the wait's timeout (49i), so the Lead waits with `minutes`.
+Built in forge 49e-3 (`documentation/Assignments.md` › *Built in forge 49e-3*): lead assignments (`lead`) whose turns run the editable `assignments-lead` agent graph at the Deep level, the `agents` tool over the new *Agents to use* node (`authz.agentsToUse`, the agents the run's principal may run with their records' descriptions), and rework as a new sub-assignment (`assignments.agent.spawn {reworkOf}`, the `rework` tool). Later parts must know: the turn job picks the Lead's graph by *Call graph*'s override, so a graph put in its place keeps `assignments-turnAgent`'s inputs and outputs; a child on any agent wakes its parent as it ends (the follow-up in 3018).
 
 ### Part 68d-2: a guest's home, account and digest
 
 Built in forge 68d-2 (`documentation/MultiTenant.md` › *Changed in forge 68d-2*): `guest.home`, a tenantless live query (`live.Query.Tenantless`) merging each guest tenant's Nexus channels, unread counts and notifications run as the guest there (`wiring.Env.Subscriptions`, `identity.GuestTenants`); the guest account route (`User.Avatar`, `Zone`, `GuestDigest`); the mention digest (hourly, daily by default, weekly or off) swept by every process and claimed per guest per period in `identity_guest_digests` (`guest.SendDigests`, `notifications.UnreadSince`), with a signed link to change it (`guest.DigestToken`, `/digest/<token>`).
 
 Later parts must: draw the guest client's tenant rail and bell from `guest.home` (68g), and show a guest's name and avatar from their `User`, never a per-tenant profile.
+
+### Part 49e-3 follow-up: a child wakes its parent
+
+Tony, 2026-12-12: a narrow permission lets a sub-assignment on another agent wake its parent. A manifest role's `appRuns` lets the app's own principal run agents holding that role (`authz.MayUseAgent`, `RBAC.md` › *Changed in forge 49e-3*); the Assignments app's `assignee` is `appRuns`, and `assignments.child.report` enqueues the parent's next turn as its agent. Later parts must know: an app runs only agents holding one of its `appRuns` roles, never others, so give that flag only to a role the app grants for work it resumes.
