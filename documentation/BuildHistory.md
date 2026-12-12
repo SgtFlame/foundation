@@ -1970,3 +1970,13 @@ Built in forge 49a-1 (`documentation/Assignments.md`): `features/assignments`, t
 ### Part 49a-2: assignment turns and durable waits
 
 Built in forge 49a-2 (`documentation/Assignments.md` › *Built in forge 49a-2*): an assignment's turns run as its agent in the keyed `assignments-turn` job (`asg-<id>`, one id per turn), each starting with `turn.start`, running the editable `assignments-turnAgent` graph over facts with steer notes first, and ending with `turn.end`, which records what it cost and enqueues the next turn (at once, or at a wait's timeout). Waits are `asgWait` records with no ceiling but the deadline; steer notes, answers, resume and a new budget enqueue a wake. The agent's tools (`addStep`, `updateStep`, `note`, `wait`, `finish`, `fail`) send the `agent.*` and `step.*` commands. Later parts: a record-scoped role reaches the other types of its app only through a row rule for each (the `assignee` role's); a turn's facts read what it woke from from its wait record, never from the assignment's status, which `turn.start` has already changed.
+
+### Part 68a-1: space roles
+
+Built in forge 68a-1 (`documentation/Nexus.md` › *Changed in forge 68a-1*): a Nexus space's roles are viewer, writer, moderator and owner; viewers read, react and reply in threads but start nothing; `nexus.space.setRole` changes roles (moderators only between viewer and writer, the owner makes moderators, nobody becomes owner); `nexusSpaceMember` is written only by the space commands (`access.commands`); a channel's `postRole: moderator` keeps posting to its leads. Old `member` rows read as writer. Later parts compare space roles with `member` mapped to `writer`.
+
+### Part 68a-2: audiences
+
+Built in forge 68a-2 (`documentation/Nexus.md` › *Changed in forge 68a-2*): a Nexus space's audiences give everyone holding a tenant role, or every member, a role in it, checked at each request; `nexus.space.setAudiences`, the hourly `onAudienceSweep`, the *Tenant roles* node (`authz.tenantRoles`, `authz.TenantRoles`, `HoldsRole`, `IsMember`) and `principal.holdsRole`/`principal.member` in row rules.
+
+Later parts must: read a person's space role through the audience-aware expression the space commands use (own role or audience role, the higher), never `nexusSpaceMember.role` alone; never let an audience reach a guest (`member` and `holdsRole` are false for guests); and give an app role that sends space commands `entity:nexusSpace.read` (with a `false` row rule if it should see none), since those commands now read the space.
