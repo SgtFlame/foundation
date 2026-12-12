@@ -98,19 +98,19 @@
       "id": "plan",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1020,
         "y": 0
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\nlet overBudget = float(a0?.spentUsd ?? 0) \u003e= float(a0?.budgetUsd ?? 0) || int(a0?.spentTurns ?? 0) \u003e= int(a0?.budgetTurns ?? 0);\nlet late = string(a0?.until ?? \"\") != \"\" \u0026\u0026 date(string(a0?.until)) \u003c= date(clock);\nlet back = string(a0?.pausedFrom ?? \"\") in [\"planning\", \"working\", \"waiting\"] ? string(a0?.pausedFrom) : \"working\";\n{problem: a0 == nil ? \"there is no assignment \" + target : !may ? \"only its askers and managers resume it\" : st != \"paused\" ? \"it is not paused (\" + st + \")\" : overBudget ? \"its budget is spent: raise it with setBudget first\" : late ? \"its deadline has passed: move it with setBudget first\" : \"\",\n set: {status: back, pausedFrom: \"\", pausedWhy: \"\"},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: \"system\", text: \"Resumed\", byKind: \"person\", byUser: string(me), read: true, at: stamp}}"
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\nlet overBudget = float(a0?.spentUsd ?? 0) \u003e= float(a0?.budgetUsd ?? 0) || int(a0?.spentTurns ?? 0) \u003e= int(a0?.budgetTurns ?? 0);\nlet late = string(a0?.until ?? \"\") != \"\" \u0026\u0026 date(string(a0?.until)) \u003c= date(clock);\nlet back = string(a0?.pausedFrom ?? \"\") in [\"planning\", \"working\", \"waiting\"] ? string(a0?.pausedFrom) : \"working\";\n{problem: a0 == nil ? \"there is no assignment \" + target : !may ? \"only its askers and managers resume it\" : st != \"paused\" ? \"it is not paused (\" + st + \")\" : !mayRun ? \"only someone who may run its agent resumes it\" : overBudget ? \"its budget is spent: raise it with setBudget first\" : late ? \"its deadline has passed: move it with setBudget first\" : \"\",\n set: {status: back, pausedFrom: \"\", pausedWhy: \"\"},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: \"system\", text: \"Resumed\", byKind: \"person\", byUser: string(me), read: true, at: stamp}}"
       }
     },
     {
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 0
       },
       "config": {
@@ -122,7 +122,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 0
       }
     },
@@ -130,7 +130,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 200
       },
       "config": {
@@ -142,7 +142,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 0
       }
     },
@@ -150,7 +150,7 @@
       "id": "set",
       "type": "data.expression",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 400
       },
       "config": {
@@ -163,7 +163,7 @@
       "type": "records.update",
       "title": "The assignment",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 200
       },
       "config": {
@@ -186,7 +186,7 @@
       "id": "evals",
       "type": "data.expression",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 600
       },
       "config": {
@@ -199,11 +199,126 @@
       "type": "records.create",
       "title": "Its journal entry",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       },
       "config": {
         "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "mayRun",
+      "type": "authz.mayUseAgent",
+      "title": "May the sender run its agent",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "agentOf",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.agent ?? \"\")"
+      }
+    },
+    {
+      "id": "wk",
+      "type": "data.expression",
+      "title": "Wake it?",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet s2 = string(plan.set?.status ?? st);\nlet wu = string(a0?.waitUntil ?? \"\");\nlet steered = int(a0?.pendingSteers ?? 0) \u003e 0 || plan.set?.pendingSteers != nil;\nlet on = mayRun \u0026\u0026 true;\n{on: on, at: s2 == \"waiting\" \u0026\u0026 !steered ? wu : \"\", id: \"asg-\" + target + \"-wake-\" + string(id)}"
+      }
+    },
+    {
+      "id": "wake?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "wk.on"
+      }
+    },
+    {
+      "id": "ifWake",
+      "type": "flow.branch",
+      "title": "Wake its agent?",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "wakeId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "wk.id"
+      }
+    },
+    {
+      "id": "wakeAt",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "wk.at"
+      }
+    },
+    {
+      "id": "wakeKey",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + target"
+      }
+    },
+    {
+      "id": "wakeIn",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: target, turn: int(state?.turn ?? 0) + 1}"
+      }
+    },
+    {
+      "id": "wake",
+      "type": "jobs.enqueue",
+      "title": "Its next turn, as its agent",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-turn"
       }
     }
   ],
@@ -466,6 +581,226 @@
       "to": {
         "node": "log",
         "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "agentOf",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "agentOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayRun",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "wk",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wk",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "mayRun",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "wk",
+        "pin": "mayRun"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wk",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "wk",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wk",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake?",
+        "pin": "wk"
+      }
+    },
+    {
+      "from": {
+        "node": "log",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifWake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wake?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifWake",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "wk",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wakeId",
+        "pin": "wk"
+      }
+    },
+    {
+      "from": {
+        "node": "wk",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wakeAt",
+        "pin": "wk"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wakeKey",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "wakeIn",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wakeIn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "ifWake",
+        "pin": "true"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeAt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "agentOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "as"
+      }
+    },
+    {
+      "from": {
+        "node": "mayRun",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mayRun"
       }
     }
   ]

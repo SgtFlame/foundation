@@ -128,8 +128,16 @@
   ],
   "access": {
     "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment)",
-    "create": "principal.kind == 'app' || principal.kind == 'service'",
-    "update": "principal.kind == 'app' || principal.kind == 'service'",
-    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.hasRole('assignee', record.assignment)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.hasRole('assignee', record.assignment)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'",
+    "commands": [
+      "assignments.agent.wait",
+      "assignments.turn.start",
+      "assignments.steer",
+      "assignments.answer",
+      "assignments.resume",
+      "assignments.cancel"
+    ]
   }
 }

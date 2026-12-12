@@ -1,0 +1,770 @@
+{
+  "id": "cmd-assignments-turn-end",
+  "name": "assignments.turn.end",
+  "description": "Ends turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: adds the turn's cost to what it spent, writes the agent's reply, calls and tokens into the turn's journal entry \u003cid\u003e-t\u003cn\u003e, and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until the wait's timeout; else working), pausing it when its budget is spent or its deadline passed; one paused or cancelled during the turn stays so (paused, it resumes to what the turn decided), unless the turn finished or failed it. Enqueues its next turn as its agent: at once when working, at the wait's timeout when waiting.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "turn.end",
+    "title": "End a turn",
+    "description": "Ends turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: adds the turn's cost to what it spent, writes the agent's reply, calls and tokens into the turn's journal entry \u003cid\u003e-t\u003cn\u003e, and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until the wait's timeout; else working), pausing it when its budget is spent or its deadline passed; one paused or cancelled during the turn stays so (paused, it resumes to what the turn decided), unless the turn finished or failed it. Enqueues its next turn as its agent: at once when working, at the wait's timeout when waiting.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "turn": {
+          "type": "integer",
+          "description": "The turn's number"
+        },
+        "reply": {
+          "type": "string",
+          "description": "The agent's last words in the turn"
+        },
+        "calls": {
+          "type": "integer",
+          "description": "How many tool calls it made"
+        },
+        "tokensIn": {
+          "type": "integer",
+          "description": "Input tokens"
+        },
+        "tokensOut": {
+          "type": "integer",
+          "description": "Output tokens"
+        },
+        "costUsd": {
+          "type": "number",
+          "description": "What the turn cost, USD"
+        },
+        "run": {
+          "type": "string",
+          "description": "The turn's Cognition run id"
+        },
+        "model": {
+          "type": "string",
+          "description": "The model it used"
+        }
+      },
+      "required": [
+        "turn"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet n = int(a.turn ?? 0);\nlet d = string(a0?.decision ?? \"\");\nlet cost = float(a.costUsd ?? 0);\nlet spentUsd = float(a0?.spentUsd ?? 0) + cost;\nlet spentTurns = int(a0?.spentTurns ?? 0) + 1;\nlet over = spentUsd \u003e= float(a0?.budgetUsd ?? 0) || spentTurns \u003e= int(a0?.budgetTurns ?? 0);\nlet late = string(a0?.until ?? \"\") != \"\" \u0026\u0026 date(string(a0?.until)) \u003c= date(clock);\nlet next = d == \"finish\" ? \"done\" : d == \"fail\" ? \"failed\" : d == \"wait\" ? \"waiting\" : \"working\";\nlet ends = next in [\"done\", \"failed\"];\nlet pause = !ends \u0026\u0026 st != \"paused\" \u0026\u0026 st != \"cancelled\" \u0026\u0026 (over || late);\nlet st2 = st == \"cancelled\" ? \"cancelled\" : ends ? next : st == \"paused\" || pause ? \"paused\" : next;\nlet reply = string(a.reply ?? \"\");\nlet short = len(reply) \u003e 8000 ? reply[:8000] : reply;\nlet wu = string(a0?.waitUntil ?? \"\") != \"\" ? string(a0?.waitUntil) : string(a0?.until ?? \"\");\nlet base = {turnOpen: false, status: st2, spentUsd: spentUsd, spentTurns: spentTurns, lastTurnAt: stamp,\n  pausedFrom: st2 == \"paused\" ? next : nil, pausedWhy: pause ? (over ? \"budget\" : \"deadline\") : nil, doneAt: ends \u0026\u0026 st != \"cancelled\" ? stamp : nil,\n  result: d == \"finish\" \u0026\u0026 string(a0?.result ?? \"\") == \"\" ? short : nil};\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !isAgent ? \"only its agent ends its turns\"\n   : !open || n != int(a0?.turn ?? 0) ? \"turn \" + string(n) + \" is not running\"\n   : \"\",\n set: fromPairs(filter(toPairs(base), #[1] != nil)),\n turnId: target + \"-t\" + string(n),\n turnSet: {text: short, decision: d == \"\" ? \"continue\" : d, calls: int(a.calls ?? 0), tokensIn: int(a.tokensIn ?? 0), tokensOut: int(a.tokensOut ?? 0), costUsd: cost, run: string(a.run ?? \"\")},\n enqueue: st2 == \"working\" || (st2 == \"waiting\" \u0026\u0026 wu != \"\"),\n jobId: \"asg-\" + target + \"-t\" + string(n + 1) + (st2 == \"waiting\" ? \"-w\" : \"\"),\n runAt: st2 == \"waiting\" ? wu : \"\",\n inputs: {assignment: target, turn: n + 1},\n paused: pause,\n entry: {assignment: target, turn: n, kind: \"system\", text: pause ? (over ? \"Paused: its budget is spent\" : \"Paused: its deadline has passed\") : \"\", byKind: \"system\", read: true, at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The assignment",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "turnId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.turnId"
+      }
+    },
+    {
+      "id": "turnSet",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.turnSet"
+      }
+    },
+    {
+      "id": "logTurn",
+      "type": "records.update",
+      "title": "The turn's journal entry",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "enq?",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.enqueue"
+      }
+    },
+    {
+      "id": "ifEnq",
+      "type": "flow.branch",
+      "title": "Another turn?",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.jobId"
+      }
+    },
+    {
+      "id": "runAt",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.runAt"
+      }
+    },
+    {
+      "id": "jobKey",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + target"
+      }
+    },
+    {
+      "id": "jobIn",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.inputs"
+      }
+    },
+    {
+      "id": "nextTurn",
+      "type": "jobs.enqueue",
+      "title": "Its next turn, as its agent",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-turn"
+      }
+    },
+    {
+      "id": "paused?",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.paused"
+      }
+    },
+    {
+      "id": "ifPaused",
+      "type": "flow.branch",
+      "title": "Paused?",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-e\" + string(id)"
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 2000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Why it paused",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "turnId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "turnSet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "logTurn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "turnId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "logTurn",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "turnSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "logTurn",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enq?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "logTurn",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifEnq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "enq?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifEnq",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runAt",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "jobKey",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobIn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifEnq",
+        "pin": "true"
+      },
+      "to": {
+        "node": "nextTurn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextTurn",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "jobKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextTurn",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "runAt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextTurn",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "jobIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextTurn",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "paused?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifEnq",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifPaused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "paused?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifPaused",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPaused",
+        "pin": "true"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    }
+  ]
+}

@@ -1,0 +1,273 @@
+{
+  "id": "fn-assignments-wait",
+  "name": "Wait before the next turn",
+  "description": "Ends the agent's turn on its assignment in a wait (forge 49a-2): for (time, message or answer), minutes or until (RFC 3339) for how long at most, question and choices when it waits for an answer from its askers.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "for",
+            "type": "string",
+            "optional": false,
+            "description": "time, message or answer"
+          },
+          {
+            "id": "minutes",
+            "type": "number",
+            "optional": true,
+            "description": "How many minutes at most"
+          },
+          {
+            "id": "until",
+            "type": "string",
+            "optional": true,
+            "description": "When at the latest, RFC 3339"
+          },
+          {
+            "id": "question",
+            "type": "string",
+            "optional": true,
+            "description": "What it asks, waiting for an answer"
+          },
+          {
+            "id": "choices",
+            "type": "json",
+            "optional": true,
+            "description": "Answers to offer, a list of strings"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let reach = me ?? [];\nlen(reach) \u003e 0 ? string(reach[0].id ?? \"\") : \"\""
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "fromPairs(filter(toPairs({for: for, minutes: minutes, until: until, question: question, choices: choices}), #[1] != nil \u0026\u0026 #[1] != \"\"))"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.agent.wait"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "ok",
+            "name": "ok",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "reach"
+      },
+      "to": {
+        "node": "target",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "for"
+      },
+      "to": {
+        "node": "args",
+        "pin": "for"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "minutes"
+      },
+      "to": {
+        "node": "args",
+        "pin": "minutes"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "until"
+      },
+      "to": {
+        "node": "args",
+        "pin": "until"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "question"
+      },
+      "to": {
+        "node": "args",
+        "pin": "question"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "choices"
+      },
+      "to": {
+        "node": "args",
+        "pin": "choices"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "ok"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}
