@@ -127,6 +127,12 @@
       "description": "The last turn job handed to its own queue (49i-1)"
     },
     {
+      "id": "worker",
+      "name": "Worker",
+      "type": "json",
+      "description": "Its worker as the control plane reports it (49i-2): {state (waiting, starting, up, down, removed, refused), pool, host, instance, problem, at}"
+    },
+    {
       "id": "parent",
       "name": "Parent",
       "type": "relation",
@@ -462,7 +468,8 @@
       "assignments.board.discuss",
       "assignments.board.reply",
       "assignments.agent.handOff",
-      "assignments.turn.place"
+      "assignments.turn.place",
+      "assignments.worker.set"
     ]
   }
 }

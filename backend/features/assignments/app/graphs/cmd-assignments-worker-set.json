@@ -1,0 +1,541 @@
+{
+  "id": "cmd-assignments-worker-set",
+  "name": "assignments.worker.set",
+  "description": "Records where the target placed assignment's worker runs and how it is (forge 49i-2): worker {state (waiting, starting, up, down, removed, refused), pool, host, instance, problem}. Sent by the control plane's assignments.workers follower as the tenant's service principal; a state it did not have before goes into the journal as \u003cid\u003e-wk-\u003cstate\u003e.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "worker.set",
+    "title": "Report its worker",
+    "description": "Records where the target placed assignment's worker runs and how it is (forge 49i-2): worker {state (waiting, starting, up, down, removed, refused), pool, host, instance, problem}. Sent by the control plane's assignments.workers follower as the tenant's service principal; a state it did not have before goes into the journal as \u003cid\u003e-wk-\u003cstate\u003e.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "worker": {
+          "type": "object",
+          "description": "{state, pool, host, instance, problem}"
+        }
+      },
+      "required": [
+        "worker"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet k = string(kind ?? \"\");\nlet w = a.worker ?? {};\nlet st = string(w.state ?? \"\");\nlet old = string(a0?.worker?.state ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet what = st == \"waiting\" ? \"Waiting for a worker\" + (string(w.problem ?? \"\") != \"\" ? \": \" + string(w.problem) : \"\")\n  : st == \"starting\" ? \"Its worker is starting on \" + string(w.host ?? \"\") + \" (\" + string(w.instance ?? \"\") + \")\"\n  : st == \"up\" ? \"Its worker is up on \" + string(w.host ?? \"\")\n  : st == \"down\" ? \"Its worker is down on \" + string(w.host ?? \"\")\n  : st == \"removed\" ? \"Its worker was removed\"\n  : \"No worker: \" + string(w.problem ?? \"\");\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !(k in [\"service\", \"app\"]) ? \"only the control plane reports workers\"\n   : string(a0?.queue ?? \"\") == \"\" ? \"it is not placed\"\n   : !(st in [\"waiting\", \"starting\", \"up\", \"down\", \"removed\", \"refused\"]) ? \"state is waiting, starting, up, down, removed or refused\"\n   : \"\",\n log: st != old,\n set: {worker: {state: st, pool: string(w.pool ?? \"\"), host: string(w.host ?? \"\"), instance: string(w.instance ?? \"\"), problem: string(w.problem ?? \"\"), at: stamp}},\n entryId: target + \"-wk-\" + st,\n entry: {assignment: target, turn: int(a0?.turn ?? 0), kind: \"system\", text: what, byKind: \"system\", read: true, at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The assignment",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "log?",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.log"
+      }
+    },
+    {
+      "id": "ifLog",
+      "type": "flow.branch",
+      "title": "A new state?",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.entryId"
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "known",
+      "type": "records.get",
+      "title": "The entry, if this state was logged before",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "logNew",
+      "type": "records.create",
+      "title": "Its journal entry",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "logAgain",
+      "type": "records.update",
+      "title": "Its journal entry, again",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "again?",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "known != nil"
+      }
+    },
+    {
+      "id": "ifAgain",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifLog",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "log?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifLog",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "known",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "known",
+        "pin": "record"
+      },
+      "to": {
+        "node": "again?",
+        "pin": "known"
+      }
+    },
+    {
+      "from": {
+        "node": "ifLog",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ifAgain",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "again?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifAgain",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifAgain",
+        "pin": "false"
+      },
+      "to": {
+        "node": "logNew",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "logNew",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "logNew",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "ifAgain",
+        "pin": "true"
+      },
+      "to": {
+        "node": "logAgain",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "logAgain",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "logAgain",
+        "pin": "set"
+      }
+    }
+  ]
+}

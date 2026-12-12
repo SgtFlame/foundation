@@ -121,6 +121,13 @@
       "description": "Hands turn job job of the target placed assignment (49i-1) to its own queue, sent by the turn job as its agent when it runs elsewhere: enqueues job-p on the assignment's queue, which only its worker takes, with the same turn and ended. Refused unless the sender is its agent and it has a queue."
     },
     {
+      "type": "worker.set",
+      "graph": "cmd-assignments-worker-set",
+      "action": "entity:asgAssignment.update",
+      "title": "Report its worker",
+      "description": "Records where the target placed assignment's worker runs and how it is (49i-2): worker {state, pool, host, instance, problem}, sent by the control plane as the tenant's service principal; a new state goes into its journal."
+    },
+    {
       "type": "agent.note",
       "graph": "cmd-assignments-agent-note",
       "action": "entity:asgAssignment.update",

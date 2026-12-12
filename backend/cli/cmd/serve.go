@@ -12,6 +12,7 @@ import (
 	chatproxy "github.com/SgtFlame/foundation/backend/features/ai/services/chatservice/proxy"
 	embedproxy "github.com/SgtFlame/foundation/backend/features/ai/services/embedservice/proxy"
 	appproxy "github.com/SgtFlame/foundation/backend/features/apps/services/appservice/proxy"
+	"github.com/SgtFlame/foundation/backend/features/assignments"
 	"github.com/SgtFlame/foundation/backend/features/authz/services/authzservice"
 	authzproxy "github.com/SgtFlame/foundation/backend/features/authz/services/authzservice/proxy"
 	chronicleproxy "github.com/SgtFlame/foundation/backend/features/chronicle/services/chronicleservice/proxy"
@@ -904,7 +905,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				configimpl.WithEnv(aisettings.ProvidersID, "openai.apiKey", os.Getenv("OPENAI_API_KEY")),
 			)
 		})
-		wiringEnv.Config = configService // features read settings (features/wiring: forms)
+		wiringEnv.Config = configService                                                   // features read settings (features/wiring: forms)
 		notifications.SetSettings(func(args features.ServiceArgs) notifications.Settings { // keepDays and muted kinds (forge 26e)
 			s, err := config.Read[notifications.Settings](configService, args, notifications.SectionID)
 			if err != nil {
@@ -1354,6 +1355,12 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			if err := controlplane.Start(ctx, func() controlplane.Deps { return controlDeps }); err != nil {
 				return err
 			}
+			// forge 49i-2: placed sub-assignments' workers as containers on
+			// the worker pools that serve their tenants
+			workerDeps := assignments.WorkerDeps{Projections: projections, Data: recordDeps, Bus: liveBus}
+			if err := assignments.StartWorkers(ctx, func() assignments.WorkerDeps { return workerDeps }, tenantIDs, 0); err != nil {
+				return err
+			}
 		}
 		// features' own start work, such as seeding library apps (features/wiring)
 		if err := wiring.SeedAll(ctx, wiring.Started{Store: projections, Apps: appService, Bus: liveBus, Tenants: tenantIDs}); err != nil {
@@ -1407,7 +1414,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			return l
 		}}
 		router.POST(hooks.Path+":id", gin.WrapH(hookServer))
-		wiring.RoutesAll(router, wiringEnv) // features' public routes, outside /api/v1 (features/wiring: forms at /f/)
+		wiring.RoutesAll(router, wiringEnv)                            // features' public routes, outside /api/v1 (features/wiring: forms at /f/)
 		oauth.Register(public, func() oauth.Deps { return oauthDeps }) // the OAuth callback (forge 26a-1), public since 66d-4a
 
 		identityHandler := &identityhandlers.IdentityHandler{}
