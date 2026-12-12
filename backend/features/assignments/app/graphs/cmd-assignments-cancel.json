@@ -1,14 +1,14 @@
 {
   "id": "cmd-assignments-cancel",
   "name": "assignments.cancel",
-  "description": "Cancels the target assignment for good (forge 49a-1), with an optional reason: no turn starts again and its waits are dropped. Its askers and managers cancel; refused once it has ended.",
+  "description": "Cancels the target assignment for good (forge 49a-1), with an optional reason: no turn starts again and its waits are dropped, its running sub-assignments are cancelled by the app's onEnded trigger, and a cancelled sub-assignment wakes its parent (49c-1). Its askers and managers cancel, and the app for a cancelled parent; refused once it has ended.",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
   "spec": {
     "command": "cancel",
     "title": "Cancel an assignment",
-    "description": "Cancels the target assignment for good (forge 49a-1), with an optional reason: no turn starts again and its waits are dropped. Its askers and managers cancel; refused once it has ended.",
+    "description": "Cancels the target assignment for good (forge 49a-1), with an optional reason: no turn starts again and its waits are dropped, its running sub-assignments are cancelled by the app's onEnded trigger, and a cancelled sub-assignment wakes its parent (49c-1). Its askers and managers cancel, and the app for a cancelled parent; refused once it has ended.",
     "args": {
       "type": "object",
       "properties": {
@@ -108,7 +108,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\nlet reason = trim(string(a.reason ?? \"\"));\n{problem: a0 == nil ? \"there is no assignment \" + target : !may ? \"only its askers and managers cancel it\" : ended ? \"it has already ended (\" + st + \")\" : \"\",\n set: {status: \"cancelled\", doneAt: stamp, error: reason == \"\" ? \"cancelled\" : reason, pausedFrom: \"\", pausedWhy: \"\"},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: \"system\", text: \"Cancelled\" + (reason == \"\" ? \"\" : \": \" + reason), byKind: \"person\", byUser: string(me), read: true, at: stamp}}"
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\nlet reason = trim(string(a.reason ?? \"\"));\n{problem: a0 == nil ? \"there is no assignment \" + target : !(may || string(kind ?? \"\") == \"app\") ? \"only its askers and managers cancel it\" : ended ? \"it has already ended (\" + st + \")\" : \"\",\n set: {status: \"cancelled\", doneAt: stamp, error: reason == \"\" ? \"cancelled\" : reason, pausedFrom: \"\", pausedWhy: \"\"},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: \"system\", text: \"Cancelled\" + (reason == \"\" ? \"\" : \": \" + reason), byKind: string(kind ?? \"\") == \"app\" ? \"system\" : \"person\", byUser: string(kind ?? \"\") == \"app\" ? nil : string(me), read: true, at: stamp}}"
       }
     },
     {
@@ -209,6 +209,97 @@
       },
       "config": {
         "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "parentAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.parentAgent ?? \"\")"
+      }
+    },
+    {
+      "id": "mayParent",
+      "type": "authz.mayUseAgent",
+      "title": "May the sender run its parent's agent",
+      "position": {
+        "x": 680,
+        "y": 200
+      }
+    },
+    {
+      "id": "up?",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true \u0026\u0026 string(state?.parent ?? \"\") != \"\" \u0026\u0026 parentAgent != \"\" \u0026\u0026 mayParent"
+      }
+    },
+    {
+      "id": "ifUp",
+      "type": "flow.branch",
+      "title": "Wake its parent?",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "upId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + string(state?.parent ?? \"\") + \"-wake-c\" + target"
+      }
+    },
+    {
+      "id": "upKey",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + string(state?.parent ?? \"\")"
+      }
+    },
+    {
+      "id": "upIn",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: string(state?.parent ?? \"\"), turn: 0, ended: target}"
+      }
+    },
+    {
+      "id": "up",
+      "type": "jobs.enqueue",
+      "title": "Its parent's next turn, as the parent's agent",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
       }
     }
   ],
@@ -471,6 +562,186 @@
       "to": {
         "node": "log",
         "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "parentAgent",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "parentAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayParent",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "up?",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "parentAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "up?",
+        "pin": "parentAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "mayParent",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "up?",
+        "pin": "mayParent"
+      }
+    },
+    {
+      "from": {
+        "node": "log",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifUp",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "up?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifUp",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "upId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "upId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "upKey",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "upIn",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "upIn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "ifUp",
+        "pin": "true"
+      },
+      "to": {
+        "node": "up",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "upId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "up",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "upKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "up",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "upIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "up",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "parentAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "up",
+        "pin": "as"
       }
     }
   ]

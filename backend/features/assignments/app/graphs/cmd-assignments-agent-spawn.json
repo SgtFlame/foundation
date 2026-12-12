@@ -1,0 +1,659 @@
+{
+  "id": "cmd-assignments-agent-spawn",
+  "name": "assignments.agent.spawn",
+  "description": "Spawns a sub-assignment of the target assignment during its running turn (forge 49c-1), from its agent: goal, title, agent (its own when left out; another it may use, with agentEntity), budget {costUsd, turns} (costUsd set aside from what the parent has left; when left out, half of that, at most the app's default) and mode (sync: the parent will wait for it; async: it reports back). It is \u003cid\u003e-k\u003cn\u003e, asked by the parent's askers, with the parent's deadline and autonomy; refused past the app's maxDepth or maxChildren. Its first turn starts when the parent's turn ends.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "agent.spawn",
+    "title": "Spawn a sub-assignment",
+    "description": "Spawns a sub-assignment of the target assignment during its running turn (forge 49c-1), from its agent: goal, title, agent (its own when left out; another it may use, with agentEntity), budget {costUsd, turns} (costUsd set aside from what the parent has left; when left out, half of that, at most the app's default) and mode (sync: the parent will wait for it; async: it reports back). It is \u003cid\u003e-k\u003cn\u003e, asked by the parent's askers, with the parent's deadline and autonomy; refused past the app's maxDepth or maxChildren. Its first turn starts when the parent's turn ends.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "goal": {
+          "type": "string",
+          "description": "What the sub-assignment is to do"
+        },
+        "title": {
+          "type": "string",
+          "description": "What it is, in a few words; the goal's first line when left out"
+        },
+        "agent": {
+          "type": "string",
+          "description": "The agent to give it to; the parent's own when left out"
+        },
+        "agentEntity": {
+          "type": "string",
+          "description": "The entity type of that agent's record; the parent's when left out"
+        },
+        "budget": {
+          "type": "object",
+          "description": "{costUsd, turns}; out of what the parent has left"
+        },
+        "mode": {
+          "type": "string",
+          "description": "sync (the parent waits for it) or async (it reports back)"
+        }
+      },
+      "required": [
+        "goal"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "defUsd",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "app": "assignments",
+        "key": "defaultUsd"
+      }
+    },
+    {
+      "id": "defTurns",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "app": "assignments",
+        "key": "defaultTurns"
+      }
+    },
+    {
+      "id": "maxDepth",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "app": "assignments",
+        "key": "maxDepth"
+      }
+    },
+    {
+      "id": "maxChildren",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "app": "assignments",
+        "key": "maxChildren"
+      }
+    },
+    {
+      "id": "agArg",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let s = trim(string(args?.agent ?? \"\")); s == \"\" ? string(state?.agent ?? \"0\") : s"
+      }
+    },
+    {
+      "id": "mayRun",
+      "type": "authz.mayUseAgent",
+      "title": "May its agent run the child's",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet goal = trim(string(a.goal ?? \"\"));\nlet t0 = trim(string(a.title ?? \"\"));\nlet fl = trim(split(goal, \"\\n\")[0]);\nlet title = t0 != \"\" ? t0 : (len(fl) \u003e 80 ? fl[:80] : fl);\nlet pa = string(a0?.agent ?? \"\");\nlet ag = trim(string(a.agent ?? \"\"));\nlet same = ag == \"\" || ag == pa;\nlet b = a.budget ?? {};\nlet left = float(a0?.budgetUsd ?? 0) - float(a0?.spentUsd ?? 0) - float(a0?.carvedUsd ?? 0);\nlet usd = b.costUsd != nil ? float(b.costUsd) : min(left / 2, float(defUsd ?? 3));\nlet turnsLeft = int(a0?.budgetTurns ?? 0) - int(a0?.spentTurns ?? 0);\nlet turns = b.turns != nil ? int(b.turns) : min(int(defTurns ?? 50), max(turnsLeft, 1));\nlet depth = int(a0?.depth ?? 0) + 1;\nlet k = int(a0?.children ?? 0) + 1;\nlet cid = target + \"-k\" + string(k);\nlet mode = string(a.mode ?? \"sync\") == \"async\" ? \"async\" : \"sync\";\nlet child = {title: title, goal: goal, agentEntity: same ? string(a0?.agentEntity ?? \"\") : trim(string(a.agentEntity ?? a0?.agentEntity ?? \"\")), agent: same ? pa : ag,\n  agentName: same ? string(a0?.agentName ?? \"\") : ag, askedBy: string(a0?.askedBy ?? \"\"), followers: a0?.followers ?? [], parent: target, parentAgent: pa,\n  root: string(a0?.root ?? \"\") != \"\" ? string(a0?.root) : target, depth: depth, mode: mode, standing: false, status: \"planning\", turn: 0,\n  budgetUsd: usd, budgetTurns: turns, until: a0?.until, spentUsd: 0, spentTurns: 0, autonomy: string(a0?.autonomy ?? \"auto\"), pendingSteers: 0, reach: a0?.reach};\n{problem: a0 == nil ? \"there is no assignment \" + target\n  : !isAgent ? \"only its agent does this, in a turn\"\n  : !open ? \"it has no turn running\"\n   : goal == \"\" ? \"say what the sub-assignment is to do: goal\"\n   : len(goal) \u003e 20000 ? \"a goal is at most 20000 characters\"\n   : depth \u003e int(maxDepth ?? 3) ? \"sub-assignments go at most \" + string(maxDepth ?? 3) + \" levels deep\"\n   : k \u003e int(maxChildren ?? 10) ? \"an assignment has at most \" + string(maxChildren ?? 10) + \" sub-assignments\"\n   : !same \u0026\u0026 !mayRun ? \"your agent may not run agent \" + ag\n   : usd \u003c= 0 || usd \u003e left ? \"its budget is above $0 and at most the $\" + string(left) + \" yours has left\"\n   : turns \u003c 1 ? \"its turns are at least 1\"\n   : \"\",\n set: {children: k, carvedUsd: float(a0?.carvedUsd ?? 0) + usd},\n childId: cid,\n child: fromPairs(filter(toPairs(child), #[1] != nil)),\n entry: {assignment: target, turn: int(a0?.turn ?? 0), kind: \"child\", text: \"Spawned \" + cid + \" (\" + mode + \", $\" + string(usd) + \"): \" + title, byKind: \"agent\", byId: string(a0?.agent ?? \"\"), read: true, at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The assignment",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-e\" + string(id)"
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Its journal entry",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.childId"
+      }
+    },
+    {
+      "id": "cvals",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.child"
+      }
+    },
+    {
+      "id": "mkChild",
+      "type": "records.create",
+      "title": "The sub-assignment",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "defUsd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "defUsd"
+      }
+    },
+    {
+      "from": {
+        "node": "defTurns",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "defTurns"
+      }
+    },
+    {
+      "from": {
+        "node": "maxDepth",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "maxDepth"
+      }
+    },
+    {
+      "from": {
+        "node": "maxChildren",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "maxChildren"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "agArg",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "agArg",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "agArg",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayRun",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "mayRun",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mayRun"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cvals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "log",
+        "pin": "then"
+      },
+      "to": {
+        "node": "mkChild",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkChild",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cvals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkChild",
+        "pin": "values"
+      }
+    }
+  ]
+}

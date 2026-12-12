@@ -1,7 +1,7 @@
 {
   "id": "fn-assignments-wait",
   "name": "Wait before the next turn",
-  "description": "Ends the agent's turn on its assignment in a wait (forge 49a-2): for (time, message or answer), minutes or until (RFC 3339) for how long at most, question and choices when it waits for an answer from its askers.",
+  "description": "Ends the agent's turn on its assignment in a wait (forge 49a-2): for (time, message, answer or children), minutes or until (RFC 3339) for how long at most, question and choices when it waits for an answer from its askers; of and need when it waits for its sub-assignments (forge 49c-1).",
   "kind": "function",
   "version": 1,
   "owner": "app:assignments",
@@ -19,7 +19,19 @@
             "id": "for",
             "type": "string",
             "optional": false,
-            "description": "time, message or answer"
+            "description": "time, message, answer or children"
+          },
+          {
+            "id": "of",
+            "type": "json",
+            "optional": true,
+            "description": "children: the sub-assignments' ids, a list; all when left out"
+          },
+          {
+            "id": "need",
+            "type": "string",
+            "optional": true,
+            "description": "children: all, any or how many must end"
           },
           {
             "id": "minutes",
@@ -77,7 +89,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "fromPairs(filter(toPairs({for: for, minutes: minutes, until: until, question: question, choices: choices}), #[1] != nil \u0026\u0026 #[1] != \"\"))"
+        "expr": "fromPairs(filter(toPairs({for: for, minutes: minutes, until: until, question: question, choices: choices, of: of, need: need}), #[1] != nil \u0026\u0026 #[1] != \"\"))"
       }
     },
     {
@@ -267,6 +279,26 @@
       "to": {
         "node": "refused",
         "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "of"
+      },
+      "to": {
+        "node": "args",
+        "pin": "of"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "need"
+      },
+      "to": {
+        "node": "args",
+        "pin": "need"
       }
     }
   ]

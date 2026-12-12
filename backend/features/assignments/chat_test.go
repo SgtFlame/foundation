@@ -21,6 +21,18 @@ type scriptedChat struct {
 	release chan struct{}
 	prompts []string // each turn's first prompt
 	systems []string
+	routes  map[string][]chatservice.Message // scripts by a text in the turn's prompt (49c-1: a parent's and its children's)
+}
+
+// route gives the turns whose prompt holds marker (such as
+// "## Assignment: Child A") their own script, ahead of the shared one.
+func (c *scriptedChat) route(marker string, msgs ...chatservice.Message) {
+	c.mu.Lock()
+	if c.routes == nil {
+		c.routes = map[string][]chatservice.Message{}
+	}
+	c.routes[marker] = append(c.routes[marker], msgs...)
+	c.mu.Unlock()
 }
 
 func toolCall(name, args string) chatservice.Message {
@@ -61,6 +73,12 @@ func (c *scriptedChat) next(a chatservice.CompleteArgs) chatservice.Message {
 		return say("released")
 	}
 	defer c.mu.Unlock()
+	for marker, script := range c.routes {
+		if len(script) > 0 && len(a.Messages) > 0 && strings.Contains(a.Messages[0].Content, marker) {
+			c.routes[marker] = script[1:]
+			return script[0]
+		}
+	}
 	if len(c.script) > 0 {
 		var msg chatservice.Message
 		msg, c.script = c.script[0], c.script[1:]

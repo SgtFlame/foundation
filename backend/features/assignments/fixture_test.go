@@ -65,6 +65,7 @@ const (
 
 type fixture struct {
 	t       *testing.T
+	cfgRev  int64 // the app settings' revision, for the next setting
 	reg     *extensions.Registry
 	p       *project.Projections
 	srv     *natsd.Server
@@ -393,10 +394,11 @@ func (f *fixture) refused(as features.ServiceArgs, typ, target string, a any, wa
 // setting sets one of the app's settings for the tenant, as its Owner.
 func (f *fixture) setting(patch string) {
 	f.t.Helper()
-	res := f.cfg.Set(configservice.SetArgs{ServiceArgs: user(owner), Section: "app." + assignments.AppID, Scope: configservice.ScopeTenant, Patch: json.RawMessage(patch)})
+	res := f.cfg.Set(configservice.SetArgs{ServiceArgs: user(owner), Section: "app." + assignments.AppID, Scope: configservice.ScopeTenant, Patch: json.RawMessage(patch), Revision: f.cfgRev})
 	if res.Common.Code >= 300 {
 		f.t.Fatalf("setting %s: %s %v", patch, res.Common.Message, res.Errors)
 	}
+	f.cfgRev = res.Revision
 }
 
 // agent makes an agent record of the bot type and gives its id.
