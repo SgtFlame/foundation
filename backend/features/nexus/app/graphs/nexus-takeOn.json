@@ -1,0 +1,665 @@
+{
+  "id": "nexus-takeOn",
+  "name": "Take on work asked for in a thread",
+  "description": "The job nexus-onMention enqueues as a mentioned agent a member asked to take the work on (forge 49b-1): unless the agent is disabled, it sends assignments.create as itself (target tk-\u003cmessage\u003e-\u003cagent\u003e) with the message (and the thread's first message when it is a reply) as the goal, the asker, and the thread as its home, so its turns report there and replies steer it; then it posts once in the thread (ack-\u003ctarget\u003e), with an assignment card when it took the work on, else why it could not (the Assignments app not installed, say); a refusal because the agent cannot read the message yet (its channel role, granted by onMember, has not reached it) is tried again, up to 8 times.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "message",
+            "type": "string",
+            "description": "The message that asked"
+          },
+          {
+            "id": "agent",
+            "type": "string",
+            "description": "The agent's id"
+          },
+          {
+            "id": "channel",
+            "type": "string",
+            "description": "The channel"
+          },
+          {
+            "id": "root",
+            "type": "string",
+            "description": "The thread's first message"
+          },
+          {
+            "id": "goal",
+            "type": "string",
+            "description": "What it was asked to do"
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "description": "A short title"
+          },
+          {
+            "id": "asker",
+            "type": "string",
+            "description": "The member who asked, by user id"
+          },
+          {
+            "id": "link",
+            "type": "string",
+            "description": "A workbench link to the thread"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ar = agentRecord ?? {};\nlet tgt = \"tk-\" + (message ?? \"\") + \"-\" + (agent ?? \"\");\n{ok: string(user_agent ?? \"\") == (agent ?? \"\") \u0026\u0026 (ar.enabled ?? true),\n target: tgt,\n args: {title: (title ?? \"\") != \"\" ? title : \"Work asked for in a thread\", goal: goal ?? \"\", agentEntity: \"nexusAgent\", agent: agent ?? \"\", askedFor: asker ?? \"\",\n        home: {kind: \"nexusThread\", entity: \"nexusMessage\", id: root ?? \"\", channel: channel ?? \"\", message: message ?? \"\", link: link ?? \"\"}}}"
+      }
+    },
+    {
+      "id": "ok?",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.ok"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "tgt",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.target"
+      }
+    },
+    {
+      "id": "cargs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "create",
+      "type": "live.sendCommand",
+      "title": "Make it an assignment, as the agent",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.create"
+      }
+    },
+    {
+      "id": "postArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let why = string(refusal ?? \"\");\nlet took = why == \"\" || why contains \"already an assignment\";\n{channel: channel ?? \"\", parent: root ?? \"\",\n text: took ? \"I have taken this on as an assignment: **\" + string(plan.args.title) + \"**. I will report here after each turn; reply in this thread to steer me.\" : \"I could not take this on: \" + why,\n card: took ? {kind: \"assignment\", assignment: plan.target} : nil}"
+      }
+    },
+    {
+      "id": "info",
+      "type": "jobs.info",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "retry?",
+      "type": "data.expression",
+      "title": "Refused only because its channel role has not reached it yet?",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(refusal ?? \"\") contains \"denied\" \u0026\u0026 int(attempt ?? 1) \u003c 8"
+      }
+    },
+    {
+      "id": "ifRetry",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "again",
+      "type": "jobs.fail",
+      "title": "Try again shortly (the agent was just added to the channel)",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "postId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"ack-\" + plan.target"
+      }
+    },
+    {
+      "id": "post",
+      "type": "live.sendCommand",
+      "title": "Say so in the thread",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "command": "nexus.message.post"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "doneStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "(refusal ?? \"\") == \"\" ? \"taken\" : \"refused: \" + refusal"
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "skippedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "agentRecord"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentRecord"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "user_agent"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "root"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "root"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "goal"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "goal"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "asker"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "asker"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "link"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skippedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tgt",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cargs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tgt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "cargs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "message"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "refusal"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "root"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "root"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "post",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "ifRetry",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "message"
+      },
+      "to": {
+        "node": "retry?",
+        "pin": "refusal"
+      }
+    },
+    {
+      "from": {
+        "node": "info",
+        "pin": "attempt"
+      },
+      "to": {
+        "node": "retry?",
+        "pin": "attempt"
+      }
+    },
+    {
+      "from": {
+        "node": "retry?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifRetry",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifRetry",
+        "pin": "true"
+      },
+      "to": {
+        "node": "again",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "message"
+      },
+      "to": {
+        "node": "again",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "ifRetry",
+        "pin": "false"
+      },
+      "to": {
+        "node": "post",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "postArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "message"
+      },
+      "to": {
+        "node": "doneStatus",
+        "pin": "refusal"
+      }
+    },
+    {
+      "from": {
+        "node": "doneStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    }
+  ]
+}

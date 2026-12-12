@@ -1,0 +1,826 @@
+{
+  "id": "fn-assignments-homePost",
+  "name": "Report in the home thread",
+  "description": "Reports a turn of an assignment homed in a Nexus thread in that thread (forge 49b-1), called by its turn job as its agent after the turn ends: first the thread's own message when it is a sub-assignment's thread not yet started (\u003cchild\u003e-h), then the messages other assignments sent it that the turn read, then the turn's report: done with its result, failed with why, the question it waits on, or the turn's last words. Every post carries a card {kind: assignment, assignment} that Nexus's onAssignmentReply finds the assignment by, and an id made from the assignment and turn, so a retried job posts once. Does nothing for other homes, and a refused post (Nexus not installed, the agent not in the channel) only stops it.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "assignment",
+            "type": "string",
+            "description": "The assignment's id"
+          },
+          {
+            "id": "turn",
+            "type": "number",
+            "description": "The turn that ended"
+          },
+          {
+            "id": "reply",
+            "type": "string",
+            "optional": true,
+            "description": "The turn's last words"
+          },
+          {
+            "id": "calls",
+            "type": "json",
+            "optional": true,
+            "description": "The turn's tool calls, [{name, args, status, error}]: what it decided, which the assignment's record may not show yet"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a",
+      "type": "records.get",
+      "title": "The assignment",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let h = a?.home ?? {};\nlet n = int(turn ?? 0);\nlet did = filter(calls ?? [], string(#.status ?? \"\") == \"done\" \u0026\u0026 string(#.error ?? \"\") == \"\");\nlet fin = filter(did, string(#.name ?? \"\") == \"assignments.finish\");\nlet gave = filter(did, string(#.name ?? \"\") == \"assignments.fail\");\nlet asked = filter(did, string(#.name ?? \"\") == \"assignments.wait\" \u0026\u0026 string((#.args ?? {}).question ?? \"\") != \"\");\nlet st = len(fin) \u003e 0 ? \"done\" : len(gave) \u003e 0 ? \"failed\" : len(asked) \u003e 0 ? \"waiting\" : string(a?.status ?? \"\");\nlet aid = string(a?._id ?? \"\");\nlet r = trim(string(reply ?? \"\"));\nlet q = len(asked) \u003e 0 ? string(last(asked).args.question) : string(a?.question ?? \"\");\nlet res = len(fin) \u003e 0 ? string(last(fin).args?.result ?? \"\") : string(a?.result ?? \"\");\nlet why = len(gave) \u003e 0 ? string(last(gave).args?.reason ?? \"\") : string(a?.error ?? \"\");\nlet body = st == \"done\" ? \"✅ **Done.** \" + (res != \"\" ? res : r)\n  : st == \"failed\" ? \"❌ **Gave up:** \" + why + (r == \"\" ? \"\" : \"\\n\\n\" + r)\n  : st == \"paused\" ? \"⏸️ **Paused** (\" + string(a?.pausedWhy ?? \"\") + \")\" + (r == \"\" ? \"\" : \"\\n\\n\" + r)\n  : st == \"waiting\" \u0026\u0026 q != \"\" ? \"❓ \" + q + (r == \"\" ? \"\" : \"\\n\\n\" + r)\n  : r;\nlet g = string(a?.goal ?? \"\");\nlet ch = string(h.channel ?? \"\");\nlet th = string(h.id ?? \"\");\nlet card = {kind: \"assignment\", assignment: aid};\n{on: a != nil \u0026\u0026 string(h.kind ?? \"\") == \"nexusThread\" \u0026\u0026 ch != \"\" \u0026\u0026 th != \"\",\n root: h.root ?? false, thread: th == \"\" ? \"none\" : th,\n rootArgs: {channel: ch, text: \"🧩 **\" + string(a?.title ?? \"\") + \"**, a sub-assignment of \" + string(a?.parent ?? \"\") + \"\\n\\n\" + (len(g) \u003e 1500 ? g[:1500] + \"…\" : g), card: card},\n turn: n, card: card,\n post: body != \"\", postId: aid + \"-p\" + string(n),\n postArgs: {channel: ch, parent: th, text: \"**Turn \" + string(n) + \"** · \" + body, card: card}}"
+      }
+    },
+    {
+      "id": "on?",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.on"
+      }
+    },
+    {
+      "id": "ifOn",
+      "type": "flow.branch",
+      "title": "Homed in a Nexus thread?",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "threadId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.thread"
+      }
+    },
+    {
+      "id": "nxEnt",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"nexusMessage\""
+      }
+    },
+    {
+      "id": "threadMsg",
+      "type": "records.get",
+      "title": "The thread's first message",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "start?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.root \u0026\u0026 threadMsg == nil"
+      }
+    },
+    {
+      "id": "ifStart",
+      "type": "flow.branch",
+      "title": "A sub-assignment's thread not yet started?",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "rootArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.rootArgs"
+      }
+    },
+    {
+      "id": "startThread",
+      "type": "live.sendCommand",
+      "title": "Start its thread",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.message.post"
+      }
+    },
+    {
+      "id": "eq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {assignment: assignment}, limit: 500}"
+      }
+    },
+    {
+      "id": "entries",
+      "type": "records.query",
+      "title": "Its journal",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "inbox",
+      "type": "data.expression",
+      "title": "Messages from other assignments this turn read",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(filter(entries ?? [], string(#.kind ?? \"\") == \"message\" \u0026\u0026 int(#.turn ?? 0) == plan.turn), ({id: string(#._id) + \"-m\", args: {channel: plan.postArgs.channel, parent: plan.postArgs.parent, text: \"📨 From \" + string(#.byId ?? \"\") + \": \" + string(#.text ?? \"\"), card: plan.card}}))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each message",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "mirrorId",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.id)"
+      }
+    },
+    {
+      "id": "mirrorArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.args"
+      }
+    },
+    {
+      "id": "mirror",
+      "type": "live.sendCommand",
+      "title": "Show it in the thread",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.message.post"
+      }
+    },
+    {
+      "id": "post?",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.post"
+      }
+    },
+    {
+      "id": "ifPost",
+      "type": "flow.branch",
+      "title": "Anything to report?",
+      "position": {
+        "x": 3060,
+        "y": 400
+      }
+    },
+    {
+      "id": "postId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.postId"
+      }
+    },
+    {
+      "id": "postArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.postArgs"
+      }
+    },
+    {
+      "id": "report",
+      "type": "live.sendCommand",
+      "title": "Report the turn",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "command": "nexus.message.post"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "posted",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "posted",
+            "name": "posted",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "no",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "false"
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "posted",
+            "name": "posted",
+            "type": "bool"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "a",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "turn"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "turn"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "calls"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "calls"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "on?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifOn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "on?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifOn",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifOn",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "no",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "posted"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "threadId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "threadId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "threadMsg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "nxEnt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "threadMsg",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "threadMsg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "start?",
+        "pin": "threadMsg"
+      }
+    },
+    {
+      "from": {
+        "node": "ifOn",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ifStart",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "start?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifStart",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rootArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifStart",
+        "pin": "true"
+      },
+      "to": {
+        "node": "startThread",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "threadId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "startThread",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "rootArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "startThread",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "eq",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "eq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entries",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "entries",
+        "pin": "records"
+      },
+      "to": {
+        "node": "inbox",
+        "pin": "entries"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inbox",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifStart",
+        "pin": "false"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "startThread",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "startThread",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "inbox",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mirrorId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "mirrorArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "mirror",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mirrorId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mirror",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "mirrorArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mirror",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "ifPost",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "post?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifPost",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPost",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPost",
+        "pin": "true"
+      },
+      "to": {
+        "node": "report",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "report",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "postArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "report",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "report",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "posted",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "posted",
+        "pin": "posted"
+      }
+    },
+    {
+      "from": {
+        "node": "report",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    }
+  ]
+}

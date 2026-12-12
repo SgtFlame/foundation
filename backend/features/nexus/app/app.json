@@ -561,7 +561,7 @@
     {
       "id": "onMention",
       "title": "An agent was mentioned",
-      "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent, which runs the agent as itself, confined to the channel, and posts its answer in the thread. Messages agents write run no agent.",
+      "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent, which runs the agent as itself, confined to the channel, and posts its answer in the thread. Messages agents write run no agent. Forge 49b-1: a member asking a mentioned agent to take the work on (/assign, or take this, it, on or over) makes it an assignment homed in the thread instead (nexus-takeOn, as the agent); an agent already holding an assignment in the thread is not run.",
       "graph": "nexus-onMention"
     },
     {
@@ -569,6 +569,12 @@
       "title": "A listening agent heard a message",
       "description": "Runs each listening agent (listens) in a new message's channel (forge 26j-3e), as the app: enqueues nexus-agentRun with heard once per message and agent after the agent's wait (listenSeconds, 60 when empty); the run does nothing when a newer message came since, reads the channel's last 30 messages and posts only when the agent has something to say. Agents' messages and mentions of the agent start nothing here. In a forum channel (forge 26k-4b) it hears only new topics, so a listening agent there answers unanswered topics.",
       "graph": "nexus-onHeard"
+    },
+    {
+      "id": "onAssignmentReply",
+      "title": "A reply in an assignment's thread",
+      "description": "Passes each new reply in a thread where an agent holds an assignment (forge 49b-1) on to that assignment, as the app: enqueues nexus-assignmentHeard as the agent once per reply and assignment.",
+      "graph": "nexus-onAssignmentReply"
     },
     {
       "id": "onVote",

@@ -350,3 +350,7 @@ A run's `facts` also carry `link`, the message's workbench link (`workbench:nexu
 ## Changed in forge 26l-2c
 
 `nexus-agentReply` reads `people.availability` for the asker and the channel's members (quietly; nothing without People) and its prompt says who is around: `Who is around now: user:3 Away until Mon Jan 5, 9:00 AM (their time 18:20, Europe/Berlin); …`.
+
+## Changed in forge 49b-1: assignments in threads
+
+A member asking a mentioned agent to take the work on (`/assign`, or *take this*, *take it*, *take on*, *take over*) makes `nexus-onMention` enqueue `nexus-takeOn` as that agent (`take-<message>-<agent>`) instead of `nexus-agentRun`: it makes the work an assignment of the Assignments app homed in the thread and posts `ack-tk-<message>-<agent>` with a card `{kind: assignment, assignment}` (`documentation/Assignments.md` › *Built in forge 49b-1*). An agent with an assignment card in a thread is not run by a mention there; the new `onAssignmentReply` trigger passes each reply in such a thread to its assignments (`nexus-assignmentHeard`, as the agent, sending `assignments.agent.heard`), and the assignment's turn reports are the agent's own messages in the thread, carrying the same card. Without the Assignments app installed, take-on answers that it could not take the work on.

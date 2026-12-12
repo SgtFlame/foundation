@@ -1,7 +1,7 @@
 {
   "id": "cmd-assignments-turn-end",
   "name": "assignments.turn.end",
-  "description": "Ends turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: adds the turn's cost to what it spent, writes the agent's reply, calls and tokens into the turn's journal entry \u003cid\u003e-t\u003cn\u003e, and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until the wait's timeout; else working), pausing it when its budget is spent or its deadline passed; one paused or cancelled during the turn stays so (paused, it resumes to what the turn decided), unless the turn finished or failed it. Enqueues its next turn as its agent: at once when working, at the wait's timeout when waiting; starts the sub-assignments the turn spawned, and a child that ends wakes its parent (49c-1).",
+  "description": "Ends turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: adds the turn's cost to what it spent, writes the agent's reply, calls and tokens into the turn's journal entry \u003cid\u003e-t\u003cn\u003e, and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until the wait's timeout; else working), pausing it when its budget is spent or its deadline passed; one paused or cancelled during the turn stays so (paused, it resumes to what the turn decided), unless the turn finished or failed it. Enqueues its next turn as its agent: at once when working, at the wait's timeout when waiting; starts the sub-assignments the turn spawned, and a child that ends wakes its parent (49c-1); wakes the waiting assignments of its tree with notes pending, such as messages this turn sent (49b-1).",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
@@ -223,7 +223,7 @@
       "type": "flow.branch",
       "title": "Another turn?",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 0
       }
     },
@@ -280,7 +280,7 @@
       "type": "jobs.enqueue",
       "title": "Its next turn, as its agent",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 0
       },
       "config": {
@@ -305,7 +305,7 @@
       "type": "flow.branch",
       "title": "Paused?",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 200
       }
     },
@@ -338,7 +338,7 @@
       "type": "records.create",
       "title": "Why it paused",
       "position": {
-        "x": 3740,
+        "x": 4080,
         "y": 0
       },
       "config": {
@@ -387,7 +387,7 @@
       "type": "flow.forEach",
       "title": "Each child to start",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       }
     },
@@ -395,7 +395,7 @@
       "id": "kidAgent",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -408,7 +408,7 @@
       "type": "authz.mayUseAgent",
       "title": "May its agent run the child's",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 0
       }
     },
@@ -416,7 +416,7 @@
       "id": "kid?",
       "type": "data.expression",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 200
       },
       "config": {
@@ -428,7 +428,7 @@
       "id": "ifKid",
       "type": "flow.branch",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 400
       }
     },
@@ -436,7 +436,7 @@
       "id": "kidId",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 200
       },
       "config": {
@@ -448,7 +448,7 @@
       "id": "kidKey",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 400
       },
       "config": {
@@ -460,7 +460,7 @@
       "id": "kidIn",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 600
       },
       "config": {
@@ -473,7 +473,7 @@
       "type": "jobs.enqueue",
       "title": "The child's first turn, as its agent",
       "position": {
-        "x": 3740,
+        "x": 4080,
         "y": 200
       },
       "config": {
@@ -519,7 +519,7 @@
       "type": "flow.branch",
       "title": "Wake its parent?",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 800
       }
     },
@@ -564,8 +564,144 @@
       "type": "jobs.enqueue",
       "title": "Its parent's next turn, as the parent's agent",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 200
+      },
+      "config": {
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
+      }
+    },
+    {
+      "id": "treeQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {root: string(state?.root ?? \"\") != \"\" ? string(state.root) : target}, limit: 200}"
+      }
+    },
+    {
+      "id": "tree",
+      "type": "records.query",
+      "title": "Its tree",
+      "position": {
+        "x": 680,
+        "y": 2600
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "stirred",
+      "type": "data.expression",
+      "title": "Waiting ones with notes pending",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(tree ?? [], string(#._id) != target \u0026\u0026 string(#.status ?? \"\") == \"waiting\" \u0026\u0026 int(#.pendingSteers ?? 0) \u003e 0)"
+      }
+    },
+    {
+      "id": "poke",
+      "type": "flow.forEach",
+      "title": "Each to wake",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "pokeAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item?.agent ?? \"\")"
+      }
+    },
+    {
+      "id": "mayPoke",
+      "type": "authz.mayUseAgent",
+      "title": "May its agent run theirs",
+      "position": {
+        "x": 2720,
+        "y": 1000
+      }
+    },
+    {
+      "id": "poke?",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "mayPoke"
+      }
+    },
+    {
+      "id": "ifPoke",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 400
+      }
+    },
+    {
+      "id": "pokeId",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + string(item?._id ?? \"\") + \"-wake-m\" + string(int(item?.turn ?? 0)) + \"-\" + string(int(item?.pendingSteers ?? 0))"
+      }
+    },
+    {
+      "id": "pokeKey",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + string(item?._id ?? \"\")"
+      }
+    },
+    {
+      "id": "pokeIn",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: string(item?._id ?? \"\"), turn: 0}"
+      }
+    },
+    {
+      "id": "pokeTurn",
+      "type": "jobs.enqueue",
+      "title": "Its next turn, as its agent",
+      "position": {
+        "x": 3740,
+        "y": 600
       },
       "config": {
         "graph": "assignments-turn",
@@ -800,8 +936,208 @@
         "pin": "then"
       },
       "to": {
+        "node": "poke",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "completed"
+      },
+      "to": {
         "node": "each",
         "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "treeQ",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "treeQ",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "treeQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tree",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "tree",
+        "pin": "records"
+      },
+      "to": {
+        "node": "stirred",
+        "pin": "tree"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "stirred",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "stirred",
+        "pin": "value"
+      },
+      "to": {
+        "node": "poke",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "item"
+      },
+      "to": {
+        "node": "pokeAgent",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "pokeAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayPoke",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "mayPoke",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "poke?",
+        "pin": "mayPoke"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "body"
+      },
+      "to": {
+        "node": "ifPoke",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "poke?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifPoke",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "item"
+      },
+      "to": {
+        "node": "pokeId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "item"
+      },
+      "to": {
+        "node": "pokeKey",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "item"
+      },
+      "to": {
+        "node": "pokeIn",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPoke",
+        "pin": "true"
+      },
+      "to": {
+        "node": "pokeTurn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pokeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pokeTurn",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "pokeKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pokeTurn",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "pokeIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pokeTurn",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "pokeAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pokeTurn",
+        "pin": "as"
       }
     },
     {

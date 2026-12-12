@@ -424,7 +424,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let n = int(turn ?? 0);\nlet rows = entries ?? [];\nlet turns = sortBy(filter(rows, string(#.kind ?? \"\") == \"turn\" \u0026\u0026 int(#.turn ?? 0) \u003c n), int(#.turn ?? 0));\nlet recent = len(turns) \u003e 5 ? turns[len(turns) - 5:] : turns;\n{title: string(a2?.title ?? \"\"), goal: string(a2?.goal ?? \"\"), turn: n, summary: string(a2?.summary ?? \"\"),\n budget: {usd: float(a2?.budgetUsd ?? 0), spentUsd: float(a2?.spentUsd ?? 0), turns: int(a2?.budgetTurns ?? 0), spentTurns: int(a2?.spentTurns ?? 0), until: string(a2?.until ?? \"\")},\n woke: w != nil \u0026\u0026 (w?.met ?? false) ? {kind: string(w?.kind ?? \"\") == \"approval\" ? \"answer\" : string(w?.kind ?? \"\"), question: string(w?.question ?? \"\"), timedOut: w?.timedOut ?? false} : nil,\n steers: map(filter(rows, string(#.kind ?? \"\") in [\"steer\", \"answer\"] \u0026\u0026 int(#.turn ?? 0) == n), ({kind: string(#.kind), text: string(#.text ?? \"\"), by: string(#.byUser ?? \"\")})),\n plan: map(steps ?? [], ({id: string(#._id), text: string(#.text ?? \"\"), status: string(#.status ?? \"todo\"), owner: string(#.ownerKind ?? \"agent\")})),\n recent: map(recent, ({turn: int(#.turn ?? 0), decision: string(#.decision ?? \"\"), text: len(string(#.text ?? \"\")) \u003e 1500 ? string(#.text)[:1500] + \"…\" : string(#.text ?? \"\")})),\n notes: map(filter(rows, string(#.kind ?? \"\") == \"note\" \u0026\u0026 int(#.turn ?? 0) == n - 1), string(#.text ?? \"\")),\n children: map(kids ?? [], ({id: string(#._id), title: string(#.title ?? \"\"), status: string(#.status ?? \"\"), mode: string(#.mode ?? \"\"),\n   result: len(string(#.result ?? \"\")) \u003e 2000 ? string(#.result)[:2000] + \"…\" : string(#.result ?? \"\"), error: string(#.error ?? \"\"), spentUsd: float(#.spentUsd ?? 0)}))}"
+        "expr": "let n = int(turn ?? 0);\nlet rows = entries ?? [];\nlet turns = sortBy(filter(rows, string(#.kind ?? \"\") == \"turn\" \u0026\u0026 int(#.turn ?? 0) \u003c n), int(#.turn ?? 0));\nlet recent = len(turns) \u003e 5 ? turns[len(turns) - 5:] : turns;\n{title: string(a2?.title ?? \"\"), goal: string(a2?.goal ?? \"\"), turn: n, summary: string(a2?.summary ?? \"\"),\n budget: {usd: float(a2?.budgetUsd ?? 0), spentUsd: float(a2?.spentUsd ?? 0), turns: int(a2?.budgetTurns ?? 0), spentTurns: int(a2?.spentTurns ?? 0), until: string(a2?.until ?? \"\")},\n woke: w != nil \u0026\u0026 (w?.met ?? false) ? {kind: string(w?.kind ?? \"\") == \"approval\" ? \"answer\" : string(w?.kind ?? \"\"), question: string(w?.question ?? \"\"), timedOut: w?.timedOut ?? false} : nil,\n steers: map(filter(rows, string(#.kind ?? \"\") in [\"steer\", \"answer\", \"message\"] \u0026\u0026 int(#.turn ?? 0) == n), ({kind: string(#.kind), text: string(#.text ?? \"\"), by: string(#.kind) == \"message\" ? string(#.byId ?? \"\") : string(#.byUser ?? \"\")})),\n heard: map(filter(rows, string(#.kind ?? \"\") == \"heard\" \u0026\u0026 int(#.turn ?? 0) == n), string(#.text ?? \"\")),\n plan: map(steps ?? [], ({id: string(#._id), text: string(#.text ?? \"\"), status: string(#.status ?? \"todo\"), owner: string(#.ownerKind ?? \"agent\")})),\n recent: map(recent, ({turn: int(#.turn ?? 0), decision: string(#.decision ?? \"\"), text: len(string(#.text ?? \"\")) \u003e 1500 ? string(#.text)[:1500] + \"…\" : string(#.text ?? \"\")})),\n notes: map(filter(rows, string(#.kind ?? \"\") == \"note\" \u0026\u0026 int(#.turn ?? 0) == n - 1), string(#.text ?? \"\")),\n children: map(kids ?? [], ({id: string(#._id), title: string(#.title ?? \"\"), status: string(#.status ?? \"\"), mode: string(#.mode ?? \"\"),\n   result: len(string(#.result ?? \"\")) \u003e 2000 ? string(#.result)[:2000] + \"…\" : string(#.result ?? \"\"), error: string(#.error ?? \"\"), spentUsd: float(#.spentUsd ?? 0)}))}"
       }
     },
     {
@@ -491,7 +491,7 @@
             "id": "facts",
             "name": "facts",
             "type": "json",
-            "description": "What the turn works from: {title, goal, turn, summary, budget: {usd, spentUsd, turns, spentTurns, until}, woke: {kind, question, timedOut} when it woke from a wait, steers: [{kind: steer|answer, text, by}], plan: [{id, text, status, owner}], recent: [{turn, decision, text}], notes: [last turn's notes], children: [{id, title, status, mode, result, error, spentUsd}]}"
+            "description": "What the turn works from: {title, goal, turn, summary, budget: {usd, spentUsd, turns, spentTurns, until}, woke: {kind, question, timedOut} when it woke from a wait, steers: [{kind: steer|answer|message, text, by}], heard: [unverified replies in its thread], plan: [{id, text, status, owner}], recent: [{turn, decision, text}], notes: [last turn's notes], children: [{id, title, status, mode, result, error, spentUsd}]}"
           }
         ],
         "outputs": [
@@ -541,6 +541,55 @@
       }
     },
     {
+      "id": "home",
+      "type": "flow.callGraph",
+      "title": "Report in its home thread",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-assignments-homePost",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "assignment",
+            "name": "assignment",
+            "type": "string",
+            "description": "The assignment's id"
+          },
+          {
+            "id": "turn",
+            "name": "turn",
+            "type": "number",
+            "description": "The turn that ended"
+          },
+          {
+            "id": "reply",
+            "name": "reply",
+            "type": "string",
+            "optional": true,
+            "description": "The turn's last words"
+          },
+          {
+            "id": "calls",
+            "name": "calls",
+            "type": "json",
+            "optional": true,
+            "description": "The turn's tool calls, [{name, args, status, error}]: what it decided, which the assignment's record may not show yet"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "posted",
+            "name": "posted",
+            "type": "bool",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
       "id": "ranStatus",
       "type": "data.expression",
       "position": {
@@ -556,7 +605,7 @@
       "id": "ran",
       "type": "flow.return",
       "position": {
-        "x": 4420,
+        "x": 4760,
         "y": 0
       },
       "config": {
@@ -1177,6 +1226,66 @@
       "from": {
         "node": "end",
         "pin": "ok"
+      },
+      "to": {
+        "node": "home",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "home",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "nturn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "home",
+        "pin": "turn"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "home",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "calls"
+      },
+      "to": {
+        "node": "home",
+        "pin": "calls"
+      }
+    },
+    {
+      "from": {
+        "node": "home",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ran",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "home",
+        "pin": "failed"
       },
       "to": {
         "node": "ran",

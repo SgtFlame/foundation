@@ -55,6 +55,14 @@
         {
           "id": "system",
           "name": "System"
+        },
+        {
+          "id": "heard",
+          "name": "Heard"
+        },
+        {
+          "id": "message",
+          "name": "Message"
         }
       ]
     },
@@ -174,7 +182,7 @@
   ],
   "access": {
     "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment)",
-    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || string(record.byUser ?? '') == principal.user || principal.hasRole('assignee', record.assignment)",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || string(record.byUser ?? '') == principal.user || principal.hasRole('assignee', record.assignment) || (principal.kind == 'agent' && string(record.kind ?? '') == 'system' && string(record.byKind ?? '') == 'agent' && string(record.byId ?? '') == principal.agent)",
     "update": "principal.kind == 'app' || principal.kind == 'service' || principal.hasRole('assignee', record.assignment)",
     "delete": "principal.kind == 'app' || principal.kind == 'service'",
     "commands": [
@@ -193,7 +201,9 @@
       "assignments.agent.finish",
       "assignments.agent.fail",
       "assignments.agent.spawn",
-      "assignments.child.report"
+      "assignments.child.report",
+      "assignments.agent.heard",
+      "assignments.agent.message"
     ]
   }
 }

@@ -2,7 +2,7 @@
   "id": "assignments",
   "name": "Assignments",
   "icon": "assignment",
-  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. A library app other apps' agents take assignments in.",
+  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). A library app other apps' agents take assignments in.",
   "entities": [
     "asgAssignment",
     "asgStep",
@@ -152,6 +152,20 @@
       "description": "Records in the target assignment's journal that its child (child) ended (49c-1), sent by the app's onEnded trigger: its status and result or error, once; gives back what the child did not spend of its budget and adds what it spent."
     },
     {
+      "type": "agent.heard",
+      "graph": "cmd-assignments-agent-heard",
+      "action": "entity:asgAssignment.update",
+      "title": "Pass on a reply",
+      "description": "Puts a reply in the target assignment's home thread (message, a Nexus message's id) into its journal (49b-1), from its agent: a member's reply is a steer note that wakes it after quietSeconds when it waits; an outsider's is a note marked unverified that steers nothing. Once per message."
+    },
+    {
+      "type": "agent.message",
+      "graph": "cmd-assignments-agent-message",
+      "action": "entity:asgAssignment.update",
+      "title": "Message another assignment",
+      "description": "Sends the target assignment a message from another assignment of its tree (49b-1), from that one's agent in a running turn (from, text): its next turn reads it among its steer notes, it wakes when it waits, and its home thread shows it."
+    },
+    {
       "type": "turn.call",
       "graph": "cmd-assignments-turn-call",
       "action": "entity:asgCall.create",
@@ -194,6 +208,13 @@
       "title": "Spawn a sub-assignment",
       "effect": "write",
       "description": "Gives part of your assignment to a sub-assignment that works on its own in its own turns: goal, title, agent (yours when left out), costUsd and turns (taken from what your budget has left), mode (sync when you will wait for it, async when it reports back). Then wait for: children to collect its result, or carry on and read it in a later turn."
+    },
+    {
+      "name": "message",
+      "graph": "fn-assignments-message",
+      "title": "Message another assignment",
+      "effect": "write",
+      "description": "Sends a message to another assignment of your tree, such as your parent or one of your sub-assignments: to (its id), text. It reads it in its next turn, wakes if it waits, and it shows in its thread."
     },
     {
       "name": "finish",
