@@ -93,6 +93,26 @@
       "default": 0
     },
     {
+      "id": "parentAgent",
+      "name": "Parent's agent",
+      "type": "text",
+      "description": "A child's: its parent's agent, woken when the child ends (49c-1)"
+    },
+    {
+      "id": "children",
+      "name": "Children",
+      "type": "number",
+      "description": "How many sub-assignments it has spawned (49c-1)",
+      "default": 0
+    },
+    {
+      "id": "carvedUsd",
+      "name": "Set aside, USD",
+      "type": "number",
+      "description": "What its running children may still spend, set aside from its budget until they end (49c-1)",
+      "default": 0
+    },
+    {
       "id": "mode",
       "name": "Mode",
       "type": "enum",
@@ -236,7 +256,7 @@
       "id": "waitKind",
       "name": "Waiting on",
       "type": "text",
-      "description": "time, message or approval while it waits"
+      "description": "time, message, approval or children while it waits"
     },
     {
       "id": "waitUntil",
@@ -344,12 +364,18 @@
       "fields": [
         "root"
       ]
+    },
+    {
+      "id": "by_parent",
+      "fields": [
+        "parent"
+      ]
     }
   ],
   "access": {
-    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || any(record.followers ?? [], string(#) == principal.user) || principal.hasRole('asker', record._id) || principal.hasRole('follower', record._id) || principal.hasRole('assignee', record._id)",
-    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent)",
-    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent)",
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || any(record.followers ?? [], string(#) == principal.user) || principal.hasRole('asker', record._id) || principal.hasRole('follower', record._id) || principal.hasRole('assignee', record._id) || principal.hasRole('assignee', record.parent ?? '')",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || principal.hasRole('assignee', record.parent ?? '')",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || principal.hasRole('assignee', record.parent ?? '')",
     "delete": "principal.kind == 'app' || principal.kind == 'service'",
     "commands": [
       "assignments.create",
@@ -365,7 +391,9 @@
       "assignments.agent.note",
       "assignments.agent.wait",
       "assignments.agent.finish",
-      "assignments.agent.fail"
+      "assignments.agent.fail",
+      "assignments.agent.spawn",
+      "assignments.child.report"
     ]
   }
 }

@@ -46,4 +46,16 @@ The `assignee` role reaches the assignment's steps, waits, journal and calls thr
 
 **Long turns.** A turn's job asks for an hour's run time (*Enqueue job*'s `wallSeconds`, `Jobs.md` › *Changed in forge 49a-3*), and *Wait* inside a run is bounded only by the run's wall (`Cognition.md` › *Changed in forge 49a-3*).
 
-Not built yet: sub-assignments, boards, homes in Nexus, workers in containers (see the plan's slices).
+## Built in forge 49c-1
+
+**Spawning.** During its running turn an assignment's agent spawns sub-assignments with the `assignments.spawn` tool (`fn-assignments-spawn` → `assignments.agent.spawn`, sent as the agent; refused from anyone else and outside a running turn). A child is `<parent>-k<n>`, an `asgAssignment` like any other with `parent`, `parentAgent`, `root` and `depth`, asked by the parent's askers with the parent's deadline, autonomy and reach; `mode` is `sync` (the parent will wait for it) or `async` (it reports back). Its agent is the parent's unless the spawn names another the parent's agent may use (`agent`, `agentEntity`). Its budget is set aside from what the parent has left (`budgetUsd - spentUsd - carvedUsd`, kept in the parent's `carvedUsd`): `costUsd` when given, else half of what is left, at most the app's `defaultUsd`. The app's `maxDepth` and `maxChildren` bound the tree. A child's first turn is enqueued by the parent's `turn.end` (as the child's agent), so it starts when the spawning turn ends. There is no separate node: a graph spawns through the command or the tool, since only a running turn spawns.
+
+**Joining.** `assignments.wait {for: "children", of?, need?}` waits on the turn's children: `of` lists ids (all of them when left out), `need` is `all` (the default), `any` or a number. When a child ends (done, failed or cancelled), its parent's `turn.end` or cancel enqueues the keyed wake `asg-<parent>-wake-c<child>` as the parent's agent, carrying `ended` so the gate counts that child as ended though the record may lag; the gate starts the next turn once enough have ended, or at the wait's timeout as for any wait. The next turn's facts and prompt hold `children` (`id, title, status, mode, result, error, spentUsd`) under *Your sub-assignments*.
+
+**Reports and cascades.** The app's `onEnded` trigger sends `assignments.child.report` to the parent when a child ends: a journal entry `<parent>-c<child>` made once, the child's carve released and its spending added to the parent's. When an assignment is cancelled, the same trigger cancels its running children as the app (reason *its parent was cancelled*, journal entries written by `system`), so a cancel runs down the tree.
+
+**Access.** The assignee role reaches a child through its parent (`principal.hasRole('assignee', record.parent)`), and its holders may create `asgAssignment` records only through `agent.spawn` (`access.commands`).
+
+**Open question.** A child whose agent differs from the parent's and may not run the parent's agent cannot enqueue the parent's wake: the parent wakes only at its wait's timeout. Same-agent children, the usual case, wake it at once. Letting the app run agents that hold its roles would fix it but widens what the app may do, so it waits for a decision.
+
+Not built yet: blackboards, homes in Nexus, workers in containers (see the plan's slices).

@@ -1,0 +1,447 @@
+{
+  "id": "assignments-onEnded",
+  "name": "An assignment ended",
+  "description": "When an assignment ends (forge 49c-1), as the app: a sub-assignment's end is reported to its parent with child.report (once, by its entry id), and a cancelled assignment's running sub-assignments are cancelled in turn, so cancelling cascades down the tree.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment",
+        "events": [
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let st = string(record?.status ?? \"\");\nlet ended = record != nil \u0026\u0026 \"status\" in (old ?? {}) \u0026\u0026 st in [\"done\", \"failed\", \"cancelled\"];\n{report: ended \u0026\u0026 string(record?.parent ?? \"\") != \"\", cascade: ended \u0026\u0026 st == \"cancelled\", parent: string(record?.parent ?? \"\"), id: string(id ?? \"\")}"
+      }
+    },
+    {
+      "id": "report?",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.report"
+      }
+    },
+    {
+      "id": "ifReport",
+      "type": "flow.branch",
+      "title": "A sub-assignment?",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "parent",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.parent"
+      }
+    },
+    {
+      "id": "reportArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{child: plan.id}"
+      }
+    },
+    {
+      "id": "report",
+      "type": "live.sendCommand",
+      "title": "Report to its parent",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.child.report"
+      }
+    },
+    {
+      "id": "cascade?",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.cascade"
+      }
+    },
+    {
+      "id": "ifCascade",
+      "type": "flow.branch",
+      "title": "Cancelled?",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "kq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {parent: plan.id}, limit: 200}"
+      }
+    },
+    {
+      "id": "kids",
+      "type": "records.query",
+      "title": "Its sub-assignments",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "running",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(kids ?? [], !(string(#.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"]))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each running sub-assignment",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "kidId",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item?._id ?? \"\")"
+      }
+    },
+    {
+      "id": "cancelArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{reason: \"its parent was cancelled\"}"
+      }
+    },
+    {
+      "id": "cancel",
+      "type": "live.sendCommand",
+      "title": "Cancel it",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.cancel"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "report?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifReport",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "report?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifReport",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "parent",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reportArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifReport",
+        "pin": "true"
+      },
+      "to": {
+        "node": "report",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "parent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "report",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "reportArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "report",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cascade?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifReport",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifCascade",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "report",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ifCascade",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "report",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "ifCascade",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cascade?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifCascade",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kq",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "kq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kids",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "kids",
+        "pin": "records"
+      },
+      "to": {
+        "node": "running",
+        "pin": "kids"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCascade",
+        "pin": "true"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "running",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "kidId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "cancel",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "kidId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cancel",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "cancelArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cancel",
+        "pin": "args"
+      }
+    }
+  ]
+}

@@ -1,20 +1,31 @@
 {
   "id": "cmd-assignments-agent-wait",
   "name": "assignments.agent.wait",
-  "description": "Ends the running turn of the target assignment in a wait (forge 49a-2), from its agent: for a time (minutes, or until in RFC 3339), a message in its home, or an answer to a question (with optional choices) from its askers. It wakes when that comes or at the timeout, its deadline at the latest; there is no shorter ceiling.",
+  "description": "Ends the running turn of the target assignment in a wait (forge 49a-2), from its agent: for a time (minutes, or until in RFC 3339), a message in its home, an answer to a question (with optional choices) from its askers, or its sub-assignments (of: their ids, all when left out; need: all, any or a number; 49c-1). It wakes when that comes or at the timeout, its deadline at the latest; there is no shorter ceiling.",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
   "spec": {
     "command": "agent.wait",
     "title": "Wait",
-    "description": "Ends the running turn of the target assignment in a wait (forge 49a-2), from its agent: for a time (minutes, or until in RFC 3339), a message in its home, or an answer to a question (with optional choices) from its askers. It wakes when that comes or at the timeout, its deadline at the latest; there is no shorter ceiling.",
+    "description": "Ends the running turn of the target assignment in a wait (forge 49a-2), from its agent: for a time (minutes, or until in RFC 3339), a message in its home, an answer to a question (with optional choices) from its askers, or its sub-assignments (of: their ids, all when left out; need: all, any or a number; 49c-1). It wakes when that comes or at the timeout, its deadline at the latest; there is no shorter ceiling.",
     "args": {
       "type": "object",
       "properties": {
         "for": {
           "type": "string",
-          "description": "time, message or answer"
+          "description": "time, message, answer or children"
+        },
+        "of": {
+          "type": "array",
+          "description": "children: the sub-assignments' ids; all of them when left out",
+          "items": {
+            "type": "string"
+          }
+        },
+        "need": {
+          "type": "string",
+          "description": "children: all, any or how many must end"
         },
         "minutes": {
           "type": "number",
@@ -86,7 +97,7 @@
       }
     },
     {
-      "id": "plan",
+      "id": "kq",
       "type": "data.expression",
       "position": {
         "x": 340,
@@ -94,14 +105,38 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet wkind = string(a.for ?? \"\");\nlet mins = float(a.minutes ?? 0);\nlet lim = string(a0?.until ?? \"\");\nlet asked = string(a.until ?? \"\") != \"\" ? date(string(a.until)).UTC().Format(\"2006-01-02T15:04:05Z\") : mins \u003e 0 ? date(clock).UTC().Add(duration(string(int(mins * 60)) + \"s\")).Format(\"2006-01-02T15:04:05Z\") : \"\";\nlet until = asked == \"\" ? lim : lim != \"\" \u0026\u0026 date(asked) \u003e date(lim) ? lim : asked;\nlet q = trim(string(a.question ?? \"\"));\nlet ch = map(a.choices ?? [], string(#));\n{problem: a0 == nil ? \"there is no assignment \" + target\n  : !isAgent ? \"only its agent does this, in a turn\"\n  : !open ? \"it has no turn running\"\n   : a0?.decision == \"wait\" ? \"it already waits after this turn\"\n   : !(wkind in [\"time\", \"message\", \"answer\"]) ? \"for is time, message or answer\"\n   : wkind == \"time\" \u0026\u0026 asked == \"\" ? \"say how long: minutes or until\"\n   : asked != \"\" \u0026\u0026 date(asked) \u003c= date(clock) ? \"until must be in the future\"\n   : wkind == \"answer\" \u0026\u0026 q == \"\" ? \"say what you ask: question\"\n   : len(q) \u003e 4000 ? \"a question is at most 4000 characters\"\n   : \"\",\n set: {decision: \"wait\", waitKind: wkind, waitUntil: until, question: q, choices: wkind == \"answer\" \u0026\u0026 len(ch) \u003e 0 ? ch : nil},\n waitId: target + \"-w\" + string(int(a0?.turn ?? 0)),\n wait: {assignment: target, turn: int(a0?.turn ?? 0), kind: wkind == \"answer\" ? \"approval\" : wkind, at: wkind == \"time\" ? until : nil, question: q, choices: len(ch) \u003e 0 ? ch : nil, until: until, met: false},\n entry: {assignment: target, turn: int(a0?.turn ?? 0), kind: wkind == \"answer\" ? \"question\" : \"note\", text: wkind == \"answer\" ? q : \"Waiting for \" + (wkind == \"time\" ? \"the time\" : \"a message\") + (until == \"\" ? \"\" : \" until \" + until), byKind: \"agent\", byId: string(a0?.agent ?? \"\"), read: true, at: stamp}}"
+        "expr": "{where: {parent: target}, limit: 200}"
+      }
+    },
+    {
+      "id": "kids",
+      "type": "records.query",
+      "title": "Its sub-assignments",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet wkind = string(a.for ?? \"\");\nlet mins = float(a.minutes ?? 0);\nlet lim = string(a0?.until ?? \"\");\nlet asked = string(a.until ?? \"\") != \"\" ? date(string(a.until)).UTC().Format(\"2006-01-02T15:04:05Z\") : mins \u003e 0 ? date(clock).UTC().Add(duration(string(int(mins * 60)) + \"s\")).Format(\"2006-01-02T15:04:05Z\") : \"\";\nlet until = asked == \"\" ? lim : lim != \"\" \u0026\u0026 date(asked) \u003e date(lim) ? lim : asked;\nlet q = trim(string(a.question ?? \"\"));\nlet ch = map(a.choices ?? [], string(#));\nlet kidIds = map(kids ?? [], string(#._id));\nlet ofL = map(a.of ?? [], string(#));\nlet badOf = filter(ofL, !(# in kidIds));\nlet need = string(a.need ?? \"all\");\n{problem: a0 == nil ? \"there is no assignment \" + target\n  : !isAgent ? \"only its agent does this, in a turn\"\n  : !open ? \"it has no turn running\"\n   : a0?.decision == \"wait\" ? \"it already waits after this turn\"\n   : !(wkind in [\"time\", \"message\", \"answer\", \"children\"]) ? \"for is time, message, answer or children\"\n   : wkind == \"children\" \u0026\u0026 len(kidIds) == 0 ? \"it has no sub-assignments to wait for: spawn them first\"\n   : wkind == \"children\" \u0026\u0026 len(badOf) \u003e 0 ? \"not its sub-assignments: \" + join(badOf, \", \")\n   : wkind == \"children\" \u0026\u0026 !(need in [\"all\", \"any\"] || (need matches \"^[0-9]+$\" \u0026\u0026 int(need) \u003e 0)) ? \"need is all, any or how many\"\n   : wkind == \"time\" \u0026\u0026 asked == \"\" ? \"say how long: minutes or until\"\n   : asked != \"\" \u0026\u0026 date(asked) \u003c= date(clock) ? \"until must be in the future\"\n   : wkind == \"answer\" \u0026\u0026 q == \"\" ? \"say what you ask: question\"\n   : len(q) \u003e 4000 ? \"a question is at most 4000 characters\"\n   : \"\",\n set: {decision: \"wait\", waitKind: wkind, waitUntil: until, question: q, choices: wkind == \"answer\" \u0026\u0026 len(ch) \u003e 0 ? ch : nil},\n waitId: target + \"-w\" + string(int(a0?.turn ?? 0)),\n wait: {assignment: target, turn: int(a0?.turn ?? 0), kind: wkind == \"answer\" ? \"approval\" : wkind, at: wkind == \"time\" ? until : nil, of: wkind == \"children\" ? (len(ofL) \u003e 0 ? ofL : \"all\") : nil, need: wkind == \"children\" ? need : nil, question: q, choices: len(ch) \u003e 0 ? ch : nil, until: until, met: false},\n entry: {assignment: target, turn: int(a0?.turn ?? 0), kind: wkind == \"answer\" ? \"question\" : \"note\", text: wkind == \"answer\" ? q : \"Waiting for \" + (wkind == \"time\" ? \"the time\" : wkind == \"children\" ? \"its sub-assignments (\" + need + \")\" : \"a message\") + (until == \"\" ? \"\" : \" until \" + until), byKind: \"agent\", byId: string(a0?.agent ?? \"\"), read: true, at: stamp}}"
       }
     },
     {
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 0
       },
       "config": {
@@ -113,7 +148,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1020,
+        "x": 1700,
         "y": 0
       }
     },
@@ -121,7 +156,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 200
       },
       "config": {
@@ -133,7 +168,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 0
       }
     },
@@ -141,7 +176,7 @@
       "id": "set",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 400
       },
       "config": {
@@ -154,7 +189,7 @@
       "type": "records.update",
       "title": "The assignment",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 200
       },
       "config": {
@@ -177,7 +212,7 @@
       "id": "evals",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 600
       },
       "config": {
@@ -190,7 +225,7 @@
       "type": "records.create",
       "title": "Its journal entry",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -201,7 +236,7 @@
       "id": "waitId",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 800
       },
       "config": {
@@ -213,7 +248,7 @@
       "id": "wvals",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 1000
       },
       "config": {
@@ -226,7 +261,7 @@
       "type": "records.create",
       "title": "Its wait",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 0
       },
       "config": {
@@ -503,6 +538,36 @@
       "to": {
         "node": "log",
         "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "kq",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "kq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kids",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "kids",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kids"
       }
     }
   ]

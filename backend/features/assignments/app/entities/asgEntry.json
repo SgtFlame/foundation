@@ -191,7 +191,9 @@
       "assignments.agent.note",
       "assignments.agent.wait",
       "assignments.agent.finish",
-      "assignments.agent.fail"
+      "assignments.agent.fail",
+      "assignments.agent.spawn",
+      "assignments.child.report"
     ]
   }
 }
