@@ -77,6 +77,7 @@ type fixture struct {
 	cfg     configservice.Service
 	n       atomic.Int64
 	botOnce sync.Once
+	chat    *scriptedChat
 }
 
 type jobSettings struct{}
@@ -89,7 +90,7 @@ func (settings) Resolved(_ features.ServiceArgs, section string) (json.RawMessag
 }
 
 func (jobSettings) Resolved(features.ServiceArgs, string) (json.RawMessage, error) {
-	return json.Marshal(jobs.Settings{MaxConcurrent: 4, MaxAttempts: 5, BackoffSeconds: 1, MaxBackoffSeconds: 1, DoneHours: 24})
+	return json.Marshal(jobs.Settings{MaxConcurrent: 4, MaxAttempts: 30, BackoffSeconds: 1, MaxBackoffSeconds: 1, DoneHours: 24})
 }
 
 // setup is the stack the Assignments app runs on in a server process: the
@@ -98,9 +99,10 @@ func (jobSettings) Resolved(features.ServiceArgs, string) (json.RawMessage, erro
 // and the Assignments app seeded into tenant 1, twice.
 func setup(t *testing.T) *fixture {
 	reg := extensions.NewRegistry()
+	chat := &scriptedChat{release: make(chan struct{}), held: true} // 49a-1's tests keep turn 1 running
 	reg.Declare(livenodes.TriggerEvents, tools.Tools, tools.Sources, connectors.Contracts, connectors.Types)
 	cognitionnodes.Contribute(reg)
-	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Registry: reg} })
+	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Registry: reg, Chat: chat, Calls: noCalls{}} })
 	connectors.Contribute(reg, func() connectors.Deps { return connectors.Deps{} })
 	connectorsnodes.Contribute(reg, func() connectors.Deps { return connectors.Deps{} })
 	connections.Contribute(reg, func() connections.Deps { return connections.Deps{} })
@@ -147,7 +149,7 @@ func setup(t *testing.T) *fixture {
 	t.Cleanup(p.Close)
 	eng := engine.New(traces.In(gdb), reg, settings{})
 	eng.SetSource(drafts.Source{Store: p})
-	f := &fixture{t: t, reg: reg, p: p, bus: bus.New(p), eng: eng, data: &dataDeps}
+	f := &fixture{t: t, reg: reg, p: p, bus: bus.New(p), eng: eng, data: &dataDeps, chat: chat}
 	f.subs = subscribe.New(p, reg)
 	nodeDeps = livenodes.Deps{Engine: eng, Bus: f.bus, Subscriptions: f.subs, Store: p}
 	draftDeps = drafts.Deps{Engine: eng, Projections: p}
@@ -233,6 +235,8 @@ func setup(t *testing.T) *fixture {
 			t.Fatalf("seed %d: %v", i+1, err)
 		}
 	}
+	// runs first: a held turn lets go before the runner closes
+	t.Cleanup(func() { close(chat.release) })
 	return f
 }
 

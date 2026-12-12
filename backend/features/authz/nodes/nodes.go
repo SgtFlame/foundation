@@ -28,6 +28,8 @@ const (
 	HasRoleID = "authz.hasRole"
 	// CanID tells whether the run's principal holds an action (forge 15b)
 	CanID = "authz.can"
+	// MayUseAgentID tells whether the run's principal may run an agent (forge 49a-2)
+	MayUseAgentID = "authz.mayUseAgent"
 	// GrantsID lists the grants on an entity type's records (forge 18a)
 	GrantsID = "authz.grants"
 )
@@ -68,6 +70,27 @@ func Contribute(reg *extensions.Registry) {
 				return cognition.Values{"allowed": false}, "", nil
 			}
 			return cognition.Values{"allowed": authz.Check(x.Context(), x.Principal, action, resource).Err(action, resource) == nil}, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: MayUseAgentID, Source: source, Order: 976}, Title: "May use agent", Category: "Access",
+		Description: "Whether the run's principal may run an agent, as Enqueue job's and Call graph's As agent decide it (forge 49a-2): its creator, an app whose records define it, or whoever holds agent.use on its record. For a command to refuse with its own words before it enqueues work as the agent.",
+		Example:     "May use agent with the assignment's agent, before Enqueue job runs its turn as it",
+		Tags:        []string{"rbac", "permission", "access", "agent"},
+		Pins: cognition.Pins{
+			In:  []cognition.Pin{cognition.DataPin("agent", "Agent", "string", "The agent's id (its record's id), or agent:<id>")},
+			Out: []cognition.Pin{cognition.DataPin("allowed", "Allowed", "bool", "Whether the principal may run it"), cognition.DataPin("reason", "Reason", "string", "Why not, when it may not; empty when it may")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			s, _ := cognition.Get[string](in, "agent")
+			id, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimSpace(s), "agent:"), 10, 64)
+			if err != nil || id == 0 {
+				return cognition.Values{"allowed": false, "reason": "there is no agent " + strconv.Quote(s)}, "", nil
+			}
+			if _, err := authz.MayUseAgent(x.Context(), x.Principal, id); err != nil {
+				return cognition.Values{"allowed": false, "reason": "you may not run agent " + s}, "", nil
+			}
+			return cognition.Values{"allowed": true, "reason": ""}, "", nil
 		},
 	})
 	cognition.Nodes.Register(reg, cognition.NodeType{

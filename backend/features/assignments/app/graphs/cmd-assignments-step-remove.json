@@ -1,14 +1,14 @@
 {
   "id": "cmd-assignments-step-remove",
   "name": "assignments.step.remove",
-  "description": "Removes the target step from its plan (forge 49a-1). Its assignment's askers and managers remove steps; refused once it has ended.",
+  "description": "Removes the target step from its plan (forge 49a-1). Its assignment's askers, managers and agent remove steps; refused once it has ended.",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
   "spec": {
     "command": "step.remove",
     "title": "Remove a step",
-    "description": "Removes the target step from its plan (forge 49a-1). Its assignment's askers and managers remove steps; refused once it has ended.",
+    "description": "Removes the target step from its plan (forge 49a-1). Its assignment's askers, managers and agent remove steps; refused once it has ended.",
     "args": {
       "type": "object",
       "properties": {}
@@ -112,7 +112,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = string(a0?.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"];\n{problem: state == nil ? \"there is no step \" + target : a0 == nil ? \"there is no assignment you may see\" : !may ? \"only its askers and managers change its plan\" : ended ? \"it has already ended\" : \"\"}"
+        "expr": "let a = args ?? {};\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet ended = string(a0?.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"];\n{problem: state == nil ? \"there is no step \" + target : a0 == nil ? \"there is no assignment you may see\" : !may ? \"only its askers, managers and agent change its plan\" : ended ? \"it has already ended\" : \"\"}"
       }
     },
     {
@@ -257,6 +257,26 @@
       "to": {
         "node": "plan",
         "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
       }
     },
     {

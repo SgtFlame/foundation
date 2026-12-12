@@ -87,6 +87,99 @@
       "action": "entity:asgStep.delete",
       "title": "Remove a step",
       "description": "Removes the target step from its plan. Its assignment's askers and managers remove steps."
+    },
+    {
+      "type": "turn.start",
+      "graph": "cmd-assignments-turn-start",
+      "action": "entity:asgAssignment.update",
+      "title": "Start a turn",
+      "description": "Starts turn n of the target assignment (49a-2), sent by its turn job as its agent: refused unless the sender is its agent, it is planning, working or woken from a wait, and n is the next turn (or the one running, when a job is retried). Its steer notes and answers count as read, and the turn's journal entry is <id>-t<n>."
+    },
+    {
+      "type": "turn.stop",
+      "graph": "cmd-assignments-turn-stop",
+      "action": "entity:asgAssignment.update",
+      "title": "Stop for the budget",
+      "description": "Pauses the target assignment because its budget is spent or its deadline passed (why: budget or deadline), sent by its turn job before a turn starts; resume follows setBudget."
+    },
+    {
+      "type": "turn.end",
+      "graph": "cmd-assignments-turn-end",
+      "action": "entity:asgAssignment.update",
+      "title": "End a turn",
+      "description": "Ends turn n of the target assignment (49a-2), sent by its turn job as its agent: adds the turn's cost and calls to what it spent, writes the agent's reply into the turn's journal entry and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until its timeout; else working), pausing it when its budget is spent or its deadline passed. Enqueues its next turn: now when working, at the wait's timeout when waiting."
+    },
+    {
+      "type": "agent.note",
+      "graph": "cmd-assignments-agent-note",
+      "action": "entity:asgAssignment.update",
+      "title": "Note in the journal",
+      "description": "Writes a note into the target assignment's journal during a turn (49a-2), from its agent: what it found or did; summary replaces the running summary its later turns read."
+    },
+    {
+      "type": "agent.wait",
+      "graph": "cmd-assignments-agent-wait",
+      "action": "entity:asgAssignment.update",
+      "title": "Wait",
+      "description": "Ends the running turn of the target assignment in a wait (49a-2), from its agent: for a time (minutes or until), a message in its home, or an answer to a question with optional choices; it wakes when that comes or at the timeout (the deadline at the latest), with no shorter ceiling."
+    },
+    {
+      "type": "agent.finish",
+      "graph": "cmd-assignments-agent-finish",
+      "action": "entity:asgAssignment.update",
+      "title": "Finish",
+      "description": "Ends the target assignment as done after the running turn (49a-2), from its agent, with its result."
+    },
+    {
+      "type": "agent.fail",
+      "graph": "cmd-assignments-agent-fail",
+      "action": "entity:asgAssignment.update",
+      "title": "Give up",
+      "description": "Ends the target assignment as failed after the running turn (49a-2), from its agent, with why."
+    }
+  ],
+  "tools": [
+    {
+      "name": "addStep",
+      "graph": "fn-assignments-addStep",
+      "title": "Add a step to the plan",
+      "effect": "write",
+      "description": "Adds a step to the plan of the assignment you work on: text, and after (a step's id) to put it after one; last when left out. Returns the step's id."
+    },
+    {
+      "name": "updateStep",
+      "graph": "fn-assignments-updateStep",
+      "title": "Change a step of the plan",
+      "effect": "write",
+      "description": "Changes a step of the plan of the assignment you work on: id, and text, status (todo, doing, done, skipped) or note."
+    },
+    {
+      "name": "note",
+      "graph": "fn-assignments-note",
+      "title": "Note in the journal",
+      "effect": "write",
+      "description": "Writes a note in your assignment's journal: text (what you found or did), and summary to replace the running summary your later turns read."
+    },
+    {
+      "name": "wait",
+      "graph": "fn-assignments-wait",
+      "title": "Wait before the next turn",
+      "effect": "write",
+      "description": "Ends this turn in a wait: for (time, message or answer); minutes or until (RFC 3339) for how long at most; question and choices when you wait for an answer from your askers. You wake when it comes or when the time is up."
+    },
+    {
+      "name": "finish",
+      "graph": "fn-assignments-finish",
+      "title": "Finish the assignment",
+      "effect": "write",
+      "description": "Ends your assignment as done after this turn: result, what you produced, for your askers."
+    },
+    {
+      "name": "fail",
+      "graph": "fn-assignments-fail",
+      "title": "Give up on the assignment",
+      "effect": "write",
+      "description": "Ends your assignment as failed after this turn: reason, why it cannot be done."
     }
   ],
   "roles": [
@@ -155,12 +248,20 @@
       "id": "assignee",
       "title": "Assignee",
       "agentWarning": "It lets the agent read its own assignment, plan and journal; its turns change them through the app.",
-      "description": "Granted by the app on one assignment to its agent: reads the assignment, its plan, waits, journal and calls",
+      "description": "Granted by the app on one assignment to its agent: reads the assignment, its plan, waits, journal and calls, and through the app's turn commands starts and ends its turns, edits its plan, notes, waits, finishes or fails",
       "actions": [
         "entity:asgAssignment.read",
+        "entity:asgAssignment.update",
         "entity:asgStep.read",
+        "entity:asgStep.create",
+        "entity:asgStep.update",
+        "entity:asgStep.delete",
         "entity:asgWait.read",
+        "entity:asgWait.create",
+        "entity:asgWait.update",
         "entity:asgEntry.read",
+        "entity:asgEntry.create",
+        "entity:asgEntry.update",
         "entity:asgCall.read"
       ]
     }

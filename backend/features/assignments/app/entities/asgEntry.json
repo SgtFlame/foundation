@@ -45,6 +45,10 @@
           "name": "Note"
         },
         {
+          "id": "question",
+          "name": "Question"
+        },
+        {
           "id": "child",
           "name": "Child"
         },
@@ -170,8 +174,8 @@
   ],
   "access": {
     "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment)",
-    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || string(record.byUser ?? '') == principal.user",
-    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || string(record.byUser ?? '') == principal.user || principal.hasRole('assignee', record.assignment)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.hasRole('assignee', record.assignment)",
     "delete": "principal.kind == 'app' || principal.kind == 'service'",
     "commands": [
       "assignments.steer",
@@ -180,7 +184,14 @@
       "assignments.pause",
       "assignments.resume",
       "assignments.cancel",
-      "assignments.setBudget"
+      "assignments.setBudget",
+      "assignments.turn.start",
+      "assignments.turn.stop",
+      "assignments.turn.end",
+      "assignments.agent.note",
+      "assignments.agent.wait",
+      "assignments.agent.finish",
+      "assignments.agent.fail"
     ]
   }
 }

@@ -1,0 +1,592 @@
+{
+  "id": "cmd-assignments-turn-start",
+  "name": "assignments.turn.start",
+  "description": "Starts turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: refused unless the sender is its agent, it is planning, working or woken from its wait (a steer note or answer came, or the wait timed out), and n is its next turn, or the one running when a job is retried. The turn's journal entry is \u003cid\u003e-t\u003cn\u003e; a wait it wakes from is marked met.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "turn.start",
+    "title": "Start a turn",
+    "description": "Starts turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: refused unless the sender is its agent, it is planning, working or woken from its wait (a steer note or answer came, or the wait timed out), and n is its next turn, or the one running when a job is retried. The turn's journal entry is \u003cid\u003e-t\u003cn\u003e; a wait it wakes from is marked met.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "turn": {
+          "type": "integer",
+          "description": "The turn's number"
+        }
+      },
+      "required": [
+        "turn"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet n = int(a.turn ?? 0);\nlet cur = int(a0?.turn ?? 0);\nlet again = open \u0026\u0026 n == cur;\nlet steered = int(a0?.pendingSteers ?? 0) \u003e 0;\nlet timedOut = st == \"waiting\" \u0026\u0026 !steered \u0026\u0026 string(a0?.waitUntil ?? \"\") != \"\" \u0026\u0026 date(string(a0?.waitUntil)) \u003c= date(clock);\nlet runnable = st in [\"planning\", \"working\"] || (st == \"waiting\" \u0026\u0026 (steered || timedOut));\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !isAgent ? \"only its agent starts its turns\"\n   : !(again || (!open \u0026\u0026 n == cur + 1)) ? \"turn \" + string(n) + \" is not its next turn\"\n   : !(again || runnable) ? \"it is \" + st + \", not ready for a turn\"\n   : \"\",\n fresh: !again,\n woke: !again \u0026\u0026 st == \"waiting\",\n waitId: target + \"-w\" + string(cur),\n waitSet: {met: true, metAt: stamp, timedOut: timedOut},\n set: again ? {lastTurnAt: stamp} : {turn: n, turnOpen: true, status: \"working\", decision: \"\", pendingSteers: 0, question: \"\", choices: nil, waitKind: \"\", lastTurnAt: stamp},\n entry: {assignment: target, turn: n, kind: \"turn\", text: \"\", byKind: \"agent\", byId: string(a0?.agent ?? \"\"), read: true, at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The assignment",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "tid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-t\" + string(int(args?.turn ?? 0))"
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "fresh?",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.fresh"
+      }
+    },
+    {
+      "id": "ifFresh",
+      "type": "flow.branch",
+      "title": "A new turn?",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "The turn's journal entry",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "woke?",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.woke"
+      }
+    },
+    {
+      "id": "ifWoke",
+      "type": "flow.branch",
+      "title": "Woken from a wait?",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "waitId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.waitId"
+      }
+    },
+    {
+      "id": "waitSet",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.waitSet"
+      }
+    },
+    {
+      "id": "met",
+      "type": "records.update",
+      "title": "Its wait is met",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgWait"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "tid",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "tid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fresh?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifFresh",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fresh?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifFresh",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifFresh",
+        "pin": "true"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "woke?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitSet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "log",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifWoke",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "woke?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifWoke",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifWoke",
+        "pin": "true"
+      },
+      "to": {
+        "node": "met",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "waitId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "met",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "waitSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "met",
+        "pin": "set"
+      }
+    }
+  ]
+}

@@ -1,14 +1,14 @@
 {
   "id": "cmd-assignments-step-move",
   "name": "assignments.step.move",
-  "description": "Moves the target step in its plan (forge 49a-1): after or before another step of the same assignment. Its assignment's askers and managers move steps; refused once it has ended.",
+  "description": "Moves the target step in its plan (forge 49a-1): after or before another step of the same assignment. Its assignment's askers, managers and agent move steps; refused once it has ended.",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
   "spec": {
     "command": "step.move",
     "title": "Move a step",
-    "description": "Moves the target step in its plan (forge 49a-1): after or before another step of the same assignment. Its assignment's askers and managers move steps; refused once it has ended.",
+    "description": "Moves the target step in its plan (forge 49a-1): after or before another step of the same assignment. Its assignment's askers, managers and agent move steps; refused once it has ended.",
     "args": {
       "type": "object",
       "properties": {
@@ -121,7 +121,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = string(a0?.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"];\nlet after = string(a.after ?? \"\");\nlet before = string(a.before ?? \"\");\n{problem: state == nil ? \"there is no step \" + target : a0 == nil ? \"there is no assignment you may see\" : !may ? \"only its askers and managers change its plan\" : ended ? \"it has already ended\" : after == \"\" \u0026\u0026 before == \"\" ? \"say which step it goes after or before\" : after == target || before == target ? \"a step cannot go next to itself\" : \"\",\n after: after, before: before}"
+        "expr": "let a = args ?? {};\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet ended = string(a0?.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"];\nlet after = string(a.after ?? \"\");\nlet before = string(a.before ?? \"\");\n{problem: state == nil ? \"there is no step \" + target : a0 == nil ? \"there is no assignment you may see\" : !may ? \"only its askers, managers and agent change its plan\" : ended ? \"it has already ended\" : after == \"\" \u0026\u0026 before == \"\" ? \"say which step it goes after or before\" : after == target || before == target ? \"a step cannot go next to itself\" : \"\",\n after: after, before: before}"
       }
     },
     {
@@ -290,6 +290,26 @@
       "to": {
         "node": "plan",
         "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
       }
     },
     {
