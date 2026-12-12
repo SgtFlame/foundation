@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-space-join",
   "name": "nexus.space.join",
-  "description": "Joins the target space (forge 26k-1) as a member, and with it each of its channels that is not private itself. Only a space that is not private or archived; joining again changes nothing.",
+  "description": "Joins the target space (forge 26k-1) as a writer (forge 68a-1), and with it each of its channels that is not private itself. Only a space that is not private or archived; joining again changes nothing.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "space.join",
     "title": "Join a space",
-    "description": "Joins the target space (forge 26k-1) as a member, and with it each of its channels that is not private itself. Only a space that is not private or archived; joining again changes nothing.",
+    "description": "Joins the target space (forge 26k-1) as a writer (forge 68a-1), and with it each of its channels that is not private itself. Only a space that is not private or archived; joining again changes nothing.",
     "args": {
       "type": "object",
       "properties": {}
@@ -86,7 +86,7 @@
         "y": 0
       },
       "config": {
-        "expr": "{problem: state == nil || seen == nil ? \"there is no space \" + target : me == \"\" ? \"only a person joins a space\" : state.private ?? false ? \"a private space is joined only when its owner or a moderator adds you\" : state.archived ?? false ? \"the space is archived\" : \"\",\n members: mine != nil ? [] : [{id: target + \"-\" + me, values: {space: target, user: me, role: \"member\", private: false, owner: state.owner}}]}\n",
+        "expr": "{problem: state == nil || seen == nil ? \"there is no space \" + target : me == \"\" ? \"only a person joins a space\" : state.private ?? false ? \"a private space is joined only when its owner or a moderator adds you\" : state.archived ?? false ? \"the space is archived\" : \"\",\n members: mine != nil ? [] : [{id: target + \"-\" + me, values: {space: target, user: me, role: \"writer\", private: false, owner: state.owner}}]}\n",
         "type": "json"
       }
     },

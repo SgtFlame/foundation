@@ -87,7 +87,11 @@
       "id": "botModes",
       "name": "Bot modes",
       "type": "list",
-      "items": {"id": "item", "name": "Item", "type": "text"},
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      },
       "description": "The chat modes (chat.modes ids) a mention of the bot may run in the bridged outside channel (forge 26j-3b): with them the channel is bound, and a linked person's @bot mention plans as their personal agent and runs once they confirm; none leaves mentions unanswered"
     },
     {
@@ -106,7 +110,20 @@
       "id": "style",
       "name": "Style",
       "type": "enum",
-      "options": [{"id": "chat", "name": "Chat"}, {"id": "posts", "name": "Posts"}, {"id": "forum", "name": "Forum"}],
+      "options": [
+        {
+          "id": "chat",
+          "name": "Chat"
+        },
+        {
+          "id": "posts",
+          "name": "Posts"
+        },
+        {
+          "id": "forum",
+          "name": "Forum"
+        }
+      ],
       "default": "chat",
       "description": "How the channel is read (forge 26k-1): chat, a stream of messages with reply threads; posts, titled articles each with its discussion; forum, boards of topics. Chosen when it is made; only chat may become posts later (channel.setStyle). A direct conversation is always chat"
     },
@@ -129,6 +146,22 @@
       "type": "bool",
       "default": false,
       "description": "Only the channel's owner and its space's owners and moderators start messages or posts; everyone replies (forge 26k-1, enforced from 26k-2)"
+    },
+    {
+      "id": "postRole",
+      "name": "Who posts",
+      "type": "enum",
+      "options": [
+        {
+          "id": "writer",
+          "name": "Writers"
+        },
+        {
+          "id": "moderator",
+          "name": "Moderators"
+        }
+      ],
+      "description": "Forge 68a-1: moderator when only the channel's admins and its space's owner and moderators post there at all, such as an announcements channel; everyone who may write when empty"
     },
     {
       "id": "tags",

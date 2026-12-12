@@ -350,3 +350,16 @@ A run's `facts` also carry `link`, the message's workbench link (`workbench:nexu
 ## Changed in forge 26l-2c
 
 `nexus-agentReply` reads `people.availability` for the asker and the channel's members (quietly; nothing without People) and its prompt says who is around: `Who is around now: user:3 Away until Mon Jan 5, 9:00 AM (their time 18:20, Europe/Berlin); …`.
+
+## Changed in forge 68a-1: space roles
+
+A space's roles are **viewer, writer, moderator and owner** (`nexusSpaceMember.role`; `member`, from before, is read as writer everywhere and stored as writer when given). A viewer reads, reacts and replies in threads but never starts a message, post or topic (Tony, 2026-12-12); a writer posts; a moderator adds people as viewers or writers, moves them between those two, makes channels and moderates forums; the owner also makes and unmakes moderators. Nobody becomes owner by a command, so a guest is at most a moderator.
+
+- `nexus.space.addMember {user, role?}` takes `viewer`, `writer` (the default) or `moderator` (owner only); `nexus.space.join` joins as a writer.
+- `nexus.space.setRole {user, role}` (`cmd-nexus-space-setRole`, new) changes a member's role: the owner anyone's but their own, a moderator only between viewer and writer. `nexusSpaceMember` takes `access.commands` (only the space commands write it), so `record.update` cannot raise anyone; its update rule lets the space's owner and moderators through to the command.
+- `onSpaceMember` also follows `updated`: a role raised to moderator by the owner grants *Space moderator*, one lowered takes it away.
+- **Who posts in a channel**: `nexusChannel.postRole` (`moderator`, set by `nexus.channel.create {postRole}`) lets only the channel's admins and the space's owner and moderators post there at all; `announcements` keeps its meaning (only they start posts, everyone replies). The `channels` query gives each channel's `postRole` and each space's `role` as one of the four.
+
+**Deviation from the plan**: no `nexus.space.migrateRoles` command and no *Space role* node: the library app is installed once per tenant and never upgraded in place, so old `member` rows are read as writer where roles are compared, and the role is read from the membership in each command's own decision, as the forum's moderator checks already did. 68a-2's audiences add the one shared decision.
+
+`TestSpaceRoles` covers it.
