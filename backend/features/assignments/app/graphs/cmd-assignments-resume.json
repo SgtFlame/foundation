@@ -1,17 +1,22 @@
 {
   "id": "cmd-assignments-resume",
   "name": "assignments.resume",
-  "description": "Resumes the target paused assignment where it was (forge 49a-1): planning, working or waiting. Its askers and managers resume; one paused by its budget or deadline resumes only once setBudget allows it.",
+  "description": "Resumes the target paused assignment where it was (forge 49a-1): planning, working or waiting. Its askers and managers (or its agent, given heard: the journal entry of its asker's reply of resume in its thread, forge 49b-2) resume; one paused by its budget or deadline resumes only once setBudget allows it.",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
   "spec": {
     "command": "resume",
     "title": "Resume an assignment",
-    "description": "Resumes the target paused assignment where it was (forge 49a-1): planning, working or waiting. Its askers and managers resume; one paused by its budget or deadline resumes only once setBudget allows it.",
+    "description": "Resumes the target paused assignment where it was (forge 49a-1): planning, working or waiting. Its askers and managers (or its agent, given heard: the journal entry of its asker's reply of resume in its thread, forge 49b-2) resume; one paused by its budget or deadline resumes only once setBudget allows it.",
     "args": {
       "type": "object",
-      "properties": {}
+      "properties": {
+        "heard": {
+          "type": "string",
+          "description": "From its agent only: the journal entry (kind control) of its asker's reply in its home thread asking for this"
+        }
+      }
     },
     "area": "rec",
     "targetType": "asgAssignment",
@@ -95,6 +100,30 @@
       }
     },
     {
+      "id": "hid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "let h = trim(string(args?.heard ?? \"\")); h == \"\" ? \"none\" : h"
+      }
+    },
+    {
+      "id": "heardRec",
+      "type": "records.get",
+      "title": "The reply it acts on, if any",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -103,7 +132,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\nlet overBudget = float(a0?.spentUsd ?? 0) \u003e= float(a0?.budgetUsd ?? 0) || int(a0?.spentTurns ?? 0) \u003e= int(a0?.budgetTurns ?? 0);\nlet late = string(a0?.until ?? \"\") != \"\" \u0026\u0026 date(string(a0?.until)) \u003c= date(clock);\nlet back = string(a0?.pausedFrom ?? \"\") in [\"planning\", \"working\", \"waiting\"] ? string(a0?.pausedFrom) : \"working\";\n{problem: a0 == nil ? \"there is no assignment \" + target : !may ? \"only its askers and managers resume it\" : st != \"paused\" ? \"it is not paused (\" + st + \")\" : !mayRun ? \"only someone who may run its agent resumes it\" : overBudget ? \"its budget is spent: raise it with setBudget first\" : late ? \"its deadline has passed: move it with setBudget first\" : \"\",\n set: {status: back, pausedFrom: \"\", pausedWhy: \"\"},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: \"system\", text: \"Resumed\", byKind: \"person\", byUser: string(me), read: true, at: stamp}}"
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet hr = heardRec;\nlet viaHeard = string(args?.heard ?? \"\") != \"\" \u0026\u0026 string(ukind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(uagent ?? \"\") \u0026\u0026 hr != nil \u0026\u0026 string(hr.assignment ?? \"\") == target \u0026\u0026 string(hr.control ?? \"\") == \"resume\" \u0026\u0026 string(hr.byUser ?? \"\") != \"\" \u0026\u0026 string(hr.byUser ?? \"\") == string(a0?.askedBy ?? \"\");\nlet may = viaHeard || string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\nlet overBudget = float(a0?.spentUsd ?? 0) \u003e= float(a0?.budgetUsd ?? 0) || int(a0?.spentTurns ?? 0) \u003e= int(a0?.budgetTurns ?? 0);\nlet late = string(a0?.until ?? \"\") != \"\" \u0026\u0026 date(string(a0?.until)) \u003c= date(clock);\nlet back = string(a0?.pausedFrom ?? \"\") in [\"planning\", \"working\", \"waiting\"] ? string(a0?.pausedFrom) : \"working\";\n{problem: a0 == nil ? \"there is no assignment \" + target : !may ? \"only its askers and managers resume it\" : st != \"paused\" ? \"it is not paused (\" + st + \")\" : !mayRun \u0026\u0026 !viaHeard ? \"only someone who may run its agent resumes it\" : overBudget ? \"its budget is spent: raise it with setBudget first\" : late ? \"its deadline has passed: move it with setBudget first\" : \"\",\n set: {status: back, pausedFrom: \"\", pausedWhy: \"\"},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: \"system\", text: \"Resumed\", byKind: \"person\", byUser: viaHeard ? string(hr.byUser) : string(me), read: true, at: stamp}}"
       }
     },
     {
@@ -175,7 +204,7 @@
       "type": "data.expression",
       "position": {
         "x": 340,
-        "y": 400
+        "y": 600
       },
       "config": {
         "type": "string",
@@ -212,7 +241,7 @@
       "title": "May the sender run its agent",
       "position": {
         "x": 680,
-        "y": 0
+        "y": 200
       }
     },
     {
@@ -220,7 +249,7 @@
       "type": "data.expression",
       "position": {
         "x": 340,
-        "y": 600
+        "y": 800
       },
       "config": {
         "type": "string",
@@ -290,7 +319,7 @@
       "type": "data.expression",
       "position": {
         "x": 340,
-        "y": 800
+        "y": 1000
       },
       "config": {
         "type": "string",
@@ -302,7 +331,7 @@
       "type": "data.expression",
       "position": {
         "x": 340,
-        "y": 1000
+        "y": 1200
       },
       "config": {
         "type": "json",
@@ -802,6 +831,56 @@
       "to": {
         "node": "plan",
         "pin": "mayRun"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "hid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "hid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "heardRec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "heardRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "heardRec"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "ukind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "uagent"
       }
     }
   ]

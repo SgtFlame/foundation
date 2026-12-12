@@ -2,7 +2,7 @@
   "id": "assignments",
   "name": "Assignments",
   "icon": "assignment",
-  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). Each tree shares boards its agents and people edit together and commit as versions (49e-1). A library app other apps' agents take assignments in; a step only a person can do is asked of them as a sub-assignment, a Tasks task or a notification with Done, waited on like any other (49c-2).",
+  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). Each tree shares boards its agents and people edit together and commit as versions (49e-1). A library app other apps' agents take assignments in; a step only a person can do is asked of them as a sub-assignment, a Tasks task or a notification with Done, waited on like any other (49c-2); its status card shows the plan, waits, budget, children, its board and the writes held for approval, live, with its actions, and its thread's status message is edited in place (49b-2).",
   "entities": [
     "asgAssignment",
     "asgStep",
@@ -189,6 +189,20 @@
       "action": "entity:asgAssignment.update",
       "title": "Keep a person's step",
       "description": "Keeps what the app knows of a person's step (49c-2), from the app: task (cleared when Tasks went away and the person was notified instead) and reminders sent."
+    },
+    {
+      "type": "held.decide",
+      "graph": "cmd-assignments-held-decide",
+      "action": "entity:asgCall.update",
+      "title": "Approve or dismiss a held change",
+      "description": "Approves or dismisses one write an assignment's agent held for approval (49b-2): decision approve or dismiss, note. Its askers, followers and managers decide; the app then makes an approved one as the agent and wakes it."
+    },
+    {
+      "type": "held.done",
+      "graph": "cmd-assignments-held-done",
+      "action": "entity:asgCall.update",
+      "title": "Report a held change made",
+      "description": "Reports an approved held write made (or failed) by the app's heldMake job, from the agent (49b-2): outcome, result, error. Its next turn reads it first."
     },
     {
       "type": "agent.heard",
@@ -480,6 +494,7 @@
         "entity:asgEntry.read",
         "entity:asgEntry.create",
         "entity:asgCall.read",
+        "entity:asgCall.update",
         "entity:asgBoard.read",
         "entity:asgBoard.create",
         "entity:asgBoard.update",
@@ -541,6 +556,7 @@
         "entity:asgEntry.create",
         "entity:asgEntry.update",
         "entity:asgCall.read",
+        "entity:asgCall.update",
         "entity:asgCall.create",
         "entity:asgAssignment.create"
       ],
@@ -622,6 +638,24 @@
       "graph": "assignments-onPersonStep",
       "title": "A step was asked of a person",
       "description": "Notifies the person of a step asked of them with a Done button unless it is a Tasks task, and starts the app's check of it (its task, reminders, timeout), as the app."
+    },
+    {
+      "id": "onCard",
+      "graph": "assignments-onCard",
+      "title": "Its status changed",
+      "description": "Keeps an assignment's status message in its home thread current (49b-2), as the app: enqueues cardText as its agent at most every 5 seconds."
+    },
+    {
+      "id": "onCardStep",
+      "graph": "assignments-onCardStep",
+      "title": "Its plan changed",
+      "description": "Keeps the status message current when a plan step changes (49b-2)."
+    },
+    {
+      "id": "onHeld",
+      "graph": "assignments-onHeld",
+      "title": "A held change was planned or decided",
+      "description": "When a write is held, keeps the status message current; when one is approved, makes it as the agent (heldMake); when one is dismissed or made, wakes the agent (49b-2), as the app."
     }
   ],
   "settings": {
@@ -710,6 +744,11 @@
       "name": "transcript",
       "graph": "qry-assignments-transcript",
       "description": "An assignment's transcript (49a-3), live: every model call and tool call of its turns in order, or of one turn ({assignment, turn?}): [{id, turn, seq, kind, title, model, system, messages, tools, reply, tool, args, output, approval, status, error, tokensIn, tokensOut, costUsd, startedAt, ms}], read as the viewer."
+    },
+    {
+      "name": "card",
+      "graph": "qry-assignments-card",
+      "description": "What an assignment's status card shows (49b-2), live, read as the viewer ({assignment}): {assignment: {id, title, status, ...}, status (the short status text), steps, children (at most 10) and more, held (the writes waiting for approval), board (its latest version), may: {steer, manage}}."
     }
   ],
   "ephemeral": [

@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-message-edit",
   "name": "nexus.message.edit",
-  "description": "Replaces the text of the target message, or a post's subject and rich-text body (forge 26k-2), keeping the post as it was as a nexusPostVersion (\u003cid\u003e-v\u003cn\u003e). Only its author edits it, and not once it is deleted.",
+  "description": "Replaces the text of the target message, or a post's subject and rich-text body (forge 26k-2), keeping the post as it was as a nexusPostVersion (<id>-v<n>). Only its author edits it (an agent's message, its agent: forge 49b-2), and not once it is deleted.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "message.edit",
     "title": "Edit a message",
-    "description": "Replaces the text of the target message, or a post's subject and rich-text body (forge 26k-2), keeping the post as it was as a nexusPostVersion (\u003cid\u003e-v\u003cn\u003e). Only its author edits it, and not once it is deleted.",
+    "description": "Replaces the text of the target message, or a post's subject and rich-text body (forge 26k-2), keeping the post as it was as a nexusPostVersion (<id>-v<n>). Only its author edits it (an agent's message, its agent: forge 49b-2), and not once it is deleted.",
     "args": {
       "type": "object",
       "properties": {
@@ -64,7 +64,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let isPost = string(state?.subject ?? \"\") != \"\";\nlet subject = isPost \u0026\u0026 args.subject != nil ? trim(string(args.subject)) : string(state?.subject ?? \"\");\nlet text = args.text != nil ? trim(string(args.text)) : isPost ? subject : string(state?.text ?? \"\");\nlet n = int(state?.versions ?? 0) + 1;\nlet at = now().UTC().Format(\"2006-01-02T15:04:05Z07:00\");\n{problem: state == nil ? \"there is no message \" + target : state.deleted ?? false ? \"the message was deleted\" : string(state.author ?? \"\") != me ? \"only its author edits a message\" : isPost \u0026\u0026 subject == \"\" ? \"a post needs a subject\" : text == \"\" ? \"a message needs text; delete it instead\" : \"\",\n messages: [{id: target, set: isPost ? {text: text, subject: subject, body: args.body != nil ? args.body : state.body, edited: true, editedAt: at, versions: n} : {text: text, edited: true, editedAt: at}, expect: state?._seq}],\n versions: isPost ? [{id: target + \"-v\" + string(n), values: {post: target, channel: state.channel, private: state.private ?? false, version: n, subject: state.subject, body: state.body, text: state.text, by: me, writtenAt: string(state.editedAt ?? state.createdAt ?? \"\")}}] : []}\n",
+        "expr": "let isPost = string(state?.subject ?? \"\") != \"\";\nlet subject = isPost && args.subject != nil ? trim(string(args.subject)) : string(state?.subject ?? \"\");\nlet text = args.text != nil ? trim(string(args.text)) : isPost ? subject : string(state?.text ?? \"\");\nlet n = int(state?.versions ?? 0) + 1;\nlet at = now().UTC().Format(\"2006-01-02T15:04:05Z07:00\");\n{problem: state == nil ? \"there is no message \" + target : state.deleted ?? false ? \"the message was deleted\" : !((string(state.author ?? \"\") != \"\" && string(state.author ?? \"\") == me) || (string(kind ?? \"\") == \"agent\" && string(state.agent ?? \"\") != \"\" && string(state.agent ?? \"\") == string(agentId ?? \"\"))) ? \"only its author edits a message\" : isPost && subject == \"\" ? \"a post needs a subject\" : text == \"\" ? \"a message needs text; delete it instead\" : \"\",\n messages: [{id: target, set: isPost ? {text: text, subject: subject, body: args.body != nil ? args.body : state.body, edited: true, editedAt: at, versions: n} : {text: text, edited: true, editedAt: at}, expect: state?._seq}],\n versions: isPost ? [{id: target + \"-v\" + string(n), values: {post: target, channel: state.channel, private: state.private ?? false, version: n, subject: state.subject, body: state.body, text: state.text, by: me, writtenAt: string(state.editedAt ?? state.createdAt ?? \"\")}}] : []}\n",
         "type": "json"
       }
     },
@@ -512,6 +512,26 @@
       "to": {
         "node": "w1w",
         "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
       }
     }
   ]

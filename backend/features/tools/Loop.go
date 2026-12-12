@@ -62,6 +62,10 @@ type RunArgs struct {
 	// carries on, so the planned calls are the plan's writes for a person
 	// to confirm. It wins over Allowed, an agent's own roles and Gate.
 	Plan bool
+	// PlanExcept are tools a plan still makes (forge 49b-2): names, or
+	// prefixes ending in "." (assignments. for an assignment's own turn
+	// tools), so a run whose writes are held can still keep its own state.
+	PlanExcept []string
 	// Stream streams each model call, sending its text to OnDelta; steps
 	// after one that said something start with a blank line.
 	Stream  bool
@@ -313,7 +317,7 @@ func (l Loop) call(args RunArgs, step, n int, c chatservice.ToolCall, byWire map
 	rec.Approval = ApprovalAuto
 	if tool.AsksFor(c.Args) {
 		switch {
-		case args.Plan:
+		case args.Plan && !PlanExempt(args.PlanExcept, tool.ID):
 			rec.Approval = ApprovalPlanned
 			return end(StatusPlanned, map[string]any{"planned": "Not made yet: this change is a step of your plan, made only once the person confirms it. Do not call it again; carry on, then tell them the plan in a few lines."}, "")
 		case args.Allowed[tool.ID]:
@@ -517,4 +521,15 @@ func Enabled(server []Tool, client []Tool, settings toolssettings.Tools) []Tool 
 		out = append(out, t)
 	}
 	return out
+}
+
+// PlanExempt tells whether a plan still makes tool (RunArgs.PlanExcept):
+// it is named, or starts with a prefix ending in ".".
+func PlanExempt(except []string, tool string) bool {
+	for _, e := range except {
+		if e == tool || (strings.HasSuffix(e, ".") && strings.HasPrefix(tool, e)) {
+			return true
+		}
+	}
+	return false
 }

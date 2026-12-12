@@ -2,7 +2,7 @@
   "id": "asgCall",
   "name": "Call",
   "owner": "app:assignments",
-  "description": "One model call or tool call of an assignment's turn (forge 49a), kept with the assignment so anyone who may read it sees exactly what its agent was asked and answered: a model call's system prompt, messages, tools offered, reply and reasoning summary with tokens and cost; a tool call's arguments, result and approval. Written by the app alone; secrets and sealed values never enter it.",
+  "description": "One model call or tool call of an assignment's turn (forge 49a), kept with the assignment so anyone who may read it sees exactly what its agent was asked and answered: a model call's system prompt, messages, tools offered, reply and reasoning summary with tokens and cost; a tool call's arguments, result and approval. Written by the app alone; secrets and sealed values never enter it. A tool call planned while the agent's writes are held (49b-2) waits here for a person to approve or dismiss it.",
   "titleField": "title",
   "fields": [
     {
@@ -153,6 +153,36 @@
       "name": "Milliseconds",
       "type": "number",
       "description": "How long it took"
+    },
+    {
+      "id": "held",
+      "name": "Held",
+      "type": "text",
+      "description": "A held write (49b-2): empty while it waits for a person, then approved or dismissed (held.decide), then made or failed once the app made it as the agent"
+    },
+    {
+      "id": "heldBy",
+      "name": "Decided by",
+      "type": "text",
+      "description": "A held write: the user who approved or dismissed it"
+    },
+    {
+      "id": "heldNote",
+      "name": "Note",
+      "type": "text",
+      "description": "A held write: what they said"
+    },
+    {
+      "id": "heldAt",
+      "name": "Decided at",
+      "type": "dateTime",
+      "description": "A held write: when it was decided"
+    },
+    {
+      "id": "heldResult",
+      "name": "Its result",
+      "type": "json",
+      "description": "A held write: what the tool gave when it was made"
     }
   ],
   "indexes": [
@@ -168,10 +198,12 @@
   "access": {
     "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment)",
     "create": "principal.kind == 'app' || principal.kind == 'service' || principal.hasRole('assignee', record.assignment)",
-    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment) || principal.hasRole('manager', 'tenant') || principal.owner",
     "delete": "principal.kind == 'app' || principal.kind == 'service'",
     "commands": [
-      "assignments.turn.call"
+      "assignments.turn.call",
+      "assignments.held.decide",
+      "assignments.held.done"
     ]
   }
 }
