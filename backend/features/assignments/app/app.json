@@ -2,7 +2,7 @@
   "id": "assignments",
   "name": "Assignments",
   "icon": "assignment",
-  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). Each tree shares boards its agents and people edit together and commit as versions (49e-1). A library app other apps' agents take assignments in; a step only a person can do is asked of them as a sub-assignment, a Tasks task or a notification with Done, waited on like any other (49c-2); its status card shows the plan, waits, budget, children, its board and the writes held for approval, live, with its actions, and its thread's status message is edited in place (49b-2).",
+  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). Each tree shares boards its agents and people edit together and commit as versions (49e-1). A library app other apps' agents take assignments in; a step only a person can do is asked of them as a sub-assignment, a Tasks task or a notification with Done, waited on like any other (49c-2); its status card shows the plan, waits, budget, children, its board and the writes held for approval, live, with its actions, and its thread's status message is edited in place (49b-2); a standing assignment has no end: it sleeps between turns and wakes on a schedule, on record changes and on connector events, within a budget a day, with a daily digest in its home thread (49f-1).",
   "entities": [
     "asgAssignment",
     "asgStep",
@@ -112,6 +112,20 @@
       "action": "entity:asgAssignment.update",
       "title": "End a turn",
       "description": "Ends turn n of the target assignment (49a-2), sent by its turn job as its agent: adds the turn's cost and calls to what it spent, writes the agent's reply into the turn's journal entry and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until its timeout; else working), pausing it when its budget is spent or its deadline passed. Enqueues its next turn: now when working, at the wait's timeout when waiting."
+    },
+    {
+      "type": "turn.summary",
+      "graph": "cmd-assignments-turn-summary",
+      "action": "entity:asgAssignment.update",
+      "title": "Compact the journal",
+      "description": "Sets an assignment's summary compacted from its journal up to a turn (49f-1), from its agent: summary, upTo. Sent by fn-assignments-compact."
+    },
+    {
+      "type": "wake",
+      "graph": "cmd-assignments-wake",
+      "action": "entity:asgAssignment.update",
+      "title": "Wake a standing assignment",
+      "description": "Wakes a standing assignment on something it watches (49f-1), from the app alone: source record or connector, what (what happened, read by its next turn), ref. A burst of wakes is one turn."
     },
     {
       "type": "turn.place",
@@ -723,6 +737,31 @@
           "title": "Standing budget, USD a day",
           "description": "What a standing assignment may spend a day",
           "min": 0
+        },
+        "standingTurnsPerDay": {
+          "type": "integer",
+          "title": "Standing turns a day",
+          "description": "How many turns a standing assignment may take a day",
+          "min": 1
+        },
+        "wakeSeconds": {
+          "type": "integer",
+          "title": "Wake window, seconds",
+          "description": "How long a woken standing assignment waits for more before its turn, so a burst of changes is one turn",
+          "min": 0,
+          "max": 3600
+        },
+        "compactTurns": {
+          "type": "integer",
+          "title": "Compact every, turns",
+          "description": "How many turns of journal a summary is compacted after",
+          "min": 1
+        },
+        "compactKB": {
+          "type": "integer",
+          "title": "Compact past, KB",
+          "description": "How much journal text since the last summary makes it compacted sooner",
+          "min": 1
         }
       }
     },
@@ -736,7 +775,11 @@
       "maxDepth": 3,
       "maxChildren": 10,
       "maxActive": 5,
-      "standingUsdPerDay": 1
+      "standingUsdPerDay": 1,
+      "standingTurnsPerDay": 50,
+      "wakeSeconds": 30,
+      "compactTurns": 20,
+      "compactKB": 50
     }
   },
   "queries": [

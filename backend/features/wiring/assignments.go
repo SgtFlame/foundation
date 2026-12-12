@@ -6,14 +6,18 @@ import (
 	foundation "github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/assignments"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/live/project"
 	"github.com/SgtFlame/foundation/backend/features/logging"
 )
 
-// Assignments (forge 49a-1): the Assignments library app seeded in every tenant.
+// Assignments (forge 49a-1): the Assignments library app seeded in every
+// tenant; once seeded, standing assignments wake on record changes and
+// connector events (forge 49f-1).
 func init() {
+	var env *Env
 	Register(Feature{
 		Name:       "assignments",
-		Contribute: func(*extensions.Registry, *Env) error { return nil },
+		Contribute: func(_ *extensions.Registry, e *Env) error { env = e; return nil },
 		Seed: func(ctx context.Context, s Started) error {
 			ids, err := s.Tenants()
 			if err != nil {
@@ -28,7 +32,13 @@ func init() {
 					logging.In("assignments").Error(ctx, err, "cannot seed the Assignments app in tenant %d", t)
 				}
 			}
-			return nil
+			p, ok := s.Store.(*project.Projections)
+			if !ok {
+				return nil
+			}
+			return assignments.StartWakes(ctx, func() assignments.WakeDeps {
+				return assignments.WakeDeps{Projections: p, Data: env.RecordDeps(), Bus: s.Bus}
+			}, s.Tenants, 0)
 		},
 	})
 }

@@ -1,0 +1,712 @@
+{
+  "id": "cmd-assignments-wake",
+  "name": "assignments.wake",
+  "description": "Wakes the target standing assignment on something it watches (forge 49f-1), from the app alone (its follower of record changes and connector events): source record or connector, what (what happened, ids and a short payload, never a record's values it may not read), ref. It is a wake entry its next turn reads under What woke you; a waiting one takes that turn after the app's wakeSeconds, once per turn, so a burst of wakes is one turn.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "wake",
+    "title": "Wake a standing assignment",
+    "description": "Wakes the target standing assignment on something it watches (forge 49f-1), from the app alone (its follower of record changes and connector events): source record or connector, what (what happened, ids and a short payload, never a record's values it may not read), ref. It is a wake entry its next turn reads under What woke you; a waiting one takes that turn after the app's wakeSeconds, once per turn, so a burst of wakes is one turn.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "record",
+            "connector"
+          ],
+          "description": "What it watches that happened"
+        },
+        "what": {
+          "type": "string",
+          "description": "What happened, in a line"
+        },
+        "ref": {
+          "type": "string",
+          "description": "\u003centity\u003e/\u003cid\u003e of the record, or \u003cconnection\u003e/\u003cevent\u003e"
+        }
+      },
+      "required": [
+        "source",
+        "what"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "wakeSecs",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "app": "assignments",
+        "key": "wakeSeconds"
+      }
+    },
+    {
+      "id": "mayWake",
+      "type": "authz.mayUseAgent",
+      "title": "May the sender run its agent",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "wakeAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.agent ?? \"\")"
+      }
+    },
+    {
+      "id": "wake?",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "mayWake \u0026\u0026 (plan.problem == \"\" \u0026\u0026 string(state?.status ?? \"\") == \"waiting\")"
+      }
+    },
+    {
+      "id": "ifWake",
+      "type": "flow.branch",
+      "title": "Wake it?",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "wakeId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + target + \"-wk-t\" + string(int(state?.turn ?? 0) + 1)"
+      }
+    },
+    {
+      "id": "wakeKey",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + target"
+      }
+    },
+    {
+      "id": "wakeDelay",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "let q = int(wakeSecs ?? 30); string(q \u003c 0 ? 0 : q) + \"s\""
+      }
+    },
+    {
+      "id": "wakeIn",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: target, turn: 0}"
+      }
+    },
+    {
+      "id": "wake",
+      "type": "jobs.enqueue",
+      "title": "Its next turn, as its agent",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet fromApp = string(kind ?? \"\") in [\"app\", \"service\"];\nlet src = string(a.source ?? \"\");\nlet what = trim(string(a.what ?? \"\"));\nlet short = len(what) \u003e 2000 ? what[:2000] + \"…\" : what;\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !fromApp ? \"only the app wakes an assignment on what it watches\"\n   : !(a0?.standing ?? false) ? \"it is not standing\"\n   : st in [\"done\", \"failed\", \"cancelled\"] ? \"it has already ended (\" + st + \")\"\n   : !(src in [\"record\", \"connector\"]) ? \"source is record or connector\"\n   : what == \"\" ? \"say what happened: what\"\n   : int(a0?.pendingSteers ?? 0) \u003e= 500 ? \"it already has 500 notes waiting\"\n   : \"\",\n set: {pendingSteers: int(a0?.pendingSteers ?? 0) + 1},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: \"wake\", source: src, ref: trim(string(a.ref ?? \"\")), text: short, byKind: \"system\", read: false, at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 200
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The assignment",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-e\" + string(id)"
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Its journal entry",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeSecs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wakeDelay",
+        "pin": "wakeSecs"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wakeId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "wakeId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "wakeAgent",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayWake",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "mayWake",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "wake?",
+        "pin": "mayWake"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "wake?",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "log",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifWake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wake?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifWake",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wakeKey",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wakeIn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "ifWake",
+        "pin": "true"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeDelay",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "delay"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "as"
+      }
+    }
+  ]
+}

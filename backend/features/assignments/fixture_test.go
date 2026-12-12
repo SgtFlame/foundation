@@ -236,6 +236,7 @@ func setupWith(t *testing.T, withTasks bool) *fixture {
 	jobs.ContributeAccess(reg)
 	config.ContributeAccess(reg)
 	notifications.ContributeAccess(reg)
+	connections.ContributeAccess(reg) // a standing assignment's connector wakes (49f-1)
 	pol := authz.NewPolicy(appDB, reg)
 	authz.Install(pol)
 	t.Cleanup(func() { authz.Install(nil) })
