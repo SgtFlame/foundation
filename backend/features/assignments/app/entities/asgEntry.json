@@ -1,0 +1,186 @@
+{
+  "id": "asgEntry",
+  "name": "Journal entry",
+  "owner": "app:assignments",
+  "description": "One entry of an assignment's journal (forge 49a), oldest first: a turn and what it did and why, a steer note, an answer, a note, a child's result or the system's word (assigned, paused, budget). A turn's entry links its model and tool calls (asgCall) and its cost. Written by the app and by the steer and answer commands.",
+  "titleField": "kind",
+  "fields": [
+    {
+      "id": "assignment",
+      "name": "Assignment",
+      "type": "relation",
+      "description": "Whose journal",
+      "required": true,
+      "relation": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "turn",
+      "name": "Turn",
+      "type": "number",
+      "description": "The turn it belongs to (steer notes: the turn that will read them)"
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What it is",
+      "required": true,
+      "options": [
+        {
+          "id": "turn",
+          "name": "Turn"
+        },
+        {
+          "id": "steer",
+          "name": "Steer"
+        },
+        {
+          "id": "answer",
+          "name": "Answer"
+        },
+        {
+          "id": "note",
+          "name": "Note"
+        },
+        {
+          "id": "child",
+          "name": "Child"
+        },
+        {
+          "id": "system",
+          "name": "System"
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "name": "Text",
+      "type": "longText",
+      "description": "What it says",
+      "searchable": true
+    },
+    {
+      "id": "decision",
+      "name": "Decision",
+      "type": "text",
+      "description": "A turn's: continue, wait, ask, finish or fail"
+    },
+    {
+      "id": "byKind",
+      "name": "By",
+      "type": "enum",
+      "description": "Who wrote it",
+      "options": [
+        {
+          "id": "agent",
+          "name": "The agent"
+        },
+        {
+          "id": "person",
+          "name": "A person"
+        },
+        {
+          "id": "child",
+          "name": "A child"
+        },
+        {
+          "id": "system",
+          "name": "The app"
+        }
+      ]
+    },
+    {
+      "id": "byUser",
+      "name": "Person",
+      "type": "user",
+      "description": "The person who wrote it"
+    },
+    {
+      "id": "byId",
+      "name": "Author id",
+      "type": "text",
+      "description": "The agent's or child's id"
+    },
+    {
+      "id": "standing",
+      "name": "Standing",
+      "type": "text",
+      "description": "member, or outside for a message from outside the home's members (never steers)"
+    },
+    {
+      "id": "read",
+      "name": "Read",
+      "type": "bool",
+      "description": "Whether a turn has read it (steer notes and answers)",
+      "default": false
+    },
+    {
+      "id": "calls",
+      "name": "Calls",
+      "type": "number",
+      "description": "A turn's model and tool calls"
+    },
+    {
+      "id": "tokensIn",
+      "name": "Tokens in",
+      "type": "number",
+      "description": "A turn's input tokens"
+    },
+    {
+      "id": "tokensOut",
+      "name": "Tokens out",
+      "type": "number",
+      "description": "A turn's output tokens"
+    },
+    {
+      "id": "costUsd",
+      "name": "Cost, USD",
+      "type": "number",
+      "description": "A turn's cost"
+    },
+    {
+      "id": "run",
+      "name": "Run",
+      "type": "text",
+      "description": "A turn's Cognition run id"
+    },
+    {
+      "id": "job",
+      "name": "Job",
+      "type": "text",
+      "description": "A turn's job id"
+    },
+    {
+      "id": "at",
+      "name": "At",
+      "type": "dateTime",
+      "description": "When"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_assignment",
+      "fields": [
+        "assignment",
+        "at"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment)",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || string(record.byUser ?? '') == principal.user",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'",
+    "commands": [
+      "assignments.steer",
+      "assignments.answer",
+      "assignments.create",
+      "assignments.pause",
+      "assignments.resume",
+      "assignments.cancel",
+      "assignments.setBudget"
+    ]
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "id": "asgWait",
+  "name": "Wait",
+  "owner": "app:assignments",
+  "description": "What an assignment waits on before its next turn (forge 49a): a time, a message in its home, its children, an approval, a person's task or a record change, until a timeout. There is no ceiling on how long but the assignment's deadline. Written by the app alone: the wake that meets it enqueues the next turn once.",
+  "titleField": "kind",
+  "fields": [
+    {
+      "id": "assignment",
+      "name": "Assignment",
+      "type": "relation",
+      "description": "The waiting assignment",
+      "required": true,
+      "relation": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "turn",
+      "name": "Turn",
+      "type": "number",
+      "description": "The turn that wrote it"
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What it waits on",
+      "required": true,
+      "options": [
+        {
+          "id": "time",
+          "name": "A time"
+        },
+        {
+          "id": "message",
+          "name": "A message"
+        },
+        {
+          "id": "children",
+          "name": "Children"
+        },
+        {
+          "id": "approval",
+          "name": "An approval"
+        },
+        {
+          "id": "task",
+          "name": "A person's task"
+        },
+        {
+          "id": "record",
+          "name": "A record change"
+        }
+      ]
+    },
+    {
+      "id": "at",
+      "name": "At",
+      "type": "dateTime",
+      "description": "time: when to wake"
+    },
+    {
+      "id": "of",
+      "name": "Of",
+      "type": "json",
+      "description": "children: their ids, or all; record: the pattern {entity, id?, where?}"
+    },
+    {
+      "id": "need",
+      "name": "Need",
+      "type": "text",
+      "description": "children: all, any or a number"
+    },
+    {
+      "id": "question",
+      "name": "Question",
+      "type": "text",
+      "description": "approval: what is asked"
+    },
+    {
+      "id": "choices",
+      "name": "Choices",
+      "type": "json",
+      "description": "approval: the choices offered"
+    },
+    {
+      "id": "until",
+      "name": "Timeout",
+      "type": "dateTime",
+      "description": "When it gives up and wakes the assignment anyway"
+    },
+    {
+      "id": "met",
+      "name": "Met",
+      "type": "bool",
+      "description": "Whether it was met (or timed out)",
+      "default": false
+    },
+    {
+      "id": "metAt",
+      "name": "Met at",
+      "type": "dateTime",
+      "description": "When"
+    },
+    {
+      "id": "timedOut",
+      "name": "Timed out",
+      "type": "bool",
+      "description": "Whether it woke by its timeout",
+      "default": false
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_assignment",
+      "fields": [
+        "assignment"
+      ]
+    },
+    {
+      "id": "by_open",
+      "fields": [
+        "met",
+        "kind"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment)",
+    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

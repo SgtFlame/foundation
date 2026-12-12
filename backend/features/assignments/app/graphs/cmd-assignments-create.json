@@ -1,0 +1,672 @@
+{
+  "id": "cmd-assignments-create",
+  "name": "assignments.create",
+  "description": "Gives an agent an assignment (forge 49a-1), its target the new assignment's id: title and goal, the agent (agentEntity and agent, whose record the caller may read), its home, followers, a budget within the app's ceilings (its defaults when left out) and autonomy. It starts in planning with a system entry in its journal; the onAssignment trigger grants the asker, followers and agent their roles.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "create",
+    "title": "Give an assignment",
+    "description": "Gives an agent an assignment, its target the new assignment's id: title, goal, agentEntity and agent, home, followers, budget and autonomy",
+    "args": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "What it is, in a few words; the goal's first line when left out"
+        },
+        "goal": {
+          "type": "string",
+          "description": "The asker's words: what is to be done"
+        },
+        "agentEntity": {
+          "type": "string",
+          "description": "The entity type of the agent's record, such as nexusAgent"
+        },
+        "agent": {
+          "type": "string",
+          "description": "The agent's id (its record's id)"
+        },
+        "home": {
+          "type": "object",
+          "description": "Where it reports: {kind: nexusThread|conversation|record, entity, id, link}"
+        },
+        "followers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "User ids of people who follow it"
+        },
+        "budget": {
+          "type": "object",
+          "description": "{costUsd, turns, days}; the app's defaults when left out, at most its ceilings"
+        },
+        "autonomy": {
+          "type": "string",
+          "description": "propose to hold its writes for a member's approval; the agent's own when left out"
+        }
+      },
+      "required": [
+        "goal",
+        "agentEntity",
+        "agent"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "defUsd",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "app": "assignments",
+        "key": "defaultUsd"
+      }
+    },
+    {
+      "id": "defTurns",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "app": "assignments",
+        "key": "defaultTurns"
+      }
+    },
+    {
+      "id": "defDays",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "app": "assignments",
+        "key": "defaultDays"
+      }
+    },
+    {
+      "id": "maxUsd",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "app": "assignments",
+        "key": "maxUsd"
+      }
+    },
+    {
+      "id": "maxTurns",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 1600
+      },
+      "config": {
+        "app": "assignments",
+        "key": "maxTurns"
+      }
+    },
+    {
+      "id": "maxDays",
+      "type": "apps.setting",
+      "position": {
+        "x": 0,
+        "y": 1800
+      },
+      "config": {
+        "app": "assignments",
+        "key": "maxDays"
+      }
+    },
+    {
+      "id": "agentEntity",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(args?.agentEntity ?? \"\"))"
+      }
+    },
+    {
+      "id": "agentId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let a = trim(string(args?.agent ?? \"\")); a == \"\" ? \"0\" : a"
+      }
+    },
+    {
+      "id": "agent",
+      "type": "records.get",
+      "title": "The agent, as the caller reads it",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet goal = trim(string(a.goal ?? \"\"));\nlet title0 = trim(string(a.title ?? \"\"));\nlet firstLine = trim(split(goal, \"\\n\")[0]);\nlet title = title0 != \"\" ? title0 : (len(firstLine) \u003e 80 ? firstLine[:80] : firstLine);\nlet b = a.budget ?? {};\nlet usd = b.costUsd != nil ? float(b.costUsd) : float(defUsd ?? 3);\nlet turns = b.turns != nil ? int(b.turns) : int(defTurns ?? 50);\nlet days = b.days != nil ? int(b.days) : int(defDays ?? 7);\nlet home = a.home ?? {};\nlet hk = string(home.kind ?? \"\");\nlet auto = string(agent?.autonomy ?? \"\");\nlet autonomy = string(a.autonomy ?? \"\") == \"propose\" || auto == \"propose\" || auto == \"suggest\" ? \"propose\" : \"auto\";\nlet fol = map(filter(a.followers ?? [], string(#) != \"\" \u0026\u0026 string(#) != string(me)), string(#));\nlet until = date(clock).UTC().Add(duration(string(days * 24) + \"h\")).Format(\"2006-01-02T15:04:05Z\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet name = string(agent?._title ?? agent?.name ?? agentId);\n{problem: state != nil ? \"there is already an assignment \" + target\n   : kind != \"user\" ? \"only a person gives an assignment here\"\n   : goal == \"\" ? \"say what the assignment is: its goal\"\n   : len(goal) \u003e 20000 ? \"the goal is longer than 20000 characters\"\n   : agentEntity == \"\" || agent == nil ? \"there is no agent \" + agentId + \" of \" + agentEntity + \" you may see\"\n   : hk != \"\" \u0026\u0026 !(hk in [\"nexusThread\", \"conversation\", \"record\"]) ? \"a home's kind is nexusThread, conversation or record\"\n   : usd \u003c 0 || usd \u003e float(maxUsd ?? 50) ? \"the budget is at most $\" + string(maxUsd ?? 50)\n   : turns \u003c 1 || turns \u003e int(maxTurns ?? 500) ? \"the turns are 1 to \" + string(maxTurns ?? 500)\n   : days \u003c 1 || days \u003e int(maxDays ?? 90) ? \"the deadline is 1 to \" + string(maxDays ?? 90) + \" days away\"\n   : \"\",\n values: {title: title, goal: goal, agentEntity: agentEntity, agent: agentId, agentName: name, askedBy: string(me), followers: fol,\n          home: len(home) == 0 ? nil : home, homeLink: string(home.link ?? \"\"), root: target, depth: 0, mode: \"sync\", standing: false,\n          status: \"planning\", turn: 0, budgetUsd: usd, budgetTurns: turns, until: until, spentUsd: 0, spentTurns: 0,\n          autonomy: autonomy, pendingSteers: 0},\n entry: {assignment: target, turn: 0, kind: \"system\", text: \"Assigned to \" + name + \": \" + title, byKind: \"person\", byUser: string(me), read: true, at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "vals",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.values"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The assignment",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-e\" + string(id)"
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Its first journal entry",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "agentEntity",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "agentId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "agentEntity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "agentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "agentEntity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentEntity"
+      }
+    },
+    {
+      "from": {
+        "node": "agentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "defUsd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "defUsd"
+      }
+    },
+    {
+      "from": {
+        "node": "defTurns",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "defTurns"
+      }
+    },
+    {
+      "from": {
+        "node": "defDays",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "defDays"
+      }
+    },
+    {
+      "from": {
+        "node": "maxUsd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "maxUsd"
+      }
+    },
+    {
+      "from": {
+        "node": "maxTurns",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "maxTurns"
+      }
+    },
+    {
+      "from": {
+        "node": "maxDays",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "maxDays"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "vals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "vals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "then"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    }
+  ]
+}
