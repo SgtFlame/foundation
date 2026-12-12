@@ -185,3 +185,23 @@ func (r *Recorder) Lookup(ctx context.Context, feature, provider, op string, sta
 	rec.Status = uint16(status)
 	r.Record(ctx, rec, aisettings.Tokens{})
 }
+
+// Charge records one priced call to a paid service that is not a model
+// (forge 67a: a web search, feature "web-search"): provider and operation
+// (as the model), the service's HTTP status and what the provider's type
+// says the call cost, in millionths of currency, so Usage sums searches'
+// cost beside the models'.
+func (r *Recorder) Charge(ctx context.Context, feature, provider, op string, status int, start time.Time, costMicros int64, currency string) {
+	if r == nil {
+		return
+	}
+	rec := newRecord(ctx, feature, provider, op, nil, start)
+	rec.Status = uint16(status)
+	if costMicros > 0 {
+		if currency == "" {
+			currency = "USD"
+		}
+		rec.CostMicros, rec.Currency = costMicros, currency
+	}
+	r.Record(ctx, rec, aisettings.Tokens{})
+}
