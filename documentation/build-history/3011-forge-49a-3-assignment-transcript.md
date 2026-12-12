@@ -1,0 +1,3 @@
+### Part 49a-3: the transcript, live views and long turns
+
+Built in forge 49a-3 (`documentation/Assignments.md` › *Built in forge 49a-3*): the Agent node's *Recorder* input (a function graph handed each model call and tool call as it ends, and live views while it runs; `tools.RunArgs.OnModelCall`), the assignment's transcript as `asgCall` records written by `assignments.turn.call` and read by `assignments.transcript`, the live view of a running turn on the app's `live` ephemeral topic, `wallSeconds` on *Enqueue job* (`jobs.Request.WallSeconds`, at most six hours), and *Wait* bounded only by the run's wall. Later parts: show a turn from the transcript and the live topic, never from usage captures or Cognition traces.

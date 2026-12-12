@@ -1,0 +1,109 @@
+{
+  "id": "asgBoard",
+  "name": "Board",
+  "owner": "app:assignments",
+  "description": "A blackboard of an assignment tree (forge 49e-1): a Markdown draft its agents and people edit together (in its room, or with the boardEdit tool), committed as versions (asgBoardVersion) with a semantic diff. Every tree has one, <root>-board, made with its root; an agent opens more with board.open (one per role or sub-team, <root>-board-<slug>), and a sub-assignment spawned onto one joins it. Every turn of an assignment on a board reads it.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "root",
+      "name": "Tree",
+      "type": "relation",
+      "description": "The root assignment of the tree it belongs to",
+      "required": true,
+      "relation": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "What it is about",
+      "required": true
+    },
+    {
+      "id": "role",
+      "name": "For",
+      "type": "text",
+      "description": "The role or sub-team it is for; empty for the tree's own"
+    },
+    {
+      "id": "openedBy",
+      "name": "Opened by",
+      "type": "text",
+      "description": "The assignment that opened it"
+    },
+    {
+      "id": "members",
+      "name": "Assignments",
+      "type": "json",
+      "description": "The ids of the assignments on it, whose turns read it"
+    },
+    {
+      "id": "agents",
+      "name": "Agents",
+      "type": "json",
+      "description": "The ids of their agents, who read and edit it"
+    },
+    {
+      "id": "people",
+      "name": "People",
+      "type": "json",
+      "description": "The user ids of their askers and followers, who read and edit it"
+    },
+    {
+      "id": "markdown",
+      "name": "Draft",
+      "type": "markdown",
+      "description": "The draft, edited together",
+      "searchable": true
+    },
+    {
+      "id": "head",
+      "name": "Version",
+      "type": "number",
+      "description": "The number of its last committed version (0 before the first)",
+      "default": 0
+    },
+    {
+      "id": "headVersion",
+      "name": "Last version",
+      "type": "text",
+      "description": "Its last version's id"
+    },
+    {
+      "id": "headMarkdown",
+      "name": "Last committed text",
+      "type": "longText",
+      "description": "Its last version's text, to tell what the draft changed since"
+    },
+    {
+      "id": "committedAt",
+      "name": "Committed",
+      "type": "dateTime",
+      "description": "When it was last committed"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_root",
+      "fields": [
+        "root"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (principal.kind == 'agent' && any(record.agents ?? [], string(#) == principal.agent)) || (principal.kind == 'user' && any(record.people ?? [], string(#) == principal.user)) || principal.hasRole('boardMember', record._id)",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (principal.kind == 'agent' && any(record.agents ?? [], string(#) == principal.agent)) || (principal.kind == 'user' && any(record.people ?? [], string(#) == principal.user)) || principal.hasRole('boardMember', record._id)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (principal.kind == 'agent' && any(record.agents ?? [], string(#) == principal.agent)) || (principal.kind == 'user' && any(record.people ?? [], string(#) == principal.user)) || principal.hasRole('boardMember', record._id)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'",
+    "commands": [
+      "assignments.create",
+      "assignments.agent.spawn",
+      "assignments.board.open",
+      "assignments.board.commit",
+      "record.update"
+    ]
+  }
+}

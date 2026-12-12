@@ -1,14 +1,14 @@
 {
   "id": "cmd-assignments-turn-end",
   "name": "assignments.turn.end",
-  "description": "Ends turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: adds the turn's cost to what it spent, writes the agent's reply, calls and tokens into the turn's journal entry \u003cid\u003e-t\u003cn\u003e, and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until the wait's timeout; else working), pausing it when its budget is spent or its deadline passed; one paused or cancelled during the turn stays so (paused, it resumes to what the turn decided), unless the turn finished or failed it. Enqueues its next turn as its agent: at once when working, at the wait's timeout when waiting.",
+  "description": "Ends turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: adds the turn's cost to what it spent, writes the agent's reply, calls and tokens into the turn's journal entry \u003cid\u003e-t\u003cn\u003e, and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until the wait's timeout; else working), pausing it when its budget is spent or its deadline passed; one paused or cancelled during the turn stays so (paused, it resumes to what the turn decided), unless the turn finished or failed it. Enqueues its next turn as its agent: at once when working, at the wait's timeout when waiting; starts the sub-assignments the turn spawned, and a child that ends wakes its parent (49c-1); wakes the waiting assignments of its tree with notes pending, such as messages this turn sent (49b-1).",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
   "spec": {
     "command": "turn.end",
     "title": "End a turn",
-    "description": "Ends turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: adds the turn's cost to what it spent, writes the agent's reply, calls and tokens into the turn's journal entry \u003cid\u003e-t\u003cn\u003e, and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until the wait's timeout; else working), pausing it when its budget is spent or its deadline passed; one paused or cancelled during the turn stays so (paused, it resumes to what the turn decided), unless the turn finished or failed it. Enqueues its next turn as its agent: at once when working, at the wait's timeout when waiting.",
+    "description": "Ends turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: adds the turn's cost to what it spent, writes the agent's reply, calls and tokens into the turn's journal entry \u003cid\u003e-t\u003cn\u003e, and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until the wait's timeout; else working), pausing it when its budget is spent or its deadline passed; one paused or cancelled during the turn stays so (paused, it resumes to what the turn decided), unless the turn finished or failed it. Enqueues its next turn as its agent: at once when working, at the wait's timeout when waiting; starts the sub-assignments the turn spawned, and a child that ends wakes its parent (49c-1).",
     "args": {
       "type": "object",
       "properties": {
@@ -103,7 +103,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet n = int(a.turn ?? 0);\nlet d = string(a0?.decision ?? \"\");\nlet cost = float(a.costUsd ?? 0);\nlet spentUsd = float(a0?.spentUsd ?? 0) + cost;\nlet spentTurns = int(a0?.spentTurns ?? 0) + 1;\nlet over = spentUsd \u003e= float(a0?.budgetUsd ?? 0) || spentTurns \u003e= int(a0?.budgetTurns ?? 0);\nlet late = string(a0?.until ?? \"\") != \"\" \u0026\u0026 date(string(a0?.until)) \u003c= date(clock);\nlet next = d == \"finish\" ? \"done\" : d == \"fail\" ? \"failed\" : d == \"wait\" ? \"waiting\" : \"working\";\nlet ends = next in [\"done\", \"failed\"];\nlet pause = !ends \u0026\u0026 st != \"paused\" \u0026\u0026 st != \"cancelled\" \u0026\u0026 (over || late);\nlet st2 = st == \"cancelled\" ? \"cancelled\" : ends ? next : st == \"paused\" || pause ? \"paused\" : next;\nlet reply = string(a.reply ?? \"\");\nlet short = len(reply) \u003e 8000 ? reply[:8000] : reply;\nlet wu = string(a0?.waitUntil ?? \"\") != \"\" ? string(a0?.waitUntil) : string(a0?.until ?? \"\");\nlet base = {turnOpen: false, status: st2, spentUsd: spentUsd, spentTurns: spentTurns, lastTurnAt: stamp,\n  pausedFrom: st2 == \"paused\" ? next : nil, pausedWhy: pause ? (over ? \"budget\" : \"deadline\") : nil, doneAt: ends \u0026\u0026 st != \"cancelled\" ? stamp : nil,\n  result: d == \"finish\" \u0026\u0026 string(a0?.result ?? \"\") == \"\" ? short : nil};\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !isAgent ? \"only its agent ends its turns\"\n   : !open || n != int(a0?.turn ?? 0) ? \"turn \" + string(n) + \" is not running\"\n   : \"\",\n set: fromPairs(filter(toPairs(base), #[1] != nil)),\n turnId: target + \"-t\" + string(n),\n turnSet: {text: short, decision: d == \"\" ? \"continue\" : d, calls: int(a.calls ?? 0), tokensIn: int(a.tokensIn ?? 0), tokensOut: int(a.tokensOut ?? 0), costUsd: cost, run: string(a.run ?? \"\")},\n enqueue: st2 == \"working\" || (st2 == \"waiting\" \u0026\u0026 wu != \"\"),\n jobId: \"asg-\" + target + \"-t\" + string(n + 1) + (st2 == \"waiting\" ? \"-w\" : \"\"),\n runAt: st2 == \"waiting\" ? wu : \"\",\n inputs: {assignment: target, turn: n + 1},\n paused: pause,\n entry: {assignment: target, turn: n, kind: \"system\", text: pause ? (over ? \"Paused: its budget is spent\" : \"Paused: its deadline has passed\") : \"\", byKind: \"system\", read: true, at: stamp}}"
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet n = int(a.turn ?? 0);\nlet d = string(a0?.decision ?? \"\");\nlet cost = float(a.costUsd ?? 0);\nlet spentUsd = float(a0?.spentUsd ?? 0) + cost;\nlet spentTurns = int(a0?.spentTurns ?? 0) + 1;\nlet over = spentUsd \u003e= float(a0?.budgetUsd ?? 0) || spentTurns \u003e= int(a0?.budgetTurns ?? 0);\nlet late = string(a0?.until ?? \"\") != \"\" \u0026\u0026 date(string(a0?.until)) \u003c= date(clock);\nlet next = d == \"finish\" ? \"done\" : d == \"fail\" ? \"failed\" : d == \"wait\" ? \"waiting\" : \"working\";\nlet ends = next in [\"done\", \"failed\"];\nlet pause = !ends \u0026\u0026 st != \"paused\" \u0026\u0026 st != \"cancelled\" \u0026\u0026 (over || late);\nlet st2 = st == \"cancelled\" ? \"cancelled\" : ends ? next : st == \"paused\" || pause ? \"paused\" : next;\nlet reply = string(a.reply ?? \"\");\nlet short = len(reply) \u003e 8000 ? reply[:8000] : reply;\nlet wu = string(a0?.waitUntil ?? \"\") != \"\" ? string(a0?.waitUntil) : string(a0?.until ?? \"\");\nlet ho = a0?.handOff ?? {};\nlet hand = !ends \u0026\u0026 st2 != \"cancelled\" \u0026\u0026 string(ho?.agent ?? \"\") != \"\";\nlet base0 = {turnOpen: false, status: st2, spentUsd: spentUsd, spentTurns: spentTurns, lastTurnAt: stamp,\n  pausedFrom: st2 == \"paused\" ? next : nil, pausedWhy: pause ? (over ? \"budget\" : \"deadline\") : nil, doneAt: ends \u0026\u0026 st != \"cancelled\" ? stamp : nil,\n  result: d == \"finish\" \u0026\u0026 string(a0?.result ?? \"\") == \"\" ? short : nil};\nlet base = hand ? fromPairs(concat(toPairs(base0), [[\"agent\", string(ho.agent)], [\"agentEntity\", string(ho?.agentEntity ?? a0?.agentEntity ?? \"\")], [\"agentName\", string(ho.agent)], [\"handOff\", {done: true, from: string(a0?.agent ?? \"\"), to: string(ho.agent), at: stamp}]])) : base0;\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !isAgent ? \"only its agent ends its turns\"\n   : !open || n != int(a0?.turn ?? 0) ? \"turn \" + string(n) + \" is not running\"\n   : \"\",\n set: fromPairs(filter(toPairs(base), #[1] != nil)),\n turnId: target + \"-t\" + string(n),\n turnSet: {text: short, decision: d == \"\" ? \"continue\" : d, calls: int(a.calls ?? 0), tokensIn: int(a.tokensIn ?? 0), tokensOut: int(a.tokensOut ?? 0), costUsd: cost, run: string(a.run ?? \"\")},\n enqueue: st2 == \"working\" || (st2 == \"waiting\" \u0026\u0026 wu != \"\"),\n jobId: \"asg-\" + target + \"-t\" + string(n + 1) + (st2 == \"waiting\" ? \"-w\" : \"\"),\n runAt: st2 == \"waiting\" ? wu : \"\",\n inputs: {assignment: target, turn: n + 1},\n nextAs: hand ? string(ho.agent) : \"\",\n paused: pause,\n ended: st2 in [\"done\", \"failed\"] \u0026\u0026 st != \"cancelled\",\n entry: {assignment: target, turn: n, kind: \"system\", text: pause ? (over ? \"Paused: its budget is spent\" : \"Paused: its deadline has passed\") : \"\", byKind: \"system\", read: true, at: stamp}}"
       }
     },
     {
@@ -223,7 +223,7 @@
       "type": "flow.branch",
       "title": "Another turn?",
       "position": {
-        "x": 2040,
+        "x": 3400,
         "y": 0
       }
     },
@@ -276,15 +276,28 @@
       }
     },
     {
+      "id": "nextAs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.nextAs"
+      }
+    },
+    {
       "id": "nextTurn",
       "type": "jobs.enqueue",
       "title": "Its next turn, as its agent",
       "position": {
-        "x": 2380,
+        "x": 3740,
         "y": 0
       },
       "config": {
-        "graph": "assignments-turn"
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
       }
     },
     {
@@ -292,7 +305,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 1800
+        "y": 2000
       },
       "config": {
         "type": "bool",
@@ -304,7 +317,7 @@
       "type": "flow.branch",
       "title": "Paused?",
       "position": {
-        "x": 2380,
+        "x": 3740,
         "y": 200
       }
     },
@@ -325,7 +338,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 2000
+        "y": 2200
       },
       "config": {
         "type": "json",
@@ -337,11 +350,374 @@
       "type": "records.create",
       "title": "Why it paused",
       "position": {
-        "x": 2720,
+        "x": 4080,
         "y": 0
       },
       "config": {
         "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "kq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {parent: target}, limit: 200}"
+      }
+    },
+    {
+      "id": "kids",
+      "type": "records.query",
+      "title": "Its sub-assignments",
+      "position": {
+        "x": 680,
+        "y": 2400
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "fresh",
+      "type": "data.expression",
+      "title": "Children not started yet",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(kids ?? [], string(#.status ?? \"\") == \"planning\" \u0026\u0026 int(#.turn ?? 0) == 0)"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each child to start",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "kidAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item?.agent ?? \"\")"
+      }
+    },
+    {
+      "id": "mayKid",
+      "type": "authz.mayUseAgent",
+      "title": "May its agent run the child's",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "kid?",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "mayKid"
+      }
+    },
+    {
+      "id": "ifKid",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 400
+      }
+    },
+    {
+      "id": "kidId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + string(item?._id ?? \"\") + \"-t1\""
+      }
+    },
+    {
+      "id": "kidKey",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + string(item?._id ?? \"\")"
+      }
+    },
+    {
+      "id": "kidIn",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: string(item?._id ?? \"\"), turn: 1}"
+      }
+    },
+    {
+      "id": "kidTurn",
+      "type": "jobs.enqueue",
+      "title": "The child's first turn, as its agent",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
+      }
+    },
+    {
+      "id": "parentAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.parentAgent ?? \"\")"
+      }
+    },
+    {
+      "id": "mayParent",
+      "type": "authz.mayUseAgent",
+      "title": "May the sender run its parent's agent",
+      "position": {
+        "x": 680,
+        "y": 2600
+      }
+    },
+    {
+      "id": "up?",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.ended \u0026\u0026 string(state?.parent ?? \"\") != \"\" \u0026\u0026 parentAgent != \"\" \u0026\u0026 mayParent"
+      }
+    },
+    {
+      "id": "ifUp",
+      "type": "flow.branch",
+      "title": "Wake its parent?",
+      "position": {
+        "x": 2720,
+        "y": 800
+      }
+    },
+    {
+      "id": "upId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + string(state?.parent ?? \"\") + \"-wake-c\" + target"
+      }
+    },
+    {
+      "id": "upKey",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + string(state?.parent ?? \"\")"
+      }
+    },
+    {
+      "id": "upIn",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: string(state?.parent ?? \"\"), turn: 0, ended: target}"
+      }
+    },
+    {
+      "id": "up",
+      "type": "jobs.enqueue",
+      "title": "Its parent's next turn, as the parent's agent",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
+      }
+    },
+    {
+      "id": "treeQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {root: string(state?.root ?? \"\") != \"\" ? string(state.root) : target}, limit: 200}"
+      }
+    },
+    {
+      "id": "tree",
+      "type": "records.query",
+      "title": "Its tree",
+      "position": {
+        "x": 680,
+        "y": 2800
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "stirred",
+      "type": "data.expression",
+      "title": "Waiting ones with notes pending",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(tree ?? [], string(#._id) != target \u0026\u0026 string(#.status ?? \"\") == \"waiting\" \u0026\u0026 int(#.pendingSteers ?? 0) \u003e 0)"
+      }
+    },
+    {
+      "id": "poke",
+      "type": "flow.forEach",
+      "title": "Each to wake",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "pokeAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item?.agent ?? \"\")"
+      }
+    },
+    {
+      "id": "mayPoke",
+      "type": "authz.mayUseAgent",
+      "title": "May its agent run theirs",
+      "position": {
+        "x": 2720,
+        "y": 1000
+      }
+    },
+    {
+      "id": "poke?",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "mayPoke"
+      }
+    },
+    {
+      "id": "ifPoke",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 400
+      }
+    },
+    {
+      "id": "pokeId",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + string(item?._id ?? \"\") + \"-wake-m\" + string(int(item?.turn ?? 0)) + \"-\" + string(int(item?.pendingSteers ?? 0))"
+      }
+    },
+    {
+      "id": "pokeKey",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + string(item?._id ?? \"\")"
+      }
+    },
+    {
+      "id": "pokeIn",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: string(item?._id ?? \"\"), turn: 0}"
+      }
+    },
+    {
+      "id": "pokeTurn",
+      "type": "jobs.enqueue",
+      "title": "Its next turn, as its agent",
+      "position": {
+        "x": 3740,
+        "y": 600
+      },
+      "config": {
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
       }
     }
   ],
@@ -572,6 +948,226 @@
         "pin": "then"
       },
       "to": {
+        "node": "poke",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "treeQ",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "treeQ",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "treeQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tree",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "tree",
+        "pin": "records"
+      },
+      "to": {
+        "node": "stirred",
+        "pin": "tree"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "stirred",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "stirred",
+        "pin": "value"
+      },
+      "to": {
+        "node": "poke",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "item"
+      },
+      "to": {
+        "node": "pokeAgent",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "pokeAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayPoke",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "mayPoke",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "poke?",
+        "pin": "mayPoke"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "body"
+      },
+      "to": {
+        "node": "ifPoke",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "poke?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifPoke",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "item"
+      },
+      "to": {
+        "node": "pokeId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "item"
+      },
+      "to": {
+        "node": "pokeKey",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "poke",
+        "pin": "item"
+      },
+      "to": {
+        "node": "pokeIn",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPoke",
+        "pin": "true"
+      },
+      "to": {
+        "node": "pokeTurn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pokeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pokeTurn",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "pokeKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pokeTurn",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "pokeIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pokeTurn",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "pokeAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pokeTurn",
+        "pin": "as"
+      }
+    },
+    {
+      "from": {
+        "node": "ifUp",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifEnq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "up",
+        "pin": "then"
+      },
+      "to": {
         "node": "ifEnq",
         "pin": "then"
       }
@@ -764,6 +1360,376 @@
       "to": {
         "node": "log",
         "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "kq",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "kq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kids",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "kids",
+        "pin": "records"
+      },
+      "to": {
+        "node": "fresh",
+        "pin": "kids"
+      }
+    },
+    {
+      "from": {
+        "node": "fresh",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "kidAgent",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "kidAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayKid",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "mayKid",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "kid?",
+        "pin": "mayKid"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "ifKid",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "kid?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifKid",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "kidId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "kidKey",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "kidIn",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "ifKid",
+        "pin": "true"
+      },
+      "to": {
+        "node": "kidTurn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "kidId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kidTurn",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "kidKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kidTurn",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "kidIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kidTurn",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "kidAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kidTurn",
+        "pin": "as"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "up?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "parentAgent",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "parentAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayParent",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "up?",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "parentAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "up?",
+        "pin": "parentAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "mayParent",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "up?",
+        "pin": "mayParent"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "ifUp",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "up?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifUp",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "upId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "upId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "upKey",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "upIn",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "upIn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "ifUp",
+        "pin": "true"
+      },
+      "to": {
+        "node": "up",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "upId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "up",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "upKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "up",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "upIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "up",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "parentAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "up",
+        "pin": "as"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextAs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "nextAs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextTurn",
+        "pin": "as"
       }
     }
   ]

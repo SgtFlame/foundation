@@ -269,3 +269,19 @@ For Forge's *Call connector* ([Connectors.md › Built in slice 46](Connectors.m
 ## Changed in forge 55a
 
 - Expressions (the Expression node and every graph expression, workflows' parameters, prefabs' `=` expressions) have the exact-decimal functions `dec`, `decAdd`, `decSub`, `decMul`, `decDiv`, `decRound`, `decSum`, `decCmp`, `decNeg`, `decAbs` (`decimal.Functions`, `Billing.md` › *Built in forge 55a*): work out money with them, never with `+` and `*` on floats.
+
+## Changed in forge 49a-3: Wait has no five-minute ceiling
+
+*Wait* (`flow.wait`) waits as long as it is asked, bounded only by the run's wall (the `cognition` section's `maxWallSeconds`, a job's `wallSeconds`, a chat round's two hours); `MaxWait` is gone. Work that waits for hours or days is still a durable wait (a record and a scheduled job, as an assignment's), never a long *Wait*.
+
+## Built in forge 49d-1: fork and join inside a run
+
+A run may start work in the background and collect it later, so one graph does several slow things side by side (three research calls, a tool on each of several pages).
+
+- ***Start graph*** (`flow.start`) runs another graph from its On call with the node's inputs (pins following the graph's signature, as Call graph's) and continues at once with a **handle**, the data type `pending` (`cognition.Pending`, made by `cognition.Launch`). ***Start tool*** (`tools.start`, `toolsnodes`) does the same for a server tool, by Call tool's rules (`callTool`): a write still needs the run to be an agent's. A model call runs in the background through a function graph holding an *Ask model* or *Agent* node.
+- ***Await*** (`flow.await`) takes handles (Handle 1 … Handle *n*, `count` up to 16, and a Handles list) and waits for all of them (`need: all`) or the first to end (`any`), at most `timeoutSeconds` (none: as long as the run may last). It leaves by Then or by Timed out, and **always cancels what it leaves running**. Results are one `{done, outputs, error}` per handle in order, Outputs each one's outputs (null when it failed or did not end), First the index of the first to end, Failed how many failed: a failed branch is a value, never a failed run.
+- ***Parallel*** (`flow.parallel`) runs a graph once per item of a list, at most `limit` (8, up to 32) at once, giving each run the inputs `item` and `index` and the node's other inputs, and gives their outputs in the items' order. A failure cancels the rest and fails the run, unless *Catch failures*, which runs every item and leaves by Failed with Errors.
+- **Branches carry the run's context and end with it.** Each runs as its own run (`Exec.Start`, counted in the call depth, traced like a Call graph's callee) on a context derived from the node's: the same principal, sandbox (`engine.WithSandbox`), dry run and run scope (passages, data classes, which are safe to share), and the parent's wall. A run that ends, fails or is cancelled cancels every branch it started; nothing outlives it.
+- Branches share the run's host. The fork runs **whole graphs**, never exec chains of the same run: a run's values and steps are not safe to use from two goroutines, so a branch is always a run of its own.
+- All three have `Effects`, so pure kinds (`command`, `data.query`) refuse them.
+- Tests: `cognition/engine` `TestStartAndAwaitAllRunSideBySide` (three branches take the slowest's time), `TestAwaitAnyCancelsTheRest`, `TestAwaitTimesOut`, `TestBranchesStaySandboxed`, `TestCancelledRunCancelsItsBranches`, `TestParallelMapsAGraphOverItems`, `TestForkJoinNodesHaveEffects`; `tools/nodes` `TestStartTool`.

@@ -45,8 +45,6 @@ const (
 	Wait             = "flow.wait"
 )
 
-// MaxWait is the longest a Wait node pauses (forge 07i).
-const MaxWait = 5 * time.Minute
 
 // Contribute registers the core node and data types, conversions and kinds.
 func Contribute(reg *extensions.Registry) {
@@ -56,6 +54,7 @@ func Contribute(reg *extensions.Registry) {
 		{Descriptor: extensions.Descriptor{ID: "bool"}, Color: "#c62828", Description: "True or false"},
 		{Descriptor: extensions.Descriptor{ID: "json"}, Color: "#ff9800", Description: "Any JSON value"},
 		{Descriptor: extensions.Descriptor{ID: cognition.Any}, Color: "#9e9e9e", Description: "Any type: takes the type of what it is joined to"},
+		{Descriptor: extensions.Descriptor{ID: cognition.PendingType}, Color: "#5c6bc0", Description: "Work started in the background (Start graph, Start tool), collected by Await"},
 	} {
 		t.Order, t.Source = i, source
 		cognition.Types.Register(reg, t)
@@ -63,6 +62,7 @@ func Contribute(reg *extensions.Registry) {
 	contributeConversions(reg)
 	contributeKinds(reg)
 	contributeFlow(reg)
+	contributeParallel(reg)
 	contributeData(reg)
 	contributeDataNodes(reg)
 	contributeTemplates(reg)
@@ -223,13 +223,13 @@ func contributeFlow(reg *extensions.Registry) {
 		Descriptor: extensions.Descriptor{ID: Wait},
 		Title:      "Wait",
 		Category:   "Flow",
-		Description: "Pauses the run for a number of seconds (at most 300), then continues by Then. " +
+		Description: "Pauses the run for a number of seconds, then continues by Then; it may wait as long as the run may last (its wall, the cognition section's maxWallSeconds or its caller's; forge 49a-3 lifted the five-minute ceiling). " +
 			"Ending the run (a call's deadline, a cancelled job) ends the wait and the run with it, so nothing after it runs. " +
 			"For a test stub's latency or spacing out calls; a job's retry delay is the job runner's, not a Wait.",
 		Example:  "Wait the test mailbox's latency in seconds before answering a fetch",
 		Examples: cognition.ConfigExample(Wait, `{"seconds":1}`),
 		Effects:  true,
-		Config:   json.RawMessage(`{"type":"object","properties":{"seconds":{"type":"number","title":"Seconds","description":"How long to wait when Seconds is unconnected","min":0,"max":300}}}`),
+		Config:   json.RawMessage(`{"type":"object","properties":{"seconds":{"type":"number","title":"Seconds","description":"How long to wait when Seconds is unconnected","min":0}}}`),
 		Pins: cognition.Pins{
 			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
 				{ID: "seconds", Name: "Seconds", Type: "number", Optional: true, Description: "How long to wait, in seconds (fractions allowed); the config's when unconnected"}},
@@ -599,12 +599,12 @@ func pinsSchema(title string) string {
 }`
 }
 
-// wait pauses for secs seconds, capped at MaxWait, or until the run ends.
+// wait pauses for secs seconds, or until the run ends (its wall).
 func wait(x *cognition.Exec, secs float64) error {
 	if secs <= 0 {
 		return nil
 	}
-	d := min(time.Duration(secs*float64(time.Second)), MaxWait)
+	d := time.Duration(secs * float64(time.Second))
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {

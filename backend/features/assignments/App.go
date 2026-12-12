@@ -43,6 +43,12 @@ const (
 	EntityWait       = "asgWait"
 	EntityEntry      = "asgEntry"
 	EntityCall       = "asgCall"
+	// Boards (forge 49e-1)
+	EntityBoard        = "asgBoard"
+	EntityBoardVersion = "asgBoardVersion"
+	// Discussions and claims (forge 49e-2)
+	EntityDiscussion = "asgDiscussion"
+	EntityClaim      = "asgClaim"
 )
 
 // Statuses of an assignment.

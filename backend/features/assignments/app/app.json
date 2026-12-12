@@ -2,13 +2,17 @@
   "id": "assignments",
   "name": "Assignments",
   "icon": "assignment",
-  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. A library app other apps' agents take assignments in.",
+  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). Each tree shares boards its agents and people edit together and commit as versions (49e-1). A library app other apps' agents take assignments in.",
   "entities": [
     "asgAssignment",
     "asgStep",
     "asgWait",
     "asgEntry",
-    "asgCall"
+    "asgCall",
+    "asgBoard",
+    "asgBoardVersion",
+    "asgDiscussion",
+    "asgClaim"
   ],
   "commands": [
     {
@@ -44,7 +48,7 @@
       "graph": "cmd-assignments-cancel",
       "action": "entity:asgAssignment.update",
       "title": "Cancel an assignment",
-      "description": "Cancels the target assignment for good, with an optional reason: no turn starts again and its waits are dropped (its children too, from 49c). Its askers and managers cancel."
+      "description": "Cancels the target assignment for good, with an optional reason: no turn starts again and its waits are dropped, and its running children are cancelled too (49c-1). Its askers and managers cancel, and the app for a cancelled parent."
     },
     {
       "type": "setBudget",
@@ -136,6 +140,118 @@
       "action": "entity:asgAssignment.update",
       "title": "Give up",
       "description": "Ends the target assignment as failed after the running turn (49a-2), from its agent, with why."
+    },
+    {
+      "type": "agent.spawn",
+      "graph": "cmd-assignments-agent-spawn",
+      "action": "entity:asgAssignment.update",
+      "title": "Spawn a sub-assignment",
+      "description": "Spawns a sub-assignment of the target assignment during its running turn (49c-1), from its agent: goal, title, the agent (its own when left out; another it may use), a budget (costUsd set aside from what the parent has left, turns) and mode (sync: the parent waits for it; async: it reports back). Refused past the app's maxDepth or maxChildren. The child is <id>-k<n>; its first turn starts when the parent's turn ends."
+    },
+    {
+      "type": "child.report",
+      "graph": "cmd-assignments-child-report",
+      "action": "entity:asgAssignment.update",
+      "title": "A child reports",
+      "description": "Records in the target assignment's journal that its child (child) ended (49c-1), sent by the app's onEnded trigger: its status and result or error, once; gives back what the child did not spend of its budget and adds what it spent."
+    },
+    {
+      "type": "agent.heard",
+      "graph": "cmd-assignments-agent-heard",
+      "action": "entity:asgAssignment.update",
+      "title": "Pass on a reply",
+      "description": "Puts a reply in the target assignment's home thread (message, a Nexus message's id) into its journal (49b-1), from its agent: a member's reply is a steer note that wakes it after quietSeconds when it waits; an outsider's is a note marked unverified that steers nothing. Once per message."
+    },
+    {
+      "type": "agent.message",
+      "graph": "cmd-assignments-agent-message",
+      "action": "entity:asgAssignment.update",
+      "title": "Message another assignment",
+      "description": "Sends the target assignment a message from another assignment of its tree (49b-1), from that one's agent in a running turn (from, text): its next turn reads it among its steer notes, it wakes when it waits, and its home thread shows it."
+    },
+    {
+      "type": "board.open",
+      "graph": "cmd-assignments-board-open",
+      "action": "entity:asgAssignment.update",
+      "title": "Open a board",
+      "description": "Opens a board for a role or sub-team in the target assignment's tree (49e-1), from its agent in a running turn: title, role. It is <root>-board-<slug>, on the target alone until sub-assignments are spawned onto it."
+    },
+    {
+      "type": "board.commit",
+      "graph": "cmd-assignments-board-commit",
+      "action": "entity:asgBoard.update",
+      "title": "Commit a board",
+      "description": "Commits the target board's draft as its next version (49e-1), <board>-v<n>, with a summary: by a person on it, or by the agent of an assignment on it (assignment) during its turn. Refused when the draft did not change since the last version. The app then describes the version's changes."
+    },
+    {
+      "type": "board.setDiff",
+      "graph": "cmd-assignments-board-setDiff",
+      "action": "entity:asgBoardVersion.update",
+      "title": "Write a version's changes",
+      "description": "Writes the target board version's semantic diff (diff) or why it could not be made (error), from the app's boardDiff job only (49e-1)."
+    },
+    {
+      "type": "board.discuss",
+      "graph": "cmd-assignments-board-discuss",
+      "action": "entity:asgDiscussion.create",
+      "title": "Start a discussion",
+      "description": "Starts a discussion on a board (49e-2): board, text, quote (draft text it is about), mentions (assignments on the board to answer), suggestion {find, replace}; by a person on the board or an agent of an assignment on it in its turn (assignment)."
+    },
+    {
+      "type": "board.reply",
+      "graph": "cmd-assignments-board-reply",
+      "action": "entity:asgDiscussion.update",
+      "title": "Reply in a discussion",
+      "description": "Posts in the target discussion (49e-2): text, mentions, assignment (an agent's), as board.discuss allows."
+    },
+    {
+      "type": "board.resolve",
+      "graph": "cmd-assignments-board-resolve",
+      "action": "entity:asgDiscussion.update",
+      "title": "Resolve a discussion",
+      "description": "Resolves the target discussion (49e-2), by someone on its board."
+    },
+    {
+      "type": "board.apply",
+      "graph": "cmd-assignments-board-apply",
+      "action": "entity:asgDiscussion.update",
+      "title": "Apply a suggestion",
+      "description": "Has the app apply the target discussion's suggestion to the board's draft (49e-2), by someone on its board; the app's job edits it in and posts the outcome."
+    },
+    {
+      "type": "board.applied",
+      "graph": "cmd-assignments-board-applied",
+      "action": "entity:asgDiscussion.update",
+      "title": "A suggestion applied",
+      "description": "Records the outcome of applying the target discussion's suggestion (49e-2), from the app's job only."
+    },
+    {
+      "type": "board.claim",
+      "graph": "cmd-assignments-board-claim",
+      "action": "entity:asgClaim.create",
+      "title": "Claim an item",
+      "description": "Claims an item of a board for an assignment (49e-2), target <board>-c-<slug>: board, item, assignment; from its agent in its turn. Refused while another assignment holds it."
+    },
+    {
+      "type": "board.release",
+      "graph": "cmd-assignments-board-release",
+      "action": "entity:asgClaim.update",
+      "title": "Release a claim",
+      "description": "Releases the target claim (49e-2): by its holder's agent in a turn (assignment), or by the app when the holder ends."
+    },
+    {
+      "type": "agent.handOff",
+      "graph": "cmd-assignments-agent-handOff",
+      "action": "entity:asgAssignment.update",
+      "title": "Hand off",
+      "description": "Hands the target assignment to another agent (49e-2), from its agent in a running turn: agent, agentEntity, note. Done when the turn ends: the next turn is the new agent's, with the plan, journal and boards kept."
+    },
+    {
+      "type": "turn.call",
+      "graph": "cmd-assignments-turn-call",
+      "action": "entity:asgCall.create",
+      "title": "Record a call",
+      "description": "Records one model call or tool call of the running turn n of the target assignment in its transcript (49a-3), from its agent's recorder: an asgCall <id>-t<n>-c<seq>. Refused unless the sender is its agent and turn n is running."
     }
   ],
   "tools": [
@@ -165,7 +281,112 @@
       "graph": "fn-assignments-wait",
       "title": "Wait before the next turn",
       "effect": "write",
-      "description": "Ends this turn in a wait: for (time, message or answer); minutes or until (RFC 3339) for how long at most; question and choices when you wait for an answer from your askers. You wake when it comes or when the time is up."
+      "description": "Ends this turn in a wait: for (time, message, answer or children); minutes or until (RFC 3339) for how long at most; question and choices when you wait for an answer from your askers; of (children's ids, all when left out) and need (all, any or a number) when you wait for your sub-assignments. You wake when it comes or when the time is up."
+    },
+    {
+      "name": "spawn",
+      "graph": "fn-assignments-spawn",
+      "title": "Spawn a sub-assignment",
+      "effect": "write",
+      "description": "Gives part of your assignment to a sub-assignment that works on its own in its own turns: goal, title, agent (yours when left out), costUsd and turns (taken from what your budget has left), mode (sync when you will wait for it, async when it reports back). Then wait for: children to collect its result, or carry on and read it in a later turn."
+    },
+    {
+      "name": "message",
+      "graph": "fn-assignments-message",
+      "title": "Message another assignment",
+      "effect": "write",
+      "description": "Sends a message to another assignment of your tree, such as your parent or one of your sub-assignments: to (its id), text. It reads it in its next turn, wakes if it waits, and it shows in its thread."
+    },
+    {
+      "name": "boardRead",
+      "graph": "fn-assignments-boardRead",
+      "title": "Read a board",
+      "effect": "read",
+      "description": "Reads a board of your tree you are on, now (your turn's prompt has them as they were when it started): board (its id; your tree's own when left out). Gives its draft, its last version's number and whether the draft changed since, and its last versions' summaries."
+    },
+    {
+      "name": "boardEdit",
+      "graph": "fn-assignments-boardEdit",
+      "title": "Edit a board",
+      "effect": "write",
+      "description": "Edits the draft of a board you are on, together with whoever has it open: board (your tree's own when left out); edits, [{find, replace}] where each find occurs exactly once in the draft; or append, Markdown to add at its end. Others see it at once; commit it with boardCommit when a part is settled."
+    },
+    {
+      "name": "boardCommit",
+      "graph": "fn-assignments-boardCommit",
+      "title": "Commit a board",
+      "effect": "write",
+      "description": "Commits a board's draft as its next version: board (your tree's own when left out), summary (what this version settles, in a sentence). Do it when findings or decisions on it are settled, not after every edit."
+    },
+    {
+      "name": "boardOpen",
+      "graph": "fn-assignments-boardOpen",
+      "title": "Open a board",
+      "effect": "write",
+      "description": "Opens a new board in your tree for a role or sub-team: title, role. Gives its id; spawn sub-assignments onto it with spawn's board so they share it."
+    },
+    {
+      "name": "discuss",
+      "graph": "fn-assignments-discuss",
+      "title": "Start a discussion on a board",
+      "effect": "write",
+      "description": "Starts a discussion on a board you are on: text; board (your tree's own when left out); quote, the draft text it is about; mentions, ids of assignments on the board to answer (they wake); suggestion {find, replace}, a change to the draft you propose. Gives its id."
+    },
+    {
+      "name": "reply",
+      "graph": "fn-assignments-reply",
+      "title": "Reply in a discussion",
+      "effect": "write",
+      "description": "Posts in a discussion of a board you are on: discussion (its id), text, mentions (assignment ids to answer)."
+    },
+    {
+      "name": "resolve",
+      "graph": "fn-assignments-resolve",
+      "title": "Resolve a discussion",
+      "effect": "write",
+      "description": "Resolves a discussion of a board you are on: discussion."
+    },
+    {
+      "name": "applySuggestion",
+      "graph": "fn-assignments-applySuggestion",
+      "title": "Apply a suggestion",
+      "effect": "write",
+      "description": "Applies a discussion's suggestion to its board's draft: discussion. The app edits it in shortly and posts whether it applied."
+    },
+    {
+      "name": "claim",
+      "graph": "fn-assignments-claim",
+      "title": "Claim an item",
+      "effect": "write",
+      "description": "Claims an item on a board you are on before working on it, so no other assignment of your tree takes it too: item (what, in a few words, the same words others would use), board (your tree's own when left out). Refused while another holds it; released when you finish."
+    },
+    {
+      "name": "release",
+      "graph": "fn-assignments-release",
+      "title": "Release a claim",
+      "effect": "write",
+      "description": "Releases an item you claimed: item, board (your tree's own when left out)."
+    },
+    {
+      "name": "handOff",
+      "graph": "fn-assignments-handOff",
+      "title": "Hand off to another agent",
+      "effect": "write",
+      "description": "Hands this assignment to another agent you may use, when you lack a tool or grant it needs: agent (its id), agentEntity (its record's type; yours when left out), note (what it should know). Its plan, journal and boards stay; end your turn after it."
+    },
+    {
+      "name": "agents",
+      "graph": "fn-assignments-agents",
+      "title": "Agents to give work to",
+      "effect": "read",
+      "description": "Lists the agents you may give sub-assignments to, each with its id, entity type and what it does: read it before you spawn, and give each part to the agent whose description fits it."
+    },
+    {
+      "name": "rework",
+      "graph": "fn-assignments-rework",
+      "title": "Ask for rework",
+      "effect": "write",
+      "description": "Asks for a sub-assignment of yours that ended short of its goal to be done again: child (its id), feedback (what to change), costUsd and turns (out of what your budget has left). A new sub-assignment on the same agent gets its goal, its result and your feedback; wait for it as for any other."
     },
     {
       "name": "finish",
@@ -193,7 +414,11 @@
         "entity:asgStep.*",
         "entity:asgWait.*",
         "entity:asgEntry.*",
-        "entity:asgCall.*"
+        "entity:asgCall.*",
+        "entity:asgBoard.*",
+        "entity:asgBoardVersion.*",
+        "entity:asgDiscussion.*",
+        "entity:asgClaim.*"
       ]
     },
     {
@@ -212,7 +437,18 @@
         "entity:asgWait.read",
         "entity:asgEntry.read",
         "entity:asgEntry.create",
-        "entity:asgCall.read"
+        "entity:asgCall.read",
+        "entity:asgBoard.read",
+        "entity:asgBoard.create",
+        "entity:asgBoard.update",
+        "entity:asgBoardVersion.read",
+        "entity:asgBoardVersion.create",
+        "entity:asgDiscussion.read",
+        "entity:asgDiscussion.create",
+        "entity:asgDiscussion.update",
+        "entity:asgClaim.read",
+        "entity:asgClaim.create",
+        "entity:asgClaim.update"
       ]
     },
     {
@@ -262,13 +498,36 @@
         "entity:asgEntry.read",
         "entity:asgEntry.create",
         "entity:asgEntry.update",
-        "entity:asgCall.read"
+        "entity:asgCall.read",
+        "entity:asgCall.create",
+        "entity:asgAssignment.create"
       ],
       "rowRules": {
         "asgStep": "principal.hasRole('assignee', record.assignment)",
         "asgWait": "principal.hasRole('assignee', record.assignment)",
         "asgEntry": "principal.hasRole('assignee', record.assignment)",
-        "asgCall": "principal.hasRole('assignee', record.assignment)"
+        "asgCall": "principal.hasRole('assignee', record.assignment)",
+        "asgAssignment": "principal.hasRole('assignee', record.parent ?? '')"
+      }
+    },
+    {
+      "id": "boardMember",
+      "title": "Board member",
+      "agentWarning": "It lets the agent read and edit one board of an assignment tree and read its versions.",
+      "description": "Granted by the app on one board (49e-1) to the agents and people of the assignments on it: reads and edits its draft and reads its versions",
+      "actions": [
+        "entity:asgBoard.read",
+        "entity:asgBoard.update",
+        "entity:asgBoardVersion.read",
+        "entity:asgDiscussion.read",
+        "entity:asgDiscussion.create",
+        "entity:asgDiscussion.update",
+        "entity:asgClaim.read"
+      ],
+      "rowRules": {
+        "asgBoardVersion": "principal.hasRole('boardMember', record.board)",
+        "asgDiscussion": "principal.hasRole('boardMember', record.board)",
+        "asgClaim": "principal.hasRole('boardMember', record.board)"
       }
     }
   ],
@@ -278,6 +537,42 @@
       "graph": "assignments-onAssignment",
       "title": "An assignment was given",
       "description": "Grants the asker, the followers and the agent their roles on a new assignment, as the app."
+    },
+    {
+      "id": "onEnded",
+      "graph": "assignments-onEnded",
+      "title": "An assignment ended",
+      "description": "When an assignment ends (49c-1): reports a child's end to its parent (child.report) and, when it was cancelled, cancels its children still running, as the app."
+    },
+    {
+      "id": "onBoard",
+      "graph": "assignments-onBoard",
+      "title": "A board was made or joined",
+      "description": "Grants the agents and people on a board the Board member role on it, as the app (49e-1)."
+    },
+    {
+      "id": "onBoardVersion",
+      "graph": "assignments-onBoardVersion",
+      "title": "A board version was committed",
+      "description": "Enqueues the job describing a new board version's changes, once per version, as the app (49e-1)."
+    },
+    {
+      "id": "onDiscussion",
+      "graph": "assignments-onDiscussion",
+      "title": "A suggestion is to be applied",
+      "description": "Enqueues the job applying a discussion's suggestion to its board's draft, as the app, once per request (49e-2)."
+    },
+    {
+      "id": "onHandOff",
+      "graph": "assignments-onHandOff",
+      "title": "An assignment was handed off",
+      "description": "Grants the new agent the Assignee role on a handed-off assignment and puts it on the assignment's boards, as the app (49e-2)."
+    },
+    {
+      "id": "onClaimsEnded",
+      "graph": "assignments-onClaimsEnded",
+      "title": "Claims of an ended assignment",
+      "description": "Releases the claims an assignment holds when it ends, as the app (49e-2)."
     }
   ],
   "settings": {
@@ -361,6 +656,22 @@
       "standingUsdPerDay": 1
     }
   },
+  "queries": [
+    {
+      "name": "transcript",
+      "graph": "qry-assignments-transcript",
+      "description": "An assignment's transcript (49a-3), live: every model call and tool call of its turns in order, or of one turn ({assignment, turn?}): [{id, turn, seq, kind, title, model, system, messages, tools, reply, tool, args, output, approval, status, error, tokensIn, tokensOut, costUsd, startedAt, ms}], read as the viewer."
+    }
+  ],
+  "ephemeral": [
+    {
+      "topic": "live",
+      "title": "A turn, live",
+      "description": "The model call under way in an assignment's running turn (49a-3), keyed by the assignment's id: {turn, step, text (its text so far, the last 8 KB), running: [{id, name, status, args}]}, sent by its agent's recorder at most every 0.4 s, never stored; the transcript keeps each call once it ends. Read by whoever may read the assignment",
+      "read": "entity:asgAssignment.read",
+      "write": "entity:asgAssignment.update"
+    }
+  ],
   "requires": {
     "primitives": [
       "mui",

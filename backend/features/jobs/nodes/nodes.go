@@ -48,7 +48,8 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Examples:    cognition.ConfigExample("jobs.enqueue", `{"graph":"mail-send"}`),
 		Config: json.RawMessage(`{"type":"object","properties":{
 			"graph":{"type":"string","title":"Graph","description":"The server.action graph the job runs, published (an app's own graphs run from its installed version)"},
-			"queue":{"type":"string","title":"Queue","description":"The queue it waits in; default when empty"}},"required":["graph"]}`),
+			"queue":{"type":"string","title":"Queue","description":"The queue it waits in; default when empty"},
+			"wallSeconds":{"type":"integer","title":"Run time","description":"How long, in seconds, its run may last, in place of the cognition section's maxWallSeconds (at most six hours), such as 3600 for an agent's turn","min":0}},"required":["graph"]}`),
 		Pins: cognition.Pins{
 			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
 				{ID: "inputs", Name: "Inputs", Type: cognition.Any, Optional: true, Description: "The graph's inputs, an object of its On call outputs by name"},
@@ -60,7 +61,10 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""), cognition.DataPin("id", "ID", "string", "The job's id, for Cancel job")},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
-			var c struct{ Graph, Queue string }
+			var c struct {
+				Graph, Queue string
+				WallSeconds  int `json:"wallSeconds"`
+			}
 			if err := x.Config(&c); err != nil {
 				return nil, "", err
 			}
@@ -120,10 +124,10 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 						return nil, "", err
 					}
 				}
-				h.Decision.Enqueue(live.Job{ID: id, Graph: c.Graph, Inputs: inputs, Queue: c.Queue, Key: key, RunAt: runAt, App: app, As: as.Ref()})
+				h.Decision.Enqueue(live.Job{ID: id, Graph: c.Graph, Inputs: inputs, Queue: c.Queue, Key: key, RunAt: runAt, App: app, As: as.Ref(), WallSeconds: c.WallSeconds})
 				return cognition.Values{"id": id}, cognition.Then, nil
 			}
-			j, err := d.Runner.Enqueue(x.ServiceArgs, jobs.Request{ID: id, Graph: c.Graph, Inputs: inputs, Queue: c.Queue, Key: key, RunAt: runAt, App: app, As: as.Ref()})
+			j, err := d.Runner.Enqueue(x.ServiceArgs, jobs.Request{ID: id, Graph: c.Graph, Inputs: inputs, Queue: c.Queue, Key: key, RunAt: runAt, App: app, As: as.Ref(), WallSeconds: c.WallSeconds})
 			if err != nil {
 				return nil, "", err
 			}

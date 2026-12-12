@@ -69,12 +69,26 @@ type RunArgs struct {
 	// OnCall hears every change of a call's status, from running (or
 	// awaiting, or client) to how it ended.
 	OnCall func(call ToolCall)
+	// OnModelCall hears each model call once it has answered (forge 49a-3:
+	// an assignment's transcript): the step, the request as sent (its
+	// messages are the whole history so far), the response and how long
+	// it took, busy tries included.
+	OnModelCall func(ModelCall)
 	// OnRetry hears that a model call the provider refused as busy will be
 	// tried again after wait (try counts from 1).
 	OnRetry func(try int, wait time.Duration, status int)
 	// Cite numbers a result's segments as the round's next citations; nil
 	// leaves them unnumbered.
 	Cite func(segments []retrieval.Scored) []retrieval.Scored
+}
+
+// ModelCall is one model call of a loop, as OnModelCall hears it.
+type ModelCall struct {
+	Step     int
+	Request  chatservice.CompleteArgs
+	Response chatservice.CompleteResponse
+	Started  time.Time
+	Took     time.Duration
 }
 
 // Outcome is how the loop ended.
@@ -119,7 +133,11 @@ func (l Loop) Run(args RunArgs) Outcome {
 		if final {
 			req.ToolChoice = chatservice.ToolChoiceNone
 		}
+		started := time.Now()
 		resp := l.completeRetrying(args, req, len(texts) > 0, &out)
+		if args.OnModelCall != nil {
+			args.OnModelCall(ModelCall{Step: step, Request: req, Response: resp, Started: started, Took: time.Since(started)})
+		}
 		out.Steps++
 		out.Usage = append(out.Usage, resp.Usage)
 		out.Response = resp

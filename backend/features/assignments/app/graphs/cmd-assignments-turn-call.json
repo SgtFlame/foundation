@@ -1,0 +1,308 @@
+{
+  "id": "cmd-assignments-turn-call",
+  "name": "assignments.turn.call",
+  "description": "Records one model call or tool call of the running turn n of the target assignment in its transcript (forge 49a-3), from its agent's recorder (fn-assignments-recordCall, which the Agent node hands each call as it ends): an asgCall \u003cid\u003e-t\u003cn\u003e-c\u003cseq\u003e holding the call whole. Refused unless the sender is its agent and turn n is the one running.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "turn.call",
+    "title": "Record a call",
+    "description": "Records one model call or tool call of the running turn n of the target assignment in its transcript (forge 49a-3), from its agent's recorder: an asgCall \u003cid\u003e-t\u003cn\u003e-c\u003cseq\u003e. Refused unless the sender is its agent and turn n is the one running.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "turn": {
+          "type": "number",
+          "description": "The turn it belongs to, the one running"
+        },
+        "call": {
+          "type": "object",
+          "description": "The call as the Agent node's recorder gives it: kind model (seq, step, model, system, tools, messages, reply, toolCalls, status, error, tokensIn, tokensOut, costUsd, startedAt, ms) or tool (seq, step, id, tool, title, args, output, summary, status, approval, error, startedAt, ms)"
+        }
+      },
+      "required": [
+        "turn",
+        "call"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet c = a.call ?? {};\nlet n = int(a.turn ?? 0);\nlet k = string(c.kind ?? \"\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet model = k == \"model\";\nlet st = model ? (int(c.status ?? 0) \u003c 300 ? \"ok\" : string(int(c.status ?? 0))) : string(c.status ?? \"\");\n{problem: a0 == nil ? \"there is no assignment \" + target\n  : !isAgent ? \"only its agent records its calls, in a turn\"\n  : !(a0?.turnOpen ?? false) || int(a0?.turn ?? 0) != n ? \"turn \" + string(n) + \" is not running\"\n  : !(k in [\"model\", \"tool\"]) ? \"a call is a model call or a tool call\"\n  : int(c.seq ?? 0) \u003c 1 ? \"a call needs its place in the turn, seq\"\n  : \"\",\n id: target + \"-t\" + string(n) + \"-c\" + string(int(c.seq ?? 0)),\n values: {assignment: target, turn: n, seq: int(c.seq ?? 0), kind: k,\n   title: model ? string(c.model ?? \"\") : string(c.title ?? \"\") != \"\" ? string(c.title) : string(c.tool ?? \"\"),\n   model: model ? string(c.model ?? \"\") : \"\", system: model ? string(c.system ?? \"\") : \"\",\n   messages: model ? c.messages ?? [] : nil, tools: model ? c.tools ?? nil : nil, reply: model ? string(c.reply ?? \"\") : string(c.summary ?? \"\"),\n   tool: model ? \"\" : string(c.tool ?? \"\"), args: model ? (len(c.toolCalls ?? []) \u003e 0 ? {toolCalls: c.toolCalls} : nil) : c.args,\n   output: model ? nil : c.output, approval: string(c.approval ?? \"\"), status: st, error: string(c.error ?? \"\"),\n   tokensIn: int(c.tokensIn ?? 0), tokensOut: int(c.tokensOut ?? 0), costUsd: float(c.costUsd ?? 0),\n   startedAt: string(c.startedAt ?? \"\") != \"\" ? c.startedAt : nil, ms: int(c.ms ?? 0)}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "cvals",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.values"
+      }
+    },
+    {
+      "id": "rec",
+      "type": "records.create",
+      "title": "The call",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgCall"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cvals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "rec",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cvals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rec",
+        "pin": "values"
+      }
+    }
+  ]
+}

@@ -1,0 +1,349 @@
+{
+  "id": "assignments-applySuggestion",
+  "name": "Apply a suggestion",
+  "description": "The job applying a discussion's suggestion to its board's draft, as the app (forge 49e-2): Edit text together with the suggestion's find and replace, so whoever has the draft open sees it at once, then board.applied with the outcome. A discussion no longer applying is left alone.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "discussion",
+            "type": "string",
+            "optional": false,
+            "description": "The discussion's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "did",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "(discussion ?? \"\") == \"\" ? \"none\" : discussion"
+      }
+    },
+    {
+      "id": "d",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgDiscussion"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(d?.status ?? \"\") == \"applying\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "entity",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asgBoard\""
+      }
+    },
+    {
+      "id": "bid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(d?.board ?? \"none\")"
+      }
+    },
+    {
+      "id": "edits",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "[{find: string(d?.suggestion?.find ?? \"\"), replace: string(d?.suggestion?.replace ?? \"\")}]"
+      }
+    },
+    {
+      "id": "edit",
+      "type": "collab.edit",
+      "title": "Edit it into the draft",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "field": "markdown"
+      }
+    },
+    {
+      "id": "okArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{problem: \"\"}"
+      }
+    },
+    {
+      "id": "done",
+      "type": "live.sendCommand",
+      "title": "It applied",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.board.applied"
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{problem: string(error ?? \"it could not apply\")}"
+      }
+    },
+    {
+      "id": "failed",
+      "type": "live.sendCommand",
+      "title": "It did not apply",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.board.applied"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "discussion"
+      },
+      "to": {
+        "node": "did",
+        "pin": "discussion"
+      }
+    },
+    {
+      "from": {
+        "node": "did",
+        "pin": "value"
+      },
+      "to": {
+        "node": "d",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "d",
+        "pin": "record"
+      },
+      "to": {
+        "node": "go",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "d",
+        "pin": "record"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "d",
+        "pin": "record"
+      },
+      "to": {
+        "node": "edits",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "edits",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "edits"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "did",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "okArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "error"
+      },
+      "to": {
+        "node": "why",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "did",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "args"
+      }
+    }
+  ]
+}

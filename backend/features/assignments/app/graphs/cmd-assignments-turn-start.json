@@ -1,20 +1,24 @@
 {
   "id": "cmd-assignments-turn-start",
   "name": "assignments.turn.start",
-  "description": "Starts turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: refused unless the sender is its agent, it is planning, working or woken from its wait (a steer note or answer came, or the wait timed out), and n is its next turn, or the one running when a job is retried. The turn's journal entry is \u003cid\u003e-t\u003cn\u003e; a wait it wakes from is marked met.",
+  "description": "Starts turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: refused unless the sender is its agent, it is planning, working or woken from its wait (a steer note or answer came, or the wait timed out), and n is its next turn, or the one running when a job is retried. The turn's journal entry is \u003cid\u003e-t\u003cn\u003e; a wait it wakes from is marked met. A wait on its children is met once enough of them ended (49c-1), and a child's end counts as a message.",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
   "spec": {
     "command": "turn.start",
     "title": "Start a turn",
-    "description": "Starts turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: refused unless the sender is its agent, it is planning, working or woken from its wait (a steer note or answer came, or the wait timed out), and n is its next turn, or the one running when a job is retried. The turn's journal entry is \u003cid\u003e-t\u003cn\u003e; a wait it wakes from is marked met.",
+    "description": "Starts turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: refused unless the sender is its agent, it is planning, working or woken from its wait (a steer note or answer came, or the wait timed out), and n is its next turn, or the one running when a job is retried. The turn's journal entry is \u003cid\u003e-t\u003cn\u003e; a wait it wakes from is marked met. A wait on its children is met once enough of them ended (49c-1), and a child's end counts as a message.",
     "args": {
       "type": "object",
       "properties": {
         "turn": {
           "type": "integer",
           "description": "The turn's number"
+        },
+        "ended": {
+          "type": "string",
+          "description": "A child whose end woke it (49c-1), counted as ended though its end may not be read yet"
         }
       },
       "required": [
@@ -67,7 +71,7 @@
       }
     },
     {
-      "id": "plan",
+      "id": "kq",
       "type": "data.expression",
       "position": {
         "x": 340,
@@ -75,14 +79,62 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet n = int(a.turn ?? 0);\nlet cur = int(a0?.turn ?? 0);\nlet again = open \u0026\u0026 n == cur;\nlet steered = int(a0?.pendingSteers ?? 0) \u003e 0;\nlet timedOut = st == \"waiting\" \u0026\u0026 !steered \u0026\u0026 string(a0?.waitUntil ?? \"\") != \"\" \u0026\u0026 date(string(a0?.waitUntil)) \u003c= date(clock);\nlet runnable = st in [\"planning\", \"working\"] || (st == \"waiting\" \u0026\u0026 (steered || timedOut));\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !isAgent ? \"only its agent starts its turns\"\n   : !(again || (!open \u0026\u0026 n == cur + 1)) ? \"turn \" + string(n) + \" is not its next turn\"\n   : !(again || runnable) ? \"it is \" + st + \", not ready for a turn\"\n   : \"\",\n fresh: !again,\n woke: !again \u0026\u0026 st == \"waiting\",\n waitId: target + \"-w\" + string(cur),\n waitSet: {met: true, metAt: stamp, timedOut: timedOut},\n set: again ? {lastTurnAt: stamp} : {turn: n, turnOpen: true, status: \"working\", decision: \"\", pendingSteers: 0, question: \"\", choices: nil, waitKind: \"\", lastTurnAt: stamp},\n entry: {assignment: target, turn: n, kind: \"turn\", text: \"\", byKind: \"agent\", byId: string(a0?.agent ?? \"\"), read: true, at: stamp}}"
+        "expr": "{where: {parent: target}, limit: 200}"
+      }
+    },
+    {
+      "id": "kids",
+      "type": "records.query",
+      "title": "Its sub-assignments",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "w0id",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-w\" + string(int(state?.turn ?? 0))"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "records.get",
+      "title": "The wait it may wake from",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgWait"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet n = int(a.turn ?? 0);\nlet cur = int(a0?.turn ?? 0);\nlet again = open \u0026\u0026 n == cur;\nlet steered = int(a0?.pendingSteers ?? 0) \u003e 0;\nlet wk = string(a0?.waitKind ?? \"\");\nlet kidsL = kids ?? [];\nlet justEnded = string(a.ended ?? \"\");\nlet endedIds = map(filter(kidsL, string(#.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"] || string(#._id) == justEnded), string(#._id));\nlet wof = w0?.of;\nlet ofIds = wof == nil || type(wof) == \"string\" ? map(kidsL, string(#._id)) : map(wof, string(#));\nlet doneN = len(filter(ofIds, # in endedIds));\nlet needS = string(w0?.need ?? \"all\");\nlet needN = needS == \"all\" ? len(ofIds) : needS == \"any\" ? 1 : int(needS);\nlet lastAt = string(a0?.lastTurnAt ?? \"\");\nlet kidsMet = st == \"waiting\" \u0026\u0026 wk == \"children\" \u0026\u0026 w0 != nil \u0026\u0026 !(w0?.met ?? false) \u0026\u0026 len(ofIds) \u003e 0 \u0026\u0026 doneN \u003e= min(needN, len(ofIds));\nlet kidMsg = st == \"waiting\" \u0026\u0026 wk == \"message\" \u0026\u0026 lastAt != \"\" \u0026\u0026 (justEnded in map(kidsL, string(#._id)) || any(kidsL, string(#.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"] \u0026\u0026 string(#.doneAt ?? \"\") != \"\" \u0026\u0026 date(string(#.doneAt)) \u003e date(lastAt)));\nlet timedOut = st == \"waiting\" \u0026\u0026 !steered \u0026\u0026 !kidsMet \u0026\u0026 !kidMsg \u0026\u0026 string(a0?.waitUntil ?? \"\") != \"\" \u0026\u0026 date(string(a0?.waitUntil)) \u003c= date(clock);\nlet runnable = st in [\"planning\", \"working\"] || (st == \"waiting\" \u0026\u0026 (steered || timedOut || kidsMet || kidMsg));\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !isAgent ? \"only its agent starts its turns\"\n   : !(again || (!open \u0026\u0026 n == cur + 1)) ? \"turn \" + string(n) + \" is not its next turn\"\n   : !(again || runnable) ? \"it is \" + st + \", not ready for a turn\"\n   : \"\",\n fresh: !again,\n woke: !again \u0026\u0026 st == \"waiting\",\n waitId: target + \"-w\" + string(cur),\n waitSet: {met: true, metAt: stamp, timedOut: timedOut},\n set: again ? {lastTurnAt: stamp} : {turn: n, turnOpen: true, status: \"working\", decision: \"\", pendingSteers: 0, question: \"\", choices: nil, waitKind: \"\", lastTurnAt: stamp},\n entry: {assignment: target, turn: n, kind: \"turn\", text: \"\", byKind: \"agent\", byId: string(a0?.agent ?? \"\"), read: true, at: stamp}}"
       }
     },
     {
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 0
       },
       "config": {
@@ -94,7 +146,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1020,
+        "x": 1700,
         "y": 0
       }
     },
@@ -102,7 +154,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 200
       },
       "config": {
@@ -114,7 +166,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 0
       }
     },
@@ -122,7 +174,7 @@
       "id": "set",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 400
       },
       "config": {
@@ -135,7 +187,7 @@
       "type": "records.update",
       "title": "The assignment",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 200
       },
       "config": {
@@ -147,7 +199,7 @@
       "type": "data.expression",
       "position": {
         "x": 340,
-        "y": 200
+        "y": 400
       },
       "config": {
         "type": "string",
@@ -158,7 +210,7 @@
       "id": "evals",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 600
       },
       "config": {
@@ -170,7 +222,7 @@
       "id": "fresh?",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 800
       },
       "config": {
@@ -183,7 +235,7 @@
       "type": "flow.branch",
       "title": "A new turn?",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 0
       }
     },
@@ -192,7 +244,7 @@
       "type": "records.create",
       "title": "The turn's journal entry",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -203,7 +255,7 @@
       "id": "woke?",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 1000
       },
       "config": {
@@ -216,7 +268,7 @@
       "type": "flow.branch",
       "title": "Woken from a wait?",
       "position": {
-        "x": 2380,
+        "x": 3060,
         "y": 0
       }
     },
@@ -224,7 +276,7 @@
       "id": "waitId",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 1200
       },
       "config": {
@@ -236,7 +288,7 @@
       "id": "waitSet",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 1400
       },
       "config": {
@@ -249,7 +301,7 @@
       "type": "records.update",
       "title": "Its wait is met",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 0
       },
       "config": {
@@ -586,6 +638,76 @@
       "to": {
         "node": "met",
         "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "kq",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "kq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kids",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "kids",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kids"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "w0id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "w0"
       }
     }
   ]

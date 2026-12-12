@@ -1,0 +1,337 @@
+{
+  "id": "fn-assignments-spawn",
+  "name": "Spawn a sub-assignment",
+  "description": "Spawns a sub-assignment of the assignment the agent's run is confined to (forge 49c-1): goal, title, agent (its own when left out) and agentEntity, costUsd and turns out of what its budget has left, mode (sync or async), board (a board it shares too, 49e-1), lead (to lead a sub-team, 49e-3). It starts when this turn ends; wait for it with wait for children.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "goal",
+            "type": "string",
+            "optional": false,
+            "description": "What the sub-assignment is to do"
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "optional": true,
+            "description": "What it is, in a few words"
+          },
+          {
+            "id": "agent",
+            "type": "string",
+            "optional": true,
+            "description": "The agent to give it to; yours when left out"
+          },
+          {
+            "id": "agentEntity",
+            "type": "string",
+            "optional": true,
+            "description": "The entity type of that agent's record"
+          },
+          {
+            "id": "costUsd",
+            "type": "number",
+            "optional": true,
+            "description": "Its budget in US dollars, out of what yours has left"
+          },
+          {
+            "id": "turns",
+            "type": "number",
+            "optional": true,
+            "description": "How many turns it may take"
+          },
+          {
+            "id": "mode",
+            "type": "string",
+            "optional": true,
+            "description": "sync when you will wait for it, async when it reports back"
+          },
+          {
+            "id": "board",
+            "type": "string",
+            "optional": true,
+            "description": "A board you are on that it shares too, besides your tree's own"
+          },
+          {
+            "id": "lead",
+            "type": "bool",
+            "optional": true,
+            "description": "true to have it lead a sub-team of its own, giving parts to other agents"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let reach = me ?? [];\nlen(reach) \u003e 0 ? string(reach[0].id ?? \"\") : \"\""
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "fromPairs(filter(toPairs({goal: goal, title: title, agent: agent, agentEntity: agentEntity, mode: mode, board: board, lead: lead == true ? true : nil, budget: fromPairs(filter(toPairs({costUsd: costUsd, turns: turns}), #[1] != nil))}), #[1] != nil \u0026\u0026 #[1] != \"\"))"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.agent.spawn"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "ok",
+            "name": "ok",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "reach"
+      },
+      "to": {
+        "node": "target",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "goal"
+      },
+      "to": {
+        "node": "args",
+        "pin": "goal"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "args",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "args",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "agentEntity"
+      },
+      "to": {
+        "node": "args",
+        "pin": "agentEntity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "costUsd"
+      },
+      "to": {
+        "node": "args",
+        "pin": "costUsd"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "turns"
+      },
+      "to": {
+        "node": "args",
+        "pin": "turns"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "mode"
+      },
+      "to": {
+        "node": "args",
+        "pin": "mode"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "ok"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "board"
+      },
+      "to": {
+        "node": "args",
+        "pin": "board"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "lead"
+      },
+      "to": {
+        "node": "args",
+        "pin": "lead"
+      }
+    }
+  ]
+}

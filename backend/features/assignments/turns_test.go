@@ -147,6 +147,8 @@ func TestBudgetPauses(t *testing.T) {
 func TestPausedDuringATurn(t *testing.T) {
 	f := setup(t) // held: turn 1 stays running
 	id := f.give(f.agent("Scout", ""), nil)
+	// turn 1 is at the model before it is paused, so releasing it answers it
+	f.eventually("turn 1 at the model", func() bool { return len(f.chat.seen()) > 0 })
 	f.okOn(ana, "assignments.pause", assignments.EntityAssignment, id, map[string]any{})
 	f.chat.hold(false)
 	f.chat.release <- struct{}{} // turn 1 answers

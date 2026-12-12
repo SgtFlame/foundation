@@ -1,0 +1,774 @@
+{
+  "id": "cmd-assignments-agent-heard",
+  "name": "assignments.agent.heard",
+  "description": "Puts a reply in the target assignment's home thread into its journal (forge 49b-1), from its agent (Nexus's assignmentHeard job sends it as the agent): message, the Nexus message's id, read here so nothing else is taken on trust; quietSeconds, how long a waiting assignment waits for more before it wakes. A person's reply, or a bridged one whose author is linked to a member, is a steer note its next turn reads first; anyone else's is a note marked unverified that steers nothing. Once per message (entry \u003cid\u003e-h\u003cmessage\u003e).",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "agent.heard",
+    "title": "Pass on a reply",
+    "description": "Puts a reply in the target assignment's home thread into its journal (forge 49b-1), from its agent (Nexus's assignmentHeard job sends it as the agent): message, the Nexus message's id, read here so nothing else is taken on trust; quietSeconds, how long a waiting assignment waits for more before it wakes. A person's reply, or a bridged one whose author is linked to a member, is a steer note its next turn reads first; anyone else's is a note marked unverified that steers nothing. Once per message (entry \u003cid\u003e-h\u003cmessage\u003e).",
+    "args": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "description": "The Nexus message, a reply in its home thread"
+        },
+        "quietSeconds": {
+          "type": "integer",
+          "description": "How many seconds a waiting assignment waits for more replies before it wakes, 0 to 600"
+        }
+      },
+      "required": [
+        "message"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgAssignment",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "mid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let m = trim(string(args?.message ?? \"\")); m == \"\" ? \"none\" : m"
+      }
+    },
+    {
+      "id": "nxEnt",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"nexusMessage\""
+      }
+    },
+    {
+      "id": "msg",
+      "type": "records.get",
+      "title": "The reply, as its agent reads it",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "mayWake",
+      "type": "authz.mayUseAgent",
+      "title": "May the sender run its agent",
+      "position": {
+        "x": 680,
+        "y": 200
+      }
+    },
+    {
+      "id": "wakeAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.agent ?? \"\")"
+      }
+    },
+    {
+      "id": "wake?",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "mayWake \u0026\u0026 (plan.steer \u0026\u0026 string(state?.status ?? \"\") == \"waiting\")"
+      }
+    },
+    {
+      "id": "ifWake",
+      "type": "flow.branch",
+      "title": "Wake it?",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "wakeId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + target + \"-heard-t\" + string(int(state?.turn ?? 0) + 1)"
+      }
+    },
+    {
+      "id": "wakeKey",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + target"
+      }
+    },
+    {
+      "id": "wakeDelay",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "let q = int(args?.quietSeconds ?? 0); string(q \u003c 0 ? 0 : q \u003e 600 ? 600 : q) + \"s\""
+      }
+    },
+    {
+      "id": "wakeIn",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: target, turn: 0}"
+      }
+    },
+    {
+      "id": "wake",
+      "type": "jobs.enqueue",
+      "title": "Its next turn, as its agent",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-turn",
+        "wallSeconds": 3600
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet mine = string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\");\nlet r = msg ?? {};\nlet home = string(a0?.homeThread ?? \"\");\nlet person = string(r.author ?? \"\");\nlet member = person != \"\" ? person : string(r.standing ?? \"\") == \"member\" ? string(r.linkedUser ?? \"\") : \"\";\nlet text = trim(string(r.text ?? \"\"));\nlet short = len(text) \u003e 4000 ? text[:4000] + \"…\" : text;\nlet who = string(r.authorName ?? \"\") != \"\" ? string(r.authorName) : \"someone outside\";\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !mine ? \"only its agent passes on what its thread hears\"\n   : ended ? \"it has already ended (\" + st + \")\"\n   : msg == nil ? \"there is no message \" + mid + \" its agent may read\"\n   : home == \"\" || string(r.parent ?? \"\") != home ? \"the message is not a reply in its home thread\"\n   : string(r.agent ?? \"\") != \"\" ? \"an agent's message steers nothing\"\n   : (r.deleted ?? false) || text == \"\" ? \"the message has no text\"\n   : \"\",\n steer: member != \"\",\n set: member != \"\" ? {pendingSteers: int(a0?.pendingSteers ?? 0) + 1, lastSteerAt: stamp} : {pendingSteers: int(a0?.pendingSteers ?? 0)},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: member != \"\" ? \"steer\" : \"heard\", text: member != \"\" ? short : who + \" (not verified): \" + short,\n          byKind: \"person\", byUser: member != \"\" ? member : nil, standing: member != \"\" ? \"member\" : (string(r.standing ?? \"\") != \"\" ? string(r.standing) : \"outside\"), read: member == \"\", at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The assignment",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-h\" + mid"
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Its journal entry",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "mid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "nxEnt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "wakeDelay",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wakeId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "wakeId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "wakeAgent",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayWake",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "mayWake",
+        "pin": "allowed"
+      },
+      "to": {
+        "node": "wake?",
+        "pin": "mayWake"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "wake?",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "log",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifWake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wake?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifWake",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wakeKey",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wakeIn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "ifWake",
+        "pin": "true"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeDelay",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "delay"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wake",
+        "pin": "as"
+      }
+    }
+  ]
+}

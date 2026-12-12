@@ -205,6 +205,9 @@ type Job struct {
 	App string `json:"app,omitempty"`
 	// As is who the job runs as: the command's principal.
 	As features.PrincipalRef `json:"as"`
+	// WallSeconds, when set, is how long its run may last, in place of the
+	// cognition section's maxWallSeconds (forge 49a-3: an agent's turn).
+	WallSeconds int `json:"wallSeconds,omitempty"`
 }
 
 // Outbox holds the jobs a decision enqueues, shared by the decision's
