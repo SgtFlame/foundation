@@ -164,6 +164,11 @@ type Role struct {
 	// (forge 26l-2a: the People app's Member, so everyone reads profiles);
 	// guests hold it only when Guests is set too.
 	Members bool `json:"members,omitempty"`
+	// AppRuns lets the app's own triggers and jobs run an agent that holds
+	// the role (forge 49e-3: the Assignments app wakes a parent's agent
+	// when a child on another agent ends). Only agents holding it are
+	// reached, never others, and each run stays held to the agent's grants.
+	AppRuns bool `json:"appRuns,omitempty"`
 }
 
 // Settings become the configuration section app.<id> when the app is

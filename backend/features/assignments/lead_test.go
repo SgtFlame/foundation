@@ -11,8 +11,8 @@ import (
 // Forge 49e-3: a lead assignment runs the Lead's graph: it lists the
 // agents it may give work to with their descriptions, spawns a part to
 // the one that fits, reviews its result, asks for rework and finishes once
-// the rework is good. Sub-assignments on another agent wake it only when
-// its wait times out (until 49i), so it waits with minutes.
+// the rework is good. A sub-assignment on another agent wakes it as it
+// ends: the app runs the lead's agent through its Assignee role (appRuns).
 func TestLead(t *testing.T) {
 	f := setup(t)
 	f.chat.hold(false)
@@ -27,9 +27,9 @@ func TestLead(t *testing.T) {
 	f.chat.route("## Assignment: Launch\n",
 		toolCall("assignments.agents", `{}`),
 		toolCall("assignments.spawn", fmt.Sprintf(`{"goal":"Write the launch copy","title":"Copy","agent":%q,"agentEntity":"bot","costUsd":0.5}`, writer)),
-		toolCall("assignments.wait", `{"for":"children","minutes":0.05}`), say("Gave the copy to the writer."),
+		toolCall("assignments.wait", `{"for":"children"}`), say("Gave the copy to the writer."),
 		toolCall("assignments.rework", fmt.Sprintf(`{"child":%q,"feedback":"Shorter, one paragraph"}`, id+"-k1")),
-		toolCall("assignments.wait", `{"for":"children","minutes":0.05}`), say("Asked for a shorter draft."),
+		toolCall("assignments.wait", `{"for":"children"}`), say("Asked for a shorter draft."),
 		toolCall("assignments.finish", `{"result":"Launch copy written"}`), say("Done."),
 	)
 	f.chat.route("## Assignment: Copy\n", toolCall("assignments.finish", `{"result":"Draft v1, three paragraphs"}`), say("Wrote it."))

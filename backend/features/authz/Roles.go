@@ -49,6 +49,9 @@ type Role struct {
 	// Members tells that every member of the role's tenant holds an app
 	// role without a grant (forge 26l-2a; guests only with Guests).
 	Members bool
+	// AppRuns tells that the app's own principal may run an agent holding
+	// this app role (forge 49e-3, MayUseAgent).
+	AppRuns bool
 }
 
 // Holds tells whether the role contains permission.

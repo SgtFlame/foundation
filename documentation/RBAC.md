@@ -288,3 +288,7 @@ An agent of the tenant holds the app roles with `members: true` as a member does
 ## Changed in forge 62m-2a
 
 `authz.HasRole` (row rules' `principal.hasRole`) gives false for a retired agent, as `Check` already refused one: an agent whose record is deleted holds no role, whatever grants remain (a page keeper's, `documentation/Docs.md` › *Built in forge 62m-2a*).
+
+## Changed in forge 49e-3
+
+An app manifest's role may set `appRuns` (`apps.Role.AppRuns`, kept as `CustomRole.AppRuns` and `Role.AppRuns`): the app's own principal (its triggers and jobs) may then run, through `MayUseAgent` and `AsAgent`, any agent that holds a grant of that role, and no other agent. The run is still the agent held to its own grants, acting for the agent's creator. The Assignments app marks `assignee` so, to wake a parent's agent when a sub-assignment on another agent ends. Mark a role `appRuns` only when the app hands that role to an agent to do work the app must resume.
