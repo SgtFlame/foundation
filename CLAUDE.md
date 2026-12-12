@@ -326,3 +326,5 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 **A guest's home** (forge 68d-2, `documentation/MultiTenant.md` › *Changed in forge 68d-2*): what a guest sees across tenants is `guest.home`, a `Tenantless` query that runs each tenant's own queries as the guest there; a guest subscription naming no tenant opens nothing else, and a guest's name and avatar live on their `User`, the same in every tenant.
 
 **Global spaces** (forge 68e-1, `documentation/Nexus.md` › *Changed in forge 68e-1*): the global tenant (2) has no members; people act there only as its guests or, from their own tenant's connection, as a *Global spaces administrator* (a role `Pinned` to it), and a members audience there means every Axiom member (`authz.IsMember`). A member joins a global space only through `nexus.global.join`.
+
+**Space documents** (forge 68r-1, `documentation/Nexus.md` › *Changed in forge 68r-1*): a Nexus space's or channel's document is edited only in its `nexusDoc` room, whose saves the app commits with who and when, and read through `nexus.doc`; draw it with `doc.pinnedHeader`, marking it seen on `expand`.
