@@ -2,7 +2,7 @@
   "id": "assignments",
   "name": "Assignments",
   "icon": "assignment",
-  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). Each tree shares boards its agents and people edit together and commit as versions (49e-1). A library app other apps' agents take assignments in.",
+  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). Each tree shares boards its agents and people edit together and commit as versions (49e-1). A library app other apps' agents take assignments in; a step only a person can do is asked of them as a sub-assignment, a Tasks task or a notification with Done, waited on like any other (49c-2).",
   "entities": [
     "asgAssignment",
     "asgStep",
@@ -168,6 +168,27 @@
       "action": "entity:asgAssignment.update",
       "title": "A child reports",
       "description": "Records in the target assignment's journal that its child (child) ended (49c-1), sent by the app's onEnded trigger: its status and result or error, once; gives back what the child did not spend of its budget and adds what it spent."
+    },
+    {
+      "type": "agent.askPerson",
+      "graph": "cmd-assignments-agent-askPerson",
+      "action": "entity:asgAssignment.update",
+      "title": "Ask a person",
+      "description": "Asks a person to do a step of the target assignment during its running turn (49c-2), from its agent: a sub-assignment <id>-k<n> with the person and no agent, waiting until they are done; the person is its asker, a follower or someone who steered it in its thread, never a guest. due, when it is due; step, the plan step it does; task, the Tasks task the agent made for it (else the person is notified with Done)."
+    },
+    {
+      "type": "person.done",
+      "graph": "cmd-assignments-person-done",
+      "action": "entity:asgAssignment.update",
+      "title": "Done with a person's step",
+      "description": "Ends a person's step (49c-2): outcome done or declined from the person, or from the app done (its task was completed), declined (dismissed), timedOut or cancelled (its parent ended); note, what they say. Its end wakes the parent."
+    },
+    {
+      "type": "person.set",
+      "graph": "cmd-assignments-person-set",
+      "action": "entity:asgAssignment.update",
+      "title": "Keep a person's step",
+      "description": "Keeps what the app knows of a person's step (49c-2), from the app: task (cleared when Tasks went away and the person was notified instead) and reminders sent."
     },
     {
       "type": "agent.heard",
@@ -403,6 +424,13 @@
       "description": "Asks for a sub-assignment of yours that ended short of its goal to be done again: child (its id), feedback (what to change), costUsd and turns (out of what your budget has left). A new sub-assignment on the same agent gets its goal, its result and your feedback; wait for it as for any other."
     },
     {
+      "name": "askPerson",
+      "graph": "fn-assignments-askPerson",
+      "title": "Ask a person",
+      "effect": "write",
+      "description": "Asks a person to do a step only they can (a decision, an approval, something done by hand): person (a user id: your asker, a follower, or someone who steered you in your thread), what to do, title, due (YYYY-MM-DD), project (a Tasks project's id, to make it a task there; else they get a notification with Done), step (your plan step it does), mode. It is a sub-assignment: wait for: children to collect what they say."
+    },
+    {
       "name": "finish",
       "graph": "fn-assignments-finish",
       "title": "Finish the assignment",
@@ -588,6 +616,12 @@
       "graph": "assignments-onClaimsEnded",
       "title": "Claims of an ended assignment",
       "description": "Releases the claims an assignment holds when it ends, as the app (49e-2)."
+    },
+    {
+      "id": "onPersonStep",
+      "graph": "assignments-onPersonStep",
+      "title": "A step was asked of a person",
+      "description": "Notifies the person of a step asked of them with a Done button unless it is a Tasks task, and starts the app's check of it (its task, reminders, timeout), as the app."
     }
   ],
   "settings": {

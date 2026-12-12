@@ -1,0 +1,888 @@
+{
+  "id": "fn-assignments-askPerson",
+  "name": "Ask a person",
+  "description": "Asks a person to do a step of the assignment the agent's run is confined to (forge 49c-2): person (a user id), what (what to do), title, due (YYYY-MM-DD), project (a Tasks project's id: the step becomes a task there, made as the agent with tasks.create, assigned to the person and linked back; without one, or when Tasks refuses, the person gets a notification with Done), step (the plan step it does) and mode. Gives the sub-assignment's id, the task if one was made and why not. Wait for it with wait for children.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "variables": [
+    {
+      "id": "cid",
+      "name": "Sub-assignment id",
+      "type": "string",
+      "description": "The sub-assignment's id, read before it is made"
+    },
+    {
+      "id": "task",
+      "name": "Task",
+      "type": "string",
+      "description": "The Tasks task made for it, if any"
+    },
+    {
+      "id": "terr",
+      "name": "Task error",
+      "type": "string",
+      "description": "Why no task was made"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "person",
+            "type": "string",
+            "optional": false,
+            "description": "The person's user id"
+          },
+          {
+            "id": "what",
+            "type": "string",
+            "optional": false,
+            "description": "What the person is to do"
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "optional": true,
+            "description": "What it is, in a few words"
+          },
+          {
+            "id": "due",
+            "type": "string",
+            "optional": true,
+            "description": "When it is due, YYYY-MM-DD"
+          },
+          {
+            "id": "project",
+            "type": "string",
+            "optional": true,
+            "description": "A Tasks project's id, to make it a task there"
+          },
+          {
+            "id": "step",
+            "type": "string",
+            "optional": true,
+            "description": "Your plan step it does"
+          },
+          {
+            "id": "mode",
+            "type": "string",
+            "optional": true,
+            "description": "sync when you will wait for it, async when you carry on"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let reach = me ?? [];\nlen(reach) \u003e 0 ? string(reach[0].id ?? \"\") : \"\""
+      }
+    },
+    {
+      "id": "asgEntity",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asgAssignment\""
+      }
+    },
+    {
+      "id": "parent",
+      "type": "records.get",
+      "title": "The assignment, before the step is added",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "nextId",
+      "type": "data.expression",
+      "title": "The sub-assignment's id to come",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-k\" + string(int(parent?.children ?? 0) + 1)"
+      }
+    },
+    {
+      "id": "keepCid",
+      "type": "data.setVariable",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "variable": "cid"
+      }
+    },
+    {
+      "id": "cidV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "variable": "cid"
+      }
+    },
+    {
+      "id": "hasProject",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "trim(string(project ?? \"\")) != \"\""
+      }
+    },
+    {
+      "id": "ifProject",
+      "type": "flow.branch",
+      "title": "A Tasks project named?",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "toolName",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tasks.create\""
+      }
+    },
+    {
+      "id": "taskArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let fl = trim(split(trim(string(what ?? \"\")), \"\\n\")[0]);\nlet t = trim(string(title ?? \"\")) != \"\" ? trim(string(title)) : (len(fl) \u003e 80 ? fl[:80] : fl);\nlet d = trim(string(due ?? \"\"));\nfromPairs(filter(toPairs({project: trim(string(project)), title: t, description: trim(string(what ?? \"\")), assignees: [trim(string(person ?? \"\"))], due: len(d) \u003e= 10 ? d[:10] : nil,\n  source: {link: \"workbench:asgAssignment/\" + cid, title: t, kind: \"assignment\"}}), #[1] != nil))"
+      }
+    },
+    {
+      "id": "makeTask",
+      "type": "tools.call",
+      "title": "The task, as the agent (tasks.create)",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "madeTask",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "result?.made == true ? string(result?.task ?? \"\") : \"\""
+      }
+    },
+    {
+      "id": "keepTask",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "variable": "task"
+      }
+    },
+    {
+      "id": "whyNot",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "result?.made == true ? \"\" : string(result?.error ?? \"Tasks refused\")"
+      }
+    },
+    {
+      "id": "keepErr",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "variable": "terr"
+      }
+    },
+    {
+      "id": "keepErr2",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "variable": "terr"
+      }
+    },
+    {
+      "id": "taskV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "variable": "task"
+      }
+    },
+    {
+      "id": "terrV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "variable": "terr"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "fromPairs(filter(toPairs({person: person, goal: what, title: title, due: due, step: step, mode: mode, task: task, taskError: terr}), #[1] != nil \u0026\u0026 #[1] != \"\"))"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.agent.askPerson"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "ok",
+            "name": "ok",
+            "type": "bool"
+          },
+          {
+            "id": "child",
+            "name": "child",
+            "type": "string"
+          },
+          {
+            "id": "task",
+            "name": "task",
+            "type": "string"
+          },
+          {
+            "id": "note",
+            "name": "note",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "note",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "task != \"\" ? \"It is task \" + task + \" in Tasks; it ends when they complete it. Wait for children to collect it.\"\n  : terr != \"\" ? \"No task was made (\" + terr + \"): they were notified with Done instead. Wait for children to collect it.\"\n  : \"They were notified with Done. Wait for children to collect it.\""
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "reach"
+      },
+      "to": {
+        "node": "target",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "parent",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "asgEntity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "parent",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "parent",
+        "pin": "record"
+      },
+      "to": {
+        "node": "nextId",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepCid",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "nextId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepCid",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "project"
+      },
+      "to": {
+        "node": "hasProject",
+        "pin": "project"
+      }
+    },
+    {
+      "from": {
+        "node": "keepCid",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifProject",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasProject",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifProject",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "what"
+      },
+      "to": {
+        "node": "taskArgs",
+        "pin": "what"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "taskArgs",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "due"
+      },
+      "to": {
+        "node": "taskArgs",
+        "pin": "due"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "project"
+      },
+      "to": {
+        "node": "taskArgs",
+        "pin": "project"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "person"
+      },
+      "to": {
+        "node": "taskArgs",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "cidV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "taskArgs",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "ifProject",
+        "pin": "true"
+      },
+      "to": {
+        "node": "makeTask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "toolName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeTask",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "taskArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeTask",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "makeTask",
+        "pin": "result"
+      },
+      "to": {
+        "node": "madeTask",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "makeTask",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepTask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "madeTask",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepTask",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "makeTask",
+        "pin": "result"
+      },
+      "to": {
+        "node": "whyNot",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "keepTask",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepErr",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "whyNot",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepErr",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "makeTask",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "keepErr2",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "makeTask",
+        "pin": "error"
+      },
+      "to": {
+        "node": "keepErr2",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "person"
+      },
+      "to": {
+        "node": "args",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "what"
+      },
+      "to": {
+        "node": "args",
+        "pin": "what"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "args",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "due"
+      },
+      "to": {
+        "node": "args",
+        "pin": "due"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "step"
+      },
+      "to": {
+        "node": "args",
+        "pin": "step"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "mode"
+      },
+      "to": {
+        "node": "args",
+        "pin": "mode"
+      }
+    },
+    {
+      "from": {
+        "node": "taskV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "task"
+      }
+    },
+    {
+      "from": {
+        "node": "terrV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "terr"
+      }
+    },
+    {
+      "from": {
+        "node": "ifProject",
+        "pin": "false"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepErr",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepErr2",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "ok"
+      }
+    },
+    {
+      "from": {
+        "node": "cidV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "child"
+      }
+    },
+    {
+      "from": {
+        "node": "taskV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "task"
+      }
+    },
+    {
+      "from": {
+        "node": "taskV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "note",
+        "pin": "task"
+      }
+    },
+    {
+      "from": {
+        "node": "terrV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "note",
+        "pin": "terr"
+      }
+    },
+    {
+      "from": {
+        "node": "note",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "note"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

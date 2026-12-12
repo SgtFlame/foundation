@@ -46,6 +46,30 @@
       "description": "The person it is given to, for a person's step (49c)"
     },
     {
+      "id": "due",
+      "name": "Due",
+      "type": "dateTime",
+      "description": "A person's step (49c-2): when it is due; reminders go out from then, once a day for three more days, and it times out a day after the last"
+    },
+    {
+      "id": "step",
+      "name": "Step",
+      "type": "text",
+      "description": "A person's step (49c-2): the parent's plan step it does, if one was named"
+    },
+    {
+      "id": "task",
+      "name": "Task",
+      "type": "text",
+      "description": "A person's step (49c-2): the Tasks task it became, when the agent named a project; else the person was notified with Done"
+    },
+    {
+      "id": "reminders",
+      "name": "Reminders",
+      "type": "number",
+      "description": "A person's step (49c-2): how many reminders were sent"
+    },
+    {
       "id": "askedBy",
       "name": "Asked by",
       "type": "user",
@@ -469,7 +493,10 @@
       "assignments.board.reply",
       "assignments.agent.handOff",
       "assignments.turn.place",
-      "assignments.worker.set"
+      "assignments.worker.set",
+      "assignments.agent.askPerson",
+      "assignments.person.done",
+      "assignments.person.set"
     ]
   }
 }
