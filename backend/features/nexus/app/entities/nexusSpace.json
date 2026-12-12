@@ -40,6 +40,12 @@
       "description": "Seen only by its members, with its channels; fixed when it is made"
     },
     {
+      "id": "audiences",
+      "name": "Audiences",
+      "type": "json",
+      "description": "Forge 68a-2: who in the tenant is in the space without being added, a list of {who, role}: who is members (everyone who is a member of the tenant, never a guest) or role:<id> (everyone holding that tenant role); role is viewer, writer or moderator. A person's role is the higher of their own and their audiences', worked out at each request; an audience reaches a private space too. Set only by space.setAudiences"
+    },
+    {
       "id": "subject",
       "name": "Subject",
       "type": "json",
@@ -65,7 +71,11 @@
     }
   ],
   "access": {
-    "update": "principal.kind == 'app' || principal.kind == 'service'",
-    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.owner ?? '') == principal.user)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'",
+    "commands": [
+      "nexus.space.create",
+      "nexus.space.setAudiences"
+    ]
   }
 }

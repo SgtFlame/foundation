@@ -338,7 +338,7 @@ The fixture is the stack serve wires, with access control and a job runner for t
 
 - Mention counts per channel: mentions reach people as notifications instead.
 - Removing someone else from a channel (a space's owner or moderator removes people from a space, forge 26k-1).
-- A space's role changes after joining, archiving a space, and editing a space template from the app.
+- Archiving a space, and editing a space template from the app.
 - Retention settings and channel export.
 - Bridges: a mention of an outside member whose account is not linked stays as written (`@<member id>`). An outside file's content stays outside (the contract has no download).
 - A record command sent directly (`record.create` on `nexusMessage`) skips the command's checks: entity and row rules still hold, but such a message may claim `private: false` in a private channel.
@@ -350,3 +350,28 @@ A run's `facts` also carry `link`, the message's workbench link (`workbench:nexu
 ## Changed in forge 26l-2c
 
 `nexus-agentReply` reads `people.availability` for the asker and the channel's members (quietly; nothing without People) and its prompt says who is around: `Who is around now: user:3 Away until Mon Jan 5, 9:00 AM (their time 18:20, Europe/Berlin); …`.
+
+## Changed in forge 68a-1: space roles
+
+A space's roles are **viewer, writer, moderator and owner** (`nexusSpaceMember.role`; `member`, from before, is read as writer everywhere and stored as writer when given). A viewer reads, reacts and replies in threads but never starts a message, post or topic (Tony, 2026-12-12); a writer posts; a moderator adds people as viewers or writers, moves them between those two, makes channels and moderates forums; the owner also makes and unmakes moderators. Nobody becomes owner by a command, so a guest is at most a moderator.
+
+- `nexus.space.addMember {user, role?}` takes `viewer`, `writer` (the default) or `moderator` (owner only); `nexus.space.join` joins as a writer.
+- `nexus.space.setRole {user, role}` (`cmd-nexus-space-setRole`, new) changes a member's role: the owner anyone's but their own, a moderator only between viewer and writer. `nexusSpaceMember` takes `access.commands` (only the space commands write it), so `record.update` cannot raise anyone; its update rule lets the space's owner and moderators through to the command.
+- `onSpaceMember` also follows `updated`: a role raised to moderator by the owner grants *Space moderator*, one lowered takes it away.
+- **Who posts in a channel**: `nexusChannel.postRole` (`moderator`, set by `nexus.channel.create {postRole}`) lets only the channel's admins and the space's owner and moderators post there at all; `announcements` keeps its meaning (only they start posts, everyone replies). The `channels` query gives each channel's `postRole` and each space's `role` as one of the four.
+
+**Deviation from the plan**: no `nexus.space.migrateRoles` command and no *Space role* node: the library app is installed once per tenant and never upgraded in place, so old `member` rows are read as writer where roles are compared, and the role is read from the membership in each command's own decision, as the forum's moderator checks already did. 68a-2's audiences add the one shared decision.
+
+`TestSpaceRoles` covers it.
+
+## Changed in forge 68a-2: audiences
+
+A space's owner lets people of the tenant in without adding them one by one: `nexusSpace.audiences` is a list of `{who, role}`, `who` being `members` (every member of the tenant, never a guest) or `role:<id>` (everyone holding that tenant role on the tenant itself: built-in, custom or contributed), `role` viewer, writer or moderator (an audience never makes an owner). Tony chose this on 2026-12-12: roles come from tenant roles because there are no RBAC groups yet, and they are **checked at each request**, not copied.
+
+- `nexus.space.setAudiences {audiences}` (`cmd-nexus-space-setAudiences`, new; owner only, at most 20, each `who` once) is the only command that writes a space after it is made (`nexusSpace.access.commands`).
+- A person's role in a space is the higher of their own and their audiences', worked out by every command that reads it (message, board, channel, topic and moderation commands, `space.addMember`, `setRole`, `removeMember`) and by the `channels` query, from the new *Tenant roles* node (`authz.tenantRoles`: the role ids as text and `member`).
+- The user role's row rule shows a space, a private one too, to everyone its audiences reach (`principal.member`, `principal.holdsRole('role:<id>')`, new in row rules); `channels` offers it under `others`, and `nexus.space.join` joins it with the audience's role and `nexusSpaceMember.via = "audience"` (an open space joins as at least a writer). `onSpaceMember` vouches for such a membership by the person's tenant roles and makes an audience's moderators *Space moderator*; it now also follows the app's own changes (`ownChanges`).
+- `onAudienceSweep` (`nexus-onAudienceSweep`, hourly, as the app) removes the memberships audiences gave that none reaches any more and gives the rest their audiences' current role; a role set by hand (`space.setRole` clears `via`) is left alone. Until the sweep runs, someone who lost the role still posts in channels they had joined, but no longer acts as a space moderator.
+- Agents hold `entity:nexusSpace.read` with the row rule `false`, so commands they send read no space.
+
+`TestSpaceAudiences` covers it.

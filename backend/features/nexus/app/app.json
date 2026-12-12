@@ -54,7 +54,7 @@
       "graph": "cmd-nexus-channel-create",
       "action": "entity:nexusChannel.create",
       "title": "New channel",
-      "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) and whether only the space's owner and moderators start posts there (announcements) and, for a forum, the tags its topics may carry (forge 26k-3a). Its maker becomes its owner and first member, an admin."
+      "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) whether only the space's owner and moderators start posts there (announcements) or post at all (postRole moderator, forge 68a-1) and, for a forum, the tags its topics may carry (forge 26k-3a). Its maker becomes its owner and first member, an admin."
     },
     {
       "type": "channel.join",
@@ -103,7 +103,7 @@
       "graph": "cmd-nexus-message-post",
       "action": "entity:nexusMessage.create",
       "title": "Post a message",
-      "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). In a posts channel (forge 26k-2) a top-level message is a post: it needs a subject and may carry a rich-text body (its text is then the subject when left out), and in an announcements channel only the channel's admins and the space's owner and moderators start one; anyone may reply. Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on. In a forum channel (forge 26k-3a) a top-level message is a topic: it needs a subject and a board of the channel (args.board; a locked board takes topics only from moderators) and may carry tags from the channel's list; a reply in a locked topic is refused but from moderators, and a reply may quote one post of its topic (args.quote, the quoted message's id)."
+      "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). In a space (forge 68a-1) a viewer only replies in threads, never starting a message, post or topic, and a channel whose postRole is moderator takes messages only from its admins and the space's owner and moderators. In a space (forge 68a-1) a viewer only replies in threads, never starting a message, post or topic, and a channel whose postRole is moderator takes messages only from its admins and the space's owner and moderators. In a posts channel (forge 26k-2) a top-level message is a post: it needs a subject and may carry a rich-text body (its text is then the subject when left out), and in an announcements channel only the channel's admins and the space's owner and moderators start one; anyone may reply. Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on. In a forum channel (forge 26k-3a) a top-level message is a topic: it needs a subject and a board of the channel (args.board; a locked board takes topics only from moderators, its own moderators among them, forge 26k-3c) and may carry tags from the channel's list; a reply in a locked topic is refused but from moderators, and a reply may quote one post of its topic (args.quote, the quoted message's id)."
     },
     {
       "type": "reaction.toggle",
@@ -159,7 +159,21 @@
       "graph": "cmd-nexus-space-addMember",
       "action": "entity:nexusSpace.read",
       "title": "Add someone to a space",
-      "description": "Adds a person (args.user, a user id) to the target space (forge 26k-1) as a member, or a moderator (args.role) when the space's owner adds them; the app then makes them a member of its channels. Only the space's owner or a moderator adds people; adding someone again changes nothing."
+      "description": "Adds a person (args.user, a user id) to the target space (forge 26k-1) with a role (args.role, forge 68a-1): viewer (reads and reacts, never posts), writer (the default) or moderator (only the space's owner makes moderators); the app then makes them a member of its channels. Only the space's owner or a moderator adds people; adding someone again changes nothing (space.setRole changes a role)."
+    },
+    {
+      "type": "space.setRole",
+      "graph": "cmd-nexus-space-setRole",
+      "action": "entity:nexusSpace.read",
+      "title": "Change someone's role in a space",
+      "description": "Changes a person's role in the target space (forge 68a-1): args.user and args.role, viewer, writer or moderator. The space's owner changes anyone's but their own; a moderator moves viewers and writers between those two. Nobody becomes owner, and a guest is at most a moderator."
+    },
+    {
+      "type": "space.setAudiences",
+      "graph": "cmd-nexus-space-setAudiences",
+      "action": "entity:nexusSpace.read",
+      "title": "Set a space's audiences",
+      "description": "Sets who in the tenant is in the target space without being added (forge 68a-2): args.audiences, a list of {who, role}, who members (every member of the tenant, never a guest) or role:<id> (everyone holding that tenant role), role viewer, writer or moderator. Only the space's owner sets them. A person's role is the higher of their own and their audiences', at each request"
     },
     {
       "type": "space.create",
@@ -173,7 +187,7 @@
       "graph": "cmd-nexus-space-join",
       "action": "entity:nexusSpace.read",
       "title": "Join a space",
-      "description": "Joins the target space (forge 26k-1) as a member, and with it each of its channels that is not private itself. Only a space that is not private or archived; joining again changes nothing."
+      "description": "Joins the target space (forge 26k-1) as a writer (forge 68a-1), or with the role its audiences give the caller (forge 68a-2), a private space too when an audience reaches them; and with it each of its channels that is not private itself. Joining again changes nothing."
     },
     {
       "type": "space.leave",
@@ -285,7 +299,7 @@
     {
       "name": "channels",
       "graph": "qry-nexus-channels",
-      "description": "The caller's channels and direct conversations, from their memberships ({channels: [{id, name, topic, kind, style, space, announcements, private, archived, peer, peerName, role, seen}], spaces: [{id, name, description, icon, private, role}], others: [spaces not private that the caller may join]}), named channels by name, then direct conversations, and spaces by name (forge 26k-1); with the unread query per channel for its counts."
+      "description": "The caller's channels and direct conversations, from their memberships ({channels: [{id, name, topic, kind, style, space, announcements, postRole, private, archived, peer, peerName, role, seen}], spaces: [{id, name, description, icon, private, role (viewer, writer, moderator or owner, forge 68a-1)}], others: [spaces not private that the caller may join]}), named channels by name, then direct conversations, and spaces by name (forge 26k-1); with the unread query per channel for its counts."
     },
     {
       "name": "messages",
@@ -380,8 +394,10 @@
         "entity:nexusPin.delete",
         "entity:nexusSpace.read",
         "entity:nexusSpace.create",
+        "entity:nexusSpace.update",
         "entity:nexusSpaceMember.read",
         "entity:nexusSpaceMember.create",
+        "entity:nexusSpaceMember.update",
         "entity:nexusSpaceMember.delete",
         "entity:nexusSpaceTemplate.read",
         "entity:nexusPostVersion.read",
@@ -415,7 +431,7 @@
         "nexusLinkClaim": "string(record.user ?? '') == principal.user",
         "nexusBotRun": "string(record.user ?? '') == principal.user",
         "nexusPin": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
-        "nexusSpace": "!(record.private ?? false) || principal.hasRole('spaceMember', record._id) || string(record.owner ?? '') == principal.user",
+        "nexusSpace": "!(record.private ?? false) || principal.hasRole('spaceMember', record._id) || string(record.owner ?? '') == principal.user || any(record.audiences ?? [], string(#.who ?? '') == 'members' ? principal.member : principal.holdsRole(string(#.who ?? '')))",
         "nexusSpaceMember": "!(record.private ?? false) || principal.hasRole('spaceMember', record.space) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user",
         "nexusPostVersion": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusBoard": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
@@ -468,10 +484,12 @@
         "entity:nexusMessage.read",
         "entity:nexusMessage.create",
         "entity:nexusVote.read",
+        "entity:nexusSpace.read",
         "entity:nexusSpaceMember.read",
         "entity:nexusBoard.read"
       ],
       "rowRules": {
+        "nexusSpace": "false",
         "nexusSpaceMember": "false",
         "nexusChannel": "principal.hasRole('channelAgent', record._id)",
         "nexusMember": "principal.hasRole('channelAgent', record.channel)",
@@ -627,8 +645,14 @@
     {
       "id": "onSpaceMember",
       "title": "A space membership changed",
-      "description": "Keeps a space's channels in step with its members, as the app (forge 26k-1): a member someone may add (the owner, a moderator, or themselves in a space that is not private) gets the Space member role and joins its channels that are not private themselves; owners and moderators added by the owner or a moderator get Space moderator; leaving takes them out and revokes both.",
+      "description": "Keeps a space's channels in step with its members, as the app (forge 26k-1): a member someone may add (the owner, a moderator, or themselves in a space that is not private) gets the Space member role and joins its channels that are not private themselves; owners and moderators added by the owner or a moderator get Space moderator; leaving takes them out and revokes both. A role its owner changes (forge 68a-1) gives or takes Space moderator. A membership an audience gave (forge 68a-2) is vouched for by the person's tenant roles and the space's audiences, and an audience's moderators get Space moderator too.",
       "graph": "nexus-onSpaceMember"
+    },
+    {
+      "id": "onAudienceSweep",
+      "title": "Audience memberships are kept current",
+      "description": "Every hour, as the app (forge 68a-2), removes the space memberships an audience gave that no audience reaches any more (someone lost the tenant role, or the owner changed the audiences) and gives the others the role their audiences give now.",
+      "graph": "nexus-onAudienceSweep"
     },
     {
       "id": "onSpaceChannel",
