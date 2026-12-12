@@ -83,6 +83,32 @@
       "description": "The Nexus message it was taken on from (49b-1), for one an agent took on in a thread"
     },
     {
+      "id": "boards",
+      "name": "Boards opened",
+      "type": "number",
+      "description": "How many boards it opened (49e-1)",
+      "default": 0
+    },
+    {
+      "id": "handOff",
+      "name": "Hand-off",
+      "type": "json",
+      "description": "A hand-off its agent asked for in a turn (49e-2): {agent, agentEntity, note}; done when its turn ends"
+    },
+    {
+      "id": "lead",
+      "name": "Leads",
+      "type": "bool",
+      "description": "Whether its turns run the Lead's graph (49e-3), assignments-lead: it plans, gives parts to other agents by their descriptions, reviews their results and asks for rework",
+      "default": false
+    },
+    {
+      "id": "reworkOf",
+      "name": "Rework of",
+      "type": "text",
+      "description": "The sub-assignment of the same parent it redoes (49e-3), with what to change in its goal"
+    },
+    {
       "id": "parent",
       "name": "Parent",
       "type": "relation",
@@ -393,7 +419,7 @@
   "access": {
     "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || any(record.followers ?? [], string(#) == principal.user) || principal.hasRole('asker', record._id) || principal.hasRole('follower', record._id) || principal.hasRole('assignee', record._id) || principal.hasRole('assignee', record.parent ?? '')",
     "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || principal.hasRole('assignee', record.parent ?? '')",
-    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || principal.hasRole('assignee', record.parent ?? '')",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || principal.hasRole('assignee', record.parent ?? '') || principal.kind == 'user' || principal.kind == 'agent'",
     "delete": "principal.kind == 'app' || principal.kind == 'service'",
     "commands": [
       "assignments.create",
@@ -413,7 +439,11 @@
       "assignments.agent.spawn",
       "assignments.child.report",
       "assignments.agent.heard",
-      "assignments.agent.message"
+      "assignments.agent.message",
+      "assignments.board.open",
+      "assignments.board.discuss",
+      "assignments.board.reply",
+      "assignments.agent.handOff"
     ]
   }
 }

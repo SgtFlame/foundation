@@ -38,6 +38,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/jobs"
 	jobsnodes "github.com/SgtFlame/foundation/backend/features/jobs/nodes"
+	kbnodes "github.com/SgtFlame/foundation/backend/features/kb/nodes"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
+	collabimpl "github.com/SgtFlame/foundation/backend/features/kb/services/collabservice/impl"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
@@ -49,6 +52,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
+	textnodes "github.com/SgtFlame/foundation/backend/features/text/nodes"
 	"github.com/SgtFlame/foundation/backend/features/tools"
 	toolsnodes "github.com/SgtFlame/foundation/backend/features/tools/nodes"
 	"github.com/SgtFlame/foundation/backend/features/ui"
@@ -104,7 +108,7 @@ func (jobSettings) Resolved(features.ServiceArgs, string) (json.RawMessage, erro
 func setup(t *testing.T) *fixture {
 	reg := extensions.NewRegistry()
 	chat := &scriptedChat{release: make(chan struct{}), held: true} // 49a-1's tests keep turn 1 running
-	reg.Declare(livenodes.TriggerEvents, tools.Tools, tools.Sources, connectors.Contracts, connectors.Types)
+	reg.Declare(livenodes.TriggerEvents, tools.Tools, tools.Sources, connectors.Contracts, connectors.Types, collabservice.DocumentKinds)
 	cognitionnodes.Contribute(reg)
 	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Registry: reg, Chat: chat, Calls: noCalls{}} })
 	// Nexus, for homes in threads (forge 49b-1): Run mode and the chat
@@ -145,6 +149,20 @@ func setup(t *testing.T) *fixture {
 	jobsnodes.Contribute(reg, func() jobsnodes.Deps { return jobNodes })
 	authznodes.Contribute(reg)
 	authz.ContributeAgents(reg)
+	// Boards (forge 49e-1): Text diff and Anchor resolve for a version's
+	// changes, and Edit text together over a real collaboration service,
+	// which edits a board's draft through its room or saves it
+	textnodes.Contribute(reg)
+	data.ContributeCollab(reg, func() data.Deps { return dataDeps })
+	collab := collabimpl.New(collabimpl.WithGracePeriod(time.Second), collabimpl.WithDocumentKinds(func(kind string) (collabservice.DocumentKind, bool) {
+		for _, k := range collabservice.DocumentKinds.All(reg) {
+			if k.ID == kind {
+				return k, true
+			}
+		}
+		return collabservice.DocumentKind{}, false
+	}))
+	kbnodes.Contribute(reg, func() collabservice.Service { return collab })
 
 	gdb, err := db.Open(db.WithPath(filepath.Join(t.TempDir(), "test.db")))
 	if err != nil {
@@ -413,7 +431,7 @@ func (f *fixture) agent(name, autonomy string) string {
 	f.t.Helper()
 	f.botOnce.Do(func() {
 		res := f.doAs(user(owner), "entity.create", "bot", map[string]any{"name": "Bot", "titleField": "name", "fields": []map[string]any{
-			{"name": "name", "type": "text"}, {"name": "autonomy", "type": "text"}, {"name": "principal", "type": "principal", "kind": "agent"}}})
+			{"name": "name", "type": "text"}, {"name": "autonomy", "type": "text"}, {"name": "description", "type": "text"}, {"name": "principal", "type": "principal", "kind": "agent"}}})
 		if res.Common.Code >= 300 {
 			f.t.Fatalf("the agent type: %s %+v", res.Common.Message, res.Problems)
 		}

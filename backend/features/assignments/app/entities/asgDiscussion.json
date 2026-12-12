@@ -1,0 +1,128 @@
+{
+  "id": "asgDiscussion",
+  "name": "Discussion",
+  "owner": "app:assignments",
+  "description": "A discussion on a board (forge 49e-2), <board>-d<id>: anchored to a quote of the draft or general, its posts in order, the assignments it mentions woken to answer, and optionally a suggestion (find, replace) that, once someone on the board applies it, the app edits into the draft in a job.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "board",
+      "name": "Board",
+      "type": "relation",
+      "description": "Where",
+      "required": true,
+      "relation": {
+        "entity": "asgBoard"
+      }
+    },
+    {
+      "id": "root",
+      "name": "Tree",
+      "type": "text",
+      "description": "The board's tree"
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "Its first words"
+    },
+    {
+      "id": "quote",
+      "name": "Quote",
+      "type": "text",
+      "description": "The text of the draft it is about, when anchored"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "open, applying (its suggestion being applied), resolved",
+      "required": true,
+      "options": [
+        {
+          "id": "open",
+          "name": "Open"
+        },
+        {
+          "id": "applying",
+          "name": "Applying"
+        },
+        {
+          "id": "resolved",
+          "name": "Resolved"
+        }
+      ]
+    },
+    {
+      "id": "suggestion",
+      "name": "Suggestion",
+      "type": "json",
+      "description": "{find, replace}: a change to the draft it proposes"
+    },
+    {
+      "id": "outcome",
+      "name": "Outcome",
+      "type": "text",
+      "description": "applied, or why the suggestion could not apply"
+    },
+    {
+      "id": "posts",
+      "name": "Posts",
+      "type": "json",
+      "description": "Its posts, oldest first: [{n, text, byKind, byId (the assignment, for an agent), byUser, mentions, at}]"
+    },
+    {
+      "id": "count",
+      "name": "Post count",
+      "type": "number",
+      "description": "How many posts it has",
+      "default": 0
+    },
+    {
+      "id": "agents",
+      "name": "Agents",
+      "type": "json",
+      "description": "The board's agents when it was opened"
+    },
+    {
+      "id": "people",
+      "name": "People",
+      "type": "json",
+      "description": "The board's people when it was opened"
+    },
+    {
+      "id": "at",
+      "name": "Last post",
+      "type": "dateTime",
+      "description": "When it was last posted in"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_board",
+      "fields": [
+        "board"
+      ]
+    },
+    {
+      "id": "by_root",
+      "fields": [
+        "root"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (principal.kind == 'agent' && any(record.agents ?? [], string(#) == principal.agent)) || (principal.kind == 'user' && any(record.people ?? [], string(#) == principal.user)) || principal.hasRole('boardMember', record.board)",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (principal.kind == 'agent' && any(record.agents ?? [], string(#) == principal.agent)) || (principal.kind == 'user' && any(record.people ?? [], string(#) == principal.user)) || principal.hasRole('boardMember', record.board)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (principal.kind == 'agent' && any(record.agents ?? [], string(#) == principal.agent)) || (principal.kind == 'user' && any(record.people ?? [], string(#) == principal.user)) || principal.hasRole('boardMember', record.board)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'",
+    "commands": [
+      "assignments.board.discuss",
+      "assignments.board.reply",
+      "assignments.board.resolve",
+      "assignments.board.apply",
+      "assignments.board.applied"
+    ]
+  }
+}

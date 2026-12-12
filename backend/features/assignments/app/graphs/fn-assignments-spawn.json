@@ -1,7 +1,7 @@
 {
   "id": "fn-assignments-spawn",
   "name": "Spawn a sub-assignment",
-  "description": "Spawns a sub-assignment of the assignment the agent's run is confined to (forge 49c-1): goal, title, agent (its own when left out) and agentEntity, costUsd and turns out of what its budget has left, mode (sync or async). It starts when this turn ends; wait for it with wait for children.",
+  "description": "Spawns a sub-assignment of the assignment the agent's run is confined to (forge 49c-1): goal, title, agent (its own when left out) and agentEntity, costUsd and turns out of what its budget has left, mode (sync or async), board (a board it shares too, 49e-1), lead (to lead a sub-team, 49e-3). It starts when this turn ends; wait for it with wait for children.",
   "kind": "function",
   "version": 1,
   "owner": "app:assignments",
@@ -56,6 +56,18 @@
             "type": "string",
             "optional": true,
             "description": "sync when you will wait for it, async when it reports back"
+          },
+          {
+            "id": "board",
+            "type": "string",
+            "optional": true,
+            "description": "A board you are on that it shares too, besides your tree's own"
+          },
+          {
+            "id": "lead",
+            "type": "bool",
+            "optional": true,
+            "description": "true to have it lead a sub-team of its own, giving parts to other agents"
           }
         ]
       }
@@ -89,7 +101,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "fromPairs(filter(toPairs({goal: goal, title: title, agent: agent, agentEntity: agentEntity, mode: mode, budget: fromPairs(filter(toPairs({costUsd: costUsd, turns: turns}), #[1] != nil))}), #[1] != nil \u0026\u0026 #[1] != \"\"))"
+        "expr": "fromPairs(filter(toPairs({goal: goal, title: title, agent: agent, agentEntity: agentEntity, mode: mode, board: board, lead: lead == true ? true : nil, budget: fromPairs(filter(toPairs({costUsd: costUsd, turns: turns}), #[1] != nil))}), #[1] != nil \u0026\u0026 #[1] != \"\"))"
       }
     },
     {
@@ -299,6 +311,26 @@
       "to": {
         "node": "refused",
         "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "board"
+      },
+      "to": {
+        "node": "args",
+        "pin": "board"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "lead"
+      },
+      "to": {
+        "node": "args",
+        "pin": "lead"
       }
     }
   ]

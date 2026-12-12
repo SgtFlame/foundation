@@ -1,7 +1,7 @@
 {
   "id": "cmd-assignments-create",
   "name": "assignments.create",
-  "description": "Gives an agent an assignment (forge 49a-1; or, from an agent, takes on a person's message in a Nexus thread, 49b-1), its target the new assignment's id: title and goal, the agent (agentEntity and agent, whose record the caller may read), its home, followers, a budget within the app's ceilings (its defaults when left out) and autonomy. It starts in planning with a system entry in its journal; the onAssignment trigger grants the asker, followers and agent their roles.",
+  "description": "Gives an agent an assignment (forge 49a-1; or, from an agent, takes on a person's message in a Nexus thread, 49b-1; its tree's board, \u003cid\u003e-board, is made with it, 49e-1), its target the new assignment's id: title and goal, the agent (agentEntity and agent, whose record the caller may read), its home, followers, a budget within the app's ceilings (its defaults when left out) and autonomy; lead, to have its agent lead it (49e-3). It starts in planning with a system entry in its journal; the onAssignment trigger grants the asker, followers and agent their roles.",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
@@ -50,6 +50,10 @@
         "autonomy": {
           "type": "string",
           "description": "propose to hold its writes for a member's approval; the agent's own when left out"
+        },
+        "lead": {
+          "type": "boolean",
+          "description": "true to have its agent lead it (49e-3): plan, give parts to other agents by their descriptions, review their results and ask for rework"
         }
       },
       "required": [
@@ -251,7 +255,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet self = string(kind ?? \"\") == \"agent\" \u0026\u0026 string(senderAgent ?? \"\") == agentId;\nlet agent = self ? selfRec : agentRead;\nlet goal = trim(string(a.goal ?? \"\"));\nlet title0 = trim(string(a.title ?? \"\"));\nlet firstLine = trim(split(goal, \"\\n\")[0]);\nlet title = title0 != \"\" ? title0 : (len(firstLine) \u003e 80 ? firstLine[:80] : firstLine);\nlet b = a.budget ?? {};\nlet usd = b.costUsd != nil ? float(b.costUsd) : float(defUsd ?? 3);\nlet turns = b.turns != nil ? int(b.turns) : int(defTurns ?? 50);\nlet days = b.days != nil ? int(b.days) : int(defDays ?? 7);\nlet home = a.home ?? {};\nlet hk = string(home.kind ?? \"\");\nlet auto = string(agent?.autonomy ?? \"\");\nlet autonomy = string(a.autonomy ?? \"\") == \"propose\" || auto == \"propose\" || auto == \"suggest\" ? \"propose\" : \"auto\";\nlet fol = map(filter(a.followers ?? [], string(#) != \"\" \u0026\u0026 string(#) != string(me)), string(#));\nlet until = date(clock).UTC().Add(duration(string(days * 24) + \"h\")).Format(\"2006-01-02T15:04:05Z\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet name = string(agent?._title ?? agent?.name ?? agentId);\nlet hm = homeMsg ?? {};\nlet wrote = string(hm.author ?? \"\") != \"\" ? string(hm.author) : string(hm.standing ?? \"\") == \"member\" ? string(hm.linkedUser ?? \"\") : \"\";\nlet taken = homeMsg != nil \u0026\u0026 string(senderAgent ?? \"\") == agentId \u0026\u0026 hk == \"nexusThread\" \u0026\u0026 string(a.askedFor ?? \"\") matches \"^[0-9]+$\"\n  \u0026\u0026 string(hm.channel ?? \"\") == string(home.channel ?? \"\") \u0026\u0026 (string(hm.parent ?? \"\") != \"\" ? string(hm.parent) : string(hm._id ?? \"\")) == string(home.id ?? \"\")\n  \u0026\u0026 agentId in (hm.mentions ?? []) \u0026\u0026 wrote == string(a.askedFor) \u0026\u0026 string(hm.agent ?? \"\") == \"\" \u0026\u0026 !(hm.deleted ?? false);\nlet asker = kind == \"agent\" ? string(a.askedFor ?? \"\") : string(me);\n{problem: state != nil ? \"there is already an assignment \" + target\n   : kind != \"user\" \u0026\u0026 kind != \"agent\" ? \"only a person gives an assignment here, or an agent taking on a person's message\"\n   : kind == \"agent\" \u0026\u0026 !taken ? \"an agent takes on only a message in a Nexus thread that its asker (askedFor) wrote and that mentions it (home: {kind: nexusThread, channel, id: the thread, message})\"\n   : goal == \"\" ? \"say what the assignment is: its goal\"\n   : len(goal) \u003e 20000 ? \"the goal is longer than 20000 characters\"\n   : agentEntity == \"\" || agent == nil ? \"there is no agent \" + agentId + \" of \" + agentEntity + \" you may see\"\n   : !(mayRun || self) ? \"you may not run agent \" + name + \": its maker, or someone who may use it, gives it assignments\"\n   : hk != \"\" \u0026\u0026 !(hk in [\"nexusThread\", \"conversation\", \"record\"]) ? \"a home's kind is nexusThread, conversation or record\"\n   : usd \u003c 0 || usd \u003e float(maxUsd ?? 50) ? \"the budget is at most $\" + string(maxUsd ?? 50)\n   : turns \u003c 1 || turns \u003e int(maxTurns ?? 500) ? \"the turns are 1 to \" + string(maxTurns ?? 500)\n   : days \u003c 1 || days \u003e int(maxDays ?? 90) ? \"the deadline is 1 to \" + string(maxDays ?? 90) + \" days away\"\n   : \"\",\n values: {title: title, goal: goal, agentEntity: agentEntity, agent: agentId, agentName: name, askedBy: asker, followers: fol,\n          home: len(home) == 0 ? nil : home, homeLink: string(home.link ?? \"\"), homeThread: hk == \"nexusThread\" ? string(home.id ?? \"\") : \"\", takenFrom: string(home.message ?? \"\"), root: target, depth: 0, mode: \"sync\", standing: false,\n          status: \"planning\", turn: 0, budgetUsd: usd, budgetTurns: turns, until: until, spentUsd: 0, spentTurns: 0,\n          autonomy: autonomy, pendingSteers: 0},\n entry: {assignment: target, turn: 0, kind: \"system\", text: (kind == \"agent\" ? \"Asked in its thread to take this on, for user \" + asker + \": \" : \"Assigned to \" + name + \": \") + title, byKind: kind == \"agent\" ? \"agent\" : \"person\", byUser: kind == \"agent\" ? nil : asker, byId: kind == \"agent\" ? agentId : nil, read: true, at: stamp}}"
+        "expr": "let a = args ?? {};\nlet self = string(kind ?? \"\") == \"agent\" \u0026\u0026 string(senderAgent ?? \"\") == agentId;\nlet agent = self ? selfRec : agentRead;\nlet goal = trim(string(a.goal ?? \"\"));\nlet title0 = trim(string(a.title ?? \"\"));\nlet firstLine = trim(split(goal, \"\\n\")[0]);\nlet title = title0 != \"\" ? title0 : (len(firstLine) \u003e 80 ? firstLine[:80] : firstLine);\nlet b = a.budget ?? {};\nlet usd = b.costUsd != nil ? float(b.costUsd) : float(defUsd ?? 3);\nlet turns = b.turns != nil ? int(b.turns) : int(defTurns ?? 50);\nlet days = b.days != nil ? int(b.days) : int(defDays ?? 7);\nlet home = a.home ?? {};\nlet hk = string(home.kind ?? \"\");\nlet auto = string(agent?.autonomy ?? \"\");\nlet autonomy = string(a.autonomy ?? \"\") == \"propose\" || auto == \"propose\" || auto == \"suggest\" ? \"propose\" : \"auto\";\nlet fol = map(filter(a.followers ?? [], string(#) != \"\" \u0026\u0026 string(#) != string(me)), string(#));\nlet until = date(clock).UTC().Add(duration(string(days * 24) + \"h\")).Format(\"2006-01-02T15:04:05Z\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet name = string(agent?._title ?? agent?.name ?? agentId);\nlet hm = homeMsg ?? {};\nlet wrote = string(hm.author ?? \"\") != \"\" ? string(hm.author) : string(hm.standing ?? \"\") == \"member\" ? string(hm.linkedUser ?? \"\") : \"\";\nlet taken = homeMsg != nil \u0026\u0026 string(senderAgent ?? \"\") == agentId \u0026\u0026 hk == \"nexusThread\" \u0026\u0026 string(a.askedFor ?? \"\") matches \"^[0-9]+$\"\n  \u0026\u0026 string(hm.channel ?? \"\") == string(home.channel ?? \"\") \u0026\u0026 (string(hm.parent ?? \"\") != \"\" ? string(hm.parent) : string(hm._id ?? \"\")) == string(home.id ?? \"\")\n  \u0026\u0026 agentId in (hm.mentions ?? []) \u0026\u0026 wrote == string(a.askedFor) \u0026\u0026 string(hm.agent ?? \"\") == \"\" \u0026\u0026 !(hm.deleted ?? false);\nlet asker = kind == \"agent\" ? string(a.askedFor ?? \"\") : string(me);\n{problem: state != nil ? \"there is already an assignment \" + target\n   : kind != \"user\" \u0026\u0026 kind != \"agent\" ? \"only a person gives an assignment here, or an agent taking on a person's message\"\n   : kind == \"agent\" \u0026\u0026 !taken ? \"an agent takes on only a message in a Nexus thread that its asker (askedFor) wrote and that mentions it (home: {kind: nexusThread, channel, id: the thread, message})\"\n   : goal == \"\" ? \"say what the assignment is: its goal\"\n   : len(goal) \u003e 20000 ? \"the goal is longer than 20000 characters\"\n   : agentEntity == \"\" || agent == nil ? \"there is no agent \" + agentId + \" of \" + agentEntity + \" you may see\"\n   : !(mayRun || self) ? \"you may not run agent \" + name + \": its maker, or someone who may use it, gives it assignments\"\n   : hk != \"\" \u0026\u0026 !(hk in [\"nexusThread\", \"conversation\", \"record\"]) ? \"a home's kind is nexusThread, conversation or record\"\n   : usd \u003c 0 || usd \u003e float(maxUsd ?? 50) ? \"the budget is at most $\" + string(maxUsd ?? 50)\n   : turns \u003c 1 || turns \u003e int(maxTurns ?? 500) ? \"the turns are 1 to \" + string(maxTurns ?? 500)\n   : days \u003c 1 || days \u003e int(maxDays ?? 90) ? \"the deadline is 1 to \" + string(maxDays ?? 90) + \" days away\"\n   : \"\",\n values: {title: title, goal: goal, agentEntity: agentEntity, agent: agentId, agentName: name, askedBy: asker, followers: fol,\n          home: len(home) == 0 ? nil : home, homeLink: string(home.link ?? \"\"), homeThread: hk == \"nexusThread\" ? string(home.id ?? \"\") : \"\", takenFrom: string(home.message ?? \"\"), root: target, depth: 0, mode: \"sync\", standing: false,\n          status: \"planning\", turn: 0, budgetUsd: usd, budgetTurns: turns, until: until, spentUsd: 0, spentTurns: 0,\n          autonomy: autonomy, pendingSteers: 0, lead: a.lead == true},\n board: {root: target, title: title, role: \"\", openedBy: target, members: [target], agents: [agentId],\n         people: filter(concat([asker], fol), # matches \"^[0-9]+$\"), markdown: \"\", head: 0, headMarkdown: \"\"},\n entry: {assignment: target, turn: 0, kind: \"system\", text: (kind == \"agent\" ? \"Asked in its thread to take this on, for user \" + asker + \": \" : \"Assigned to \" + name + \": \") + title, byKind: kind == \"agent\" ? \"agent\" : \"person\", byUser: kind == \"agent\" ? nil : asker, byId: kind == \"agent\" ? agentId : nil, read: true, at: stamp}}"
       }
     },
     {
@@ -395,7 +399,7 @@
       "type": "jobs.enqueue",
       "title": "Its first turn, as its agent",
       "position": {
-        "x": 3400,
+        "x": 3740,
         "y": 0
       },
       "config": {
@@ -434,6 +438,42 @@
       "position": {
         "x": 680,
         "y": 400
+      }
+    },
+    {
+      "id": "boardId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-board\""
+      }
+    },
+    {
+      "id": "boardVals",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.board"
+      }
+    },
+    {
+      "id": "mkBoard",
+      "type": "records.create",
+      "title": "The tree's board (49e-1)",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgBoard"
       }
     }
   ],
@@ -911,6 +951,56 @@
     {
       "from": {
         "node": "log",
+        "pin": "then"
+      },
+      "to": {
+        "node": "mkBoard",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "boardId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "boardId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkBoard",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "boardVals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "boardVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mkBoard",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "mkBoard",
         "pin": "then"
       },
       "to": {

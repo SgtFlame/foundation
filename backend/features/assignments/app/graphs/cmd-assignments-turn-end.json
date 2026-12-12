@@ -103,7 +103,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet n = int(a.turn ?? 0);\nlet d = string(a0?.decision ?? \"\");\nlet cost = float(a.costUsd ?? 0);\nlet spentUsd = float(a0?.spentUsd ?? 0) + cost;\nlet spentTurns = int(a0?.spentTurns ?? 0) + 1;\nlet over = spentUsd \u003e= float(a0?.budgetUsd ?? 0) || spentTurns \u003e= int(a0?.budgetTurns ?? 0);\nlet late = string(a0?.until ?? \"\") != \"\" \u0026\u0026 date(string(a0?.until)) \u003c= date(clock);\nlet next = d == \"finish\" ? \"done\" : d == \"fail\" ? \"failed\" : d == \"wait\" ? \"waiting\" : \"working\";\nlet ends = next in [\"done\", \"failed\"];\nlet pause = !ends \u0026\u0026 st != \"paused\" \u0026\u0026 st != \"cancelled\" \u0026\u0026 (over || late);\nlet st2 = st == \"cancelled\" ? \"cancelled\" : ends ? next : st == \"paused\" || pause ? \"paused\" : next;\nlet reply = string(a.reply ?? \"\");\nlet short = len(reply) \u003e 8000 ? reply[:8000] : reply;\nlet wu = string(a0?.waitUntil ?? \"\") != \"\" ? string(a0?.waitUntil) : string(a0?.until ?? \"\");\nlet base = {turnOpen: false, status: st2, spentUsd: spentUsd, spentTurns: spentTurns, lastTurnAt: stamp,\n  pausedFrom: st2 == \"paused\" ? next : nil, pausedWhy: pause ? (over ? \"budget\" : \"deadline\") : nil, doneAt: ends \u0026\u0026 st != \"cancelled\" ? stamp : nil,\n  result: d == \"finish\" \u0026\u0026 string(a0?.result ?? \"\") == \"\" ? short : nil};\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !isAgent ? \"only its agent ends its turns\"\n   : !open || n != int(a0?.turn ?? 0) ? \"turn \" + string(n) + \" is not running\"\n   : \"\",\n set: fromPairs(filter(toPairs(base), #[1] != nil)),\n turnId: target + \"-t\" + string(n),\n turnSet: {text: short, decision: d == \"\" ? \"continue\" : d, calls: int(a.calls ?? 0), tokensIn: int(a.tokensIn ?? 0), tokensOut: int(a.tokensOut ?? 0), costUsd: cost, run: string(a.run ?? \"\")},\n enqueue: st2 == \"working\" || (st2 == \"waiting\" \u0026\u0026 wu != \"\"),\n jobId: \"asg-\" + target + \"-t\" + string(n + 1) + (st2 == \"waiting\" ? \"-w\" : \"\"),\n runAt: st2 == \"waiting\" ? wu : \"\",\n inputs: {assignment: target, turn: n + 1},\n paused: pause,\n ended: st2 in [\"done\", \"failed\"] \u0026\u0026 st != \"cancelled\",\n entry: {assignment: target, turn: n, kind: \"system\", text: pause ? (over ? \"Paused: its budget is spent\" : \"Paused: its deadline has passed\") : \"\", byKind: \"system\", read: true, at: stamp}}"
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet n = int(a.turn ?? 0);\nlet d = string(a0?.decision ?? \"\");\nlet cost = float(a.costUsd ?? 0);\nlet spentUsd = float(a0?.spentUsd ?? 0) + cost;\nlet spentTurns = int(a0?.spentTurns ?? 0) + 1;\nlet over = spentUsd \u003e= float(a0?.budgetUsd ?? 0) || spentTurns \u003e= int(a0?.budgetTurns ?? 0);\nlet late = string(a0?.until ?? \"\") != \"\" \u0026\u0026 date(string(a0?.until)) \u003c= date(clock);\nlet next = d == \"finish\" ? \"done\" : d == \"fail\" ? \"failed\" : d == \"wait\" ? \"waiting\" : \"working\";\nlet ends = next in [\"done\", \"failed\"];\nlet pause = !ends \u0026\u0026 st != \"paused\" \u0026\u0026 st != \"cancelled\" \u0026\u0026 (over || late);\nlet st2 = st == \"cancelled\" ? \"cancelled\" : ends ? next : st == \"paused\" || pause ? \"paused\" : next;\nlet reply = string(a.reply ?? \"\");\nlet short = len(reply) \u003e 8000 ? reply[:8000] : reply;\nlet wu = string(a0?.waitUntil ?? \"\") != \"\" ? string(a0?.waitUntil) : string(a0?.until ?? \"\");\nlet ho = a0?.handOff ?? {};\nlet hand = !ends \u0026\u0026 st2 != \"cancelled\" \u0026\u0026 string(ho?.agent ?? \"\") != \"\";\nlet base0 = {turnOpen: false, status: st2, spentUsd: spentUsd, spentTurns: spentTurns, lastTurnAt: stamp,\n  pausedFrom: st2 == \"paused\" ? next : nil, pausedWhy: pause ? (over ? \"budget\" : \"deadline\") : nil, doneAt: ends \u0026\u0026 st != \"cancelled\" ? stamp : nil,\n  result: d == \"finish\" \u0026\u0026 string(a0?.result ?? \"\") == \"\" ? short : nil};\nlet base = hand ? fromPairs(concat(toPairs(base0), [[\"agent\", string(ho.agent)], [\"agentEntity\", string(ho?.agentEntity ?? a0?.agentEntity ?? \"\")], [\"agentName\", string(ho.agent)], [\"handOff\", {done: true, from: string(a0?.agent ?? \"\"), to: string(ho.agent), at: stamp}]])) : base0;\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !isAgent ? \"only its agent ends its turns\"\n   : !open || n != int(a0?.turn ?? 0) ? \"turn \" + string(n) + \" is not running\"\n   : \"\",\n set: fromPairs(filter(toPairs(base), #[1] != nil)),\n turnId: target + \"-t\" + string(n),\n turnSet: {text: short, decision: d == \"\" ? \"continue\" : d, calls: int(a.calls ?? 0), tokensIn: int(a.tokensIn ?? 0), tokensOut: int(a.tokensOut ?? 0), costUsd: cost, run: string(a.run ?? \"\")},\n enqueue: st2 == \"working\" || (st2 == \"waiting\" \u0026\u0026 wu != \"\"),\n jobId: \"asg-\" + target + \"-t\" + string(n + 1) + (st2 == \"waiting\" ? \"-w\" : \"\"),\n runAt: st2 == \"waiting\" ? wu : \"\",\n inputs: {assignment: target, turn: n + 1},\n nextAs: hand ? string(ho.agent) : \"\",\n paused: pause,\n ended: st2 in [\"done\", \"failed\"] \u0026\u0026 st != \"cancelled\",\n entry: {assignment: target, turn: n, kind: \"system\", text: pause ? (over ? \"Paused: its budget is spent\" : \"Paused: its deadline has passed\") : \"\", byKind: \"system\", read: true, at: stamp}}"
       }
     },
     {
@@ -276,6 +276,18 @@
       }
     },
     {
+      "id": "nextAs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.nextAs"
+      }
+    },
+    {
       "id": "nextTurn",
       "type": "jobs.enqueue",
       "title": "Its next turn, as its agent",
@@ -293,7 +305,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 1800
+        "y": 2000
       },
       "config": {
         "type": "bool",
@@ -326,7 +338,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 2000
+        "y": 2200
       },
       "config": {
         "type": "json",
@@ -363,7 +375,7 @@
       "title": "Its sub-assignments",
       "position": {
         "x": 680,
-        "y": 2200
+        "y": 2400
       },
       "config": {
         "entity": "asgAssignment"
@@ -499,7 +511,7 @@
       "title": "May the sender run its parent's agent",
       "position": {
         "x": 680,
-        "y": 2400
+        "y": 2600
       }
     },
     {
@@ -590,7 +602,7 @@
       "title": "Its tree",
       "position": {
         "x": 680,
-        "y": 2600
+        "y": 2800
       },
       "config": {
         "entity": "asgAssignment"
@@ -1697,6 +1709,26 @@
       },
       "to": {
         "node": "up",
+        "pin": "as"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextAs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "nextAs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextTurn",
         "pin": "as"
       }
     }
