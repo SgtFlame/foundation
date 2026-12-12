@@ -120,6 +120,7 @@ func setupWith(t *testing.T, withTasks bool) *fixture {
 	cognitionnodes.Contribute(reg)
 	calendarnodes.Contribute(reg) // the Tasks app's recurrence (forge 49c-2)
 	tracker.Contribute(reg)
+	registerTestSend(reg) // a write tool a held turn plans (49b-2)
 	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Registry: reg, Chat: chat, Calls: noCalls{}} })
 	// Nexus, for homes in threads (forge 49b-1): Run mode and the chat
 	// nodes its bot graphs use, and the chat contract its bridges name

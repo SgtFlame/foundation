@@ -63,6 +63,10 @@
         {
           "id": "message",
           "name": "Message"
+        },
+        {
+          "id": "control",
+          "name": "Control"
         }
       ]
     },
@@ -72,6 +76,12 @@
       "type": "longText",
       "description": "What it says",
       "searchable": true
+    },
+    {
+      "id": "control",
+      "name": "Control",
+      "type": "text",
+      "description": "A reply in its home thread that controls it (49b-2): pause, stop, resume or status"
     },
     {
       "id": "decision",
@@ -221,7 +231,9 @@
       "assignments.board.reply",
       "assignments.agent.handOff",
       "assignments.agent.askPerson",
-      "assignments.person.done"
+      "assignments.person.done",
+      "assignments.held.decide",
+      "assignments.held.done"
     ]
   }
 }

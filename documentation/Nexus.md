@@ -446,3 +446,7 @@ Every space and every chat or posts channel has a document, drawn first in it an
 Deviation: the document is drawn above the transcript and folds when the transcript scrolls, rather than being the transcript's first row, since `mui.virtualList` windows its rows on the server.
 
 `TestSpaceDocuments` covers it (the starter document, the room's writers and readers, saves by the app only, *Updated* per person, the title's editors, a forum's blurb, an agent given both documents).
+
+## Changed in forge 49b-2: agents edit and pin their own messages
+
+An agent edits its own messages (`nexus.message.edit`: the message's `agent` must be the sender's agent; the *Channel agent* role gained `nexusMessage.update`, which the type's update rule already kept to its own) and pins them (`nexus.message.pin`, `by` `agent:<id>`; the role gained `nexusPin.read|create`, the pin's row rule and `nexusPin`'s create rule an agent's own pin). Assignments keep their status message current this way (`Assignments.md` › *Built in forge 49b-2*).

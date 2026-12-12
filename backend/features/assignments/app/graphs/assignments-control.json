@@ -1,0 +1,697 @@
+{
+  "id": "assignments-control",
+  "name": "Act on a control reply",
+  "description": "Acts on a reply of pause, stop, resume or status in an assignment's home thread (forge 49b-2), as its agent, enqueued by agent.heard once per reply (asg-\u003cid\u003e-ctl-\u003cmessage\u003e): pause, stop and resume send assignments.pause, cancel or resume with heard, the journal entry heard kept of the reply, which those commands read to check its author is the asker; status answers with the assignment's short status. It answers in the thread either way (\u003centry\u003e-r), saying what it did or why it could not.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "assignment",
+            "type": "string",
+            "description": "The assignment's id"
+          },
+          {
+            "id": "entry",
+            "type": "string",
+            "description": "The journal entry its reply became"
+          },
+          {
+            "id": "control",
+            "type": "string",
+            "description": "pause, stop, resume or status"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a",
+      "type": "records.get",
+      "title": "The assignment",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "saidV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "variable": "said",
+        "type": "string"
+      }
+    },
+    {
+      "id": "status?",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(control ?? \"\") == \"status\""
+      }
+    },
+    {
+      "id": "ifStatus",
+      "type": "flow.branch",
+      "title": "Status?",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "status",
+      "type": "flow.callGraph",
+      "title": "Its short status",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-assignments-statusText",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "assignment",
+            "name": "assignment",
+            "type": "string",
+            "description": "The assignment's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "text",
+            "name": "text",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "held",
+            "name": "held",
+            "type": "number",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "keepStatus",
+      "type": "data.setVariable",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "variable": "said",
+        "type": "string"
+      }
+    },
+    {
+      "id": "cmd",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let c = string(control ?? \"\");\n{command: c == \"pause\" ? \"assignments.pause\" : c == \"stop\" ? \"assignments.cancel\" : \"assignments.resume\",\n args: c == \"stop\" ? {heard: entry, reason: \"its asker said stop in its thread\"} : c == \"pause\" ? {heard: entry, reason: \"its asker said pause in its thread\"} : {heard: entry},\n did: c == \"pause\" ? \"Paused.\" : c == \"stop\" ? \"Stopped: the assignment is cancelled.\" : \"Resumed.\",\n verb: c == \"stop\" ? \"stop\" : c}"
+      }
+    },
+    {
+      "id": "cmdName",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "cmd.command"
+      }
+    },
+    {
+      "id": "cmdArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "cmd.args"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "title": "Pause, cancel or resume it",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "command": "assignments.pause"
+      }
+    },
+    {
+      "id": "didText",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "cmd.did"
+      }
+    },
+    {
+      "id": "keepDid",
+      "type": "data.setVariable",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "variable": "said",
+        "type": "string"
+      }
+    },
+    {
+      "id": "whyText",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"I could not \" + cmd.verb + \": \" + string(why ?? \"\")"
+      }
+    },
+    {
+      "id": "keepWhy",
+      "type": "data.setVariable",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "variable": "said",
+        "type": "string"
+      }
+    },
+    {
+      "id": "post",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = a ?? {};\nlet h = r.home ?? {};\n{go: string(r.homeThread ?? \"\") != \"\" \u0026\u0026 string(said ?? \"\") != \"\",\n args: {channel: string(h.channel ?? \"\"), parent: string(r.homeThread ?? \"\"), text: string(said ?? \"\"), card: {kind: \"assignment\", assignment: string(r._id ?? \"\")}}}"
+      }
+    },
+    {
+      "id": "post?",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "post.go"
+      }
+    },
+    {
+      "id": "ifPost",
+      "type": "flow.branch",
+      "title": "Homed in a thread?",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "postId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "entry + \"-r\""
+      }
+    },
+    {
+      "id": "postArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "post.args"
+      }
+    },
+    {
+      "id": "answer",
+      "type": "live.sendCommand",
+      "title": "Answer in the thread",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.message.post"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "a",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "control"
+      },
+      "to": {
+        "node": "status?",
+        "pin": "control"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifStatus",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "status?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifStatus",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifStatus",
+        "pin": "true"
+      },
+      "to": {
+        "node": "status",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "status",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepStatus",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "text"
+      },
+      "to": {
+        "node": "keepStatus",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "control"
+      },
+      "to": {
+        "node": "cmd",
+        "pin": "control"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entry"
+      },
+      "to": {
+        "node": "cmd",
+        "pin": "entry"
+      }
+    },
+    {
+      "from": {
+        "node": "cmd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmdName",
+        "pin": "cmd"
+      }
+    },
+    {
+      "from": {
+        "node": "cmd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmdArgs",
+        "pin": "cmd"
+      }
+    },
+    {
+      "from": {
+        "node": "ifStatus",
+        "pin": "false"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "cmdName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "command"
+      }
+    },
+    {
+      "from": {
+        "node": "cmdArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "cmd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "didText",
+        "pin": "cmd"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "keepDid",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "didText",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepDid",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "cmd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "whyText",
+        "pin": "cmd"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "whyText",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "keepWhy",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "whyText",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepWhy",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "post",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "saidV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "said"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post?",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "keepStatus",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifPost",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepDid",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifPost",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepWhy",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifPost",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "post?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifPost",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entry"
+      },
+      "to": {
+        "node": "postId",
+        "pin": "entry"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPost",
+        "pin": "true"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "postArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPost",
+        "pin": "false"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    }
+  ]
+}

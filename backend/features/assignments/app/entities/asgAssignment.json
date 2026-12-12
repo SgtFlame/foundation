@@ -496,7 +496,9 @@
       "assignments.worker.set",
       "assignments.agent.askPerson",
       "assignments.person.done",
-      "assignments.person.set"
+      "assignments.person.set",
+      "assignments.held.decide",
+      "assignments.held.done"
     ]
   }
 }

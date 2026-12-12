@@ -1,0 +1,561 @@
+{
+  "id": "qry-assignments-card",
+  "name": "card",
+  "description": "What an assignment's status card shows (forge 49b-2), live, read as the viewer (params {assignment}): the assignment, its short status, its plan, its sub-assignments (the first 10 and how many more), the writes its agent held for approval, its tree's board's latest version, and may {steer, manage} for the card's actions.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "query": "card",
+    "title": "Assignment card",
+    "description": "What an assignment's status card shows, live: the assignment, its status, plan, sub-assignments, held writes and its board's latest version. params {assignment}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "assignment": {
+          "type": "string",
+          "description": "The assignment's id"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "assignment",
+            "name": "assignment",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "tenantId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tenant\""
+      }
+    },
+    {
+      "id": "isMgr",
+      "type": "authz.hasRole",
+      "title": "Holds Assignment manager",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "role": "manager"
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let x = trim(string(assignment ?? \"\")); x == \"\" ? \"none\" : x"
+      }
+    },
+    {
+      "id": "a",
+      "type": "records.get",
+      "title": "The assignment",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {assignment: aid}, sort: [{field: \"rank\"}], limit: 200}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "records.query",
+      "title": "Its plan",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgStep"
+      }
+    },
+    {
+      "id": "kq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {parent: aid}, limit: 200}"
+      }
+    },
+    {
+      "id": "kids",
+      "type": "records.query",
+      "title": "Its sub-assignments",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "hq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {assignment: aid, status: \"planned\"}, limit: 200}"
+      }
+    },
+    {
+      "id": "held",
+      "type": "records.query",
+      "title": "Its held changes",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "asgCall"
+      }
+    },
+    {
+      "id": "bid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "let r = string(a?.root ?? \"\"); (r != \"\" ? r : aid) + \"-board\""
+      }
+    },
+    {
+      "id": "board",
+      "type": "records.get",
+      "title": "Its tree's board",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgBoard"
+      }
+    },
+    {
+      "id": "vid",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let v = string(board?.headVersion ?? \"\"); v == \"\" ? \"none\" : v"
+      }
+    },
+    {
+      "id": "version",
+      "type": "records.get",
+      "title": "The board's latest version",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgBoardVersion"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = a ?? {};\nlet id0 = string(r._id ?? \"\");\nlet st = string(r.status ?? \"\");\nlet wk = string(r.waitKind ?? \"\");\nlet steps0 = steps ?? [];\nlet doing = first(filter(steps0, string(#.status ?? \"\") == \"doing\"));\nlet di = doing == nil ? -1 : findIndex(steps0, string(#._id) == string(doing._id));\nlet ndone = count(steps0, string(#.status ?? \"\") in [\"done\", \"skipped\"]);\nlet kidsL = kids ?? [];\nlet kended = count(kidsL, string(#.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"]);\nlet waiting = count(held ?? [], string(#.held ?? \"\") == \"\");\nlet q = string(r.question ?? \"\");\nlet what = st == \"waiting\" ? (wk == \"children\" ? \"Waiting for its sub-assignments\" : wk == \"message\" ? \"Waiting for a message\" : wk in [\"answer\", \"approval\"] ? \"Waiting for an answer: \" + q : wk == \"person\" ? \"Waiting for user \" + string(r.person ?? \"\") : wk == \"time\" ? \"Waiting until \" + string(r.waitUntil ?? \"\") : \"Waiting\")\n  : st == \"planning\" ? \"Planning\" : st == \"working\" ? \"Working\" : st == \"paused\" ? \"Paused\" : st == \"done\" ? \"Done\" : st == \"failed\" ? \"Failed\" : st == \"cancelled\" ? \"Cancelled\" : st;\nlet outcome = st == \"done\" ? string(r.result ?? \"\") : st in [\"failed\", \"cancelled\"] ? string(r.error ?? \"\") : \"\";\nlet short = len(outcome) \u003e 400 ? outcome[:400] + \"…\" : outcome;\nlet lines = [\"📋 **\" + string(r.title ?? id0) + \"** · \" + what,\n  short,\n  len(steps0) == 0 ? \"\" : doing != nil ? \"Step \" + string(di + 1) + \" of \" + string(len(steps0)) + \": \" + string(doing.text ?? \"\") : string(ndone) + \" of \" + string(len(steps0)) + \" steps done\",\n  len(kidsL) == 0 ? \"\" : \"Sub-assignments: \" + string(len(kidsL)) + \" (\" + string(kended) + \" ended)\",\n  \"Spent $\" + decMul(string(float(r.spentUsd ?? 0)), \"1\", 2) + \" of $\" + decMul(string(float(r.budgetUsd ?? 0)), \"1\", 2) + \", \" + string(int(r.spentTurns ?? 0)) + \" of \" + string(int(r.budgetTurns ?? 0)) + \" turns\",\n  waiting == 0 ? \"\" : string(waiting) + (waiting == 1 ? \" change waits\" : \" changes wait\") + \" for approval on its card in Axiom\",\n  st in [\"done\", \"failed\", \"cancelled\"] ? \"\" : \"Reply here to steer; reply pause, stop, resume or status.\"];\n{text: join(filter(lines, # != \"\"), \"\\n\"), held: waiting}"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = a ?? {};\nlet kidsL = sortBy(kids ?? [], string(#.createdAt ?? #._createdAt ?? \"\"));\nlet may = string(r.askedBy ?? \"\") == string(me) || any(r.followers ?? [], string(#) == string(me)) || mgr == true || owner == true;\nlet manage = string(r.askedBy ?? \"\") == string(me) || mgr == true || owner == true;\nlet pend = sortBy(filter(held ?? [], string(#.held ?? \"\") == \"\"), int(#.turn ?? 0) * 100000 + int(#.seq ?? 0));\na == nil ? {assignment: nil} : {\n assignment: {id: string(r._id), title: string(r.title ?? \"\"), goal: string(r.goal ?? \"\"), status: string(r.status ?? \"\"), agent: string(r.agent ?? \"\"), agentName: string(r.agentName ?? \"\"),\n   turn: int(r.turn ?? 0), waitKind: string(r.waitKind ?? \"\"), question: string(r.question ?? \"\"), choices: r.choices ?? [], waitUntil: string(r.waitUntil ?? \"\"),\n   result: string(r.result ?? \"\"), error: string(r.error ?? \"\"), budgetUsd: float(r.budgetUsd ?? 0), spentUsd: float(r.spentUsd ?? 0), budgetTurns: int(r.budgetTurns ?? 0), spentTurns: int(r.spentTurns ?? 0),\n   until: string(r.until ?? \"\"), askedBy: string(r.askedBy ?? \"\"), autonomy: string(r.autonomy ?? \"\"), parent: string(r.parent ?? \"\"), root: string(r.root ?? \"\"), homeLink: string(r.homeLink ?? \"\")},\n status: status.text,\n steps: map(steps ?? [], ({id: string(#._id), text: string(#.text ?? \"\"), status: string(#.status ?? \"todo\"), owner: string(#.ownerKind ?? \"agent\") == \"person\" ? \"user \" + string(#.owner ?? \"\") : \"\"})),\n children: map(len(kidsL) \u003e 10 ? kidsL[:10] : kidsL, ({id: string(#._id), title: string(#.title ?? \"\"), status: string(#.status ?? \"\"), agentName: string(#.agentName ?? \"\"), person: string(#.person ?? \"\"),\n   spentUsd: float(#.spentUsd ?? 0)})),\n more: len(kidsL) \u003e 10 ? len(kidsL) - 10 : 0,\n held: map(pend, ({id: string(#._id), tool: string(#.tool ?? \"\"), title: string(#.title ?? #.tool ?? \"\"), args: #.args == nil ? \"\" : len(toJSON(#.args)) \u003e 300 ? toJSON(#.args)[:300] + \"…\" : toJSON(#.args), turn: int(#.turn ?? 0)})),\n board: board == nil ? nil : {id: string(board._id), title: string(board.title ?? \"\"), version: int(board.head ?? 0), summary: string(version?.summary ?? (version?.diff ?? {}).summary ?? \"\"), at: string(board.committedAt ?? \"\")},\n may: {steer: may, manage: manage}}"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "{assignment: {id, title, goal, status, agent, agentName, turn, waitKind, question, choices, waitUntil, result, error, budgetUsd, spentUsd, budgetTurns, spentTurns, until, askedBy, autonomy, parent, root, homeLink}, status, steps: [{id, text, status, owner}], children: [{id, title, status, agentName, person, spentUsd}], more, held: [{id, tool, title, args, turn}], board: {id, title, version, summary, at}, may: {steer, manage}}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "tenantId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isMgr",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "a",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kq",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "kq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kids",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hq",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "hq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "held",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "board",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "board",
+        "pin": "record"
+      },
+      "to": {
+        "node": "vid",
+        "pin": "board"
+      }
+    },
+    {
+      "from": {
+        "node": "vid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "version",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "status",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "status",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "kids",
+        "pin": "records"
+      },
+      "to": {
+        "node": "status",
+        "pin": "kids"
+      }
+    },
+    {
+      "from": {
+        "node": "held",
+        "pin": "records"
+      },
+      "to": {
+        "node": "status",
+        "pin": "held"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "result",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "kids",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "kids"
+      }
+    },
+    {
+      "from": {
+        "node": "held",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "held"
+      }
+    },
+    {
+      "from": {
+        "node": "board",
+        "pin": "record"
+      },
+      "to": {
+        "node": "result",
+        "pin": "board"
+      }
+    },
+    {
+      "from": {
+        "node": "version",
+        "pin": "record"
+      },
+      "to": {
+        "node": "result",
+        "pin": "version"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "result",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "result",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "isMgr",
+        "pin": "has"
+      },
+      "to": {
+        "node": "result",
+        "pin": "mgr"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "result"
+      }
+    }
+  ]
+}

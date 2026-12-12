@@ -1,0 +1,575 @@
+{
+  "id": "assignments-cardText",
+  "name": "Keep the status message current",
+  "description": "Keeps an assignment's status message current (forge 49b-2), as its agent, enqueued by the app's onCard triggers at most every 5 seconds: the message holding its card in its home thread (the take-on's ack-\u003cid\u003e, or a sub-assignment's \u003cid\u003e-h) gets the short status (fn-assignments-statusText) as its text when it differs, by nexus.message.edit, so a bridged thread's outside message is edited in place too; the message is pinned to its channel once. Nothing for an assignment with no thread home, and a refused edit or pin (Nexus gone, the message not its agent's) only stops it.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "assignment",
+            "type": "string",
+            "description": "The assignment's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a",
+      "type": "records.get",
+      "title": "The assignment",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "mid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let r = a ?? {};\nlet h = r.home ?? {};\nlet id0 = string(r._id ?? \"\");\nstring(r.homeThread ?? \"\") == \"\" || id0 == \"\" ? \"none\" : string(h.card ?? \"\") != \"\" ? string(h.card) : string(r.parent ?? \"\") != \"\" ? id0 + \"-h\" : \"ack-\" + id0"
+      }
+    },
+    {
+      "id": "nxEnt",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"nexusMessage\""
+      }
+    },
+    {
+      "id": "msg",
+      "type": "records.get",
+      "title": "Its status message, as its agent reads it",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "pinEnt",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"nexusPin\""
+      }
+    },
+    {
+      "id": "pinId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"pin-\" + mid"
+      }
+    },
+    {
+      "id": "pin",
+      "type": "records.get",
+      "title": "Its pin",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "status",
+      "type": "flow.callGraph",
+      "title": "Its short status",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "graph": "fn-assignments-statusText",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "assignment",
+            "name": "assignment",
+            "type": "string",
+            "description": "The assignment's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "text",
+            "name": "text",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "held",
+            "name": "held",
+            "type": "number",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = a ?? {};\nlet m = msg ?? {};\nlet mine = msg != nil \u0026\u0026 string(m.agent ?? \"\") != \"\" \u0026\u0026 string(m.agent ?? \"\") == string(r.agent ?? \"\") \u0026\u0026 !(m.deleted ?? false);\nlet t = string(text ?? \"\");\n{edit: mine \u0026\u0026 t != \"\" \u0026\u0026 trim(string(m.text ?? \"\")) != trim(t), pin: mine \u0026\u0026 pinRec == nil \u0026\u0026 !(string(r.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"]), text: t}"
+      }
+    },
+    {
+      "id": "edit?",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.edit"
+      }
+    },
+    {
+      "id": "ifEdit",
+      "type": "flow.branch",
+      "title": "Changed?",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "editArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{text: plan.text}"
+      }
+    },
+    {
+      "id": "edit",
+      "type": "live.sendCommand",
+      "title": "Edit its status message",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.message.edit"
+      }
+    },
+    {
+      "id": "pin?",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.pin"
+      }
+    },
+    {
+      "id": "ifPin",
+      "type": "flow.branch",
+      "title": "Not pinned yet?",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "pinArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{pinned: true}"
+      }
+    },
+    {
+      "id": "pinIt",
+      "type": "live.sendCommand",
+      "title": "Pin it",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.message.pin"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "a",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mid",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "nxEnt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pinId",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "pinId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pin",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "pinEnt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pin",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "status",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "status",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "pin",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pinRec"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "text"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifEdit",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "edit?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifEdit",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "editArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifEdit",
+        "pin": "true"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "editArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pin?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifEdit",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifPin",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ifPin",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "ifPin",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pin?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifPin",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPin",
+        "pin": "true"
+      },
+      "to": {
+        "node": "pinIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pinIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "pinArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pinIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPin",
+        "pin": "false"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pinIt",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pinIt",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    }
+  ]
+}

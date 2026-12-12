@@ -96,6 +96,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				{ID: "tools", Name: "Tools", Type: TypeToolSet, Optional: true, Description: "The tools it may call, in place of its config's"},
 				{ID: "level", Name: "Level", Type: "string", Optional: true, Description: "An ai.chat.levels id, in place of its config's (forge 7m: an agent record's level)"},
 				{ID: "plan", Name: "Plan", Type: "bool", Optional: true, Description: "Makes no change (forge 26j-3c): every write it would make is held, its call's status planned, for someone to agree to before a second run without Plan"},
+				{ID: "planExcept", Name: "Plan except", Type: "json", Optional: true, Description: "With Plan on, the tools still made (forge 49b-2): names, or prefixes ending in . such as assignments., so a run whose writes are held keeps its own state"},
 				{ID: "recorder", Name: "Recorder", Type: "string", Optional: true, Description: "A function graph (On call inputs call and context) handed each model call and tool call once it ends, whole (kind model: step, system and tools on the first, the messages new since the last call, reply, toolCalls, model, tokens, costUsd, ms; kind tool: id, tool, args, output, status, approval, error, ms), and while it runs a live view (kind live: step, the text so far, the tool calls running) at most every 0.4 s (forge 49a-3: an assignment's transcript). A failing recorder never fails the run"},
 				{ID: "recordContext", Name: "Record context", Type: cognition.Any, Optional: true, Description: "Given to the recorder with every call, such as the assignment and turn"},
 				{ID: "retrieval", Name: "Retrieval", Type: "json", Optional: true, Description: "Narrows how kb.search searches during the run (forge 15a, 15b): {sources, volumeIds} from an agent's record, never from the model. Its Volumes are searched, and its sources are intersected with the Retrieval group's: it never widens them. Whose memory the chronicle source reads is the run's principal's (Call graph's Memory of)"},
@@ -407,6 +408,12 @@ func runAgent(x *cognition.Exec, in cognition.Values, d Deps) (cognition.Values,
 		cfg.MaxSteps = int(steps)
 	}
 	plan, _ := cognition.Get[bool](in, "plan")
+	var planExcept []string
+	if raw, ok := in["planExcept"]; ok && raw != nil {
+		if b, err := json.Marshal(raw); err == nil {
+			_ = json.Unmarshal(b, &planExcept)
+		}
+	}
 	if l, _ := cognition.Get[string](in, "level"); l != "" {
 		cfg.Level = l
 	}
@@ -469,6 +476,7 @@ func runAgent(x *cognition.Exec, in cognition.Values, d Deps) (cognition.Values,
 		Settings:     settings,
 		Cite:         kept.Cite,
 		Plan:         plan,
+		PlanExcept:   planExcept,
 	}
 	if graph, _ := cognition.Get[string](in, "recorder"); strings.TrimSpace(graph) != "" {
 		r := newRecorder(x, d, strings.TrimSpace(graph), in["recordContext"], cfg.Level, m)

@@ -1,0 +1,346 @@
+{
+  "id": "assignments-onCardStep",
+  "name": "Its plan changed",
+  "description": "Keeps an assignment's status message current when a step of its plan changes (forge 49b-2), as the app: enqueues cardText as its agent in 5-second windows.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgStep",
+        "ownChanges": true,
+        "events": [
+          "created",
+          "updated",
+          "deleted"
+        ]
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let x = string((record ?? {}).assignment ?? \"\"); x == \"\" ? \"none\" : x"
+      }
+    },
+    {
+      "id": "asg",
+      "type": "records.get",
+      "title": "Its assignment",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "cplan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = asg ?? {};\nlet id0 = string(r._id ?? \"\");\nlet secs = date(clock).Unix();\nlet w = int(secs / 5) + 1;\n{go: id0 != \"\" \u0026\u0026 string(r.homeThread ?? \"\") != \"\" \u0026\u0026 string(r.agent ?? \"\") != \"\",\n id: \"asg-\" + id0 + \"-card-\" + string(w), key: \"asg-\" + id0 + \"-card\",\n at: date(clock).Add(duration(string(w * 5 - secs) + \"s\")).UTC().Format(\"2006-01-02T15:04:05Z\"),\n as: string(r.agent ?? \"\"), inputs: {assignment: id0}}"
+      }
+    },
+    {
+      "id": "cgo",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "cplan.go"
+      }
+    },
+    {
+      "id": "ifCard",
+      "type": "flow.branch",
+      "title": "Homed in a thread?",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "cplan.id"
+      }
+    },
+    {
+      "id": "ckey",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "cplan.key"
+      }
+    },
+    {
+      "id": "cat",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "cplan.at"
+      }
+    },
+    {
+      "id": "cas",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "cplan.as"
+      }
+    },
+    {
+      "id": "cin",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "cplan.inputs"
+      }
+    },
+    {
+      "id": "card",
+      "type": "jobs.enqueue",
+      "title": "Its status message, as its agent, within 5 seconds",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-cardText"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "asg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "asg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cplan",
+        "pin": "asg"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifCard",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "cplan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "cplan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cgo",
+        "pin": "cplan"
+      }
+    },
+    {
+      "from": {
+        "node": "cgo",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifCard",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "cplan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "cplan"
+      }
+    },
+    {
+      "from": {
+        "node": "cplan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ckey",
+        "pin": "cplan"
+      }
+    },
+    {
+      "from": {
+        "node": "cplan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cat",
+        "pin": "cplan"
+      }
+    },
+    {
+      "from": {
+        "node": "cplan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cas",
+        "pin": "cplan"
+      }
+    },
+    {
+      "from": {
+        "node": "cplan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cin",
+        "pin": "cplan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCard",
+        "pin": "true"
+      },
+      "to": {
+        "node": "card",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "card",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "ckey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "card",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "cat",
+        "pin": "value"
+      },
+      "to": {
+        "node": "card",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "cas",
+        "pin": "value"
+      },
+      "to": {
+        "node": "card",
+        "pin": "as"
+      }
+    },
+    {
+      "from": {
+        "node": "cin",
+        "pin": "value"
+      },
+      "to": {
+        "node": "card",
+        "pin": "inputs"
+      }
+    }
+  ]
+}
