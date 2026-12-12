@@ -2046,3 +2046,11 @@ Later parts must: draw the guest client's tenant rail and bell from `guest.home`
 ### Part 49e-3 follow-up: a child wakes its parent
 
 Tony, 2026-12-12: a narrow permission lets a sub-assignment on another agent wake its parent. A manifest role's `appRuns` lets the app's own principal run agents holding that role (`authz.MayUseAgent`, `RBAC.md` › *Changed in forge 49e-3*); the Assignments app's `assignee` is `appRuns`, and `assignments.child.report` enqueues the parent's next turn as its agent. Later parts must know: an app runs only agents holding one of its `appRuns` roles, never others, so give that flag only to a role the app grants for work it resumes.
+
+### Part 49i-1: workers over NATS
+
+Placed job queues (`placed-…`, taken only by a runner naming them in `jobs.Options.Queues`), `serve --jobs-queues` and `cli assignments worker --queue`, *Enqueue job*'s `queue` input and *Job info*'s `queue` output; spawn's `placement: container` gives a sub-assignment the queue `placed-<id>`, and its turn job hands itself to that queue with `assignments.turn.place` ([Assignments.md › Built in forge 49i-1](../Assignments.md#built-in-forge-49i-1)). Later parts must know: enqueue an assignment's turns as before, never on its queue directly, since the turn job hands them on; a worker takes no triggers or dispatch, so a deployment always keeps at least one ordinary runner per tenant.
+
+### Part 49i-2: containers from desired state
+
+Worker pools (`infraWorkerPool`) in the root tenant; `assignments.StartWorkers` (with `serve --control-plane`) makes an instance and serve unit per placed sub-assignment on a pool serving its tenant, removes them when it ends, and reports the worker onto the assignment through `assignments.worker.set` ([Assignments.md › Built in forge 49i-2](../Assignments.md#built-in-forge-49i-2)). Later parts must know: a tenant never writes the root tenant's records; work that needs infrastructure asks through a follower that runs with the control plane, and only on what the root tenant's administrator allowed it (a pool naming the tenant).
