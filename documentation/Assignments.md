@@ -144,3 +144,23 @@ Not built yet: the status card and outside chats (49b-2), workers in containers 
 **Held writes.** An agent whose `autonomy` is `propose` (its record's, or the assignment's facts) runs its turns with the Agent node's `plan`, except its own assignments tools (`planExcept: ["assignments."]`, `Tools.md` › *Changed in forge 49b-2*), and the turn's tools now include the agent record's own `tools`. Each write is kept as an `asgCall` with status `planned` and no `held`; the card lists it. Its askers, followers and managers decide it with `assignments.held.decide {decision: approve|dismiss, note}` (Tony, 2026-12-12: approved on the card, a row each). `onHeld` then makes an approved one as the agent (`assignments-heldMake`, calling the tool through `fn-assignments-heldRun` confined to the assignment), which reports it with `assignments.held.done {outcome: made|failed, result, error}`; a dismissed one becomes a steer note. Either way the agent is woken (`asg-<id>-held-t<n>`) and its next turn reads what happened first.
 
 **Tests**: `TestStatusCardAndControlReplies`, `TestHeldWrites` and `TestPlanExempt` (`card_test.go`; the fixture registers a test write tool, `test.send`).
+
+## Built in forge 49f-1
+
+**Standing assignments.** `assignments.create {standing: true, wakes}` (from a person only) makes an assignment that never runs out of days (`until` empty): it sleeps between turns and wakes on its `wakes` (at most 20; Tony, 2026-12-12: schedules, record changes and connector events, feeds coming through 63m's connectors):
+
+- `{kind: schedule, minutes, at?}`: every `minutes` (at least 5) from `at` (RFC 3339), else from its creation;
+- `{kind: record, entity, events: [created, updated], where?}`: a change of another app's records (never `asg*`) that its agent may read (`record.read` and the row rule, as the agent on the asker's behalf), matching `where` field by field;
+- `{kind: connector, connection, contract, event}`: an event of a connection its asker may `use`, the payload cut to 1500 bytes.
+
+**Wakes.** `assignments.StartWakes` (started by the feature's `Seed` in every process) follows each tenant's record events (`Projections.FollowNew`, follower `assignments.wakes`) and connector events (`CX_<tenant>`, durable `asg_wakes`), matches them against the tenant's standing assignments (cached 5 s, dropped on any assignment change) and sends `assignments.wake {source, text, ref}` as the app, keyed by the event (`asgwake-…`), so each change wakes an assignment once across processes. A wake is an `asgEntry` of kind `wake` (`source`, `ref`), at most 500 pending; a waiting assignment's next turn is enqueued after the `wakeSeconds` setting (30), so a burst of changes is one turn. The turn's facts carry `standing` (its wakes, whether the schedule woke it, the day's budget) and `wakes` (the last 50 since its last turn, `count`, `more`), and the prompt shows them under *What woke you* as data, never instructions.
+
+**The period budget.** A standing assignment's budget is per day (settings `standingUsdPerDay`, $1, and `standingTurnsPerDay`, 50; Tony, 2026-12-12): `periodStart`, `periodSpentUsd` and `periodSpentTurns` reset at midnight UTC, and a day's budget spent makes it wait (`waitKind: period`) until midnight. After each turn it waits (`waitKind: wakes`, `waitUntil` the next schedule) unless it finished or failed. It may spawn sub-assignments from the day's budget (`maxChildren` counts its open children, `openChildren`), each with 7 days.
+
+**The compacted summary.** After every turn, `fn-assignments-compact` (an editable function graph, model call feature `assignments-compact`) rewrites the assignment's `summary` from the journal since `compactedTurn` once that is `compactTurns` (20) turns or `compactKB` (50) KB long (Tony, 2026-12-12), committed by `assignments.turn.summary` with a journal note. Its cost is not counted in the turn's spending.
+
+**The daily digest.** A standing assignment homed in a Nexus thread posts there only what needs a person (done, failed, paused, a question), and once a day, at midnight, a digest of the day's turns, wakes and spending (`assignments-digest`, job `asg-<id>-digest-<day>`, message `<id>-d<day>`), only when something happened.
+
+**Also**: a steer that arrives while a turn runs now gets the next turn at once, for every assignment.
+
+**Tests**: `TestStandingSchedule`, `TestStandingDayBudget`, `TestStandingRecordWakes`, `TestStandingConnectorWakes`, `TestCompaction` and `TestStandingDigest` (`standing_test.go`).

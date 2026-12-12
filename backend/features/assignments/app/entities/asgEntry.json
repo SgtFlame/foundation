@@ -67,6 +67,10 @@
         {
           "id": "control",
           "name": "Control"
+        },
+        {
+          "id": "wake",
+          "name": "Wake"
         }
       ]
     },
@@ -76,6 +80,18 @@
       "type": "longText",
       "description": "What it says",
       "searchable": true
+    },
+    {
+      "id": "source",
+      "name": "Source",
+      "type": "text",
+      "description": "A wake's (49f-1): record or connector"
+    },
+    {
+      "id": "ref",
+      "name": "About",
+      "type": "text",
+      "description": "A wake's (49f-1): <entity>/<id> of the record, or <connection>/<event>"
     },
     {
       "id": "control",
@@ -233,7 +249,9 @@
       "assignments.agent.askPerson",
       "assignments.person.done",
       "assignments.held.decide",
-      "assignments.held.done"
+      "assignments.held.done",
+      "assignments.wake",
+      "assignments.turn.summary"
     ]
   }
 }
