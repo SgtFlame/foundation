@@ -72,11 +72,15 @@ export class UiSession {
   // unless the session was opened for one (a phone preview)
   private formFactor: FormFactor
   private readonly formListeners = new Set<() => void>()
+  // The tenant the page runs in when not the session's own (forge 68f-2:
+  // the global tenant's spaces, opened by a Global spaces administrator)
+  readonly tenant?: string
 
-  constructor(id: string, page: string, params: unknown, opts: { formFactor?: FormFactor } = {}) {
+  constructor(id: string, page: string, params: unknown, opts: { formFactor?: FormFactor; tenant?: string } = {}) {
     this.id = id
     this.page = page
     this.params = params
+    this.tenant = opts.tenant
     this.formFactor = opts.formFactor ?? windowFormFactor()
     if (!opts.formFactor) {
       this.offs.push(
@@ -130,7 +134,7 @@ export class UiSession {
   }
 
   private open() {
-    live.send({ type: 'ui.open', session: this.id, page: this.page, params: this.params ?? {}, client: { formFactor: this.formFactor }, trace: newTraceId() })
+    live.send({ type: 'ui.open', session: this.id, page: this.page, params: this.params ?? {}, client: { formFactor: this.formFactor }, trace: newTraceId(), ...(this.tenant ? { tenant: this.tenant } : {}) })
   }
 
   getState = () => this.state

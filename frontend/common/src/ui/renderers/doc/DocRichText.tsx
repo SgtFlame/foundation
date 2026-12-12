@@ -109,13 +109,14 @@ export default function DocRichText(p: RendererProps) {
 export function RichTextField(p: RichTextFieldProps) {
   const { entity, id, field, page } = p
   const other = p.room ? JSON.stringify(p.room) : ''
+  const { tenant } = useUiHost()
   const [room, setRoom] = useState<Room>()
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!other && !page && (!entity || !id || !field)) return
     let alive = true
     const open = other
-      ? Collab.openDoc(JSON.parse(other) as { kind: string; ref: Record<string, unknown> })
+      ? Collab.openDoc({ ...(JSON.parse(other) as { kind: string; ref: Record<string, unknown> }), ...(tenant ? { tenant } : {}) })
       : page ? Collab.openDoc({ kind: 'docsPage', ref: { page } }) : Collab.openDoc({ kind: 'record', ref: { entity, id, field } })
     open
       .then((r) => alive && setRoom(r.fileId ? { fileId: r.fileId, readOnly: !!r.readOnly, suggestOnly: !!r.suggestOnly } : { error: r.message ?? 'cannot open' }))
@@ -123,7 +124,7 @@ export function RichTextField(p: RichTextFieldProps) {
     return () => {
       alive = false
     }
-  }, [entity, id, field, page, other, attempt])
+  }, [entity, id, field, page, other, attempt, tenant])
   if (!other && !page && (!entity || !id || !field)) return <Typography variant="body2" color="text.secondary">Save the record to edit this together.</Typography>
   if (!room) return <Box sx={{ minHeight: p.minHeight ?? 160 }} />
   if ('error' in room) return <Alert severity="error" variant="outlined">{room.error}</Alert>

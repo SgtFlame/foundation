@@ -458,3 +458,16 @@ What a space's Access tab (Forge's Messaging app) needs beyond 68a's and 68c's c
 Deviation: the slice asked that each gesture undo by request; the Access tab's gestures are record commands, which are not ops of the operation log, so each has its own way back (*Remove* and invite again, *Revoke*, the role select, *Remove* on an audience) rather than *Undo*.
 
 `TestSpaceAccess` covers it (the owner's, a moderator's and a viewer's facts, the ask told to the moderators and cleared by either answer, blocking a guest's address and refusing a member's).
+
+## Changed in forge 68f-2: templates, moderators' channels and documents in channels
+
+What Messaging's Support and Training spaces, *New space*'s audiences and its channels' documents need.
+
+- **Templates**: `nexus.space.create` has two more built-in templates. `support`: *announcements* (posts, only leads post), *questions* (a forum tagged `question`, `bug`, `how-to`, `account`) and *triage* (a private chat for the space's moderators). `training`: *announcements*, *lessons* (posts, only leads post) and *questions* (a forum tagged `lesson`, `exercise`, `setup`).
+- **Audiences on create**: `nexus.space.create` takes `audiences` (`[{audience, role}]`, checked as `nexus.space.setAudiences` checks them), so a space is made with who reads it.
+- **Moderators' channels**: `nexusChannel.moderators` (a template channel's `moderators: true`) is a channel holding only the space's owners and moderators. `nexus-onSpaceMember` adds a `nexusMember` row and the channel's `member` role when someone becomes a moderator or owner, and removes both when they stop being one or leave.
+- **A channel shows its space's document**: `nexus.doc {channel, orSpace: true}` answers a chat or posts channel that has no document of its own with its space's (`kind: space`), so a channel can draw one pinned header either way.
+- **Access without a space**: `nexus.access {}` answers `{found: false, role: "", manage: false, roles, members}`, the tenant roles an audience may name, for a *New space* dialog.
+- **A global space's document from a member's connection**: a collaboration room remembers its tenant (the tenant `OpenDoc` opened it in), and `POST /collab/docs/open {tenant}` and `collab.join` act there through `liveservice.MemberArgs` (the member frames' rule, `Live.md` › *Changed in forge 68f-2*), so a Global spaces administrator edits tenant 2's documents from their own tenant's session (deferred from 68r-1).
+
+`TestSupportAndTrainingSpaces`, `TestAccessWithoutASpace`, `TestChannelShowsItsSpacesDocument` (`nexus`) and `TestGlobalDocumentJoinedFromAMember` (`collabservice`) cover it.

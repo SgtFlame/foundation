@@ -11,6 +11,9 @@ export interface UiHost {
   setPresence(state: Record<string, unknown>): void
   // The workbench's editors, for a renderer that opens one (chat.sources, forge 15b)
   registry?: EditorRegistry
+  // The tenant the page runs in when not the user's own (forge 68f-2), for
+  // a renderer that opens a document there
+  tenant?: string
 }
 
 export const UiHostContext = createContext<UiHost>({ others: [], setPresence: () => {} })

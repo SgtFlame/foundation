@@ -66,6 +66,12 @@ import DownloadIcon from '@mui/icons-material/Download'
 import SportsEsportsIcon from '@mui/icons-material/SportsEsports'
 import LabelIcon from '@mui/icons-material/Label'
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts'
+// Messaging's Access tab (forge 68f-2)
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings'
+import HowToRegIcon from '@mui/icons-material/HowToReg'
+import LockIcon from '@mui/icons-material/Lock'
+import PersonRemoveIcon from '@mui/icons-material/PersonRemove'
+import PinIcon from '@mui/icons-material/Pin'
 import ForumIcon from '@mui/icons-material/Forum'
 import MarkEmailUnreadIcon from '@mui/icons-material/MarkEmailUnread'
 import AttachFileIcon from '@mui/icons-material/AttachFile'
@@ -240,6 +246,11 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   sports_esports: SportsEsportsIcon,
   label: LabelIcon,
   manage_accounts: ManageAccountsIcon,
+  admin_panel_settings: AdminPanelSettingsIcon,
+  how_to_reg: HowToRegIcon,
+  lock: LockIcon,
+  person_remove: PersonRemoveIcon,
+  pin: PinIcon,
   forum: ForumIcon,
   mark_email_unread: MarkEmailUnreadIcon,
   attach_file: AttachFileIcon,

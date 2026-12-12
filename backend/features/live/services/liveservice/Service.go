@@ -3,6 +3,8 @@ package liveservice
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"strconv"
 	"sync/atomic"
 
 	"github.com/SgtFlame/foundation/backend/features"
@@ -170,6 +172,29 @@ func GlobalReach() Global {
 		return *g
 	}
 	return nil
+}
+
+// MemberArgs is what a member's request naming tenant runs as (forge
+// 68e-1; exported in forge 68f-2 for REST requests such as opening a
+// global space's document): its own principal, but for the global tenant,
+// where it runs as the member's guest there or as a Global spaces
+// administrator, and is refused (not_a_guest) otherwise. Other tenants
+// named are ignored.
+func MemberArgs(args features.ServiceArgs, tenant string) (features.ServiceArgs, *features.ServiceResponse) {
+	p := args.Principal
+	id, err := strconv.ParseUint(tenant, 10, 64)
+	if err != nil || id != features.GlobalTenantID || p.TenantID == id || p.Kind != features.PrincipalUser {
+		return args, nil
+	}
+	if g := GlobalReach(); g != nil {
+		guest, admin := g.Reach(args.Context(), p.UserID)
+		if admin || guest {
+			out := args
+			out.Principal = features.Principal{Kind: features.PrincipalUser, UserID: p.UserID, TenantID: id, Guest: guest && !admin}
+			return out, nil
+		}
+	}
+	return args, args.Fail(http.StatusForbidden, live.Log.Tags("connection").Code("not_a_guest").Public("open one of its spaces first").Errorf("user %d does not reach the global tenant", p.UserID))
 }
 
 // ServeResponse is returned once the connection ends.

@@ -16,6 +16,15 @@ func (s *service) Collaborate(args collabservice.CollaborateArgs) collabservice.
 	if r == nil {
 		return collabservice.CollaborateResponse{Common: *args.Fail(http.StatusNotFound, errNotOpen())}
 	}
+	if r.tenant != 0 && r.tenant != args.Principal.TenantID && args.ArgsFor != nil {
+		// A document opened in the global tenant, joined from a member's
+		// own connection (forge 68f-2)
+		as, refused := args.ArgsFor(r.tenant)
+		if refused != nil {
+			return collabservice.CollaborateResponse{Common: *refused}
+		}
+		args.ServiceArgs = as
+	}
 	readOnly, suggestOnly, failed := r.mayChange(args.ServiceArgs)
 	if failed != nil {
 		return collabservice.CollaborateResponse{Common: *failed}

@@ -11,14 +11,18 @@ export class AppEditorObject implements EditableObject {
   readonly helpText?: string
   readonly params?: unknown
   readonly session: string
+  // The tenant its page runs in when not the user's own (forge 68f-2: the
+  // global tenant, for a Global spaces administrator)
+  readonly tenant?: string
 
-  constructor({ kind, id, name, helpText, params, session }: { kind: string; id: string; name?: string; helpText?: string; params?: unknown; session?: string }) {
+  constructor({ kind, id, name, helpText, params, session, tenant }: { kind: string; id: string; name?: string; helpText?: string; params?: unknown; session?: string; tenant?: string }) {
     this.kind = kind
     this.id = id
     this.name = name
     this.helpText = helpText
     this.params = params ?? { id }
     this.session = session ?? newSessionId()
+    this.tenant = tenant
   }
 }
 

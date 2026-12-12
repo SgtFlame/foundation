@@ -102,6 +102,7 @@ func (s *service) OpenDoc(args collabservice.OpenDocArgs) collabservice.OpenFile
 	r, ok := s.byPath[doc.key()]
 	if !ok {
 		r = newRoom(s, features.NewTSID(), doc, d.Access)
+		r.tenant = sa.Principal.TenantID
 		if suggester != nil {
 			r.suggesters = append(r.suggesters, suggester)
 		}
