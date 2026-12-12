@@ -375,3 +375,7 @@ A space's owner lets people of the tenant in without adding them one by one: `ne
 - Agents hold `entity:nexusSpace.read` with the row rule `false`, so commands they send read no space.
 
 `TestSpaceAudiences` covers it.
+
+## Changed in forge 49b-1: assignments in threads
+
+A member asking a mentioned agent to take the work on (`/assign`, or *take this*, *take it*, *take on*, *take over*) makes `nexus-onMention` enqueue `nexus-takeOn` as that agent (`take-<message>-<agent>`) instead of `nexus-agentRun`: it makes the work an assignment of the Assignments app homed in the thread and posts `ack-tk-<message>-<agent>` with a card `{kind: assignment, assignment}` (`documentation/Assignments.md` › *Built in forge 49b-1*). An agent with an assignment card in a thread is not run by a mention there; the new `onAssignmentReply` trigger passes each reply in such a thread to its assignments (`nexus-assignmentHeard`, as the agent, sending `assignments.agent.heard`), and the assignment's turn reports are the agent's own messages in the thread, carrying the same card. Without the Assignments app installed, take-on answers that it could not take the work on.

@@ -71,6 +71,18 @@
       "description": "A workbench link to its home"
     },
     {
+      "id": "homeThread",
+      "name": "Home thread",
+      "type": "text",
+      "description": "The Nexus message whose thread is its home (49b-1): people's replies there steer it and its turns report there"
+    },
+    {
+      "id": "takenFrom",
+      "name": "Taken from",
+      "type": "text",
+      "description": "The Nexus message it was taken on from (49b-1), for one an agent took on in a thread"
+    },
+    {
       "id": "parent",
       "name": "Parent",
       "type": "relation",
@@ -370,6 +382,12 @@
       "fields": [
         "parent"
       ]
+    },
+    {
+      "id": "by_homeThread",
+      "fields": [
+        "homeThread"
+      ]
     }
   ],
   "access": {
@@ -393,7 +411,9 @@
       "assignments.agent.finish",
       "assignments.agent.fail",
       "assignments.agent.spawn",
-      "assignments.child.report"
+      "assignments.child.report",
+      "assignments.agent.heard",
+      "assignments.agent.message"
     ]
   }
 }
