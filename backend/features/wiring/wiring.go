@@ -133,6 +133,9 @@ type Env struct {
 	// OAuth is OAuth sign-in's deps (forge 66d-4a: a hand-off sign-in from
 	// a review page), set once the connections' deps are.
 	OAuth *oauth.Deps
+	// Identity is the application database, token signer and services
+	// JetStream (forge 68b-1: guests' sign-in), set once they are made.
+	Identity *Identity
 }
 
 // OAuthDeps is OAuth sign-in's deps, or empty ones.

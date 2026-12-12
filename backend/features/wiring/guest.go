@@ -1,0 +1,105 @@
+package wiring
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	foundation "github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/config"
+	"github.com/SgtFlame/foundation/backend/features/connectors"
+	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/identity"
+	"github.com/SgtFlame/foundation/backend/features/identity/guest"
+	"github.com/gin-gonic/gin"
+	"github.com/nats-io/nats.go/jetstream"
+	"gorm.io/gorm"
+)
+
+// Identity is what guests' sign-in needs from the server (forge 68b-1):
+// the application database, the token signer and the services account's
+// JetStream, set by serve once they are made.
+type Identity struct {
+	DB        *gorm.DB
+	Signer    *identity.Signer
+	JetStream func() jetstream.JetStream
+}
+
+// Guests (forge 68b-1): the identity.mail and identity.guest sections, the
+// guest hosts that member sign-in refuses, and the guest routes under
+// /api/v1/guest, whose codes go out through the deployment's mail sender,
+// a mail.transport@1 connection in the root tenant, over the connector bus.
+func init() {
+	Register(Feature{
+		Name: "guests",
+		Contribute: func(reg *extensions.Registry, env *Env) error {
+			guest.Contribute(reg)
+			return nil
+		},
+		Routes: func(router gin.IRouter, env *Env) {
+			if env == nil || env.Identity == nil {
+				return
+			}
+			identity.SetGuestHosts(func(ctx context.Context) []string { return guestSettings(ctx, env).Hosts })
+			guest.Register(router, func() guest.Deps {
+				return guest.Deps{DB: env.Identity.DB, Signer: env.Identity.Signer, JetStream: env.Identity.JetStream(),
+					Send: func(ctx context.Context, m guest.Message) error { return sendDeploymentMail(ctx, env, m) },
+					Configured: func(ctx context.Context) bool {
+						return deploymentMail(ctx, env).Connection != "" && env.Connectors().Dispatcher != nil
+					},
+					Brand: func(ctx context.Context) guest.Brand { return guestSettings(ctx, env).Brand },
+				}
+			})
+		},
+	})
+}
+
+// deploymentArgs are the root tenant's service principal's, which holds
+// the deployment's mail connection.
+func deploymentArgs(ctx context.Context) foundation.ServiceArgs {
+	return foundation.ServiceArgs{Ctx: ctx, Principal: foundation.ServicePrincipal(foundation.RootTenantID)}
+}
+
+func deploymentMail(ctx context.Context, env *Env) guest.Mail {
+	if env.Config == nil {
+		return guest.Mail{}
+	}
+	m, _ := config.Read[guest.Mail](env.Config, deploymentArgs(ctx), guest.MailSectionID)
+	return m
+}
+
+func guestSettings(ctx context.Context, env *Env) guest.Hosts {
+	if env.Config == nil {
+		return guest.Hosts{}
+	}
+	h, _ := config.Read[guest.Hosts](env.Config, deploymentArgs(ctx), guest.GuestSectionID)
+	return h
+}
+
+// sendDeploymentMail sends m through the deployment's mail sender, as the
+// root tenant's service principal.
+func sendDeploymentMail(ctx context.Context, env *Env, m guest.Message) error {
+	st := deploymentMail(ctx, env)
+	d := env.Connectors().Dispatcher
+	if st.Connection == "" || d == nil {
+		return guest.ErrNoSender
+	}
+	msg := map[string]any{"to": []map[string]any{{"address": m.To}}, "subject": m.Subject, "format": "text", "body": m.Body}
+	if st.From != "" {
+		from := map[string]any{"address": st.From}
+		if st.FromName != "" {
+			from["name"] = st.FromName
+		}
+		msg["from"] = from
+	}
+	if st.ReplyTo != "" {
+		msg["replyTo"] = []map[string]any{{"address": st.ReplyTo}}
+	}
+	raw, _ := json.Marshal(map[string]any{"message": msg})
+	args := deploymentArgs(ctx)
+	args.Meta = args.Meta.WithFeature("identity-guest-mail")
+	if _, e := d.Call(args, connectors.Call{Contract: "mail.transport@1", Operation: "send", Connection: st.Connection, Args: raw}); e != nil {
+		return errors.Join(errors.New("the deployment's mail sender failed"), e)
+	}
+	return nil
+}

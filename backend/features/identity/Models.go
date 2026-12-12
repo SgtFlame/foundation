@@ -38,7 +38,21 @@ type User struct {
 	// PolicyVersion goes up whenever what the user may do changes; tokens
 	// carry it (MultiTenant.md › Identity).
 	PolicyVersion int
+	// SignInMethod is how the person signs in as a guest (forge 68b-2):
+	// empty until they choose, code, or password. Codes always work.
+	SignInMethod string `gorm:"not null;default:''"`
+	// CodeSignIns counts their guest sign-ins by code; after the second,
+	// the guest client asks once how they want to sign in.
+	CodeSignIns int `gorm:"not null;default:0"`
+	// AskMethodAfter is when to ask again after *Ask me later*.
+	AskMethodAfter *time.Time
 }
+
+// The guest sign-in methods (forge 68b-2).
+const (
+	SignInCode     = "code"
+	SignInPassword = "password"
+)
 
 // Membership puts a user in a tenant. What they may do there comes from
 // their role grants (features/authz).
