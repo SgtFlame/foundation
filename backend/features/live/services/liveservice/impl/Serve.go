@@ -108,20 +108,7 @@ func (c *conn) ArgsFor(tenant string) (features.ServiceArgs, *features.ServiceRe
 // acting there, and is refused (not_a_guest) otherwise. Other tenants
 // named are ignored, as before.
 func (c *conn) memberArgsFor(tenant string) (features.ServiceArgs, *features.ServiceResponse) {
-	p := c.args.Principal
-	id, err := strconv.ParseUint(tenant, 10, 64)
-	if err != nil || id != features.GlobalTenantID || p.TenantID == id || p.Kind != features.PrincipalUser {
-		return c.args, nil
-	}
-	if g := liveservice.GlobalReach(); g != nil {
-		guest, admin := g.Reach(c.args.Context(), p.UserID)
-		if admin || guest {
-			args := c.args
-			args.Principal = features.Principal{Kind: features.PrincipalUser, UserID: p.UserID, TenantID: id, Guest: guest && !admin}
-			return args, nil
-		}
-	}
-	return c.args, c.args.Fail(http.StatusForbidden, log.Code("not_a_guest").Public("open one of its spaces first").Errorf("user %d does not reach the global tenant", p.UserID))
+	return liveservice.MemberArgs(c.args, tenant)
 }
 
 // live.Conn, for the connection extensions

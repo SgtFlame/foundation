@@ -279,3 +279,7 @@ A guest (68b's guest session, which has no tenant) holds **one live connection a
 
 `live.Query.Tenantless` (forge 68d-2) marks a query a guest's subscription with no `tenant` may open, running as the guest session (tenant 0): only `guest.home` (`MultiTenant.md` › *Changed in forge 68d-2*). `subscribe.Open` refuses a tenantless guest any other query with 403 `not_a_guest`, before resolving it.
 
+
+## Changed in forge 68f-2: acting in another tenant from a member's connection
+
+`liveservice.MemberArgs(args, tenant)` is the one rule by which a member's request names another tenant (today the global tenant, for its Global spaces administrators): it gives the principal there, or refuses. The live connection's frames use it, and so do `POST /collab/docs/open {tenant}` and a room opened there. In the browser, an app tab opened with `AppEditorObject.tenant` sends that tenant in `ui.open` and on its document rooms (`useUiHost().tenant`). Never let a request name a tenant any other way.

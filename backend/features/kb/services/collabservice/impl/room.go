@@ -281,6 +281,7 @@ type room struct {
 	mu         sync.Mutex
 	id         uint64
 	doc        document
+	tenant     uint64                            // the tenant a document of a kind was opened in (forge 68f-2), for joins from another
 	fileAccess bool                              // a Volume file's room: the Volume's grants let in (set by OpenFile)
 	docKeys    map[string]bool                   // the FileDocuments whose access the room holds
 	access     []accessFunc                      // who may join: any one of them (a page's file opened by its page too, forge 35a-3)

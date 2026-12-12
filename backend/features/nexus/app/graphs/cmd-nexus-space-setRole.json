@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-space-setRole",
   "name": "nexus.space.setRole",
-  "description": "Changes a person's role in the target space (forge 68a-1): args.user and args.role, viewer, writer or moderator. The space's owner changes anyone's but their own; a moderator moves viewers and writers between those two. Nobody becomes owner, and a guest is at most a moderator.",
+  "description": "Changes a person's role in the target space (forge 68a-1): args.user and args.role, viewer, writer or moderator. The space's owner changes anyone's but their own; a moderator moves viewers and writers between those two. Nobody becomes owner, and a guest is at most a moderator. Answering a viewer's Ask to write (writer lets them, viewer declines) clears their ask (forge 68f-1).",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "space.setRole",
     "title": "Change someone's role in a space",
-    "description": "Changes a person's role in the target space (forge 68a-1): args.user and args.role, viewer, writer or moderator. The space's owner changes anyone's but their own; a moderator moves viewers and writers between those two. Nobody becomes owner, and a guest is at most a moderator.",
+    "description": "Changes a person's role in the target space (forge 68a-1): args.user and args.role, viewer, writer or moderator. The space's owner changes anyone's but their own; a moderator moves viewers and writers between those two. Nobody becomes owner, and a guest is at most a moderator. Answering a viewer's Ask to write (writer lets them, viewer declines) clears their ask (forge 68f-1).",
     "args": {
       "type": "object",
       "properties": {
@@ -122,7 +122,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let u = string(args.user ?? \"\");\nlet r0 = string(args.role ?? \"\");\nlet role = r0 == \"member\" ? \"writer\" : r0;\nlet mine_role = mine != nil ? string(mine.role ?? \"\") : string(state?.owner ?? \"\") == me ? \"owner\" : \"\";\nlet was0 = string(theirs?.role ?? \"\");\nlet was = was0 == \"member\" ? \"writer\" : was0;\n{problem: state == nil || seen == nil ? \"there is no space \" + target : u == \"\" ? \"name the person whose role changes\" : state.archived ?? false ? \"the space is archived\" : !(mine_role in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator changes roles\" : theirs == nil ? \"they are not in the space; add them first\" : !(role in [\"viewer\", \"writer\", \"moderator\"]) ? \"a role is viewer, writer or moderator\" : was == \"owner\" ? \"the space's owner keeps their role\" : mine_role != \"owner\" \u0026\u0026 (role == \"moderator\" || was == \"moderator\") ? \"only the space's owner makes or unmakes moderators\" : \"\",\n members: theirs == nil || (was == role \u0026\u0026 string(theirs.via ?? \"\") == \"\") ? [] : [{id: string(theirs._id), set: {role: role, via: \"\"}, expect: theirs._seq}]}\n",
+        "expr": "let u = string(args.user ?? \"\");\nlet r0 = string(args.role ?? \"\");\nlet role = r0 == \"member\" ? \"writer\" : r0;\nlet mine_role = mine != nil ? string(mine.role ?? \"\") : string(state?.owner ?? \"\") == me ? \"owner\" : \"\";\nlet was0 = string(theirs?.role ?? \"\");\nlet was = was0 == \"member\" ? \"writer\" : was0;\n{problem: state == nil || seen == nil ? \"there is no space \" + target : u == \"\" ? \"name the person whose role changes\" : state.archived ?? false ? \"the space is archived\" : !(mine_role in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator changes roles\" : theirs == nil ? \"they are not in the space; add them first\" : !(role in [\"viewer\", \"writer\", \"moderator\"]) ? \"a role is viewer, writer or moderator\" : was == \"owner\" ? \"the space's owner keeps their role\" : mine_role != \"owner\" \u0026\u0026 (role == \"moderator\" || was == \"moderator\") ? \"only the space's owner makes or unmakes moderators\" : \"\",\n members: theirs == nil || (was == role \u0026\u0026 string(theirs.via ?? \"\") == \"\" \u0026\u0026 string(theirs.askedAt ?? \"\") == \"\") ? [] : [{id: string(theirs._id), set: {role: role, via: \"\", askedAt: nil}, expect: theirs._seq}]}\n",
         "type": "json"
       }
     },

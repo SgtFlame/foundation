@@ -209,6 +209,23 @@ func newStack(t *testing.T) *stack {
 				return nil
 			}}
 	})
+	// The Access tab's facts (forge 68f-1): two space guests, three
+	// members, the deployment's sender set; user 60 is a guest.
+	invites.ContributeAccess(reg, func() invites.AccessDeps {
+		return invites.AccessDeps{
+			SpaceGuests: func(context.Context, uint64) int { return 2 },
+			Members:     func(context.Context, uint64) int { return 3 },
+			GuestEmail: func(_ context.Context, _ uint64, user uint64) string {
+				if user == 60 {
+					return "dee@outside.org"
+				}
+				return ""
+			},
+			DeploymentMail: func(context.Context) bool { return true },
+			Hosts:          func(context.Context) []string { return []string{"chat.example.com"} },
+			IsGuest:        func(_ context.Context, _ uint64, user uint64) bool { return user >= 50 },
+		}
+	})
 	// Connectors, for bridges (forge 26f-2): chat.messaging@1, the
 	// Messaging test server, connections and their event sources
 	connectors.Contribute(reg, func() connectors.Deps { return cxDeps })

@@ -33,10 +33,10 @@ const logger = log.In('ui').Tags('host')
 // session; it closes once nothing holds it, a moment after its last unmount
 const open = new Map<string, { session: UiSession; holders: number; closing?: ReturnType<typeof setTimeout> }>()
 
-function acquire(id: string, page: string, params: unknown, formFactor?: FormFactor): UiSession {
+function acquire(id: string, page: string, params: unknown, formFactor?: FormFactor, tenant?: string): UiSession {
   let entry = open.get(id)
   if (!entry || entry.session.page !== page) {
-    const session = new UiSession(id, page, params, { formFactor })
+    const session = new UiSession(id, page, params, { formFactor, tenant })
     entry = { session, holders: 0 }
     open.set(id, entry)
   }
@@ -99,7 +99,7 @@ function AppHost({ object, registry, tabId, page, formFactor }: AppHostProps) {
             setToast({ message: a.message ?? '', severity: a.severity ?? 'info', label: a.label, handler: a.handler, payload: a.payload, duration: a.duration, session: s, key: Date.now() })
             break
           case 'openEditor':
-            if (a.kind && a.id) registry.edit(new AppEditorObject({ kind: a.kind, id: a.id, name: a.name, helpText: a.helpText, params: a.params }))
+            if (a.kind && a.id) registry.edit(new AppEditorObject({ kind: a.kind, id: a.id, name: a.name, helpText: a.helpText, params: a.params, tenant: object.tenant }))
             break
           case 'openLink':
             // A web link in a new browser tab (forge 26j-3e; http: too since
@@ -148,7 +148,7 @@ function AppHost({ object, registry, tabId, page, formFactor }: AppHostProps) {
 
   // One session per tab, resumed by its id after a reload
   const id = (object.session || tabId).replace(/[^A-Za-z0-9_-]/g, '_')
-  const session = acquire(id, page, object.params, formFactor)
+  const session = acquire(id, page, object.params, formFactor, object.tenant)
   useEffect(() => {
     session.setActionHandler((actions) => perform(session, actions))
     return () => session.setActionHandler(undefined)
@@ -190,8 +190,8 @@ function AppHost({ object, registry, tabId, page, formFactor }: AppHostProps) {
   const { data: present } = useQuery<PresentUser[]>(joined ? 'live.presence' : undefined, { object: subjectObject })
   const others = useMemo(() => (joined ? (present ?? []).filter((u) => u.connection !== presence.me) : presence.others), [joined, present, presence.me, presence.others])
   const host: UiHost = useMemo(
-    () => ({ others, registry, setPresence: (s) => setPresenceState((old) => (JSON.stringify({ ...old, ...s }) === JSON.stringify(old) ? old : { ...old, ...s })) }),
-    [others, registry],
+    () => ({ others, registry, tenant: object.tenant, setPresence: (s) => setPresenceState((old) => (JSON.stringify({ ...old, ...s }) === JSON.stringify(old) ? old : { ...old, ...s })) }),
+    [others, registry, object.tenant],
   )
   useWorkbenchSubject(tabId, state.subject)
 

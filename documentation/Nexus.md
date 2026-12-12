@@ -450,3 +450,28 @@ Deviation: the document is drawn above the transcript and folds when the transcr
 ## Changed in forge 49b-2: agents edit and pin their own messages
 
 An agent edits its own messages (`nexus.message.edit`: the message's `agent` must be the sender's agent; the *Channel agent* role gained `nexusMessage.update`, which the type's update rule already kept to its own) and pins them (`nexus.message.pin`, `by` `agent:<id>`; the role gained `nexusPin.read|create`, the pin's row rule and `nexusPin`'s create rule an agent's own pin). Assignments keep their status message current this way (`Assignments.md` › *Built in forge 49b-2*).
+
+## Changed in forge 68f-1: the Access tab's server side
+
+What a space's Access tab (Forge's Messaging app) needs beyond 68a's and 68c's commands.
+
+- **Access facts**: the `nexus.access {space}` query (guests too) gives the caller's role in the space (`viewer`, `writer`, `moderator` or `owner`, with its audiences) and `asked`; for the space's owner and moderators also `allowance` (the app setting `guestAllowance`), `guests` (guests who joined the tenant by a space), `members` (whom a members audience reaches), `roles` (`[{id, name, people}]`, the tenant roles an audience may name: built-in, contributed and the tenant's custom roles, never an app's, from `authz.TenantRoleChoices`), `sender` (`tenant` when the app setting `inviteConnection` is set, `deployment` when the deployment's `identity.mail` sender is, else `none`), `joinBase` (where invite links point, before the token), `guestUsers` (which of its people are guests) and `audiences`. The facts come from the node *Space access facts* (`nexus.accessFacts`, `nexus/invites`), only the Nexus app's graphs use it and a guest learns none of it.
+- **Ask to write**: `nexus.space.askToWrite` (a viewer who joined, guests too) sets `askedAt` on their `nexusSpaceMember`, and the trigger `onAskToWrite` tells the space's owner and moderators (key `nexus:<space>:write:<user>:<askedAt>`, linking `workbench:nexusSpace/<space>`). `nexus.space.setRole` answers it: `writer` lets them write, `viewer` keeps them a viewer, and either clears `askedAt`. The `nexus.channels` query's spaces say `asked`. A person may now update their own membership, still only through the commands `nexusSpaceMember`'s `access.commands` lists.
+- **Block a guest by name**: `nexus.block.create` takes `user` in place of `email`, blocking the address a guest of the tenant joined with (the node *Guest's email*, `nexus.guestEmail`); naming a member is refused.
+
+Deviation: the slice asked that each gesture undo by request; the Access tab's gestures are record commands, which are not ops of the operation log, so each has its own way back (*Remove* and invite again, *Revoke*, the role select, *Remove* on an audience) rather than *Undo*.
+
+`TestSpaceAccess` covers it (the owner's, a moderator's and a viewer's facts, the ask told to the moderators and cleared by either answer, blocking a guest's address and refusing a member's).
+
+## Changed in forge 68f-2: templates, moderators' channels and documents in channels
+
+What Messaging's Support and Training spaces, *New space*'s audiences and its channels' documents need.
+
+- **Templates**: `nexus.space.create` has two more built-in templates. `support`: *announcements* (posts, only leads post), *questions* (a forum tagged `question`, `bug`, `how-to`, `account`) and *triage* (a private chat for the space's moderators). `training`: *announcements*, *lessons* (posts, only leads post) and *questions* (a forum tagged `lesson`, `exercise`, `setup`).
+- **Audiences on create**: `nexus.space.create` takes `audiences` (`[{audience, role}]`, checked as `nexus.space.setAudiences` checks them), so a space is made with who reads it.
+- **Moderators' channels**: `nexusChannel.moderators` (a template channel's `moderators: true`) is a channel holding only the space's owners and moderators. `nexus-onSpaceMember` adds a `nexusMember` row and the channel's `member` role when someone becomes a moderator or owner, and removes both when they stop being one or leave.
+- **A channel shows its space's document**: `nexus.doc {channel, orSpace: true}` answers a chat or posts channel that has no document of its own with its space's (`kind: space`), so a channel can draw one pinned header either way.
+- **Access without a space**: `nexus.access {}` answers `{found: false, role: "", manage: false, roles, members}`, the tenant roles an audience may name, for a *New space* dialog.
+- **A global space's document from a member's connection**: a collaboration room remembers its tenant (the tenant `OpenDoc` opened it in), and `POST /collab/docs/open {tenant}` and `collab.join` act there through `liveservice.MemberArgs` (the member frames' rule, `Live.md` › *Changed in forge 68f-2*), so a Global spaces administrator edits tenant 2's documents from their own tenant's session (deferred from 68r-1).
+
+`TestSupportAndTrainingSpaces`, `TestAccessWithoutASpace`, `TestChannelShowsItsSpacesDocument` (`nexus`) and `TestGlobalDocumentJoinedFromAMember` (`collabservice`) cover it.
