@@ -12,6 +12,7 @@ import (
 	chatproxy "github.com/SgtFlame/foundation/backend/features/ai/services/chatservice/proxy"
 	embedproxy "github.com/SgtFlame/foundation/backend/features/ai/services/embedservice/proxy"
 	appproxy "github.com/SgtFlame/foundation/backend/features/apps/services/appservice/proxy"
+	"github.com/SgtFlame/foundation/backend/features/assignments"
 	"github.com/SgtFlame/foundation/backend/features/authz/services/authzservice"
 	authzproxy "github.com/SgtFlame/foundation/backend/features/authz/services/authzservice/proxy"
 	chronicleproxy "github.com/SgtFlame/foundation/backend/features/chronicle/services/chronicleservice/proxy"
@@ -257,6 +258,7 @@ import (
 
 var (
 	serveAddr         string
+	serveJobQueues    []string
 	servePublicURL    string
 	serveKBRoot       string
 	serveDataDir      string
@@ -903,7 +905,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				configimpl.WithEnv(aisettings.ProvidersID, "openai.apiKey", os.Getenv("OPENAI_API_KEY")),
 			)
 		})
-		wiringEnv.Config = configService // features read settings (features/wiring: forms)
+		wiringEnv.Config = configService                                                   // features read settings (features/wiring: forms)
 		notifications.SetSettings(func(args features.ServiceArgs) notifications.Settings { // keepDays and muted kinds (forge 26e)
 			s, err := config.Read[notifications.Settings](configService, args, notifications.SectionID)
 			if err != nil {
@@ -1267,7 +1269,9 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// This process runs its share of every tenant's jobs; other
 		// processes on the same JetStream share the queues (forge 07a)
 		jobDeps = jobs.Deps{Projections: projections, Bus: liveBus, Engine: cognitionEngine, Config: configService}
-		jobRunner := jobs.New(jobDeps, jobs.Options{})
+		// With --jobs-queues it is a worker taking only those queues' jobs,
+		// placed ones included (forge 49i-1)
+		jobRunner := jobs.New(jobDeps, jobs.Options{Queues: serveJobQueues})
 		defer jobRunner.Close() // before the projections close
 		jobNodeDeps = jobsnodes.Deps{Runner: jobRunner, Store: projections}
 		branchDeps.Outbox = jobRunner.Outbox // a commit's semantic diff job (forge 19d)
@@ -1353,6 +1357,12 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			if err := controlplane.Start(ctx, func() controlplane.Deps { return controlDeps }); err != nil {
 				return err
 			}
+			// forge 49i-2: placed sub-assignments' workers as containers on
+			// the worker pools that serve their tenants
+			workerDeps := assignments.WorkerDeps{Projections: projections, Data: recordDeps, Bus: liveBus}
+			if err := assignments.StartWorkers(ctx, func() assignments.WorkerDeps { return workerDeps }, tenantIDs, 0); err != nil {
+				return err
+			}
 		}
 		// features' own start work, such as seeding library apps (features/wiring)
 		if err := wiring.SeedAll(ctx, wiring.Started{Store: projections, Apps: appService, Bus: liveBus, Tenants: tenantIDs}); err != nil {
@@ -1406,7 +1416,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			return l
 		}}
 		router.POST(hooks.Path+":id", gin.WrapH(hookServer))
-		wiring.RoutesAll(router, wiringEnv) // features' public routes, outside /api/v1 (features/wiring: forms at /f/)
+		wiring.RoutesAll(router, wiringEnv)                            // features' public routes, outside /api/v1 (features/wiring: forms at /f/)
 		oauth.Register(public, func() oauth.Deps { return oauthDeps }) // the OAuth callback (forge 26a-1), public since 66d-4a
 
 		identityHandler := &identityhandlers.IdentityHandler{}
@@ -1564,6 +1574,7 @@ func init() {
 	// is called directly, e.g.:
 	// serveCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 	serveCmd.Flags().StringVar(&serveAddr, "addr", ":8080", "address to listen on")
+	serveCmd.Flags().StringSliceVar(&serveJobQueues, "jobs-queues", nil, "run only these job queues' jobs, placed ones (placed-…) included, as a worker beside the processes that run the rest (forge 49i-1; cli assignments worker)")
 	serveCmd.Flags().StringVar(&servePublicURL, "public-url", "", "the server's public URL, such as https://axiom.example.com, where OAuth providers send people back (default $FOUNDATION_PUBLIC_URL; an OAuth app registration's redirect base wins)")
 	serveCmd.Flags().StringVar(&serveKBRoot, "kb-root", "", "absolute knowledge base root directory (default ~/.foundation/kb)")
 	serveCmd.Flags().StringVar(&serveDataDir, "data-dir", "", "directory of the database, the LanceDB index and (without Vault) secret.key (default ~/.foundation)")

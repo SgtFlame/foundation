@@ -1,0 +1,94 @@
+{
+  "id": "infraWorkerPool",
+  "owner": "app:infrastructure",
+  "name": "Worker pool",
+  "description": "Where tenants' placed workers run (forge 49i-2): a host and profile on which a container per placed sub-assignment of a tenant it serves is made, with a serve unit taking only that assignment's job queue, removed when the assignment ends",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The pool's name",
+      "required": true
+    },
+    {
+      "id": "host",
+      "name": "Host",
+      "type": "relation",
+      "description": "The host its workers' containers run on",
+      "relation": {
+        "entity": "infraHost"
+      }
+    },
+    {
+      "id": "profile",
+      "name": "Profile",
+      "type": "relation",
+      "description": "The profile its workers' containers are made from",
+      "relation": {
+        "entity": "infraProfile"
+      }
+    },
+    {
+      "id": "tenants",
+      "name": "Tenants",
+      "type": "json",
+      "description": "The ids of the tenants whose placed workers it runs, such as [12, 15]; a tenant no active pool names cannot place work"
+    },
+    {
+      "id": "flags",
+      "name": "Serve flags",
+      "type": "json",
+      "description": "serve's flags every worker's unit gets, by name, such as {\"db\": \"postgres://\u2026\", \"app-db\": \"postgres://\u2026\"}; jobs-queues is the assignment's own"
+    },
+    {
+      "id": "serviceSet",
+      "name": "Service set",
+      "type": "text",
+      "description": "The services each worker runs (serve --services); all when empty"
+    },
+    {
+      "id": "package",
+      "name": "Package",
+      "type": "text",
+      "description": "The package that provides serve on its workers"
+    },
+    {
+      "id": "version",
+      "name": "Version",
+      "type": "text",
+      "description": "A pinned version of the package"
+    },
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "text",
+      "description": "The channel the package follows when no version is pinned"
+    },
+    {
+      "id": "maxWorkers",
+      "name": "Most workers",
+      "type": "number",
+      "description": "How many workers it runs at once; a placed assignment past it waits for a slot",
+      "default": 10
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "active pools take new workers; closed ones keep those they run",
+      "options": [
+        {
+          "id": "active",
+          "name": "Active"
+        },
+        {
+          "id": "closed",
+          "name": "Closed"
+        }
+      ],
+      "default": "active"
+    }
+  ]
+}

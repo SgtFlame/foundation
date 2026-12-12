@@ -1,0 +1,3 @@
+### Part 49i-2: containers from desired state
+
+Worker pools (`infraWorkerPool`) in the root tenant; `assignments.StartWorkers` (with `serve --control-plane`) makes an instance and serve unit per placed sub-assignment on a pool serving its tenant, removes them when it ends, and reports the worker onto the assignment through `assignments.worker.set` ([Assignments.md › Built in forge 49i-2](../Assignments.md#built-in-forge-49i-2)). Later parts must know: a tenant never writes the root tenant's records; work that needs infrastructure asks through a follower that runs with the control plane, and only on what the root tenant's administrator allowed it (a pool naming the tenant).

@@ -109,6 +109,30 @@
       "description": "The sub-assignment of the same parent it redoes (49e-3), with what to change in its goal"
     },
     {
+      "id": "placement",
+      "name": "Placement",
+      "type": "text",
+      "description": "Where its turns run (49i-1): here, on the tenant's runners (when empty), or container, on a worker of its own"
+    },
+    {
+      "id": "queue",
+      "name": "Queue",
+      "type": "text",
+      "description": "The placed job queue its turns run on (49i-1), placed-<id>, which only its own worker takes; empty for the tenant's runners"
+    },
+    {
+      "id": "placedJob",
+      "name": "Handed on",
+      "type": "text",
+      "description": "The last turn job handed to its own queue (49i-1)"
+    },
+    {
+      "id": "worker",
+      "name": "Worker",
+      "type": "json",
+      "description": "Its worker as the control plane reports it (49i-2): {state (waiting, starting, up, down, removed, refused), pool, host, instance, problem, at}"
+    },
+    {
       "id": "parent",
       "name": "Parent",
       "type": "relation",
@@ -443,7 +467,9 @@
       "assignments.board.open",
       "assignments.board.discuss",
       "assignments.board.reply",
-      "assignments.agent.handOff"
+      "assignments.agent.handOff",
+      "assignments.turn.place",
+      "assignments.worker.set"
     ]
   }
 }

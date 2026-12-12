@@ -47,6 +47,11 @@ type Options struct {
 	// Discover is how often a runner looks for queues, areas with jobs
 	// and tenants it has not seen: 5s.
 	Discover time.Duration
+	// Queues, when set, make the runner a worker (forge 49i-1): it takes
+	// only these queues' jobs, placed ones included, and dispatches
+	// nothing, follows no triggers and serves no other queue; the
+	// tenant's other runners do that.
+	Queues []string
 }
 
 // Runner runs a process's share of the jobs of the tenants it serves.
@@ -181,6 +186,14 @@ func (r *Runner) Serve(id uint64) error {
 		return fail(err)
 	}
 	t.stream = stream
+	if r.worker() {
+		for _, q := range r.o.Queues {
+			if err := r.serveQueue(t, q); err != nil {
+				return fail(err)
+			}
+		}
+		return nil
+	}
 	subject := fmt.Sprintf("evt.%d.%s.%s.*.*", id, Area, TargetType)
 	if err := r.d.Projections.Follow(r.ctx, id, Area, "jobs.dispatch", []string{subject}, func(e live.Event) error { return r.dispatch(t, e) }); err != nil {
 		return fail(err)
@@ -347,10 +360,25 @@ func (r *Runner) dispatch(t *tenant, e live.Event) error {
 	return err
 }
 
+// worker tells whether the runner serves only the queues it names.
+func (r *Runner) worker() bool { return len(r.o.Queues) > 0 }
+
+// takes tells whether this runner takes a queue's jobs: a worker its own
+// queues, any other runner every queue but placed ones.
+func (r *Runner) takes(queue string) bool {
+	if r.worker() {
+		return slices.Contains(r.o.Queues, queue)
+	}
+	return !Placed(queue)
+}
+
 // serveQueue makes sure the queue's consumer exists and a worker of this
-// runner pulls from it.
+// runner pulls from it, if this runner takes its jobs.
 func (r *Runner) serveQueue(t *tenant, queue string) error {
 	queue = queueOf(queue)
+	if r.worker() && !r.takes(queue) {
+		return nil
+	}
 	t.mu.Lock()
 	served := t.queues[queue]
 	t.mu.Unlock()
@@ -370,6 +398,10 @@ func (r *Runner) serveQueue(t *tenant, queue string) error {
 		return nil
 	}
 	t.queues[queue] = true
+	if !r.takes(queue) {
+		// A placed queue: its consumer waits for the worker that names it
+		return nil
+	}
 	r.wg.Go(func() { r.work(t, queue, cons) })
 	return nil
 }

@@ -53,6 +53,15 @@ const Projector = "jobs.job"
 // DefaultQueue is the queue of a job that names none.
 const DefaultQueue = "default"
 
+// PlacedPrefix starts a placed queue's name (forge 49i-1): its jobs run
+// only on a runner that names the queue in Options.Queues, a worker in a
+// process or container of its own; other runners dispatch to it but never
+// take its jobs.
+const PlacedPrefix = "placed-"
+
+// Placed tells whether a queue is placed.
+func Placed(queue string) bool { return strings.HasPrefix(queue, PlacedPrefix) }
+
 // Statuses a job moves through.
 const (
 	StatusQueued   = "queued"   // waiting to run (or for its runAt)
