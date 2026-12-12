@@ -107,8 +107,8 @@ type PresenceFrame struct {
 
 // CallFrame → starts a call; CancelFrame → stops it.
 type CallFrame struct {
-	ID    string          `json:"id"`
-	Call  string          `json:"call"`
+	ID     string          `json:"id"`
+	Call   string          `json:"call"`
 	Args   json.RawMessage `json:"args,omitempty"`
 	Trace  string          `json:"trace,omitempty"`
 	Tenant string          `json:"tenant,omitempty"` // a guest's (forge 68d-1)
