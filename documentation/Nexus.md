@@ -447,6 +447,10 @@ Deviation: the document is drawn above the transcript and folds when the transcr
 
 `TestSpaceDocuments` covers it (the starter document, the room's writers and readers, saves by the app only, *Updated* per person, the title's editors, a forum's blurb, an agent given both documents).
 
+## Changed in forge 49b-2: agents edit and pin their own messages
+
+An agent edits its own messages (`nexus.message.edit`: the message's `agent` must be the sender's agent; the *Channel agent* role gained `nexusMessage.update`, which the type's update rule already kept to its own) and pins them (`nexus.message.pin`, `by` `agent:<id>`; the role gained `nexusPin.read|create`, the pin's row rule and `nexusPin`'s create rule an agent's own pin). Assignments keep their status message current this way (`Assignments.md` › *Built in forge 49b-2*).
+
 ## Changed in forge 68f-1: the Access tab's server side
 
 What a space's Access tab (Forge's Messaging app) needs beyond 68a's and 68c's commands.

@@ -1,14 +1,14 @@
 {
   "id": "cmd-assignments-agent-heard",
   "name": "assignments.agent.heard",
-  "description": "Puts a reply in the target assignment's home thread into its journal (forge 49b-1), from its agent (Nexus's assignmentHeard job sends it as the agent): message, the Nexus message's id, read here so nothing else is taken on trust; quietSeconds, how long a waiting assignment waits for more before it wakes. A person's reply, or a bridged one whose author is linked to a member, is a steer note its next turn reads first; anyone else's is a note marked unverified that steers nothing. Once per message (entry \u003cid\u003e-h\u003cmessage\u003e).",
+  "description": "Puts a reply in the target assignment's home thread into its journal (forge 49b-1), from its agent (Nexus's assignmentHeard job sends it as the agent): message, the Nexus message's id, read here so nothing else is taken on trust; quietSeconds, how long a waiting assignment waits for more before it wakes. A person's reply, or a bridged one whose author is linked to a member, is a steer note its next turn reads first; anyone else's is a note marked unverified that steers nothing. Once per message (entry \u003cid\u003e-h\u003cmessage\u003e). Forge 49b-2: a reply that is only pause, stop (or cancel), resume or status controls it rather than steering: from its asker (status: from any member) it is an entry of kind control and the control job acts on it as the agent.",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
   "spec": {
     "command": "agent.heard",
     "title": "Pass on a reply",
-    "description": "Puts a reply in the target assignment's home thread into its journal (forge 49b-1), from its agent (Nexus's assignmentHeard job sends it as the agent): message, the Nexus message's id, read here so nothing else is taken on trust; quietSeconds, how long a waiting assignment waits for more before it wakes. A person's reply, or a bridged one whose author is linked to a member, is a steer note its next turn reads first; anyone else's is a note marked unverified that steers nothing. Once per message (entry \u003cid\u003e-h\u003cmessage\u003e).",
+    "description": "Puts a reply in the target assignment's home thread into its journal (forge 49b-1), from its agent (Nexus's assignmentHeard job sends it as the agent): message, the Nexus message's id, read here so nothing else is taken on trust; quietSeconds, how long a waiting assignment waits for more before it wakes. A person's reply, or a bridged one whose author is linked to a member, is a steer note its next turn reads first; anyone else's is a note marked unverified that steers nothing. Once per message (entry \u003cid\u003e-h\u003cmessage\u003e). Forge 49b-2: a reply that is only pause, stop (or cancel), resume or status controls it rather than steering: from its asker (status: from any member) it is an entry of kind control and the control job acts on it as the agent.",
     "args": {
       "type": "object",
       "properties": {
@@ -141,7 +141,7 @@
       "type": "flow.branch",
       "title": "Wake it?",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 0
       }
     },
@@ -198,12 +198,69 @@
       "type": "jobs.enqueue",
       "title": "Its next turn, as its agent",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 0
       },
       "config": {
         "graph": "assignments-turn",
         "wallSeconds": 3600
+      }
+    },
+    {
+      "id": "ctl?",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.ctl != \"\""
+      }
+    },
+    {
+      "id": "ifCtl",
+      "type": "flow.branch",
+      "title": "A control reply?",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctlId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asg-\" + target + \"-ctl-\" + mid"
+      }
+    },
+    {
+      "id": "ctlIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: target, entry: target + \"-h\" + mid, control: plan.ctl}"
+      }
+    },
+    {
+      "id": "control",
+      "type": "jobs.enqueue",
+      "title": "Act on it, as its agent",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "graph": "assignments-control"
       }
     },
     {
@@ -215,7 +272,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet mine = string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\");\nlet r = msg ?? {};\nlet home = string(a0?.homeThread ?? \"\");\nlet person = string(r.author ?? \"\");\nlet member = person != \"\" ? person : string(r.standing ?? \"\") == \"member\" ? string(r.linkedUser ?? \"\") : \"\";\nlet text = trim(string(r.text ?? \"\"));\nlet short = len(text) \u003e 4000 ? text[:4000] + \"…\" : text;\nlet who = string(r.authorName ?? \"\") != \"\" ? string(r.authorName) : \"someone outside\";\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !mine ? \"only its agent passes on what its thread hears\"\n   : ended ? \"it has already ended (\" + st + \")\"\n   : msg == nil ? \"there is no message \" + mid + \" its agent may read\"\n   : home == \"\" || string(r.parent ?? \"\") != home ? \"the message is not a reply in its home thread\"\n   : string(r.agent ?? \"\") != \"\" ? \"an agent's message steers nothing\"\n   : (r.deleted ?? false) || text == \"\" ? \"the message has no text\"\n   : \"\",\n steer: member != \"\",\n set: member != \"\" ? {pendingSteers: int(a0?.pendingSteers ?? 0) + 1, lastSteerAt: stamp} : {pendingSteers: int(a0?.pendingSteers ?? 0)},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: member != \"\" ? \"steer\" : \"heard\", text: member != \"\" ? short : who + \" (not verified): \" + short,\n          byKind: \"person\", byUser: member != \"\" ? member : nil, standing: member != \"\" ? \"member\" : (string(r.standing ?? \"\") != \"\" ? string(r.standing) : \"outside\"), read: member == \"\", at: stamp}}"
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet mine = string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\");\nlet r = msg ?? {};\nlet home = string(a0?.homeThread ?? \"\");\nlet person = string(r.author ?? \"\");\nlet member = person != \"\" ? person : string(r.standing ?? \"\") == \"member\" ? string(r.linkedUser ?? \"\") : \"\";\nlet text = trim(string(r.text ?? \"\"));\nlet short = len(text) \u003e 4000 ? text[:4000] + \"…\" : text;\nlet who = string(r.authorName ?? \"\") != \"\" ? string(r.authorName) : \"someone outside\";\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\nlet words = filter(split(lower(text), \" \"), trim(#) != \"\" \u0026\u0026 !hasPrefix(#, \"@\") \u0026\u0026 !hasPrefix(#, \"\u003c@\"));\nlet w0 = len(words) == 1 ? trimSuffix(trimSuffix(trim(words[0]), \".\"), \"!\") : \"\";\nlet cw = w0 == \"cancel\" ? \"stop\" : w0;\nlet ctl = member != \"\" \u0026\u0026 ((cw in [\"pause\", \"stop\", \"resume\"] \u0026\u0026 member == string(a0?.askedBy ?? \"\")) || cw == \"status\") ? cw : \"\";\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !mine ? \"only its agent passes on what its thread hears\"\n   : ended ? \"it has already ended (\" + st + \")\"\n   : msg == nil ? \"there is no message \" + mid + \" its agent may read\"\n   : home == \"\" || string(r.parent ?? \"\") != home ? \"the message is not a reply in its home thread\"\n   : string(r.agent ?? \"\") != \"\" ? \"an agent's message steers nothing\"\n   : (r.deleted ?? false) || text == \"\" ? \"the message has no text\"\n   : \"\",\n steer: member != \"\" \u0026\u0026 ctl == \"\",\n ctl: ctl,\n set: member != \"\" \u0026\u0026 ctl == \"\" ? {pendingSteers: int(a0?.pendingSteers ?? 0) + 1, lastSteerAt: stamp} : {pendingSteers: int(a0?.pendingSteers ?? 0)},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: ctl != \"\" ? \"control\" : member != \"\" ? \"steer\" : \"heard\", control: ctl != \"\" ? ctl : nil, text: member != \"\" ? short : who + \" (not verified): \" + short,\n          byKind: \"person\", byUser: member != \"\" ? member : nil, standing: member != \"\" ? \"member\" : (string(r.standing ?? \"\") != \"\" ? string(r.standing) : \"outside\"), read: member == \"\" || ctl != \"\", at: stamp}}"
       }
     },
     {
@@ -223,7 +280,7 @@
       "type": "data.expression",
       "position": {
         "x": 1360,
-        "y": 200
+        "y": 600
       },
       "config": {
         "type": "bool",
@@ -243,7 +300,7 @@
       "type": "data.expression",
       "position": {
         "x": 1360,
-        "y": 400
+        "y": 800
       },
       "config": {
         "type": "string",
@@ -263,7 +320,7 @@
       "type": "data.expression",
       "position": {
         "x": 1360,
-        "y": 600
+        "y": 1000
       },
       "config": {
         "type": "json",
@@ -287,7 +344,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 400
+        "y": 600
       },
       "config": {
         "type": "string",
@@ -299,7 +356,7 @@
       "type": "data.expression",
       "position": {
         "x": 1360,
-        "y": 800
+        "y": 1200
       },
       "config": {
         "type": "json",
@@ -674,6 +731,126 @@
       "from": {
         "node": "log",
         "pin": "then"
+      },
+      "to": {
+        "node": "ifCtl",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ctl?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ctl?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifCtl",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "ctlId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ctlId",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "ctlIn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ctlIn",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ctlIn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCtl",
+        "pin": "true"
+      },
+      "to": {
+        "node": "control",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ctlId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "control",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "ctlIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "control",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "wakeAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "control",
+        "pin": "as"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCtl",
+        "pin": "false"
       },
       "to": {
         "node": "ifWake",

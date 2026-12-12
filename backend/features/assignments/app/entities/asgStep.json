@@ -106,7 +106,9 @@
       "assignments.step.add",
       "assignments.step.update",
       "assignments.step.move",
-      "assignments.step.remove"
+      "assignments.step.remove",
+      "assignments.agent.askPerson",
+      "assignments.person.done"
     ]
   }
 }

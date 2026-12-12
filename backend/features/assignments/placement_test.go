@@ -85,6 +85,10 @@ func TestPlacedChildRunsOnItsWorker(t *testing.T) {
 	if k["result"] != "crunched" {
 		t.Fatalf("the child: %v", k)
 	}
+	// The turn's job ends a moment after the turn's own end (compaction comes last)
+	eventually(t, "its turn's job done", 10*time.Second, func() bool {
+		return f.job("asg-"+kid+"-t1-p").Status == jobs.StatusDone
+	})
 	if j := f.job("asg-" + kid + "-t1-p"); len(j.Runs) != 1 || j.Runs[0].Runner != "w1" || j.Status != jobs.StatusDone {
 		t.Fatalf("its turn ran on %+v", j)
 	}

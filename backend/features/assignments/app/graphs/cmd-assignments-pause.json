@@ -1,17 +1,21 @@
 {
   "id": "cmd-assignments-pause",
   "name": "assignments.pause",
-  "description": "Pauses the target assignment (forge 49a-1): no new turn starts until it is resumed; a turn running ends first. Its askers and managers pause; refused once it has ended or while paused.",
+  "description": "Pauses the target assignment (forge 49a-1): no new turn starts until it is resumed; a turn running ends first. Its askers and managers (or its agent, given heard: the journal entry of its asker's reply of pause in its thread, forge 49b-2) pause; refused once it has ended or while paused.",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
   "spec": {
     "command": "pause",
     "title": "Pause an assignment",
-    "description": "Pauses the target assignment (forge 49a-1): no new turn starts until it is resumed; a turn running ends first. Its askers and managers pause; refused once it has ended or while paused.",
+    "description": "Pauses the target assignment (forge 49a-1): no new turn starts until it is resumed; a turn running ends first. Its askers and managers (or its agent, given heard: the journal entry of its asker's reply of pause in its thread, forge 49b-2) pause; refused once it has ended or while paused.",
     "args": {
       "type": "object",
       "properties": {
+        "heard": {
+          "type": "string",
+          "description": "From its agent only: the journal entry (kind control) of its asker's reply in its home thread asking for this"
+        },
         "reason": {
           "type": "string",
           "description": "Why, in a few words"
@@ -100,22 +104,46 @@
       }
     },
     {
-      "id": "plan",
+      "id": "hid",
       "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "let h = trim(string(args?.heard ?? \"\")); h == \"\" ? \"none\" : h"
+      }
+    },
+    {
+      "id": "heardRec",
+      "type": "records.get",
+      "title": "The reply it acts on, if any",
       "position": {
         "x": 680,
         "y": 0
       },
       "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet may = string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\nlet reason = trim(string(a.reason ?? \"\"));\n{problem: a0 == nil ? \"there is no assignment \" + target : !may ? \"only its askers and managers pause it\" : ended ? \"it has already ended (\" + st + \")\" : st == \"paused\" ? \"it is already paused\" : \"\",\n set: {status: \"paused\", pausedFrom: st, pausedWhy: \"person\"},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: \"system\", text: \"Paused\" + (reason == \"\" ? \"\" : \": \" + reason), byKind: \"person\", byUser: string(me), read: true, at: stamp}}"
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet hr = heardRec;\nlet viaHeard = string(args?.heard ?? \"\") != \"\" \u0026\u0026 string(ukind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(uagent ?? \"\") \u0026\u0026 hr != nil \u0026\u0026 string(hr.assignment ?? \"\") == target \u0026\u0026 string(hr.control ?? \"\") == \"pause\" \u0026\u0026 string(hr.byUser ?? \"\") != \"\" \u0026\u0026 string(hr.byUser ?? \"\") == string(a0?.askedBy ?? \"\");\nlet may = viaHeard || string(a0?.askedBy ?? \"\") == string(me) || mgr == true || owner == true || asker == true;\nlet ended = st in [\"done\", \"failed\", \"cancelled\"];\nlet reason = trim(string(a.reason ?? \"\"));\n{problem: a0 == nil ? \"there is no assignment \" + target : !may ? \"only its askers and managers pause it\" : ended ? \"it has already ended (\" + st + \")\" : st == \"paused\" ? \"it is already paused\" : \"\",\n set: {status: \"paused\", pausedFrom: st, pausedWhy: \"person\"},\n entry: {assignment: target, turn: int(a0?.turn ?? 0) + 1, kind: \"system\", text: \"Paused\" + (reason == \"\" ? \"\" : \": \" + reason), byKind: \"person\", byUser: viaHeard ? string(hr.byUser) : string(me), read: true, at: stamp}}"
       }
     },
     {
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 0
       },
       "config": {
@@ -127,7 +155,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 0
       }
     },
@@ -135,7 +163,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 200
       },
       "config": {
@@ -147,7 +175,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 0
       }
     },
@@ -155,7 +183,7 @@
       "id": "set",
       "type": "data.expression",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 400
       },
       "config": {
@@ -168,7 +196,7 @@
       "type": "records.update",
       "title": "The assignment",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 200
       },
       "config": {
@@ -180,7 +208,7 @@
       "type": "data.expression",
       "position": {
         "x": 340,
-        "y": 400
+        "y": 600
       },
       "config": {
         "type": "string",
@@ -191,7 +219,7 @@
       "id": "evals",
       "type": "data.expression",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 600
       },
       "config": {
@@ -204,7 +232,7 @@
       "type": "records.create",
       "title": "Its journal entry",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       },
       "config": {
@@ -471,6 +499,56 @@
       "to": {
         "node": "log",
         "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "hid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "hid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "heardRec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "heardRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "heardRec"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "ukind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "uagent"
       }
     }
   ]

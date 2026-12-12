@@ -12,6 +12,7 @@
     {"id": "body", "name": "Body", "type": "text", "description": "A short excerpt, as plain text"},
     {"id": "link", "name": "Link", "type": "text", "description": "A workbench: link opening what it is about"},
     {"id": "key", "name": "Key", "type": "text", "description": "What makes it unique for its recipient (<app>:<subject>:<kind>): the same key notifies once"},
+    {"id": "action", "name": "Action", "type": "json", "description": "One button its recipient may press (forge 49c-2): {title, command, args}, a command of the app that sent it, sent as the recipient"},
     {"id": "read", "name": "Read", "type": "bool", "description": "Whether its recipient has seen it", "default": false},
     {"id": "created", "name": "Created", "type": "createdAt", "description": "When it was sent"}
   ],

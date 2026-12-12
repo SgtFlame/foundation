@@ -1,0 +1,387 @@
+{
+  "id": "assignments-digest",
+  "name": "A standing assignment's daily digest",
+  "description": "The job posting a standing assignment's daily digest in its home thread (forge 49f-1), as its agent, at the end of each UTC day it took turns (turn.end enqueues it, once a day by its id): how many turns, wakes and dollars the day took and each turn's report, cut short; nothing when the day had no turns or its home is no Nexus thread. Its id names the assignment and day, so it posts once. Edit its expression to change what a digest says.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "assignment",
+            "type": "string",
+            "description": "The assignment's id"
+          },
+          {
+            "id": "day",
+            "type": "string",
+            "description": "The UTC day, YYYY-MM-DD"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a",
+      "type": "records.get",
+      "title": "The assignment",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "eq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {assignment: assignment}, limit: 500}"
+      }
+    },
+    {
+      "id": "entries",
+      "type": "records.query",
+      "title": "Its journal",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let d = string(day ?? \"\");\nlet onDay = filter(entries ?? [], len(string(#.at ?? \"\")) \u003e= 10 \u0026\u0026 string(#.at)[:10] == d);\nlet turns = sortBy(filter(onDay, string(#.kind ?? \"\") == \"turn\"), int(#.turn ?? 0));\nlet wakes = filter(onDay, string(#.kind ?? \"\") == \"wake\");\nlet usd = sum(map(turns, float(#.costUsd ?? 0)));\nlet h = a?.home ?? {};\nlet ch = string(h.channel ?? \"\");\nlet th = string(h.id ?? \"\");\nlet aid = string(a?._id ?? \"\");\nlet lines = map(turns, \"- **Turn \" + string(int(#.turn ?? 0)) + \"**: \" + (len(string(#.text ?? \"\")) \u003e 400 ? string(#.text)[:400] + \"…\" : string(#.text ?? \"\")));\nlet shown = len(lines) \u003e 30 ? lines[len(lines) - 30:] : lines;\n{on: a != nil \u0026\u0026 len(turns) \u003e 0 \u0026\u0026 string(h.kind ?? \"\") == \"nexusThread\" \u0026\u0026 ch != \"\" \u0026\u0026 th != \"\",\n postId: aid + \"-d\" + d,\n postArgs: {channel: ch, parent: th, card: {kind: \"assignment\", assignment: aid},\n   text: \"📰 **Daily digest, \" + d + \"**: \" + string(len(turns)) + \" turn\" + (len(turns) == 1 ? \"\" : \"s\") + \", \" + string(len(wakes)) + \" wake\" + (len(wakes) == 1 ? \"\" : \"s\") + \", $\" + string(round(usd * 100) / 100) + \"\\n\\n\" + (len(lines) \u003e len(shown) ? \"(the last \" + string(len(shown)) + \")\\n\" : \"\") + join(shown, \"\\n\")}}"
+      }
+    },
+    {
+      "id": "on?",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.on"
+      }
+    },
+    {
+      "id": "ifOn",
+      "type": "flow.branch",
+      "title": "Anything to tell, in a Nexus thread?",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "postId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.postId"
+      }
+    },
+    {
+      "id": "postArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.postArgs"
+      }
+    },
+    {
+      "id": "post",
+      "type": "live.sendCommand",
+      "title": "Post the digest",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.message.post"
+      }
+    },
+    {
+      "id": "postedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"posted\""
+      }
+    },
+    {
+      "id": "posted",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "quietStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"quiet\""
+      }
+    },
+    {
+      "id": "quiet",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "a",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "eq",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "eq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entries",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "entries",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "entries"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "day"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "day"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "on?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifOn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "on?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifOn",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifOn",
+        "pin": "false"
+      },
+      "to": {
+        "node": "quiet",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "quietStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "quiet",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifOn",
+        "pin": "true"
+      },
+      "to": {
+        "node": "post",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "postArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "posted",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "quiet",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "posted",
+        "pin": "status"
+      }
+    }
+  ]
+}

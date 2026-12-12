@@ -1,0 +1,448 @@
+{
+  "id": "assignments-heldMake",
+  "name": "Make an approved held change",
+  "description": "Makes an approved held write (forge 49b-2), as the assignment's agent, keyed asg-\u003cid\u003e-make: unless it was made already, calls its tool with its args through fn-assignments-heldRun, confined to the assignment as its turns are, then reports the outcome with held.done, which the agent's next turn reads.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "call",
+            "type": "string",
+            "description": "The asgCall holding it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "c",
+      "type": "records.get",
+      "title": "The held call",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgCall"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "c != nil \u0026\u0026 string(c?.held ?? \"\") == \"approved\""
+      }
+    },
+    {
+      "id": "ifGo",
+      "type": "flow.branch",
+      "title": "Approved, not made yet?",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "tool",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(c?.tool ?? \"\")"
+      }
+    },
+    {
+      "id": "targs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "c?.args ?? {}"
+      }
+    },
+    {
+      "id": "reach",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"asgAssignment\", id: string(c?.assignment ?? \"\")}"
+      }
+    },
+    {
+      "id": "run",
+      "type": "flow.callGraph",
+      "title": "Make it, confined to the assignment",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-assignments-heldRun",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "tool",
+            "name": "tool",
+            "type": "string",
+            "description": "The tool's name"
+          },
+          {
+            "id": "args",
+            "name": "args",
+            "type": "json",
+            "description": "Its arguments"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "doneArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{outcome: string(err ?? \"\") == \"\" ? \"made\" : \"failed\", result: res, error: string(err ?? \"\")}"
+      }
+    },
+    {
+      "id": "failArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{outcome: \"failed\", error: string(why ?? \"it could not run\")}"
+      }
+    },
+    {
+      "id": "report",
+      "type": "live.sendCommand",
+      "title": "Report it",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.held.done"
+      }
+    },
+    {
+      "id": "reportFail",
+      "type": "live.sendCommand",
+      "title": "Report it failed",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "command": "assignments.held.done"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "call"
+      },
+      "to": {
+        "node": "c",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "c",
+        "pin": "record"
+      },
+      "to": {
+        "node": "go",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifGo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifGo",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "c",
+        "pin": "record"
+      },
+      "to": {
+        "node": "tool",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "c",
+        "pin": "record"
+      },
+      "to": {
+        "node": "targs",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "c",
+        "pin": "record"
+      },
+      "to": {
+        "node": "reach",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "ifGo",
+        "pin": "true"
+      },
+      "to": {
+        "node": "run",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tool",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "tool"
+      }
+    },
+    {
+      "from": {
+        "node": "targs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "reach",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "reach"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "result"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "res"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "err"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "then"
+      },
+      "to": {
+        "node": "report",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "call"
+      },
+      "to": {
+        "node": "report",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "doneArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "report",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "reportFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failArgs",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "call"
+      },
+      "to": {
+        "node": "reportFail",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "failArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reportFail",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "ifGo",
+        "pin": "false"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "report",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "report",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "reportFail",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "reportFail",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    }
+  ]
+}

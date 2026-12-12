@@ -1,7 +1,7 @@
 {
   "id": "cmd-assignments-turn-end",
   "name": "assignments.turn.end",
-  "description": "Ends turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: adds the turn's cost to what it spent, writes the agent's reply, calls and tokens into the turn's journal entry \u003cid\u003e-t\u003cn\u003e, and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until the wait's timeout; else working), pausing it when its budget is spent or its deadline passed; one paused or cancelled during the turn stays so (paused, it resumes to what the turn decided), unless the turn finished or failed it. Enqueues its next turn as its agent: at once when working, at the wait's timeout when waiting; starts the sub-assignments the turn spawned, and a child that ends wakes its parent (49c-1); wakes the waiting assignments of its tree with notes pending, such as messages this turn sent (49b-1).",
+  "description": "Ends turn n of the target assignment (forge 49a-2), sent by its turn job as its agent: adds the turn's cost to what it spent, writes the agent's reply, calls and tokens into the turn's journal entry \u003cid\u003e-t\u003cn\u003e, and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until the wait's timeout; else working), pausing it when its budget is spent or its deadline passed; one paused or cancelled during the turn stays so (paused, it resumes to what the turn decided), unless the turn finished or failed it. Enqueues its next turn as its agent: at once when working, at the wait's timeout when waiting; starts the sub-assignments the turn spawned, and a child that ends wakes its parent (49c-1); wakes the waiting assignments of its tree with notes pending, such as messages this turn sent (49b-1). A standing assignment (49f-1) keeps its day's spending, sleeps after each turn on its wakes (its next schedule due, or the next UTC day once the day's budget is spent) and enqueues the day's digest; a turn that ends with steers that came while it ran takes its next turn at once.",
   "kind": "command",
   "version": 1,
   "owner": "app:assignments",
@@ -103,7 +103,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet n = int(a.turn ?? 0);\nlet d = string(a0?.decision ?? \"\");\nlet cost = float(a.costUsd ?? 0);\nlet spentUsd = float(a0?.spentUsd ?? 0) + cost;\nlet spentTurns = int(a0?.spentTurns ?? 0) + 1;\nlet over = spentUsd \u003e= float(a0?.budgetUsd ?? 0) || spentTurns \u003e= int(a0?.budgetTurns ?? 0);\nlet late = string(a0?.until ?? \"\") != \"\" \u0026\u0026 date(string(a0?.until)) \u003c= date(clock);\nlet next = d == \"finish\" ? \"done\" : d == \"fail\" ? \"failed\" : d == \"wait\" ? \"waiting\" : \"working\";\nlet ends = next in [\"done\", \"failed\"];\nlet pause = !ends \u0026\u0026 st != \"paused\" \u0026\u0026 st != \"cancelled\" \u0026\u0026 (over || late);\nlet st2 = st == \"cancelled\" ? \"cancelled\" : ends ? next : st == \"paused\" || pause ? \"paused\" : next;\nlet reply = string(a.reply ?? \"\");\nlet short = len(reply) \u003e 8000 ? reply[:8000] : reply;\nlet wu = string(a0?.waitUntil ?? \"\") != \"\" ? string(a0?.waitUntil) : string(a0?.until ?? \"\");\nlet ho = a0?.handOff ?? {};\nlet hand = !ends \u0026\u0026 st2 != \"cancelled\" \u0026\u0026 string(ho?.agent ?? \"\") != \"\";\nlet base0 = {turnOpen: false, status: st2, spentUsd: spentUsd, spentTurns: spentTurns, lastTurnAt: stamp,\n  pausedFrom: st2 == \"paused\" ? next : nil, pausedWhy: pause ? (over ? \"budget\" : \"deadline\") : nil, doneAt: ends \u0026\u0026 st != \"cancelled\" ? stamp : nil,\n  result: d == \"finish\" \u0026\u0026 string(a0?.result ?? \"\") == \"\" ? short : nil};\nlet base = hand ? fromPairs(concat(toPairs(base0), [[\"agent\", string(ho.agent)], [\"agentEntity\", string(ho?.agentEntity ?? a0?.agentEntity ?? \"\")], [\"agentName\", string(ho.agent)], [\"handOff\", {done: true, from: string(a0?.agent ?? \"\"), to: string(ho.agent), at: stamp}]])) : base0;\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !isAgent ? \"only its agent ends its turns\"\n   : !open || n != int(a0?.turn ?? 0) ? \"turn \" + string(n) + \" is not running\"\n   : \"\",\n set: fromPairs(filter(toPairs(base), #[1] != nil)),\n turnId: target + \"-t\" + string(n),\n turnSet: {text: short, decision: d == \"\" ? \"continue\" : d, calls: int(a.calls ?? 0), tokensIn: int(a.tokensIn ?? 0), tokensOut: int(a.tokensOut ?? 0), costUsd: cost, run: string(a.run ?? \"\")},\n enqueue: st2 == \"working\" || (st2 == \"waiting\" \u0026\u0026 wu != \"\"),\n jobId: \"asg-\" + target + \"-t\" + string(n + 1) + (st2 == \"waiting\" ? \"-w\" : \"\"),\n runAt: st2 == \"waiting\" ? wu : \"\",\n inputs: {assignment: target, turn: n + 1},\n nextAs: hand ? string(ho.agent) : \"\",\n paused: pause,\n ended: st2 in [\"done\", \"failed\"] \u0026\u0026 st != \"cancelled\",\n entry: {assignment: target, turn: n, kind: \"system\", text: pause ? (over ? \"Paused: its budget is spent\" : \"Paused: its deadline has passed\") : \"\", byKind: \"system\", read: true, at: stamp}}"
+        "expr": "let a = args ?? {};\nlet a0 = state;\nlet st = string(a0?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet isAgent = string(kind ?? \"\") == \"app\" || (string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a0?.agent ?? \"\") != \"\" \u0026\u0026 string(a0?.agent ?? \"\") == string(agentId ?? \"\"));\nlet open = a0?.turnOpen ?? false;\nlet n = int(a.turn ?? 0);\nlet d = string(a0?.decision ?? \"\");\nlet cost = float(a.costUsd ?? 0);\nlet spentUsd = float(a0?.spentUsd ?? 0) + cost;\nlet spentTurns = int(a0?.spentTurns ?? 0) + 1;\nlet standing = a0?.standing ?? false;\nlet day = date(clock).UTC().Format(\"2006-01-02\");\nlet ps = string(a0?.periodStart ?? \"\");\nlet pSame = len(ps) \u003e= 10 \u0026\u0026 ps[:10] == day;\nlet pUsd = (pSame ? float(a0?.periodSpentUsd ?? 0) : 0.0) + cost;\nlet pTurns = (pSame ? int(a0?.periodSpentTurns ?? 0) : 0) + 1;\nlet pOver = standing \u0026\u0026 (pUsd \u003e= float(a0?.budgetUsd ?? 0) || pTurns \u003e= int(a0?.budgetTurns ?? 0));\nlet midnight = date(day + \"T00:00:00Z\").Add(duration(\"24h\")).Format(\"2006-01-02T15:04:05Z\");\nlet nowU = date(clock).Unix();\nlet dues = map(filter(a0?.wakes ?? [], string(#?.kind ?? \"\") == \"schedule\" \u0026\u0026 float(#?.minutes ?? 0) \u003e= 1), {let w = #;\n  let s0 = date(string(w?.at ?? \"\") != \"\" ? string(w.at) : string(a0?._createdAt ?? stamp));\n  let every = int(float(w.minutes) * 60); let el = nowU - s0.Unix();\n  el \u003c 0 ? s0 : s0.Add(duration(string((int(el / every) + 1) * every) + \"s\"))});\nlet nextDue = len(dues) == 0 ? \"\" : sortBy(dues, #.Unix())[0].UTC().Format(\"2006-01-02T15:04:05Z\");\nlet ownWu = d == \"wait\" ? string(a0?.waitUntil ?? \"\") : \"\";\nlet sWk = pOver ? \"period\" : d == \"wait\" ? string(a0?.waitKind ?? \"\") : \"wakes\";\nlet sWu = pOver ? midnight : ownWu != \"\" \u0026\u0026 (nextDue == \"\" || date(ownWu) \u003c date(nextDue)) ? ownWu : nextDue;\nlet steered = int(a0?.pendingSteers ?? 0) \u003e 0 \u0026\u0026 !pOver;\nlet over = !standing \u0026\u0026 (spentUsd \u003e= float(a0?.budgetUsd ?? 0) || spentTurns \u003e= int(a0?.budgetTurns ?? 0));\nlet late = string(a0?.until ?? \"\") != \"\" \u0026\u0026 date(string(a0?.until)) \u003c= date(clock);\nlet next = d == \"finish\" ? \"done\" : d == \"fail\" ? \"failed\" : d == \"wait\" || standing ? \"waiting\" : \"working\";\nlet ends = next in [\"done\", \"failed\"];\nlet pause = !ends \u0026\u0026 st != \"paused\" \u0026\u0026 st != \"cancelled\" \u0026\u0026 (over || late);\nlet st2 = st == \"cancelled\" ? \"cancelled\" : ends ? next : st == \"paused\" || pause ? \"paused\" : next;\nlet reply = string(a.reply ?? \"\");\nlet short = len(reply) \u003e 8000 ? reply[:8000] : reply;\nlet wu = standing ? sWu : string(a0?.waitUntil ?? \"\") != \"\" ? string(a0?.waitUntil) : string(a0?.until ?? \"\");\nlet ho = a0?.handOff ?? {};\nlet hand = !ends \u0026\u0026 st2 != \"cancelled\" \u0026\u0026 string(ho?.agent ?? \"\") != \"\";\nlet base0 = {turnOpen: false, status: st2, spentUsd: spentUsd, spentTurns: spentTurns, lastTurnAt: stamp,\n  pausedFrom: st2 == \"paused\" ? next : nil, pausedWhy: pause ? (over ? \"budget\" : \"deadline\") : nil, doneAt: ends \u0026\u0026 st != \"cancelled\" ? stamp : nil,\n  result: d == \"finish\" \u0026\u0026 string(a0?.result ?? \"\") == \"\" ? short : nil,\n  periodStart: standing ? day + \"T00:00:00Z\" : nil, periodSpentUsd: standing ? pUsd : nil, periodSpentTurns: standing ? pTurns : nil,\n  waitKind: standing \u0026\u0026 st2 == \"waiting\" ? sWk : nil, waitUntil: standing \u0026\u0026 st2 == \"waiting\" \u0026\u0026 sWu != \"\" ? sWu : nil};\nlet base = hand ? fromPairs(concat(toPairs(base0), [[\"agent\", string(ho.agent)], [\"agentEntity\", string(ho?.agentEntity ?? a0?.agentEntity ?? \"\")], [\"agentName\", string(ho.agent)], [\"handOff\", {done: true, from: string(a0?.agent ?? \"\"), to: string(ho.agent), at: stamp}]])) : base0;\n{problem: a0 == nil ? \"there is no assignment \" + target\n   : !isAgent ? \"only its agent ends its turns\"\n   : !open || n != int(a0?.turn ?? 0) ? \"turn \" + string(n) + \" is not running\"\n   : \"\",\n set: fromPairs(concat(filter(toPairs(base), #[1] != nil), standing \u0026\u0026 st2 == \"waiting\" \u0026\u0026 sWu == \"\" ? [[\"waitUntil\", nil]] : [])),\n turnId: target + \"-t\" + string(n),\n turnSet: {text: short, decision: d == \"\" ? \"continue\" : d, calls: int(a.calls ?? 0), tokensIn: int(a.tokensIn ?? 0), tokensOut: int(a.tokensOut ?? 0), costUsd: cost, run: string(a.run ?? \"\")},\n enqueue: st2 == \"working\" || (st2 == \"waiting\" \u0026\u0026 (wu != \"\" || steered)),\n jobId: \"asg-\" + target + \"-t\" + string(n + 1) + (st2 == \"waiting\" ? \"-w\" : \"\"),\n runAt: st2 == \"waiting\" \u0026\u0026 !steered ? wu : \"\",\n digest: standing \u0026\u0026 string(a0?.homeThread ?? \"\") != \"\" \u0026\u0026 !(st2 in [\"done\", \"failed\", \"cancelled\"]),\n digestId: \"asg-\" + target + \"-digest-\" + day, midnight: midnight, day: day,\n inputs: {assignment: target, turn: n + 1},\n nextAs: hand ? string(ho.agent) : \"\",\n paused: pause,\n ended: st2 in [\"done\", \"failed\"] \u0026\u0026 st != \"cancelled\",\n entry: {assignment: target, turn: n, kind: \"system\", text: pause ? (over ? \"Paused: its budget is spent\" : \"Paused: its deadline has passed\") : \"\", byKind: \"system\", read: true, at: stamp}}"
       }
     },
     {
@@ -223,7 +223,7 @@
       "type": "flow.branch",
       "title": "Another turn?",
       "position": {
-        "x": 3400,
+        "x": 4080,
         "y": 0
       }
     },
@@ -292,7 +292,7 @@
       "type": "jobs.enqueue",
       "title": "Its next turn, as its agent",
       "position": {
-        "x": 3740,
+        "x": 4420,
         "y": 0
       },
       "config": {
@@ -317,7 +317,7 @@
       "type": "flow.branch",
       "title": "Paused?",
       "position": {
-        "x": 3740,
+        "x": 4420,
         "y": 200
       }
     },
@@ -350,11 +350,81 @@
       "type": "records.create",
       "title": "Why it paused",
       "position": {
-        "x": 4080,
+        "x": 4760,
         "y": 0
       },
       "config": {
         "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "dig?",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 2400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.digest"
+      }
+    },
+    {
+      "id": "ifDig",
+      "type": "flow.branch",
+      "title": "A standing one's daily digest (49f-1)?",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "digId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 2600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.digestId"
+      }
+    },
+    {
+      "id": "digAt",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 2800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.midnight"
+      }
+    },
+    {
+      "id": "digIn",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 3000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{assignment: target, day: plan.day}"
+      }
+    },
+    {
+      "id": "digest",
+      "type": "jobs.enqueue",
+      "title": "The day's digest in its home thread, as its agent",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-digest",
+        "wallSeconds": 600
       }
     },
     {
@@ -375,7 +445,7 @@
       "title": "Its sub-assignments",
       "position": {
         "x": 680,
-        "y": 2400
+        "y": 3200
       },
       "config": {
         "entity": "asgAssignment"
@@ -399,7 +469,7 @@
       "type": "flow.forEach",
       "title": "Each child to start",
       "position": {
-        "x": 2380,
+        "x": 3060,
         "y": 0
       }
     },
@@ -407,7 +477,7 @@
       "id": "kidAgent",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 0
       },
       "config": {
@@ -420,7 +490,7 @@
       "type": "authz.mayUseAgent",
       "title": "May its agent run the child's",
       "position": {
-        "x": 3060,
+        "x": 3740,
         "y": 0
       }
     },
@@ -428,7 +498,7 @@
       "id": "kid?",
       "type": "data.expression",
       "position": {
-        "x": 3400,
+        "x": 4080,
         "y": 200
       },
       "config": {
@@ -440,7 +510,7 @@
       "id": "ifKid",
       "type": "flow.branch",
       "position": {
-        "x": 3740,
+        "x": 4420,
         "y": 400
       }
     },
@@ -448,7 +518,7 @@
       "id": "kidId",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 200
       },
       "config": {
@@ -460,7 +530,7 @@
       "id": "kidKey",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 400
       },
       "config": {
@@ -472,7 +542,7 @@
       "id": "kidIn",
       "type": "data.expression",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 600
       },
       "config": {
@@ -485,7 +555,7 @@
       "type": "jobs.enqueue",
       "title": "The child's first turn, as its agent",
       "position": {
-        "x": 4080,
+        "x": 4760,
         "y": 200
       },
       "config": {
@@ -511,7 +581,7 @@
       "title": "May the sender run its parent's agent",
       "position": {
         "x": 680,
-        "y": 2600
+        "y": 3400
       }
     },
     {
@@ -531,7 +601,7 @@
       "type": "flow.branch",
       "title": "Wake its parent?",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 800
       }
     },
@@ -576,7 +646,7 @@
       "type": "jobs.enqueue",
       "title": "Its parent's next turn, as the parent's agent",
       "position": {
-        "x": 3060,
+        "x": 3740,
         "y": 200
       },
       "config": {
@@ -602,7 +672,7 @@
       "title": "Its tree",
       "position": {
         "x": 680,
-        "y": 2800
+        "y": 3600
       },
       "config": {
         "entity": "asgAssignment"
@@ -626,7 +696,7 @@
       "type": "flow.forEach",
       "title": "Each to wake",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 0
       }
     },
@@ -634,7 +704,7 @@
       "id": "pokeAgent",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 3060,
         "y": 200
       },
       "config": {
@@ -647,7 +717,7 @@
       "type": "authz.mayUseAgent",
       "title": "May its agent run theirs",
       "position": {
-        "x": 2720,
+        "x": 3400,
         "y": 1000
       }
     },
@@ -655,7 +725,7 @@
       "id": "poke?",
       "type": "data.expression",
       "position": {
-        "x": 3060,
+        "x": 3740,
         "y": 400
       },
       "config": {
@@ -667,7 +737,7 @@
       "id": "ifPoke",
       "type": "flow.branch",
       "position": {
-        "x": 3400,
+        "x": 4080,
         "y": 400
       }
     },
@@ -675,7 +745,7 @@
       "id": "pokeId",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 3060,
         "y": 400
       },
       "config": {
@@ -687,7 +757,7 @@
       "id": "pokeKey",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 3060,
         "y": 600
       },
       "config": {
@@ -699,7 +769,7 @@
       "id": "pokeIn",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 3060,
         "y": 800
       },
       "config": {
@@ -712,7 +782,7 @@
       "type": "jobs.enqueue",
       "title": "Its next turn, as its agent",
       "position": {
-        "x": 3740,
+        "x": 4420,
         "y": 600
       },
       "config": {
@@ -946,6 +1016,126 @@
       "from": {
         "node": "logTurn",
         "pin": "then"
+      },
+      "to": {
+        "node": "ifDig",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dig?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "dig?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifDig",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "digId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "digAt",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "digIn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "digIn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "ifDig",
+        "pin": "true"
+      },
+      "to": {
+        "node": "digest",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "digId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "digest",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "digAt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "digest",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "digIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "digest",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "digest",
+        "pin": "then"
+      },
+      "to": {
+        "node": "poke",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ifDig",
+        "pin": "false"
       },
       "to": {
         "node": "poke",

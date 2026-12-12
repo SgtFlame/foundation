@@ -46,6 +46,30 @@
       "description": "The person it is given to, for a person's step (49c)"
     },
     {
+      "id": "due",
+      "name": "Due",
+      "type": "dateTime",
+      "description": "A person's step (49c-2): when it is due; reminders go out from then, once a day for three more days, and it times out a day after the last"
+    },
+    {
+      "id": "step",
+      "name": "Step",
+      "type": "text",
+      "description": "A person's step (49c-2): the parent's plan step it does, if one was named"
+    },
+    {
+      "id": "task",
+      "name": "Task",
+      "type": "text",
+      "description": "A person's step (49c-2): the Tasks task it became, when the agent named a project; else the person was notified with Done"
+    },
+    {
+      "id": "reminders",
+      "name": "Reminders",
+      "type": "number",
+      "description": "A person's step (49c-2): how many reminders were sent"
+    },
+    {
       "id": "askedBy",
       "name": "Asked by",
       "type": "user",
@@ -198,6 +222,46 @@
       "default": false
     },
     {
+      "id": "wakes",
+      "name": "Wakes",
+      "type": "json",
+      "description": "A standing assignment's wakes (49f-1): [{kind: schedule, minutes, at}, {kind: record, entity, events, where}, {kind: connector, connection, contract, event}]"
+    },
+    {
+      "id": "periodStart",
+      "name": "Day",
+      "type": "dateTime",
+      "description": "A standing assignment's: the UTC day its day's spending counts from (49f-1)"
+    },
+    {
+      "id": "periodSpentUsd",
+      "name": "Spent today, USD",
+      "type": "number",
+      "description": "A standing assignment's: what it spent that day, against budgetUsd (49f-1)",
+      "default": 0
+    },
+    {
+      "id": "periodSpentTurns",
+      "name": "Turns today",
+      "type": "number",
+      "description": "A standing assignment's: turns it took that day, against budgetTurns (49f-1)",
+      "default": 0
+    },
+    {
+      "id": "openChildren",
+      "name": "Children open",
+      "type": "number",
+      "description": "A standing assignment's: its sub-assignments still going, at most maxChildren (49f-1)",
+      "default": 0
+    },
+    {
+      "id": "compactedTurn",
+      "name": "Compacted to",
+      "type": "number",
+      "description": "The last turn its summary covers, compacted from its journal (49f-1)",
+      "default": 0
+    },
+    {
       "id": "status",
       "name": "Status",
       "type": "enum",
@@ -257,13 +321,13 @@
       "id": "budgetUsd",
       "name": "Budget, USD",
       "type": "number",
-      "description": "The most its turns may cost"
+      "description": "The most its turns may cost; a standing assignment's, a day (49f-1)"
     },
     {
       "id": "budgetTurns",
       "name": "Budget, turns",
       "type": "number",
-      "description": "The most turns it may take"
+      "description": "The most turns it may take; a standing assignment's, a day (49f-1)"
     },
     {
       "id": "until",
@@ -318,7 +382,7 @@
       "id": "waitKind",
       "name": "Waiting on",
       "type": "text",
-      "description": "time, message, approval or children while it waits"
+      "description": "time, message, approval or children while it waits; a standing assignment's wakes or period (49f-1)"
     },
     {
       "id": "waitUntil",
@@ -469,7 +533,14 @@
       "assignments.board.reply",
       "assignments.agent.handOff",
       "assignments.turn.place",
-      "assignments.worker.set"
+      "assignments.worker.set",
+      "assignments.agent.askPerson",
+      "assignments.person.done",
+      "assignments.person.set",
+      "assignments.held.decide",
+      "assignments.held.done",
+      "assignments.wake",
+      "assignments.turn.summary"
     ]
   }
 }

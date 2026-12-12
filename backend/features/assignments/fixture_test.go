@@ -4,6 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	calendarnodes "github.com/SgtFlame/foundation/backend/features/calendar/nodes"
+	"github.com/SgtFlame/foundation/backend/features/nexus/invites"
+	"github.com/SgtFlame/foundation/backend/features/tasks"
+	"github.com/SgtFlame/foundation/backend/features/tasks/tracker"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -105,17 +109,25 @@ func (jobSettings) Resolved(features.ServiceArgs, string) (json.RawMessage, erro
 // live core, records with access (app roles, row rules, record grants,
 // agent principals), apps with their tools, the job runner and triggers;
 // and the Assignments app seeded into tenant 1, twice.
-func setup(t *testing.T) *fixture {
+func setup(t *testing.T) *fixture { return setupWith(t, false) }
+
+// setupWith seeds the Tasks app first when withTasks (forge 49c-2: a
+// person's step made a task).
+func setupWith(t *testing.T, withTasks bool) *fixture {
 	reg := extensions.NewRegistry()
 	chat := &scriptedChat{release: make(chan struct{}), held: true} // 49a-1's tests keep turn 1 running
 	reg.Declare(livenodes.TriggerEvents, tools.Tools, tools.Sources, connectors.Contracts, connectors.Types, collabservice.DocumentKinds)
 	cognitionnodes.Contribute(reg)
+	calendarnodes.Contribute(reg) // the Tasks app's recurrence (forge 49c-2)
+	tracker.Contribute(reg)
+	registerTestSend(reg) // a write tool a held turn plans (49b-2)
 	toolsnodes.Contribute(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Registry: reg, Chat: chat, Calls: noCalls{}} })
 	// Nexus, for homes in threads (forge 49b-1): Run mode and the chat
 	// nodes its bot graphs use, and the chat contract its bridges name
 	conversationnodes.Contribute(reg)
 	conversationnodes.ContributeRunMode(reg, func() toolsnodes.Deps { return toolsnodes.Deps{Registry: reg, Chat: chat, Calls: noCalls{}} })
 	messaging.Contribute(reg)
+	invites.Contribute(reg, func() invites.Deps { return invites.Deps{} }) // the Nexus app's invite nodes (68c)
 	connectors.Contribute(reg, func() connectors.Deps { return connectors.Deps{} })
 	connectorsnodes.Contribute(reg, func() connectors.Deps { return connectors.Deps{} })
 	connections.Contribute(reg, func() connections.Deps { return connections.Deps{} })
@@ -224,6 +236,7 @@ func setup(t *testing.T) *fixture {
 	jobs.ContributeAccess(reg)
 	config.ContributeAccess(reg)
 	notifications.ContributeAccess(reg)
+	connections.ContributeAccess(reg) // a standing assignment's connector wakes (49f-1)
 	pol := authz.NewPolicy(appDB, reg)
 	authz.Install(pol)
 	t.Cleanup(func() { authz.Install(nil) })
@@ -257,6 +270,11 @@ func setup(t *testing.T) *fixture {
 	f.svc = svc
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
+	if withTasks {
+		if err := tasks.SeedApp(features.ServiceArgs{Ctx: ctx}, features.LocalTenantID, p, svc, f.bus); err != nil {
+			t.Fatalf("seed tasks: %v", err)
+		}
+	}
 	for i := range 2 {
 		if err := assignments.SeedApp(features.ServiceArgs{Ctx: ctx}, features.LocalTenantID, p, svc, f.bus); err != nil {
 			t.Fatalf("seed %d: %v", i+1, err)

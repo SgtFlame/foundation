@@ -2,7 +2,7 @@
   "id": "assignments",
   "name": "Assignments",
   "icon": "assignment",
-  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). Each tree shares boards its agents and people edit together and commit as versions (49e-1). A library app other apps' agents take assignments in.",
+  "description": "Lasting work given to agents (forge 49): an agent takes on an assignment from a thread, the chat or a record, works on it in turns over minutes or days, keeps a plan the team can edit and steer, waits on times, messages, approvals and its sub-assignments, and keeps a journal of every turn with each model and tool call, readable while it runs and after. Its agents take assignments on in Nexus threads and report there (49b-1). Each tree shares boards its agents and people edit together and commit as versions (49e-1). A library app other apps' agents take assignments in; a step only a person can do is asked of them as a sub-assignment, a Tasks task or a notification with Done, waited on like any other (49c-2); its status card shows the plan, waits, budget, children, its board and the writes held for approval, live, with its actions, and its thread's status message is edited in place (49b-2); a standing assignment has no end: it sleeps between turns and wakes on a schedule, on record changes and on connector events, within a budget a day, with a daily digest in its home thread (49f-1).",
   "entities": [
     "asgAssignment",
     "asgStep",
@@ -114,6 +114,20 @@
       "description": "Ends turn n of the target assignment (49a-2), sent by its turn job as its agent: adds the turn's cost and calls to what it spent, writes the agent's reply into the turn's journal entry and moves it on by what the turn decided with its tools (finish: done; fail: failed; wait: waiting until its timeout; else working), pausing it when its budget is spent or its deadline passed. Enqueues its next turn: now when working, at the wait's timeout when waiting."
     },
     {
+      "type": "turn.summary",
+      "graph": "cmd-assignments-turn-summary",
+      "action": "entity:asgAssignment.update",
+      "title": "Compact the journal",
+      "description": "Sets an assignment's summary compacted from its journal up to a turn (49f-1), from its agent: summary, upTo. Sent by fn-assignments-compact."
+    },
+    {
+      "type": "wake",
+      "graph": "cmd-assignments-wake",
+      "action": "entity:asgAssignment.update",
+      "title": "Wake a standing assignment",
+      "description": "Wakes a standing assignment on something it watches (49f-1), from the app alone: source record or connector, what (what happened, read by its next turn), ref. A burst of wakes is one turn."
+    },
+    {
       "type": "turn.place",
       "graph": "cmd-assignments-turn-place",
       "action": "entity:asgAssignment.update",
@@ -168,6 +182,41 @@
       "action": "entity:asgAssignment.update",
       "title": "A child reports",
       "description": "Records in the target assignment's journal that its child (child) ended (49c-1), sent by the app's onEnded trigger: its status and result or error, once; gives back what the child did not spend of its budget and adds what it spent."
+    },
+    {
+      "type": "agent.askPerson",
+      "graph": "cmd-assignments-agent-askPerson",
+      "action": "entity:asgAssignment.update",
+      "title": "Ask a person",
+      "description": "Asks a person to do a step of the target assignment during its running turn (49c-2), from its agent: a sub-assignment <id>-k<n> with the person and no agent, waiting until they are done; the person is its asker, a follower or someone who steered it in its thread, never a guest. due, when it is due; step, the plan step it does; task, the Tasks task the agent made for it (else the person is notified with Done)."
+    },
+    {
+      "type": "person.done",
+      "graph": "cmd-assignments-person-done",
+      "action": "entity:asgAssignment.update",
+      "title": "Done with a person's step",
+      "description": "Ends a person's step (49c-2): outcome done or declined from the person, or from the app done (its task was completed), declined (dismissed), timedOut or cancelled (its parent ended); note, what they say. Its end wakes the parent."
+    },
+    {
+      "type": "person.set",
+      "graph": "cmd-assignments-person-set",
+      "action": "entity:asgAssignment.update",
+      "title": "Keep a person's step",
+      "description": "Keeps what the app knows of a person's step (49c-2), from the app: task (cleared when Tasks went away and the person was notified instead) and reminders sent."
+    },
+    {
+      "type": "held.decide",
+      "graph": "cmd-assignments-held-decide",
+      "action": "entity:asgCall.update",
+      "title": "Approve or dismiss a held change",
+      "description": "Approves or dismisses one write an assignment's agent held for approval (49b-2): decision approve or dismiss, note. Its askers, followers and managers decide; the app then makes an approved one as the agent and wakes it."
+    },
+    {
+      "type": "held.done",
+      "graph": "cmd-assignments-held-done",
+      "action": "entity:asgCall.update",
+      "title": "Report a held change made",
+      "description": "Reports an approved held write made (or failed) by the app's heldMake job, from the agent (49b-2): outcome, result, error. Its next turn reads it first."
     },
     {
       "type": "agent.heard",
@@ -403,6 +452,13 @@
       "description": "Asks for a sub-assignment of yours that ended short of its goal to be done again: child (its id), feedback (what to change), costUsd and turns (out of what your budget has left). A new sub-assignment on the same agent gets its goal, its result and your feedback; wait for it as for any other."
     },
     {
+      "name": "askPerson",
+      "graph": "fn-assignments-askPerson",
+      "title": "Ask a person",
+      "effect": "write",
+      "description": "Asks a person to do a step only they can (a decision, an approval, something done by hand): person (a user id: your asker, a follower, or someone who steered you in your thread), what to do, title, due (YYYY-MM-DD), project (a Tasks project's id, to make it a task there; else they get a notification with Done), step (your plan step it does), mode. It is a sub-assignment: wait for: children to collect what they say."
+    },
+    {
       "name": "finish",
       "graph": "fn-assignments-finish",
       "title": "Finish the assignment",
@@ -452,6 +508,7 @@
         "entity:asgEntry.read",
         "entity:asgEntry.create",
         "entity:asgCall.read",
+        "entity:asgCall.update",
         "entity:asgBoard.read",
         "entity:asgBoard.create",
         "entity:asgBoard.update",
@@ -513,6 +570,7 @@
         "entity:asgEntry.create",
         "entity:asgEntry.update",
         "entity:asgCall.read",
+        "entity:asgCall.update",
         "entity:asgCall.create",
         "entity:asgAssignment.create"
       ],
@@ -588,6 +646,30 @@
       "graph": "assignments-onClaimsEnded",
       "title": "Claims of an ended assignment",
       "description": "Releases the claims an assignment holds when it ends, as the app (49e-2)."
+    },
+    {
+      "id": "onPersonStep",
+      "graph": "assignments-onPersonStep",
+      "title": "A step was asked of a person",
+      "description": "Notifies the person of a step asked of them with a Done button unless it is a Tasks task, and starts the app's check of it (its task, reminders, timeout), as the app."
+    },
+    {
+      "id": "onCard",
+      "graph": "assignments-onCard",
+      "title": "Its status changed",
+      "description": "Keeps an assignment's status message in its home thread current (49b-2), as the app: enqueues cardText as its agent at most every 5 seconds."
+    },
+    {
+      "id": "onCardStep",
+      "graph": "assignments-onCardStep",
+      "title": "Its plan changed",
+      "description": "Keeps the status message current when a plan step changes (49b-2)."
+    },
+    {
+      "id": "onHeld",
+      "graph": "assignments-onHeld",
+      "title": "A held change was planned or decided",
+      "description": "When a write is held, keeps the status message current; when one is approved, makes it as the agent (heldMake); when one is dismissed or made, wakes the agent (49b-2), as the app."
     }
   ],
   "settings": {
@@ -655,6 +737,31 @@
           "title": "Standing budget, USD a day",
           "description": "What a standing assignment may spend a day",
           "min": 0
+        },
+        "standingTurnsPerDay": {
+          "type": "integer",
+          "title": "Standing turns a day",
+          "description": "How many turns a standing assignment may take a day",
+          "min": 1
+        },
+        "wakeSeconds": {
+          "type": "integer",
+          "title": "Wake window, seconds",
+          "description": "How long a woken standing assignment waits for more before its turn, so a burst of changes is one turn",
+          "min": 0,
+          "max": 3600
+        },
+        "compactTurns": {
+          "type": "integer",
+          "title": "Compact every, turns",
+          "description": "How many turns of journal a summary is compacted after",
+          "min": 1
+        },
+        "compactKB": {
+          "type": "integer",
+          "title": "Compact past, KB",
+          "description": "How much journal text since the last summary makes it compacted sooner",
+          "min": 1
         }
       }
     },
@@ -668,7 +775,11 @@
       "maxDepth": 3,
       "maxChildren": 10,
       "maxActive": 5,
-      "standingUsdPerDay": 1
+      "standingUsdPerDay": 1,
+      "standingTurnsPerDay": 50,
+      "wakeSeconds": 30,
+      "compactTurns": 20,
+      "compactKB": 50
     }
   },
   "queries": [
@@ -676,6 +787,11 @@
       "name": "transcript",
       "graph": "qry-assignments-transcript",
       "description": "An assignment's transcript (49a-3), live: every model call and tool call of its turns in order, or of one turn ({assignment, turn?}): [{id, turn, seq, kind, title, model, system, messages, tools, reply, tool, args, output, approval, status, error, tokensIn, tokensOut, costUsd, startedAt, ms}], read as the viewer."
+    },
+    {
+      "name": "card",
+      "graph": "qry-assignments-card",
+      "description": "What an assignment's status card shows (49b-2), live, read as the viewer ({assignment}): {assignment: {id, title, status, ...}, status (the short status text), steps, children (at most 10) and more, held (the writes waiting for approval), board (its latest version), may: {steer, manage}}."
     }
   ],
   "ephemeral": [
