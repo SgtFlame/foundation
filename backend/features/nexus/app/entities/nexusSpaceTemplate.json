@@ -22,6 +22,12 @@
       "description": "[{name, style (chat, posts or forum), topic?, announcements?, private?}], in the order they are listed"
     },
     {
+      "id": "doc",
+      "name": "Starter document",
+      "type": "richText",
+      "description": "The document a space made from it starts with (forge 68r-1)"
+    },
+    {
       "id": "createdAt",
       "name": "Made",
       "type": "createdAt"

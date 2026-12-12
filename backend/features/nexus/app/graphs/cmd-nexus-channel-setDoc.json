@@ -1,0 +1,497 @@
+{
+  "id": "cmd-nexus-channel-setDoc",
+  "name": "nexus.channel.setDoc",
+  "description": "Sets the target channel's document title, or a forum's blurb (forge 68r-1): args.title (not a forum's) or args.blurb (a forum's only, Markdown, at most 500 characters; readers see Updated until they open it). The channel's owner, its space's moderators, the Nexus administrators and the tenant's Owner set them; a document itself is edited together in its room.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "channel.setDoc",
+    "title": "Set a channel's document title or a forum's blurb",
+    "description": "Sets the target channel's document title, or a forum's blurb (forge 68r-1): args.title (not a forum's) or args.blurb (a forum's only, Markdown, at most 500 characters; readers see Updated until they open it). The channel's owner, its space's moderators, the Nexus administrators and the tenant's Owner set them; a document itself is edited together in its room.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The document's title (not a forum's); empty for About \u003cthe channel's name\u003e"
+        },
+        "blurb": {
+          "type": "string",
+          "description": "A forum's blurb, Markdown, at most 500 characters, shown above its boards"
+        }
+      },
+      "required": []
+    },
+    "area": "rec",
+    "targetType": "nexusChannel",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "seenT",
+      "type": "records.get",
+      "title": "The target as the caller may see it",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "tenantId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tenant\""
+      }
+    },
+    {
+      "id": "isAdmin",
+      "type": "authz.hasRole",
+      "title": "Holds Nexus administrator",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "role": "admin"
+      }
+    },
+    {
+      "id": "spaceOf",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "state == nil ? \"none\" : string(state.space ?? \"\") == \"\" ? \"none\" : string(state.space)\n"
+      }
+    },
+    {
+      "id": "isMod",
+      "type": "authz.hasRole",
+      "title": "Moderates the space",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "role": "spaceModerator"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let forum = string(seenT?.style ?? \"\") == \"forum\";\nlet hasTitle = args.title != nil;\nlet hasBlurb = args.blurb != nil;\nlet title = trim(string(args.title ?? \"\"));\nlet blurb = trim(string(args.blurb ?? \"\"));\n{problem: seenT == nil ? \"there is no channel \" + target : seenT.archived ?? false ? \"the channel is gone\" : !(kind == \"user\" \u0026\u0026 (string(seenT?.owner ?? \"\") == me || mod || (!guest \u0026\u0026 (admin || owner)))) ? \"only the channel's owner and its space's moderators change its document\" : !hasTitle \u0026\u0026 !hasBlurb ? \"give a title or a blurb\" : hasBlurb \u0026\u0026 !forum ? \"only a forum has a blurb; other channels have a document\" : hasTitle \u0026\u0026 forum ? \"a forum has a blurb, not a document\" : len(title) \u003e 120 ? \"a title is at most 120 characters\" : len(blurb) \u003e 500 ? \"a blurb is at most 500 characters\" : \"\",\n set: [{id: target, set: hasBlurb ? {blurb: blurb, docAt: string(now().UTC().Format(\"2006-01-02T15:04:05.000Z\")), docBy: me} : {docTitle: title}}]}\n"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0list",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.set ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "update nexusChannel (set)",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0id",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0w",
+      "type": "records.update",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "w0s",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "seenT",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "seenT",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "seenT"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "tenantId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isAdmin",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "spaceOf",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isMod",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "isAdmin",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "admin"
+      }
+    },
+    {
+      "from": {
+        "node": "isMod",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mod"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0s",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0s",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "set"
+      }
+    }
+  ]
+}

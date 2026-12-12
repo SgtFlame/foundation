@@ -68,14 +68,46 @@
       "id": "createdAt",
       "name": "Made",
       "type": "createdAt"
+    },
+    {
+      "id": "doc",
+      "name": "Document",
+      "type": "richText",
+      "description": "The space's document (forge 68r-1): drawn first in it, collapsing to a pinned line; edited together in its room (nexusDoc) by its owner and moderators, saved only by the app"
+    },
+    {
+      "id": "docTitle",
+      "name": "Document title",
+      "type": "text",
+      "description": "Its title; empty for About <name>"
+    },
+    {
+      "id": "docText",
+      "name": "Document text",
+      "type": "text",
+      "description": "The document's plain text, kept by the app, for agents and the pinned line"
+    },
+    {
+      "id": "docAt",
+      "name": "Document changed",
+      "type": "dateTime",
+      "description": "When the document (or a forum's blurb) last changed (RFC 3339): readers see Updated until they mark it seen"
+    },
+    {
+      "id": "docBy",
+      "name": "Document changed by",
+      "type": "text",
+      "description": "Who last changed it (a user id)"
     }
   ],
   "access": {
-    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.owner ?? '') == principal.user)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.owner ?? '') == principal.user || principal.hasRole('spaceModerator', record._id) || (!principal.guest && (principal.owner || principal.hasRole('admin', 'tenant')))))",
     "delete": "principal.kind == 'app' || principal.kind == 'service'",
     "commands": [
       "nexus.space.create",
-      "nexus.space.setAudiences"
+      "nexus.space.setAudiences",
+      "nexus.space.saveDoc",
+      "nexus.space.setDoc"
     ]
   }
 }

@@ -40,6 +40,9 @@ export interface RichTextFieldProps {
   // A docs page whose document to edit, with its comments (35b-3), in
   // place of a record's field
   page?: string
+  // Another kind of document room, in place of a record's field (forge
+  // 68r-1: a Nexus space's or channel's, {kind: nexusDoc, ref: {space}})
+  room?: { kind: string; ref: Record<string, unknown> }
   people?: Person[]
   // Smart chips' records (35b-4), offered by typing @
   chips?: ChipChoice[]
@@ -78,12 +81,13 @@ export default function DocRichText(p: RendererProps) {
   const people = Array.isArray(p.props.people)
     ? (p.props.people as Person[])
     : [...members].map(([id, name]) => ({ id, name })).sort((x, y) => x.name.localeCompare(y.name))
-  if (!str(p.props.page) && !str(p.props.entity) && !str(p.props.id) && p.props.value && typeof p.props.value === 'object') {
+  const room = roomOf(p.props.room)
+  if (!room && !str(p.props.page) && !str(p.props.entity) && !str(p.props.id) && p.props.value && typeof p.props.value === 'object') {
     return <StaticRichText value={p.props.value as Record<string, unknown>} minHeight={minHeight} maxHeight={maxHeight} />
   }
   return (
     <RichTextField entity={str(p.props.entity)} id={str(p.props.id)} field={str(p.props.field)} mode={mode}
-      page={str(p.props.page) || undefined} people={people}
+      page={str(p.props.page) || undefined} room={room} people={people}
       chips={Array.isArray(p.props.chips) ? (p.props.chips as ChipChoice[]) : undefined}
       keeper={keeperOf(p.props.keeper)}
       toolbar={p.props.toolbar !== false} outline={!!p.props.outline} placeholder={str(p.props.placeholder) || undefined}
@@ -104,20 +108,23 @@ export default function DocRichText(p: RendererProps) {
 
 export function RichTextField(p: RichTextFieldProps) {
   const { entity, id, field, page } = p
+  const other = p.room ? JSON.stringify(p.room) : ''
   const [room, setRoom] = useState<Room>()
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    if (!page && (!entity || !id || !field)) return
+    if (!other && !page && (!entity || !id || !field)) return
     let alive = true
-    const open = page ? Collab.openDoc({ kind: 'docsPage', ref: { page } }) : Collab.openDoc({ kind: 'record', ref: { entity, id, field } })
+    const open = other
+      ? Collab.openDoc(JSON.parse(other) as { kind: string; ref: Record<string, unknown> })
+      : page ? Collab.openDoc({ kind: 'docsPage', ref: { page } }) : Collab.openDoc({ kind: 'record', ref: { entity, id, field } })
     open
       .then((r) => alive && setRoom(r.fileId ? { fileId: r.fileId, readOnly: !!r.readOnly, suggestOnly: !!r.suggestOnly } : { error: r.message ?? 'cannot open' }))
       .catch((e: Error) => alive && setRoom({ error: e.message }))
     return () => {
       alive = false
     }
-  }, [entity, id, field, page, attempt])
-  if (!page && (!entity || !id || !field)) return <Typography variant="body2" color="text.secondary">Save the record to edit this together.</Typography>
+  }, [entity, id, field, page, other, attempt])
+  if (!other && !page && (!entity || !id || !field)) return <Typography variant="body2" color="text.secondary">Save the record to edit this together.</Typography>
   if (!room) return <Box sx={{ minHeight: p.minHeight ?? 160 }} />
   if ('error' in room) return <Alert severity="error" variant="outlined">{room.error}</Alert>
   return (
@@ -145,6 +152,13 @@ function RoomEditor({ fileId, readOnly, suggestOnly, p, onClosed }: { fileId: st
       minHeight={p.minHeight} maxHeight={p.maxHeight} label={p.label} onLink={p.onLink} onSelection={p.onSelection}
       items={p.items} onCommand={p.onCommand} suggestOnly={suggestOnly} comments={p.page ? { page: p.page, people: p.people } : undefined} onAsk={p.onAsk} chips={p.chips} keeper={p.keeper} />
   )
+}
+
+// A room named by kind and ref (forge 68r-1), or none
+function roomOf(v: unknown): { kind: string; ref: Record<string, unknown> } | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const r = v as { kind?: unknown; ref?: unknown }
+  return typeof r.kind === 'string' && r.kind !== '' && r.ref && typeof r.ref === 'object' ? { kind: r.kind, ref: r.ref as Record<string, unknown> } : undefined
 }
 
 // A document shown read-only, such as a committed version

@@ -431,3 +431,18 @@ Global spaces are Nexus spaces in the global tenant (`features.GlobalTenantID`, 
 - **Offered spaces**: `guest.home` on a member's session shows only the global tenant (the spaces they joined) and `offered`, the global spaces open to members that they have not joined.
 
 `TestGlobalSpaces` (the role pinned and granted only by a Super Administrator, an administrator making spaces there, another tenant's Owner refused, `offered`, joining twice, the closed space hidden, the joined member's role and home) , `TestGlobalTenant` (the row, the role given to the root tenant's Owners, members anywhere) and `TestMemberFramesInTheGlobalTenant` cover it.
+
+## Changed in forge 68r-1: space and channel documents
+
+Every space and every chat or posts channel has a document, drawn first in it and folding to one pinned line (`doc.pinnedHeader`, `ServerUI.md` › *Changed in forge 68r-1*); a forum has a short blurb instead.
+
+- **Fields**: `nexusSpace` and `nexusChannel` gain `doc` (`richText`), `docTitle` (empty reads *About <name>*), `docText` (its plain text, for agents and the pinned line), `docAt` and `docBy` (when and by whom it last changed); `nexusChannel` gains `blurb` (a forum's, Markdown, at most 500 characters). `nexusSpaceTemplate` gains `doc`, a template's starter document.
+- **Editing together**: the collaboration kind `nexusDoc` (`features/nexus/spacedocs`, `{space}` or `{channel}`, opened with `doc.richText`'s `room` prop) lets in whoever reads the space or channel, and writes for its editors (`spacedocs.MayEdit`): the record's owner, the space's moderators (guests too, when made moderators), the Nexus administrators and the tenant's Owner (in the global tenant, its Global spaces administrators, now `authz.IsOwner` there). A forum has no room (400 `forum_blurb`). The writer's save is the app's `nexus.space.saveDoc` or `nexus.channel.saveDoc` `{content, text, by}`, which only the app sends, so the record keeps `docAt`, `docBy` and `docText` with the document.
+- **Title and blurb**: `nexus.space.setDoc {title}` and `nexus.channel.setDoc {title}` or `{blurb}` (a forum's only), by the same editors. The two types' update rules now let a space's moderators, the Nexus administrators and the tenant's Owner (never a guest) write them; `nexusSpace` still takes only its listed commands.
+- **Updated**: `nexusDocSeen` (`s-<space>-<user>` or `c-<channel>-<user>`, each person's own) holds the `docAt` a person saw, set by `nexus.space.docSeen` and `nexus.channel.docSeen` (guests too). The `nexus.doc {space}` or `{channel}` query (guests too) gives `{found, kind, id, name, forum, title, doc, blurb, text, empty, at, by, updated}`, where `updated` is true until the caller marks the latest version seen. A change notifies nobody.
+- **Starter documents**: `nexus.space.create` gives a new space its template's document, or *Welcome*, *Rules* and *How to get help* from the built-in templates.
+- **Agents**: `nexus-agentRun` passes the channel's document (a forum's blurb) and its space's as `facts.channel.document` and `facts.space`, and `nexus-agentReply`'s prompt shows them as untrusted data.
+
+Deviation: the document is drawn above the transcript and folds when the transcript scrolls, rather than being the transcript's first row, since `mui.virtualList` windows its rows on the server.
+
+`TestSpaceDocuments` covers it (the starter document, the room's writers and readers, saves by the app only, *Updated* per person, the title's editors, a forum's blurb, an agent given both documents).

@@ -27,7 +27,8 @@
     "nexusModAction",
     "nexusReport",
     "nexusInvite",
-    "nexusBlock"
+    "nexusBlock",
+    "nexusDocSeen"
   ],
   "commands": [
     {
@@ -344,6 +345,48 @@
       "action": "entity:nexusSpace.read",
       "title": "Join a global space as an Axiom member",
       "description": "Joins args.user to the target global space (forge 68e-1), sent only by the app when a member of any tenant opens a global space whose members audience takes every Axiom member: with that audience's role, at most writer."
+    },
+    {
+      "type": "space.saveDoc",
+      "graph": "cmd-nexus-space-saveDoc",
+      "action": "entity:nexusSpace.read",
+      "title": "Save a space's document",
+      "description": "Saves the target space's document (forge 68r-1), sent only by the app when its room's writer saves: args.content, text, by."
+    },
+    {
+      "type": "channel.saveDoc",
+      "graph": "cmd-nexus-channel-saveDoc",
+      "action": "entity:nexusChannel.read",
+      "title": "Save a channel's document",
+      "description": "Saves the target channel's document (forge 68r-1), sent only by the app when its room's writer saves: args.content, text, by. A forum has a blurb instead."
+    },
+    {
+      "type": "space.setDoc",
+      "graph": "cmd-nexus-space-setDoc",
+      "action": "entity:nexusSpace.read",
+      "title": "Set a space's document title",
+      "description": "Sets the title of the target space's document (forge 68r-1): args.title, empty for About <name>. Its owner and moderators set it; the document itself is edited together in its room."
+    },
+    {
+      "type": "channel.setDoc",
+      "graph": "cmd-nexus-channel-setDoc",
+      "action": "entity:nexusChannel.read",
+      "title": "Set a channel's document title or a forum's blurb",
+      "description": "Sets the target channel's document title (args.title) or a forum's blurb (args.blurb, Markdown, at most 500 characters) (forge 68r-1). The channel's owner and its space's moderators set them."
+    },
+    {
+      "type": "space.docSeen",
+      "graph": "cmd-nexus-space-docSeen",
+      "action": "entity:nexusSpace.read",
+      "title": "Mark a space's document seen",
+      "description": "Marks the target space's document seen by the caller (forge 68r-1), so its pinned line stops saying Updated."
+    },
+    {
+      "type": "channel.docSeen",
+      "graph": "cmd-nexus-channel-docSeen",
+      "action": "entity:nexusChannel.read",
+      "title": "Mark a channel's document seen",
+      "description": "Marks the target channel's document (or a forum's blurb) seen by the caller (forge 68r-1), so its pinned line stops saying Updated."
     }
   ],
   "queries": [
@@ -363,6 +406,12 @@
       "name": "unread",
       "graph": "qry-nexus-unread",
       "description": "A channel's message count and its last message's time ({count, lastAt}, kept current), for a member's unread count (count less their membership's seen); nothing for a channel the caller cannot see. params {channel}.",
+      "guests": true
+    },
+    {
+      "name": "doc",
+      "graph": "qry-nexus-doc",
+      "description": "A space's or channel's document (forge 68r-1), params {space} or {channel}: {found, kind, id, name, forum, title, doc, blurb, text, empty, at, by, updated}, kept current; drawn first in a channel or space, collapsing to a pinned line.",
       "guests": true
     }
   ],
@@ -480,7 +529,10 @@
         "entity:nexusInvite.update",
         "entity:nexusBlock.read",
         "entity:nexusBlock.create",
-        "entity:nexusBlock.delete"
+        "entity:nexusBlock.delete",
+        "entity:nexusDocSeen.read",
+        "entity:nexusDocSeen.create",
+        "entity:nexusDocSeen.update"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -521,7 +573,10 @@
         "entity:nexusPostVersion.read",
         "entity:nexusBoard.read",
         "entity:nexusTopicMark.read",
-        "entity:nexusModAction.read"
+        "entity:nexusModAction.read",
+        "entity:nexusDocSeen.read",
+        "entity:nexusDocSeen.create",
+        "entity:nexusDocSeen.update"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
@@ -534,7 +589,8 @@
         "nexusPostVersion": "principal.hasRole('member', record.channel)",
         "nexusBoard": "principal.hasRole('member', record.channel)",
         "nexusTopicMark": "principal.hasRole('member', record.channel)",
-        "nexusModAction": "principal.hasRole('member', record.channel)"
+        "nexusModAction": "principal.hasRole('member', record.channel)",
+        "nexusDocSeen": "string(record.user) == principal.user"
       },
       "guests": true
     },
@@ -569,11 +625,15 @@
       "description": "Granted on one space by the app to each of its members (forge 26k-1): sees a private space and its members; guests hold it too (forge 68c-2)",
       "actions": [
         "entity:nexusSpace.read",
-        "entity:nexusSpaceMember.read"
+        "entity:nexusSpaceMember.read",
+        "entity:nexusDocSeen.read",
+        "entity:nexusDocSeen.create",
+        "entity:nexusDocSeen.update"
       ],
       "rowRules": {
         "nexusSpace": "principal.hasRole('spaceMember', record._id)",
-        "nexusSpaceMember": "principal.hasRole('spaceMember', record.space)"
+        "nexusSpaceMember": "principal.hasRole('spaceMember', record.space)",
+        "nexusDocSeen": "string(record.user) == principal.user"
       },
       "guests": true
     },
@@ -587,13 +647,17 @@
         "entity:nexusSpaceMember.create",
         "entity:nexusSpaceMember.delete",
         "entity:nexusInvite.read",
-        "entity:nexusBlock.read"
+        "entity:nexusBlock.read",
+        "entity:nexusDocSeen.read",
+        "entity:nexusDocSeen.create",
+        "entity:nexusDocSeen.update"
       ],
       "rowRules": {
         "nexusSpace": "principal.hasRole('spaceModerator', record._id)",
         "nexusSpaceMember": "principal.hasRole('spaceModerator', record.space)",
         "nexusInvite": "principal.hasRole('spaceModerator', record.space)",
-        "nexusBlock": "principal.hasRole('spaceModerator', record.space)"
+        "nexusBlock": "principal.hasRole('spaceModerator', record.space)",
+        "nexusDocSeen": "string(record.user) == principal.user"
       },
       "guests": true
     },
@@ -629,7 +693,10 @@
         "entity:nexusWatch.delete",
         "entity:nexusModAction.read",
         "entity:nexusReport.read",
-        "entity:nexusReport.create"
+        "entity:nexusReport.create",
+        "entity:nexusDocSeen.read",
+        "entity:nexusDocSeen.create",
+        "entity:nexusDocSeen.update"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('channelGuest', record._id)",
@@ -644,7 +711,8 @@
         "nexusModAction": "principal.hasRole('channelGuest', record.channel)",
         "nexusTopicRead": "string(record.user) == principal.user",
         "nexusWatch": "string(record.user) == principal.user",
-        "nexusReport": "string(record.by ?? '') == principal.user"
+        "nexusReport": "string(record.by ?? '') == principal.user",
+        "nexusDocSeen": "string(record.user) == principal.user"
       },
       "guests": true
     }
