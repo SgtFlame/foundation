@@ -176,3 +176,9 @@ Not built yet: the status card and outside chats (49b-2), workers in containers 
 Only Nexus agents are assigned this way, since a home needs a channel the agent is a member of; any agent type with a principal still gets assignments through `assignments.create`.
 
 **Tests**: `TestAssignFromTheChat` (`chat_assign_test.go`).
+
+## Built in forge 49h-1
+
+Iteration 49's end-to-end test is `TestTheDemo` (`backend/features/assignments/demo_test.go`), on the scripted model with jobs and triggers running: Ana asks Scout in `#work` to *find five podcasts that interview dev-tool founders and draft a pitch for each*; Scout plans a step and spawns two sub-assignments to another Nexus agent (*Researcher*), one finishing at once and one waiting for a message; Bob steers in the thread; Scout messages the waiting child with the steer and asks Bob for a step (a person's sub-assignment), and the child finishes; Bob marks his step done; Scout's send (autonomy `propose`) is held on the status card until Ana approves it, and the assignment ends with three children, the send made once, the thread's reports, a journal of turns, steers and children, and every call in the transcript. A child in its own container is covered by 49i's tests, and Forge's golden test `assign-from-chat` covers handing work over from the chat.
+
+The test found that an agent could not message a sub-assignment of another agent in its tree: the `message` entry's create rule asked for the Assignee role on the recipient. An agent may now create a `message` entry it sends as an agent (`byKind: agent`); `assignments.agent.message` still checks that the sender is the agent of an assignment of the same tree during its running turn.
