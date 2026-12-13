@@ -526,3 +526,7 @@ A **badge** marks people, such as beta testers or staff, beside their names in a
 - The `people.name` primitive takes `badges` (`[{name, icon, color}]`), drawn after the name as small chips, at most three then *+N*.
 
 Forge's Messaging app draws them (names in channels, the Access tab's *Badges*, People filtered by a badge, badges on invites). Tested by `TestBadges`.
+
+## Changed in forge 68i-1: a guest's request waits for the team
+
+A guest's message in a space with a channel agent is an outsider's request, like a bridged outsider's (forge 26j-3c): the agent sees the guest's standing in its facts and prompt, searches only what the guest may read, and holds any write it plans on a proposed reply. `nexus.message.approve` now refuses a guest (`guest` from *Current user*), so only a member of the team approves the write a guest asked for; before, a guest writer could approve the proposal their own request held. `TestGuestAsksSpaceAgent` (`features/nexus/guestagent_test.go`) is the acceptance: the held proposal, the guest's approval refused, a member's approval making the write once, and nothing cited from a space the guest is not in.
