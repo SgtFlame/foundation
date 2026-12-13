@@ -475,3 +475,7 @@ What Messaging's Support and Training spaces, *New space*'s audiences and its ch
 - **A global space's document from a member's connection**: a collaboration room remembers its tenant (the tenant `OpenDoc` opened it in), and `POST /collab/docs/open {tenant}` and `collab.join` act there through `liveservice.MemberArgs` (the member frames' rule, `Live.md` › *Changed in forge 68f-2*), so a Global spaces administrator edits tenant 2's documents from their own tenant's session (deferred from 68r-1).
 
 `TestSupportAndTrainingSpaces`, `TestAccessWithoutASpace`, `TestChannelShowsItsSpacesDocument` (`nexus`) and `TestGlobalDocumentJoinedFromAMember` (`collabservice`) cover it.
+
+## Changed in forge 68g-1 to 68g-3: the guest client
+
+The join page's data is JSON too (`GET /api/v1/guest/join/<token>` gives the space's card; `GET /api/v1/guest/join?code=` finds an invite by its code), drawn by the guest client. A space member may delete their own `nexusSpaceMember` (*Leave space*). `guest.home` reads a tenant again when it shows nothing (a join's roles reach the rules a moment after the membership lists the tenant): up to five times two seconds apart, then at its refresh, for guests and for a member's global tenant alike. `nexus-onGuestMember` gives the Channel guest role in the global tenant to members too, since every Axiom member counts as a member there yet holds no role: a member who joined a global space from the Axiom client's *Spaces* view reads its channels (`TestGlobalSpaces`).

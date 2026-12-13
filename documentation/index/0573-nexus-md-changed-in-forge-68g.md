@@ -1,0 +1,1 @@
+| [Nexus.md](Nexus.md) › *Changed in forge 68g-1 to 68g-3* | The join card as JSON, *Leave space*, `guest.home` reading an empty tenant again, Channel guest roles for members who join a global space |

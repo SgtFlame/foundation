@@ -130,14 +130,23 @@ type home struct {
 	// global tenant is shown, with the global spaces they may join
 	member  bool
 	globals any // records.list of the global tenant's spaces, for offered
+	// retries counts the quick rereads of a tenant that showed nothing,
+	// by tenant (forge 68g-3)
+	retries map[uint64]int
 }
+
+// quickRetries is how many times a tenant showing nothing is read again
+// a moment later, before the slow Refresh: a join's roles reach the rules
+// a second or two after the membership that lists the tenant.
+const quickRetries = 5
 
 // tenant is one tenant's open queries and what they last said.
 type tenant struct {
 	info     identity.GuestTenant
 	cancel   context.CancelFunc
 	args     features.ServiceArgs
-	channels any // nexus.channels' result
+	channels any       // nexus.channels' result
+	retryAt  time.Time // when an empty answer is read again
 	ready    bool
 	count    any            // notifications.count's
 	unread   map[string]any // nexus.unread's per channel
@@ -152,7 +161,7 @@ func run(f live.Feed, d Deps) error {
 		d.Settle = 100 * time.Millisecond
 	}
 	p := f.Args().Principal
-	h := &home{f: f, d: d, user: p.UserID, tenants: map[uint64]*tenant{},
+	h := &home{f: f, d: d, user: p.UserID, tenants: map[uint64]*tenant{}, retries: map[uint64]int{},
 		poke: make(chan struct{}, 1), reread: make(chan struct{}, 1), member: !p.Guest && p.TenantID != 0}
 	defer h.closeAll()
 	if h.member {
@@ -242,10 +251,12 @@ func (h *home) readTenants() error {
 		switch old := h.tenants[t.ID]; {
 		case old == nil:
 			h.open(t)
-		case !h.member && old.ready && len(spacesOf(old.channels)) == 0 && len(channelsOf(old.channels)) == 0:
+		case old.ready && len(spacesOf(old.channels)) == 0 && len(channelsOf(old.channels)) == 0 && !time.Now().Before(old.retryAt):
 			// a guest is a guest somewhere for a space: a tenant showing
-			// none was read before the roles of a join reached its rules,
-			// which reruns nothing, so it is read again (forge 68g-1)
+			// none was read (or refused) before the roles of a join reached
+			// its rules, which reruns nothing, so it is read again (forge
+			// 68g-1); so is a member's global tenant after they join a
+			// global space from the Spaces side view (forge 68g-3)
 			old.cancel()
 			delete(h.tenants, t.ID)
 			h.open(t)
@@ -276,6 +287,19 @@ func (h *home) open(info identity.GuestTenant) {
 		t.channels, t.ready = v, true
 		if !ok {
 			t.channels = nil
+		}
+		if len(spacesOf(t.channels)) == 0 && len(channelsOf(t.channels)) == 0 {
+			// read again a moment later, a few times, then at Refresh
+			// (never at once: the signal below would spin on it)
+			wait := h.d.Refresh / 2
+			if h.retries[info.ID] < quickRetries {
+				h.retries[info.ID]++
+				wait = 2 * time.Second
+				time.AfterFunc(wait, h.signal)
+			}
+			t.retryAt = time.Now().Add(wait)
+		} else {
+			delete(h.retries, info.ID)
 		}
 		h.followUnread(t)
 		h.mu.Unlock()

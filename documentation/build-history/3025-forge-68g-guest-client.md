@@ -1,0 +1,5 @@
+### Parts 68g-1 to 68g-3: the guest client
+
+Built for forge 68g (`documentation/ServerUI.md` › *Changed in forge 68g-2*, `Nexus.md` › *Changed in forge 68g-1 to 68g-3*): the join card as JSON; *Leave space* for space members; tenants on every live frame from the browser (`LiveConnection.configure`, `LiveTenant`, tenants on commands, queries, presence and calls); guest pages without the member reach check, `members` queries a guest never holds, prefab definitions held as the service for guests, guest-readable records queries and ephemeral signals; `configStore.unavailable()`; *Mark all read* for guests; phones showing a thread over its channel; `guest.home` reading an empty tenant again; Channel guest roles for members in the global tenant.
+
+Later parts must: mark a new query a guest page reads `Guests` (or the prefab's query `members`); give a new browser call or presence a tenant when its page has one (`useUiHost().tenant`); keep `guest.home`'s rereads bounded (a reread must never answer at once).
