@@ -475,3 +475,7 @@ What Messaging's Support and Training spaces, *New space*'s audiences and its ch
 - **A global space's document from a member's connection**: a collaboration room remembers its tenant (the tenant `OpenDoc` opened it in), and `POST /collab/docs/open {tenant}` and `collab.join` act there through `liveservice.MemberArgs` (the member frames' rule, `Live.md` › *Changed in forge 68f-2*), so a Global spaces administrator edits tenant 2's documents from their own tenant's session (deferred from 68r-1).
 
 `TestSupportAndTrainingSpaces`, `TestAccessWithoutASpace`, `TestChannelShowsItsSpacesDocument` (`nexus`) and `TestGlobalDocumentJoinedFromAMember` (`collabservice`) cover it.
+
+## Changed in forge 49g-2: a person's conversation with their agent
+
+`nexus.agent.open {agent}` (target `dma-<person>-<agent>`) makes a private channel named after the agent with the person (admin) and the agent as members, for an agent the person made or their personal agent; the `nexus.assign {agent, goal}` tool opens it and posts *@Agent take this: <goal>* there, which the take-on turns into an assignment homed in that thread ([Assignments.md › Built in forge 49g-2](Assignments.md#built-in-forge-49g-2)). Posting in a private channel the same batch makes fails the message's create rule, since the member role comes from the `onMember` trigger a moment later: post after, retrying while it is refused.

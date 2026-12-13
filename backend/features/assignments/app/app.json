@@ -471,6 +471,41 @@
       "title": "Give up on the assignment",
       "effect": "write",
       "description": "Ends your assignment as failed after this turn: reason, why it cannot be done."
+    },
+    {
+      "name": "list",
+      "graph": "fn-assignments-list",
+      "title": "Lists assignments",
+      "effect": "read",
+      "description": "Lists the lasting assignments the caller may read (forge 49g-2), newest change first: those they asked for or follow, or all they may read, optionally only open ones or one status; each with its id, title, agent, status, turn, spending against budget, open question and a workbench link."
+    },
+    {
+      "name": "describe",
+      "graph": "fn-assignments-describe",
+      "title": "Describes an assignment",
+      "effect": "read",
+      "description": "Describes one assignment the caller may read (forge 49g-2): its goal, status, agent, spending, open question and choices, result or error, its plan's steps, its sub-assignments and its last 20 journal entries, with a workbench link."
+    },
+    {
+      "name": "steer",
+      "graph": "fn-assignments-steer",
+      "title": "Steers an assignment",
+      "effect": "write",
+      "description": "Steers an assignment the caller asked for or may manage (forge 49g-2: assignments.steer): a note its next turn reads first, over its plan; a waiting assignment takes a turn at once. While it asks a question, answer with the answer tool's choice instead: a steer does not answer it."
+    },
+    {
+      "name": "answer",
+      "graph": "fn-assignments-answer",
+      "title": "Answers an assignment's question",
+      "effect": "write",
+      "description": "Answers the question an assignment the caller asked for is waiting on (forge 49g-2: assignments.answer): one of its choices, or text."
+    },
+    {
+      "name": "cancel",
+      "graph": "fn-assignments-cancel",
+      "title": "Cancels an assignment",
+      "effect": "write",
+      "description": "Cancels an assignment the caller asked for or may manage, and its open sub-assignments (forge 49g-2: assignments.cancel), with the reason its journal keeps."
     }
   ],
   "roles": [
