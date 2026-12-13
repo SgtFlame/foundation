@@ -33,15 +33,18 @@ type Volume struct {
 // newly readable; a Volume is a folder on disk, which no stream announces.
 var Every = 15 * time.Second
 
-// Contribute registers kb.volumes over the knowledge base at root().
+// Contribute registers kb.volumes over the knowledge base at root(), each
+// tenant's own root under it.
 func Contribute(reg *extensions.Registry, root func() string) {
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "kb.volumes", Source: "kb"}, Title: "Volumes",
-		Description: "The Volumes (knowledge base folders of markdown files) the person may read, by name: {volumes: [{id, name, path}]}, sorted by name. Replaced whole when a Volume appears, goes or becomes readable. Empty outside the default tenant, which alone has Volumes for now.",
+		Description: "The Volumes (knowledge base folders of markdown files) the person may read, by name: {volumes: [{id, name, path}]}, sorted by name. Replaced whole when a Volume appears, goes or becomes readable.",
 		Params:      json.RawMessage(`{"type":"object","properties":{}}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{}`)},
 		Run: func(f live.Feed) error {
-			list := func() any { return map[string]any{"volumes": Readable(f.Context(), f.Args().Principal, root())} }
+			list := func() any {
+				return map[string]any{"volumes": Readable(f.Context(), f.Args().Principal, kbservice.RootFor(root(), f.Args().Principal))}
+			}
 			last := list()
 			f.Snapshot(last, live.Position{})
 			tick := time.NewTicker(Every)
@@ -62,11 +65,11 @@ func Contribute(reg *extensions.Registry, root func() string) {
 	})
 }
 
-// Readable are the Volumes under root that p may read (volume.read), by
-// name; none outside the default tenant.
+// Readable are the Volumes under root (p's tenant's, kbservice.RootFor)
+// that p may read (volume.read), by name.
 func Readable(ctx context.Context, p features.Principal, root string) []Volume {
 	out := []Volume{}
-	if root == "" || !kbservice.InTenant(p) {
+	if root == "" {
 		return out
 	}
 	_ = filepath.WalkDir(root, func(dir string, d fs.DirEntry, err error) error {
@@ -89,4 +92,3 @@ func Readable(ctx context.Context, p features.Principal, root string) []Volume {
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
 	return out
 }
-

@@ -56,7 +56,7 @@ func openPage(args features.ServiceArgs, d CollabDeps, raw json.RawMessage) (col
 		return nil, failed
 	}
 	volume := fmt.Sprint(page["volume"])
-	dir, err := VolumeDir(d.Root, volume)
+	dir, err := VolumeDir(d.Root, args.Principal, volume)
 	if err != nil {
 		return nil, args.Fail(http.StatusNotFound, log.Code("page_not_found").Errorf("there is no page %s", ref.Page))
 	}

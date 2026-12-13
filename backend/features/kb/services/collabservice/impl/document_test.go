@@ -17,7 +17,9 @@ import (
 // keeps it byte for byte, a bare doc is wrapped, and a save that is not a
 // document is refused with its code (forge 35a-1).
 func TestDocumentRoom(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	volume := filepath.Join(root, "vol")
 	file := filepath.Join(volume, "page.doc.json")
 	_ = os.MkdirAll(volume, 0o755)
@@ -25,7 +27,7 @@ func TestDocumentRoom(t *testing.T) {
 	original := `{"format": 1, "doc": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hi"}]}]}}`
 	_ = os.WriteFile(file, []byte(original), 0o644)
 
-	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()))
+	s := newService(WithRoot(base), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()))
 	path := kbservice.NewVolumePath().Folder("vol", "page")
 	resp := s.OpenFile(collabservice.OpenFileArgs{Path: *path, Type: "document"})
 	if resp.Common.Code != 200 {

@@ -22,24 +22,34 @@ import (
 // ID names the source in settings, round segments and feedback.
 const ID = "library"
 
-// Contribute registers the library source, searching store; root is the
-// knowledge base directory, whose sidecars give each chunk's position.
-func Contribute(reg *extensions.Registry, store indexservice.Store, root string) {
-	src := source{root: root}
+// Stores gives a tenant's store of chunks (forge 68s-1: each tenant's own).
+type Stores func(ctx context.Context, tenant uint64) (indexservice.Store, error)
+
+// Single keeps every tenant's chunks in one store (tests).
+func Single(store indexservice.Store) Stores {
+	return func(context.Context, uint64) (indexservice.Store, error) { return store, nil }
+}
+
+// Contribute registers the library source, searching the caller's
+// tenant's store; base is the knowledge base directory holding each
+// tenant's root, whose sidecars give each chunk's position.
+func Contribute(reg *extensions.Registry, stores Stores, base string) {
 	retrieval.Sources.Register(reg, retrieval.Source{
 		Descriptor: extensions.Descriptor{ID: ID, Order: 200, Source: "index"},
 		Title:      "Volumes",
 		Axis:       retrieval.AxisLibrary,
 		VectorSearch: func(ctx context.Context, vector []float32, k int, f retrieval.Filter) ([]retrieval.Segment, error) {
-			if !hasVolumes(ctx) {
-				return nil, nil
+			src, store, err := tenantOf(ctx, stores, base)
+			if err != nil {
+				return nil, err
 			}
 			matches, err := store.VectorSearch(ctx, vector, k, indexservice.Filter{VolumeIDs: f.VolumeIDs, ExceptVolumeIDs: f.ExceptVolumeIDs})
 			return src.segments(readable(ctx, matches)), err
 		},
 		KeywordSearch: func(ctx context.Context, query string, k int, f retrieval.Filter) ([]retrieval.Segment, error) {
-			if !hasVolumes(ctx) {
-				return nil, nil
+			src, store, err := tenantOf(ctx, stores, base)
+			if err != nil {
+				return nil, err
 			}
 			matches, err := store.KeywordSearch(ctx, query, k, indexservice.Filter{VolumeIDs: f.VolumeIDs, ExceptVolumeIDs: f.ExceptVolumeIDs})
 			return src.segments(readable(ctx, matches)), err
@@ -47,11 +57,16 @@ func Contribute(reg *extensions.Registry, store indexservice.Store, root string)
 	})
 }
 
-// hasVolumes tells whether the call's tenant has the Volumes
-// (kbservice.InTenant); a call naming no principal is the default tenant's.
-func hasVolumes(ctx context.Context) bool {
-	p, _, ok := features.CallFrom(ctx)
-	return !ok || kbservice.InTenant(p)
+// tenantOf is the call's tenant's root and store; a call naming no
+// principal is the default tenant's.
+func tenantOf(ctx context.Context, stores Stores, base string) (source, indexservice.Store, error) {
+	p, _, _ := features.CallFrom(ctx)
+	tenant := p.TenantID
+	if tenant == 0 {
+		tenant = features.LocalTenantID
+	}
+	store, err := stores(ctx, tenant)
+	return source{root: kbservice.TenantRoot(base, tenant)}, store, err
 }
 
 // readable keeps the matches in Volumes the call's principal may read.

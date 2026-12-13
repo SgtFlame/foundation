@@ -15,11 +15,13 @@ import (
 // TestDocumentFiles: a document file is created empty or from content,
 // refused when it is not a document or too large, and listed (forge 35a-1).
 func TestDocumentFiles(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	events := volumeservice.NewFileEvents()
 	var seen []string
 	events.Subscribe(func(e volumeservice.FileEvent) { seen = append(seen, filepath.Base(e.File)) })
-	s := &service{root: root, events: events}
+	s := &service{root: base, events: events}
 	args := features.ServiceArgs{Ctx: context.Background(), Principal: features.LocalPrincipal()}
 	path := func(f ...string) kbservice.VolumePath { return *kbservice.NewVolumePath().Folder(f...) }
 

@@ -14,7 +14,9 @@ import (
 )
 
 func TestEditFile(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	volume := filepath.Join(root, "vol")
 	file := filepath.Join(volume, "note.md")
 	if err := os.MkdirAll(volume, 0o755); err != nil {
@@ -22,7 +24,7 @@ func TestEditFile(t *testing.T) {
 	}
 	_ = os.WriteFile(filepath.Join(volume, volumeservice.MarkerFile), []byte("{}"), 0o644)
 	_ = os.WriteFile(file, []byte("one two three"), 0o644)
-	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()))
+	s := newService(WithRoot(base), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()))
 	sa := features.ServiceArgs{Ctx: context.Background(), Principal: features.LocalPrincipal()}
 	edit := func(edits ...collabservice.Edit) collabservice.EditFileResponse {
 		return s.EditFile(collabservice.EditFileArgs{ServiceArgs: sa, Path: *kbservice.NewVolumePath().Folder("vol", "note"), Type: "markdown", Edits: edits})

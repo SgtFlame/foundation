@@ -20,7 +20,7 @@ func (s *service) ListFolder(args volumeservice.ListFolderArgs) volumeservice.Li
 		failed = s.statFolder(sa, dir)
 	}
 	if failed == nil {
-		failed = volumeservice.Check(sa, s.root, dir, "read")
+		failed = volumeservice.Check(sa, s.rootOf(dir), dir, "read")
 	}
 	if failed != nil {
 		return volumeservice.ListFolderResponse{Common: *failed}
@@ -54,7 +54,7 @@ func (s *service) ListFolder(args volumeservice.ListFolderArgs) volumeservice.Li
 	return volumeservice.ListFolderResponse{
 		Common:   features.OK(),
 		IsVolume: isVolume(dir),
-		Class:    volumeservice.ClassOf(s.root, dir),
+		Class:    volumeservice.ClassOf(s.rootOf(dir), dir),
 		Folders:  folders,
 		Files:    files,
 	}

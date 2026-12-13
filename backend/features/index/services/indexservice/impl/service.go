@@ -18,7 +18,7 @@ import (
 type service struct {
 	root     string
 	embedder embedservice.Service
-	store    indexservice.Store
+	stores   func(ctx context.Context, tenant uint64) (indexservice.Store, error)
 	events   volumeservice.FileEvents
 	debounce time.Duration
 	chunker  chunker
@@ -55,8 +55,33 @@ func fileType(file string) string {
 	return t
 }
 
+// tenantOf is the tenant whose root holds file, and that root (forge
+// 68s-1); 0 for a file outside every tenant's root.
+func (s *service) tenantOf(file string) (uint64, string) {
+	tenant, root, ok := kbservice.TenantOfFile(s.root, file)
+	if !ok {
+		return 0, ""
+	}
+	return tenant, root
+}
+
+// storeOf is tenant's store of chunks, in its own LanceDB directory.
+func (s *service) storeOf(ctx context.Context, tenant uint64) (indexservice.Store, error) {
+	return s.stores(ctx, tenant)
+}
+
+// tenantFor is the tenant a request reads; work naming none is the
+// default tenant's.
+func tenantFor(p features.Principal) uint64 {
+	if p.TenantID == 0 {
+		return features.LocalTenantID
+	}
+	return p.TenantID
+}
+
 // volumeOf returns the ID of the volume holding file, or 0 outside a volume.
 func (s *service) volumeOf(file string) uint64 {
+	_, root := s.tenantOf(file)
 	for dir := filepath.Dir(file); ; dir = filepath.Dir(dir) {
 		if volumeservice.IsVolume(dir) {
 			marker, err := volumeservice.ReadMarker(dir)
@@ -65,19 +90,25 @@ func (s *service) volumeOf(file string) uint64 {
 			}
 			return marker.ID
 		}
-		if dir == s.root || dir == filepath.Dir(dir) {
+		if dir == root || root == "" || dir == filepath.Dir(dir) {
 			return 0
 		}
 	}
 }
 
-// rel is file relative to the root with '/' separators, the key both stores use.
+// rel is file relative to its tenant's root with '/' separators, the key
+// both stores use.
 func (s *service) rel(file string) string {
-	return volumeservice.Rel(s.root, file)
+	_, root := s.tenantOf(file)
+	if root == "" {
+		return filepath.Base(file)
+	}
+	return volumeservice.Rel(root, file)
 }
 
-func (s *service) abs(rel string) string {
-	return filepath.Join(s.root, filepath.FromSlash(rel))
+// abs is tenant's file at rel.
+func (s *service) abs(tenant uint64, rel string) string {
+	return filepath.Join(kbservice.TenantRoot(s.root, tenant), filepath.FromSlash(rel))
 }
 
 // folders splits a store path into the folders down to the file's name,

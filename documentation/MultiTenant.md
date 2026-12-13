@@ -3,7 +3,7 @@
 ## Context
 Tenants and users scope configuration ([Configuration.md](Configuration.md)), Chronicle ownership and sharing ([Chronicle.md](Chronicle.md)), feedback weights ([ContextRetrieval.md](ContextRetrieval.md)), graphs, tool policies and budgets. This document collects the decisions in one place.
 
-Built: the seams (slice 1); local accounts, sessions, tenants, the application database, per-tenant LanceDB directories and the Account, Tenant and User editors (slice 10); the global tenant and Chronicle sharing (slice 11). OIDC, per-tenant Volumes, the `db.ForTenant` resolver and the rest are in [plans/MultiTenant.md](plans/MultiTenant.md).
+Built: the seams (slice 1); local accounts, sessions, tenants, the application database, per-tenant LanceDB directories and the Account, Tenant and User editors (slice 10); the global tenant and Chronicle sharing (slice 11). Per-tenant Volumes since forge 68s-1 (below). OIDC, the `db.ForTenant` resolver and the rest are in [plans/MultiTenant.md](plans/MultiTenant.md).
 
 ## Decisions
 - **JWT lifetime and revocation** (MultiTenant 2): a 15-minute access JWT in an HTTP-only cookie, plus a refresh token stored server-side (hashed, rotated on each use). Logging out, removing a membership or disabling a user revokes the refresh tokens. The signing key is sealed by `config.Cipher`, whose key is Vault's `server/db-key` with Vault (slice 12).
@@ -25,7 +25,7 @@ Built: the seams (slice 1); local accounts, sessions, tenants, the application d
 | Resource | Scope | Notes |
 |---|---|---|
 | Configuration | app → tenant → user layers | Who writes each scope is an [RBAC.md](RBAC.md) question. |
-| Volumes (KB) | tenant, optionally user | Only the default tenant's for now (per-tenant roots are planned). `VolumePath` supports `root/tenant/user/...`. |
+| Volumes (KB) | tenant, optionally user | Each tenant's own root, `<kb-root>/tenants/<id>` (forge 68s-1). |
 | Index (LanceDB) | tenant | One LanceDB directory per tenant, `<data-dir>/lancedb/<tenantId>/`. |
 | Chronicles | user, shareable to the tenant or the global tenant | See [Sharing Chronicles](#sharing-chronicles). |
 | Conversations | user | |
@@ -76,7 +76,7 @@ What was decided while building, beyond the answers to questions 2 to 5.
 **Per-tenant LanceDB directories** (seam 7)
 - `db.TenantDir(root, tenant)` is `<data-dir>/lancedb/<tenantId>`. At start, `db.MoveToTenantDir` moves the single-tenant layout's tables into tenant 1's directory, once.
 - Chronicle entries use `entrystore.Tenants`, one entries table per tenant, opened when first used.
-- **Volumes stay the default tenant's.** The knowledge base root is not per tenant yet, so the Volumes, their index (one `lancestore` in `lancedb/1`) and collaboration belong to tenant 1:
+- **Volumes stayed the default tenant's** until forge 68s-1, which gave every tenant its own root (see *Changed in forge 68s-1* below). Before it, the Volumes, their index (one `lancestore` in `lancedb/1`) and collaboration belonged to tenant 1:
   - `kbhandlers.InTenant()` refuses the `/kb` and `/index` routes elsewhere (`403 volumes_unavailable`);
   - the `library` source finds nothing there, and the kb tools fail;
   - the Volumes command is hidden.
@@ -94,7 +94,7 @@ What was decided while building, beyond the answers to questions 2 to 5.
 - The access token lasts 15 minutes and the refresh token 30 days, with a 30-second grace for concurrent refreshes.
 - Auth is opt-in: single-user mode lasts until `/setup`.
 - The tenant database is today's `foundation.db`, and app-scope settings stay there.
-- Volumes, their index and collaboration are the default tenant's only.
+- Volumes, their index and collaboration were the default tenant's only (every tenant has its own since forge 68s-1).
 - Switching tenants reloads the page.
 - The Account page is a workbench editor, not a route.
 - Users are disabled, never deleted. A deleted tenant's content is kept, unreachable.
@@ -182,3 +182,15 @@ A guest who joined a Nexus space has `Membership.Via` `space` (`identity.ViaSpac
 ## Changed in forge 68e-1: the global tenant's row
 
 The global tenant (2) now has a row, made by `identity.EnsureGlobalTenant` at start, and hosts the global spaces. It has no members: it is refused as a target of `add-member` and `delete` (409 `global_tenant`) and left out of `tenants/list`; people are in it only as guests, joined through `nexus.global.join` (`Nexus.md` › *Changed in forge 68e-1*).
+
+## Changed in forge 68s-1
+
+**Every tenant has its own Volumes.** The knowledge base root (`--kb-root`) now holds one root per tenant, `<kb-root>/tenants/<id>/` (`kbservice.TenantRoot`). Services keep the configured root and resolve every path through the principal's tenant (`kbservice.RootFor`), or a file's tenant from its path (`kbservice.TenantOfFile`), so paths a person or a model names stay relative to their own tenant's root and never reach another's.
+
+- **The move**: at start `kbservice.MoveToTenants` moves the single-tenant layout (Volumes in the root itself) into tenant 1's root once, leaving a `.tenants` marker; a move cut short is finished at the next start, and a new root only gets the marker.
+- **The index** keeps each tenant's chunks in its own LanceDB directory (`lancestore.Tenants`, `lancedb/<id>`); `indexservice` indexes a file into the store of the tenant whose root holds it, `Reindex` walks every tenant's root, and `Find` and the `library` source search only the caller's tenant's store (a call naming no principal is the default tenant's). Volume ids are TSIDs, unique across tenants.
+- **Collaboration**: a file room admits only principals whose own root holds the file, whatever grants they hold in their tenant.
+- **Removed**: `kbhandlers.InTenant()`, `kbservice.InTenant` and the 403 `volumes_unavailable`; the kb tools and `kb.volumes` serve every tenant, and the Volumes command shows in every tenant. Docs pages find their Volume in the caller's tenant only (`docs.VolumeDir(base, principal, id)`) and mark saves as that tenant's service principal.
+- **Not yet per tenant**: repository mirrors (forge 24e) stay in the default tenant's root (`mirrors_unavailable` elsewhere).
+- Tests: `kbservice` (the move, cut short, a new root), `volumeservice/impl` `TestVolumesPerTenant`, `collabservice/impl` `TestRoomsStayInTheirTenant`, `indexservice/impl` `TestIndexPerTenant`.
+

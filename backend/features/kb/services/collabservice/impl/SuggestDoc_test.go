@@ -3,6 +3,7 @@ package impl
 import (
 	"context"
 	"encoding/json"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -20,7 +21,9 @@ import (
 // file holds beside its doc, and to the writer once someone does; a
 // Commenter may suggest, a Guest may not (forge 35b-5).
 func TestSuggestDoc(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	volume := filepath.Join(root, "vol")
 	file := filepath.Join(volume, "page.doc.json")
 	_ = os.MkdirAll(volume, 0o755)
@@ -34,7 +37,7 @@ func TestSuggestDoc(t *testing.T) {
 	events := volumeservice.NewFileEvents()
 	saved := 0
 	events.Subscribe(func(volumeservice.FileEvent) { saved++ })
-	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(events), WithDocumentKinds(kinds))
+	s := newService(WithRoot(base), WithGracePeriod(time.Hour), WithFileEvents(events), WithDocumentKinds(kinds))
 	as := func(user uint64) features.ServiceArgs {
 		return features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: user, TenantID: features.LocalTenantID}}
 	}
@@ -88,7 +91,9 @@ func TestSuggestDoc(t *testing.T) {
 // (forge 62m-2a, a page keeper in edit mode); a Commenter's stays a
 // suggestion, and once the file is open every call is one.
 func TestSuggestDocDirect(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	volume := filepath.Join(root, "vol")
 	file := filepath.Join(volume, "page.doc.json")
 	_ = os.MkdirAll(volume, 0o755)
@@ -103,7 +108,7 @@ func TestSuggestDocDirect(t *testing.T) {
 			return writable{pageLike{file: file}}, nil
 		}}, kind == "page"
 	}
-	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()), WithDocumentKinds(kinds))
+	s := newService(WithRoot(base), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()), WithDocumentKinds(kinds))
 	as := features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: 7, TenantID: features.LocalTenantID}}
 	by := prosemirror.SuggestedBy{Author: "7", Name: "Keeper", Time: 5, ID: "k1"}
 	call := func(find, replace string) collabservice.SuggestDocResponse {

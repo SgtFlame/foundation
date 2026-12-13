@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"io/fs"
 	"net/http"
 	"os"
@@ -25,7 +26,7 @@ func (s *service) IndexFile(args indexservice.IndexFileArgs) indexservice.IndexF
 	}
 	path := args.Path
 	path.Type(args.Type)
-	file, failure := volumeservice.Resolve(args.ServiceArgs, s.root, path, true)
+	file, failure := volumeservice.Resolve(args.ServiceArgs, kbservice.RootFor(s.root, args.Principal), path, true)
 	if failure != nil {
 		return indexservice.IndexFileResponse{Common: *failure}
 	}
@@ -44,7 +45,7 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 	s.indexMu.Lock()
 	defer s.indexMu.Unlock()
 
-	if s.embedder == nil || s.store == nil {
+	if s.embedder == nil || s.stores == nil {
 		return 0, 0, args.Fail(http.StatusServiceUnavailable, errNotConfigured())
 	}
 	ctx := args.Context()
@@ -59,17 +60,22 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 		return 0, 0, args.Fail(http.StatusInternalServerError, log.Wrap(err))
 	}
 	volumeID := s.volumeOf(file)
-	if volumeID == 0 {
+	tenant, root := s.tenantOf(file)
+	if volumeID == 0 || tenant == 0 {
 		return 0, 0, args.Fail(http.StatusBadRequest, log.Code("not_in_volume").Errorf("%q is not inside a volume", s.rel(file)))
+	}
+	store, err := s.storeOf(ctx, tenant)
+	if err != nil {
+		return 0, 0, args.Fail(http.StatusInternalServerError, log.Wrap(err))
 	}
 	desc := s.embedder.Describe(embedservice.DescribeArgs{ServiceArgs: args})
 	if f := failed(desc.Common); f != nil {
 		return 0, 0, f
 	}
-	if desc.Dimensions != s.store.Dimensions() {
+	if desc.Dimensions != store.Dimensions() {
 		return 0, 0, args.Fail(http.StatusInternalServerError, log.Code("dimension_mismatch").
-			Public(fmt.Sprintf("The embedding model %s makes %d dimensions but the index holds %d: start the server with --embed-dims %d.", desc.Model, desc.Dimensions, s.store.Dimensions(), desc.Dimensions)).
-			Errorf("the embedding model makes %d dimensions but the vector store holds %d", desc.Dimensions, s.store.Dimensions()))
+			Public(fmt.Sprintf("The embedding model %s makes %d dimensions but the index holds %d: start the server with --embed-dims %d.", desc.Model, desc.Dimensions, store.Dimensions(), desc.Dimensions)).
+			Errorf("the embedding model makes %d dimensions but the vector store holds %d", desc.Dimensions, store.Dimensions()))
 	}
 
 	// A document is chunked by its derived Markdown (forge 35a-1), whose
@@ -89,7 +95,7 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 	cut := s.chunker.split(text)
 	vectors := map[string][]float32{}
 	if sameModel {
-		if vectors, err = s.store.Vectors(ctx, rel); err != nil {
+		if vectors, err = store.Vectors(ctx, rel); err != nil {
 			return 0, 0, args.Fail(http.StatusInternalServerError, log.Wrap(err))
 		}
 	}
@@ -105,7 +111,7 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 		embedArgs := args
 		embedArgs.Meta = args.Meta.WithFeature("embed-index")
 		// The texts are their Volume's class (forge 64f-2)
-		embedArgs.Meta.Classes |= dataclass.Of(volumeservice.ClassOf(s.root, filepath.Dir(file)))
+		embedArgs.Meta.Classes |= dataclass.Of(volumeservice.ClassOf(root, filepath.Dir(file)))
 		resp := s.embedder.Embed(embedservice.EmbedArgs{
 			ServiceArgs: embedArgs,
 			Texts:       missing,
@@ -138,7 +144,7 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 			Heading: c.Heading, Head: c.Head, Tail: c.Tail,
 		}
 	}
-	if err := s.store.Replace(ctx, rel, rows); err != nil {
+	if err := store.Replace(ctx, rel, rows); err != nil {
 		return 0, 0, args.Fail(http.StatusInternalServerError, log.Wrap(err))
 	}
 	meta = indexservice.Meta{
@@ -161,7 +167,15 @@ func refused(r features.ServiceResponse) bool {
 
 // removeFile forgets a file that no longer exists.
 func (s *service) removeFile(ctx context.Context, file string) error {
-	if err := s.store.Delete(ctx, s.rel(file)); err != nil {
+	tenant, _ := s.tenantOf(file)
+	if tenant == 0 {
+		return nil
+	}
+	store, err := s.storeOf(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	if err := store.Delete(ctx, s.rel(file)); err != nil {
 		return err
 	}
 	if err := os.Remove(indexservice.MetaFile(file)); err != nil && !errors.Is(err, fs.ErrNotExist) {

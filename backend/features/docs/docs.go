@@ -86,9 +86,14 @@ func MayUse(ctx context.Context, p features.Principal, volumeID, access string) 
 	return authz.Check(ctx, p, "volume."+access, VolumeResource(p, volumeID)).Allowed
 }
 
-// VolumeDir finds the folder of the Volume with this id under root, by its
-// marker; Volumes do not nest.
-func VolumeDir(root, volumeID string) (string, error) {
+// VolumeDir finds the folder of the Volume with this id in p's tenant's
+// root under base (kbservice.RootFor, forge 68s-1), by its marker;
+// Volumes do not nest, and another tenant's are never found.
+func VolumeDir(base string, p features.Principal, volumeID string) (string, error) {
+	root := ""
+	if base != "" {
+		root = kbservice.RootFor(base, p)
+	}
 	id, err := strconv.ParseUint(volumeID, 10, 64)
 	if err != nil || root == "" {
 		return "", fmt.Errorf("there is no Volume %q", volumeID)
@@ -135,11 +140,11 @@ func (d Deps) CreatePageFile(args features.ServiceArgs, volumeID, pageID string,
 	if d.Volumes == nil {
 		return File{}, errors.New("there are no Volumes here")
 	}
-	dir, err := VolumeDir(d.Root, volumeID)
+	dir, err := VolumeDir(d.Root, args.Principal, volumeID)
 	if err != nil {
 		return File{}, err
 	}
-	base := folders(d.Root, dir)
+	base := folders(kbservice.RootFor(d.Root, args.Principal), dir)
 	if _, err := os.Stat(filepath.Join(dir, PagesFolder)); errors.Is(err, fs.ErrNotExist) {
 		resp := d.Volumes.MakeFolder(volumeservice.MakeFolderArgs{ServiceArgs: args, Path: *kbservice.NewVolumePath().Folder(append(base, PagesFolder)...)})
 		if resp.Common.Code >= 300 && resp.Common.ErrorCode != "folder_exists" {
@@ -157,7 +162,7 @@ func (d Deps) CreatePageFile(args features.ServiceArgs, volumeID, pageID string,
 // ReadPageFile reads a page's document file (a template's) as args'
 // principal, who needs volume.read on its Volume.
 func (d Deps) ReadPageFile(args features.ServiceArgs, f File) ([]byte, error) {
-	file, err := d.pagePath(f)
+	file, err := d.pagePath(args, f)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +180,7 @@ func (d Deps) ReadPageFile(args features.ServiceArgs, f File) ([]byte, error) {
 // page), as args' principal, who needs volume.write or is the docs app.
 // A file already gone is no error, so a purge run twice changes nothing.
 func (d Deps) RemovePageFile(args features.ServiceArgs, f File) error {
-	file, err := d.pagePath(f)
+	file, err := d.pagePath(args, f)
 	if err != nil {
 		return err
 	}
@@ -189,12 +194,12 @@ func (d Deps) RemovePageFile(args features.ServiceArgs, f File) error {
 }
 
 // pagePath is the file of a page's document, refusing any other file.
-func (d Deps) pagePath(f File) (string, error) {
+func (d Deps) pagePath(args features.ServiceArgs, f File) (string, error) {
 	id, ok := PageIDOf(f.Path)
 	if !ok {
 		return "", fmt.Errorf("%q is not a page's document", f.Path)
 	}
-	dir, err := VolumeDir(d.Root, f.VolumeID)
+	dir, err := VolumeDir(d.Root, args.Principal, f.VolumeID)
 	if err != nil {
 		return "", err
 	}
@@ -218,15 +223,20 @@ func PageIDOf(path string) (string, bool) {
 // Saved is a page's document file as written: its page, the file's hash
 // and the pages it links to.
 type Saved struct {
-	Page  string
-	Hash  string
-	Links []string
-	By    []uint64 // who edited since the last save, when the room knows (forge 35b-4)
+	Tenant uint64 // whose root holds the file (forge 68s-1)
+	Page   string
+	Hash   string
+	Links  []string
+	By     []uint64 // who edited since the last save, when the room knows (forge 35b-4)
 }
 
 // SavedPage is the page whose document file an absolute path is, with the
 // file's hash and links: false for any other file.
 func SavedPage(root, file string) (Saved, bool) {
+	tenant := features.LocalTenantID
+	if t, r, ok := kbservice.TenantOfFile(root, file); ok {
+		tenant, root = t, r
+	}
 	if filepath.Base(filepath.Dir(file)) != PagesFolder || !volumeservice.InsideVolume(root, filepath.Dir(file)) {
 		return Saved{}, false
 	}
@@ -239,7 +249,7 @@ func SavedPage(root, file string) (Saved, bool) {
 		return Saved{}, false
 	}
 	sum := sha256.Sum256(raw)
-	s := Saved{Page: id, Hash: hex.EncodeToString(sum[:]), Links: []string{}}
+	s := Saved{Tenant: tenant, Page: id, Hash: hex.EncodeToString(sum[:]), Links: []string{}}
 	if doc, err := prosemirror.Parse(raw); err == nil {
 		for _, l := range Links(doc) {
 			if l != id {

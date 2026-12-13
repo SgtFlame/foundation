@@ -47,7 +47,9 @@ func (topicEmbedder) Describe(embedservice.DescribeArgs) embedservice.DescribeRe
 // TestIndexOnLanceDB runs the index service end to end on a real store.
 func TestIndexOnLanceDB(t *testing.T) {
 	ctx := context.Background()
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	vol := filepath.Join(root, "vol")
 	if err := os.MkdirAll(vol, 0o755); err != nil {
 		t.Fatal(err)
@@ -62,7 +64,7 @@ func TestIndexOnLanceDB(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	svc := indeximpl.CreateService(indeximpl.WithRoot(root), indeximpl.WithEmbedder(topicEmbedder{}), indeximpl.WithStore(store), indeximpl.WithDebounce(10*time.Millisecond))
+	svc := indeximpl.CreateService(indeximpl.WithRoot(base), indeximpl.WithEmbedder(topicEmbedder{}), indeximpl.WithStore(store), indeximpl.WithDebounce(10*time.Millisecond))
 
 	for _, name := range []string{"space", "home"} {
 		resp := svc.IndexFile(indexservice.IndexFileArgs{Path: *kbservice.NewVolumePath().Folder("vol", name), Type: "markdown"})
