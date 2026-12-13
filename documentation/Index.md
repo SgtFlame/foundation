@@ -123,3 +123,6 @@ What is built. Each document describes a feature as it works now, with what was 
 | [MultiTenant.md](MultiTenant.md) › *Changed in forge 68s-1* | Volumes in every tenant: per-tenant kb roots and index stores, rooms kept in their tenant |
 | [Nexus.md](Nexus.md) › *Changed in forge 68s-2* | Read-only Volumes in spaces: `nexus.space.setVolumes`, the space's `volume.read` voucher, `nexus.space.library` and `nexus.space.file` for guests |
 | [Nexus.md](Nexus.md) › *Changed in forge 68s-3* | A space's Library: `nexus.space.search`, `attach` on the library query, `library` on spaces in `nexus.channels` and `guest.home` |
+| [Nexus.md](Nexus.md) › *Changed in forge 68j-1* | Communities: `nexusCommunity`, `nexus.community.*`, invites into several cohorts, `communities` on `nexus.channels` and `guest.home` |
+| [Nexus.md](Nexus.md) › *Changed in forge 68j-2* | Badges: `nexusBadge`, `nexusBadgeHolder`, `nexus.badge.*`, badges on invites, `nexus.badges`, `people.name`'s `badges` |
+| [Nexus.md](Nexus.md) › *Changed in forge 68i-1* | A guest's request waits for the team: `nexus.message.approve` refuses guests; `TestGuestAsksSpaceAgent` |

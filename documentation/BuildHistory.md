@@ -2122,3 +2122,21 @@ Later parts must: register *Readable Volumes* in every fixture that seeds the Ne
 Built for forge 68s-3 (`documentation/Nexus.md` › *Changed in forge 68s-3*): `nexus.space.search` (retrieval as the tenant's Nexus service, narrowed to the space's Volumes), `attach` on `nexus.space.library` (`library.MayAttach`), `library` on `nexus.channels`' and `guest.home`'s spaces, `kb.volumes` listing by grants alone, and the Library page's icons in `iconMap.ts`.
 
 Later parts must: search a space's Volumes for a guest only through `nexus.space.search`, never with a retrieval of the guest's own.
+
+### Part 68j-1: communities
+
+Built for forge 68j-1 (`documentation/Nexus.md` › *Changed in forge 68j-1*): `nexusCommunity` and `nexus.community.create|update|setSpaces|move`, `nexusSpace.community`, invites placing joiners in several of a community's spaces (`spaces` on `nexus.invite.create`, made by `nexus.invite.join`), and `communities` on `nexus.channels` and `guest.home`.
+
+Later parts must: group spaces only through a community's `spaces` (set by `nexus.community.setSpaces`, which keeps each space's `community` in step), and move people between cohorts only through `nexus.community.move`; never give a community access of its own.
+
+### Part 68j-2: badges
+
+Built for forge 68j-2 (`documentation/Nexus.md` › *Changed in forge 68j-2*): `nexusBadge` and `nexusBadgeHolder`, `nexus.badge.save|delete|give|take`, badges on invites, the live query `nexus.badges` (`features/nexus/badges`, wired in `wiring/nexusbadges.go`) and `people.name`'s `badges`.
+
+Later parts must: give and take badges only through `nexus.badge.give|take` (or an invite), read who holds what only through `nexus.badges`, and never decide access by a badge.
+
+### Forge 68i-1: a guest's request waits for the team
+
+`nexus.message.approve` refuses guests, so a channel agent's write that a guest asked for waits for a member of the team; `TestGuestAsksSpaceAgent` covers a channel agent answering a guest end to end. The `block`, `save` and `military_tech` icons joined `iconMap.ts`.
+
+Later parts must: decide approvals of anything an outsider or guest asked for as a member only, reading `guest` from *Current user*.
