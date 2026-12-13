@@ -63,6 +63,9 @@ const (
 	EntityReport        = "nexusReport"        // forge 26k-3c-2: a member's report of a forum post to its moderators
 	EntityInvite        = "nexusInvite"        // forge 68c-1: an invitation into a space, personal or open
 	EntityBlock         = "nexusBlock"         // forge 68c-1: an email address blocked in the tenant
+	EntityCommunity     = "nexusCommunity"     // forge 68j-1: a named group of spaces, its cohorts
+	EntityBadge         = "nexusBadge"         // forge 68j-2: a label of a space or community
+	EntityBadgeHolder   = "nexusBadgeHolder"   // forge 68j-2: a person holding a badge
 )
 
 //go:embed app

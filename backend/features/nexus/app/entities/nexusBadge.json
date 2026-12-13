@@ -1,0 +1,70 @@
+{
+  "name": "Badge",
+  "description": "A label such as Beta tester, Founder or Staff (forge 68j-2), of one space or one community, drawn beside its holders' names there; it carries no access. Changed only by badge.save and badge.delete",
+  "owner": "app:nexus",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "required": true,
+      "description": "What it says, such as Beta tester"
+    },
+    {
+      "id": "icon",
+      "name": "Icon",
+      "type": "text",
+      "description": "An emoji drawn before it"
+    },
+    {
+      "id": "color",
+      "name": "Color",
+      "type": "text",
+      "description": "A theme colour: primary, secondary, success, warning, info or error"
+    },
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "description": "The space it belongs to, empty for a community badge"
+    },
+    {
+      "id": "community",
+      "name": "Community",
+      "type": "text",
+      "description": "The community it belongs to, empty for a space badge"
+    },
+    {
+      "id": "by",
+      "name": "Made by",
+      "type": "text",
+      "description": "Who made it"
+    },
+    {
+      "id": "createdAt",
+      "name": "Made",
+      "type": "createdAt"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_space",
+      "fields": [
+        "space"
+      ]
+    },
+    {
+      "id": "by_community",
+      "fields": [
+        "community"
+      ]
+    }
+  ],
+  "access": {
+    "commands": [
+      "nexus.badge.save",
+      "nexus.badge.delete"
+    ]
+  }
+}

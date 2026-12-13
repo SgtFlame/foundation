@@ -1,0 +1,66 @@
+{
+  "name": "Badge holder",
+  "description": "A person holding a badge (forge 68j-2), id <badge>-<user>; given by badge.give or an invite's badges, taken by badge.take",
+  "owner": "app:nexus",
+  "titleField": "user",
+  "fields": [
+    {
+      "id": "badge",
+      "name": "Badge",
+      "type": "text",
+      "required": true,
+      "description": "The badge's id"
+    },
+    {
+      "id": "user",
+      "name": "Person",
+      "type": "text",
+      "required": true,
+      "description": "The holder's user id"
+    },
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "description": "The badge's space, empty for a community badge"
+    },
+    {
+      "id": "community",
+      "name": "Community",
+      "type": "text",
+      "description": "The badge's community, empty for a space badge"
+    },
+    {
+      "id": "by",
+      "name": "Given by",
+      "type": "text",
+      "description": "Who gave it"
+    },
+    {
+      "id": "createdAt",
+      "name": "Given",
+      "type": "createdAt"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_badge",
+      "fields": [
+        "badge"
+      ]
+    },
+    {
+      "id": "by_user",
+      "fields": [
+        "user"
+      ]
+    }
+  ],
+  "access": {
+    "commands": [
+      "nexus.badge.give",
+      "nexus.badge.take",
+      "nexus.invite.join"
+    ]
+  }
+}

@@ -502,3 +502,31 @@ A channel agent searches the Volumes its channel's space attaches beside its own
 - `nexus.channels`' spaces and `guest.home`'s carry `library` when the space attaches a Volume, so clients offer its Library.
 
 Forge's Messaging app draws them as the space's Library page (`/space/:id/library`, guests too). Tested by `TestSpaceLibrary`.
+
+## Changed in forge 68j-1: communities
+
+A **community** groups spaces of one tenant (or of the global tenant, for every Axiom member) under one name, drawn as one block; its spaces are its cohorts, such as each beta or batch run as its own space (Tony's decision, 2026-12-13: as proposed). It carries no access of its own: who reads a space is still the space's roles and audiences.
+
+- `nexusCommunity` (`name`, `icon` an emoji, `description`, `spaces` in drawing order, at most 50, `owner`, `createdAt`), changed only by `nexus.community.create|update|setSpaces|move`. A tenant administrator makes communities and sets any space; the community's owner edits it and adds only spaces they own. `nexusSpace.community` marks the space's community (one at most, index `by_community`), set in the same commit as `setSpaces`, and cleared when a space leaves.
+- `nexus.community.move {user, from, to, role?}` moves a person between two of the community's spaces in one commit (their membership of `from` goes, one of `to` is made or changed, `via: community`); only someone moderating both moves people, only `to`'s owner makes moderators, and nobody moves a space's owner. What they wrote stays where they wrote it.
+- `nexus.invite.create` takes `spaces: [{space, role}]`, other spaces of the same community the joiner is placed in; the inviter must moderate each, and a guest's role there is viewer or writer. `nexus.invite.join` makes those memberships beside the invite's own.
+- Members read a community; a space's members and moderators read the communities of their spaces (row rule over `spaces`), so guests see theirs.
+- `nexus.channels` gives `communities: [{id, name, icon, description, spaces}]` (only the caller's spaces) and each space's `community`; `guest.home`'s tenants carry `communities` and spaces `community`, so clients draw a community's spaces as one block.
+
+Forge's Messaging app draws them (the Communities and Community pages, community blocks in the sidebar, *Also place them in* on invites). Tested by `TestCommunities`.
+
+## Changed in forge 68j-2: badges
+
+A **badge** marks people, such as beta testers or staff, beside their names in a space or in every space of a community. Badges never give access (Tony's decision, 2026-12-13: as proposed).
+
+- `nexusBadge` (`name` 1 to 30 characters, `icon` an emoji, `color` one of the theme's `primary`, `secondary`, `success`, `warning`, `info`, `error`, and exactly one of `space` or `community`, `by`, `createdAt`), changed only by `nexus.badge.save` (makes it, or changes its name, icon and color; its scope never changes) and `nexus.badge.delete`. Who manages a badge: a tenant administrator; for a space badge the space's owner or moderators; for a community badge the community's owner or anyone moderating one of its spaces.
+- `nexusBadgeHolder` (id `<badge>-<user>`, `badge`, `user`, `space`, `community`, `by`, `createdAt`), written only by `nexus.badge.give|take {user}` and `nexus.invite.join`. A badge is given only to someone in its space, or in one of its community's spaces.
+- `nexus.invite.create` takes `badges` (at most 10, the space's or its community's), and `nexus.invite.join` gives them to the joiner (not while the invite waits for approval).
+- The live query `nexus.badges {space?, channel?}` (marked for guests) gives the space's and its community's badges with their holder counts, `holders` (user id → badge ids) and `manage` (whether the caller manages the space's badges); it reads as the app, since a holder's row is not every reader's, and is read again every few seconds.
+- The `people.name` primitive takes `badges` (`[{name, icon, color}]`), drawn after the name as small chips, at most three then *+N*.
+
+Forge's Messaging app draws them (names in channels, the Access tab's *Badges*, People filtered by a badge, badges on invites). Tested by `TestBadges`.
+
+## Changed in forge 68i-1: a guest's request waits for the team
+
+A guest's message in a space with a channel agent is an outsider's request, like a bridged outsider's (forge 26j-3c): the agent sees the guest's standing in its facts and prompt, searches only what the guest may read, and holds any write it plans on a proposed reply. `nexus.message.approve` now refuses a guest (`guest` from *Current user*), so only a member of the team approves the write a guest asked for; before, a guest writer could approve the proposal their own request held. `TestGuestAsksSpaceAgent` (`features/nexus/guestagent_test.go`) is the acceptance: the held proposal, the guest's approval refused, a member's approval making the write once, and nothing cited from a space the guest is not in.

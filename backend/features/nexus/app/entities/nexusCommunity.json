@@ -1,0 +1,55 @@
+{
+  "name": "Community",
+  "description": "A named group of spaces of one tenant, or of the global tenant for every Axiom member (forge 68j-1), drawn as one block in Messaging and the guest client; its spaces are its cohorts. Made by community.create, changed by community.update and community.setSpaces",
+  "owner": "app:nexus",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "required": true,
+      "description": "What it is called, such as Axiom"
+    },
+    {
+      "id": "icon",
+      "name": "Icon",
+      "type": "text",
+      "description": "An emoji drawn before its name"
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "text",
+      "description": "What it is for"
+    },
+    {
+      "id": "spaces",
+      "name": "Spaces",
+      "type": "tags",
+      "description": "Its spaces' ids, in the order they are drawn; each space names it in community"
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "relation",
+      "relation": {
+        "entity": "user"
+      },
+      "description": "Who made it; changes it with the tenant's administrators"
+    },
+    {
+      "id": "createdAt",
+      "name": "Made",
+      "type": "createdAt"
+    }
+  ],
+  "indexes": [],
+  "access": {
+    "commands": [
+      "nexus.community.create",
+      "nexus.community.update",
+      "nexus.community.setSpaces"
+    ]
+  }
+}

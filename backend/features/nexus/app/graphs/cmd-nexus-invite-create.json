@@ -42,6 +42,33 @@
         "approval": {
           "type": "boolean",
           "description": "Whether a moderator approves each joiner before they are in"
+        },
+        "badges": {
+          "type": "array",
+          "description": "Badges of the space or its community the joiner gets (forge 68j-2), at most 10",
+          "items": {
+            "type": "string"
+          }
+        },
+        "spaces": {
+          "type": "array",
+          "description": "More spaces of the space's community to place the joiner in (forge 68j-1), each {space, role} with role viewer or writer, at most 10; the inviter moderates each",
+          "items": {
+            "type": "object",
+            "properties": {
+              "space": {
+                "type": "string",
+                "description": "A space of the same community"
+              },
+              "role": {
+                "type": "string",
+                "description": "viewer or writer"
+              }
+            },
+            "required": [
+              "space"
+            ]
+          }
         }
       }
     },
@@ -111,6 +138,78 @@
       }
     },
     {
+      "id": "mq",
+      "type": "data.expression",
+      "title": "The caller's memberships (forge 68j-1)",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {user: me}, limit: 1000}"
+      }
+    },
+    {
+      "id": "mm",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "commId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(seen?.community ?? \"\") != \"\" ? string(seen.community) : \"none\""
+      }
+    },
+    {
+      "id": "comm",
+      "type": "records.get",
+      "title": "The space's community (forge 68j-1)",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusCommunity"
+      }
+    },
+    {
+      "id": "bdq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"_id\", op: \"in\", value: len(args?.badges ?? []) \u003e 0 ? map(args.badges, string(#)) : [\"none\"]}, limit: 50}"
+      }
+    },
+    {
+      "id": "bds",
+      "type": "records.query",
+      "title": "The badges named (forge 68j-2)",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusBadge"
+      }
+    },
+    {
       "id": "inviteId",
       "type": "data.newId",
       "title": "The invite's id",
@@ -134,7 +233,7 @@
       "title": "The invite's id, read once",
       "position": {
         "x": 340,
-        "y": 400
+        "y": 800
       },
       "config": {
         "type": "json",
@@ -147,7 +246,7 @@
       "title": "Only an open invite gets a code",
       "position": {
         "x": 680,
-        "y": 200
+        "y": 800
       },
       "config": {
         "type": "string",
@@ -159,7 +258,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 400
+        "y": 1000
       },
       "config": {
         "type": "string",
@@ -172,7 +271,7 @@
       "title": "The open invite's code",
       "position": {
         "x": 1020,
-        "y": 0
+        "y": 200
       }
     },
     {
@@ -184,7 +283,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let email = lower(trim(string(args.email ?? \"\")));\nlet k0 = string(args.kind ?? \"\");\nlet kind = k0 != \"\" ? k0 : email != \"\" ? \"personal\" : \"open\";\nlet r0 = string(args.role ?? \"\");\nlet role = r0 == \"\" ? \"writer\" : r0;\nlet days = int(args.days ?? 30);\nlet uses = kind == \"personal\" ? 1 : int(args.maxUses ?? 100);\nlet doms = uniq(map(args.domains ?? [], lower(trim(trimPrefix(trim(string(#)), \"@\")))));\nlet mrole = string(mine?.role ?? \"\");\n{problem: state == nil || seen == nil ? \"there is no space \" + target : state.archived ?? false ? \"the space is archived\" : !(mrole in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator invites people\" : !(kind in [\"personal\", \"open\"]) ? \"an invite is personal (to one email address) or open (a link and a code)\" : kind == \"personal\" \u0026\u0026 !(email matches \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\") ? \"a personal invite needs an email address\" : kind == \"open\" \u0026\u0026 email != \"\" ? \"an open invite names no email; make a personal one\" : !(role in [\"viewer\", \"writer\", \"moderator\"]) ? \"an invite's role is viewer or writer\" : role == \"moderator\" \u0026\u0026 kind == \"open\" ? \"moderators are never invited by link; the space's owner invites them by email\" : role == \"moderator\" \u0026\u0026 mrole != \"owner\" ? \"only the space's owner invites moderators\" : days \u003c 1 || days \u003e 365 ? \"an invite lasts 1 to 365 days\" : uses \u003c 1 || uses \u003e 10000 ? \"an open invite allows 1 to 10000 uses\" : len(doms) \u003e 20 ? \"an invite names at most 20 email domains\" : any(doms, # == \"\" || !(# matches \"^[a-z0-9.-]+\\\\.[a-z]+$\")) ? \"an email domain looks like example.com\" : kind == \"open\" \u0026\u0026 code == \"\" ? \"no code was found for the invite; try again\" : \"\",\n values: {space: target, role: role, kind: kind, email: email, token: \"i\" + tenant + \"_\" + secret, code: kind == \"open\" ? code : \"\", by: me,\n          expiresAt: now().UTC().Add(duration(string(days * 24) + \"h\")).Format(\"2006-01-02T15:04:05Z\"), maxUses: uses, uses: 0, domains: doms,\n          approval: (args.approval ?? false) == true, revoked: false, status: kind == \"open\" ? \"open\" : \"sending\", private: state?.private ?? false}}\n"
+        "expr": "let email = lower(trim(string(args.email ?? \"\")));\nlet k0 = string(args.kind ?? \"\");\nlet kind = k0 != \"\" ? k0 : email != \"\" ? \"personal\" : \"open\";\nlet r0 = string(args.role ?? \"\");\nlet role = r0 == \"\" ? \"writer\" : r0;\nlet days = int(args.days ?? 30);\nlet uses = kind == \"personal\" ? 1 : int(args.maxUses ?? 100);\nlet doms = uniq(map(args.domains ?? [], lower(trim(trimPrefix(trim(string(#)), \"@\")))));\nlet mrole = string(mine?.role ?? \"\");\nlet bnames = uniq(map(args.badges ?? [], string(#)));\nlet extra = map(args.spaces ?? [], ({space: string(#?.space ?? \"\"), role: string(#?.role ?? \"\") == \"\" ? \"writer\" : string(#?.role ?? \"\")}));\nlet myRoles = fromPairs(map(mm ?? [], [string(#.space ?? \"\"), string(#.role ?? \"\")]));\n{problem: state == nil || seen == nil ? \"there is no space \" + target : state.archived ?? false ? \"the space is archived\" : !(mrole in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator invites people\" : !(kind in [\"personal\", \"open\"]) ? \"an invite is personal (to one email address) or open (a link and a code)\" : kind == \"personal\" \u0026\u0026 !(email matches \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\") ? \"a personal invite needs an email address\" : kind == \"open\" \u0026\u0026 email != \"\" ? \"an open invite names no email; make a personal one\" : !(role in [\"viewer\", \"writer\", \"moderator\"]) ? \"an invite's role is viewer or writer\" : role == \"moderator\" \u0026\u0026 kind == \"open\" ? \"moderators are never invited by link; the space's owner invites them by email\" : role == \"moderator\" \u0026\u0026 mrole != \"owner\" ? \"only the space's owner invites moderators\" : days \u003c 1 || days \u003e 365 ? \"an invite lasts 1 to 365 days\" : uses \u003c 1 || uses \u003e 10000 ? \"an open invite allows 1 to 10000 uses\" : len(doms) \u003e 20 ? \"an invite names at most 20 email domains\" : any(doms, # == \"\" || !(# matches \"^[a-z0-9.-]+\\\\.[a-z]+$\")) ? \"an email domain looks like example.com\" : len(extra) \u003e 10 ? \"an invite places a person in at most 10 more spaces\" : len(extra) \u003e 0 \u0026\u0026 comm == nil ? \"only a space in a community invites to more of its spaces\" : any(extra, #.space == target) || len(uniq(map(extra, #.space))) != len(extra) ? \"a space is listed twice\" : any(extra, !(#.role in [\"viewer\", \"writer\"])) ? \"an invite places people in more spaces as viewer or writer\" : any(extra, !(#.space in map(comm?.spaces ?? [], string(#)))) ? \"every space of an invite is in its space's community\" : any(extra, !(string(myRoles[#.space] ?? \"\") in [\"owner\", \"moderator\"])) ? \"you invite only to spaces you moderate\" : len(bnames) \u003e 10 ? \"an invite gives at most 10 badges\" : any(bnames, !(# in map(bds ?? [], string(#._id)))) ? \"there is no such badge\" : any(bds ?? [], !(string(#.space ?? \"\") == target || (string(#.community ?? \"\") != \"\" \u0026\u0026 string(#.community) == string(seen?.community ?? \"\")))) ? \"an invite gives only its space's badges and its community's\" : kind == \"open\" \u0026\u0026 code == \"\" ? \"no code was found for the invite; try again\" : \"\",\n values: {space: target, role: role, kind: kind, email: email, token: \"i\" + tenant + \"_\" + secret, code: kind == \"open\" ? code : \"\", by: me,\n          expiresAt: now().UTC().Add(duration(string(days * 24) + \"h\")).Format(\"2006-01-02T15:04:05Z\"), maxUses: uses, uses: 0, domains: doms,\n          approval: (args.approval ?? false) == true, spaces: extra, badges: bnames, revoked: false, status: kind == \"open\" ? \"open\" : \"sending\", private: state?.private ?? false}}\n"
       }
     },
     {
@@ -266,7 +365,7 @@
       "title": "The sender's role in the space, with its audiences (forge 68a-2)",
       "position": {
         "x": 1020,
-        "y": 200
+        "y": 400
       },
       "config": {
         "type": "json",
@@ -275,6 +374,96 @@
     }
   ],
   "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "bdq",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "bdq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bds",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "bds",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "bds"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "mq",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "mq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mm",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "mm",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mm"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "record"
+      },
+      "to": {
+        "node": "commId",
+        "pin": "seen"
+      }
+    },
+    {
+      "from": {
+        "node": "commId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "comm",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "comm",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "comm"
+      }
+    },
     {
       "from": {
         "node": "event",

@@ -33,6 +33,18 @@
       "description": "The role a joiner gets: viewer or writer; moderator only on a personal invite from the space's owner"
     },
     {
+      "id": "spaces",
+      "name": "More spaces",
+      "type": "json",
+      "description": "Forge 68j-1: more spaces of the space's community the joiner is placed in, [{space, role}]"
+    },
+    {
+      "id": "badges",
+      "name": "Badges",
+      "type": "tags",
+      "description": "Forge 68j-2: badges the joiner gets"
+    },
+    {
       "id": "kind",
       "name": "Kind",
       "type": "enum",

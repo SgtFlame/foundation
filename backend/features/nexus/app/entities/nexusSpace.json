@@ -110,6 +110,12 @@
       "name": "Volume titles",
       "type": "json",
       "description": "Forge 68s-2: the titles the space gives its Volumes, by Volume id; a Volume without one shows its folder's name"
+    },
+    {
+      "id": "community",
+      "name": "Community",
+      "type": "text",
+      "description": "Forge 68j-1: the community the space is a cohort of, kept by community.setSpaces; empty for none"
     }
   ],
   "access": {
@@ -120,7 +126,16 @@
       "nexus.space.setAudiences",
       "nexus.space.saveDoc",
       "nexus.space.setDoc",
-      "nexus.space.setVolumes"
+      "nexus.space.setVolumes",
+      "nexus.community.setSpaces"
     ]
-  }
+  },
+  "indexes": [
+    {
+      "id": "by_community",
+      "fields": [
+        "community"
+      ]
+    }
+  ]
 }
