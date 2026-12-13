@@ -2095,6 +2095,12 @@ Later parts must: reach another tenant from a member's request only through `liv
 
 `nexus.agent.open` makes a person's conversation with their own Nexus agent (a private channel `dma-<person>-<agent>`), the `nexus.assign` tool posts the ask there for the take-on to turn into an assignment, and the assignments app gives chat and agents `assignments.list`, `describe`, `steer`, `answer` and `cancel`; chat commands get the tab's editor registry (`ChatCommandContext.registry`) ([Assignments.md › Built in forge 49g-2](../Assignments.md#built-in-forge-49g-2)). Later parts must know: a message posted in a private channel the same command makes is refused (the member role is granted by a trigger after), so post afterwards and retry; an assignment's turn lists its tools, so new app tools never reach turns unless added to that list.
 
+### Parts 68g-1 to 68g-3: the guest client
+
+Built for forge 68g (`documentation/ServerUI.md` › *Changed in forge 68g-2*, `Nexus.md` › *Changed in forge 68g-1 to 68g-3*): the join card as JSON; *Leave space* for space members; tenants on every live frame from the browser (`LiveConnection.configure`, `LiveTenant`, tenants on commands, queries, presence and calls); guest pages without the member reach check, `members` queries a guest never holds, prefab definitions held as the service for guests, guest-readable records queries and ephemeral signals; `configStore.unavailable()`; *Mark all read* for guests; phones showing a thread over its channel; `guest.home` reading an empty tenant again; Channel guest roles for members in the global tenant.
+
+Later parts must: mark a new query a guest page reads `Guests` (or the prefab's query `members`); give a new browser call or presence a tenant when its page has one (`useUiHost().tenant`); keep `guest.home`'s rereads bounded (a reread must never answer at once).
+
 ### Part 49h-1: the demo, end to end
 
 `TestTheDemo` runs iteration 49's demo with two people, a sub-assignment on another agent, a steer, a person's step and a held write approved on the card; an agent may now message another agent's assignment in its tree ([Assignments.md › Built in forge 49h-1](../Assignments.md#built-in-forge-49h-1)). Later parts must know: since 68f-1 a fixture that imports the Nexus app registers `invites.ContributeAccess` too (its `nexus.accessFacts` and `nexus.guestEmail` nodes), and the status card query's answer is a map (`children`, `held`, `status`), not text.
