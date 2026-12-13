@@ -120,3 +120,6 @@ What is built. Each document describes a feature as it works now, with what was 
 | [Nexus.md](Nexus.md) › *Changed in forge 68f-2* | Support and Training templates, audiences on `nexus.space.create`, moderators-only channels, a channel showing its space's document (`nexus.doc {orSpace}`), `nexus.access` without a space, global documents edited from a member's connection |
 | [Nexus.md](Nexus.md) › *Changed in forge 68g-1 to 68g-3* | The join card as JSON, *Leave space*, `guest.home` reading an empty tenant again, Channel guest roles for members who join a global space |
 | [ServerUI.md](ServerUI.md) › *Changed in forge 68g-2* | Guests' pages: `members` queries, prefab definitions held as the service, guest-readable records queries, tenants on every browser frame (`LiveTenant`), settings without Config REST |
+| [MultiTenant.md](MultiTenant.md) › *Changed in forge 68s-1* | Volumes in every tenant: per-tenant kb roots and index stores, rooms kept in their tenant |
+| [Nexus.md](Nexus.md) › *Changed in forge 68s-2* | Read-only Volumes in spaces: `nexus.space.setVolumes`, the space's `volume.read` voucher, `nexus.space.library` and `nexus.space.file` for guests |
+| [Nexus.md](Nexus.md) › *Changed in forge 68s-3* | A space's Library: `nexus.space.search`, `attach` on the library query, `library` on spaces in `nexus.channels` and `guest.home` |

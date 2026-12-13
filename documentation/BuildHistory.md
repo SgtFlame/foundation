@@ -2104,3 +2104,21 @@ Later parts must: mark a new query a guest page reads `Guests` (or the prefab's 
 ### Part 49h-1: the demo, end to end
 
 `TestTheDemo` runs iteration 49's demo with two people, a sub-assignment on another agent, a steer, a person's step and a held write approved on the card; an agent may now message another agent's assignment in its tree ([Assignments.md › Built in forge 49h-1](../Assignments.md#built-in-forge-49h-1)). Later parts must know: since 68f-1 a fixture that imports the Nexus app registers `invites.ContributeAccess` too (its `nexus.accessFacts` and `nexus.guestEmail` nodes), and the status card query's answer is a map (`children`, `held`, `status`), not text.
+
+### Part 68s-1: Volumes in every tenant
+
+Built for forge 68s-1 (`documentation/MultiTenant.md` › *Changed in forge 68s-1*): per-tenant knowledge base roots `<kb-root>/tenants/<id>`, moved once from the single-tenant layout by `kbservice.MoveToTenants` (marker `.tenants`, resumable); kb, volume and collab services resolve the principal's root (`RootFor`) or the file's (`TenantOfFile`); the index keeps a LanceDB store per tenant (`lancestore.Tenants`, `indeximpl.WithStores`) and the `library` source searches the caller's; `kbhandlers.InTenant`, `kbservice.InTenant` and the Volumes command's tenant-1 check are gone; repository mirrors stay in tenant 1's root.
+
+Later parts must: resolve every Volume path through `RootFor`/`TenantOfFile`, never the configured root; put test files under `kbservice.TenantRoot(base, 1)`; run background work on a file as its tenant (`docs.Saved.Tenant`).
+
+### Part 68s-2: read-only Volumes in spaces
+
+Built for forge 68s-2 (`documentation/Nexus.md` and `RBAC.md` › *Changed in forge 68s-2*): `authz.Vouch` and `authz.WithoutVouchers`; *Readable Volumes* (`kb.readableVolumes`, `kbnodes.ContributeVolumes`); `nexusSpace.volumes`/`volumeTitles` and `nexus.space.setVolumes`; `features/nexus/library` (the `volume.read` voucher for those holding a role in a space, the guest queries `nexus.space.library` and `nexus.space.file`), wired from `wiring/nexuslibrary.go`; channel agents searching their space's Volumes.
+
+Later parts must: register *Readable Volumes* in every fixture that seeds the Nexus app (`kbnodes.ContributeVolumes`); read a space's Volumes only through the library queries or a vouched check, never by walking the knowledge base for a guest.
+
+### Part 68s-3: a space's Library
+
+Built for forge 68s-3 (`documentation/Nexus.md` › *Changed in forge 68s-3*): `nexus.space.search` (retrieval as the tenant's Nexus service, narrowed to the space's Volumes), `attach` on `nexus.space.library` (`library.MayAttach`), `library` on `nexus.channels`' and `guest.home`'s spaces, `kb.volumes` listing by grants alone, and the Library page's icons in `iconMap.ts`.
+
+Later parts must: search a space's Volumes for a guest only through `nexus.space.search`, never with a retrieval of the guest's own.
