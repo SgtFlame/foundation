@@ -1,9 +1,18 @@
 // A query as React state: its snapshot, then its changes, until unmounted
 // (documentation/Live.md › Queries are subscriptions).
 
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import type { ServiceError } from '../services/http/client.ts'
 import { live, type Delta, type Position } from './LiveConnection.ts'
+
+// The tenant the queries and commands below it run in (forge 68g-1: a
+// guest's channel names its tenant on every frame); the session's own
+// when none is given
+export const LiveTenant = createContext<string | undefined>(undefined)
+
+export function useLiveTenant(): string | undefined {
+  return useContext(LiveTenant)
+}
 
 export interface QueryState<T> {
   data?: T
@@ -52,14 +61,17 @@ export function applyDelta<T>(data: T | undefined, delta: Delta): T {
 
 // Subscribes to query with params while mounted; params are compared by
 // their JSON, so a new object with the same values keeps the subscription
-export function useQuery<T>(query: string | undefined, params: unknown = {}): QueryState<T> {
-  const key = `${query ?? ''}|${JSON.stringify(params ?? {})}`
+export function useQuery<T>(query: string | undefined, params: unknown = {}, options: { tenant?: string } = {}): QueryState<T> {
+  const scoped = useLiveTenant()
+  const tenant = options.tenant ?? scoped ?? ''
+  const key = `${tenant}|${query ?? ''}|${JSON.stringify(params ?? {})}`
   // The state carries the key it is for, so a new query reads as loading
   // until its snapshot arrives
   const [state, setState] = useState<QueryState<T> & { key?: string }>({ pos: {}, loading: true })
   useEffect(() => {
     if (!query) return
-    const params = JSON.parse(key.slice(key.indexOf('|') + 1)) as unknown
+    const rest = key.slice(key.indexOf('|') + 1)
+    const params = JSON.parse(rest.slice(rest.indexOf('|') + 1)) as unknown
     return live.subscribe(query, params, {
       onSnapshot: (data, pos) => setState({ key, data: data as T, pos: { ...pos }, loading: false }),
       onChange: (delta, pos) =>
@@ -69,8 +81,8 @@ export function useQuery<T>(query: string | undefined, params: unknown = {}): Qu
             : s,
         ),
       onError: (error) => setState({ key, pos: {}, loading: false, error }),
-    })
-  }, [query, key])
+    }, tenant || undefined)
+  }, [query, key, tenant])
   return state.key === key ? state : { pos: {}, loading: !!query }
 }
 

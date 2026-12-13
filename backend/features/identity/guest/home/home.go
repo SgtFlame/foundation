@@ -239,10 +239,18 @@ func (h *home) readTenants() error {
 	keep := map[uint64]bool{}
 	for _, t := range list {
 		keep[t.ID] = true
-		if h.tenants[t.ID] == nil {
+		switch old := h.tenants[t.ID]; {
+		case old == nil:
 			h.open(t)
-		} else {
-			h.tenants[t.ID].info = t
+		case !h.member && old.ready && len(spacesOf(old.channels)) == 0 && len(channelsOf(old.channels)) == 0:
+			// a guest is a guest somewhere for a space: a tenant showing
+			// none was read before the roles of a join reached its rules,
+			// which reruns nothing, so it is read again (forge 68g-1)
+			old.cancel()
+			delete(h.tenants, t.ID)
+			h.open(t)
+		default:
+			old.info = t
 		}
 	}
 	for id, t := range h.tenants {

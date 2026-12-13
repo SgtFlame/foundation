@@ -640,10 +640,11 @@
     {
       "id": "spaceMember",
       "title": "Space member",
-      "description": "Granted on one space by the app to each of its members (forge 26k-1): sees a private space and its members; guests hold it too (forge 68c-2)",
+      "description": "Granted on one space by the app to each of its members (forge 26k-1): sees a private space and its members; guests hold it too (forge 68c-2), and leave it with space.leave (forge 68g-1: the membership's delete rule keeps that to their own)",
       "actions": [
         "entity:nexusSpace.read",
         "entity:nexusSpaceMember.read",
+        "entity:nexusSpaceMember.delete",
         "entity:nexusDocSeen.read",
         "entity:nexusDocSeen.create",
         "entity:nexusDocSeen.update"

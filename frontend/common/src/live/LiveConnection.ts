@@ -43,6 +43,16 @@ export interface CommandOptions {
   // secret: the args' secrets (a connection's, forge 07c) are not recorded
   // in DevTools' Live tab; the server seals them before anything stores them
   secret?: boolean
+  // tenant: the tenant it runs in (forge 68g-1: on a guest's connection
+  // every frame names one); the session's own when left out
+  tenant?: string
+}
+
+// Where a connection goes (forge 68g-1): the guest client's is
+// /guest/live, its probe of a refused upgrade /guest/status
+export interface LiveEndpoint {
+  path: string // under API_BASE, /live by default
+  probe: string // an authenticated GET telling a refused upgrade from a server that is down
 }
 
 // Frames whose args.secrets are recorded only as set
@@ -107,6 +117,7 @@ interface PendingCommand {
 interface Subscription {
   query: string
   params: unknown
+  tenant?: string
   pos: Position
   handlers: SubscriptionHandlers
 }
@@ -149,6 +160,14 @@ export class LiveConnection {
   private nextChannel = 1
   private readonly inFlight = new Set<Promise<unknown>>()
   private gestureRequest?: string
+  private endpoint: LiveEndpoint = { path: '/live', probe: '/authz/me' }
+
+  // Points the connection elsewhere before its first use (forge 68g-1:
+  // the guest client's /guest/live)
+  configure(endpoint: LiveEndpoint) {
+    if (this.started) throw new Error('the live connection is already open')
+    this.endpoint = endpoint
+  }
 
   // Opens the socket on first use
   private start() {
@@ -204,7 +223,7 @@ export class LiveConnection {
   command(command: string, target: string, args?: unknown, options?: CommandOptions): Promise<Ack> {
     const id = newId('c')
     const request = options?.request ?? this.gestureRequest
-    const frame: Frame = { type: 'command', id, command, target, args, request, app: options?.app, branch: options?.branch || undefined, trace: newTraceId() }
+    const frame: Frame = { type: 'command', id, command, target, args, request, app: options?.app, branch: options?.branch || undefined, tenant: options?.tenant || undefined, trace: newTraceId() }
     if (options?.secret) secretFrames.add(frame)
     const p = new Promise<Ack>((resolve, reject) => {
       this.commands.set(id, { frame, resolve, reject })
@@ -239,10 +258,12 @@ export class LiveConnection {
 
   // Opens a query; the handlers get its snapshot and changes until the
   // returned function closes it. A reconnect resumes it after its position.
-  subscribe(query: string, params: unknown, handlers: SubscriptionHandlers): () => void {
+  // tenant names the tenant it runs in (forge 68g-1), the session's own
+  // when left out.
+  subscribe(query: string, params: unknown, handlers: SubscriptionHandlers, tenant?: string): () => void {
     const sub = newId('s')
-    this.subs.set(sub, { query, params, pos: {}, handlers })
-    this.send({ type: 'subscribe', sub, query, params, trace: newTraceId() })
+    this.subs.set(sub, { query, params, pos: {}, handlers, tenant: tenant || undefined })
+    this.send({ type: 'subscribe', sub, query, params, tenant: tenant || undefined, trace: newTraceId() })
     return () => {
       if (this.subs.delete(sub)) this.send({ type: 'unsubscribe', sub })
     }
@@ -351,7 +372,7 @@ export class LiveConnection {
   }
 
   private url(): string {
-    const url = new URL(`${API_BASE}/live`, window.location.href)
+    const url = new URL(`${API_BASE}${this.endpoint.path}`, window.location.href)
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
     return url.toString()
   }
@@ -401,7 +422,7 @@ export class LiveConnection {
         logger.Tags('socket').With('code', event.code).debug('disconnected, retrying in %dms', delay)
         this.retry = setTimeout(() => this.connect(), delay)
       }
-      if (!opened && this.attempts > 0) void http.get('/authz/me', { capture: false }).catch(() => undefined).finally(retry)
+      if (!opened && this.attempts > 0) void http.get(this.endpoint.probe, { capture: false }).catch(() => undefined).finally(retry)
       else retry()
     }
   }
@@ -418,7 +439,7 @@ export class LiveConnection {
   // Resends what the server must know after a reconnect
   private resume() {
     for (const [sub, s] of this.subs) {
-      this.send({ type: 'subscribe', sub, query: s.query, params: s.params, after: s.pos, trace: newTraceId() })
+      this.send({ type: 'subscribe', sub, query: s.query, params: s.params, after: s.pos, tenant: s.tenant, trace: newTraceId() })
     }
     for (const [object, state] of this.presence) this.send({ type: 'presence', object, state })
     for (const c of this.commands.values()) this.send(c.frame)
