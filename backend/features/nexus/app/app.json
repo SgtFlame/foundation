@@ -28,7 +28,10 @@
     "nexusReport",
     "nexusInvite",
     "nexusBlock",
-    "nexusDocSeen"
+    "nexusDocSeen",
+    "nexusCommunity",
+    "nexusBadge",
+    "nexusBadgeHolder"
   ],
   "commands": [
     {
@@ -408,6 +411,62 @@
       "action": "entity:nexusChannel.read",
       "title": "Mark a channel's document seen",
       "description": "Marks the target channel's document (or a forum's blurb) seen by the caller (forge 68r-1), so its pinned line stops saying Updated."
+    },
+    {
+      "type": "community.create",
+      "graph": "cmd-nexus-community-create",
+      "action": "entity:nexusSpace.read",
+      "title": "New community",
+      "description": "Makes a community (forge 68j-1), its target the new community's id: a named group of the tenant's spaces drawn as one block, its spaces its cohorts. Only a tenant administrator makes one."
+    },
+    {
+      "type": "community.update",
+      "graph": "cmd-nexus-community-update",
+      "action": "entity:nexusSpace.read",
+      "title": "Change a community",
+      "description": "Changes a community's name, icon or description (forge 68j-1); only its owner or a tenant administrator."
+    },
+    {
+      "type": "community.setSpaces",
+      "graph": "cmd-nexus-community-setSpaces",
+      "action": "entity:nexusSpace.read",
+      "title": "Set a community's spaces",
+      "description": "Sets a community's spaces in order (forge 68j-1), at most 50, each in one community at most; a tenant administrator sets any, the community's owner adds only spaces they own."
+    },
+    {
+      "type": "community.move",
+      "graph": "cmd-nexus-community-move",
+      "action": "entity:nexusSpace.read",
+      "title": "Move to cohort",
+      "description": "Moves a person between two spaces of a community in one commit (forge 68j-1): args.user, from, to and role; their messages stay where they were written. Only someone moderating both spaces."
+    },
+    {
+      "type": "badge.save",
+      "graph": "cmd-nexus-badge-save",
+      "action": "entity:nexusSpace.read",
+      "title": "Make or change a badge",
+      "description": "Makes a badge of a space or community (forge 68j-2), its target the badge's id, or changes its name, icon or color; badges carry no access."
+    },
+    {
+      "type": "badge.delete",
+      "graph": "cmd-nexus-badge-delete",
+      "action": "entity:nexusSpace.read",
+      "title": "Delete a badge",
+      "description": "Deletes a badge (forge 68j-2)."
+    },
+    {
+      "type": "badge.give",
+      "graph": "cmd-nexus-badge-give",
+      "action": "entity:nexusSpace.read",
+      "title": "Give a badge",
+      "description": "Gives a badge to a person in its space or community (forge 68j-2): args.user."
+    },
+    {
+      "type": "badge.take",
+      "graph": "cmd-nexus-badge-take",
+      "action": "entity:nexusSpace.read",
+      "title": "Take a badge away",
+      "description": "Takes a badge from a person (forge 68j-2): args.user."
     }
   ],
   "queries": [
@@ -485,7 +544,10 @@
         "entity:nexusModAction.*",
         "entity:nexusReport.*",
         "entity:nexusInvite.*",
-        "entity:nexusBlock.*"
+        "entity:nexusBlock.*",
+        "entity:nexusCommunity.*",
+        "entity:nexusBadge.*",
+        "entity:nexusBadgeHolder.*"
       ]
     },
     {
@@ -560,7 +622,15 @@
         "entity:nexusBlock.delete",
         "entity:nexusDocSeen.read",
         "entity:nexusDocSeen.create",
-        "entity:nexusDocSeen.update"
+        "entity:nexusDocSeen.update",
+        "entity:nexusCommunity.read",
+        "entity:nexusBadge.read",
+        "entity:nexusBadge.create",
+        "entity:nexusBadge.update",
+        "entity:nexusBadge.delete",
+        "entity:nexusBadgeHolder.read",
+        "entity:nexusBadgeHolder.create",
+        "entity:nexusBadgeHolder.delete"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -661,12 +731,14 @@
         "entity:nexusSpaceMember.delete",
         "entity:nexusDocSeen.read",
         "entity:nexusDocSeen.create",
-        "entity:nexusDocSeen.update"
+        "entity:nexusDocSeen.update",
+        "entity:nexusCommunity.read"
       ],
       "rowRules": {
         "nexusSpace": "principal.hasRole('spaceMember', record._id)",
         "nexusSpaceMember": "principal.hasRole('spaceMember', record.space)",
-        "nexusDocSeen": "string(record.user) == principal.user"
+        "nexusDocSeen": "string(record.user) == principal.user",
+        "nexusCommunity": "any(record.spaces ?? [], principal.hasRole('spaceMember', #))"
       },
       "guests": true
     },
@@ -683,14 +755,16 @@
         "entity:nexusBlock.read",
         "entity:nexusDocSeen.read",
         "entity:nexusDocSeen.create",
-        "entity:nexusDocSeen.update"
+        "entity:nexusDocSeen.update",
+        "entity:nexusCommunity.read"
       ],
       "rowRules": {
         "nexusSpace": "principal.hasRole('spaceModerator', record._id)",
         "nexusSpaceMember": "principal.hasRole('spaceModerator', record.space)",
         "nexusInvite": "principal.hasRole('spaceModerator', record.space)",
         "nexusBlock": "principal.hasRole('spaceModerator', record.space)",
-        "nexusDocSeen": "string(record.user) == principal.user"
+        "nexusDocSeen": "string(record.user) == principal.user",
+        "nexusCommunity": "any(record.spaces ?? [], principal.hasRole('spaceModerator', #))"
       },
       "guests": true
     },

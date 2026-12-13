@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-invite-join",
   "name": "nexus.invite.join",
-  "description": "Joins a person to the target invite's space (forge 68c-2), sent only by the app once the person proved the address with a code: args.user (a user id) and args.email. Checks the invite (not revoked, not expired, not used up, a personal one only for its email, an open one only for its domains), counts the use in the same commit so two joiners never take the last use, and makes the membership with the invite's role, waiting as requested when the invite needs approval. Someone already in the space is left as they are and uses nothing.",
+  "description": "Joins a person to the target invite's space (forge 68c-2), sent only by the app once the person proved the address with a code: args.user (a user id) and args.email. Checks the invite (not revoked, not expired, not used up, a personal one only for its email, an open one only for its domains), counts the use in the same commit so two joiners never take the last use, and makes the membership with the invite's role (and the badges it gives, forge 68j-2, unless it waits for approval; and, forge 68j-1, one in each more space of its community the invite names, those the person is not in yet), waiting as requested when the invite needs approval. Someone already in the space is left as they are and uses nothing.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "invite.join",
     "title": "Join a space by invite",
-    "description": "Joins a person to the target invite's space (forge 68c-2), sent only by the app once the person proved the address with a code: args.user (a user id) and args.email. Checks the invite (not revoked, not expired, not used up, a personal one only for its email, an open one only for its domains), counts the use in the same commit so two joiners never take the last use, and makes the membership with the invite's role, waiting as requested when the invite needs approval. Someone already in the space is left as they are and uses nothing.",
+    "description": "Joins a person to the target invite's space (forge 68c-2), sent only by the app once the person proved the address with a code: args.user (a user id) and args.email. Checks the invite (not revoked, not expired, not used up, a personal one only for its email, an open one only for its domains), counts the use in the same commit so two joiners never take the last use, and makes the membership with the invite's role (and the badges it gives, forge 68j-2, unless it waits for approval; and, forge 68j-1, one in each more space of its community the invite names, those the person is not in yet), waiting as requested when the invite needs approval. Someone already in the space is left as they are and uses nothing.",
     "args": {
       "type": "object",
       "properties": {
@@ -105,11 +105,107 @@
       }
     },
     {
-      "id": "bq",
+      "id": "uq",
       "type": "data.expression",
       "position": {
         "x": 340,
         "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {user: string(args.user ?? \"none\")}, limit: 1000}"
+      }
+    },
+    {
+      "id": "held",
+      "type": "records.query",
+      "title": "The person's memberships (forge 68j-1)",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {community: string(space?.community ?? \"\") != \"\" ? string(space.community) : \"none\"}, limit: 100}"
+      }
+    },
+    {
+      "id": "cspc",
+      "type": "records.query",
+      "title": "The spaces of the invite's community",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "hbq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"_id\", op: \"in\", value: len(state?.badges ?? []) \u003e 0 ? map(state.badges, string(#)) : [\"none\"]}, limit: 50}"
+      }
+    },
+    {
+      "id": "ibds",
+      "type": "records.query",
+      "title": "The invite's badges (forge 68j-2)",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusBadge"
+      }
+    },
+    {
+      "id": "hhq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {user: string(args.user ?? \"none\")}, limit: 1000}"
+      }
+    },
+    {
+      "id": "hheld",
+      "type": "records.query",
+      "title": "The badges the person holds",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusBadgeHolder"
+      }
+    },
+    {
+      "id": "bq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
       },
       "config": {
         "type": "json",
@@ -122,7 +218,7 @@
       "title": "Blocks of the address",
       "position": {
         "x": 680,
-        "y": 400
+        "y": 1000
       },
       "config": {
         "entity": "nexusBlock"
@@ -132,19 +228,19 @@
       "id": "plan",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 0
       },
       "config": {
         "type": "json",
-        "expr": "let email = lower(trim(string(args.email ?? \"\")));\nlet u = string(args.user ?? \"\");\nlet parts = split(email, \"@\");\nlet dom = len(parts) == 2 ? parts[1] : \"\";\nlet doms = state?.domains ?? [];\nlet expired = string(state?.expiresAt ?? \"\") != \"\" \u0026\u0026 date(string(state.expiresAt)) \u003c now();\nlet uses = int(state?.uses ?? 0);\nlet already = theirs != nil;\n{problem: kind != \"app\" \u0026\u0026 kind != \"service\" ? \"only the app joins people by invite\" : state == nil ? \"there is no invite \" + target : u == \"\" || dom == \"\" ? \"name the person and their email address\" : state.revoked ?? false ? \"this invite was revoked\" : expired ? \"this invite has expired\" : space == nil || (space.archived ?? false) ? \"the space is gone\" : len(blocks ?? []) \u003e 0 ? \"this address may not join\" : string(state.kind ?? \"\") == \"personal\" \u0026\u0026 email != string(state.email ?? \"\") ? \"this invite is for another email address\" : len(doms) \u003e 0 \u0026\u0026 !(dom in doms) ? \"this invite is only for addresses at \" + join(doms, \", \") : !already \u0026\u0026 uses \u003e= int(state.maxUses ?? 1) ? \"this invite has been used up\" : \"\",\n status: already ? string(theirs.status ?? \"\") == \"requested\" ? \"requested\" : \"member\" : (state?.approval ?? false) ? \"requested\" : \"joined\",\n members: already ? [] : [{id: theirsId, values: {space: sid, user: u, role: string(state?.role ?? \"writer\"), invite: target, status: (state?.approval ?? false) ? \"requested\" : \"active\", private: space?.private ?? false, owner: space?.owner}}],\n uses: already ? [] : [{id: target, set: {uses: uses + 1}, expect: state?._seq ?? 0}]}\n"
+        "expr": "let email = lower(trim(string(args.email ?? \"\")));\nlet u = string(args.user ?? \"\");\nlet parts = split(email, \"@\");\nlet dom = len(parts) == 2 ? parts[1] : \"\";\nlet doms = state?.domains ?? [];\nlet expired = string(state?.expiresAt ?? \"\") != \"\" \u0026\u0026 date(string(state.expiresAt)) \u003c now();\nlet uses = int(state?.uses ?? 0);\nlet already = theirs != nil;\nlet have = map(held ?? [], string(#.space ?? \"\"));\nlet cs = fromPairs(map(cspc ?? [], [string(#._id), #]));\nlet hasB = map(hheld ?? [], string(#.badge ?? \"\"));\nlet holdings = map(filter(ibds ?? [], !(string(#._id) in hasB)), ({id: string(#._id) + \"-\" + u, values: {badge: string(#._id), user: u, space: string(#.space ?? \"\"), community: string(#.community ?? \"\"), by: string(state?._createdBy ?? \"\")}}));\nlet extraM = map(filter(state?.spaces ?? [], !(string(#?.space ?? \"\") in have) \u0026\u0026 cs[string(#?.space ?? \"\")] != nil \u0026\u0026 !(cs[string(#?.space ?? \"\")].archived ?? false)), ({id: string(#.space) + \"-\" + u, values: {space: string(#.space), user: u, role: string(#.role ?? \"writer\"), invite: target, status: (state?.approval ?? false) ? \"requested\" : \"active\", private: cs[string(#.space)].private ?? false, owner: cs[string(#.space)].owner}}));\n{problem: kind != \"app\" \u0026\u0026 kind != \"service\" ? \"only the app joins people by invite\" : state == nil ? \"there is no invite \" + target : u == \"\" || dom == \"\" ? \"name the person and their email address\" : state.revoked ?? false ? \"this invite was revoked\" : expired ? \"this invite has expired\" : space == nil || (space.archived ?? false) ? \"the space is gone\" : len(blocks ?? []) \u003e 0 ? \"this address may not join\" : string(state.kind ?? \"\") == \"personal\" \u0026\u0026 email != string(state.email ?? \"\") ? \"this invite is for another email address\" : len(doms) \u003e 0 \u0026\u0026 !(dom in doms) ? \"this invite is only for addresses at \" + join(doms, \", \") : !already \u0026\u0026 uses \u003e= int(state.maxUses ?? 1) ? \"this invite has been used up\" : \"\",\n status: already ? string(theirs.status ?? \"\") == \"requested\" ? \"requested\" : \"member\" : (state?.approval ?? false) ? \"requested\" : \"joined\",\n members: concat(already ? [] : [{id: theirsId, values: {space: sid, user: u, role: string(state?.role ?? \"writer\"), invite: target, status: (state?.approval ?? false) ? \"requested\" : \"active\", private: space?.private ?? false, owner: space?.owner}}], extraM),\n holdings: (state?.approval ?? false) ? [] : holdings,\n uses: already ? [] : [{id: target, set: {uses: uses + 1}, expect: state?._seq ?? 0}]}\n"
       }
     },
     {
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 0
       },
       "config": {
@@ -156,7 +252,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       }
     },
@@ -164,7 +260,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 200
       },
       "config": {
@@ -176,7 +272,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 0
       }
     },
@@ -184,19 +280,75 @@
       "id": "seq",
       "type": "flow.sequence",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 200
       },
       "config": {
-        "count": 2
+        "count": 3
+      }
+    },
+    {
+      "id": "hList",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.holdings ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "hLoop",
+      "type": "flow.forEach",
+      "title": "The badges",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "hId",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "hVals",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "hold",
+      "type": "records.create",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusBadgeHolder"
       }
     },
     {
       "id": "mList",
       "type": "data.expression",
       "position": {
-        "x": 1700,
-        "y": 400
+        "x": 2040,
+        "y": 600
       },
       "config": {
         "expr": "plan.members ?? []",
@@ -208,16 +360,16 @@
       "type": "flow.forEach",
       "title": "The membership",
       "position": {
-        "x": 2720,
-        "y": 0
+        "x": 3060,
+        "y": 200
       }
     },
     {
       "id": "mId",
       "type": "data.expression",
       "position": {
-        "x": 3060,
-        "y": 0
+        "x": 3400,
+        "y": 400
       },
       "config": {
         "expr": "item.id",
@@ -228,8 +380,8 @@
       "id": "mVals",
       "type": "data.expression",
       "position": {
-        "x": 3060,
-        "y": 200
+        "x": 3400,
+        "y": 600
       },
       "config": {
         "expr": "item.values",
@@ -240,8 +392,8 @@
       "id": "make",
       "type": "records.create",
       "position": {
-        "x": 3400,
-        "y": 0
+        "x": 3740,
+        "y": 200
       },
       "config": {
         "entity": "nexusSpaceMember"
@@ -251,8 +403,8 @@
       "id": "uList",
       "type": "data.expression",
       "position": {
-        "x": 1700,
-        "y": 600
+        "x": 2040,
+        "y": 800
       },
       "config": {
         "expr": "plan.uses ?? []",
@@ -264,16 +416,16 @@
       "type": "flow.forEach",
       "title": "Count the use",
       "position": {
-        "x": 2720,
-        "y": 200
+        "x": 3060,
+        "y": 400
       }
     },
     {
       "id": "uId",
       "type": "data.expression",
       "position": {
-        "x": 3060,
-        "y": 400
+        "x": 3400,
+        "y": 800
       },
       "config": {
         "expr": "item.id",
@@ -284,8 +436,8 @@
       "id": "uSet",
       "type": "data.expression",
       "position": {
-        "x": 3060,
-        "y": 600
+        "x": 3400,
+        "y": 1000
       },
       "config": {
         "expr": "item.set",
@@ -296,8 +448,8 @@
       "id": "uExpect",
       "type": "data.expression",
       "position": {
-        "x": 3060,
-        "y": 800
+        "x": 3400,
+        "y": 1200
       },
       "config": {
         "expr": "item.expect",
@@ -308,8 +460,8 @@
       "id": "count",
       "type": "records.update",
       "position": {
-        "x": 3400,
-        "y": 200
+        "x": 3740,
+        "y": 400
       },
       "config": {
         "entity": "nexusInvite"
@@ -317,6 +469,206 @@
     }
   ],
   "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "hbq",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "hbq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ibds",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "ibds",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "ibds"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "hhq",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "hhq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hheld",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "hheld",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "hheld"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "hLoop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hLoop",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "hLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "hId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "hLoop",
+        "pin": "body"
+      },
+      "to": {
+        "node": "hold",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hold",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "hLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "hVals",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "hVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hold",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "uq",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "uq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "held",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "held",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "held"
+      }
+    },
+    {
+      "from": {
+        "node": "space",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cq",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cspc",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cspc",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "cspc"
+      }
+    },
     {
       "from": {
         "node": "event",

@@ -1,0 +1,716 @@
+{
+  "id": "cmd-nexus-badge-take",
+  "name": "nexus.badge.take",
+  "description": "A badge (forge 68j-2) is a label such as Beta tester or Staff, of one space or of one community, drawn beside its holders' names in that space or the community's spaces; it carries no access. Takes the target badge from args.user. Those who manage the badge take it away.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "badge.take",
+    "title": "Take a badge away",
+    "description": "A badge (forge 68j-2) is a label such as Beta tester or Staff, of one space or of one community, drawn beside its holders' names in that space or the community's spaces; it carries no access. Takes the target badge from args.user. Those who manage the badge take it away.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "user": {
+          "type": "string",
+          "description": "The person's user id"
+        }
+      },
+      "required": [
+        "user"
+      ]
+    },
+    "area": "rec",
+    "targetType": "nexusBadge",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "tenantId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tenant\""
+      }
+    },
+    {
+      "id": "isAdmin",
+      "type": "authz.hasRole",
+      "title": "Holds Nexus administrator",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "role": "admin"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The caller's tenant roles",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "spId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.space ?? args?.space ?? \"\") != \"\" ? string(state?.space ?? args?.space) : \"none\""
+      }
+    },
+    {
+      "id": "cmId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.community ?? args?.community ?? \"\") != \"\" ? string(state?.community ?? args?.community) : \"none\""
+      }
+    },
+    {
+      "id": "space",
+      "type": "records.get",
+      "title": "The badge's space",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "comm",
+      "type": "records.get",
+      "title": "The badge's community",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusCommunity"
+      }
+    },
+    {
+      "id": "mineId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "spid + \"-\" + me"
+      }
+    },
+    {
+      "id": "mine",
+      "type": "records.get",
+      "title": "The caller's membership of the badge's space",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "myq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {user: me}, limit: 1000}"
+      }
+    },
+    {
+      "id": "mym",
+      "type": "records.query",
+      "title": "The caller's memberships",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "hId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-\" + string(args?.user ?? \"\")"
+      }
+    },
+    {
+      "id": "holder",
+      "type": "records.get",
+      "title": "The person's holding",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusBadgeHolder"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet sp = string(state?.space ?? args?.space ?? \"\");\nlet cm = string(state?.community ?? args?.community ?? \"\");\nlet modOf = filter(mym ?? [], string(#.role ?? \"\") in [\"owner\", \"moderator\"] \u0026\u0026 string(#.status ?? \"active\") != \"requested\");\nlet modSpaces = map(modOf, string(#.space ?? \"\"));\nlet cspaces = map(comm?.spaces ?? [], string(#));\nlet mods = sp != \"\" ? (string(space?.owner ?? \"\") == me || string(mine?.role ?? \"\") in [\"owner\", \"moderator\"]) : (string(comm?.owner ?? \"\") == me || any(cspaces, # in modSpaces));\nlet may = kind == \"user\" \u0026\u0026 (tadmin || mods);\n{problem: state == nil ? \"there is no badge \" + target : !may ? \"only the space's moderators, the community's owner or a tenant administrator take its badges away\" : holder == nil ? \"they do not have this badge\" : \"\",\n gone: [{id: holder?._id ?? \"\"}]}\n"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0List",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.gone ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "The holding",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0Id",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0W",
+      "type": "records.delete",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusBadgeHolder"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "tenantId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isAdmin",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "isAdmin",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "admin"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "roles"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "spId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "spId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "cmId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "cmId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "spId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "space",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cmId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "comm",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "spid"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "mineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "myq",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "myq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mym",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "space",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "comm",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "comm"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "mym",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mym"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "hId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "hId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "hId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "holder",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "holder",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "holder"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0List",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0List",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0Id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "id"
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 // clicking it, or Enter or Space on it, opens their card in a popover.
 // Every place that names a person uses it, so the card is everywhere.
 
-import { Box, Popover, Typography, type TypographyProps } from '@mui/material'
+import { Box, Chip, Popover, Typography, type TypographyProps } from '@mui/material'
 import { lazy, Suspense, useState, type MouseEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { EditorRegistry } from '../pages/workbench/EditorRegistry.ts'
 import { useStatusOf } from './availabilityStore.ts'
@@ -20,10 +20,39 @@ export interface PeopleNameProps {
   bold?: boolean
   // Show the status dot (a person only); true when left out
   dot?: boolean
+  // Badges drawn after the name (forge 68j-2): at most three, then +N
+  badges?: NameBadge[]
   registry?: EditorRegistry
 }
 
-export function PeopleName({ user, name, agent, agentEntity, variant = 'body2', color, bold, dot = true, registry }: PeopleNameProps) {
+// A badge beside a name (forge 68j-2): no access, only a label
+export interface NameBadge {
+  name: string
+  icon?: string
+  color?: string
+}
+
+const badgeColors = ['primary', 'secondary', 'success', 'warning', 'info', 'error'] as const
+type BadgeColor = (typeof badgeColors)[number]
+
+// Badges draws a name's badges as small chips
+export function Badges({ badges }: { badges?: NameBadge[] }) {
+  if (!badges || badges.length === 0) return null
+  const shown = badges.slice(0, 3)
+  const more = badges.length - shown.length
+  return (
+    <Box component="span" sx={{ display: 'inline-flex', gap: 0.5, ml: 0.5, verticalAlign: 'middle' }}>
+      {shown.map((b, i) => (
+        <Chip key={`${b.name}-${i}`} size="small" variant="outlined" label={(b.icon ? `${b.icon} ` : '') + b.name}
+          color={badgeColors.includes(b.color as BadgeColor) ? (b.color as BadgeColor) : 'primary'}
+          sx={{ height: 18, fontSize: '0.7rem', '& .MuiChip-label': { px: 0.75 } }} />
+      ))}
+      {more > 0 && <Chip size="small" variant="outlined" label={`+${more}`} title={badges.slice(3).map((b) => b.name).join(', ')} sx={{ height: 18, fontSize: '0.7rem', '& .MuiChip-label': { px: 0.75 } }} />}
+    </Box>
+  )
+}
+
+export function PeopleName({ user, name, agent, agentEntity, variant = 'body2', color, bold, dot = true, badges, registry }: PeopleNameProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const status = useStatusOf(!agent && dot ? user : undefined)
   const card = !!(user || agent)
@@ -32,7 +61,12 @@ export function PeopleName({ user, name, agent, agentEntity, variant = 'body2', 
       {name}
     </Typography>
   )
-  if (!card) return label
+  if (!card) return (
+    <>
+      {label}
+      <Badges badges={badges} />
+    </>
+  )
   const open = (e: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
     e.stopPropagation()
     setAnchor(e.currentTarget)
@@ -60,6 +94,7 @@ export function PeopleName({ user, name, agent, agentEntity, variant = 'body2', 
         </Box>
         {status && <StatusDot state={status.state} size={8} label={status.label} />}
       </Box>
+      <Badges badges={badges} />
       <CardPopover anchor={anchor} onClose={() => setAnchor(null)}>
         <PeopleCard user={user} name={name} agent={agent} agentEntity={agentEntity} registry={registry} onDone={() => setAnchor(null)} />
       </CardPopover>

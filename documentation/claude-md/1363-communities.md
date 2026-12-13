@@ -1,0 +1,1 @@
+**Communities** (forge 68j-1, `documentation/Nexus.md` › *Changed in forge 68j-1*): group Nexus spaces only through a `nexusCommunity`'s `spaces` (`nexus.community.setSpaces`, keeping each space's `community` in step) and move people between its cohorts only with `nexus.community.move`; a community gives no access of its own.

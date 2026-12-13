@@ -71,7 +71,19 @@ type Tenant struct {
 	Unread        int       `json:"unread"`
 	Spaces        []Space   `json:"spaces"`
 	Channels      []Channel `json:"channels"` // outside any space: direct conversations
-	Ready         bool      `json:"ready"`    // its channels have answered
+	// Communities group its spaces, drawn as one block each (forge 68j-1)
+	Communities []Community `json:"communities,omitempty"`
+	Ready       bool        `json:"ready"` // its channels have answered
+}
+
+// Community is a named group of a tenant's spaces (forge 68j-1): those of
+// the guest's spaces it holds, in its order.
+type Community struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Icon        string   `json:"icon,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Spaces      []string `json:"spaces"`
 }
 
 // Space is one space with the guest's role in it and its channels.
@@ -82,9 +94,11 @@ type Space struct {
 	Role string `json:"role,omitempty"`
 	// Library tells that the space attaches Volumes (forge 68s-3), shown
 	// on its Library page
-	Library  bool      `json:"library,omitempty"`
-	Unread   int       `json:"unread"`
-	Channels []Channel `json:"channels"`
+	Library bool `json:"library,omitempty"`
+	// Community is the community it is a cohort of (forge 68j-1)
+	Community string    `json:"community,omitempty"`
+	Unread    int       `json:"unread"`
+	Channels  []Channel `json:"channels"`
 }
 
 // Channel is one channel with its unread count.
@@ -436,6 +450,7 @@ func (h *home) result() Result {
 		for _, id := range order {
 			out.Spaces = append(out.Spaces, *spaces[id])
 		}
+		out.Communities = communitiesOf(t.channels)
 		r.Notifications += out.Notifications
 		r.Unread += out.Unread
 		r.Tenants = append(r.Tenants, out)
@@ -548,7 +563,22 @@ func spacesOf(v any) []Space {
 	for _, m := range r.Spaces {
 		if id := text(m["id"]); id != "" {
 			lib, _ := m["library"].(bool)
-			out = append(out, Space{ID: id, Name: text(m["name"]), Icon: text(m["icon"]), Role: text(m["role"]), Library: lib})
+			out = append(out, Space{ID: id, Name: text(m["name"]), Icon: text(m["icon"]), Role: text(m["role"]), Library: lib, Community: text(m["community"])})
+		}
+	}
+	return out
+}
+
+// communitiesOf reads nexus.channels' communities (forge 68j-1).
+func communitiesOf(v any) []Community {
+	var r struct {
+		Communities []Community `json:"communities"`
+	}
+	decode(v, &r)
+	var out []Community
+	for _, c := range r.Communities {
+		if c.ID != "" && len(c.Spaces) > 0 {
+			out = append(out, c)
 		}
 	}
 	return out

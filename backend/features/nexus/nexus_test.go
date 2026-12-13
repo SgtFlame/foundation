@@ -50,6 +50,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/messaging"
 	"github.com/SgtFlame/foundation/backend/features/messaging/msgtest"
 	"github.com/SgtFlame/foundation/backend/features/nexus"
+	"github.com/SgtFlame/foundation/backend/features/nexus/badges"
 	"github.com/SgtFlame/foundation/backend/features/nexus/invites"
 	"github.com/SgtFlame/foundation/backend/features/nexus/library"
 	"github.com/SgtFlame/foundation/backend/features/notifications"
@@ -310,6 +311,7 @@ func newStack(t *testing.T) *stack {
 	// the stack's own
 	libraryDeps := func() library.Deps { return library.Deps{Records: dataDeps, Root: kbBase, Retrieval: libSearch} }
 	library.Contribute(reg, libraryDeps)
+	badges.Contribute(reg, func() data.Deps { return dataDeps })
 	authz.Vouch("volume.read", "nexus.spaces", library.Vouch(libraryDeps))
 	t.Cleanup(func() { authz.Vouch("volume.read", "nexus.spaces", nil) })
 	entityDeps = entities.Deps{Projections: p, DB: gdb, OnPublish: func(args features.ServiceArgs) error { return data.Follow(args, dataDeps) }}
