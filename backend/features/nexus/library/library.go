@@ -17,6 +17,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/logging"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
+	"github.com/SgtFlame/foundation/backend/features/retrieval/services/retrievalservice"
 )
 
 var log = logging.In("nexus").Tags("library")
@@ -32,6 +33,9 @@ const (
 type Deps struct {
 	Records data.Deps
 	Root    string
+	// Retrieval searches the attached Volumes (nexus.space.search); nil
+	// where there is none
+	Retrieval retrievalservice.Service
 }
 
 // Vouch is the volume.read voucher: p reads a Volume of its own tenant

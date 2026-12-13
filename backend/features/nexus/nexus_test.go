@@ -308,7 +308,7 @@ func newStack(t *testing.T) *stack {
 	dataDeps.Search = index
 	// Read-only Volumes in spaces (forge 68s-2), over a knowledge base of
 	// the stack's own
-	libraryDeps := func() library.Deps { return library.Deps{Records: dataDeps, Root: kbBase} }
+	libraryDeps := func() library.Deps { return library.Deps{Records: dataDeps, Root: kbBase, Retrieval: libSearch} }
 	library.Contribute(reg, libraryDeps)
 	authz.Vouch("volume.read", "nexus.spaces", library.Vouch(libraryDeps))
 	t.Cleanup(func() { authz.Vouch("volume.read", "nexus.spaces", nil) })

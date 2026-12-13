@@ -182,6 +182,12 @@ import ForwardToInboxIcon from '@mui/icons-material/ForwardToInbox'
 import PaidIcon from '@mui/icons-material/Paid'
 import GroupAddIcon from '@mui/icons-material/GroupAdd'
 import LogoutIcon from '@mui/icons-material/Logout'
+// A space's Library (forge 68s-3)
+import LocalLibraryIcon from '@mui/icons-material/LocalLibrary'
+import FolderSpecialIcon from '@mui/icons-material/FolderSpecial'
+import FolderOpenIcon from '@mui/icons-material/FolderOpen'
+import FindInPageIcon from '@mui/icons-material/FindInPage'
+import SearchOffIcon from '@mui/icons-material/SearchOff'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
@@ -345,6 +351,11 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   publish: PublishIcon,
   remove_circle_outline: RemoveCircleOutlineIcon,
   tune: TuneIcon,
+  local_library: LocalLibraryIcon,
+  folder_special: FolderSpecialIcon,
+  folder_open: FolderOpenIcon,
+  find_in_page: FindInPageIcon,
+  search_off: SearchOffIcon,
 }
 
 // An icon by name, as a component for places that take one (the Editors view)

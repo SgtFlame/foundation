@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
@@ -32,6 +33,7 @@ const MaxFileBytes = 2 << 20
 
 // Contribute registers the library's queries.
 func Contribute(reg *extensions.Registry, deps func() Deps) {
+	ContributeSearch(reg, deps)
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "nexus.space.library", Source: "nexus"}, Title: "A space's library",
 		Description: "The Volumes a Nexus space attaches, read only (forge 68s-2), for whoever reads the space, guests included: {space, volumes: [{id, title, name}], volume, path, folders: [{name, path}], files: [{name, path, type}], refused}. Given volume (one the space attaches) and path (a folder in it, empty for its top), that folder's subfolders and markdown and document files, by name. refused says why there is nothing, such as a space the caller does not read or a Volume it no longer attaches.",
@@ -103,6 +105,9 @@ type Listing struct {
 	Folders []Entry     `json:"folders"`
 	Files   []Entry     `json:"files"`
 	Refused string      `json:"refused,omitempty"`
+	// Attach tells whether the caller may attach and detach the space's
+	// Volumes (forge 68s-3): its owner or a tenant administrator.
+	Attach bool `json:"attach,omitempty"`
 }
 
 // opened is a space p reads with its attached Volumes' folders.
@@ -110,6 +115,7 @@ type opened struct {
 	root    string
 	volumes []VolumeRef
 	dirs    map[string]string
+	attach  bool
 }
 
 // open reads the space as p and finds its Volumes in p's tenant's root.
@@ -127,7 +133,7 @@ func open(ctx context.Context, d Deps, p features.Principal, space string) (*ope
 	if err != nil || r == nil {
 		return nil, "there is no such space"
 	}
-	o := &opened{root: kbservice.RootFor(d.Root, p), dirs: map[string]string{}}
+	o := &opened{root: kbservice.RootFor(d.Root, p), dirs: map[string]string{}, attach: MayAttach(ctx, p, r)}
 	ids := Attached(r)
 	titles := Titles(r)
 	found := volumeDirs(o.root, ids)
@@ -209,6 +215,7 @@ func Library(ctx context.Context, d Deps, p features.Principal, space, volume, f
 		return out
 	}
 	out.Volumes = o.volumes
+	out.Attach = o.attach
 	if volume == "" {
 		return out
 	}
@@ -343,4 +350,17 @@ func Outline(text string) []Heading {
 		}
 	}
 	return out
+}
+
+// MayAttach tells whether p may attach Volumes to the space r, as
+// nexus.space.setVolumes decides (forge 68s-2): the space's owner, the
+// tenant's Owner or an Administrator, never a guest.
+func MayAttach(ctx context.Context, p features.Principal, r data.Record) bool {
+	if p.Guest || p.UserID == 0 {
+		return false
+	}
+	if str(r["owner"]) == strconv.FormatUint(p.UserID, 10) || authz.IsOwner(ctx, p) {
+		return true
+	}
+	return authz.HoldsRole(ctx, p, "5") || authz.HoldsRole(ctx, p, "6")
 }

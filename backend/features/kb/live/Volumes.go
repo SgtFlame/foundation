@@ -38,12 +38,12 @@ var Every = 15 * time.Second
 func Contribute(reg *extensions.Registry, root func() string) {
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "kb.volumes", Source: "kb"}, Title: "Volumes",
-		Description: "The Volumes (knowledge base folders of markdown files) the person may read, by name: {volumes: [{id, name, path}]}, sorted by name. Replaced whole when a Volume appears, goes or becomes readable.",
+		Description: "The Volumes (knowledge base folders of markdown files) the person may read by their own grants (not those a Nexus space lends them, forge 68s-3), by name: {volumes: [{id, name, path}]}, sorted by name. Replaced whole when a Volume appears, goes or becomes readable.",
 		Params:      json.RawMessage(`{"type":"object","properties":{}}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{}`)},
 		Run: func(f live.Feed) error {
 			list := func() any {
-				return map[string]any{"volumes": Readable(f.Context(), f.Args().Principal, kbservice.RootFor(root(), f.Args().Principal))}
+				return map[string]any{"volumes": Readable(authz.WithoutVouchers(f.Context()), f.Args().Principal, kbservice.RootFor(root(), f.Args().Principal))}
 			}
 			last := list()
 			f.Snapshot(last, live.Position{})

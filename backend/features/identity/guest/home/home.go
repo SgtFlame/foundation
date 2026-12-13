@@ -76,10 +76,13 @@ type Tenant struct {
 
 // Space is one space with the guest's role in it and its channels.
 type Space struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	Icon     string    `json:"icon,omitempty"`
-	Role     string    `json:"role,omitempty"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Icon string `json:"icon,omitempty"`
+	Role string `json:"role,omitempty"`
+	// Library tells that the space attaches Volumes (forge 68s-3), shown
+	// on its Library page
+	Library  bool      `json:"library,omitempty"`
 	Unread   int       `json:"unread"`
 	Channels []Channel `json:"channels"`
 }
@@ -544,7 +547,8 @@ func spacesOf(v any) []Space {
 	out := make([]Space, 0, len(r.Spaces))
 	for _, m := range r.Spaces {
 		if id := text(m["id"]); id != "" {
-			out = append(out, Space{ID: id, Name: text(m["name"]), Icon: text(m["icon"]), Role: text(m["role"])})
+			lib, _ := m["library"].(bool)
+			out = append(out, Space{ID: id, Name: text(m["name"]), Icon: text(m["icon"]), Role: text(m["role"]), Library: lib})
 		}
 	}
 	return out

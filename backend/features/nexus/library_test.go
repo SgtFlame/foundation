@@ -14,8 +14,35 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/nexus"
+	"github.com/SgtFlame/foundation/backend/features/retrieval"
+	"github.com/SgtFlame/foundation/backend/features/retrieval/services/retrievalservice"
 	"gorm.io/gorm"
+	"sync"
 )
+
+// libSearch stands in for retrieval in the library's search: it finds a
+// passage in every Volume of tenant 1, so the search must drop those the
+// space does not attach, and records what it was asked.
+var libSearch = &librarySearch{}
+
+type librarySearch struct {
+	mu   sync.Mutex
+	last retrievalservice.RetrieveArgs
+}
+
+func (l *librarySearch) Retrieve(args retrievalservice.RetrieveArgs) retrievalservice.RetrieveResponse {
+	l.mu.Lock()
+	l.last = args
+	l.mu.Unlock()
+	return retrievalservice.RetrieveResponse{Common: features.OK(), Segments: []retrieval.Scored{
+		{Segment: retrieval.Segment{Text: "Be kind.", Location: retrieval.Location{VolumeID: 9001, Path: "handbook/guides/welcome.md", StartLine: 10, EndLine: 10, Heading: "Rules"}}},
+		{Segment: retrieval.Segment{Text: "The plan.", Location: retrieval.Location{VolumeID: 9002, Path: "secret/plan.md", StartLine: 1, EndLine: 1}}},
+	}}
+}
+
+func (l *librarySearch) VoteOnce(retrievalservice.VoteOnceArgs) retrievalservice.VoteOnceResponse {
+	return retrievalservice.VoteOnceResponse{Common: features.OK()}
+}
 
 func mustJSON(v any) json.RawMessage {
 	b, _ := json.Marshal(v)
@@ -136,6 +163,15 @@ func TestSpaceLibrary(t *testing.T) {
 		!strings.Contains(string(b), `"folders":[{"name":"guides","path":"guides"}]`) || !strings.Contains(string(b), `"files":[{"name":"top","path":"top.md","type":"markdown"}]`) || top["refused"] != nil {
 		t.Fatalf("the library's top: %s", b)
 	}
+	if top["attach"] != nil {
+		t.Fatalf("a guest may not attach Volumes: %v", top)
+	}
+	if o := lib(user(ana), map[string]any{"space": "lib"}); o["attach"] != true {
+		t.Fatalf("the space's owner attaches Volumes: %v", o)
+	}
+	if m := lib(user(cy), map[string]any{"space": "lib"}); m["attach"] != nil {
+		t.Fatalf("a moderator does not attach Volumes: %v", m)
+	}
 	if g := lib(guest, map[string]any{"space": "lib", "volume": "9001", "path": "guides"}); len(g["files"].([]any)) != 1 {
 		t.Fatalf("guides: %v", g)
 	}
@@ -159,6 +195,17 @@ func TestSpaceLibrary(t *testing.T) {
 		if file(guest, bad)["refused"] == nil {
 			t.Fatalf("%s was shown", bad)
 		}
+	}
+
+	// Search finds only the space's Volumes, for a guest too
+	raw, _ := json.Marshal(map[string]any{"space": "lib", "query": "kindness"})
+	v, _, fail := s.subs.Once(guest, "nexus.space.search", raw)
+	if fail != nil {
+		t.Fatal(fail.Message)
+	}
+	b, _ := json.Marshal(v)
+	if !strings.Contains(string(b), `"path":"guides/welcome.md"`) || strings.Contains(string(b), "The plan.") || len(libSearch.last.VolumeIDs) != 1 || libSearch.last.VolumeIDs[0] != 9001 {
+		t.Fatalf("the search: %s (asked %v)", b, libSearch.last.VolumeIDs)
 	}
 
 	// A channel agent in the space reads it too
