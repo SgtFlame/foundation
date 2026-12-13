@@ -232,11 +232,18 @@ func MarkAllRead(args features.ServiceArgs, d Deps) (int, *features.ServiceRespo
 		return 0, args.Fail(http.StatusInternalServerError, log.Wrap(err))
 	}
 	n := 0
+	// A guest holds no tenant role that writes records (forge 68g-2): their
+	// own notifications, found above by their reading, are marked by the
+	// tenant's service for them
+	as := args
+	if args.Principal.Guest {
+		as.Principal = features.ServicePrincipal(args.Principal.TenantID)
+	}
 	for _, r := range res.Records {
 		var id string
 		_ = json.Unmarshal(r[data.MetaID], &id)
 		raw, _ := json.Marshal(map[string]any{"entity": Entity, "set": map[string]any{"read": true}})
-		out := d.Bus.Execute(bus.Request{ServiceArgs: args, ID: "notification-read-" + id + "-" + strconv.FormatUint(features.NewTSID(), 36), Type: "record.update", Target: id, Args: raw})
+		out := d.Bus.Execute(bus.Request{ServiceArgs: as, ID: "notification-read-" + id + "-" + strconv.FormatUint(features.NewTSID(), 36), Type: "record.update", Target: id, Args: raw})
 		if out.Common.Code < 300 {
 			n++
 		}

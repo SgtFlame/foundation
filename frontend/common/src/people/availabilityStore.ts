@@ -5,7 +5,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 import { live } from '../live/LiveConnection.ts'
-import { applyDelta } from '../live/useQuery.ts'
+import { applyDelta, useLiveTenant } from '../live/useQuery.ts'
 import type { Availability } from './usePeople.ts'
 
 const Chunk = 50
@@ -76,8 +76,10 @@ function subscribe(l: () => void) {
 }
 
 // useStatusOf is a person's availability, shared with every other name on
-// screen; undefined while it loads or without the People app
-export function useStatusOf(user: string | undefined): Availability | undefined {
+// screen; undefined while it loads or without the People app, and in a
+// page of another tenant (a guest's channel, forge 68g-2), which shows none
+export function useStatusOf(who: string | undefined): Availability | undefined {
+  const user = useLiveTenant() ? undefined : who
   useEffect(() => {
     if (!user) return
     wanted.set(user, (wanted.get(user) ?? 0) + 1)

@@ -46,8 +46,14 @@ func (s *service) Open(args uiservice.OpenArgs) uiservice.OpenResponse {
 	if !live.ValidToken(args.Session) {
 		return fail(args.Fail(http.StatusBadRequest, log.Code("invalid_session").Errorf("%q is not a session id", args.Session)))
 	}
-	if err := reach(args.ServiceArgs, *page); err != nil {
-		return fail(args.Fail(authz.Status, err))
+	// A page marked for guests is theirs to open in a tenant they are a
+	// guest of (the connection checked that): what it shows is guarded by
+	// its queries and commands, as for anyone, since a guest holds no
+	// app-wide grant its reach could name (forge 68g-2)
+	if !args.Principal.Guest || !page.Guests {
+		if err := reach(args.ServiceArgs, *page); err != nil {
+			return fail(args.Fail(authz.Status, err))
+		}
 	}
 	if len(args.Params) == 0 {
 		args.Params = json.RawMessage(`{}`)

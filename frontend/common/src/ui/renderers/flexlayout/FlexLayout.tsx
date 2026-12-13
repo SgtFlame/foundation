@@ -9,7 +9,7 @@ import { Box, Tab, Tabs } from '@mui/material'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useCompact } from '../../compact.ts'
 import { Config } from '../../../services/Config.ts'
-import { useSetting } from '../../../settings/configStore.ts'
+import { configStore, useSetting } from '../../../settings/configStore.ts'
 import { log } from '../../../logging/index.ts'
 import type { RendererProps } from '../../points.ts'
 
@@ -57,6 +57,7 @@ function selectedTabs(row: unknown): string[] {
 }
 
 async function save(id: string, model: Model) {
+  if (!configStore.available) return // a client without settings (a guest's) keeps none
   try {
     const view = await Config.get({ section: 'ui.layouts', scope: 'user' })
     const layouts = ((view.value?.layouts as SavedLayout[]) ?? []).filter((l) => l.id !== id)

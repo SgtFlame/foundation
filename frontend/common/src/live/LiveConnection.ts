@@ -151,7 +151,8 @@ export class LiveConnection {
   private readonly subs = new Map<string, Subscription>()
   private readonly calls = new Map<string, Call>()
   private readonly presence = new Map<string, unknown>()
-  // holdPresence's holders: object → holder → its state
+  // by presenceKey (the tenant and the object)
+  // holdPresence's holders: presenceKey → holder → its state
   private readonly presenceHolders = new Map<string, Map<string, Record<string, unknown>>>()
   private readonly frameListeners = new Map<string, Set<(frame: Frame) => void>>()
   private readonly openListeners = new Set<() => void>()
@@ -270,56 +271,60 @@ export class LiveConnection {
   }
 
   // Sets this window's presence in an object ("<type>.<id>"); undefined
-  // leaves it
-  setPresence(object: string, state: unknown) {
+  // leaves it; tenant names another tenant's object (a guest's frames
+  // always do, forge 68g-2)
+  setPresence(object: string, state: unknown, tenant?: string) {
+    const key = presenceKey(object, tenant)
     if (state === undefined) {
-      this.presence.delete(object)
-      this.send({ type: 'presence', object, leave: true })
+      this.presence.delete(key)
+      this.send({ type: 'presence', object, leave: true, tenant: tenant || undefined })
       return
     }
-    this.presence.set(object, state)
-    this.send({ type: 'presence', object, state })
+    this.presence.set(key, state)
+    this.send({ type: 'presence', object, state, tenant: tenant || undefined })
   }
 
   // Holds this window's presence in an object for one part of the page
   // (forge 07o): several holders of one object share it, its state their
   // states merged, and the window leaves it when the last is released. A
   // presence.avatars bar and an editor saying "typing" can both be there.
-  holdPresence(object: string, state: Record<string, unknown> = {}): { update(state: Record<string, unknown>): void; release(): void } {
+  holdPresence(object: string, state: Record<string, unknown> = {}, tenant?: string): { update(state: Record<string, unknown>): void; release(): void } {
     const key = newId('p')
-    let holders = this.presenceHolders.get(object)
+    const where = presenceKey(object, tenant)
+    let holders = this.presenceHolders.get(where)
     if (!holders) {
       holders = new Map()
-      this.presenceHolders.set(object, holders)
+      this.presenceHolders.set(where, holders)
     }
     const send = () => {
-      const all = this.presenceHolders.get(object)
+      const all = this.presenceHolders.get(where)
       if (!all || all.size === 0) return
-      this.setPresence(object, Object.assign({}, ...all.values()))
+      this.setPresence(object, Object.assign({}, ...all.values()), tenant)
     }
     holders.set(key, state)
     send()
     return {
       update: (s) => {
-        const all = this.presenceHolders.get(object)
+        const all = this.presenceHolders.get(where)
         if (!all?.has(key) || JSON.stringify(all.get(key)) === JSON.stringify(s)) return
         all.set(key, s)
         send()
       },
       release: () => {
-        const all = this.presenceHolders.get(object)
+        const all = this.presenceHolders.get(where)
         if (!all?.delete(key)) return
         if (all.size === 0) {
-          this.presenceHolders.delete(object)
-          this.setPresence(object, undefined)
+          this.presenceHolders.delete(where)
+          this.setPresence(object, undefined, tenant)
         } else send()
       },
     }
   }
 
   // Runs a call, giving each event to onEvent, until it ends; aborting
-  // cancels it. A connection lost mid-call fails it with status 0.
-  call(call: string, args: unknown, onEvent: (event: string, data: unknown) => void, signal?: AbortSignal): Promise<void> {
+  // cancels it. A connection lost mid-call fails it with status 0. tenant
+  // names the tenant it runs in (a guest's, forge 68g-2).
+  call(call: string, args: unknown, onEvent: (event: string, data: unknown) => void, signal?: AbortSignal, tenant?: string): Promise<void> {
     const id = newId('k')
     return new Promise<void>((resolve, reject) => {
       if (signal?.aborted) {
@@ -327,11 +332,11 @@ export class LiveConnection {
         return
       }
       const send = () => {
-        if (!this.send({ type: 'call', id, call, args, trace: newTraceId() })) {
+        if (!this.send({ type: 'call', id, call, args, tenant: tenant || undefined, trace: newTraceId() })) {
           // Not open yet: start it once the connection opens
           const off = this.onReopen(() => {
             off()
-            if (this.calls.has(id)) this.send({ type: 'call', id, call, args, trace: newTraceId() })
+            if (this.calls.has(id)) this.send({ type: 'call', id, call, args, tenant: tenant || undefined, trace: newTraceId() })
           })
         }
       }
@@ -441,7 +446,10 @@ export class LiveConnection {
     for (const [sub, s] of this.subs) {
       this.send({ type: 'subscribe', sub, query: s.query, params: s.params, after: s.pos, tenant: s.tenant, trace: newTraceId() })
     }
-    for (const [object, state] of this.presence) this.send({ type: 'presence', object, state })
+    for (const [key, state] of this.presence) {
+      const [tenant, object] = splitPresenceKey(key)
+      this.send({ type: 'presence', object, state, tenant })
+    }
     for (const c of this.commands.values()) this.send(c.frame)
     for (const l of this.openListeners) l()
   }
@@ -525,3 +533,13 @@ export class LiveConnection {
 
 // The window's live connection
 export const live = new LiveConnection()
+
+// A presence's key: the tenant (none for the connection's own) and the object
+function presenceKey(object: string, tenant?: string): string {
+  return `${tenant ?? ''}|${object}`
+}
+
+function splitPresenceKey(key: string): [string | undefined, string] {
+  const i = key.indexOf('|')
+  return [key.slice(0, i) || undefined, key.slice(i + 1)]
+}

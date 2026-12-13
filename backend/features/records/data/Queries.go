@@ -37,6 +37,7 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 		Params:      json.RawMessage(`{"type":"object","properties":{"entity":{"type":"string"},"id":{"type":"string","description":"The record's id"}},"required":["entity","id"]}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"entity":"task","id":"1234"}`)},
 		Action:      "record.read", Resource: entityResource,
+		Guests: true, // decided by the guest's own roles and row rules (forge 68g-2)
 		Run: republished(deps, queryReads, func(f live.Feed) error {
 			var p getParams
 			_ = json.Unmarshal(f.Params(), &p)
@@ -121,7 +122,8 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 		Params:      json.RawMessage(`{"type":"object","properties":{"entity":{"type":"string"},"where":{"type":"object","description":"Field id → value the records must have"},"filter":{"type":"object","description":"{field, op, value}, or {and: [filters]} or {or: [filters]}"},"sort":{"type":"array","items":{"type":"object","properties":{"field":{"type":"string"},"desc":{"type":"boolean"}},"required":["field"]}},"limit":{"type":"integer","description":"The page's size; every match when left out"},"cursor":{"type":"string","description":"A previous result's next, for the following page"},"fields":{"type":"array","items":{"type":"string"},"description":"The field ids to return; all when left out"},"expand":{"type":"array","items":{"type":"string"},"description":"Relation field ids to follow one level: each record gets the related records under _expanded.<field>"}},"required":["entity"]}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"entity":"task","where":{"done":false},"sort":[{"field":"due"}],"limit":20}`), json.RawMessage(`{"entity":"task","sort":[{"field":"due"}],"limit":20,"expand":["assignee"]}`)},
 		Action:      "record.read", Resource: entityResource,
-		Run: republished(deps, queryReads, runFind(deps)),
+		Guests: true, // decided by the guest's own roles and row rules (forge 68g-2)
+		Run:    republished(deps, queryReads, runFind(deps)),
 	})
 
 	live.Queries.Register(reg, live.Query{

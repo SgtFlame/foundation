@@ -212,7 +212,7 @@ func Open(args features.ServiceArgs, id string, page Page, params json.RawMessag
 	}
 	// Every page holds its overlay: the nodes commands added to it
 	if o.Subs != nil && page.prefab == "" {
-		refs[overlayQuery] = QueryRef{Query: "ui.overlay", Params: map[string]string{"page": page.ID}}
+		refs[overlayQuery] = QueryRef{Query: "ui.overlay", Params: map[string]string{"page": page.ID}, Members: true}
 	}
 	// A new session's view state comes first, so queries bound to it
 	// open with it
@@ -228,6 +228,9 @@ func Open(args features.ServiceArgs, id string, page Page, params json.RawMessag
 	// its snapshot, which reads the held queries
 	s.mu.Lock()
 	for name, ref := range refs {
+		if ref.Members && args.Principal.Guest {
+			continue // never a guest's (forge 68g-2)
+		}
 		if fail := s.hold(name, ref); fail != nil {
 			s.mu.Unlock()
 			cancel()
@@ -536,6 +539,9 @@ func (s *Session) hold(name string, ref QueryRef) *features.ServiceResponse {
 	s.queries[name] = q
 	args := s.args
 	args.Ctx = ctx
+	if ref.Service {
+		args.Principal = features.ServicePrincipal(s.args.Principal.TenantID)
+	}
 	if fail := s.o.Subs.Open(subscribe.OpenArgs{ServiceArgs: args, Query: ref.Query, Params: q.params, Sink: &querySink{s: s, name: name, q: q}}); fail != nil {
 		cancel()
 		return fail
