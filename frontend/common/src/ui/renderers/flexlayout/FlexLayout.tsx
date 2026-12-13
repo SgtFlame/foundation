@@ -83,7 +83,9 @@ function tabsOf(row: unknown): { id: string; name: string }[] {
 function StackedTabs(p: RendererProps) {
   const layout = p.props.layout as LayoutProp | undefined
   const tabs = tabsOf(layout?.row ?? {})
-  const fromServer = selectedTabs(layout?.row ?? {})[0]
+  // the right-most tab set's choice: what a page opens beside its main
+  // content (a channel's thread) comes on top on a phone (forge 68g-3)
+  const fromServer = selectedTabs(layout?.row ?? {}).at(-1)
   const [own, setOwn] = useState<string | undefined>(fromServer)
   useEffect(() => setOwn(fromServer), [fromServer])
   const shown = tabs.some((t) => t.id === own) ? own! : tabs[0]?.id
