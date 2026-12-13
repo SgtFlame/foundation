@@ -39,6 +39,8 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/jobs"
 	jobsnodes "github.com/SgtFlame/foundation/backend/features/jobs/nodes"
+	kbnodes "github.com/SgtFlame/foundation/backend/features/kb/nodes"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
@@ -49,6 +51,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/messaging/msgtest"
 	"github.com/SgtFlame/foundation/backend/features/nexus"
 	"github.com/SgtFlame/foundation/backend/features/nexus/invites"
+	"github.com/SgtFlame/foundation/backend/features/nexus/library"
 	"github.com/SgtFlame/foundation/backend/features/notifications"
 	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
@@ -60,9 +63,6 @@ import (
 	uicomponents "github.com/SgtFlame/foundation/backend/features/ui/components"
 	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
 	"github.com/SgtFlame/foundation/backend/features/ui/prefabs"
-	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
-	kbnodes "github.com/SgtFlame/foundation/backend/features/kb/nodes"
-	"github.com/SgtFlame/foundation/backend/features/nexus/library"
 )
 
 type settings struct{ s jobs.Settings }

@@ -41,7 +41,9 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Run: func(f live.Feed) error {
 			var p struct{ Space, Volume, Path string }
 			_ = json.Unmarshal(f.Params(), &p)
-			return poll(f, func(ctx context.Context) any { return Library(ctx, deps(), f.Args().Principal, p.Space, p.Volume, p.Path) })
+			return poll(f, func(ctx context.Context) any {
+				return Library(ctx, deps(), f.Args().Principal, p.Space, p.Volume, p.Path)
+			})
 		},
 	})
 	live.Queries.Register(reg, live.Query{
@@ -243,7 +245,9 @@ func Library(ctx context.Context, d Deps, p features.Principal, space, volume, f
 			out.Files = append(out.Files, Entry{Name: base, Path: rel, Type: t})
 		}
 	}
-	sort.Slice(out.Folders, func(i, j int) bool { return strings.ToLower(out.Folders[i].Name) < strings.ToLower(out.Folders[j].Name) })
+	sort.Slice(out.Folders, func(i, j int) bool {
+		return strings.ToLower(out.Folders[i].Name) < strings.ToLower(out.Folders[j].Name)
+	})
 	sort.Slice(out.Files, func(i, j int) bool { return strings.ToLower(out.Files[i].Name) < strings.ToLower(out.Files[j].Name) })
 	return out
 }
