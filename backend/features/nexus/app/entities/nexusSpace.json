@@ -98,6 +98,18 @@
       "name": "Document changed by",
       "type": "text",
       "description": "Who last changed it (a user id)"
+    },
+    {
+      "id": "volumes",
+      "name": "Volumes",
+      "type": "tags",
+      "description": "Forge 68s-2: the ids of the tenant's Volumes the space attaches, read only, which whoever reads the space reads too (guests included). Set only by space.setVolumes, by the space's owner or a tenant administrator"
+    },
+    {
+      "id": "volumeTitles",
+      "name": "Volume titles",
+      "type": "json",
+      "description": "Forge 68s-2: the titles the space gives its Volumes, by Volume id; a Volume without one shows its folder's name"
     }
   ],
   "access": {
@@ -107,7 +119,8 @@
       "nexus.space.create",
       "nexus.space.setAudiences",
       "nexus.space.saveDoc",
-      "nexus.space.setDoc"
+      "nexus.space.setDoc",
+      "nexus.space.setVolumes"
     ]
   }
 }

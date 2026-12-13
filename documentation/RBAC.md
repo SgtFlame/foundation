@@ -296,3 +296,7 @@ An app manifest's role may set `appRuns` (`apps.Role.AppRuns`, kept as `CustomRo
 ## Changed in forge 68e-1
 
 A role may be `Pinned` to one tenant (granted only on `tenant:<id>`, `GrantableOn`, and ignored on any other path), `Fences` (crosses app fences as an Owner does) and `SuperOnly` (only a Super Administrator grants it, and never to a guest). The *Global spaces administrator* (120) is all three, pinned to the global tenant. `IsMember` in the global tenant asks `SetMembersAnywhere` whether the user is a member of some tenant (`Nexus.md` › *Changed in forge 68e-1*).
+
+## Changed in forge 68s-2
+
+A feature may **vouch** for one action that the grants deny: `authz.Vouch(action, id, voucher)` registers a `Voucher(ctx, p, resource) (reason, ok)` that `Check` asks only after the policy denied, for that action alone (a nil voucher removes it). The Nexus spaces vouch `volume.read` on the Volumes a space attaches for those holding a role in it (`Nexus.md` › *Changed in forge 68s-2*). A check that must stand on the principal's own grants (attaching a Volume) runs on `authz.WithoutVouchers(ctx)`, which vouchers' own checks run on too. Vouch only read actions, and keep a voucher cheap: it runs on every denied check of its action.

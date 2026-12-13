@@ -60,6 +60,9 @@ import (
 	uicomponents "github.com/SgtFlame/foundation/backend/features/ui/components"
 	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
 	"github.com/SgtFlame/foundation/backend/features/ui/prefabs"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
+	kbnodes "github.com/SgtFlame/foundation/backend/features/kb/nodes"
+	"github.com/SgtFlame/foundation/backend/features/nexus/library"
 )
 
 type settings struct{ s jobs.Settings }
@@ -92,6 +95,8 @@ type stack struct {
 	mail *mailbox
 	// left are the guests taken out of the tenant (forge 68c-2)
 	left *sync.Map
+	// kb is the knowledge base's root, tenant 1's under it (forge 68s-2)
+	kb string
 }
 
 // mailbox is where the invite mail goes in these tests (forge 68c-1).
@@ -134,6 +139,9 @@ func newStack(t *testing.T) *stack {
 	cognitionnodes.Contribute(reg)
 	uinodes.Contribute(reg)
 	authznodes.Contribute(reg)
+	kbBase := t.TempDir() // the knowledge base (forge 68s-2)
+	kbservice.ContributeAccess(reg)
+	kbnodes.ContributeVolumes(reg, func() string { return kbBase })
 	if err := uicomponents.Contribute(reg); err != nil {
 		t.Fatal(err)
 	}
@@ -298,6 +306,12 @@ func newStack(t *testing.T) *stack {
 	index := recordsearch.New(t.TempDir(), 16, wordsEmbed, func() data.Deps { return dataDeps })
 	t.Cleanup(index.Close)
 	dataDeps.Search = index
+	// Read-only Volumes in spaces (forge 68s-2), over a knowledge base of
+	// the stack's own
+	libraryDeps := func() library.Deps { return library.Deps{Records: dataDeps, Root: kbBase} }
+	library.Contribute(reg, libraryDeps)
+	authz.Vouch("volume.read", "nexus.spaces", library.Vouch(libraryDeps))
+	t.Cleanup(func() { authz.Vouch("volume.read", "nexus.spaces", nil) })
 	entityDeps = entities.Deps{Projections: p, DB: gdb, OnPublish: func(args features.ServiceArgs) error { return data.Follow(args, dataDeps) }}
 	prefabDeps = prefabs.Deps{Projections: p, DB: gdb}
 	appDeps = manifests.Deps{Projections: p, DB: gdb}
@@ -354,7 +368,7 @@ func newStack(t *testing.T) *stack {
 		t.Fatal(err)
 	}
 	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps, jobs: nodesRunner,
-		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol, gone: gone, mail: box, left: left}
+		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol, gone: gone, mail: box, left: left, kb: kbBase}
 }
 
 func until(t *testing.T, what string, ok func() bool) {

@@ -57,7 +57,13 @@ func Check(ctx context.Context, p features.Principal, action, resource string) D
 		return Decision{Allowed: allowed, Reason: "as the role " + as.Name}
 	}
 	if pol := installed.Load(); pol != nil {
-		return pol.Decide(ctx, p, action, resource)
+		d := pol.Decide(ctx, p, action, resource)
+		if !d.Allowed {
+			if reason, ok := vouched(ctx, p, action, resource); ok {
+				return Decision{Allowed: true, Reason: reason}
+			}
+		}
+		return d
 	}
 	if p.Kind == features.PrincipalAnonymous && !strings.HasPrefix(action, "session.") {
 		return Decision{Reason: "not signed in"}
