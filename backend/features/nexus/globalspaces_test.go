@@ -190,6 +190,12 @@ func TestGlobalSpaces(t *testing.T) {
 	until(t, "Bo's space role", func() bool {
 		return authz.HasRole(context.Background(), in2(bo, true).Principal, "spaceMember", "town")
 	})
+	// a member counts as a member in the global tenant but holds no role
+	// there: joined, he is its guest and gets each channel's Channel guest
+	// role, which lets him read it (forge 68g-3)
+	until(t, "Bo's Channel guest role on the space's channel", func() bool {
+		return authz.HasRole(context.Background(), in2(bo, true).Principal, "channelGuest", "town-general")
+	})
 	m, _, err := data.Get(in2(bo, true), s.data, nexus.EntitySpaceMember, "town-8")
 	if err != nil || m == nil {
 		t.Fatalf("Bo cannot read his membership: %v", err)

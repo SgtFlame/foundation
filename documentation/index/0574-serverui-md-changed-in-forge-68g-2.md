@@ -1,0 +1,1 @@
+| [ServerUI.md](ServerUI.md) › *Changed in forge 68g-2* | Guests' pages: `members` queries, prefab definitions held as the service, guest-readable records queries, tenants on every browser frame (`LiveTenant`), settings without Config REST |

@@ -84,6 +84,13 @@ type QueryRef struct {
 	Query  string
 	Params any
 	Bind   map[string]string
+	// Members holds it only in a member's session (forge 68g-2): a guest's
+	// never opens it, and it reads as nothing there
+	Members bool
+	// Service holds it as the tenant's service principal (forge 68g-2): a
+	// guest's session reads the prefab definitions of the page it may open
+	// this way, never anything a person owns
+	Service bool
 }
 
 // Subject is what a page's tab reports to the workbench context. Object,

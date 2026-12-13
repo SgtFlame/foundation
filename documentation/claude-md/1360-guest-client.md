@@ -1,0 +1,1 @@
+**Guest client pieces** (forge 68g-2, `documentation/ServerUI.md` › *Changed in forge 68g-2*): a page a guest opens reads only queries marked `Guests`; mark a prefab query a guest must not hold `members: true` (it reads as empty for them), and in the browser name another tenant only through `useQuery`'s `tenant` or the `LiveTenant` context, never by a frame of your own.

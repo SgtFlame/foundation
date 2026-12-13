@@ -329,7 +329,8 @@ func kindPage(page ui.Page, v apps.Version, k apps.EditorKind) ui.Page {
 		}
 		return map[string]ui.QueryRef{
 			"record":   {Query: "records.get", Params: map[string]any{"entity": entity, "id": id}},
-			"__entity": {Query: "entity.describe", Params: map[string]any{"id": entity, "published": true}},
+			// a guest reads no type definitions: their titles come from the record alone
+			"__entity": {Query: "entity.describe", Params: map[string]any{"id": entity, "published": true}, Members: true},
 		}
 	}
 	out.Heading = func(r *ui.Render) (string, *ui.Subject) {

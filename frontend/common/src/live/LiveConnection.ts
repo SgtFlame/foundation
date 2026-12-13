@@ -43,6 +43,16 @@ export interface CommandOptions {
   // secret: the args' secrets (a connection's, forge 07c) are not recorded
   // in DevTools' Live tab; the server seals them before anything stores them
   secret?: boolean
+  // tenant: the tenant it runs in (forge 68g-1: on a guest's connection
+  // every frame names one); the session's own when left out
+  tenant?: string
+}
+
+// Where a connection goes (forge 68g-1): the guest client's is
+// /guest/live, its probe of a refused upgrade /guest/status
+export interface LiveEndpoint {
+  path: string // under API_BASE, /live by default
+  probe: string // an authenticated GET telling a refused upgrade from a server that is down
 }
 
 // Frames whose args.secrets are recorded only as set
@@ -107,6 +117,7 @@ interface PendingCommand {
 interface Subscription {
   query: string
   params: unknown
+  tenant?: string
   pos: Position
   handlers: SubscriptionHandlers
 }
@@ -140,7 +151,8 @@ export class LiveConnection {
   private readonly subs = new Map<string, Subscription>()
   private readonly calls = new Map<string, Call>()
   private readonly presence = new Map<string, unknown>()
-  // holdPresence's holders: object → holder → its state
+  // by presenceKey (the tenant and the object)
+  // holdPresence's holders: presenceKey → holder → its state
   private readonly presenceHolders = new Map<string, Map<string, Record<string, unknown>>>()
   private readonly frameListeners = new Map<string, Set<(frame: Frame) => void>>()
   private readonly openListeners = new Set<() => void>()
@@ -149,6 +161,14 @@ export class LiveConnection {
   private nextChannel = 1
   private readonly inFlight = new Set<Promise<unknown>>()
   private gestureRequest?: string
+  private endpoint: LiveEndpoint = { path: '/live', probe: '/authz/me' }
+
+  // Points the connection elsewhere before its first use (forge 68g-1:
+  // the guest client's /guest/live)
+  configure(endpoint: LiveEndpoint) {
+    if (this.started) throw new Error('the live connection is already open')
+    this.endpoint = endpoint
+  }
 
   // Opens the socket on first use
   private start() {
@@ -204,7 +224,7 @@ export class LiveConnection {
   command(command: string, target: string, args?: unknown, options?: CommandOptions): Promise<Ack> {
     const id = newId('c')
     const request = options?.request ?? this.gestureRequest
-    const frame: Frame = { type: 'command', id, command, target, args, request, app: options?.app, branch: options?.branch || undefined, trace: newTraceId() }
+    const frame: Frame = { type: 'command', id, command, target, args, request, app: options?.app, branch: options?.branch || undefined, tenant: options?.tenant || undefined, trace: newTraceId() }
     if (options?.secret) secretFrames.add(frame)
     const p = new Promise<Ack>((resolve, reject) => {
       this.commands.set(id, { frame, resolve, reject })
@@ -239,66 +259,72 @@ export class LiveConnection {
 
   // Opens a query; the handlers get its snapshot and changes until the
   // returned function closes it. A reconnect resumes it after its position.
-  subscribe(query: string, params: unknown, handlers: SubscriptionHandlers): () => void {
+  // tenant names the tenant it runs in (forge 68g-1), the session's own
+  // when left out.
+  subscribe(query: string, params: unknown, handlers: SubscriptionHandlers, tenant?: string): () => void {
     const sub = newId('s')
-    this.subs.set(sub, { query, params, pos: {}, handlers })
-    this.send({ type: 'subscribe', sub, query, params, trace: newTraceId() })
+    this.subs.set(sub, { query, params, pos: {}, handlers, tenant: tenant || undefined })
+    this.send({ type: 'subscribe', sub, query, params, tenant: tenant || undefined, trace: newTraceId() })
     return () => {
       if (this.subs.delete(sub)) this.send({ type: 'unsubscribe', sub })
     }
   }
 
   // Sets this window's presence in an object ("<type>.<id>"); undefined
-  // leaves it
-  setPresence(object: string, state: unknown) {
+  // leaves it; tenant names another tenant's object (a guest's frames
+  // always do, forge 68g-2)
+  setPresence(object: string, state: unknown, tenant?: string) {
+    const key = presenceKey(object, tenant)
     if (state === undefined) {
-      this.presence.delete(object)
-      this.send({ type: 'presence', object, leave: true })
+      this.presence.delete(key)
+      this.send({ type: 'presence', object, leave: true, tenant: tenant || undefined })
       return
     }
-    this.presence.set(object, state)
-    this.send({ type: 'presence', object, state })
+    this.presence.set(key, state)
+    this.send({ type: 'presence', object, state, tenant: tenant || undefined })
   }
 
   // Holds this window's presence in an object for one part of the page
   // (forge 07o): several holders of one object share it, its state their
   // states merged, and the window leaves it when the last is released. A
   // presence.avatars bar and an editor saying "typing" can both be there.
-  holdPresence(object: string, state: Record<string, unknown> = {}): { update(state: Record<string, unknown>): void; release(): void } {
+  holdPresence(object: string, state: Record<string, unknown> = {}, tenant?: string): { update(state: Record<string, unknown>): void; release(): void } {
     const key = newId('p')
-    let holders = this.presenceHolders.get(object)
+    const where = presenceKey(object, tenant)
+    let holders = this.presenceHolders.get(where)
     if (!holders) {
       holders = new Map()
-      this.presenceHolders.set(object, holders)
+      this.presenceHolders.set(where, holders)
     }
     const send = () => {
-      const all = this.presenceHolders.get(object)
+      const all = this.presenceHolders.get(where)
       if (!all || all.size === 0) return
-      this.setPresence(object, Object.assign({}, ...all.values()))
+      this.setPresence(object, Object.assign({}, ...all.values()), tenant)
     }
     holders.set(key, state)
     send()
     return {
       update: (s) => {
-        const all = this.presenceHolders.get(object)
+        const all = this.presenceHolders.get(where)
         if (!all?.has(key) || JSON.stringify(all.get(key)) === JSON.stringify(s)) return
         all.set(key, s)
         send()
       },
       release: () => {
-        const all = this.presenceHolders.get(object)
+        const all = this.presenceHolders.get(where)
         if (!all?.delete(key)) return
         if (all.size === 0) {
-          this.presenceHolders.delete(object)
-          this.setPresence(object, undefined)
+          this.presenceHolders.delete(where)
+          this.setPresence(object, undefined, tenant)
         } else send()
       },
     }
   }
 
   // Runs a call, giving each event to onEvent, until it ends; aborting
-  // cancels it. A connection lost mid-call fails it with status 0.
-  call(call: string, args: unknown, onEvent: (event: string, data: unknown) => void, signal?: AbortSignal): Promise<void> {
+  // cancels it. A connection lost mid-call fails it with status 0. tenant
+  // names the tenant it runs in (a guest's, forge 68g-2).
+  call(call: string, args: unknown, onEvent: (event: string, data: unknown) => void, signal?: AbortSignal, tenant?: string): Promise<void> {
     const id = newId('k')
     return new Promise<void>((resolve, reject) => {
       if (signal?.aborted) {
@@ -306,11 +332,11 @@ export class LiveConnection {
         return
       }
       const send = () => {
-        if (!this.send({ type: 'call', id, call, args, trace: newTraceId() })) {
+        if (!this.send({ type: 'call', id, call, args, tenant: tenant || undefined, trace: newTraceId() })) {
           // Not open yet: start it once the connection opens
           const off = this.onReopen(() => {
             off()
-            if (this.calls.has(id)) this.send({ type: 'call', id, call, args, trace: newTraceId() })
+            if (this.calls.has(id)) this.send({ type: 'call', id, call, args, tenant: tenant || undefined, trace: newTraceId() })
           })
         }
       }
@@ -351,7 +377,7 @@ export class LiveConnection {
   }
 
   private url(): string {
-    const url = new URL(`${API_BASE}/live`, window.location.href)
+    const url = new URL(`${API_BASE}${this.endpoint.path}`, window.location.href)
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
     return url.toString()
   }
@@ -401,7 +427,7 @@ export class LiveConnection {
         logger.Tags('socket').With('code', event.code).debug('disconnected, retrying in %dms', delay)
         this.retry = setTimeout(() => this.connect(), delay)
       }
-      if (!opened && this.attempts > 0) void http.get('/authz/me', { capture: false }).catch(() => undefined).finally(retry)
+      if (!opened && this.attempts > 0) void http.get(this.endpoint.probe, { capture: false }).catch(() => undefined).finally(retry)
       else retry()
     }
   }
@@ -418,9 +444,12 @@ export class LiveConnection {
   // Resends what the server must know after a reconnect
   private resume() {
     for (const [sub, s] of this.subs) {
-      this.send({ type: 'subscribe', sub, query: s.query, params: s.params, after: s.pos, trace: newTraceId() })
+      this.send({ type: 'subscribe', sub, query: s.query, params: s.params, after: s.pos, tenant: s.tenant, trace: newTraceId() })
     }
-    for (const [object, state] of this.presence) this.send({ type: 'presence', object, state })
+    for (const [key, state] of this.presence) {
+      const [tenant, object] = splitPresenceKey(key)
+      this.send({ type: 'presence', object, state, tenant })
+    }
     for (const c of this.commands.values()) this.send(c.frame)
     for (const l of this.openListeners) l()
   }
@@ -504,3 +533,13 @@ export class LiveConnection {
 
 // The window's live connection
 export const live = new LiveConnection()
+
+// A presence's key: the tenant (none for the connection's own) and the object
+function presenceKey(object: string, tenant?: string): string {
+  return `${tenant ?? ''}|${object}`
+}
+
+function splitPresenceKey(key: string): [string | undefined, string] {
+  const i = key.indexOf('|')
+  return [key.slice(0, i) || undefined, key.slice(i + 1)]
+}

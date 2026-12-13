@@ -4,8 +4,10 @@
 // their API under /api/v1/guest/join/<token>. The person proves their
 // address with the guest sign-in's emailed code, then the Nexus app joins
 // them, as a guest of the inviting tenant unless they are its member, and
-// the code starts their guest session too. The pages are plain until the
-// guest client (68g) draws them.
+// the code starts their guest session too. The pages are plain; the guest
+// client (forge 68g-1) draws its own from GET /api/v1/guest/join/<token>
+// and GET /api/v1/guest/join?code=, and where it is served (68h) its
+// /join routes take the place of these.
 package public
 
 import (
@@ -94,6 +96,8 @@ func (d Deps) now() time.Time {
 func Register(router gin.IRouter, deps func() Deps) {
 	router.GET("/join", func(c *gin.Context) { codePage(c, deps()) })
 	router.GET("/join/:token", func(c *gin.Context) { joinPage(c, deps()) })
+	router.GET("/api/v1/guest/join", func(c *gin.Context) { lookup(c, deps()) })
+	router.GET("/api/v1/guest/join/:token", func(c *gin.Context) { card(c, deps()) })
 	router.POST("/api/v1/guest/join/:token/code", func(c *gin.Context) { askCode(c, deps()) })
 	router.POST("/api/v1/guest/join/:token", func(c *gin.Context) { join(c, deps()) })
 }
@@ -273,6 +277,64 @@ func joinPage(c *gin.Context, d Deps) {
 		pd.Tenant = d.TenantName(ctx, inv.Tenant)
 	}
 	render(c, http.StatusOK, "join.html", pd)
+}
+
+// Card is what the guest client's join page shows of an invite (forge
+// 68g-1): its space, the inviting tenant's name, whether a moderator
+// approves, and what keeps anyone from joining now.
+type Card struct {
+	Token       string `json:"token"`
+	Space       string `json:"space"`
+	Description string `json:"description,omitempty"`
+	Icon        string `json:"icon,omitempty"`
+	Tenant      string `json:"tenant,omitempty"`
+	Approval    bool   `json:"approval,omitempty"`
+	Problem     string `json:"problem,omitempty"`
+}
+
+// card answers GET /api/v1/guest/join/<token>: the join page's card, as
+// JSON for the guest client (the plain page draws the same).
+func card(c *gin.Context, d Deps) {
+	if !guest.OnHost(c) {
+		return
+	}
+	ctx := c.Request.Context()
+	inv, ok := findInvite(ctx, d, c.Param("token"))
+	if !ok {
+		fail(c, http.StatusNotFound, "no_invite", "This invite does not exist. Ask whoever invited you for a new one.")
+		return
+	}
+	sp, ok := spaceOf(ctx, d, inv.Tenant, inv.Space)
+	if !ok {
+		fail(c, http.StatusNotFound, "no_space", "This space is gone.")
+		return
+	}
+	out := Card{Token: inv.Token, Space: sp.Name, Description: sp.Description, Icon: sp.Icon, Approval: inv.Approval, Problem: inv.problem("", d.now())}
+	if d.TenantName != nil {
+		out.Tenant = d.TenantName(ctx, inv.Tenant)
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, out)
+}
+
+// lookup answers GET /api/v1/guest/join?code=<code>: the token of the open
+// invite with that code, for the guest client's /join page.
+func lookup(c *gin.Context, d Deps) {
+	if !guest.OnHost(c) {
+		return
+	}
+	ctx := c.Request.Context()
+	code := invites.Normalize(c.Query("code"))
+	if code != "" {
+		t, ok, err := invites.Lookup(ctx, d.Guest.JetStream, code)
+		if err == nil && ok {
+			if r, _, err := data.Get(service(ctx, t.Tenant), d.Records, entityInvite, t.Invite); err == nil && len(r) > 0 && !field[bool](r, "revoked") {
+				c.JSON(http.StatusOK, gin.H{"token": field[string](r, "token")})
+				return
+			}
+		}
+	}
+	fail(c, http.StatusNotFound, "no_invite", "No invite has that code. Check it and try again.")
 }
 
 func render(c *gin.Context, status int, name string, pd pageData) {

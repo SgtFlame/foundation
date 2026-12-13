@@ -185,6 +185,22 @@ func TestJoinPages(t *testing.T) {
 	if a := serveJoin(procs[1], http.MethodGet, joinHost, "/join?code=ZZZZZZZZ", nil); a.status != 404 || !strings.Contains(a.html, "No invite has that code") {
 		t.Fatalf("a wrong code: %d", a.status)
 	}
+	// The same for the guest client, as JSON (forge 68g-1)
+	if a := serveJoin(procs[0], http.MethodGet, joinHost, "/api/v1/guest/join/"+token, nil); a.status != 200 || a.body["space"] != "Beta testers" || a.body["tenant"] != "Acme" || a.body["token"] != token {
+		t.Fatalf("the invite's card: %d %v", a.status, a.body)
+	}
+	if a := serveJoin(procs[0], http.MethodGet, joinHost, "/api/v1/guest/join/i1_"+strings.Repeat("x", 43), nil); a.status != 404 || a.body["errorCode"] != "no_invite" {
+		t.Fatalf("an unknown invite's card: %d %v", a.status, a.body)
+	}
+	if a := serveJoin(procs[1], http.MethodGet, joinHost, "/api/v1/guest/join?code="+strings.ToLower(code), nil); a.status != 200 || a.body["token"] != token {
+		t.Fatalf("a code's invite: %d %v", a.status, a.body)
+	}
+	if a := serveJoin(procs[1], http.MethodGet, joinHost, "/api/v1/guest/join?code=ZZZZZZZZ", nil); a.status != 404 {
+		t.Fatalf("a wrong code's invite: %d", a.status)
+	}
+	if a := serveJoin(procs[1], http.MethodGet, "axiom.example.test", "/api/v1/guest/join/"+token, nil); a.status != 403 {
+		t.Fatalf("the card off the guest host: %d", a.status)
+	}
 
 	// A guest joins: the code asked on one process, the join on the other
 	api := "/api/v1/guest/join/" + token

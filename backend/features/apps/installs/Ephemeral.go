@@ -146,6 +146,7 @@ func contributeEphemeral(reg *extensions.Registry, deps func() Deps) {
 		Description: "The latest ephemeral signal of an installed app's topic from each sender, keyed by a record (who is typing in a channel): {<sender>: {from, value, expires}}, a sender removed once its signal's time to live passes. Signals are never stored, so a new subscriber sees only those sent after it.",
 		Params:      json.RawMessage(`{"type":"object","properties":{"app":{"type":"string","description":"The app's id"},"topic":{"type":"string","description":"One of its manifest's ephemeral topics"},"key":{"type":"string","description":"The record's id the signals are keyed by"}},"required":["app","topic","key"]}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"app":"nexus","topic":"typing","key":"0K1Z2Y3X4W5V6"}`)},
+		Guests:      true, // checked against the keying record, as the guest (forge 68g-2)
 		Run: func(f live.Feed) error {
 			var a ephemeralParams
 			_ = json.Unmarshal(f.Params(), &a)

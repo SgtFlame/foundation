@@ -9,7 +9,7 @@ import { Box, Tab, Tabs } from '@mui/material'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useCompact } from '../../compact.ts'
 import { Config } from '../../../services/Config.ts'
-import { useSetting } from '../../../settings/configStore.ts'
+import { configStore, useSetting } from '../../../settings/configStore.ts'
 import { log } from '../../../logging/index.ts'
 import type { RendererProps } from '../../points.ts'
 
@@ -57,6 +57,7 @@ function selectedTabs(row: unknown): string[] {
 }
 
 async function save(id: string, model: Model) {
+  if (!configStore.available) return // a client without settings (a guest's) keeps none
   try {
     const view = await Config.get({ section: 'ui.layouts', scope: 'user' })
     const layouts = ((view.value?.layouts as SavedLayout[]) ?? []).filter((l) => l.id !== id)
@@ -82,7 +83,9 @@ function tabsOf(row: unknown): { id: string; name: string }[] {
 function StackedTabs(p: RendererProps) {
   const layout = p.props.layout as LayoutProp | undefined
   const tabs = tabsOf(layout?.row ?? {})
-  const fromServer = selectedTabs(layout?.row ?? {})[0]
+  // the right-most tab set's choice: what a page opens beside its main
+  // content (a channel's thread) comes on top on a phone (forge 68g-3)
+  const fromServer = selectedTabs(layout?.row ?? {}).at(-1)
   const [own, setOwn] = useState<string | undefined>(fromServer)
   useEffect(() => setOwn(fromServer), [fromServer])
   const shown = tabs.some((t) => t.id === own) ? own! : tabs[0]?.id
