@@ -2090,3 +2090,11 @@ A standing assignment (`standing`, `wakes`) never runs out of days: it sleeps be
 Built in forge 68f-2 (`documentation/Nexus.md` and `Live.md` › *Changed in forge 68f-2*): the `support` and `training` templates and `audiences` on `nexus.space.create`; `nexusChannel.moderators` kept by `nexus-onSpaceMember`; `nexus.doc {orSpace}`; `nexus.access` with no space; collaboration rooms remembering their tenant and `OpenDoc {tenant}` through the exported `liveservice.MemberArgs`; `AppEditorObject.tenant` sent in `ui.open` and on document rooms; icons `admin_panel_settings`, `how_to_reg`, `lock`, `person_remove` and `pin` in the renderer's icon map.
 
 Later parts must: reach another tenant from a member's request only through `liveservice.MemberArgs`; give a new room-backed document kind the room's tenant (the room keeps the one it was opened in).
+
+### Part 49g-2: assigning from the chat
+
+`nexus.agent.open` makes a person's conversation with their own Nexus agent (a private channel `dma-<person>-<agent>`), the `nexus.assign` tool posts the ask there for the take-on to turn into an assignment, and the assignments app gives chat and agents `assignments.list`, `describe`, `steer`, `answer` and `cancel`; chat commands get the tab's editor registry (`ChatCommandContext.registry`) ([Assignments.md › Built in forge 49g-2](../Assignments.md#built-in-forge-49g-2)). Later parts must know: a message posted in a private channel the same command makes is refused (the member role is granted by a trigger after), so post afterwards and retry; an assignment's turn lists its tools, so new app tools never reach turns unless added to that list.
+
+### Part 49h-1: the demo, end to end
+
+`TestTheDemo` runs iteration 49's demo with two people, a sub-assignment on another agent, a steer, a person's step and a held write approved on the card; an agent may now message another agent's assignment in its tree ([Assignments.md › Built in forge 49h-1](../Assignments.md#built-in-forge-49h-1)). Later parts must know: since 68f-1 a fixture that imports the Nexus app registers `invites.ContributeAccess` too (its `nexus.accessFacts` and `nexus.guestEmail` nodes), and the status card query's answer is a map (`children`, `held`, `status`), not text.

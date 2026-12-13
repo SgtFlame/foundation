@@ -56,6 +56,9 @@ export interface ChatCommandContext {
   // Sends text as the person's message, in mode when given and configured
   // (forge 35f-3: /continuity)
   send: (text: string, mode?: string) => void
+  // The tab's editor registry, to open editors and workbench links
+  // (forge 49g-2: /assign opens the agent's conversation)
+  registry: EditorRegistry
 }
 
 // A /command typed in the composer; the id is the command's name

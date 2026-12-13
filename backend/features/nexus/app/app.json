@@ -88,6 +88,13 @@
       "description": "Opens the direct conversation between the caller and args.user, its target dm-<lower id>-<higher id> (user ids compared as text), making it and both memberships the first time; opening it again changes nothing."
     },
     {
+      "type": "agent.open",
+      "graph": "cmd-nexus-agent-open",
+      "action": "entity:nexusChannel.create",
+      "title": "Open your conversation with an agent",
+      "description": "Opens the caller's own conversation with one of their agents (forge 49g-2: /assign from the main chat): a private channel named after the agent, its target dma-<caller>-<agent>, made with the caller (admin) and the agent as members the first time; opening it again changes nothing. A message there mentioning the agent and asking it to take this on makes an assignment homed in that message's thread (nexus-takeOn). Only the agent's creator, or the person a personal agent works for, opens it; never for a disabled agent."
+    },
+    {
       "type": "message.delete",
       "graph": "cmd-nexus-message-delete",
       "action": "entity:nexusMessage.update",
@@ -978,6 +985,13 @@
       "title": "Channel agent options",
       "effect": "read",
       "description": "What a channel agent can be, for making one: its entity type (nexusAgent) and fields, the tools and levels it may have, how a mention starts it, how it is added to a channel (nexus.channel.addAgent) and what access that gives it."
+    },
+    {
+      "name": "assign",
+      "graph": "fn-nexus-assign",
+      "title": "Ask an agent to take work on",
+      "effect": "write",
+      "description": "Asks one of the caller's Nexus agents to take work on as a lasting assignment (forge 49g-2: /assign from the main chat): opens the caller's own conversation with the agent and posts the goal there, so the agent makes it an assignment homed in that thread, where it reports and is steered by replies. The agent is named by its id or its name (any case). Gives the message's id, its channel and a workbench link to the thread, or why it was refused (no such agent of the caller's, turned off)."
     }
   ],
   "settings": {
