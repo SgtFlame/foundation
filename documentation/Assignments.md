@@ -164,3 +164,15 @@ Not built yet: the status card and outside chats (49b-2), workers in containers 
 **Also**: a steer that arrives while a turn runs now gets the next turn at once, for every assignment.
 
 **Tests**: `TestStandingSchedule`, `TestStandingDayBudget`, `TestStandingRecordWakes`, `TestStandingConnectorWakes`, `TestCompaction` and `TestStandingDigest` (`standing_test.go`).
+
+## Built in forge 49g-2
+
+**Assigning from the chat and from tools.** A person hands lasting work to one of their Nexus agents from anywhere a tool runs, and Forge's `/assign` and *Hand to an agent* picker use the same path (forge's `AssignmentsApp.md` › *Built in part 49g-2*):
+
+- `nexus.agent.open {agent}` (Nexus, target `dma-<person>-<agent>`) makes, when missing, the person's conversation with the agent: a private channel named after the agent, owned by the person, its members the person (admin) and the agent. Only a person opens it, and only for an agent they made or the personal agent working for them (Tony, 2026-12-12: the creator asks it to take work on); a disabled agent, a target other than `dma-<person>-<agent>` and an archived conversation are refused. Nexus direct messages are between people (`dm-<lo>-<hi>`), so this channel stands in for "a new thread in your DMs with the agent".
+- The `nexus.assign {agent, goal}` tool (`fn-nexus-assign`, a write) finds the caller's own agent by id or name (a leading `@` and case ignored), opens that conversation and posts *@Agent take this: <goal>* there, mentioning the agent, retrying for a few seconds while the new channel's membership role is granted. The take-on of forge 49b-1 then makes the assignment `tk-<message>-<agent>`, homed in that message's thread, with its status card. It returns `{message, channel, link, summary}` (`link` the thread's `workbench:` link), or `{error}`.
+- The assignments app's tools for chat and agents, each as the caller: `assignments.list {mine?, open?, status?}` (the assignments the caller may read, newest change first, at most 50, each with its home's link and `workbench:asgAssignment/<id>`), `assignments.describe {assignment}` (the record, the last 20 journal entries, its steps and its children), and the writes `assignments.steer {assignment, text}`, `assignments.answer {assignment, choice|text}` and `assignments.cancel {assignment, reason?}`, which send the commands of the same names (so the same people may use them) and return `{assignment, link, summary}` or `{error}`. The turn graph lists its tools explicitly, so an assignment's own turns never see these.
+
+Only Nexus agents are assigned this way, since a home needs a channel the agent is a member of; any agent type with a principal still gets assignments through `assignments.create`.
+
+**Tests**: `TestAssignFromTheChat` (`chat_assign_test.go`).

@@ -219,6 +219,7 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
         if (chosen) chooseMode(chosen)
         sendWith(text, chosen ?? modeId, chosen ? { modeChosen: true } : {})
       },
+      registry,
     }
     command.run(arg, ctx)
   }
