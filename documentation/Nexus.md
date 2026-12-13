@@ -483,3 +483,22 @@ What Messaging's Support and Training spaces, *New space*'s audiences and its ch
 ## Changed in forge 68g-1 to 68g-3: the guest client
 
 The join page's data is JSON too (`GET /api/v1/guest/join/<token>` gives the space's card; `GET /api/v1/guest/join?code=` finds an invite by its code), drawn by the guest client. A space member may delete their own `nexusSpaceMember` (*Leave space*). `guest.home` reads a tenant again when it shows nothing (a join's roles reach the rules a moment after the membership lists the tenant): up to five times two seconds apart, then at its refresh, for guests and for a member's global tenant alike. `nexus-onGuestMember` gives the Channel guest role in the global tenant to members too, since every Axiom member counts as a member there yet holds no role: a member who joined a global space from the Axiom client's *Spaces* view reads its channels (`TestGlobalSpaces`).
+
+## Changed in forge 68s-2: read-only Volumes in spaces
+
+A space attaches Volumes of its tenant, read only: `nexusSpace.volumes` (Volume ids, a `tags` field) and `volumeTitles` (`{id: title}`), set only by `nexus.space.setVolumes {volumes: [{id, title?}]}` (at most 20, replacing the list). Only the space's owner or a tenant administrator (the tenant's Owner or Administrator, a Nexus administrator; in the global tenant its Global spaces administrators, who count as its Owner) sets them, never a guest and never a moderator by space role, and only with Volumes the setter reads by their own grants: the command reads them with *Readable Volumes* (`kb.readableVolumes`), which lists a tenant's Volumes by `authz.WithoutVouchers`, so another tenant's Volume, or one the setter reads only through a space, is refused.
+
+Whoever holds a role in the space reads its attached Volumes: its owner, a space role granted to them (`spaceMember`, `spaceModerator`, guests included), an audience that holds them, or, for an agent, being a channel agent of one of its channels. A tenant member who only sees a public space reads none of them. `features/nexus/library` vouches `volume.read` (never write) for them through `authz.Vouch` (RBAC.md › *Changed in forge 68s-2*), so the kb tools and the `library` retrieval source let them read it (`kb.volumes` lists only what its caller reads by their own grants, since forge 68s-3); a Volume detached, or a reader who leaves, is refused at the next request. Two live queries marked for guests show them, reading the saved file and never the room, polled every 5 s:
+
+- `nexus.space.library {space, volume?, path?}`: `{space, volumes: [{id, title, name}], volume, path, folders: [{name, path}], files: [{name, path, type}], refused}`, a folder's markdown and document files;
+- `nexus.space.file {space, volume, path}`: `{name, type, text, outline: [{level, title, line}], modifiedAt, refused}`, a document's derived Markdown (`volumeservice.TextOf`), at most 2 MB.
+
+A channel agent searches the Volumes its channel's space attaches beside its own (`nexus-agentRun` adds them to its facts' `volumes`). Tested by `TestSpaceLibrary`.
+
+## Changed in forge 68s-3: the Library page
+
+- `nexus.space.search {space, query, count?}` (for guests): `{space, query, hits: [{volume, path, title, heading, text, startLine, endLine}], refused}`, passages of the space's attached Volumes only. It checks the caller's role in the space as the library queries do, then retrieves as the tenant's Nexus service (`ServicePrincipalFor`) narrowed to those Volumes (`VolumeIDs`), since a guest holds no retrieval of their own; hits outside them are dropped, and paths are in the Volume. It answers once per query.
+- `nexus.space.library` gives `attach` when the caller may attach Volumes (`library.MayAttach`: the space's owner, the tenant's Owner or an Administrator), so a page shows its attach controls only to them.
+- `nexus.channels`' spaces and `guest.home`'s carry `library` when the space attaches a Volume, so clients offer its Library.
+
+Forge's Messaging app draws them as the space's Library page (`/space/:id/library`, guests too). Tested by `TestSpaceLibrary`.

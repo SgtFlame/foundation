@@ -30,7 +30,7 @@ func (s *service) CreateFile(args volumeservice.CreateFileArgs) volumeservice.Cr
 		failed = sa.Fail(http.StatusBadRequest, log.Code("not_in_volume").Errorf("folder %q is not inside a volume", s.rel(parent)))
 	}
 	if failed == nil {
-		failed = volumeservice.Check(sa, s.root, parent, "write")
+		failed = volumeservice.Check(sa, s.rootOf(parent), parent, "write")
 	}
 	content := []byte(args.Content)
 	if failed == nil && args.Type == "document" {

@@ -140,7 +140,7 @@ func (d Deps) referencePages(args features.ServiceArgs, ref string) []ReferenceP
 		id := fmt.Sprint(p["_id"])
 		volume := fmt.Sprint(p["volume"])
 		if MayPage(args.Context(), args.Principal, volume, p, "read") {
-			if dir, err := VolumeDir(d.Root, volume); err == nil {
+			if dir, err := VolumeDir(d.Root, args.Principal, volume); err == nil {
 				if raw, err := os.ReadFile(dir + "/" + PagesFolder + "/" + id + ".doc.json"); err == nil {
 					if doc, err := prosemirror.Parse(raw); err == nil {
 						md := strings.TrimSpace(prosemirror.Markdown(prosemirror.RejectSuggestions(doc)))

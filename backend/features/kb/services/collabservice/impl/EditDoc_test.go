@@ -85,7 +85,9 @@ func TestEditDoc(t *testing.T) {
 	conn.in <- controlMessage(control{Op: "seeded"})
 	conn.expectControl(t, "ready", func(c control) bool { return c.Op == "ready" })
 	answered := make(chan collabservice.EditDocResponse, 1)
-	go func() { answered <- edit(1, false, collabservice.Edit{Start: at(41), End: at(45), Find: "none", Replace: "£10 a head"}) }()
+	go func() {
+		answered <- edit(1, false, collabservice.Edit{Start: at(41), End: at(45), Find: "none", Replace: "£10 a head"})
+	}()
 	var asked control
 	conn.expectControl(t, "edit", func(c control) bool { asked = c; return c.Op == "edit" })
 	if len(asked.Edits) != 1 || asked.Edits[0].Find != "none" || asked.Edits[0].Replace != "£10 a head" || asked.Edits[0].Start != nil {

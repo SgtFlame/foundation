@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
-	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 )
 
 // MirrorsFolder is the folder under the knowledge base root that holds the
@@ -26,7 +25,7 @@ var mirrorName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 // here, by background work and apps' mirror syncs, each write announced on
 // Events so the index follows.
 type Mirrors struct {
-	Root   string
+	Root   string // the default tenant's root (kbservice.TenantRoot), the only one with mirrors for now
 	Events FileEvents
 }
 
@@ -38,7 +37,8 @@ func (m Mirrors) allowed(p features.Principal) error {
 		return ErrMirrorAccess
 	}
 	if p.TenantID != features.LocalTenantID {
-		return kbservice.ErrOtherTenant()
+		return Log.Code("mirrors_unavailable").Public("Repository mirrors are only available in the default tenant for now").
+			Errorf("repository mirrors are only available in the default tenant")
 	}
 	return nil
 }

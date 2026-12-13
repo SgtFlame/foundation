@@ -77,7 +77,7 @@ func Contribute(reg *extensions.Registry, root func() string) {
 				if !docs.MayUse(x.Context(), x.Principal, f.VolumeID, "read") {
 					return fail("you may not read the Volume image %d is in", i+1)
 				}
-				dir, err := docs.VolumeDir(r, f.VolumeID)
+				dir, err := docs.VolumeDir(r, x.Principal, f.VolumeID)
 				if err != nil {
 					return fail("image %d cannot be found: %v", i+1, err)
 				}

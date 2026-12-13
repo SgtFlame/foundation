@@ -141,7 +141,7 @@ func newStack(t *testing.T) *stack {
 		connDeps   connections.Deps
 	)
 	s := &stack{t: t, reg: reg, root: t.TempDir(), events: volumeservice.NewFileEvents()}
-	s.volume = filepath.Join(s.root, "handbook")
+	s.volume = filepath.Join(kbservice.TenantRoot(s.root, 1), "handbook") // s.root is the base (forge 68s-1)
 	if err := os.MkdirAll(s.volume, 0o755); err != nil {
 		t.Fatal(err)
 	}

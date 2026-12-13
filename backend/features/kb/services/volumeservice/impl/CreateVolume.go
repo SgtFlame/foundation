@@ -22,7 +22,7 @@ func (s *service) CreateVolume(args volumeservice.CreateVolumeArgs) volumeservic
 		failed = s.statFolder(sa, dir)
 	}
 	if failed == nil {
-		failed = volumeservice.Check(sa, s.root, dir, "write")
+		failed = volumeservice.Check(sa, s.rootOf(dir), dir, "write")
 	}
 	if failed != nil {
 		return volumeservice.CreateVolumeResponse{Common: *failed}

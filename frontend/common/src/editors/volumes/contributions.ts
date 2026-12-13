@@ -18,7 +18,6 @@ extensions.contribute(commands, {
   title: 'Volumes',
   icon: LibraryBooksIcon,
   section: 'Knowledge',
-  // Volumes are the default tenant's until each tenant has its own
-  when: (ctx) => ctx.tenantId === '1',
+  // Every tenant has its own Volumes (forge 68s-1)
   run: ({ registry }) => registry.edit(new VolumesObject('volumes')),
 })

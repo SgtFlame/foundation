@@ -21,7 +21,7 @@ const snippetRunes = 240
 func (s *service) Find(args indexservice.FindArgs) indexservice.FindResponse {
 	query := strings.TrimSpace(args.Query)
 	switch {
-	case s.store == nil:
+	case s.stores == nil:
 		return findFail(args, http.StatusServiceUnavailable, errNotConfigured())
 	case query == "":
 		return findFail(args, http.StatusBadRequest, log.Code("empty_query").New("the query is empty"))
@@ -37,6 +37,11 @@ func (s *service) Find(args indexservice.FindArgs) indexservice.FindResponse {
 	ctx := args.Context()
 	k := max(5*count, 50) // candidate chunks from each search
 	filter := indexservice.Filter{VolumeIDs: args.VolumeIDs}
+	tenant := tenantFor(args.Principal)
+	store, err := s.storeOf(ctx, tenant)
+	if err != nil {
+		return findFail(args, http.StatusInternalServerError, log.Wrap(err))
+	}
 
 	var vector, keyword []indexservice.Match
 	if args.Weight > 0 {
@@ -50,13 +55,13 @@ func (s *service) Find(args indexservice.FindArgs) indexservice.FindResponse {
 			return indexservice.FindResponse{Common: *f}
 		}
 		var err error
-		if vector, err = s.store.VectorSearch(ctx, resp.Vectors[0], k, filter); err != nil {
+		if vector, err = store.VectorSearch(ctx, resp.Vectors[0], k, filter); err != nil {
 			return findFail(args, http.StatusInternalServerError, log.Wrap(err))
 		}
 	}
 	if args.Weight < 1 {
 		var err error
-		if keyword, err = s.store.KeywordSearch(ctx, query, k, filter); err != nil {
+		if keyword, err = store.KeywordSearch(ctx, query, k, filter); err != nil {
 			return findFail(args, http.StatusInternalServerError, log.Wrap(err))
 		}
 	}
@@ -64,7 +69,7 @@ func (s *service) Find(args indexservice.FindArgs) indexservice.FindResponse {
 	terms := queryTerms(query)
 	var hits []indexservice.Hit
 	for _, d := range group(fuseMatches(vector, keyword, args.Weight), count) {
-		meta, _ := indexservice.ReadMeta(s.abs(d.path)) // positions are best effort
+		meta, _ := indexservice.ReadMeta(s.abs(tenant, d.path)) // positions are best effort
 		dirs, fileType := folders(d.path)
 		hit := indexservice.Hit{Folders: dirs, Type: fileType, Score: d.score}
 		for _, c := range d.chunks {

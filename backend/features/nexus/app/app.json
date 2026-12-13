@@ -382,6 +382,13 @@
       "description": "Sets the title of the target space's document (forge 68r-1): args.title, empty for About <name>. Its owner and moderators set it; the document itself is edited together in its room."
     },
     {
+      "type": "space.setVolumes",
+      "graph": "cmd-nexus-space-setVolumes",
+      "action": "entity:nexusSpace.read",
+      "title": "Attach Volumes to a space",
+      "description": "Sets the Volumes the target space attaches, read only (forge 68s-2): args.volumes, [{id, title?}], at most 20, replacing the list. Only the space's owner or a tenant administrator sets them, with Volumes of the space's tenant they read themselves; whoever reads the space then reads those Volumes' saved files, guests included."
+    },
+    {
       "type": "channel.setDoc",
       "graph": "cmd-nexus-channel-setDoc",
       "action": "entity:nexusChannel.read",
@@ -977,7 +984,7 @@
       "graph": "fn-nexus-react",
       "title": "React to a message",
       "effect": "write",
-      "description": "Toggles an emoji reaction (the character, such as \ud83d\udc4d) on a message as the caller (nexus.reaction.toggle): added, or taken away when they had it."
+      "description": "Toggles an emoji reaction (the character, such as 👍) on a message as the caller (nexus.reaction.toggle): added, or taken away when they had it."
     },
     {
       "name": "agentOptions",

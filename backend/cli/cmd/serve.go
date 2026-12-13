@@ -567,18 +567,20 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			}
 			kbRoot = filepath.Join(home, ".foundation", "kb")
 		}
+		// Each tenant has its own knowledge base root (forge 68s-1); the
+		// single-tenant layout moves into the default tenant's once
+		if err := kbservice.MoveToTenants(kbRoot); err != nil {
+			return err
+		}
 		// Each tenant has its own LanceDB directory; tables from before
-		// tenants move into the default tenant's once. Volumes, and so the
-		// index, are the default tenant's for now
+		// tenants move into the default tenant's once. Each tenant's index
+		// of its Volumes is there too
 		lanceRoot := filepath.Join(dataDir, "lancedb")
 		if err := db.MoveToTenantDir(lanceRoot, features.LocalTenantID); err != nil {
 			return err
 		}
-		store, err := lancestore.Open(ctx, db.TenantDir(lanceRoot, features.LocalTenantID), serveEmbedDims)
-		if err != nil {
-			return err
-		}
-		defer store.Close()
+		indexStores := lancestore.OpenTenants(lanceRoot, serveEmbedDims)
+		defer indexStores.Close()
 		entries := entrystore.OpenTenants(lanceRoot, serveEmbedDims)
 		defer entries.Close()
 		// Searchable records are kept beside them, embedded once the embed
@@ -677,7 +679,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		logssettings.Contribute(registry)
 		usagesettings.Contribute(registry)
 		retrievalsettings.Contribute(registry)
-		indexsource.Contribute(registry, store, kbRoot)
+		indexsource.Contribute(registry, indexStores.For, kbRoot)
 		chroniclesource.Contribute(registry, entries)
 		recordssearch.Contribute(registry, func() *recordssearch.Index { return recordSearch })
 		chroniclecontext.Contribute(registry, func() chroniclecontext.Deps { return chronicleDeps })
@@ -958,7 +960,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 
 		fileEvents := volumeservice.NewFileEvents()
 		wiringEnv.FileEvents = &fileEvents
-		gitMirrors = volumeservice.Mirrors{Root: kbRoot, Events: fileEvents} // forge 24e
+		gitMirrors = volumeservice.Mirrors{Root: kbservice.TenantRoot(kbRoot, features.LocalTenantID), Events: fileEvents} // forge 24e
 		if loc.Client != nil {
 			// The index must not miss a file: a durable bus, followed only
 			// where the index runs (forge 21f-2)
@@ -1391,7 +1393,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				}))
 		})
 
-		indexOpts = append(indexOpts, indeximpl.WithEmbedder(embedService), indeximpl.WithStore(store))
+		indexOpts = append(indexOpts, indeximpl.WithEmbedder(embedService), indeximpl.WithStores(indexStores.For))
 		indexService := indexproxy.Use(loc, func() indexservice.Service { return indeximpl.CreateService(indexOpts...) })
 		// A new embedding model, or a policy that may now allow a keyword-only
 		// Volume's class, reindexes the Volumes (forge 64f-3)
@@ -1402,13 +1404,12 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		})
 
 		// rest.Middleware finds each request's principal and logs it in place
-		// of gin's logger. Only the identity routes work signed out; Volumes
-		// work only in the default tenant
+		// of gin's logger. Only the identity routes work signed out
 		router := gin.New()
 		router.Use(rest.Middleware(rest.WithAuthenticate(auth.Authenticate)), gin.Recovery())
 		public := router.Group("/api/v1")
 		api := public.Group("", rest.RequireUser())
-		volumes := api.Group("", kbhandlers.InTenant())
+		volumes := api.Group("")
 
 		// Connector hooks (forge 26b-1) are outside /api/v1 and its session:
 		// a service proves itself by the signature its connection's type checks

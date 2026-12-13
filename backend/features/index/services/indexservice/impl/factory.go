@@ -30,10 +30,19 @@ func WithEmbedder(embedder embedservice.Service) Option {
 	}
 }
 
-// WithStore sets where chunks are kept and searched (LanceDB in serve).
+// WithStore keeps every tenant's chunks in store (tests); serve gives each
+// tenant its own with WithStores.
 func WithStore(store indexservice.Store) Option {
 	return func(s *service) {
-		s.store = store
+		s.stores = func(context.Context, uint64) (indexservice.Store, error) { return store, nil }
+	}
+}
+
+// WithStores sets where each tenant's chunks are kept and searched: its own
+// LanceDB directory in serve (lancestore.Tenants, forge 68s-1).
+func WithStores(stores func(ctx context.Context, tenant uint64) (indexservice.Store, error)) Option {
+	return func(s *service) {
+		s.stores = stores
 	}
 }
 

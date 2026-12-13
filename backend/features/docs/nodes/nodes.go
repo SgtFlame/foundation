@@ -489,7 +489,7 @@ func contributeRead(reg *extensions.Registry, deps func() docs.Deps) {
 		Example:     "Read page document of the report's page, refuse when it has suggestions, then share its doc",
 		Tags:        []string{"docs", "page", "document", "read", "markdown"},
 		Kinds:       versionKinds, Effects: true, External: true,
-		Sample:      cognition.Values{"doc": map[string]any{"type": "doc", "content": []any{map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": "Hello"}}}}}, "markdown": "Hello\n", "suggestions": false},
+		Sample: cognition.Values{"doc": map[string]any{"type": "doc", "content": []any{map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": "Hello"}}}}}, "markdown": "Hello\n", "suggestions": false},
 		Pins: cognition.Pins{
 			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
 				filePin("page", "Page", "The page's record ({_id, volume, file, ancestors}), as Get record gives it", false)},

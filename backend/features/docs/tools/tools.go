@@ -135,7 +135,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				return tools.Result{}, err
 			}
 			var cited []retrieval.Scored
-			if seg, ok := PageSegment(d.Root, page); ok { // the page as a passage to cite (forge 35e)
+			if seg, ok := PageSegment(d.Root, call.Principal, page); ok { // the page as a passage to cite (forge 35e)
 				cited = append(cited, seg)
 			}
 			return tools.Result{Content: page, Segments: cited, Summary: fmt.Sprintf("Read *%s*", strings.NewReplacer("*", `\*`, "_", `\_`).Replace(fmt.Sprint(page["title"])))}, nil
@@ -289,11 +289,11 @@ func PageOf(p string) (string, bool) {
 // PageSegment is a page docs.read gave as one passage to cite (forge
 // 35e): its derived Markdown, at its document file's lines, opening the
 // page's tab (workbench:docsPage/<id>) rather than the file.
-func PageSegment(root string, page map[string]any) (retrieval.Scored, bool) {
+func PageSegment(root string, p features.Principal, page map[string]any) (retrieval.Scored, bool) {
 	id, _ := page["page"].(string)
 	text, _ := page["markdown"].(string)
 	volume := fmt.Sprint(page["volume"])
-	dir, err := docs.VolumeDir(root, volume)
+	dir, err := docs.VolumeDir(root, p, volume)
 	if err != nil || id == "" || strings.TrimSpace(text) == "" {
 		return retrieval.Scored{}, false
 	}
@@ -362,7 +362,7 @@ func readPage(args features.ServiceArgs, d Deps, id string) (map[string]any, []b
 	if page["trashedAt"] != nil {
 		return nil, nil, fmt.Errorf("page %q is in the trash", id)
 	}
-	dir, err := docs.VolumeDir(d.Root, volume)
+	dir, err := docs.VolumeDir(d.Root, args.Principal, volume)
 	if err != nil {
 		return nil, nil, fmt.Errorf("the page's Volume cannot be read")
 	}

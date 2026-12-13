@@ -32,8 +32,8 @@ func Contribute(reg *extensions.Registry, collab func() collabservice.Service) {
 		Tags:        []string{"collaboration", "edit", "markdown", "replace", "yjs", "text"},
 		Kinds:       []string{livenodes.KindAction, livenodes.KindTrigger, uinodes.KindHandler, cognition.KindFunction, cognition.KindAgent},
 		Effects:     true, External: true,
-		Config:      json.RawMessage(`{"type":"object","properties":{"entity":{"type":"string","title":"Entity","description":"The entity type; the Entity pin wins"},"field":{"type":"string","title":"Field","description":"The markdown field; the Field pin wins"},"each":{"type":"boolean","title":"Each","description":"Apply the edits that can apply and report the others"}}}`),
-		Sample:      cognition.Values{"applied": []any{true}, "problems": []any{""}, "live": false},
+		Config: json.RawMessage(`{"type":"object","properties":{"entity":{"type":"string","title":"Entity","description":"The entity type; the Entity pin wins"},"field":{"type":"string","title":"Field","description":"The markdown field; the Field pin wins"},"each":{"type":"boolean","title":"Each","description":"Apply the edits that can apply and report the others"}}}`),
+		Sample: cognition.Values{"applied": []any{true}, "problems": []any{""}, "live": false},
 		Pins: cognition.Pins{
 			In: []cognition.Pin{
 				cognition.ExecPin(cognition.Then, ""),

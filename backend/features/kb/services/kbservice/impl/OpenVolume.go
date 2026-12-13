@@ -22,7 +22,7 @@ func (s *service) OpenVolumeAsync(args kbservice.OpenVolumeArgs) *kbservice.Open
 // OpenVolume resolves args.Path under the service root and returns the ID from
 // the volume marker there.
 func (s *service) OpenVolume(args kbservice.OpenVolumeArgs) kbservice.OpenVolumeResponse {
-	path := args.Path.Root(s.root)
+	path := args.Path.Root(kbservice.RootFor(s.root, args.Principal))
 	dir, err := path.Build()
 	if err != nil {
 		return kbservice.OpenVolumeResponse{Common: *args.Fail(http.StatusBadRequest, log.Code("invalid_path").Wrap(err))}
@@ -30,7 +30,7 @@ func (s *service) OpenVolume(args kbservice.OpenVolumeArgs) kbservice.OpenVolume
 
 	marker, err := volumeservice.ReadMarker(dir)
 	if err == nil {
-		if f := volumeservice.Check(args.ServiceArgs, s.root, dir, "read"); f != nil {
+		if f := volumeservice.Check(args.ServiceArgs, s.rootOf(dir), dir, "read"); f != nil {
 			return kbservice.OpenVolumeResponse{Common: *f}
 		}
 	}
@@ -51,5 +51,5 @@ var log = volumeservice.Log.Tags("volume")
 
 // rel names dir relative to the root, so that messages do not expose server paths.
 func (s *service) rel(dir string) string {
-	return volumeservice.Rel(s.root, dir)
+	return volumeservice.Rel(s.rootOf(dir), dir)
 }
