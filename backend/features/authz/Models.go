@@ -28,7 +28,10 @@ type CustomRole struct {
 	Guests bool
 	// Members tells whether every member of the tenant holds the app role
 	// without a grant (forge 26l-2a: its manifest role's members).
-	Members  bool
+	Members bool
+	// AppRuns lets the app's own principal run an agent holding the role
+	// (forge 49e-3: its manifest role's appRuns).
+	AppRuns  bool
 	Revision int
 }
 

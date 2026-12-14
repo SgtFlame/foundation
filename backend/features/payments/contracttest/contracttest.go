@@ -1,0 +1,227 @@
+// Package contracttest is the suite every payments.stripe@1 type passes
+// (forge 55b): stripe.api against its simulator, and the Stripe test
+// server stripe.test.
+package contracttest
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"testing"
+
+	"github.com/SgtFlame/foundation/backend/features/connectors"
+	"github.com/SgtFlame/foundation/backend/features/payments"
+)
+
+// Caller calls one payments.stripe operation of the type under test.
+type Caller func(op string, args any) (json.RawMessage, error)
+
+// Options say what the suite may drive besides the contract.
+type Options struct {
+	// Pay pays a Checkout session as its customer would; FailPayment
+	// declines its card; Renew starts a subscription's next period paid.
+	Pay, FailPayment, Renew func(id string) error
+	// Events gives the contract events seen so far, by name, oldest
+	// first; nil skips the event checks.
+	Events func() ([]string, error)
+	// Key prefixes the suite's keys ("ct" when empty); a real run passes
+	// a new one each time.
+	Key string
+}
+
+// Code is the connector error code of err, "" for another error.
+func Code(err error) string {
+	var ce *connectors.Error
+	if errors.As(err, &ce) {
+		return ce.Code
+	}
+	return ""
+}
+
+func call[T any](t *testing.T, c Caller, op string, args any) T {
+	t.Helper()
+	raw, err := c(op, args)
+	if err != nil {
+		t.Fatalf("%s: %v", op, err)
+	}
+	var v T
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatalf("%s: %v in %s", op, err, raw)
+	}
+	return v
+}
+
+// Run runs the suite.
+func Run(t *testing.T, c Caller, o Options) {
+	k := o.Key
+	if k == "" {
+		k = "ct"
+	}
+	seen := func(want ...string) {
+		t.Helper()
+		if o.Events == nil {
+			return
+		}
+		got, err := o.Events()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range want {
+			if !slices.Contains(got, w) {
+				t.Fatalf("no %s event among %v", w, got)
+			}
+		}
+	}
+
+	t.Run("check", func(t *testing.T) {
+		v := call[map[string]any](t, c, "check", map[string]any{})
+		if v["ok"] != true {
+			t.Fatalf("check: %v", v)
+		}
+	})
+
+	cust := call[payments.Customer](t, c, "customer.create", map[string]any{"key": k + "-cust", "email": "dana@ledgerly.test", "name": "Ledgerly", "metadata": map[string]string{"company": "c-1"}})
+	t.Run("customer", func(t *testing.T) {
+		if cust.ID == "" || cust.Email != "dana@ledgerly.test" || cust.Metadata["company"] != "c-1" {
+			t.Fatalf("customer: %+v", cust)
+		}
+		again := call[payments.Customer](t, c, "customer.create", map[string]any{"key": k + "-cust", "email": "dana@ledgerly.test", "name": "Ledgerly", "metadata": map[string]string{"company": "c-1"}})
+		if again.ID != cust.ID {
+			t.Fatalf("a retried create made another customer: %s then %s", cust.ID, again.ID)
+		}
+		got := call[payments.Customer](t, c, "customer.get", map[string]any{"id": cust.ID})
+		if got.Name != "Ledgerly" {
+			t.Fatalf("customer.get: %+v", got)
+		}
+		if _, err := c("customer.get", map[string]any{"id": "cus_missing"}); Code(err) != connectors.CodeNotFound {
+			t.Fatalf("a missing customer: %v", err)
+		}
+		if _, err := c("customer.create", map[string]any{"key": k + "-cust", "email": "other@ledgerly.test"}); Code(err) != connectors.CodeConflict {
+			t.Fatalf("a key used again with other arguments: %v", err)
+		}
+	})
+
+	prod := call[payments.Product](t, c, "product.create", map[string]any{"key": k + "-prod", "name": "Axiom Team"})
+	price := call[payments.Price](t, c, "price.create", map[string]any{"key": k + "-price", "product": prod.ID, "currency": "usd", "unitAmount": 2900, "recurring": map[string]any{"interval": "month"}, "nickname": "Team monthly"})
+	t.Run("price", func(t *testing.T) {
+		if price.Product != prod.ID || price.UnitAmount != 2900 || price.Recurring == nil || price.Recurring.Interval != "month" {
+			t.Fatalf("price: %+v", price)
+		}
+		if _, err := c("price.create", map[string]any{"key": k + "-bad", "product": prod.ID, "currency": "USD", "unitAmount": 1}); Code(err) != connectors.CodeInvalid {
+			t.Fatalf("an uppercase currency: %v", err)
+		}
+	})
+
+	t.Run("one-off payment and refund", func(t *testing.T) {
+		s := call[payments.Session](t, c, "checkout.create", map[string]any{"key": k + "-pay", "mode": "payment", "customer": cust.ID,
+			"lines": []map[string]any{{"name": "Invoice AX-1042", "unitAmount": 12000, "currency": "usd", "quantity": 1}}, "successUrl": "https://ledgerly.test/paid", "clientReference": "inv-1042"})
+		if s.URL == "" || s.Status != "open" || s.AmountTotal != 12000 || s.ClientReference != "inv-1042" {
+			t.Fatalf("session: %+v", s)
+		}
+		if o.Pay == nil {
+			return
+		}
+		if err := o.Pay(s.ID); err != nil {
+			t.Fatal(err)
+		}
+		paid := call[payments.Session](t, c, "checkout.get", map[string]any{"id": s.ID})
+		if paid.Status != "complete" || paid.PaymentStatus != "paid" || paid.PaymentIntent == "" {
+			t.Fatalf("paid session: %+v", paid)
+		}
+		pi := call[payments.PaymentIntent](t, c, "payment.get", map[string]any{"id": paid.PaymentIntent})
+		if pi.Status != "succeeded" || pi.AmountReceived != 12000 {
+			t.Fatalf("payment: %+v", pi)
+		}
+		seen("checkoutCompleted", "paymentSucceeded")
+		r := call[payments.Refund](t, c, "refund.create", map[string]any{"key": k + "-refund", "paymentIntent": pi.ID, "amount": 2000, "reason": "requestedByCustomer"})
+		if r.Amount != 2000 || r.PaymentIntent != pi.ID || r.Reason != "requestedByCustomer" {
+			t.Fatalf("refund: %+v", r)
+		}
+		again := call[payments.Refund](t, c, "refund.create", map[string]any{"key": k + "-refund", "paymentIntent": pi.ID, "amount": 2000, "reason": "requestedByCustomer"})
+		if again.ID != r.ID {
+			t.Fatalf("a retried refund refunded twice: %s then %s", r.ID, again.ID)
+		}
+		if _, err := c("refund.create", map[string]any{"key": k + "-refund-2", "paymentIntent": pi.ID, "amount": 999999}); Code(err) != connectors.CodeInvalid {
+			t.Fatalf("refunding more than was paid: %v", err)
+		}
+	})
+
+	t.Run("declined card", func(t *testing.T) {
+		if o.FailPayment == nil {
+			return
+		}
+		s := call[payments.Session](t, c, "checkout.create", map[string]any{"key": k + "-decline", "mode": "payment", "customerEmail": "pat@ledgerly.test",
+			"lines": []map[string]any{{"name": "Invoice AX-1043", "unitAmount": 5000, "currency": "usd"}}, "successUrl": "https://ledgerly.test/paid"})
+		if err := o.FailPayment(s.ID); err != nil {
+			t.Fatal(err)
+		}
+		got := call[payments.Session](t, c, "checkout.get", map[string]any{"id": s.ID})
+		if got.Status != "open" || got.PaymentStatus != "unpaid" {
+			t.Fatalf("declined session: %+v", got)
+		}
+		seen("paymentFailed")
+	})
+
+	t.Run("subscription", func(t *testing.T) {
+		s := call[payments.Session](t, c, "checkout.create", map[string]any{"key": k + "-sub", "mode": "subscription", "customer": cust.ID,
+			"lines": []map[string]any{{"price": price.ID, "quantity": 3}}, "successUrl": "https://ledgerly.test/welcome", "clientReference": "acct-1"})
+		if s.Mode != "subscription" || s.AmountTotal != 8700 {
+			t.Fatalf("subscription session: %+v", s)
+		}
+		if o.Pay == nil {
+			return
+		}
+		if err := o.Pay(s.ID); err != nil {
+			t.Fatal(err)
+		}
+		done := call[payments.Session](t, c, "checkout.get", map[string]any{"id": s.ID})
+		if done.Subscription == "" || done.Invoice == "" {
+			t.Fatalf("paid subscription session: %+v", done)
+		}
+		sub := call[payments.Subscription](t, c, "subscription.get", map[string]any{"id": done.Subscription})
+		if sub.Status != "active" || len(sub.Items) != 1 || sub.Items[0].Quantity != 3 || sub.Items[0].Price != price.ID || sub.CurrentPeriodEnd == "" {
+			t.Fatalf("subscription: %+v", sub)
+		}
+		inv := call[payments.Invoice](t, c, "invoice.get", map[string]any{"id": done.Invoice})
+		if inv.Status != "paid" || inv.AmountPaid != 8700 || inv.Subscription != sub.ID {
+			t.Fatalf("first invoice: %+v", inv)
+		}
+		seen("subscriptionCreated", "invoicePaid")
+		up := call[payments.Subscription](t, c, "subscription.update", map[string]any{"key": k + "-seats-4", "id": sub.ID, "quantity": 4})
+		if up.Items[0].Quantity != 4 {
+			t.Fatalf("seats: %+v", up)
+		}
+		if o.Renew != nil {
+			if err := o.Renew(sub.ID); err != nil {
+				t.Fatal(err)
+			}
+			next := call[payments.Subscription](t, c, "subscription.get", map[string]any{"id": sub.ID})
+			if next.CurrentPeriodEnd <= sub.CurrentPeriodEnd {
+				t.Fatalf("renewal did not move the period: %s then %s", sub.CurrentPeriodEnd, next.CurrentPeriodEnd)
+			}
+			seen("subscriptionUpdated")
+		}
+		end := call[payments.Subscription](t, c, "subscription.update", map[string]any{"key": k + "-end", "id": sub.ID, "cancelAtPeriodEnd": true})
+		if !end.CancelAtPeriodEnd {
+			t.Fatalf("cancel at period end: %+v", end)
+		}
+		gone := call[payments.Subscription](t, c, "subscription.cancel", map[string]any{"key": k + "-cancel", "id": sub.ID})
+		if gone.Status != "canceled" {
+			t.Fatalf("cancel: %+v", gone)
+		}
+		seen("subscriptionDeleted")
+		portal := call[payments.Portal](t, c, "portal.create", map[string]any{"customer": cust.ID, "returnUrl": "https://ledgerly.test/account"})
+		if portal.URL == "" {
+			t.Fatalf("portal: %+v", portal)
+		}
+	})
+
+	t.Run("refusals", func(t *testing.T) {
+		if _, err := c("checkout.create", map[string]any{"key": k + "-x", "mode": "subscription", "lines": []map[string]any{{"name": "x", "unitAmount": 1, "currency": "usd"}}, "successUrl": "https://ledgerly.test/"}); Code(err) != connectors.CodeInvalid {
+			t.Fatalf("a priceless line in subscription mode: %v", err)
+		}
+		if _, err := c("subscription.get", map[string]any{"id": "sub/../x"}); Code(err) != connectors.CodeInvalid {
+			t.Fatalf("an id that is not one: %v", err)
+		}
+	})
+}

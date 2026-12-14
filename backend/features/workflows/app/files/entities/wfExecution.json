@@ -1,0 +1,178 @@
+{
+  "id": "wfExecution",
+  "name": "Workflow run",
+  "owner": "app:workflows",
+  "description": "One run of a workflow (forge 50a-2): the published version it runs (a copy, so a later publish never changes it), what started it, and how many of its steps are still to settle. Each step is a keyed job, workflows-runStep, run as the app, its action as the workflow's agent; the run ends succeeded when no step is left, or failed at the first step that fails past its retries.",
+  "titleField": "label",
+  "fields": [
+    {
+      "id": "workflow",
+      "name": "Workflow",
+      "type": "relation",
+      "description": "The workflow it runs",
+      "relation": {
+        "entity": "wfWorkflow"
+      },
+      "required": true
+    },
+    {
+      "id": "label",
+      "name": "Label",
+      "type": "text",
+      "description": "The workflow's name and when it started, for lists"
+    },
+    {
+      "id": "version",
+      "name": "Version",
+      "type": "number",
+      "description": "The published version it runs"
+    },
+    {
+      "id": "snapshot",
+      "name": "Snapshot",
+      "type": "json",
+      "description": "The published version's steps and connections, as the workflow held them when the run started"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "running until no step is left; succeeded, failed at a step that failed past its retries, or cancelled",
+      "options": [
+        {
+          "id": "running",
+          "name": "Running"
+        },
+        {
+          "id": "succeeded",
+          "name": "Succeeded"
+        },
+        {
+          "id": "failed",
+          "name": "Failed"
+        },
+        {
+          "id": "cancelled",
+          "name": "Cancelled"
+        },
+        {
+          "id": "skipped",
+          "name": "Skipped"
+        }
+      ],
+      "default": "running"
+    },
+    {
+      "id": "mode",
+      "name": "Mode",
+      "type": "enum",
+      "description": "What started it",
+      "options": [
+        {
+          "id": "manual",
+          "name": "By hand"
+        },
+        {
+          "id": "trigger",
+          "name": "Its trigger"
+        },
+        {
+          "id": "replay",
+          "name": "A replay"
+        },
+        {
+          "id": "test",
+          "name": "A test"
+        }
+      ],
+      "default": "manual"
+    },
+    {
+      "id": "trigger",
+      "name": "Trigger data",
+      "type": "json",
+      "description": "What started it: $trigger in expressions, and the trigger step's item"
+    },
+    {
+      "id": "startNode",
+      "name": "Starts at",
+      "type": "text",
+      "description": "The step it starts from: the trigger, or the step a replay starts at"
+    },
+    {
+      "id": "startItems",
+      "name": "Start items",
+      "type": "json",
+      "description": "The items the first step gets"
+    },
+    {
+      "id": "open",
+      "name": "Steps open",
+      "type": "number",
+      "description": "How many steps are enqueued and not settled yet; the run ends when none is",
+      "default": 0
+    },
+    {
+      "id": "steps",
+      "name": "Steps run",
+      "type": "number",
+      "description": "How many steps have settled",
+      "default": 0
+    },
+    {
+      "id": "startedAt",
+      "name": "Started at",
+      "type": "dateTime",
+      "description": "When it started"
+    },
+    {
+      "id": "finishedAt",
+      "name": "Finished at",
+      "type": "dateTime",
+      "description": "When it ended"
+    },
+    {
+      "id": "startedBy",
+      "name": "Started by",
+      "type": "relation",
+      "description": "Who started it, when a person did",
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "error",
+      "name": "Error",
+      "type": "longText",
+      "description": "Why it failed"
+    },
+    {
+      "id": "failedStep",
+      "name": "Failed step",
+      "type": "text",
+      "description": "The name of the step that failed"
+    },
+    {
+      "id": "replayOf",
+      "name": "Replay of",
+      "type": "text",
+      "description": "The step (wfStep) a replay started again from"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_workflow",
+      "fields": [
+        "workflow",
+        "startedAt"
+      ]
+    },
+    {
+      "id": "by_status",
+      "fields": [
+        "status",
+        "startedAt"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": "wfStep",
+  "name": "Workflow run step",
+  "owner": "app:workflows",
+  "description": "One step of a run as it ran (forge 50a-2): the items it got, the items it gave per output, how many attempts it took and why it failed when it did. Its id names the run and the step that led to it, so a job run again writes it once; made only by workflows.execution.stepDone, which settles it on the run in the same commit.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "execution",
+      "name": "Run",
+      "type": "relation",
+      "description": "The run it is part of",
+      "relation": {
+        "entity": "wfExecution"
+      },
+      "required": true
+    },
+    {
+      "id": "workflow",
+      "name": "Workflow",
+      "type": "relation",
+      "description": "The workflow",
+      "relation": {
+        "entity": "wfWorkflow"
+      }
+    },
+    {
+      "id": "node",
+      "name": "Step",
+      "type": "text",
+      "description": "The workflow step's node id"
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The step's name, which later steps read its output by"
+    },
+    {
+      "id": "action",
+      "name": "Ran",
+      "type": "text",
+      "description": "What it ran: a built-in step, a tool or the trigger"
+    },
+    {
+      "id": "attempt",
+      "name": "Attempt",
+      "type": "number",
+      "description": "Which attempt settled it, from 1"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "How it ended",
+      "options": [
+        {
+          "id": "succeeded",
+          "name": "Succeeded"
+        },
+        {
+          "id": "failed",
+          "name": "Failed"
+        }
+      ],
+      "default": "succeeded"
+    },
+    {
+      "id": "input",
+      "name": "Input",
+      "type": "json",
+      "description": "The items it got"
+    },
+    {
+      "id": "output",
+      "name": "Output",
+      "type": "json",
+      "description": "The items it gave, a list per output (IF: true, then false)"
+    },
+    {
+      "id": "error",
+      "name": "Error",
+      "type": "longText",
+      "description": "Why it failed"
+    },
+    {
+      "id": "startedAt",
+      "name": "Started at",
+      "type": "dateTime",
+      "description": "When its last attempt started"
+    },
+    {
+      "id": "finishedAt",
+      "name": "Finished at",
+      "type": "dateTime",
+      "description": "When it settled"
+    },
+    {
+      "id": "truncated",
+      "name": "Cut short",
+      "type": "bool",
+      "description": "Whether its input or output was over 64 KB and was cut to its first items (or none) when kept; the run itself had them all (forge 50a-4)",
+      "default": false
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_execution",
+      "fields": [
+        "execution",
+        "finishedAt"
+      ]
+    }
+  ]
+}

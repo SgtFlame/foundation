@@ -1,0 +1,1278 @@
+{
+  "id": "gtm-sdrDraft",
+  "name": "Draft a sequence email",
+  "description": "The job a sequence's SDR agent drafts one email in (forge 62e-4), as the app, enqueued by gtm-onSequenceDraft: reads the email, its enrollment, contact and sequence, the company's research with crm.callPrep and the emails already sent this round, then calls gtm-sdrAgent as the sequence's SDR agent, its reach the email alone. An email whose agent is gone or turned off goes as the step wrote it; one the agent wrote no draft for is held for a person (gtm-sdrSettle).",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "type": "string",
+            "description": "The sequence email to draft"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(send ?? \"\") == \"\" ? \"none\" : string(send)"
+      }
+    },
+    {
+      "id": "rec",
+      "type": "records.get",
+      "title": "The email",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSequenceSend"
+      }
+    },
+    {
+      "id": "seqId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(rec?.sequence ?? \"\") == \"\" ? \"none\" : string(rec.sequence)"
+      }
+    },
+    {
+      "id": "seq",
+      "type": "records.get",
+      "title": "The sequence",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSequence"
+      }
+    },
+    {
+      "id": "agentId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(seq?.sdrAgent ?? \"\") == \"\" ? \"none\" : string(seq.sdrAgent)"
+      }
+    },
+    {
+      "id": "agentRec",
+      "type": "records.get",
+      "title": "Its SDR agent",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSdrAgent"
+      }
+    },
+    {
+      "id": "contactId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(rec?.contact ?? \"\") == \"\" ? \"none\" : string(rec.contact)"
+      }
+    },
+    {
+      "id": "person",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "companyId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(person?.company ?? \"\") == \"\" ? \"none\" : string(person.company)"
+      }
+    },
+    {
+      "id": "company",
+      "type": "records.get",
+      "title": "The company",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "earlierQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {enrollment: string(rec?.enrollment ?? \"none\")}, limit: 50}"
+      }
+    },
+    {
+      "id": "earlier",
+      "type": "records.query",
+      "title": "The enrollment's emails",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmSequenceSend"
+      }
+    },
+    {
+      "id": "mode",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "rec == nil || string(rec.status ?? \"\") != \"drafting\" ? \"nothing\"\n  : agentRec == nil || !(agentRec.enabled ?? true) ? \"asWritten\" : \"draft\""
+      }
+    },
+    {
+      "id": "nothing?",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "mode == \"nothing\""
+      }
+    },
+    {
+      "id": "nothingIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "nothingStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"nothing\""
+      }
+    },
+    {
+      "id": "nothingOut",
+      "type": "flow.return",
+      "title": "Not being drafted",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "What became of the email: nothing, asWritten, held, queued or another status"
+          }
+        ]
+      }
+    },
+    {
+      "id": "asWritten?",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "mode == \"asWritten\""
+      }
+    },
+    {
+      "id": "asWrittenIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 200
+      }
+    },
+    {
+      "id": "queueArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSequenceSend\", set: {status: \"queued\", why: \"\"}}"
+      }
+    },
+    {
+      "id": "queue",
+      "type": "live.sendCommand",
+      "title": "Goes as the step wrote it",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "asWrittenStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asWritten\""
+      }
+    },
+    {
+      "id": "asWrittenOut",
+      "type": "flow.return",
+      "title": "No agent",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "What became of the email: nothing, asWritten, held, queued or another status"
+          }
+        ]
+      }
+    },
+    {
+      "id": "toolName",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"crm.callPrep\""
+      }
+    },
+    {
+      "id": "prepArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{company: companyId}"
+      }
+    },
+    {
+      "id": "prep",
+      "type": "tools.call",
+      "title": "The company's research",
+      "position": {
+        "x": 3740,
+        "y": 200
+      }
+    },
+    {
+      "id": "research",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = result ?? {};\nlet e = string(r.error ?? error ?? \"\");\n{about: string(r.about ?? \"\"), facts: r.facts, error: company == nil ? \"the contact has no company\" : e,\n news: map(r.news ?? [], ({title: string(#.title ?? \"\"), date: string(#.date ?? \"\"), summary: string(#.summary ?? \"\"), whyItMatters: string(#.whyItMatters ?? \"\")})),\n deals: r.deals ?? []}"
+      }
+    },
+    {
+      "id": "facts",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rnd = int(rec?.round ?? 1);\n{sequence: string(seq?.name ?? \"\"), round: rnd, followUp: string(rec?.subject ?? \"\") == \"\",\n step: {subject: string(rec?.subject ?? \"\"), brief: string(rec?.body ?? \"\")},\n contact: {name: string(person?.name ?? \"\"), email: string(rec?.to ?? \"\"), title: string(person?.title ?? \"\"), company: string(company?.name ?? \"\")},\n research: research,\n earlier: map(filter(earlier ?? [], string(#.status ?? \"\") == \"sent\" \u0026\u0026 int(#.round ?? 1) == rnd \u0026\u0026 string(#._id) != sid), ({subject: string(#.subject ?? \"\"), body: string(#.body ?? \"\")}))}"
+      }
+    },
+    {
+      "id": "aName",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(agentRec?.name ?? \"SDR agent\")"
+      }
+    },
+    {
+      "id": "aInstructions",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(agentRec?.instructions ?? \"\")"
+      }
+    },
+    {
+      "id": "aLevel",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(agentRec?.level ?? \"standard\")"
+      }
+    },
+    {
+      "id": "reach",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSequenceSend\", id: sid}"
+      }
+    },
+    {
+      "id": "run",
+      "type": "flow.callGraph",
+      "title": "The SDR agent, as the agent",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-sdrAgent",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "name",
+            "name": "name",
+            "type": "string",
+            "description": "The agent's name"
+          },
+          {
+            "id": "instructions",
+            "name": "instructions",
+            "type": "string",
+            "description": "Its instructions"
+          },
+          {
+            "id": "level",
+            "name": "level",
+            "type": "string",
+            "description": "Its chat level"
+          },
+          {
+            "id": "send",
+            "name": "send",
+            "type": "string",
+            "description": "The sequence email it drafts (its id)"
+          },
+          {
+            "id": "facts",
+            "name": "facts",
+            "type": "json",
+            "description": "What it works from: {sequence: its name, round, followUp (true when the email replies in the thread of the round's first, so it keeps no subject), step: {subject, brief: the step's own text}, contact: {name, email, title, company}, research: {about, facts, news: [{title, date, summary, whyItMatters}], deals, error}, earlier: [{subject, body}] the emails already sent this round}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "reply",
+            "name": "reply",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "calls",
+            "name": "calls",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "usage",
+            "name": "usage",
+            "type": "json",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "noProblem",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "settled",
+      "type": "flow.callGraph",
+      "title": "Settle the run",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-sdrSettle",
+        "inputs": [
+          {
+            "id": "send",
+            "name": "send",
+            "type": "string",
+            "description": "The sequence email"
+          },
+          {
+            "id": "agent",
+            "name": "agent",
+            "type": "string",
+            "description": "The SDR agent that ran on it, when one did"
+          },
+          {
+            "id": "problem",
+            "name": "problem",
+            "type": "string",
+            "description": "Why its run failed, when it did"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string",
+            "optional": true,
+            "description": "The email's status after the run: held, queued, or another"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failedSettle",
+      "type": "flow.callGraph",
+      "title": "Settle the failed run",
+      "position": {
+        "x": 5100,
+        "y": 200
+      },
+      "config": {
+        "graph": "gtm-sdrSettle",
+        "inputs": [
+          {
+            "id": "send",
+            "name": "send",
+            "type": "string",
+            "description": "The sequence email"
+          },
+          {
+            "id": "agent",
+            "name": "agent",
+            "type": "string",
+            "description": "The SDR agent that ran on it, when one did"
+          },
+          {
+            "id": "problem",
+            "name": "problem",
+            "type": "string",
+            "description": "Why its run failed, when it did"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string",
+            "optional": true,
+            "description": "The email's status after the run: held, queued, or another"
+          }
+        ]
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "What became of the email: nothing, asWritten, held, queued or another status"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failedDone",
+      "type": "flow.return",
+      "title": "The agent failed",
+      "position": {
+        "x": 5440,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "What became of the email: nothing, asWritten, held, queued or another status"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "seqId",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "seqId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "record"
+      },
+      "to": {
+        "node": "agentId",
+        "pin": "seq"
+      }
+    },
+    {
+      "from": {
+        "node": "agentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agentRec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "contactId",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "contactId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "person",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "record"
+      },
+      "to": {
+        "node": "companyId",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "companyId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "company",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "earlierQ",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "earlierQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "earlier",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mode",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "agentRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mode",
+        "pin": "agentRec"
+      }
+    },
+    {
+      "from": {
+        "node": "mode",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nothing?",
+        "pin": "mode"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "nothingIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "nothing?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nothingIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "nothingIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "nothingOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "nothingStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nothingOut",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "mode",
+        "pin": "value"
+      },
+      "to": {
+        "node": "asWritten?",
+        "pin": "mode"
+      }
+    },
+    {
+      "from": {
+        "node": "nothingIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "asWrittenIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "asWritten?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "asWrittenIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "asWrittenIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "queueArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "queue",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "queue",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "asWrittenOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "queue",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "asWrittenOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "asWrittenStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "asWrittenOut",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "asWrittenIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "toolName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "companyId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prepArgs",
+        "pin": "companyId"
+      }
+    },
+    {
+      "from": {
+        "node": "prepArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "result"
+      },
+      "to": {
+        "node": "research",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "error"
+      },
+      "to": {
+        "node": "research",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "company",
+        "pin": "record"
+      },
+      "to": {
+        "node": "research",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "record"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "seq"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "record"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "company",
+        "pin": "record"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "research",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "research"
+      }
+    },
+    {
+      "from": {
+        "node": "earlier",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "earlier"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "agentRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "aName",
+        "pin": "agentRec"
+      }
+    },
+    {
+      "from": {
+        "node": "agentRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "aInstructions",
+        "pin": "agentRec"
+      }
+    },
+    {
+      "from": {
+        "node": "agentRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "aLevel",
+        "pin": "agentRec"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reach",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "run",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "run",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "aName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "aInstructions",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "instructions"
+      }
+    },
+    {
+      "from": {
+        "node": "aLevel",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "level"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "agentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "asAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "reach",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "reach"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "then"
+      },
+      "to": {
+        "node": "settled",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "settled",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "agentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "settled",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "noProblem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "settled",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "settled",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "settled",
+        "pin": "status"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failedSettle",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failedSettle",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "agentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failedSettle",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failedSettle",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "failedSettle",
+        "pin": "then"
+      },
+      "to": {
+        "node": "failedDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "failedSettle",
+        "pin": "status"
+      },
+      "to": {
+        "node": "failedDone",
+        "pin": "status"
+      }
+    }
+  ]
+}

@@ -259,7 +259,7 @@ func (d Deps) subpages(args features.ServiceArgs, page map[string]any) ([]epub.C
 			if !MayPage(args.Context(), args.Principal, volume, p, "read") {
 				continue
 			}
-			dir, err := VolumeDir(d.Root, volume)
+			dir, err := VolumeDir(d.Root, args.Principal, volume)
 			if err != nil {
 				continue
 			}

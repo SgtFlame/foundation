@@ -1,0 +1,184 @@
+{
+  "id": "gtm-onAdAccount",
+  "name": "An ad account was added",
+  "description": "When an ad account (gtmAdAccount) is made, or moves to another connection or account id (forge 62j-6), reads its last 30 days of spend at once, as the app: enqueues the ad spend job (gtm-adSpendSync) with an id naming the account, its connection and its account id, so it is read once however often the trigger runs.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmAdAccount",
+        "events": [
+          "created",
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "fresh",
+      "type": "data.expression",
+      "title": "Made, or on another connection or account",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "record != nil \u0026\u0026 string(record?.connection ?? \"\") != \"\" \u0026\u0026 (string(record?.connection ?? \"\") != string(old?.connection ?? \"\") || string(record?.account ?? \"\") != string(old?.account ?? \"\") || string(record?.channel ?? \"\") != string(old?.channel ?? \"\"))"
+      }
+    },
+    {
+      "id": "freshIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"gtm-ads-\" + string(id) + \"-new-\" + string(record.connection) + \"-\" + replace(string(record.account ?? \"\"), \".\", \"_\") + \"-\" + string(record._seq ?? 0)"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{adAccount: string(id), days: 30}"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Read its last 30 days",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-adSpendSync"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "fresh",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "fresh",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "freshIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fresh",
+        "pin": "value"
+      },
+      "to": {
+        "node": "freshIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "freshIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    }
+  ]
+}

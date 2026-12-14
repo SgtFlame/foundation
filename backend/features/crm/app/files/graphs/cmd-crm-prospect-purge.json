@@ -1,0 +1,255 @@
+{
+  "id": "cmd-crm-prospect-purge",
+  "name": "crm.prospect.purge",
+  "description": "Deletes the target prospect with its quotes (forge 63m-2) once it is new or dismissed and was found more than the given days ago; sent by the CRM app's retention trigger only, so a kept or added prospect, or one a person may still act on, is never deleted.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:crm",
+  "spec": {
+    "command": "prospect.purge",
+    "title": "Delete an expired prospect",
+    "description": "Deletes the target prospect when it is new or dismissed and older than days; sent by the CRM app's retention trigger only",
+    "args": {
+      "type": "object",
+      "properties": {
+        "days": {
+          "type": "integer",
+          "description": "How many days a prospect is kept"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "crmProspect",
+    "projection": "records.record",
+    "action": "record.delete",
+    "events": [
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "title": "Whether it has expired",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let p = state;\nlet days = int(args?.days ?? 90) \u003c 7 ? 7 : int(args?.days ?? 90);\nlet found = p == nil ? nil : string(p?.foundAt ?? \"\") != \"\" ? date(string(p.foundAt)) : date(string(p._createdAt));\n{problem: p == nil ? \"there is no prospect \" + target\n   : string(me ?? \"\") != \"app\" ? \"only the CRM's retention deletes prospects\"\n   : !(string(p?.state ?? \"new\") in [\"new\", \"dismissed\"]) ? \"it is \" + string(p.state) + \": kept and added prospects stay\"\n   : found \u003e date(time).Add(duration(\"-\" + string(days * 24) + \"h\")) ? \"it is not \" + string(days) + \" days old\" : \"\"}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "decide.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "drop",
+      "type": "records.delete",
+      "title": "Delete it",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "drop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "drop",
+        "pin": "id"
+      }
+    }
+  ]
+}

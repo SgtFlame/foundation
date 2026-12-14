@@ -1,0 +1,1211 @@
+{
+  "id": "fn-gtm-analyst",
+  "name": "Set up the campaign analyst",
+  "description": "Sets up the campaign analyst as the caller (forge 62j-2): the Go to market dashboard (the caller's latest one made from the gtm template, else a new one) sent every week with a short written summary of what changed, posted to a Nexus channel the caller may read, named by its id or its name. Answers {dashboard, report, channel, nextAt, problem}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "variables": [
+    {
+      "id": "did",
+      "name": "Dashboard",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "channel",
+            "type": "string",
+            "description": "The Nexus channel, by its id or its name (with or without #)"
+          },
+          {
+            "id": "weekday",
+            "type": "string",
+            "optional": true,
+            "description": "The day it goes out: mon, tue, wed, thu, fri, sat or sun; mon when left out"
+          },
+          {
+            "id": "hour",
+            "type": "number",
+            "optional": true,
+            "description": "The hour it goes out, 0 to 23; 9 when left out"
+          },
+          {
+            "id": "zone",
+            "type": "string",
+            "optional": true,
+            "description": "The IANA time zone of that hour, such as America/Chicago; UTC when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusChannel\", limit: 500}"
+      }
+    },
+    {
+      "id": "chans",
+      "type": "records.query",
+      "title": "The channels the caller may read",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "pick",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let want = lower(trim(string(channel ?? \"\")));\nlet name = want startsWith \"#\" ? want[1:] : want;\nlet hits = filter(chans ?? [], string(#._id) == trim(string(channel ?? \"\")) || lower(string(#.name ?? \"\")) == name);\nlen(hits) \u003e 0 ? {id: string(hits[0]._id), name: string(hits[0].name ?? \"\")} : nil"
+      }
+    },
+    {
+      "id": "found",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "pick != nil"
+      }
+    },
+    {
+      "id": "ifChan",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "noChan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"there is no Nexus channel \" + string(channel ?? \"\") + \" that you may read\""
+      }
+    },
+    {
+      "id": "noneOut",
+      "type": "flow.return",
+      "title": "No channel",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "dashboard",
+            "type": "string",
+            "description": "The dashboard sent"
+          },
+          {
+            "id": "report",
+            "type": "string",
+            "description": "The scheduled report's id"
+          },
+          {
+            "id": "channel",
+            "type": "string",
+            "description": "The channel it posts to"
+          },
+          {
+            "id": "nextAt",
+            "type": "string",
+            "description": "When it first goes out (UTC)"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it was not set up, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "dq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"dashDashboard\", where: {template: \"gtm\", owner: me}, sort: [{field: \"_createdAt\", desc: true}], limit: 1}"
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "dashes",
+      "type": "records.query",
+      "title": "The caller's Go to market dashboard",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "have",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(dashes ?? []) \u003e 0"
+      }
+    },
+    {
+      "id": "ifDash",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "keepOld",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "variable": "did",
+        "type": "string"
+      }
+    },
+    {
+      "id": "oldId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(dashes[0]._id)"
+      }
+    },
+    {
+      "id": "make",
+      "type": "flow.callGraph",
+      "title": "Make the Go to market dashboard",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "graph": "fn-dashboards-fromTemplate",
+        "inputs": [
+          {
+            "id": "template",
+            "name": "template",
+            "type": "string",
+            "description": "The template: crmPipeline, gtm or clients"
+          },
+          {
+            "id": "title",
+            "name": "title",
+            "type": "string",
+            "optional": true,
+            "description": "The dashboard's title; the template's when left out"
+          },
+          {
+            "id": "zone",
+            "name": "zone",
+            "type": "string",
+            "optional": true,
+            "description": "The IANA time zone its dates are read in"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "dashboard",
+            "name": "dashboard",
+            "type": "string",
+            "optional": true,
+            "description": "The dashboard's id, when made"
+          },
+          {
+            "id": "widgets",
+            "name": "widgets",
+            "type": "int",
+            "optional": true,
+            "description": "How many widgets it got"
+          },
+          {
+            "id": "problem",
+            "name": "problem",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was not made, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "keepNew",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "variable": "did",
+        "type": "string"
+      }
+    },
+    {
+      "id": "didV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "did",
+        "type": "string"
+      }
+    },
+    {
+      "id": "noDash",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the Go to market dashboard could not be made: \" + string(problem ?? \"\")"
+      }
+    },
+    {
+      "id": "failOut",
+      "type": "flow.return",
+      "title": "No dashboard",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "dashboard",
+            "type": "string",
+            "description": "The dashboard sent"
+          },
+          {
+            "id": "report",
+            "type": "string",
+            "description": "The scheduled report's id"
+          },
+          {
+            "id": "channel",
+            "type": "string",
+            "description": "The channel it posts to"
+          },
+          {
+            "id": "nextAt",
+            "type": "string",
+            "description": "When it first goes out (UTC)"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it was not set up, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "okMade",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(dashboard ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "ifMade",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "sched",
+      "type": "flow.callGraph",
+      "title": "Schedule the weekly report",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-dashboards-scheduleReport",
+        "inputs": [
+          {
+            "id": "dashboard",
+            "name": "dashboard",
+            "type": "string",
+            "description": "The dashboard's id"
+          },
+          {
+            "id": "title",
+            "name": "title",
+            "type": "string",
+            "optional": true,
+            "description": "The report's name; the dashboard's title when left out"
+          },
+          {
+            "id": "frequency",
+            "name": "frequency",
+            "type": "string",
+            "description": "daily, weekly or monthly"
+          },
+          {
+            "id": "weekday",
+            "name": "weekday",
+            "type": "string",
+            "optional": true,
+            "description": "For weekly: mon, tue, wed, thu, fri, sat or sun"
+          },
+          {
+            "id": "monthDay",
+            "name": "monthDay",
+            "type": "number",
+            "optional": true,
+            "description": "For monthly: the day, 1 to 28"
+          },
+          {
+            "id": "hour",
+            "name": "hour",
+            "type": "number",
+            "description": "The hour it goes out, 0 to 23"
+          },
+          {
+            "id": "zone",
+            "name": "zone",
+            "type": "string",
+            "optional": true,
+            "description": "IANA time zone such as America/Chicago; UTC when left out"
+          },
+          {
+            "id": "emails",
+            "name": "emails",
+            "type": "json",
+            "optional": true,
+            "description": "The addresses to mail it to"
+          },
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "optional": true,
+            "description": "The caller's outgoing mail connection (mail.transport@1), needed with emails"
+          },
+          {
+            "id": "from",
+            "name": "from",
+            "type": "string",
+            "optional": true,
+            "description": "The address it comes from, needed with emails"
+          },
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string",
+            "optional": true,
+            "description": "The Nexus channel id to post it to"
+          },
+          {
+            "id": "summary",
+            "name": "summary",
+            "type": "bool",
+            "optional": true,
+            "description": "Whether to add a short written summary of what changed since the last send"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "report",
+            "name": "report",
+            "type": "string",
+            "optional": true,
+            "description": "The report's id, when made"
+          },
+          {
+            "id": "nextAt",
+            "name": "nextAt",
+            "type": "string",
+            "optional": true,
+            "description": "When it first goes out, RFC 3339"
+          },
+          {
+            "id": "problem",
+            "name": "problem",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was refused, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "chanName",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"#\" + pick.name"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "title": "Set up",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "dashboard",
+            "type": "string",
+            "description": "The dashboard sent"
+          },
+          {
+            "id": "report",
+            "type": "string",
+            "description": "The scheduled report's id"
+          },
+          {
+            "id": "channel",
+            "type": "string",
+            "description": "The channel it posts to"
+          },
+          {
+            "id": "nextAt",
+            "type": "string",
+            "description": "When it first goes out (UTC)"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it was not set up, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mkTpl",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"gtm\""
+      }
+    },
+    {
+      "id": "campaign",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Campaign analyst\""
+      }
+    },
+    {
+      "id": "weekly",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"weekly\""
+      }
+    },
+    {
+      "id": "wd",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(weekday ?? \"\") in [\"mon\",\"tue\",\"wed\",\"thu\",\"fri\",\"sat\",\"sun\"] ? weekday : \"mon\""
+      }
+    },
+    {
+      "id": "hr",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "number",
+        "expr": "hour == nil ? 9 : hour"
+      }
+    },
+    {
+      "id": "chanId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "pick.id"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chans",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "chans",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "chans"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifChan",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifChan",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "noChan",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "ifChan",
+        "pin": "false"
+      },
+      "to": {
+        "node": "noneOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneOut",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneOut",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneOut",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneOut",
+        "pin": "nextAt"
+      }
+    },
+    {
+      "from": {
+        "node": "noChan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneOut",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "dq",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "dq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dashes",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "dashes",
+        "pin": "records"
+      },
+      "to": {
+        "node": "have",
+        "pin": "dashes"
+      }
+    },
+    {
+      "from": {
+        "node": "ifChan",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ifDash",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "have",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifDash",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "dashes",
+        "pin": "records"
+      },
+      "to": {
+        "node": "oldId",
+        "pin": "dashes"
+      }
+    },
+    {
+      "from": {
+        "node": "ifDash",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keepOld",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "oldId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepOld",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "okMade",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifMade",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMade",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keepNew",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMade",
+        "pin": "false"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "nextAt"
+      }
+    },
+    {
+      "from": {
+        "node": "noDash",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chanName",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "didV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "chanName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "mkTpl",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "template"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "zone"
+      },
+      "to": {
+        "node": "make",
+        "pin": "zone"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifMade",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "dashboard"
+      },
+      "to": {
+        "node": "okMade",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "noDash",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "dashboard"
+      },
+      "to": {
+        "node": "keepNew",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "didV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "dashboard"
+      }
+    },
+    {
+      "from": {
+        "node": "campaign",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "weekly",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "frequency"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "weekday"
+      },
+      "to": {
+        "node": "wd",
+        "pin": "weekday"
+      }
+    },
+    {
+      "from": {
+        "node": "wd",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "weekday"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "hour"
+      },
+      "to": {
+        "node": "hr",
+        "pin": "hour"
+      }
+    },
+    {
+      "from": {
+        "node": "hr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "hour"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "zone"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "zone"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chanId",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "summary"
+      }
+    },
+    {
+      "from": {
+        "node": "sched",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sched",
+        "pin": "report"
+      },
+      "to": {
+        "node": "out",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "sched",
+        "pin": "nextAt"
+      },
+      "to": {
+        "node": "out",
+        "pin": "nextAt"
+      }
+    },
+    {
+      "from": {
+        "node": "sched",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "out",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "ifDash",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepOld",
+        "pin": "then"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepNew",
+        "pin": "then"
+      },
+      "to": {
+        "node": "sched",
+        "pin": "then"
+      }
+    }
+  ]
+}

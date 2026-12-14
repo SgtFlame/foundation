@@ -17,27 +17,37 @@ export interface ConfigEntry {
 
 const configLog = log.In('config')
 const empty: ConfigEntry = { loading: true }
+const none: ConfigEntry = { loading: false }
 
 class ConfigStore {
   private readonly entries = new Map<string, ConfigEntry>()
   private readonly listeners = new Set<() => void>()
   private stopEvents?: () => void
+  // Whether this client reads settings at all: a guest's (forge 68g-2) has
+  // none, so every section reads as empty and nothing asks the server
+  available = true
+
+  // A client without settings (the guest client) says so before rendering
+  unavailable() {
+    this.available = false
+  }
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
-    this.watch()
+    if (this.available) this.watch()
     return () => {
       this.listeners.delete(listener)
     }
   }
 
   entry(section: string, scope: Scope): ConfigEntry {
+    if (!this.available) return none
     return this.entries.get(key(section, scope)) ?? empty
   }
 
   // Loads a section unless it is cached or loading
   ensure(section: string, scope: Scope) {
-    if (!this.entries.has(key(section, scope))) void this.refresh(section, scope)
+    if (this.available && !this.entries.has(key(section, scope))) void this.refresh(section, scope)
   }
 
   async refresh(section: string, scope: Scope) {

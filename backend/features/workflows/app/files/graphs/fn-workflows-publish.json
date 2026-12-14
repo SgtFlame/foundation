@@ -1,0 +1,906 @@
+{
+  "id": "fn-workflows-publish",
+  "name": "Publish a workflow",
+  "description": "Publishes a workflow as its next version (workflows.workflow.publish, as the caller), then gives its agent the app roles its May use list names (\u003capp\u003e:\u003crole\u003e) and takes back those taken off the list, as the caller, who must be allowed to grant them (forge 50a-1): no workflow does more than its publisher could give it. Keeps what its agent holds in `granted`, and names every role that could not be given.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:workflows",
+  "variables": [
+    {
+      "id": "granted",
+      "name": "Granted",
+      "type": "json"
+    },
+    {
+      "id": "errors",
+      "name": "Errors",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "workflow",
+            "type": "string",
+            "description": "The workflow's id"
+          },
+          {
+            "id": "active",
+            "type": "bool",
+            "optional": true,
+            "description": "Turn it on (true) or off (false) as it is published; left as it is when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pubArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "active == nil ? {} : {active: active == true}"
+      }
+    },
+    {
+      "id": "publish",
+      "type": "live.sendCommand",
+      "title": "Publish the next version",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "workflows.workflow.publish"
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "title": "It was refused",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it cannot be published"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wf",
+      "type": "records.get",
+      "title": "The workflow as published",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfWorkflow"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let want = filter(map(wf?.roles ?? [], trim(string(#))), # != \"\");\nlet had = map(wf?.granted ?? [], string(#));\n{grant: filter(want, !(# in had)), revoke: filter(had, !(# in want)), keep: filter(had, # in want)}"
+      }
+    },
+    {
+      "id": "keepAll",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.keep"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "[]"
+      }
+    },
+    {
+      "id": "setKeep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "variable": "granted",
+        "type": "json"
+      }
+    },
+    {
+      "id": "setNone",
+      "type": "data.setVariable",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "variable": "errors",
+        "type": "json"
+      }
+    },
+    {
+      "id": "grantList",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.grant"
+      }
+    },
+    {
+      "id": "grantEach",
+      "type": "flow.forEach",
+      "title": "Each role to give",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "give",
+      "type": "authz.grantRole",
+      "title": "Give the agent the role",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "gotV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "granted",
+        "type": "json"
+      }
+    },
+    {
+      "id": "gotPlus",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "concat(got ?? [], [item])"
+      }
+    },
+    {
+      "id": "setGot",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "variable": "granted",
+        "type": "json"
+      }
+    },
+    {
+      "id": "errV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "errors",
+        "type": "json"
+      }
+    },
+    {
+      "id": "errPlus",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "concat(errs ?? [], [item + \": \" + why])"
+      }
+    },
+    {
+      "id": "setErr",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "variable": "errors",
+        "type": "json"
+      }
+    },
+    {
+      "id": "revokeList",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.revoke"
+      }
+    },
+    {
+      "id": "revokeEach",
+      "type": "flow.forEach",
+      "title": "Each role taken off the list",
+      "position": {
+        "x": 2380,
+        "y": 400
+      }
+    },
+    {
+      "id": "take",
+      "type": "authz.revokeRole",
+      "title": "Take the role back",
+      "position": {
+        "x": 2720,
+        "y": 400
+      }
+    },
+    {
+      "id": "gotV2",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "granted",
+        "type": "json"
+      }
+    },
+    {
+      "id": "stillPlus",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "why contains \"do not hold\" ? (got ?? []) : concat(got ?? [], [item])"
+      }
+    },
+    {
+      "id": "setStill",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "variable": "granted",
+        "type": "json"
+      }
+    },
+    {
+      "id": "finalGranted",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "variable": "granted",
+        "type": "json"
+      }
+    },
+    {
+      "id": "finalErrors",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "variable": "errors",
+        "type": "json"
+      }
+    },
+    {
+      "id": "keepArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"wfWorkflow\", set: {granted: granted ?? []}}"
+      }
+    },
+    {
+      "id": "keepGranted",
+      "type": "live.sendCommand",
+      "title": "Keep what its agent holds",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "version",
+            "type": "number",
+            "description": "The version now running"
+          },
+          {
+            "id": "granted",
+            "type": "json",
+            "description": "The roles its agent holds, each \u003capp\u003e:\u003crole\u003e"
+          },
+          {
+            "id": "problems",
+            "type": "json",
+            "description": "Each role that could not be given or taken back, with why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "version",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(wf?.version ?? 0)"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "active"
+      },
+      "to": {
+        "node": "pubArgs",
+        "pin": "active"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "publish",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "workflow"
+      },
+      "to": {
+        "node": "publish",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "pubArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "publish",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "publish",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "publish",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "workflow"
+      },
+      "to": {
+        "node": "wf",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wf",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "wf"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepAll",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "publish",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "setKeep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepAll",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setKeep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setKeep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "setNone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setNone",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "setNone",
+        "pin": "then"
+      },
+      "to": {
+        "node": "grantEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "grantList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "grantEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "give",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "workflow"
+      },
+      "to": {
+        "node": "give",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "grantEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "give",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "gotV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "gotPlus",
+        "pin": "got"
+      }
+    },
+    {
+      "from": {
+        "node": "grantEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "gotPlus",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "give",
+        "pin": "then"
+      },
+      "to": {
+        "node": "setGot",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "gotPlus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setGot",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "errV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errPlus",
+        "pin": "errs"
+      }
+    },
+    {
+      "from": {
+        "node": "grantEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "errPlus",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "give",
+        "pin": "error"
+      },
+      "to": {
+        "node": "errPlus",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "give",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "setErr",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "errPlus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setErr",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revokeList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "grantEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "revokeEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "revokeList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revokeEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "revokeEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "take",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "workflow"
+      },
+      "to": {
+        "node": "take",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "revokeEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "take",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "gotV2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stillPlus",
+        "pin": "got"
+      }
+    },
+    {
+      "from": {
+        "node": "revokeEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "stillPlus",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "take",
+        "pin": "error"
+      },
+      "to": {
+        "node": "stillPlus",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "take",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "setStill",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stillPlus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setStill",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "finalGranted",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepArgs",
+        "pin": "granted"
+      }
+    },
+    {
+      "from": {
+        "node": "revokeEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "keepGranted",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "workflow"
+      },
+      "to": {
+        "node": "keepGranted",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "keepArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepGranted",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "wf",
+        "pin": "record"
+      },
+      "to": {
+        "node": "version",
+        "pin": "wf"
+      }
+    },
+    {
+      "from": {
+        "node": "keepGranted",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepGranted",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "version",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "version"
+      }
+    },
+    {
+      "from": {
+        "node": "finalGranted",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "granted"
+      }
+    },
+    {
+      "from": {
+        "node": "finalErrors",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "problems"
+      }
+    }
+  ]
+}

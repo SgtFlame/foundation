@@ -1,0 +1,112 @@
+{
+  "id": "crmCompanyNews",
+  "name": "Company news",
+  "owner": "app:crm",
+  "description": "A press release, news item, blog post, event or job posting of a company, found by research on its own website (forge 63l-2): one per URL per company, with a one-sentence summary and why it matters to a salesperson. Made by the CRM app's research only; reps read them and may delete one.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "company",
+      "name": "Company",
+      "type": "relation",
+      "description": "Whose news it is",
+      "required": true,
+      "relation": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "Its headline",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "url",
+      "name": "URL",
+      "type": "text",
+      "description": "The page it is on",
+      "required": true
+    },
+    {
+      "id": "date",
+      "name": "Date",
+      "type": "date",
+      "description": "When it was published"
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What it is",
+      "options": [
+        {
+          "id": "press",
+          "name": "Press release"
+        },
+        {
+          "id": "news",
+          "name": "News"
+        },
+        {
+          "id": "blog",
+          "name": "Blog post"
+        },
+        {
+          "id": "event",
+          "name": "Event"
+        },
+        {
+          "id": "hiring",
+          "name": "Hiring"
+        }
+      ]
+    },
+    {
+      "id": "summary",
+      "name": "Summary",
+      "type": "longText",
+      "description": "What it says, in a sentence",
+      "searchable": true
+    },
+    {
+      "id": "whyItMatters",
+      "name": "Why it matters",
+      "type": "text",
+      "description": "How it bears on selling to the company, in a sentence"
+    },
+    {
+      "id": "source",
+      "name": "Source",
+      "type": "text",
+      "description": "Where research found it: website, or linkedin"
+    },
+    {
+      "id": "foundAt",
+      "name": "Found at",
+      "type": "dateTime",
+      "description": "When research found it"
+    },
+    {
+      "id": "announce",
+      "name": "Announce",
+      "type": "bool",
+      "description": "A new press release on a company researched before: its owner is notified"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_company",
+      "fields": [
+        "company",
+        "date"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.owner || principal.hasRole('manager', 'tenant')",
+    "update": "principal.kind == 'app' || principal.owner || principal.hasRole('manager', 'tenant')"
+  }
+}

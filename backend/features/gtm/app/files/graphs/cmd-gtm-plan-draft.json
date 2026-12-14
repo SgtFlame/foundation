@@ -1,14 +1,14 @@
 {
   "id": "cmd-gtm-plan-draft",
   "name": "gtm.plan.draft",
-  "description": "Makes a draft go-to-market plan at the target id with its segments, personas, offers, channels, competitors, goals and decisions, all in one commit, so it can be reviewed whole and kept (plan.adopt) or removed whole (plan.discard). Each record's id is the plan's with a suffix (\u003cplan\u003e-seg0 …); a persona names its segment by name. The GTM strategist's draftPlan tool sends it.",
+  "description": "Makes a draft go-to-market plan at the target id with its segments, personas, offers, channels, competitors, goals, decisions and campaigns, all in one commit, so it can be reviewed whole and kept (plan.adopt) or removed whole (plan.discard). Each record's id is the plan's with a suffix (\u003cplan\u003e-seg0 …); a persona names its segment by name, a campaign its channel and goal by name (forge 62l-1). The GTM strategist's draftPlan tool sends it.",
   "kind": "command",
   "version": 1,
   "owner": "app:gtm",
   "spec": {
     "command": "plan.draft",
     "title": "Draft a plan",
-    "description": "Makes a draft plan (the target is its new id) named name with its records in one commit: segments, personas (each naming a segment by name), offers, channels, competitors, goals and decisions, at most 12 of each. Marketers only.",
+    "description": "Makes a draft plan (the target is its new id) named name with its records in one commit: segments, personas (each naming a segment by name), offers, channels, competitors, goals, decisions and campaigns (each naming its channel and goal by name), at most 12 of each. Marketers only.",
     "args": {
       "type": "object",
       "properties": {
@@ -201,6 +201,40 @@
               "question"
             ]
           }
+        },
+        "campaigns": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "Campaigns, one per channel or more, [{name, channel (a channel's name), goal (a goal's name), start, end (dates such as 2027-01-15), budget (a decimal), utm}]",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "channel": {
+                "type": "string"
+              },
+              "goal": {
+                "type": "string"
+              },
+              "start": {
+                "type": "string"
+              },
+              "end": {
+                "type": "string"
+              },
+              "budget": {
+                "type": "string"
+              },
+              "utm": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
         }
       },
       "required": [
@@ -252,7 +286,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let t = target;\nlet segs = args.segments ?? [];\nlet segKey = map(segs, lower(trim(#.name ?? \"\")));\nlet name = trim(args.name ?? \"\");\nlet owner = user == \"\" ? nil : user;\n{problem: plan != nil ? \"there is already a plan \" + t\n   : name == \"\" ? \"give the plan a name\" : \"\",\n plan: {name: name, period: args.period, summary: args.summary, status: \"draft\", owner: owner},\n segments: map(segs, ({id: t + \"-seg\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), description: #.description, pains: #.pains, triggers: #.triggers}})),\n personas: map(args.personas ?? [], { let p = #; let i = findIndex(segKey, # == lower(trim(p.segment ?? \"\"))); {id: t + \"-per\" + string(#index), values: {plan: t, name: trim(p.name ?? \"\"), segment: i \u003e= 0 ? t + \"-seg\" + string(i) : nil, role: p.role, goals: p.goals, objections: p.objections}} }),\n offers: map(args.offers ?? [], ({id: t + \"-off\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), price: (#.price ?? \"\") == \"\" ? nil : #.price, value: #.value}})),\n channels: map(args.channels ?? [], ({id: t + \"-chn\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), kind: #.kind in [\"outbound\", \"email\", \"social\", \"search\", \"paid\", \"events\", \"partners\", \"community\"] ? #.kind : \"outbound\", owner: owner, notes: #.notes}})),\n competitors: map(args.competitors ?? [], ({id: t + \"-cmp\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), website: #.website, strengths: #.strengths, weaknesses: #.weaknesses}})),\n goals: map(args.goals ?? [], ({id: t + \"-goal\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), target: #.target, period: #.period, measure: #.measure == \"sum\" ? \"sum\" : \"count\", entity: #.entity, where: #.where, filter: #.filter, field: #.field}})),\n decisions: map(args.decisions ?? [], ({id: t + \"-dec\" + string(#index), values: {plan: t, question: trim(#.question ?? \"\"), choice: #.choice, decidedBy: owner, decidedAt: clock}}))}",
+        "expr": "let t = target;\nlet segs = args.segments ?? [];\nlet segKey = map(segs, lower(trim(#.name ?? \"\")));\nlet chnKey = map(args.channels ?? [], lower(trim(#.name ?? \"\")));\nlet goalKey = map(args.goals ?? [], lower(trim(#.name ?? \"\")));\nlet name = trim(args.name ?? \"\");\nlet owner = user == \"\" ? nil : user;\n{problem: plan != nil ? \"there is already a plan \" + t\n   : name == \"\" ? \"give the plan a name\" : \"\",\n plan: {name: name, period: args.period, summary: args.summary, status: \"draft\", owner: owner},\n segments: map(segs, ({id: t + \"-seg\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), description: #.description, pains: #.pains, triggers: #.triggers}})),\n personas: map(args.personas ?? [], { let p = #; let i = findIndex(segKey, # == lower(trim(p.segment ?? \"\"))); {id: t + \"-per\" + string(#index), values: {plan: t, name: trim(p.name ?? \"\"), segment: i \u003e= 0 ? t + \"-seg\" + string(i) : nil, role: p.role, goals: p.goals, objections: p.objections}} }),\n offers: map(args.offers ?? [], ({id: t + \"-off\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), price: (#.price ?? \"\") == \"\" ? nil : #.price, value: #.value}})),\n channels: map(args.channels ?? [], ({id: t + \"-chn\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), kind: #.kind in [\"outbound\", \"email\", \"social\", \"search\", \"paid\", \"events\", \"partners\", \"community\"] ? #.kind : \"outbound\", owner: owner, notes: #.notes}})),\n competitors: map(args.competitors ?? [], ({id: t + \"-cmp\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), website: #.website, strengths: #.strengths, weaknesses: #.weaknesses}})),\n goals: map(args.goals ?? [], ({id: t + \"-goal\" + string(#index), values: {plan: t, name: trim(#.name ?? \"\"), target: #.target, period: #.period, measure: #.measure == \"sum\" ? \"sum\" : \"count\", entity: #.entity, where: #.where, filter: #.filter, field: #.field}})),\n decisions: map(args.decisions ?? [], ({id: t + \"-dec\" + string(#index), values: {plan: t, question: trim(#.question ?? \"\"), choice: #.choice, decidedBy: owner, decidedAt: clock}})),\n campaigns: map(args.campaigns ?? [], { let c = #; let ci = findIndex(chnKey, # == lower(trim(c.channel ?? \"\"))); let gi = findIndex(goalKey, # == lower(trim(c.goal ?? \"\"))); {id: t + \"-cam\" + string(#index), values: {plan: t, name: trim(c.name ?? \"\"), channel: (ci ?? -1) \u003e= 0 ? t + \"-chn\" + string(ci) : nil, goal: (gi ?? -1) \u003e= 0 ? t + \"-goal\" + string(gi) : nil, status: \"planned\", start: (c.start ?? \"\") == \"\" ? nil : c.start, end: (c.end ?? \"\") == \"\" ? nil : c.end, budget: (c.budget ?? \"\") == \"\" ? nil : c.budget, utm: c.utm, owner: owner}} })}",
         "type": "json"
       }
     },
@@ -710,6 +744,62 @@
       },
       "config": {
         "entity": "gtmDecision"
+      }
+    },
+    {
+      "id": "camList",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 2000
+      },
+      "config": {
+        "expr": "plan.campaigns",
+        "type": "json"
+      }
+    },
+    {
+      "id": "camEach",
+      "type": "flow.forEach",
+      "title": "Make each of its campaigns",
+      "position": {
+        "x": 4080,
+        "y": 600
+      }
+    },
+    {
+      "id": "camId",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "camV",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "camMake",
+      "type": "records.create",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmCampaign"
       }
     }
   ],
@@ -1421,6 +1511,86 @@
       },
       "to": {
         "node": "decMake",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "decEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "camEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "camList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "camList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "camEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "camEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "camMake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "camEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "camId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "camId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "camMake",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "camEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "camV",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "camV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "camMake",
         "pin": "values"
       }
     }

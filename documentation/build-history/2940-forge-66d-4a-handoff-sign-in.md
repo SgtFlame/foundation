@@ -1,0 +1,2 @@
+## Forge 66d-4a: hand-off sign-ins
+A tenant connection can be signed in by someone without a session (`oauth.StartHandoff`/`FinishHandoff`, the state keyed by tenant and bound to the starting browser by a nonce cookie, tokens kept as the service principal; the OAuth callback is on the public route group), [Connectors.md](Connectors.md) › *Changed in forge 66d-4a*. A page that starts one checks who may sign the connection in first.

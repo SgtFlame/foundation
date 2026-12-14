@@ -1,0 +1,2543 @@
+{
+  "id": "fn-clients-makeReport",
+  "name": "Make a client's monthly report",
+  "description": "Makes or refreshes a client's report for a month (forge 66e-1), as the caller: reads the month's numbers (days in UTC) from the client's account days (cwAccountDay: followers on each account's last day read and their change from its first, reach, impressions and engagements summed) and its published posts (gtmSocialPost by company and publishedAt) against the posts its retainer holds, keeps them in a cwReport at the key \u003cclient\u003e-\u003cmonth\u003e, and makes the report's page under the client's Reports page from the monthly report template: live figures bound to the report, engagements by network, the most liked posts, and the sections What happened, What worked and Next month, which the report agent (clients-reportWriter) fills as the caller's suggestions, named Report writer, unless write is false. The page is made once (a retry finds it by its title under Reports) with its bound values written; a draft's numbers are read again, a sent report's never. Needs the client's Docs pages (clients.makeSpace).",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "variables": [
+    {
+      "id": "sections",
+      "name": "The writer's sections",
+      "type": "json"
+    },
+    {
+      "id": "dropped",
+      "name": "Sections left out",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "month",
+            "type": "string",
+            "optional": true,
+            "description": "The month, YYYY-MM; last month (UTC) when left out"
+          },
+          {
+            "id": "write",
+            "type": "bool",
+            "optional": true,
+            "description": "Have the report agent write What happened, What worked and Next month as suggestions when the page is made; true when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "range",
+      "type": "data.expression",
+      "title": "The month, its days and the report's key",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let cid = string(client?._id ?? \"\");\nlet m = trim(string(month ?? \"\"));\nlet t = date(clock).UTC();\nlet lm = t.AddDate(0, 0, -t.Day()).Format(\"2006-01\");\nlet mm = len(m) == 7 \u0026\u0026 m[4:5] == \"-\" ? m : lm;\nlet y = int(mm[0:4]);\nlet n = int(mm[5:7]);\nlet ny = n == 12 ? y + 1 : y;\nlet nn = n == 12 ? 1 : n + 1;\nlet next = string(ny) + \"-\" + (nn \u003c 10 ? \"0\" : \"\") + string(nn);\n{client: cid, month: mm, key: cid + \"-\" + mm, name: date(mm + \"-01T00:00:00Z\").Format(\"January 2006\"),\n from: mm + \"-01T00:00:00Z\", to: next + \"-01T00:00:00Z\", first: mm + \"-01\", last: next + \"-01\",\n home: string(client?.home ?? \"\"), reports: string(client?.reportsPage ?? \"\")}"
+      }
+    },
+    {
+      "id": "homeQ",
+      "type": "data.expression",
+      "title": "The client's Docs page (Docs is optional, so the type is named here)",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"docsPage\", where: {_id: range.home == \"\" ? \"none\" : range.home}, limit: 1}"
+      }
+    },
+    {
+      "id": "homeRows",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "reportsQ",
+      "type": "data.expression",
+      "title": "Its Reports page",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "range.reports != \"\" ? {entity: \"docsPage\", where: {_id: range.reports}, limit: 1} : {entity: \"docsPage\", where: {parent: range.home == \"\" ? \"none\" : range.home, title: \"Reports\"}, limit: 5}"
+      }
+    },
+    {
+      "id": "reportsRows",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "existQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwReport\", where: {key: range.key}, limit: 1}"
+      }
+    },
+    {
+      "id": "existRows",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "daysQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwAccountDay\", where: {client: range.client == \"\" ? \"none\" : range.client},\n filter: {\"and\": [{field: \"day\", op: \"gte\", value: range.first}, {field: \"day\", op: \"lt\", value: range.last}]},\n fields: [\"account\", \"day\", \"network\", \"followers\", \"reach\", \"impressions\", \"engagements\"], limit: 5000}"
+      }
+    },
+    {
+      "id": "dayRows",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "postsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmSocialPost\", where: {company: range.client == \"\" ? \"none\" : range.client, status: \"published\"},\n filter: {\"and\": [{field: \"publishedAt\", op: \"gte\", value: range.from}, {field: \"publishedAt\", op: \"lt\", value: range.to}]},\n fields: [\"network\", \"publishedAt\", \"text\", \"likes\", \"reposts\", \"replies\"], limit: 2000}"
+      }
+    },
+    {
+      "id": "postRows",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "linesQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwRetainer\", where: {client: range.client == \"\" ? \"none\" : range.client}, limit: 100}"
+      }
+    },
+    {
+      "id": "lineRows",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "check",
+      "type": "data.expression",
+      "title": "What stops it",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let reps = filter(reports ?? [], string(#.trashedAt ?? \"\") == \"\");\nlet rep = len(reps) \u003e 0 ? reps[0] : nil;\nlet ex = len(existing ?? []) \u003e 0 ? existing[0] : nil;\n{problem: range.client == \"\" ? \"There is no client \" + string(clientId ?? \"\") + \" that you may read.\" :\n   range.home == \"\" ? \"The client has no Docs pages yet: make its client space with Docs first.\" :\n   len(home ?? []) == 0 ? \"You may not read the client's Docs pages.\" :\n   rep == nil ? \"The client's page has no Reports page under it.\" : \"\",\n volume: len(home ?? []) \u003e 0 ? string(home[0].volume ?? \"\") : \"\",\n reports: rep, reportsId: string(rep?._id ?? \"\"),\n existing: ex, sent: string(ex?.status ?? \"\") == \"sent\", page: string(ex?.page ?? \"\")}"
+      }
+    },
+    {
+      "id": "figures",
+      "type": "data.expression",
+      "title": "The month's numbers",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rows = days ?? [];\nlet g = groupBy(rows, string(#.account));\nlet accs = map(keys(g), { let a = sortBy(g[#], string(#.day)); let f = filter(a, #.followers != nil);\n  ({first: len(f) \u003e 0 ? float(f[0].followers) : 0.0, last: len(f) \u003e 0 ? float(f[len(f) - 1].followers) : 0.0, has: len(f) \u003e 0}) });\nlet withF = filter(accs, #.has);\nlet reach = sum(map(rows, float(#.reach ?? 0)));\nlet imp = sum(map(rows, float(#.impressions ?? 0)));\nlet eng = sum(map(rows, float(#.engagements ?? 0)));\nlet lines = filter(retainer ?? [], #.kind == \"post\" \u0026\u0026 string(#.from ?? \"\") \u003c range.last \u0026\u0026 (string(#.until ?? \"\") == \"\" || string(#.until) \u003e= range.first));\n{followers: sum(map(withF, #.last)), followersChange: sum(map(withF, #.last - #.first)),\n reach: reach, impressions: imp, engagements: eng,\n engagementRate: imp \u003e 0 ? round(eng * 1000.0 / imp) / 10.0 : 0.0,\n posts: float(len(posts ?? [])), postsPlanned: sum(map(lines, float(#.perMonth ?? 0))), accounts: float(len(keys(g)))}"
+      }
+    },
+    {
+      "id": "prevQ",
+      "type": "data.expression",
+      "title": "Last month's report",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let y = int(range.month[0:4]); let n = int(range.month[5:7]);\nlet pm = n == 1 ? string(y - 1) + \"-12\" : string(y) + \"-\" + (n - 1 \u003c 10 ? \"0\" : \"\") + string(n - 1);\n{entity: \"cwReport\", where: {key: range.client + \"-\" + pm}, limit: 1}"
+      }
+    },
+    {
+      "id": "prevRows",
+      "type": "records.query",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "facts",
+      "type": "data.expression",
+      "title": "The month as the report agent reads it",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let nums = {followers: figures.followers, followersGained: figures.followersChange, reach: figures.reach, impressions: figures.impressions,\n  engagements: figures.engagements, engagementRatePer100Impressions: figures.engagementRate, postsPublished: figures.posts, postsInRetainer: figures.postsPlanned};\nlet p = len(prev ?? []) \u003e 0 ? prev[0] : nil;\nlet prevNums = p == nil ? nil : {followers: p.followers, followersGained: p.followersChange, reach: p.reach, impressions: p.impressions,\n  engagements: p.engagements, engagementRatePer100Impressions: p.engagementRate, postsPublished: p.posts};\nlet top = take(sortBy(posts ?? [], -float(#.likes ?? 0)), 10);\nlet ps = map(top, ({id: string(#._id), text: string(#.text ?? \"\"), network: string(#.network ?? \"\"), likes: #.likes ?? 0, reposts: #.reposts ?? 0, replies: #.replies ?? 0}));\nlet vals = concat(values(nums), prevNums == nil ? [] : values(prevNums), flatten(map(ps, [#.likes, #.reposts, #.replies])), [float(int(range.month[0:4])), 100.0]);\n{client: string(client?.name ?? \"\"), month: range.name, numbers: nums, last: prevNums, posts: ps,\n allowed: map(filter(vals, # != nil), string(#))}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "check.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "check.problem"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sent",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "check.sent"
+      }
+    },
+    {
+      "id": "sentIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "fresh",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "repId",
+      "type": "data.expression",
+      "title": "The report's id",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "check.existing != nil ? string(check.existing._id) : string(id)"
+      }
+    },
+    {
+      "id": "keptPage",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "check.page"
+      }
+    },
+    {
+      "id": "keptStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"sent\""
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "[]"
+      }
+    },
+    {
+      "id": "kept",
+      "type": "flow.return",
+      "title": "Sent already, its numbers kept",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "report",
+            "type": "string",
+            "description": "The report's id (cwReport)"
+          },
+          {
+            "id": "page",
+            "type": "string",
+            "description": "Its page's id"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "made (its page made now), refreshed (a draft's numbers read again) or sent (sent already, kept as it was)"
+          },
+          {
+            "id": "problems",
+            "type": "json",
+            "description": "The page's bound blocks whose values could not be written, and why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "begin",
+      "type": "flow.sequence",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "isNew",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "check.existing == nil"
+      }
+    },
+    {
+      "id": "newIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "title": "The report's values",
+      "position": {
+        "x": 2040,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{key: range.key, name: range.name, client: range.client, month: range.month, status: \"draft\",\n followers: figures.followers, followersChange: figures.followersChange, reach: figures.reach, impressions: figures.impressions,\n engagements: figures.engagements, engagementRate: figures.engagementRate, posts: figures.posts, postsPlanned: figures.postsPlanned,\n accounts: figures.accounts, by: string(user ?? \"\") == \"\" ? nil : string(user), madeAt: date(clock).UTC().Format(\"2006-01-02T15:04:05Z\")}"
+      }
+    },
+    {
+      "id": "createArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwReport\", values: vals}"
+      }
+    },
+    {
+      "id": "create",
+      "type": "live.sendCommand",
+      "title": "Keep the report",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "updateArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwReport\", set: vals}"
+      }
+    },
+    {
+      "id": "update",
+      "type": "live.sendCommand",
+      "title": "Read its numbers again",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "writeWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"The report could not be kept: \" + string(error ?? \"\")"
+      }
+    },
+    {
+      "id": "writeRefused",
+      "type": "flow.return",
+      "title": "Not kept",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "writeWhy2",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"The report could not be kept: \" + string(error ?? \"\")"
+      }
+    },
+    {
+      "id": "writeRefused2",
+      "type": "flow.return",
+      "title": "Not kept again",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "needPage",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "check.page == \"\""
+      }
+    },
+    {
+      "id": "pageIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 200
+      }
+    },
+    {
+      "id": "refreshedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"refreshed\""
+      }
+    },
+    {
+      "id": "refreshed",
+      "type": "flow.return",
+      "title": "Its numbers read again",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "report",
+            "type": "string",
+            "description": "The report's id (cwReport)"
+          },
+          {
+            "id": "page",
+            "type": "string",
+            "description": "Its page's id"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "made (its page made now), refreshed (a draft's numbers read again) or sent (sent already, kept as it was)"
+          },
+          {
+            "id": "problems",
+            "type": "json",
+            "description": "The page's bound blocks whose values could not be written, and why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "foundQ",
+      "type": "data.expression",
+      "title": "Its page, when a retry made it already",
+      "position": {
+        "x": 2040,
+        "y": 1800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"docsPage\", where: {parent: check.reportsId == \"\" ? \"none\" : check.reportsId, title: range.name}, limit: 5}"
+      }
+    },
+    {
+      "id": "foundRows",
+      "type": "records.query",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "foundId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "let live = filter(rows ?? [], string(#.trashedAt ?? \"\") == \"\"); len(live) \u003e 0 ? string(live[0]._id) : \"\""
+      }
+    },
+    {
+      "id": "found",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "foundId != \"\""
+      }
+    },
+    {
+      "id": "foundIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 600
+      }
+    },
+    {
+      "id": "linkFoundArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwReport\", set: {page: foundId}}"
+      }
+    },
+    {
+      "id": "linkFound",
+      "type": "live.sendCommand",
+      "title": "Link the page found",
+      "position": {
+        "x": 4080,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "madeStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"made\""
+      }
+    },
+    {
+      "id": "madeFound",
+      "type": "flow.return",
+      "title": "Its page linked",
+      "position": {
+        "x": 4420,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "report",
+            "type": "string",
+            "description": "The report's id (cwReport)"
+          },
+          {
+            "id": "page",
+            "type": "string",
+            "description": "Its page's id"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "made (its page made now), refreshed (a draft's numbers read again) or sent (sent already, kept as it was)"
+          },
+          {
+            "id": "problems",
+            "type": "json",
+            "description": "The page's bound blocks whose values could not be written, and why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "newPage",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 1600
+      }
+    },
+    {
+      "id": "pageId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(id)"
+      }
+    },
+    {
+      "id": "markdown",
+      "type": "data.expression",
+      "title": "The monthly report template",
+      "position": {
+        "x": 1020,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "let k = range.key;\nlet fig = \"```boundFigure\\n\";\nlet tab = \"```boundTable\\n\";\nlet end = \"\\n```\\n\\n\";\nlet figs = [[\"Followers at the end of the month\", \"followers\"], [\"Followers gained\", \"followersChange\"], [\"Reach\", \"reach\"], [\"Engagements\", \"engagements\"],\n  [\"Engagement rate (per 100 impressions)\", \"engagementRate\"], [\"Posts published\", \"posts\"], [\"Posts in the retainer\", \"postsPlanned\"]];\nlet numbers = join(map(figs, fig + toJSON(({title: #[0], binding: {entity: \"cwReport\", where: {key: k}, aggregates: [{op: \"sum\", field: #[1]}]}})) + end), \"\");\nlet inMonth = {\"and\": [{field: \"day\", op: \"gte\", value: range.first}, {field: \"day\", op: \"lt\", value: range.last}]};\nlet postsIn = {\"and\": [{field: \"publishedAt\", op: \"gte\", value: range.from}, {field: \"publishedAt\", op: \"lt\", value: range.to}]};\n\"Results for \" + string(client?.name ?? \"\") + \" in \" + range.name + \". The figures below are kept with this report; days are counted in UTC.\\n\\n\" +\n\"## The month in numbers\\n\\n\" +\nnumbers +\n\"## By network\\n\\n\" +\nfig + toJSON({title: \"Engagements by network\", binding: {entity: \"cwAccountDay\", where: {client: range.client}, filter: inMonth, groupBy: \"network\", aggregates: [{op: \"sum\", field: \"engagements\"}]}}) + end +\n\"## Best posts\\n\\n\" +\ntab + toJSON({title: \"Best posts, most liked first\", binding: {entity: \"gtmSocialPost\", where: {company: range.client, status: \"published\"}, filter: postsIn, sort: [{field: \"likes\", desc: true}, {field: \"reposts\", desc: true}], columns: [\"text\", \"network\", \"publishedAt\", \"engagements\", \"likes\", \"reposts\", \"replies\"], limit: 5}}) + end +\n\"## What happened\\n\\n## What worked\\n\\n## Next month\\n\""
+      }
+    },
+    {
+      "id": "pageSeq",
+      "type": "flow.sequence",
+      "position": {
+        "x": 4080,
+        "y": 600
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "wantWrite",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "write ?? true"
+      }
+    },
+    {
+      "id": "writeIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4420,
+        "y": 600
+      }
+    },
+    {
+      "id": "writer",
+      "type": "flow.callGraph",
+      "title": "The report agent writes its sections",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "graph": "clients-reportWriter",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "facts",
+            "name": "facts",
+            "type": "json",
+            "description": "The month: {client, month, numbers, last (last month's numbers, or null), posts: [{id, text, network, likes, reposts, replies}], allowed: [numbers it may state, as text]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "sections",
+            "name": "sections",
+            "type": "json",
+            "optional": true,
+            "description": "[{section, markdown}] for Create page file's suggest"
+          },
+          {
+            "id": "dropped",
+            "name": "dropped",
+            "type": "json",
+            "optional": true,
+            "description": "The sections left out for stating numbers the facts do not hold: [{section, numbers}]"
+          },
+          {
+            "id": "cites",
+            "name": "cites",
+            "type": "json",
+            "optional": true,
+            "description": "The posts it says it cites"
+          }
+        ]
+      }
+    },
+    {
+      "id": "keepSections",
+      "type": "data.setVariable",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "variable": "sections",
+        "type": "json"
+      }
+    },
+    {
+      "id": "keepDropped",
+      "type": "data.setVariable",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "variable": "dropped",
+        "type": "json"
+      }
+    },
+    {
+      "id": "sectionsV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1800
+      },
+      "config": {
+        "variable": "sections",
+        "type": "json"
+      }
+    },
+    {
+      "id": "droppedV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2000
+      },
+      "config": {
+        "variable": "dropped",
+        "type": "json"
+      }
+    },
+    {
+      "id": "writerName",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Report writer\""
+      }
+    },
+    {
+      "id": "madeProblems",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "concat(problems ?? [], map(dropped ?? [], \"The report agent's \" + string(#.section) + \" was left out: it stated \" + join(map(#.numbers, string(#)), \", \") + \", which the report does not hold\"))"
+      }
+    },
+    {
+      "id": "file",
+      "type": "docs.createPageFile",
+      "title": "The page's file, its figures written",
+      "position": {
+        "x": 4420,
+        "y": 800
+      }
+    },
+    {
+      "id": "written",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "volume",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 2000
+      },
+      "config": {
+        "type": "string",
+        "expr": "check.volume"
+      }
+    },
+    {
+      "id": "reportsRec",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 2200
+      },
+      "config": {
+        "type": "json",
+        "expr": "check.reports"
+      }
+    },
+    {
+      "id": "addArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{volume: check.volume, parent: check.reportsId, title: range.name, file: file}"
+      }
+    },
+    {
+      "id": "add",
+      "type": "live.sendCommand",
+      "title": "Add the page under Reports",
+      "position": {
+        "x": 5100,
+        "y": 200
+      },
+      "config": {
+        "command": "docs.page.add"
+      }
+    },
+    {
+      "id": "undo",
+      "type": "docs.removePageFile",
+      "position": {
+        "x": 5440,
+        "y": 200
+      }
+    },
+    {
+      "id": "addWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 5440,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"The page could not be added: \" + string(error ?? \"\")"
+      }
+    },
+    {
+      "id": "addRefused",
+      "type": "flow.return",
+      "title": "Page refused",
+      "position": {
+        "x": 5780,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "linkArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwReport\", set: {page: pageId}}"
+      }
+    },
+    {
+      "id": "link",
+      "type": "live.sendCommand",
+      "title": "Link the page",
+      "position": {
+        "x": 5440,
+        "y": 600
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "made",
+      "type": "flow.return",
+      "title": "Made",
+      "position": {
+        "x": 5780,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "report",
+            "type": "string",
+            "description": "The report's id (cwReport)"
+          },
+          {
+            "id": "page",
+            "type": "string",
+            "description": "Its page's id"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "made (its page made now), refreshed (a draft's numbers read again) or sent (sent already, kept as it was)"
+          },
+          {
+            "id": "problems",
+            "type": "json",
+            "description": "The page's bound blocks whose values could not be written, and why"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "range",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "month"
+      },
+      "to": {
+        "node": "range",
+        "pin": "month"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "range",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "homeQ",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "homeQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "homeRows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reportsQ",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "reportsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reportsRows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "existQ",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "existQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "existRows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "daysQ",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "daysQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dayRows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postsQ",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "postsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postRows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linesQ",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "linesQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lineRows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "check",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "check",
+        "pin": "clientId"
+      }
+    },
+    {
+      "from": {
+        "node": "homeRows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "check",
+        "pin": "home"
+      }
+    },
+    {
+      "from": {
+        "node": "reportsRows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "check",
+        "pin": "reports"
+      }
+    },
+    {
+      "from": {
+        "node": "existRows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "check",
+        "pin": "existing"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "figures",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "dayRows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "figures",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "postRows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "figures",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "lineRows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "figures",
+        "pin": "retainer"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sent",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "sentIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sentIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "repId",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "fresh",
+        "pin": "id"
+      },
+      "to": {
+        "node": "repId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keptPage",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "sentIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "repId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "keptPage",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "keptStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "sentIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "begin",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isNew",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "begin",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "newIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isNew",
+        "pin": "value"
+      },
+      "to": {
+        "node": "newIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "figures",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "figures"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "values",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "values",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "vals"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updateArgs",
+        "pin": "vals"
+      }
+    },
+    {
+      "from": {
+        "node": "newIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "repId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "createArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "newIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "repId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "updateArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "message"
+      },
+      "to": {
+        "node": "writeWhy",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "writeRefused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "writeRefused2",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "message"
+      },
+      "to": {
+        "node": "writeWhy2",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "writeWhy2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "writeRefused2",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "writeWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "writeRefused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needPage",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "begin",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "pageIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "needPage",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pageIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "pageIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "refreshed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "repId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refreshed",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "keptPage",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refreshed",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "refreshedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refreshed",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refreshed",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "foundQ",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "foundQ",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "foundQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "foundRows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "foundRows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "foundId",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "foundId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "foundId"
+      }
+    },
+    {
+      "from": {
+        "node": "pageIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "foundIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "value"
+      },
+      "to": {
+        "node": "foundIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "foundId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkFoundArgs",
+        "pin": "foundId"
+      }
+    },
+    {
+      "from": {
+        "node": "foundIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "linkFound",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "repId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkFound",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "linkFoundArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkFound",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "linkFound",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "madeFound",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "repId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeFound",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "foundId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeFound",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "madeStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeFound",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeFound",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "newPage",
+        "pin": "id"
+      },
+      "to": {
+        "node": "pageId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "markdown",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "markdown",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "foundIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "pageSeq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "write"
+      },
+      "to": {
+        "node": "wantWrite",
+        "pin": "write"
+      }
+    },
+    {
+      "from": {
+        "node": "pageSeq",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "writeIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wantWrite",
+        "pin": "value"
+      },
+      "to": {
+        "node": "writeIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "writeIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "writer",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "writer",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "writer",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepSections",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "writer",
+        "pin": "sections"
+      },
+      "to": {
+        "node": "keepSections",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "keepSections",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepDropped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "writer",
+        "pin": "dropped"
+      },
+      "to": {
+        "node": "keepDropped",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "pageSeq",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "file",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sectionsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "suggest"
+      }
+    },
+    {
+      "from": {
+        "node": "writerName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "suggestedBy"
+      }
+    },
+    {
+      "from": {
+        "node": "file",
+        "pin": "problems"
+      },
+      "to": {
+        "node": "madeProblems",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "droppedV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "madeProblems",
+        "pin": "dropped"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prevQ",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "prevQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prevRows",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "figures",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "figures"
+      }
+    },
+    {
+      "from": {
+        "node": "prevRows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "prev"
+      }
+    },
+    {
+      "from": {
+        "node": "postRows",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "volume",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "volume"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "volume",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "markdown",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reportsRec",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "reportsRec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "parent"
+      }
+    },
+    {
+      "from": {
+        "node": "written",
+        "pin": "value"
+      },
+      "to": {
+        "node": "file",
+        "pin": "written"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addArgs",
+        "pin": "check"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addArgs",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "file",
+        "pin": "file"
+      },
+      "to": {
+        "node": "addArgs",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "file",
+        "pin": "then"
+      },
+      "to": {
+        "node": "add",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "addArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "undo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "file",
+        "pin": "file"
+      },
+      "to": {
+        "node": "undo",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "message"
+      },
+      "to": {
+        "node": "addWhy",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "undo",
+        "pin": "then"
+      },
+      "to": {
+        "node": "addRefused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "addWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addRefused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linkArgs",
+        "pin": "pageId"
+      }
+    },
+    {
+      "from": {
+        "node": "add",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "link",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "repId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "linkArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "made",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "repId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "made",
+        "pin": "report"
+      }
+    },
+    {
+      "from": {
+        "node": "pageId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "made",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "madeStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "made",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "madeProblems",
+        "pin": "value"
+      },
+      "to": {
+        "node": "made",
+        "pin": "problems"
+      }
+    }
+  ]
+}

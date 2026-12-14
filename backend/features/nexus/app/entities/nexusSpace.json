@@ -40,6 +40,12 @@
       "description": "Seen only by its members, with its channels; fixed when it is made"
     },
     {
+      "id": "audiences",
+      "name": "Audiences",
+      "type": "json",
+      "description": "Forge 68a-2: who in the tenant is in the space without being added, a list of {who, role}: who is members (everyone who is a member of the tenant, never a guest) or role:<id> (everyone holding that tenant role); role is viewer, writer or moderator. A person's role is the higher of their own and their audiences', worked out at each request; an audience reaches a private space too. Set only by space.setAudiences"
+    },
+    {
       "id": "subject",
       "name": "Subject",
       "type": "json",
@@ -62,10 +68,74 @@
       "id": "createdAt",
       "name": "Made",
       "type": "createdAt"
+    },
+    {
+      "id": "doc",
+      "name": "Document",
+      "type": "richText",
+      "description": "The space's document (forge 68r-1): drawn first in it, collapsing to a pinned line; edited together in its room (nexusDoc) by its owner and moderators, saved only by the app"
+    },
+    {
+      "id": "docTitle",
+      "name": "Document title",
+      "type": "text",
+      "description": "Its title; empty for About <name>"
+    },
+    {
+      "id": "docText",
+      "name": "Document text",
+      "type": "text",
+      "description": "The document's plain text, kept by the app, for agents and the pinned line"
+    },
+    {
+      "id": "docAt",
+      "name": "Document changed",
+      "type": "dateTime",
+      "description": "When the document (or a forum's blurb) last changed (RFC 3339): readers see Updated until they mark it seen"
+    },
+    {
+      "id": "docBy",
+      "name": "Document changed by",
+      "type": "text",
+      "description": "Who last changed it (a user id)"
+    },
+    {
+      "id": "volumes",
+      "name": "Volumes",
+      "type": "tags",
+      "description": "Forge 68s-2: the ids of the tenant's Volumes the space attaches, read only, which whoever reads the space reads too (guests included). Set only by space.setVolumes, by the space's owner or a tenant administrator"
+    },
+    {
+      "id": "volumeTitles",
+      "name": "Volume titles",
+      "type": "json",
+      "description": "Forge 68s-2: the titles the space gives its Volumes, by Volume id; a Volume without one shows its folder's name"
+    },
+    {
+      "id": "community",
+      "name": "Community",
+      "type": "text",
+      "description": "Forge 68j-1: the community the space is a cohort of, kept by community.setSpaces; empty for none"
     }
   ],
   "access": {
-    "update": "principal.kind == 'app' || principal.kind == 'service'",
-    "delete": "principal.kind == 'app' || principal.kind == 'service'"
-  }
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.owner ?? '') == principal.user || principal.hasRole('spaceModerator', record._id) || (!principal.guest && (principal.owner || principal.hasRole('admin', 'tenant')))))",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'",
+    "commands": [
+      "nexus.space.create",
+      "nexus.space.setAudiences",
+      "nexus.space.saveDoc",
+      "nexus.space.setDoc",
+      "nexus.space.setVolumes",
+      "nexus.community.setSpaces"
+    ]
+  },
+  "indexes": [
+    {
+      "id": "by_community",
+      "fields": [
+        "community"
+      ]
+    }
+  ]
 }

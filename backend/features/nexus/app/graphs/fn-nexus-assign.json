@@ -1,0 +1,1006 @@
+{
+  "id": "fn-nexus-assign",
+  "name": "Ask an agent to take work on",
+  "description": "Asks one of the caller's Nexus agents to take work on as a lasting assignment (forge 49g-2: /assign from the main chat): opens the caller's own conversation with the agent and posts the goal there, so the agent makes it an assignment homed in that thread, where it reports and is steered by replies. The agent is named by its id or its name (any case). Gives the message's id, its channel and a workbench link to the thread, or why it was refused (no such agent of the caller's, turned off).",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:nexus",
+  "variables": [
+    {
+      "id": "mid",
+      "name": "Message id",
+      "type": "string",
+      "description": "The new message's id, made once"
+    },
+    {
+      "id": "posted",
+      "name": "Posted",
+      "type": "bool",
+      "description": "Whether the message is posted"
+    },
+    {
+      "id": "stop",
+      "name": "Refusal",
+      "type": "string",
+      "description": "Why posting was refused, when it was for good"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "agent",
+            "type": "string",
+            "description": "The agent's nexusAgent id, or its name"
+          },
+          {
+            "id": "goal",
+            "type": "string",
+            "description": "What it should take on, in Markdown"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 500}"
+      }
+    },
+    {
+      "id": "agents",
+      "type": "records.query",
+      "title": "The agents the caller may see",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusAgent"
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "picked",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let want = trim(string(agent ?? \"\"));\nlet w = lower(hasPrefix(want, \"@\") ? want[1:] : want);\nlet mine = filter(agents ?? [], string(#._createdBy ?? \"\") == me || ((#.personal ?? false) \u0026\u0026 string(#.person ?? \"\") == me));\nlet byId = filter(mine, string(#._id) == want);\nlet byName = filter(mine, lower(trim(string(#.name ?? \"\"))) == w);\nlet a = len(byId) \u003e 0 ? byId[0] : len(byName) == 1 ? byName[0] : nil;\na == nil ? {id: \"\", name: \"\"} : {id: string(a._id), name: string(a.name ?? \"\")}"
+      }
+    },
+    {
+      "id": "found",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "picked.id != \"\""
+      }
+    },
+    {
+      "id": "none",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "noneWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"you have no agent named \" + string(agent ?? \"\") + \": name one you made, by its name or id\""
+      }
+    },
+    {
+      "id": "chan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"dma-\" + me + \"-\" + picked.id"
+      }
+    },
+    {
+      "id": "openArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{agent: picked.id}"
+      }
+    },
+    {
+      "id": "open",
+      "type": "live.sendCommand",
+      "title": "Open the conversation with the agent",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.agent.open"
+      }
+    },
+    {
+      "id": "fresh",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "variable": "mid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "msgId",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "mid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "isPosted",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "variable": "posted",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "stopNow",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "variable": "stop",
+        "type": "string"
+      }
+    },
+    {
+      "id": "more",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "!(isPosted ?? false) \u0026\u0026 string(stopNow ?? \"\") == \"\""
+      }
+    },
+    {
+      "id": "tries",
+      "type": "flow.loop",
+      "title": "Post once the caller's channel role has reached them",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "max": 40
+      }
+    },
+    {
+      "id": "postArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{channel: chan, text: \"@\" + picked.name + \" take this: \" + trim(string(goal ?? \"\")), mentions: [picked.id]}"
+      }
+    },
+    {
+      "id": "post",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.message.post"
+      }
+    },
+    {
+      "id": "setPosted",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "variable": "posted",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "lag",
+      "type": "data.expression",
+      "title": "Refused only because the new member role has not reached the caller yet?",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "let m = string(refusal ?? \"\"); m contains \"refuses this change\" || m contains \"join the channel\""
+      }
+    },
+    {
+      "id": "ifLag",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "pause",
+      "type": "flow.wait",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "seconds": 0.25
+      }
+    },
+    {
+      "id": "setStop",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "variable": "stop",
+        "type": "string"
+      }
+    },
+    {
+      "id": "outcome",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "(isPosted ?? false) ? \"\" : string(stopNow ?? \"\") != \"\" ? string(stopNow) : \"your conversation with the agent did not open in time; try again\""
+      }
+    },
+    {
+      "id": "okay",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "outcome == \"\""
+      }
+    },
+    {
+      "id": "ended",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"workbench:nexusChannel/\" + chan + \"?message=\" + msgId"
+      }
+    },
+    {
+      "id": "summary",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Asked \" + picked.name + \" to take this on in your conversation with it\""
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "message",
+            "name": "message",
+            "type": "string"
+          },
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "link",
+            "name": "link",
+            "type": "string"
+          },
+          {
+            "id": "summary",
+            "name": "summary",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "notOpened",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "picked",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "agents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "picked",
+        "pin": "agents"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "picked",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "picked",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "picked"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "none",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "value"
+      },
+      "to": {
+        "node": "none",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "false"
+      },
+      "to": {
+        "node": "unknown",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "noneWhy",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "noneWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "unknown",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "picked",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "picked"
+      }
+    },
+    {
+      "from": {
+        "node": "picked",
+        "pin": "value"
+      },
+      "to": {
+        "node": "openArgs",
+        "pin": "picked"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "true"
+      },
+      "to": {
+        "node": "open",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "open",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "openArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "open",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "open",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "notOpened",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "open",
+        "pin": "message"
+      },
+      "to": {
+        "node": "notOpened",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "open",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fresh",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "tries",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isPosted",
+        "pin": "value"
+      },
+      "to": {
+        "node": "more",
+        "pin": "isPosted"
+      }
+    },
+    {
+      "from": {
+        "node": "stopNow",
+        "pin": "value"
+      },
+      "to": {
+        "node": "more",
+        "pin": "stopNow"
+      }
+    },
+    {
+      "from": {
+        "node": "more",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tries",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "tries",
+        "pin": "body"
+      },
+      "to": {
+        "node": "post",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "msgId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "picked",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "picked"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "goal"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "goal"
+      }
+    },
+    {
+      "from": {
+        "node": "postArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "setPosted",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setPosted",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "message"
+      },
+      "to": {
+        "node": "lag",
+        "pin": "refusal"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "ifLag",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "lag",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifLag",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifLag",
+        "pin": "true"
+      },
+      "to": {
+        "node": "pause",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ifLag",
+        "pin": "false"
+      },
+      "to": {
+        "node": "setStop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "message"
+      },
+      "to": {
+        "node": "setStop",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "tries",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "ended",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isPosted",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "isPosted"
+      }
+    },
+    {
+      "from": {
+        "node": "stopNow",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outcome",
+        "pin": "stopNow"
+      }
+    },
+    {
+      "from": {
+        "node": "outcome",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okay",
+        "pin": "outcome"
+      }
+    },
+    {
+      "from": {
+        "node": "okay",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ended",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ended",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "msgId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "msgId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "msgId"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "picked",
+        "pin": "value"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "picked"
+      }
+    },
+    {
+      "from": {
+        "node": "summary",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "summary"
+      }
+    },
+    {
+      "from": {
+        "node": "ended",
+        "pin": "false"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "outcome",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

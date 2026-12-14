@@ -1,0 +1,289 @@
+{
+  "id": "fn-assignments-rework",
+  "name": "Ask for rework",
+  "description": "Asks for an ended sub-assignment of the assignment the agent's run is confined to to be done again (forge 49e-3): spawns a new sub-assignment on the same agent with assignments.agent.spawn and reworkOf, its goal the old goal, the old result and the feedback; costUsd and turns out of what the budget has left. It starts when this turn ends; wait for it with wait for children.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "child",
+            "type": "string",
+            "optional": false,
+            "description": "The sub-assignment to redo, one of yours that ended"
+          },
+          {
+            "id": "feedback",
+            "type": "string",
+            "optional": false,
+            "description": "What to change, plainly; the new sub-assignment reads it with its goal"
+          },
+          {
+            "id": "costUsd",
+            "type": "number",
+            "optional": true,
+            "description": "Its budget in US dollars, out of what yours has left"
+          },
+          {
+            "id": "turns",
+            "type": "number",
+            "optional": true,
+            "description": "How many turns it may take"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let reach = me ?? [];\nlen(reach) \u003e 0 ? string(reach[0].id ?? \"\") : \"\""
+      }
+    },
+    {
+      "id": "kid",
+      "type": "records.get",
+      "title": "The sub-assignment to redo",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let k = kid ?? {};\nlet out = string(k.status ?? \"\") == \"done\" ? string(k.result ?? \"\") : string(k.error ?? \"\");\nlet short = len(out) \u003e 4000 ? out[:4000] + \"…\" : out;\nlet goal = string(k.goal ?? \"\") + \"\\n\\n## Rework\\nThis redoes \" + string(child ?? \"\") + \", which ended \" + string(k.status ?? \"\") + (short == \"\" ? \".\" : \" with:\\n\" + short) + \"\\n\\nWhat to change: \" + trim(string(feedback ?? \"\"));\nfromPairs(filter(toPairs({goal: goal, title: string(k.title ?? child) + \" (rework)\", agent: string(k.agent ?? \"\"), agentEntity: string(k.agentEntity ?? \"\"),\n  mode: string(k.mode ?? \"sync\"), lead: (k.lead ?? false) == true ? true : nil, reworkOf: string(child ?? \"\"),\n  budget: fromPairs(filter(toPairs({costUsd: costUsd, turns: turns}), #[1] != nil))}), #[1] != nil \u0026\u0026 #[1] != \"\"))"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.agent.spawn"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "ok",
+            "name": "ok",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "reach"
+      },
+      "to": {
+        "node": "target",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "child"
+      },
+      "to": {
+        "node": "kid",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "kid",
+        "pin": "record"
+      },
+      "to": {
+        "node": "args",
+        "pin": "kid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "child"
+      },
+      "to": {
+        "node": "args",
+        "pin": "child"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "feedback"
+      },
+      "to": {
+        "node": "args",
+        "pin": "feedback"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "costUsd"
+      },
+      "to": {
+        "node": "args",
+        "pin": "costUsd"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "turns"
+      },
+      "to": {
+        "node": "args",
+        "pin": "turns"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "ok"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

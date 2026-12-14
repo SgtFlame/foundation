@@ -88,6 +88,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Description: "The caller's own notifications, newest first, as records.find gives them ({records, next, plan}, changing by insert, update, move and remove): each with recipient, app, kind, title, body, link (a workbench: link), key, read and created. unread keeps only those not read; limit is the page's size (50 when left out).",
 		Params:      json.RawMessage(`{"type":"object","properties":{"unread":{"type":"boolean","description":"Only those not read yet"},"limit":{"type":"integer","description":"The page's size, 50 when left out"},"cursor":{"type":"string","description":"A previous result's next"}}}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"unread":true,"limit":20}`)},
+		Guests:      true, // a guest's own, in the tenant the frame names (forge 68d-1)
 		Run: delegate(reg, deps, "records.find", func(user string, in json.RawMessage) (any, error) {
 			var a struct {
 				Unread bool
@@ -110,6 +111,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Description: "The number of the caller's unread notifications, as records.aggregate gives it: {groups: [{key: null, values: {count}}]} (no groups when there are none), kept current.",
 		Params:      json.RawMessage(`{"type":"object","properties":{}}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{}`)},
+		Guests:      true,
 		Run: delegate(reg, deps, "records.aggregate", func(user string, _ json.RawMessage) (any, error) {
 			return map[string]any{"entity": Entity, "where": map[string]any{"recipient": user, "read": false}, "aggregates": []any{map[string]any{"op": "count"}}}, nil
 		}),
@@ -118,6 +120,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 	live.Calls.Register(reg, live.Call{
 		Descriptor: extensions.Descriptor{ID: ReadAll, Source: source}, Title: "Mark all my notifications read",
 		Description: "Marks every unread notification of the caller read, as the caller; ends with a done event giving {count}.",
+		Guests:      true,
 		Run: func(c live.CallRun) *features.ServiceResponse {
 			n, fail := MarkAllRead(c.ServiceArgs, deps())
 			if fail != nil {
@@ -131,7 +134,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: "notify.send", Source: source, Order: 600}, Title: "Notify", Category: "Commands", Effects: true,
 		Kinds:       []string{"server.action", "app.trigger", "ui.handler", "function"},
-		Description: "Sends people a notification they see in the workbench's notification centre: one per recipient, made once per key, so a retried run notifies once. A recipient who turned off its kind (the notifications section's muted) is skipped, and so is one who may not read its subject record when one is given. Use a key naming the app, the subject and the kind (nexus:<message>:mention).",
+		Description: "Sends people a notification they see in the workbench's notification centre: one per recipient, made once per key, so a retried run notifies once. A recipient who turned off its kind (the notifications section's muted) is skipped, and so is one who may not read its subject record when one is given. Use a key naming the app, the subject and the kind (nexus:<message>:mention). An action is one button, a command of the graph's own app sent as the recipient (Done on a step given to them).",
 		Example:     "Notify the mentioned users \"Ana mentioned you in #design\" with link workbench:app:nexus:channel/<id> and key nexus:<message>:mention",
 		Examples:    cognition.ConfigExample("notify.send", `{"kind":"mention"}`),
 		Config:      json.RawMessage(`{"type":"object","properties":{"kind":{"type":"string","title":"Kind","description":"What it is, such as mention, review or question"},"app":{"type":"string","title":"App","description":"The app it is from; the graph's own app when empty"}}}`),
@@ -142,7 +145,8 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				{ID: "body", Name: "Body", Type: "string", Optional: true, Description: "A short excerpt, plain text"},
 				{ID: "link", Name: "Link", Type: "string", Optional: true, Description: "A workbench: link to what it is about"},
 				{ID: "key", Name: "Key", Type: "string", Optional: true, Description: "Makes it unique per recipient: the same key notifies once"},
-				{ID: "subject", Name: "Subject", Type: "json", Optional: true, Description: "The record it is about, {entity, id}: a recipient who may not read it is not notified"}},
+				{ID: "subject", Name: "Subject", Type: "json", Optional: true, Description: "The record it is about, {entity, id}: a recipient who may not read it is not notified"},
+				{ID: "action", Name: "Action", Type: "json", Optional: true, Description: "One button for its recipient, {title, command, target, args}: a command of this graph's app, sent as the recipient when pressed (forge 49c-2)"}},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""), cognition.DataPin("ids", "Ids", "json", "The notifications' record ids, one per recipient")},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
@@ -159,6 +163,12 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				var sub Subject
 				if json.Unmarshal(raw, &sub) == nil && sub.Entity != "" {
 					n.Subject = &sub
+				}
+			}
+			if raw, err := json.Marshal(in["action"]); err == nil && in["action"] != nil {
+				var a Button
+				if json.Unmarshal(raw, &a) == nil && a.Command != "" {
+					n.Action = &a
 				}
 			}
 			if n.App == "" {
@@ -222,11 +232,18 @@ func MarkAllRead(args features.ServiceArgs, d Deps) (int, *features.ServiceRespo
 		return 0, args.Fail(http.StatusInternalServerError, log.Wrap(err))
 	}
 	n := 0
+	// A guest holds no tenant role that writes records (forge 68g-2): their
+	// own notifications, found above by their reading, are marked by the
+	// tenant's service for them
+	as := args
+	if args.Principal.Guest {
+		as.Principal = features.ServicePrincipal(args.Principal.TenantID)
+	}
 	for _, r := range res.Records {
 		var id string
 		_ = json.Unmarshal(r[data.MetaID], &id)
 		raw, _ := json.Marshal(map[string]any{"entity": Entity, "set": map[string]any{"read": true}})
-		out := d.Bus.Execute(bus.Request{ServiceArgs: args, ID: "notification-read-" + id + "-" + strconv.FormatUint(features.NewTSID(), 36), Type: "record.update", Target: id, Args: raw})
+		out := d.Bus.Execute(bus.Request{ServiceArgs: as, ID: "notification-read-" + id + "-" + strconv.FormatUint(features.NewTSID(), 36), Type: "record.update", Target: id, Args: raw})
 		if out.Common.Code < 300 {
 			n++
 		}

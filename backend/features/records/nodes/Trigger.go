@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
@@ -96,7 +97,7 @@ func contributeTrigger(reg *extensions.Registry, deps func() data.Deps) {
 			if len(change.Old) > 0 {
 				old, _ = exactRecord(change.Old)
 			}
-			out := cognition.Values{"event": changeOf(e.Type), "old": old, "record": nil, "id": e.Target.ID}
+			out := cognition.Values{"event": changeOf(e.Type), "old": old, "record": nil, "id": e.Target.ID, "seq": strconv.FormatUint(e.Seq, 10)}
 			if e.Type == data.EventDeleted {
 				return out, nil
 			}

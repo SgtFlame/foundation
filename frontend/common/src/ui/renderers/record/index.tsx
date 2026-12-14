@@ -7,6 +7,7 @@ import { live } from '../../../live/LiveConnection.ts'
 import { PresenceAvatars } from '../../../live/PresenceAvatars.tsx'
 import type { PresentUser } from '../../../live/usePresence.ts'
 import type { RendererProps } from '../../points.ts'
+import { useUiHost } from '../../UiHostContext.ts'
 import { RecordFieldEditor } from './FieldEditor.tsx'
 import { RecordFieldValue } from './FieldValue.tsx'
 import { RecordForm } from './RecordForm.tsx'
@@ -22,16 +23,18 @@ function PresenceAvatarsRenderer(p: RendererProps) {
   const join = str(p.props.join)
   const stateKey = JSON.stringify(p.props.state ?? {})
   const held = useRef<ReturnType<typeof live.holdPresence>>(undefined)
+  // in the tenant the page runs in (a guest's page, forge 68g-2)
+  const { tenant } = useUiHost()
   useEffect(() => {
     if (!join) return
-    held.current = live.holdPresence(join, JSON.parse(stateKey))
+    held.current = live.holdPresence(join, JSON.parse(stateKey), tenant)
     return () => {
       held.current?.release()
       held.current = undefined
     }
     // the state follows below without leaving and joining again
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [join])
+  }, [join, tenant])
   useEffect(() => held.current?.update(JSON.parse(stateKey)), [stateKey])
   const me = useSyncExternalStore((l) => live.onStatus(l), () => live.getHello()?.connection)
   const users = ((p.props.users as PresentUser[] | undefined) ?? []).filter((u) => p.props.self || u.connection !== me)

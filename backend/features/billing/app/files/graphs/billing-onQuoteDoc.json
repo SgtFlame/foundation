@@ -1,0 +1,206 @@
+{
+  "id": "billing-onQuoteDoc",
+  "name": "A quote changed",
+  "description": "When a quote is made or changes (forge 55e), the app's own changes too, enqueues billing-renderPdf as the app unless its PDF already shows it as it is now (pdfOf), once per change (id billing-pdf-\u003cid\u003e-\u003cseq\u003e), keyed by the quote so its PDFs are drawn in order. The PDF's own keeping changes nothing it shows, so it never starts another.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingQuote",
+        "ownChanges": true,
+        "events": [
+          "created",
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "record != nil \u0026\u0026 (toJSON({status: record?.status, number: record?.number, customer: record?.customer, contact: record?.contact, date: record?.date, due: record?.due, expires: record?.expires, lines: record?.lines, subtotal: record?.subtotal, tax: record?.tax, total: record?.total, paid: record?.paid, credited: record?.credited, balance: record?.balance, currency: record?.currency, notes: record?.notes, pay: record?.checkoutUrl})) != string(record?.pdfOf ?? \"\")"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"billing-pdf-\" + string(id) + \"-\" + string(seq)"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"billingQuote\", id: string(id)}"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"billing-pdf-\" + string(id)"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Draw the PDF",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "graph": "billing-renderPdf"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "go",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "seq"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "seq"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "key",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "key"
+      }
+    }
+  ]
+}

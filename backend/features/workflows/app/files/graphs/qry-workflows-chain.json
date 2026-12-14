@@ -1,0 +1,195 @@
+{
+  "id": "qry-workflows-chain",
+  "name": "chain",
+  "description": "A workflow's steps as the simple view draws them, live (forge 50b-1): Step chain over its wfNode and wfConnection records, running again when they change. params {workflow}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:workflows",
+  "spec": {
+    "query": "chain",
+    "title": "A workflow's step chain",
+    "description": "A workflow's steps in the order runs reach them, live: {rows: [{id, name, kind, action, params, depth, after, output, branch, outputs, unreached, number, variables, sample}]}. params {workflow: the workflow's id}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "workflow": {
+          "type": "string",
+          "description": "The workflow's id"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "workflow",
+            "name": "workflow",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {workflow: string(workflow ?? \"\") == \"\" ? \"-\" : string(workflow)}, limit: 1000}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfNode"
+      }
+    },
+    {
+      "id": "conns",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfConnection"
+      }
+    },
+    {
+      "id": "chain",
+      "type": "workflows.chain",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "shaped",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{rows: rows}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "{rows}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "workflow"
+      },
+      "to": {
+        "node": "q",
+        "pin": "workflow"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conns",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "chain",
+        "pin": "nodes"
+      }
+    },
+    {
+      "from": {
+        "node": "conns",
+        "pin": "records"
+      },
+      "to": {
+        "node": "chain",
+        "pin": "connections"
+      }
+    },
+    {
+      "from": {
+        "node": "chain",
+        "pin": "rows"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "shaped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

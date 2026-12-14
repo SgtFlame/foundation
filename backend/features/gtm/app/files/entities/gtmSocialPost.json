@@ -208,6 +208,13 @@
       "name": "Metrics read",
       "type": "dateTime",
       "description": "When its counts were last read (UTC)"
+    },
+    {
+      "id": "engagements",
+      "name": "Engagements",
+      "type": "formula",
+      "description": "Likes, reposts, replies and clicks, as last read (forge 66e-1): what a report ranks posts by",
+      "formula": "(likes ?? 0) + (reposts ?? 0) + (replies ?? 0) + (clicks ?? 0)"
     }
   ],
   "indexes": [

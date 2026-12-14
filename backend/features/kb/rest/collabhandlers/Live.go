@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
 	"github.com/SgtFlame/foundation/backend/features/live"
@@ -97,7 +98,13 @@ func (cc *collabConn) join(f JoinFrame) {
 			cc.mu.Unlock()
 			cancel()
 		}()
-		resp := cc.service.Collaborate(collabservice.CollaborateArgs{ServiceArgs: args, FileID: f.FileID, Conn: ch})
+		resp := cc.service.Collaborate(collabservice.CollaborateArgs{ServiceArgs: args, FileID: f.FileID, Conn: ch, ArgsFor: func(tenant uint64) (features.ServiceArgs, *features.ServiceResponse) {
+			as, refused := cc.c.ArgsFor(strconv.FormatUint(tenant, 10))
+			if refused == nil {
+				as.Ctx = ctx
+			}
+			return as, refused
+		}})
 		code, message := 1000, ""
 		if resp.Common.Code >= 300 {
 			code, message = 4000+int(resp.Common.Code), resp.Common.Message

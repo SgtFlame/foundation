@@ -666,3 +666,7 @@ A `user` field (and `createdBy`) may be named in a query's `expand`, as a relati
 
 ## Changed in forge 48a-1: time buckets in aggregates
 - `records.aggregate` (and `data.Summarize`, the *Aggregate* node, the `records.aggregate` tool, `recordservice.Aggregate`) takes `bucket {unit, zone?}` beside `groupBy` when that field is a `date` or `dateTime`: `unit` is `day`, `week` (starting Monday), `month`, `quarter` or `year`, `zone` an IANA zone (UTC when left out) in which a `dateTime` is cut. A group's key is the period's first day as `YYYY-MM-DD`, so keys sort by time and a chart reads them as dates; records without a value fall in the `null` group. A bucket without `groupBy`, or on another field type, is refused. Bucketed aggregates always run over the records in Go (never in a large table's SQL), applying the read rule as every aggregate does. `data.PeriodStart(t, unit)` is the same cut in Go; `TestBucketsCutTimesIntoPeriods` covers zones, weeks and quarters.
+
+## Changed in forge 55a
+
+- **Records written only by named commands**: `access.commands` (`records.Access.Commands`) lists the only commands that may create, update or delete a type's records: an installed app's `<appId>.<name>` (its draft run's `draft.<appId>.<name>` too). A write decided for any other command, a plain `record.create` included, is refused with `written_by`; the app's own principal and services are not held to it. A decision knows its command from `live.Decision.Command`. The billing ledger's types use it (`Billing.md`).

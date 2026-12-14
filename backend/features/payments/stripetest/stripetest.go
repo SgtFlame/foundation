@@ -1,0 +1,216 @@
+// Package stripetest is the Stripe test server (forge 55b): a builtin
+// connector type, stripe.test, implementing payments.stripe@1 by running
+// stripe.api's own code against the Stripe simulator (stripesim) in
+// memory, so payments, invoices and subscriptions are built and tested
+// end to end without a Stripe account. Its contract stripetest.control@1
+// does what a customer does on Stripe's pages (pay or decline a Checkout
+// session, a subscription renewing or failing to) and fails calls.
+// Connections naming the same account share it. Events come from the
+// simulator's event list, which stripe.api watches.
+//
+// Its state lives in the process that serves the type: give it one
+// adapter instance.
+package stripetest
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/SgtFlame/foundation/backend/features/connectors"
+	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
+	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/payments"
+	"github.com/SgtFlame/foundation/backend/features/payments/stripe"
+	"github.com/SgtFlame/foundation/backend/features/payments/stripe/stripesim"
+)
+
+// The test server's type and control contract.
+const (
+	TypeID     = "stripe.test"
+	ControlID  = "stripetest.control"
+	ControlRef = "stripetest.control@1"
+)
+
+const settings = `{"type":"object","properties":{
+  "account":{"type":"string","title":"Account","description":"The pretend Stripe account; connections naming the same one share its customers, payments and subscriptions. The connection's own when left empty"}}}`
+
+// Type is the test server's connector type.
+func Type() connectors.Type {
+	return connectors.Type{
+		ID: TypeID, Contracts: []string{payments.ContractRef, ControlRef}, Source: connectors.SourceBuiltin, Settings: json.RawMessage(settings),
+		Meta: connectors.Meta{Title: "Stripe test server", Description: "A pretend Stripe account in memory: implements payments.stripe@1 with Stripe's own adapter code against a Stripe simulator (customers, prices, Checkout sessions, payments, refunds, invoices, subscriptions, the portal, and their events), and lets tests pay or decline a Checkout session, renew a subscription or fail its renewal, and fail calls through stripetest.control@1. For tests and trying payments by hand; it moves no money.",
+			Tags: []string{"payments", "stripe", "test"}},
+	}
+}
+
+// ControlContract is stripetest.control@1.
+func ControlContract() connectors.Contract {
+	ok := json.RawMessage(`{"type":"object","properties":{"ok":{"type":"boolean","description":"Always true"}},"required":["ok"]}`)
+	session := json.RawMessage(`{"type":"object","properties":{"session":{"type":"string","description":"The Checkout session's id, as checkout.create gave it"}},"required":["session"]}`)
+	sub := json.RawMessage(`{"type":"object","properties":{"subscription":{"type":"string","description":"The subscription's id"}},"required":["subscription"]}`)
+	exS := []connectors.Example{{Args: json.RawMessage(`{"session":"cs_test_1"}`), Result: json.RawMessage(`{"ok":true}`)}}
+	exSub := []connectors.Example{{Args: json.RawMessage(`{"subscription":"sub_1"}`), Result: json.RawMessage(`{"ok":true}`)}}
+	return connectors.Contract{
+		ID: ControlID, Version: 1,
+		Meta: connectors.Meta{Title: "Stripe test server control", Description: "Makes the Stripe test server act like the outside world: a customer paying or declining on a Checkout page, a session expiring, a subscription renewing or failing to renew, and calls failing; and shows the account's events and objects. For tests only.", Tags: []string{"payments", "stripe", "test"}},
+		Operations: []connectors.Operation{
+			{ID: "pay", Title: "Pay a Checkout session", Description: "The customer pays on the Checkout page: payment mode takes the payment; subscription mode starts the subscription (trialing with a trial) and pays its first invoice.",
+				Effect: connectors.EffectWrite, Args: session, Result: ok, Examples: exS, Errors: []string{connectors.CodeInvalid}},
+			{ID: "failPayment", Title: "Decline a card", Description: "The customer's card is declined on a payment-mode Checkout page; the session stays open.",
+				Effect: connectors.EffectWrite, Args: session, Result: ok, Examples: exS, Errors: []string{connectors.CodeInvalid}},
+			{ID: "expire", Title: "Expire a Checkout session", Description: "The Checkout session expires unpaid.",
+				Effect: connectors.EffectWrite, Args: session, Result: ok, Examples: exS, Errors: []string{connectors.CodeInvalid}},
+			{ID: "renew", Title: "Renew a subscription", Description: "The subscription's next period starts with its invoice paid; one set to cancel at the end of its period ends instead.",
+				Effect: connectors.EffectWrite, Args: sub, Result: ok, Examples: exSub, Errors: []string{connectors.CodeInvalid}},
+			{ID: "failRenewal", Title: "Fail a renewal", Description: "The subscription's next period starts with its invoice unpaid: it is past due.",
+				Effect: connectors.EffectWrite, Args: sub, Result: ok, Examples: exSub, Errors: []string{connectors.CodeInvalid}},
+			{ID: "fail", Title: "Fail the next calls", Description: "Makes the next times calls of a payments.stripe operation fail with the error kind given (rateLimited and unavailable are retried by jobs).",
+				Effect: connectors.EffectWrite,
+				Args: json.RawMessage(`{"type":"object","properties":{
+  "operation":{"type":"string","description":"The payments.stripe operation, e.g. checkout.create"},
+  "times":{"type":"integer","minimum":1,"description":"How many calls fail; once when left out"},
+  "kind":{"type":"string","enum":["auth","notFound","conflict","invalid","rateLimited","unavailable"],"description":"The error code; unavailable when left out"}},"required":["operation"]}`),
+				Result: ok, Examples: []connectors.Example{{Args: json.RawMessage(`{"operation":"checkout.create","times":2,"kind":"rateLimited"}`), Result: json.RawMessage(`{"ok":true}`)}},
+				Errors: []string{connectors.CodeInvalid}},
+			{ID: "state", Title: "Show the state", Description: "The account's last 100 events (Stripe types, oldest first), how many objects of each kind it holds, and the faults still to happen.",
+				Effect: connectors.EffectRead, Args: json.RawMessage(`{"type":"object","properties":{}}`),
+				Result: json.RawMessage(`{"type":"object","properties":{
+  "events":{"type":"array","items":{"type":"string"},"description":"Stripe event types, oldest first"},
+  "objects":{"type":"object","additionalProperties":{"type":"integer"},"description":"How many objects of each Stripe kind (customer, checkout.session, subscription…)"},
+  "faults":{"type":"array","description":"Faults still to happen","items":{"type":"object","properties":{"method":{"type":"string","description":"The HTTP method"},"path":{"type":"string","description":"The path it matches"},"status":{"type":"integer","description":"The status it answers"},"left":{"type":"integer","description":"Calls left to fail"}},"required":["method","path","status","left"]}}},"required":["events","objects","faults"]}`),
+				Examples: []connectors.Example{{Args: json.RawMessage(`{}`), Result: json.RawMessage(`{"events":[],"objects":{},"faults":[]}`)}}},
+		},
+	}
+}
+
+// Contribute registers the test server's type and control contract.
+func Contribute(reg *extensions.Registry) {
+	connectors.ContributeBuiltins(reg, TypeID, []connectors.Contract{ControlContract()}, []connectors.Type{Type()})
+}
+
+// Server is the test server in this process.
+type Server struct {
+	Sim *stripesim.Sim
+	// Poll is how often a watched source asks for new events (1 s).
+	Poll time.Duration
+}
+
+// New makes a test server.
+func New() *Server { return &Server{Sim: stripesim.New(), Poll: time.Second} }
+
+// Default is the process's test server, which wiring serves.
+var Default = New()
+
+// Key is the simulator's secret key for a tenant's account.
+func Key(tenant uint64, account string) string {
+	return "sk_test_" + strconv.FormatUint(tenant, 10) + "_" + account
+}
+
+// Impl is the adapter implementation of the test server's type.
+func (s *Server) Impl() adapter.Impl {
+	return adapter.Impl{Type: TypeID, Open: func(ctx adapter.Context, conn adapter.Connection) (adapter.Session, error) {
+		var st struct {
+			Account string `json:"account"`
+		}
+		if len(conn.Settings) > 0 {
+			_ = json.Unmarshal(conn.Settings, &st)
+		}
+		if st.Account == "" {
+			st.Account = conn.ID
+		}
+		key := Key(conn.Tenant, st.Account)
+		inner, err := stripe.Open(adapter.Connection{ID: conn.ID, Type: stripe.TypeID, Tenant: conn.Tenant, Settings: json.RawMessage(`{"secretKey":` + strconv.Quote(key) + `}`)},
+			stripe.Options{BaseURL: "https://stripe.test", HTTP: &http.Client{Transport: s.Sim.Transport()}, Poll: s.Poll})
+		if err != nil {
+			return nil, err
+		}
+		return &session{s: s, key: key, inner: inner}, nil
+	}}
+}
+
+type session struct {
+	s     *Server
+	key   string
+	inner *stripe.Session
+}
+
+func (x *session) Close() error { return nil }
+
+// Watch is stripe.api's, over the simulator's event list.
+func (x *session) Watch(ctx adapter.Context, cursor json.RawMessage, emit func(adapter.Event) error) error {
+	return x.inner.Watch(ctx, cursor, emit)
+}
+
+// Operation paths, for fail.
+var paths = map[string][2]string{
+	"check": {"GET", "/v1/balance"}, "customer.create": {"POST", "/v1/customers"}, "customer.get": {"GET", "/v1/customers/"},
+	"product.create": {"POST", "/v1/products"}, "price.create": {"POST", "/v1/prices"},
+	"checkout.create": {"POST", "/v1/checkout/sessions"}, "checkout.get": {"GET", "/v1/checkout/sessions/"},
+	"payment.get": {"GET", "/v1/payment_intents/"}, "refund.create": {"POST", "/v1/refunds"}, "invoice.get": {"GET", "/v1/invoices/"},
+	"subscription.get": {"GET", "/v1/subscriptions/"}, "subscription.update": {"POST", "/v1/subscriptions/"},
+	"subscription.cancel": {"DELETE", "/v1/subscriptions/"}, "portal.create": {"POST", "/v1/billing_portal/sessions"},
+}
+
+var statuses = map[string]int{connectors.CodeAuth: 401, connectors.CodeNotFound: 404, connectors.CodeConflict: 409, connectors.CodeInvalid: 400, connectors.CodeRateLimited: 429, connectors.CodeUnavailable: 500}
+
+func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (json.RawMessage, error) {
+	if ctx.Contract != ControlRef {
+		return x.inner.Call(ctx, op, args)
+	}
+	var in struct {
+		Session      string `json:"session"`
+		Subscription string `json:"subscription"`
+		Operation    string `json:"operation"`
+		Times        int    `json:"times"`
+		Kind         string `json:"kind"`
+	}
+	if len(args) > 0 {
+		if err := json.Unmarshal(args, &in); err != nil {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "the arguments cannot be read: %v", err)
+		}
+	}
+	var err error
+	switch op {
+	case "pay":
+		err = x.s.Sim.Pay(x.key, in.Session)
+	case "failPayment":
+		err = x.s.Sim.FailPayment(x.key, in.Session)
+	case "expire":
+		err = x.s.Sim.Expire(x.key, in.Session)
+	case "renew":
+		err = x.s.Sim.Renew(x.key, in.Subscription)
+	case "failRenewal":
+		err = x.s.Sim.FailRenewal(x.key, in.Subscription)
+	case "fail":
+		p, ok := paths[in.Operation]
+		if !ok {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "payments.stripe has no operation %q", in.Operation)
+		}
+		if in.Kind == "" {
+			in.Kind = connectors.CodeUnavailable
+		}
+		status, ok := statuses[in.Kind]
+		if !ok {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "kind %q cannot be failed with", in.Kind)
+		}
+		if in.Times < 1 {
+			in.Times = 1
+		}
+		typ := "invalid_request_error"
+		if in.Kind == connectors.CodeUnavailable {
+			typ = "api_error"
+		}
+		x.s.Sim.FaultFor(x.key, p[0], p[1], status, in.Times, typ, "the Stripe test server was told to fail this call")
+	case "state":
+		events, objects := x.s.Sim.State(x.key)
+		return json.Marshal(map[string]any{"events": events, "objects": objects, "faults": x.s.Sim.Faults(x.key)})
+	default:
+		return nil, connectors.Errorf(connectors.CodeNotSupported, "stripetest.control has no operation %s", op)
+	}
+	if err != nil {
+		return nil, connectors.Errorf(connectors.CodeInvalid, "%v", err)
+	}
+	return json.RawMessage(`{"ok":true}`), nil
+}

@@ -1,7 +1,7 @@
 {
   "id": "clients-onAccount",
   "name": "A client account was added",
-  "description": "When a client account (cwAccount) is made, or moves to another connection (forge 66d-3), reads its last 30 days of counts at once, as the app: enqueues the insights job (clients-accountInsights) with an id naming the account and its connection, so it is read once however often the trigger runs.",
+  "description": "When a client account (cwAccount) is made, or moves to another connection (forge 66d-3), or stops waiting for the client to sign in (forge 66d-4b; the app's own changes too, since onConnected makes it active as the app), reads its last 30 days of counts at once, as the app: enqueues the insights job (clients-accountInsights) with an id naming the account and its connection, so it is read once however often the trigger runs.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:clients",
@@ -15,6 +15,7 @@
       },
       "config": {
         "entity": "cwAccount",
+        "ownChanges": true,
         "events": [
           "created",
           "updated"
@@ -24,14 +25,14 @@
     {
       "id": "fresh",
       "type": "data.expression",
-      "title": "Made, or on another connection",
+      "title": "Made, on another connection, or no longer waiting",
       "position": {
         "x": 340,
         "y": 0
       },
       "config": {
         "type": "bool",
-        "expr": "record != nil \u0026\u0026 string(record?.connection ?? \"\") != \"\" \u0026\u0026 string(record?.connection ?? \"\") != string(old?.connection ?? \"\")"
+        "expr": "record != nil \u0026\u0026 string(record?.connection ?? \"\") != \"\" \u0026\u0026 string(record?.status ?? \"\") != \"waiting\" \u0026\u0026 (string(record?.connection ?? \"\") != string(old?.connection ?? \"\") || string(old?.status ?? \"\") == \"waiting\")"
       }
     },
     {

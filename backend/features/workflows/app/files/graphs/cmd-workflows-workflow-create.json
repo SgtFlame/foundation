@@ -1,0 +1,347 @@
+{
+  "id": "cmd-workflows-workflow-create",
+  "name": "workflows.workflow.create",
+  "description": "Makes the target workflow as a draft with its trigger step, in one commit (forge 50a-1): the wfWorkflow at the target id (inactive, version 0) and a wfNode \u003ctarget\u003e-t of kind trigger named Trigger, running the trigger kind given (trigger.manual when left out). Refused when the workflow exists, its id is not a number (a new record id: each workflow is an agent) or it has no name.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:workflows",
+  "spec": {
+    "command": "workflow.create",
+    "title": "Make a workflow",
+    "description": "Makes the target workflow (send a new id) as a draft with its trigger step \u003ctarget\u003e-t; args {name, description?, trigger?}, trigger a trigger kind such as trigger.manual (the default). Refused when it exists or has no name.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "What the workflow does, in a few words"
+        },
+        "description": {
+          "type": "string",
+          "description": "What it is for"
+        },
+        "trigger": {
+          "type": "string",
+          "description": "The trigger kind, such as trigger.manual; trigger.manual when left out"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "area": "rec",
+    "targetType": "wfWorkflow",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let name = trim(string(args.name ?? \"\"));\nlet trig = trim(string(args.trigger ?? \"\"));\nlet kind = trig == \"\" ? \"trigger.manual\" : trig;\n{problem: state != nil ? \"there is a workflow \" + target + \" already\"\n   : !(target matches \"^[0-9]+$\") ? \"a workflow's id is a new record id (a number), since each workflow is an agent\"\n   : name == \"\" ? \"name the workflow\"\n   : !hasPrefix(kind, \"trigger.\") ? kind + \" is not a trigger kind (trigger.manual, ...)\" : \"\",\n workflow: {name: name, description: string(args.description ?? \"\"), status: \"draft\", active: false, version: 0, retries: 2, maxRunsPerHour: 500},\n trigger: {workflow: target, name: \"Trigger\", kind: \"trigger\", action: kind, params: {}, x: 0, y: 0},\n triggerId: target + \"-t\"}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "decide.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "decide.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "wfValues",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "decide.workflow",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The workflow",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfWorkflow"
+      }
+    },
+    {
+      "id": "trigValues",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "expr": "decide.trigger",
+        "type": "json"
+      }
+    },
+    {
+      "id": "trigId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "expr": "decide.triggerId",
+        "type": "string"
+      }
+    },
+    {
+      "id": "makeTrigger",
+      "type": "records.create",
+      "title": "Its trigger",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfNode"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wfValues",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "wfValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "then"
+      },
+      "to": {
+        "node": "makeTrigger",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "trigValues",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "trigId",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "trigValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeTrigger",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "trigId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeTrigger",
+        "pin": "id"
+      }
+    }
+  ]
+}

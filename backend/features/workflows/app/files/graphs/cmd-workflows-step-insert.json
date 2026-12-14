@@ -1,0 +1,675 @@
+{
+  "id": "cmd-workflows-step-insert",
+  "name": "workflows.step.insert",
+  "description": "Inserts the target step after a step, in one commit (forge 50a-1): what followed that output of `after` now follows the new step (those connections leave from it), and a connection joins `after`'s output to it. Its name is the one given, else the action's, with a number when the workflow already has a step of that name, since later steps read outputs by name. Refused when the step exists, `after` is missing or no action is given.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:workflows",
+  "spec": {
+    "command": "step.insert",
+    "title": "Insert a step",
+    "description": "Inserts the target step (send a new id) after a step; args {after, output?, action, name?, params?}: output 0 is the main one (IF's true), 1 IF's false; action a built-in (wf.set, wf.filter, wf.if, wf.delay, wf.stop, wf.noop) or a tool's name; params fill its input and may hold {{ expressions }}.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "after": {
+          "type": "string",
+          "description": "The id of the step (or trigger) it follows"
+        },
+        "output": {
+          "type": "number",
+          "description": "Which output of that step it follows, 0 when left out (1 for IF's false)"
+        },
+        "action": {
+          "type": "string",
+          "description": "What it runs, such as wf.set or crm.contact.create"
+        },
+        "name": {
+          "type": "string",
+          "description": "Its name in the workflow; the action's when left out"
+        },
+        "params": {
+          "type": "object",
+          "description": "Its parameters, which may hold {{ expressions }}"
+        }
+      },
+      "required": [
+        "after",
+        "action"
+      ]
+    },
+    "area": "rec",
+    "targetType": "wfNode",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "afterId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.after ?? \"\")"
+      }
+    },
+    {
+      "id": "prev",
+      "type": "records.get",
+      "title": "The step it follows",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfNode"
+      }
+    },
+    {
+      "id": "wfQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {workflow: string(prev?.workflow ?? \"none\")}, limit: 500}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "records.query",
+      "title": "The workflow's steps",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfNode"
+      }
+    },
+    {
+      "id": "outQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {from: afterId == \"\" ? \"none\" : afterId}, limit: 100}"
+      }
+    },
+    {
+      "id": "outs",
+      "type": "records.query",
+      "title": "What follows that step",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfConnection"
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let o = int(args.output ?? 0);\nlet action = trim(string(args.action ?? \"\"));\nlet taken = map(steps ?? [], string(#.name ?? \"\"));\nlet given = trim(string(args.name ?? \"\"));\nlet base = given != \"\" ? given : action;\nlet cands = map(1..60, # == 1 ? base : base + \" \" + string(#));\nlet free = filter(cands, !(# in taken));\nlet wf = string(prev?.workflow ?? \"\");\n{problem: state != nil ? \"there is a step \" + target + \" already\"\n   : prev == nil ? \"there is no step \" + afterId\n   : action == \"\" ? \"say what the step runs\"\n   : hasPrefix(action, \"trigger.\") ? \"a trigger is not a step; change the trigger's action instead\" : \"\",\n node: {workflow: wf, name: len(free) \u003e 0 ? free[0] : base + \" \" + target, kind: \"step\", action: action,\n   params: args.params ?? {}, x: float(prev?.x ?? 0), y: float(prev?.y ?? 0) + 120.0},\n move: filter(outs ?? [], int(#.output ?? 0) == o),\n inId: afterId + \"-\" + string(o) + \"-\" + target,\n inValues: {workflow: wf, from: afterId, output: o, to: target, label: string(prev?.name ?? \"\") + \" → \" + (len(free) \u003e 0 ? free[0] : base)}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "decide.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "decide.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "nodeValues",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "decide.node",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The step",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfNode"
+      }
+    },
+    {
+      "id": "moveList",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "expr": "decide.move",
+        "type": "json"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each connection that followed that output",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "moveId",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(item._id)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "moveSet",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{from: target, output: 0, label: decide.node.name + \" →\"}"
+      }
+    },
+    {
+      "id": "moveIt",
+      "type": "records.update",
+      "title": "It now leaves from the new step",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfConnection"
+      }
+    },
+    {
+      "id": "inId",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "expr": "decide.inId",
+        "type": "string"
+      }
+    },
+    {
+      "id": "inValues",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1200
+      },
+      "config": {
+        "expr": "decide.inValues",
+        "type": "json"
+      }
+    },
+    {
+      "id": "join",
+      "type": "records.create",
+      "title": "Join the step it follows to it",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfConnection"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "afterId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "afterId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "prev",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "prev",
+        "pin": "record"
+      },
+      "to": {
+        "node": "wfQ",
+        "pin": "prev"
+      }
+    },
+    {
+      "from": {
+        "node": "wfQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "afterId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outQ",
+        "pin": "afterId"
+      }
+    },
+    {
+      "from": {
+        "node": "outQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "outs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "prev",
+        "pin": "record"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "prev"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "outs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "outs"
+      }
+    },
+    {
+      "from": {
+        "node": "afterId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "afterId"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nodeValues",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "nodeValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "moveList",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "moveList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "moveId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "moveIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "moveId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "moveIt",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "moveSet",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "moveSet",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "moveSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "moveIt",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "join",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inId",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inValues",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "inId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "join",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "join",
+        "pin": "values"
+      }
+    }
+  ]
+}

@@ -1,0 +1,400 @@
+{
+  "id": "fn-assignments-recordCall",
+  "name": "Record a turn's call",
+  "description": "The recorder an assignment's turn hands its Agent node (forge 49a-3), run as the agent for each call: a model call or tool call that ended goes to the transcript by assignments.turn.call; a live view of the call under way is published on the app's live topic, keyed by the assignment, for a minute or until the next. context is {assignment, turn}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "call",
+            "type": "json",
+            "description": "The call as the Agent node's recorder gives it: kind model, tool or live"
+          },
+          {
+            "id": "context",
+            "type": "json",
+            "description": "{assignment, turn}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "live?",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(call?.kind ?? \"\") == \"live\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "title": "A live view?",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(context?.assignment ?? \"\")"
+      }
+    },
+    {
+      "id": "view",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{turn: int(context?.turn ?? 0), step: int(call?.step ?? 0), text: string(call?.text ?? \"\"), running: call?.running ?? []}"
+      }
+    },
+    {
+      "id": "ttl",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "number",
+        "expr": "60"
+      }
+    },
+    {
+      "id": "pub",
+      "type": "live.publish",
+      "title": "The turn, live",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "topic": "live"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{turn: int(context?.turn ?? 0), call: call}"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "title": "Into the transcript",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "command": "assignments.turn.call"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "ok",
+            "name": "ok",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "published",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "ok",
+            "name": "ok",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "call"
+      },
+      "to": {
+        "node": "live?",
+        "pin": "call"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "live?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "context"
+      },
+      "to": {
+        "node": "key",
+        "pin": "context"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "call"
+      },
+      "to": {
+        "node": "view",
+        "pin": "call"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "context"
+      },
+      "to": {
+        "node": "view",
+        "pin": "context"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "pub",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pub",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "view",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pub",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "ttl",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pub",
+        "pin": "ttl"
+      }
+    },
+    {
+      "from": {
+        "node": "pub",
+        "pin": "then"
+      },
+      "to": {
+        "node": "published",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "published",
+        "pin": "ok"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "call"
+      },
+      "to": {
+        "node": "args",
+        "pin": "call"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "context"
+      },
+      "to": {
+        "node": "args",
+        "pin": "context"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "ok"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

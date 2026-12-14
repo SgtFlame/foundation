@@ -1,0 +1,17 @@
+{
+  "title": "<script>alert(1)</script>",
+  "preheader": "\"><img src=x onerror=alert(1)>",
+  "theme": {"accent": "red;background:url(x)", "font": "Arial;}</style><script>", "width": 2000, "text": "#12345g"},
+  "blocks": [
+    {"type": "text", "text": "<b>not bold</b> & [click](javascript:alert(1)) and [data](data:text/html,x) and [ok]({{preferences}})"},
+    {"type": "button", "label": "Go", "href": "javascript:alert(1)"},
+    {"type": "button", "label": "", "href": "https://x.test"},
+    {"type": "image", "src": "http://x.test/a.png\" onerror=\"alert(1)", "alt": "x"},
+    {"type": "image", "src": "https://x.test/ok.png", "alt": "\"><script>", "href": "https://x.test/?a=1&b=2"},
+    {"type": "marquee", "text": "old"},
+    {"type": "columns", "columns": [{"blocks": [{"type": "header", "title": "no"}]}]},
+    {"type": "columns", "columns": [{"blocks": [{"type": "footer"}]}, {"blocks": [{"type": "text", "text": "fine"}]}]},
+    {"type": "header"},
+    {"type": "text", "text": "   "}
+  ]
+}

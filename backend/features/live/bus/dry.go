@@ -314,7 +314,7 @@ func (d *Dry) decide(rp *Request, cmd live.Command) Result {
 	if err != nil {
 		return Result{Common: *r.Fail(http.StatusInternalServerError, err)}
 	}
-	dec := live.Decision{ServiceArgs: r.ServiceArgs, Target: tg, State: state, Args: r.Args}
+	dec := live.Decision{ServiceArgs: r.ServiceArgs, Target: tg, State: state, Args: r.Args, Command: r.Type}
 	dec.Read = func(projection string, t live.Target) (json.RawMessage, error) {
 		if t.Area != cmd.Area {
 			return nil, log.Code("other_area").Errorf("%s changes targets in the %s area only, not %s", r.Type, cmd.Area, t.Area)

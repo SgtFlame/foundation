@@ -25,7 +25,13 @@
     "nexusTopicRead",
     "nexusWatch",
     "nexusModAction",
-    "nexusReport"
+    "nexusReport",
+    "nexusInvite",
+    "nexusBlock",
+    "nexusDocSeen",
+    "nexusCommunity",
+    "nexusBadge",
+    "nexusBadgeHolder"
   ],
   "commands": [
     {
@@ -54,7 +60,7 @@
       "graph": "cmd-nexus-channel-create",
       "action": "entity:nexusChannel.create",
       "title": "New channel",
-      "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) and whether only the space's owner and moderators start posts there (announcements) and, for a forum, the tags its topics may carry (forge 26k-3a). Its maker becomes its owner and first member, an admin."
+      "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) whether only the space's owner and moderators start posts there (announcements) or post at all (postRole moderator, forge 68a-1) and, for a forum, the tags its topics may carry (forge 26k-3a). Its maker becomes its owner and first member, an admin."
     },
     {
       "type": "channel.join",
@@ -85,6 +91,13 @@
       "description": "Opens the direct conversation between the caller and args.user, its target dm-<lower id>-<higher id> (user ids compared as text), making it and both memberships the first time; opening it again changes nothing."
     },
     {
+      "type": "agent.open",
+      "graph": "cmd-nexus-agent-open",
+      "action": "entity:nexusChannel.create",
+      "title": "Open your conversation with an agent",
+      "description": "Opens the caller's own conversation with one of their agents (forge 49g-2: /assign from the main chat): a private channel named after the agent, its target dma-<caller>-<agent>, made with the caller (admin) and the agent as members the first time; opening it again changes nothing. A message there mentioning the agent and asking it to take this on makes an assignment homed in that message's thread (nexus-takeOn). Only the agent's creator, or the person a personal agent works for, opens it; never for a disabled agent."
+    },
+    {
       "type": "message.delete",
       "graph": "cmd-nexus-message-delete",
       "action": "entity:nexusMessage.update",
@@ -96,14 +109,14 @@
       "graph": "cmd-nexus-message-edit",
       "action": "entity:nexusMessage.update",
       "title": "Edit a message",
-      "description": "Replaces the text of the target message, or a post's subject and rich-text body (forge 26k-2), keeping the post as it was as a nexusPostVersion (<id>-v<n>). Only its author edits it, and not once it is deleted."
+      "description": "Replaces the text of the target message, or a post's subject and rich-text body (forge 26k-2), keeping the post as it was as a nexusPostVersion (<id>-v<n>). Only its author edits it (an agent's message, its agent: forge 49b-2), and not once it is deleted."
     },
     {
       "type": "message.post",
       "graph": "cmd-nexus-message-post",
       "action": "entity:nexusMessage.create",
       "title": "Post a message",
-      "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). In a posts channel (forge 26k-2) a top-level message is a post: it needs a subject and may carry a rich-text body (its text is then the subject when left out), and in an announcements channel only the channel's admins and the space's owner and moderators start one; anyone may reply. Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on. In a forum channel (forge 26k-3a) a top-level message is a topic: it needs a subject and a board of the channel (args.board; a locked board takes topics only from moderators) and may carry tags from the channel's list; a reply in a locked topic is refused but from moderators, and a reply may quote one post of its topic (args.quote, the quoted message's id)."
+      "description": "Posts a message, its target the id the sender's browser made (so a message sent twice is one): in args.channel, Markdown text, the user ids it mentions, its files ({id, name, size, contentType}, uploaded as files of nexusMessage) and, in a thread, the message it replies to (parent). In a space (forge 68a-1) a viewer only replies in threads, never starting a message, post or topic, and a channel whose postRole is moderator takes messages only from its admins and the space's owner and moderators. In a space (forge 68a-1) a viewer only replies in threads, never starting a message, post or topic, and a channel whose postRole is moderator takes messages only from its admins and the space's owner and moderators. In a posts channel (forge 26k-2) a top-level message is a post: it needs a subject and may carry a rich-text body (its text is then the subject when left out), and in an announcements channel only the channel's admins and the space's owner and moderators start one; anyone may reply. Only a member of the channel posts, and not in an archived one. An agent posts as itself (forge 28m): the message carries its id and name, and a run confined to some subjects (its reach) posts only in a channel among them. An agent or app may attach a card (args.card), such as proposed times to vote on. In a forum channel (forge 26k-3a) a top-level message is a topic: it needs a subject and a board of the channel (args.board; a locked board takes topics only from moderators, its own moderators among them, forge 26k-3c) and may carry tags from the channel's list; a reply in a locked topic is refused but from moderators, and a reply may quote one post of its topic (args.quote, the quoted message's id)."
     },
     {
       "type": "reaction.toggle",
@@ -145,7 +158,7 @@
       "graph": "cmd-nexus-message-pin",
       "action": "entity:nexusMessage.read",
       "title": "Pin a message",
-      "description": "Pins the target message to its channel (args.pinned true, the default) or unpins it (false), for the channel's Pinned tab (forge 26d-4): anyone who can read the message may."
+      "description": "Pins the target message to its channel (args.pinned true, the default) or unpins it (false), for the channel's Pinned tab (forge 26d-4): anyone who can read the message may; an agent pins only its own messages (forge 49b-2)."
     },
     {
       "type": "channel.setStyle",
@@ -159,7 +172,21 @@
       "graph": "cmd-nexus-space-addMember",
       "action": "entity:nexusSpace.read",
       "title": "Add someone to a space",
-      "description": "Adds a person (args.user, a user id) to the target space (forge 26k-1) as a member, or a moderator (args.role) when the space's owner adds them; the app then makes them a member of its channels. Only the space's owner or a moderator adds people; adding someone again changes nothing."
+      "description": "Adds a person (args.user, a user id) to the target space (forge 26k-1) with a role (args.role, forge 68a-1): viewer (reads and reacts, never posts), writer (the default) or moderator (only the space's owner makes moderators); the app then makes them a member of its channels. Only the space's owner or a moderator adds people; adding someone again changes nothing (space.setRole changes a role)."
+    },
+    {
+      "type": "space.setRole",
+      "graph": "cmd-nexus-space-setRole",
+      "action": "entity:nexusSpace.read",
+      "title": "Change someone's role in a space",
+      "description": "Changes a person's role in the target space (forge 68a-1): args.user and args.role, viewer, writer or moderator. The space's owner changes anyone's but their own; a moderator moves viewers and writers between those two. Nobody becomes owner, and a guest is at most a moderator."
+    },
+    {
+      "type": "space.setAudiences",
+      "graph": "cmd-nexus-space-setAudiences",
+      "action": "entity:nexusSpace.read",
+      "title": "Set a space's audiences",
+      "description": "Sets who in the tenant is in the target space without being added (forge 68a-2): args.audiences, a list of {who, role}, who members (every member of the tenant, never a guest) or role:<id> (everyone holding that tenant role), role viewer, writer or moderator. Only the space's owner sets them. A person's role is the higher of their own and their audiences', at each request"
     },
     {
       "type": "space.create",
@@ -173,7 +200,7 @@
       "graph": "cmd-nexus-space-join",
       "action": "entity:nexusSpace.read",
       "title": "Join a space",
-      "description": "Joins the target space (forge 26k-1) as a member, and with it each of its channels that is not private itself. Only a space that is not private or archived; joining again changes nothing."
+      "description": "Joins the target space (forge 26k-1) as a writer (forge 68a-1), or with the role its audiences give the caller (forge 68a-2), a private space too when an audience reaches them; and with it each of its channels that is not private itself. Joining again changes nothing."
     },
     {
       "type": "space.leave",
@@ -279,23 +306,200 @@
       "action": "entity:nexusReport.read",
       "title": "Resolve a report",
       "description": "Resolves the target report of a forum post by removing the post or dismissing the report, with every open report of the post (forge 26k-3c-2). Only the forum's moderators (the channel's owner and admins, its space's owner and moderators and the board's own)."
+    },
+    {
+      "type": "invite.create",
+      "graph": "cmd-nexus-invite-create",
+      "action": "entity:nexusSpace.read",
+      "title": "Invite people into a space",
+      "description": "Invites people into the target space (forge 68c-1): args.kind personal (args.email, one address, mailed a join link on the guest host, used once) or open (a link and an eight-letter code to post or say aloud); args.role viewer or writer (writer when left out), or moderator on a personal invite from the space's owner; args.days until it expires (30), args.maxUses (100 for an open invite), args.domains (only addresses at these domains join) and args.approval (a moderator approves each joiner). Only the space's owner and moderators invite. An invite to a member of the tenant adds them at once, with no link mailed."
+    },
+    {
+      "type": "invite.revoke",
+      "graph": "cmd-nexus-invite-revoke",
+      "action": "entity:nexusInvite.read",
+      "title": "Revoke an invite",
+      "description": "Revokes the target invite (forge 68c-1), so its link and code work no more; people who already joined stay. The space's owner and moderators revoke any of its invites, and anyone their own."
+    },
+    {
+      "type": "block.create",
+      "graph": "cmd-nexus-block-create",
+      "action": "entity:nexusSpace.read",
+      "title": "Block an email address",
+      "description": "Blocks an email address in the tenant from the target space (forge 68c-1, Block this email): args.email, args.reason. No personal invite is mailed to it and no one joins any space of the tenant with it. Only the space's owner and moderators block; blocking an address already blocked changes nothing."
+    },
+    {
+      "type": "block.remove",
+      "graph": "cmd-nexus-block-remove",
+      "action": "entity:nexusBlock.read",
+      "title": "Unblock an email address",
+      "description": "Removes the target block (forge 68c-1), so the address may be invited and join again. The space's owner and moderators of the space it was blocked from remove it, and its maker."
+    },
+    {
+      "type": "invite.join",
+      "graph": "cmd-nexus-invite-join",
+      "action": "entity:nexusInvite.read",
+      "title": "Join a space by invite",
+      "description": "Joins a person to the target invite's space (forge 68c-2), sent only by the app once the person proved the address with a code: args.user and args.email. Checks the invite, counts the use in the same commit, and makes the membership with the invite's role, waiting as requested when the invite needs approval."
+    },
+    {
+      "type": "space.approve",
+      "graph": "cmd-nexus-space-approve",
+      "action": "entity:nexusSpace.read",
+      "title": "Let someone into a space",
+      "description": "Lets in a person waiting to join the target space (forge 68c-2): args.user. The space's owner and moderators approve; space.removeMember turns them away."
+    },
+    {
+      "type": "space.askToWrite",
+      "graph": "cmd-nexus-space-askToWrite",
+      "action": "entity:nexusSpace.read",
+      "title": "Ask to write in a space",
+      "description": "A viewer asks the space's moderators to let them write (forge 68f-1)"
+    },
+    {
+      "type": "space.joinEveryone",
+      "graph": "cmd-nexus-space-joinEveryone",
+      "action": "entity:nexusSpace.read",
+      "title": "Join a global space as an Axiom member",
+      "description": "Joins args.user to the target global space (forge 68e-1), sent only by the app when a member of any tenant opens a global space whose members audience takes every Axiom member: with that audience's role, at most writer."
+    },
+    {
+      "type": "space.saveDoc",
+      "graph": "cmd-nexus-space-saveDoc",
+      "action": "entity:nexusSpace.read",
+      "title": "Save a space's document",
+      "description": "Saves the target space's document (forge 68r-1), sent only by the app when its room's writer saves: args.content, text, by."
+    },
+    {
+      "type": "channel.saveDoc",
+      "graph": "cmd-nexus-channel-saveDoc",
+      "action": "entity:nexusChannel.read",
+      "title": "Save a channel's document",
+      "description": "Saves the target channel's document (forge 68r-1), sent only by the app when its room's writer saves: args.content, text, by. A forum has a blurb instead."
+    },
+    {
+      "type": "space.setDoc",
+      "graph": "cmd-nexus-space-setDoc",
+      "action": "entity:nexusSpace.read",
+      "title": "Set a space's document title",
+      "description": "Sets the title of the target space's document (forge 68r-1): args.title, empty for About <name>. Its owner and moderators set it; the document itself is edited together in its room."
+    },
+    {
+      "type": "space.setVolumes",
+      "graph": "cmd-nexus-space-setVolumes",
+      "action": "entity:nexusSpace.read",
+      "title": "Attach Volumes to a space",
+      "description": "Sets the Volumes the target space attaches, read only (forge 68s-2): args.volumes, [{id, title?}], at most 20, replacing the list. Only the space's owner or a tenant administrator sets them, with Volumes of the space's tenant they read themselves; whoever reads the space then reads those Volumes' saved files, guests included."
+    },
+    {
+      "type": "channel.setDoc",
+      "graph": "cmd-nexus-channel-setDoc",
+      "action": "entity:nexusChannel.read",
+      "title": "Set a channel's document title or a forum's blurb",
+      "description": "Sets the target channel's document title (args.title) or a forum's blurb (args.blurb, Markdown, at most 500 characters) (forge 68r-1). The channel's owner and its space's moderators set them."
+    },
+    {
+      "type": "space.docSeen",
+      "graph": "cmd-nexus-space-docSeen",
+      "action": "entity:nexusSpace.read",
+      "title": "Mark a space's document seen",
+      "description": "Marks the target space's document seen by the caller (forge 68r-1), so its pinned line stops saying Updated."
+    },
+    {
+      "type": "channel.docSeen",
+      "graph": "cmd-nexus-channel-docSeen",
+      "action": "entity:nexusChannel.read",
+      "title": "Mark a channel's document seen",
+      "description": "Marks the target channel's document (or a forum's blurb) seen by the caller (forge 68r-1), so its pinned line stops saying Updated."
+    },
+    {
+      "type": "community.create",
+      "graph": "cmd-nexus-community-create",
+      "action": "entity:nexusSpace.read",
+      "title": "New community",
+      "description": "Makes a community (forge 68j-1), its target the new community's id: a named group of the tenant's spaces drawn as one block, its spaces its cohorts. Only a tenant administrator makes one."
+    },
+    {
+      "type": "community.update",
+      "graph": "cmd-nexus-community-update",
+      "action": "entity:nexusSpace.read",
+      "title": "Change a community",
+      "description": "Changes a community's name, icon or description (forge 68j-1); only its owner or a tenant administrator."
+    },
+    {
+      "type": "community.setSpaces",
+      "graph": "cmd-nexus-community-setSpaces",
+      "action": "entity:nexusSpace.read",
+      "title": "Set a community's spaces",
+      "description": "Sets a community's spaces in order (forge 68j-1), at most 50, each in one community at most; a tenant administrator sets any, the community's owner adds only spaces they own."
+    },
+    {
+      "type": "community.move",
+      "graph": "cmd-nexus-community-move",
+      "action": "entity:nexusSpace.read",
+      "title": "Move to cohort",
+      "description": "Moves a person between two spaces of a community in one commit (forge 68j-1): args.user, from, to and role; their messages stay where they were written. Only someone moderating both spaces."
+    },
+    {
+      "type": "badge.save",
+      "graph": "cmd-nexus-badge-save",
+      "action": "entity:nexusSpace.read",
+      "title": "Make or change a badge",
+      "description": "Makes a badge of a space or community (forge 68j-2), its target the badge's id, or changes its name, icon or color; badges carry no access."
+    },
+    {
+      "type": "badge.delete",
+      "graph": "cmd-nexus-badge-delete",
+      "action": "entity:nexusSpace.read",
+      "title": "Delete a badge",
+      "description": "Deletes a badge (forge 68j-2)."
+    },
+    {
+      "type": "badge.give",
+      "graph": "cmd-nexus-badge-give",
+      "action": "entity:nexusSpace.read",
+      "title": "Give a badge",
+      "description": "Gives a badge to a person in its space or community (forge 68j-2): args.user."
+    },
+    {
+      "type": "badge.take",
+      "graph": "cmd-nexus-badge-take",
+      "action": "entity:nexusSpace.read",
+      "title": "Take a badge away",
+      "description": "Takes a badge from a person (forge 68j-2): args.user."
     }
   ],
   "queries": [
     {
       "name": "channels",
       "graph": "qry-nexus-channels",
-      "description": "The caller's channels and direct conversations, from their memberships ({channels: [{id, name, topic, kind, style, space, announcements, private, archived, peer, peerName, role, seen}], spaces: [{id, name, description, icon, private, role}], others: [spaces not private that the caller may join]}), named channels by name, then direct conversations, and spaces by name (forge 26k-1); with the unread query per channel for its counts."
+      "description": "The caller's channels and direct conversations, from their memberships ({channels: [{id, name, topic, kind, style, space, announcements, postRole, private, archived, peer, peerName, role, seen}], spaces: [{id, name, description, icon, private, role (viewer, writer, moderator or owner, forge 68a-1)}], others: [spaces not private that the caller may join]}), named channels by name, then direct conversations, and spaces by name (forge 26k-1); with the unread query per channel for its counts.",
+      "guests": true
     },
     {
       "name": "messages",
       "graph": "qry-nexus-messages",
-      "description": "A channel's latest messages, newest first ({messages}, with each author expanded), or a thread's replies when parent is given, oldest first; limit 50 when left out. Pages show channels with a reversed mui.virtualList over nexusMessage instead. params {channel, parent?, limit?}."
+      "description": "A channel's latest messages, newest first ({messages}, with each author expanded), or a thread's replies when parent is given, oldest first; limit 50 when left out. Pages show channels with a reversed mui.virtualList over nexusMessage instead. params {channel, parent?, limit?}.",
+      "guests": true
     },
     {
       "name": "unread",
       "graph": "qry-nexus-unread",
-      "description": "A channel's message count and its last message's time ({count, lastAt}, kept current), for a member's unread count (count less their membership's seen); nothing for a channel the caller cannot see. params {channel}."
+      "description": "A channel's message count and its last message's time ({count, lastAt}, kept current), for a member's unread count (count less their membership's seen); nothing for a channel the caller cannot see. params {channel}.",
+      "guests": true
+    },
+    {
+      "name": "doc",
+      "graph": "qry-nexus-doc",
+      "description": "A space's or channel's document (forge 68r-1), params {space} or {channel}: {found, kind, id, name, forum, title, doc, blurb, text, empty, at, by, updated}, kept current; drawn first in a channel or space, collapsing to a pinned line.",
+      "guests": true
+    },
+    {
+      "name": "access",
+      "graph": "qry-nexus-access",
+      "title": "A space's access facts",
+      "description": "What a space's Access tab shows beside its records: the caller's role, the guest allowance, the invite sender, the tenant roles an audience may name (forge 68f-1)",
+      "guests": true
     }
   ],
   "projectors": [
@@ -338,7 +542,12 @@
         "entity:nexusTopicRead.*",
         "entity:nexusWatch.*",
         "entity:nexusModAction.*",
-        "entity:nexusReport.*"
+        "entity:nexusReport.*",
+        "entity:nexusInvite.*",
+        "entity:nexusBlock.*",
+        "entity:nexusCommunity.*",
+        "entity:nexusBadge.*",
+        "entity:nexusBadgeHolder.*"
       ]
     },
     {
@@ -380,8 +589,10 @@
         "entity:nexusPin.delete",
         "entity:nexusSpace.read",
         "entity:nexusSpace.create",
+        "entity:nexusSpace.update",
         "entity:nexusSpaceMember.read",
         "entity:nexusSpaceMember.create",
+        "entity:nexusSpaceMember.update",
         "entity:nexusSpaceMember.delete",
         "entity:nexusSpaceTemplate.read",
         "entity:nexusPostVersion.read",
@@ -402,7 +613,24 @@
         "entity:nexusModAction.create",
         "entity:nexusReport.read",
         "entity:nexusReport.create",
-        "entity:nexusReport.update"
+        "entity:nexusReport.update",
+        "entity:nexusInvite.read",
+        "entity:nexusInvite.create",
+        "entity:nexusInvite.update",
+        "entity:nexusBlock.read",
+        "entity:nexusBlock.create",
+        "entity:nexusBlock.delete",
+        "entity:nexusDocSeen.read",
+        "entity:nexusDocSeen.create",
+        "entity:nexusDocSeen.update",
+        "entity:nexusCommunity.read",
+        "entity:nexusBadge.read",
+        "entity:nexusBadge.create",
+        "entity:nexusBadge.update",
+        "entity:nexusBadge.delete",
+        "entity:nexusBadgeHolder.read",
+        "entity:nexusBadgeHolder.create",
+        "entity:nexusBadgeHolder.delete"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -415,7 +643,7 @@
         "nexusLinkClaim": "string(record.user ?? '') == principal.user",
         "nexusBotRun": "string(record.user ?? '') == principal.user",
         "nexusPin": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
-        "nexusSpace": "!(record.private ?? false) || principal.hasRole('spaceMember', record._id) || string(record.owner ?? '') == principal.user",
+        "nexusSpace": "!(record.private ?? false) || principal.hasRole('spaceMember', record._id) || string(record.owner ?? '') == principal.user || any(record.audiences ?? [], string(#.who ?? '') == 'members' ? principal.member : principal.holdsRole(string(#.who ?? '')))",
         "nexusSpaceMember": "!(record.private ?? false) || principal.hasRole('spaceMember', record.space) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user",
         "nexusPostVersion": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusBoard": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
@@ -423,13 +651,15 @@
         "nexusTopicRead": "string(record.user) == principal.user",
         "nexusWatch": "string(record.user) == principal.user",
         "nexusModAction": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
-        "nexusReport": "string(record.by ?? '') == principal.user || principal.user in map(record.mods ?? [], string(#))"
+        "nexusReport": "string(record.by ?? '') == principal.user || principal.user in map(record.mods ?? [], string(#))",
+        "nexusInvite": "string(record.by ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)",
+        "nexusBlock": "string(record.by ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)"
       }
     },
     {
       "id": "member",
       "title": "Private channel member",
-      "description": "Granted on one private channel by the app to each of its members: sees the channel, its members, messages and reactions",
+      "description": "Granted on one private channel by the app to each of its members: sees the channel, its members, messages and reactions; guests hold it too (forge 68c-2)",
       "actions": [
         "entity:nexusChannel.read",
         "entity:nexusMember.read",
@@ -441,7 +671,10 @@
         "entity:nexusPostVersion.read",
         "entity:nexusBoard.read",
         "entity:nexusTopicMark.read",
-        "entity:nexusModAction.read"
+        "entity:nexusModAction.read",
+        "entity:nexusDocSeen.read",
+        "entity:nexusDocSeen.create",
+        "entity:nexusDocSeen.update"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
@@ -454,59 +687,141 @@
         "nexusPostVersion": "principal.hasRole('member', record.channel)",
         "nexusBoard": "principal.hasRole('member', record.channel)",
         "nexusTopicMark": "principal.hasRole('member', record.channel)",
-        "nexusModAction": "principal.hasRole('member', record.channel)"
-      }
+        "nexusModAction": "principal.hasRole('member', record.channel)",
+        "nexusDocSeen": "string(record.user) == principal.user"
+      },
+      "guests": true
     },
     {
       "id": "channelAgent",
       "title": "Channel agent",
-      "description": "Granted on one channel by the app to each agent added to it (forge 28m): the agent sees that channel, its members and messages, and posts there; nothing else of the Nexus (it may ask for space memberships, forge 26k-2, but sees none)",
+      "description": "Granted on one channel by the app to each agent added to it (forge 28m): the agent sees that channel, its members and messages, and posts there; nothing else of the Nexus (it may ask for space memberships, forge 26k-2, but sees none); it edits its own messages, such as an assignment's status message (forge 49b-2); it pins its own messages (forge 49b-2)",
       "agentWarning": "The agent will read every message of this channel and may post in it",
       "actions": [
         "entity:nexusChannel.read",
         "entity:nexusMember.read",
         "entity:nexusMessage.read",
         "entity:nexusMessage.create",
+        "entity:nexusMessage.update",
         "entity:nexusVote.read",
+        "entity:nexusSpace.read",
         "entity:nexusSpaceMember.read",
-        "entity:nexusBoard.read"
+        "entity:nexusBoard.read",
+        "entity:nexusPin.read",
+        "entity:nexusPin.create"
       ],
       "rowRules": {
+        "nexusSpace": "false",
         "nexusSpaceMember": "false",
         "nexusChannel": "principal.hasRole('channelAgent', record._id)",
         "nexusMember": "principal.hasRole('channelAgent', record.channel)",
         "nexusMessage": "principal.hasRole('channelAgent', record.channel)",
         "nexusVote": "principal.hasRole('channelAgent', record.channel)",
-        "nexusBoard": "principal.hasRole('channelAgent', record.channel)"
+        "nexusBoard": "principal.hasRole('channelAgent', record.channel)",
+        "nexusPin": "principal.hasRole('channelAgent', record.channel)"
       }
     },
     {
       "id": "spaceMember",
       "title": "Space member",
-      "description": "Granted on one space by the app to each of its members (forge 26k-1): sees a private space and its members",
+      "description": "Granted on one space by the app to each of its members (forge 26k-1): sees a private space and its members; guests hold it too (forge 68c-2), and leave it with space.leave (forge 68g-1: the membership's delete rule keeps that to their own)",
       "actions": [
         "entity:nexusSpace.read",
-        "entity:nexusSpaceMember.read"
+        "entity:nexusSpaceMember.read",
+        "entity:nexusSpaceMember.delete",
+        "entity:nexusDocSeen.read",
+        "entity:nexusDocSeen.create",
+        "entity:nexusDocSeen.update",
+        "entity:nexusCommunity.read"
       ],
       "rowRules": {
         "nexusSpace": "principal.hasRole('spaceMember', record._id)",
-        "nexusSpaceMember": "principal.hasRole('spaceMember', record.space)"
-      }
+        "nexusSpaceMember": "principal.hasRole('spaceMember', record.space)",
+        "nexusDocSeen": "string(record.user) == principal.user",
+        "nexusCommunity": "any(record.spaces ?? [], principal.hasRole('spaceMember', #))"
+      },
+      "guests": true
     },
     {
       "id": "spaceModerator",
       "title": "Space moderator",
-      "description": "Granted on one space by the app to its owner and moderators (forge 26k-1): adds and removes its members, makes channels in it and starts posts in its announcements-only channels",
+      "description": "Granted on one space by the app to its owner and moderators (forge 26k-1): adds and removes its members, makes channels in it and starts posts in its announcements-only channels; guests hold it too (forge 68c-2)",
       "actions": [
         "entity:nexusSpace.read",
         "entity:nexusSpaceMember.read",
         "entity:nexusSpaceMember.create",
-        "entity:nexusSpaceMember.delete"
+        "entity:nexusSpaceMember.delete",
+        "entity:nexusInvite.read",
+        "entity:nexusBlock.read",
+        "entity:nexusDocSeen.read",
+        "entity:nexusDocSeen.create",
+        "entity:nexusDocSeen.update",
+        "entity:nexusCommunity.read"
       ],
       "rowRules": {
         "nexusSpace": "principal.hasRole('spaceModerator', record._id)",
-        "nexusSpaceMember": "principal.hasRole('spaceModerator', record.space)"
-      }
+        "nexusSpaceMember": "principal.hasRole('spaceModerator', record.space)",
+        "nexusInvite": "principal.hasRole('spaceModerator', record.space)",
+        "nexusBlock": "principal.hasRole('spaceModerator', record.space)",
+        "nexusDocSeen": "string(record.user) == principal.user",
+        "nexusCommunity": "any(record.spaces ?? [], principal.hasRole('spaceModerator', #))"
+      },
+      "guests": true
+    },
+    {
+      "id": "channelGuest",
+      "title": "Channel guest",
+      "description": "Granted on one channel by the app to each guest who is a member of it (forge 68d-1): reads the channel, its members, messages, reactions and votes, and sends what their space role allows (posting, replying, reacting, voting, reporting, reading marks and watches); members of the tenant need none",
+      "actions": [
+        "entity:nexusChannel.read",
+        "entity:nexusMember.read",
+        "entity:nexusMessage.read",
+        "entity:nexusMessage.create",
+        "entity:nexusMessage.update",
+        "entity:nexusReaction.read",
+        "entity:nexusReaction.create",
+        "entity:nexusReaction.update",
+        "entity:nexusReaction.delete",
+        "entity:nexusVote.read",
+        "entity:nexusVote.create",
+        "entity:nexusVote.update",
+        "entity:nexusVote.delete",
+        "entity:nexusPin.read",
+        "entity:nexusPostVersion.read",
+        "entity:nexusPostVersion.create",
+        "entity:nexusBoard.read",
+        "entity:nexusTopicMark.read",
+        "entity:nexusTopicRead.read",
+        "entity:nexusTopicRead.create",
+        "entity:nexusTopicRead.update",
+        "entity:nexusTopicRead.delete",
+        "entity:nexusWatch.read",
+        "entity:nexusWatch.create",
+        "entity:nexusWatch.delete",
+        "entity:nexusModAction.read",
+        "entity:nexusReport.read",
+        "entity:nexusReport.create",
+        "entity:nexusDocSeen.read",
+        "entity:nexusDocSeen.create",
+        "entity:nexusDocSeen.update"
+      ],
+      "rowRules": {
+        "nexusChannel": "principal.hasRole('channelGuest', record._id)",
+        "nexusMember": "principal.hasRole('channelGuest', record.channel)",
+        "nexusMessage": "principal.hasRole('channelGuest', record.channel)",
+        "nexusReaction": "principal.hasRole('channelGuest', record.channel)",
+        "nexusVote": "principal.hasRole('channelGuest', record.channel)",
+        "nexusPin": "principal.hasRole('channelGuest', record.channel)",
+        "nexusPostVersion": "principal.hasRole('channelGuest', record.channel)",
+        "nexusBoard": "principal.hasRole('channelGuest', record.channel)",
+        "nexusTopicMark": "principal.hasRole('channelGuest', record.channel)",
+        "nexusModAction": "principal.hasRole('channelGuest', record.channel)",
+        "nexusTopicRead": "string(record.user) == principal.user",
+        "nexusWatch": "string(record.user) == principal.user",
+        "nexusReport": "string(record.by ?? '') == principal.user",
+        "nexusDocSeen": "string(record.user) == principal.user"
+      },
+      "guests": true
     }
   ],
   "triggers": [
@@ -561,7 +876,7 @@
     {
       "id": "onMention",
       "title": "An agent was mentioned",
-      "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent, which runs the agent as itself, confined to the channel, and posts its answer in the thread. Messages agents write run no agent.",
+      "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent, which runs the agent as itself, confined to the channel, and posts its answer in the thread. Messages agents write run no agent. Forge 49b-1: a member asking a mentioned agent to take the work on (/assign, or take this, it, on or over) makes it an assignment homed in the thread instead (nexus-takeOn, as the agent); an agent already holding an assignment in the thread is not run.",
       "graph": "nexus-onMention"
     },
     {
@@ -569,6 +884,12 @@
       "title": "A listening agent heard a message",
       "description": "Runs each listening agent (listens) in a new message's channel (forge 26j-3e), as the app: enqueues nexus-agentRun with heard once per message and agent after the agent's wait (listenSeconds, 60 when empty); the run does nothing when a newer message came since, reads the channel's last 30 messages and posts only when the agent has something to say. Agents' messages and mentions of the agent start nothing here. In a forum channel (forge 26k-4b) it hears only new topics, so a listening agent there answers unanswered topics.",
       "graph": "nexus-onHeard"
+    },
+    {
+      "id": "onAssignmentReply",
+      "title": "A reply in an assignment's thread",
+      "description": "Passes each new reply in a thread where an agent holds an assignment (forge 49b-1) on to that assignment, as the app: enqueues nexus-assignmentHeard as the agent once per reply and assignment.",
+      "graph": "nexus-onAssignmentReply"
     },
     {
       "id": "onVote",
@@ -627,8 +948,14 @@
     {
       "id": "onSpaceMember",
       "title": "A space membership changed",
-      "description": "Keeps a space's channels in step with its members, as the app (forge 26k-1): a member someone may add (the owner, a moderator, or themselves in a space that is not private) gets the Space member role and joins its channels that are not private themselves; owners and moderators added by the owner or a moderator get Space moderator; leaving takes them out and revokes both.",
+      "description": "Keeps a space's channels in step with its members, as the app (forge 26k-1): a member someone may add (the owner, a moderator, or themselves in a space that is not private) gets the Space member role and joins its channels that are not private themselves; owners and moderators added by the owner or a moderator get Space moderator; leaving takes them out and revokes both. A role its owner changes (forge 68a-1) gives or takes Space moderator. A membership an audience gave (forge 68a-2) is vouched for by the person's tenant roles and the space's audiences, and an audience's moderators get Space moderator too. A membership the app made from an invite (forge 68c-1) is vouched for by the invite, which the space's owner or a moderator made.",
       "graph": "nexus-onSpaceMember"
+    },
+    {
+      "id": "onAudienceSweep",
+      "title": "Audience memberships are kept current",
+      "description": "Every hour, as the app (forge 68a-2), removes the space memberships an audience gave that no audience reaches any more (someone lost the tenant role, or the owner changed the audiences) and gives the others the role their audiences give now.",
+      "graph": "nexus-onAudienceSweep"
     },
     {
       "id": "onSpaceChannel",
@@ -665,6 +992,36 @@
       "graph": "nexus-onReport",
       "title": "Tell the moderators of a report",
       "description": "Tells the moderators a report names that a forum post was reported, but for the reporter (forge 26k-3c-2)."
+    },
+    {
+      "id": "onInvite",
+      "graph": "nexus-onInvite",
+      "title": "Send a personal invite",
+      "description": "Mails a new personal invite, as the app (forge 68c-1): through the tenant's invite connection (the inviteConnection setting) or the deployment's sender, naming the space, the tenant and who invited; an address of a member of the tenant is added to the space at once instead, and a blocked address gets nothing. The invite's status says what happened."
+    },
+    {
+      "id": "onJoinRequest",
+      "graph": "nexus-onJoinRequest",
+      "title": "Tell the moderators someone asks to join",
+      "description": "Tells a space's owner and moderators that someone joined by an invite needing approval and waits (forge 68c-2)."
+    },
+    {
+      "id": "onAskToWrite",
+      "graph": "nexus-onAskToWrite",
+      "title": "Tell the moderators a viewer asks to write",
+      "description": "Tells a space's owner and moderators that a viewer asked to write (forge 68f-1)."
+    },
+    {
+      "id": "onSpaceLeft",
+      "graph": "nexus-onSpaceLeft",
+      "title": "A guest left their last space",
+      "description": "Takes away a space guest's membership of the tenant once they are in none of its spaces (forge 68c-2)."
+    },
+    {
+      "id": "onGuestMember",
+      "graph": "nexus-onGuestMember",
+      "title": "A guest's channel membership changed",
+      "description": "Gives a guest the Channel guest role on each channel they are a member of, and takes it when they leave (forge 68d-1)."
     }
   ],
   "tools": [
@@ -709,6 +1066,13 @@
       "title": "Channel agent options",
       "effect": "read",
       "description": "What a channel agent can be, for making one: its entity type (nexusAgent) and fields, the tools and levels it may have, how a mention starts it, how it is added to a channel (nexus.channel.addAgent) and what access that gives it."
+    },
+    {
+      "name": "assign",
+      "graph": "fn-nexus-assign",
+      "title": "Ask an agent to take work on",
+      "effect": "write",
+      "description": "Asks one of the caller's Nexus agents to take work on as a lasting assignment (forge 49g-2: /assign from the main chat): opens the caller's own conversation with the agent and posts the goal there, so the agent makes it an assignment homed in that thread, where it reports and is steered by replies. The agent is named by its id or its name (any case). Gives the message's id, its channel and a workbench link to the thread, or why it was refused (no such agent of the caller's, turned off)."
     }
   ],
   "settings": {
@@ -730,13 +1094,33 @@
           "title": "A guest's requests an hour",
           "description": "How many requests the bot runs in an hour for a chat account an administrator vouched for (a guest's); 0 for no limit",
           "min": 0
+        },
+        "inviteConnection": {
+          "type": "string",
+          "title": "Invite sender",
+          "description": "Forge 68c-1: the mail.transport@1 connection personal space invites are mailed through; the deployment's sender when empty"
+        },
+        "joinsPerHour": {
+          "type": "integer",
+          "title": "Joins an hour",
+          "description": "Forge 68c-2: how many people may join the tenant's spaces by invite in an hour, per invite and for the whole tenant",
+          "min": 1
+        },
+        "guestAllowance": {
+          "type": "integer",
+          "title": "Space guests",
+          "description": "Forge 68c-2: how many guests who only joined spaces the tenant may have (its space guests allowance, until billing's plans set it); a join past it is refused with This space is full",
+          "min": 0
         }
       }
     },
     "defaults": {
       "publicUrl": "",
       "linkPage": "/workbench?app=messaging&route=/link/",
-      "guestRunsPerHour": 20
+      "guestRunsPerHour": 20,
+      "inviteConnection": "",
+      "joinsPerHour": 60,
+      "guestAllowance": 100
     }
   },
   "ephemeral": [

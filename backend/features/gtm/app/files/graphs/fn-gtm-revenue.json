@@ -1,0 +1,231 @@
+{
+  "id": "fn-gtm-revenue",
+  "name": "Subscription revenue",
+  "description": "Subscription revenue from the MRR the Go to market app keeps of billing's subscriptions (forge 62i-1), as the caller, per currency (none converted): MRR now, trial MRR, paying and trialing subscriptions, paying accounts and the average revenue per account; for the months asked (from to to, yyyy-mm; this month when left out) the movements by kind with their count and sum, net new MRR, logos churned, and trials converted and lost with the conversion rate. Answers {revenue: {from, to, currencies: [...]}}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "from",
+            "type": "string",
+            "description": "The first month, yyyy-mm; this month when empty"
+          },
+          {
+            "id": "to",
+            "type": "string",
+            "description": "The last month, yyyy-mm; from when empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "allQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 5000}"
+      }
+    },
+    {
+      "id": "mrrs",
+      "type": "records.query",
+      "title": "Every subscription's MRR",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmMrr"
+      }
+    },
+    {
+      "id": "movQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{sort: [{field: \"at\"}], limit: 5000}"
+      }
+    },
+    {
+      "id": "movs",
+      "type": "records.query",
+      "title": "The movements",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmMrrMovement"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "answer",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let thisMonth = string(clock)[0:7];\nlet f = string(from ?? \"\") matches \"^\\\\d{4}-\\\\d\\\\d$\" ? string(from) : thisMonth;\nlet t = string(to ?? \"\") matches \"^\\\\d{4}-\\\\d\\\\d$\" ? string(to) : f;\nlet subs = mrrs ?? [];\nlet ms = filter(movs ?? [], string(#.month ?? \"\") \u003e= f \u0026\u0026 string(#.month ?? \"\") \u003c= t);\nlet curs = uniq(concat(map(subs, string(#.currency ?? \"usd\")), map(ms, string(#.currency ?? \"usd\"))));\n{revenue: {from: f, to: t, currencies: map(curs, {\n  let c = #;\n  let cs = filter(subs, string(.currency ?? \"usd\") == c);\n  let paying = filter(cs, decCmp(string(.mrr ?? \"0\"), 0) \u003e 0);\n  let mrr = dec(decSum(cs, \"mrr\"), 2);\n  let accounts = len(uniq(map(paying, string(.company ?? ._id))));\n  let cm = filter(ms, string(.currency ?? \"usd\") == c);\n  let ended = filter(cs, string(.trialEndedAt ?? \"\") != \"\" \u0026\u0026 string(.trialEndedAt)[0:7] \u003e= f \u0026\u0026 string(.trialEndedAt)[0:7] \u003c= t);\n  let converted = len(filter(ended, .trialOutcome == \"converted\"));\n  let lost = len(filter(ended, .trialOutcome == \"lost\"));\n  ({currency: c, mrr: mrr, arr: dec(decMul(mrr, 12), 2), trialMrr: dec(decSum(cs, \"trialMrr\"), 2),\n    paying: len(paying), trialing: len(filter(cs, .status == \"trialing\")), accounts: accounts,\n    arpa: accounts \u003e 0 ? decDiv(mrr, accounts, 2) : \"0.00\",\n    movements: fromPairs(map([\"new\", \"expansion\", \"contraction\", \"churn\", \"reactivation\"], { let k = #; [k, {count: len(filter(cm, .kind == k)), mrr: dec(decSum(filter(cm, .kind == k), \"delta\"), 2)}] })),\n    netNewMrr: dec(decSum(cm, \"delta\"), 2),\n    logosChurned: len(filter(cm, .kind == \"churn\")),\n    trials: {converted: converted, lost: lost, conversion: converted + lost \u003e 0 ? decDiv(converted, converted + lost, 4) : \"0\"}})\n})}}"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "revenue",
+            "type": "json",
+            "description": "{from, to, currencies: [{currency, mrr, arr, trialMrr, paying, trialing, accounts, arpa, movements {new, expansion, contraction, churn, reactivation: {count, mrr}}, netNewMrr, logosChurned, trials {converted, lost, conversion}}]}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rev",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "answer.revenue"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "allQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mrrs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "movQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "movs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "to"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "mrrs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "mrrs"
+      }
+    },
+    {
+      "from": {
+        "node": "movs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "movs"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rev",
+        "pin": "answer"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rev",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "revenue"
+      }
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+| [CRM.md](CRM.md) › *Built in forge 63l-2* | Company research from its website (forge 63l-2): `crm.company.research`, the research job and agent, `crmCompanyNews`, suggestions instead of overwrites, monthly re-research, new-release notifications, the `crm.researchCompany` and `crm.callPrep` tools |

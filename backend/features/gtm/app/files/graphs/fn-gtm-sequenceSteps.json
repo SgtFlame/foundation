@@ -1,0 +1,1151 @@
+{
+  "id": "fn-gtm-sequenceSteps",
+  "name": "Add a sequence's steps",
+  "description": "Adds steps to a sales sequence (forge 62e-6), as the caller (a Marketer and Workflow builder), at the end of its workflow, in the order given: email (gtm.sequenceEmail with its subject and body; an empty subject follows up in the thread), wait (wf.delay of days), call or linkedin (a tasks.create task for the contact's owner, the workflow then allowed tasks:user). Each through workflows.step.insert, so a refusal stops the rest. Gives how many were added and why it stopped.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "variables": [
+    {
+      "id": "prev",
+      "name": "Previous step",
+      "type": "string"
+    },
+    {
+      "id": "added",
+      "name": "Added",
+      "type": "int"
+    },
+    {
+      "id": "stop",
+      "name": "Why it stopped",
+      "type": "string"
+    },
+    {
+      "id": "step",
+      "name": "This step's id",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "sequence",
+            "type": "string",
+            "description": "The sequence's id (its workflow's)"
+          },
+          {
+            "id": "steps",
+            "type": "json",
+            "description": "The steps in order: [{kind: email, subject, body} | {kind: wait, days} | {kind: call, title?} | {kind: linkedin, title?}]; subject and body may hold {{ $trigger.contact.name }} and the like"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(sequence ?? \"\") == \"\" ? \"none\" : string(sequence)"
+      }
+    },
+    {
+      "id": "wf",
+      "type": "records.get",
+      "title": "The sequence's workflow",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfWorkflow"
+      }
+    },
+    {
+      "id": "nq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {workflow: wid}, limit: 500}"
+      }
+    },
+    {
+      "id": "nodes",
+      "type": "records.query",
+      "title": "Its steps",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfNode"
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {workflow: wid}, limit: 1000}"
+      }
+    },
+    {
+      "id": "conns",
+      "type": "records.query",
+      "title": "Its connections",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfConnection"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ns = nodes ?? [];\nlet froms = map(conns ?? [], string(#.from));\nlet ends = filter(ns, !(string(#._id) in froms));\nlet tr = filter(ns, string(#.kind ?? \"\") == \"trigger\");\nlet endId = len(ns) == 1 \u0026\u0026 len(tr) == 1 ? string(tr[0]._id) : len(ends) == 1 ? string(ends[0]._id) : \"\";\nlet list = filter(steps ?? [], # != nil);\nlet kinds = map(list, string(#.kind ?? \"\"));\nlet bad = filter(kinds, !(# in [\"email\", \"wait\", \"call\", \"linkedin\"]));\nlet rs = map(wf?.roles ?? [], string(#));\n{problem: wf == nil ? \"no sequence \" + wid : endId == \"\" ? \"the sequence's workflow branches, so add its steps in the Sequences tab\" : len(list) == 0 ? \"no steps given\" : len(bad) \u003e 0 ? \"a step's kind is \" + bad[0] + \", not email, wait, call or linkedin\" : \"\",\n last: endId, list: list,\n task: (\"call\" in kinds || \"linkedin\" in kinds) \u0026\u0026 !(\"tasks:user\" in rs),\n roles: {entity: \"wfWorkflow\", set: {roles: concat(rs, [\"tasks:user\"])}}}"
+      }
+    },
+    {
+      "id": "empty",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "init",
+      "type": "data.setVariable",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "variable": "stop"
+      }
+    },
+    {
+      "id": "ok?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem == \"\""
+      }
+    },
+    {
+      "id": "okIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "lastV",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.last"
+      }
+    },
+    {
+      "id": "setPrev",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "variable": "prev"
+      }
+    },
+    {
+      "id": "zero",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "int",
+        "expr": "0"
+      }
+    },
+    {
+      "id": "setAdded",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "int",
+        "variable": "added"
+      }
+    },
+    {
+      "id": "list",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.list"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "stopV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "variable": "stop"
+      }
+    },
+    {
+      "id": "going?",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "stopNow == \"\""
+      }
+    },
+    {
+      "id": "goingIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 800
+      }
+    },
+    {
+      "id": "keepId",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "variable": "step"
+      }
+    },
+    {
+      "id": "prevV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "variable": "prev"
+      }
+    },
+    {
+      "id": "stepV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "variable": "step"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let k = string(item.kind ?? \"\");\nlet s = k == \"email\" ? {action: \"gtm.sequenceEmail\", name: \"Email\", params: {enrollment: \"{{ $trigger.enrollment }}\", subject: string(item.subject ?? \"\"), body: string(item.body ?? \"\")}}\n  : k == \"wait\" ? {action: \"wf.delay\", name: \"Wait\", params: {minutes: int(float(item.days ?? 3) * 1440.0)}}\n  : k == \"call\" ? {action: \"tasks.create\", name: \"Call\", params: {project: \"\", title: string(item.title ?? \"\") != \"\" ? string(item.title) : \"Call {{ $trigger.contact.name }}\", description: \"{{ $trigger.email }} is in a sales sequence: call them.\", priority: \"high\", due: \"{{ $today }}\"}}\n  : {action: \"tasks.create\", name: \"LinkedIn\", params: {project: \"\", title: string(item.title ?? \"\") != \"\" ? string(item.title) : \"Connect with {{ $trigger.contact.name }} on LinkedIn\", description: \"{{ $trigger.email }} is in a sales sequence: connect and send a short note.\", priority: \"normal\", due: \"{{ $today }}\"}};\n{after: prevId, action: s.action, name: s.name, params: s.params}"
+      }
+    },
+    {
+      "id": "insert",
+      "type": "live.sendCommand",
+      "title": "The step",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "command": "workflows.step.insert"
+      }
+    },
+    {
+      "id": "movePrev",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "variable": "prev"
+      }
+    },
+    {
+      "id": "addedV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "type": "int",
+        "variable": "added"
+      }
+    },
+    {
+      "id": "plusOne",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "int",
+        "expr": "n + 1"
+      }
+    },
+    {
+      "id": "bump",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "type": "int",
+        "variable": "added"
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"step \" + string(n + 1) + \" was refused: \" + string(message ?? \"\")"
+      }
+    },
+    {
+      "id": "halt",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "variable": "stop"
+      }
+    },
+    {
+      "id": "task?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.task"
+      }
+    },
+    {
+      "id": "taskIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 400
+      }
+    },
+    {
+      "id": "roleArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.roles"
+      }
+    },
+    {
+      "id": "allow",
+      "type": "live.sendCommand",
+      "title": "May make tasks",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "finalAdded",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1600
+      },
+      "config": {
+        "type": "int",
+        "variable": "added"
+      }
+    },
+    {
+      "id": "finalStop",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "variable": "stop"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "added",
+            "type": "int",
+            "description": "How many steps were added"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it stopped; empty when every step was added"
+          }
+        ]
+      }
+    },
+    {
+      "id": "problemV",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "zero2",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2000
+      },
+      "config": {
+        "type": "int",
+        "expr": "0"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Nothing added",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "added",
+            "type": "int",
+            "description": "How many steps were added"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it stopped; empty when every step was added"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "sequence"
+      },
+      "to": {
+        "node": "wid",
+        "pin": "sequence"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wf",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nq",
+        "pin": "wid"
+      }
+    },
+    {
+      "from": {
+        "node": "nq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nodes",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cq",
+        "pin": "wid"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conns",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "steps"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "wid"
+      }
+    },
+    {
+      "from": {
+        "node": "wf",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "wf"
+      }
+    },
+    {
+      "from": {
+        "node": "nodes",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "nodes"
+      }
+    },
+    {
+      "from": {
+        "node": "conns",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "conns"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "init",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "init",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "init",
+        "pin": "then"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "setPrev",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lastV",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "lastV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setPrev",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setPrev",
+        "pin": "then"
+      },
+      "to": {
+        "node": "setAdded",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "zero",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setAdded",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "setAdded",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "goingIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stopV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "going?",
+        "pin": "stopNow"
+      }
+    },
+    {
+      "from": {
+        "node": "going?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goingIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "goingIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keepId",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keepId",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "keepId",
+        "pin": "then"
+      },
+      "to": {
+        "node": "insert",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stepV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "insert",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "args",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "prevV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "prevId"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "insert",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "insert",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "movePrev",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stepV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "movePrev",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "movePrev",
+        "pin": "then"
+      },
+      "to": {
+        "node": "bump",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "addedV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plusOne",
+        "pin": "n"
+      }
+    },
+    {
+      "from": {
+        "node": "plusOne",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bump",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "insert",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "halt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "addedV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "n"
+      }
+    },
+    {
+      "from": {
+        "node": "insert",
+        "pin": "message"
+      },
+      "to": {
+        "node": "why",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "halt",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "taskIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "task?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "task?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "taskIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "taskIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "allow",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "allow",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "roleArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "roleArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "allow",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "allow",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "allow",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "taskIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "finalAdded",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "added"
+      }
+    },
+    {
+      "from": {
+        "node": "finalStop",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "zero2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "added"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "problemV",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "problemV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

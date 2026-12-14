@@ -1,0 +1,189 @@
+{
+  "id": "fn-assignments-heldRun",
+  "name": "Run a held change",
+  "description": "Runs one approved held write's tool (forge 49b-2), as the caller (the assignment's agent, confined to it): tool and args as the agent planned them; gives what it returned, or error, the tool's refusal or failure.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "tool",
+            "type": "string",
+            "description": "The tool's name"
+          },
+          {
+            "id": "args",
+            "type": "json",
+            "description": "Its arguments"
+          }
+        ]
+      }
+    },
+    {
+      "id": "make",
+      "type": "tools.call",
+      "title": "The tool, as the agent",
+      "position": {
+        "x": 340,
+        "y": 0
+      }
+    },
+    {
+      "id": "err",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string((result ?? {}).error ?? \"\")"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "tool"
+      },
+      "to": {
+        "node": "make",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "args"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "result"
+      },
+      "to": {
+        "node": "err",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "result"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "err",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "error"
+      }
+    }
+  ]
+}

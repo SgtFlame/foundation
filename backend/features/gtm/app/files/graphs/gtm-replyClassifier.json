@@ -1,0 +1,462 @@
+{
+  "id": "gtm-replyClassifier",
+  "name": "Reply classifier",
+  "description": "The reply classifier (forge 62e-3), an editable agent graph: given a reply to a sequence email (subject, text, sender, its Auto-Submitted header and today's date), says what it is: interested, notNow (with the date to try again, when the reply names one), notFit, unsubscribe, outOfOffice (with the return date) or bounce, and why in a sentence. A bounce from a mail server is known without the model.",
+  "kind": "agent",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "facts",
+            "type": "json",
+            "description": "{subject, text, from, autoSubmitted, today (YYYY-MM-DD)}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rule",
+      "type": "data.expression",
+      "title": "Bounces known without the model",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let f = lower(string(facts?.from ?? \"\"));\nlet s = lower(string(facts?.subject ?? \"\"));\n{bounce: f startsWith \"mailer-daemon@\" || f startsWith \"postmaster@\" || s contains \"undeliverable\" || s contains \"delivery status notification\" || s contains \"returned mail\"}"
+      }
+    },
+    {
+      "id": "isBounce",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "rule.bounce"
+      }
+    },
+    {
+      "id": "bounceIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "bounceClass",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"bounce\""
+      }
+    },
+    {
+      "id": "bounceWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"a mail server returned the email\""
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "bounceOut",
+      "type": "flow.return",
+      "title": "A bounce",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "class",
+            "type": "string",
+            "description": "interested, notNow, notFit, unsubscribe, outOfOffice or bounce"
+          },
+          {
+            "id": "until",
+            "type": "string",
+            "description": "For notNow and outOfOffice, the date named, YYYY-MM-DD; else empty"
+          },
+          {
+            "id": "reason",
+            "type": "string",
+            "description": "Why, in a sentence"
+          }
+        ]
+      }
+    },
+    {
+      "id": "system",
+      "type": "data.expression",
+      "title": "The classifier's instructions",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"You read one reply to a sales email and say what it is. class is one of: interested (wants to talk, asks a question, says yes or maybe), \" +\n\"notNow (not now but maybe later; give until, the date they name or imply as YYYY-MM-DD, or empty), notFit (no, not relevant, uses something else, wrong person), \" +\n\"unsubscribe (asks to stop emailing or be removed), outOfOffice (an automatic absence reply; give until, the return date as YYYY-MM-DD, or empty), \" +\n\"or bounce (the email could not be delivered). reason is one plain sentence naming what in the reply shows it. When unsure between interested and another class, choose interested.\""
+      }
+    },
+    {
+      "id": "prompt",
+      "type": "data.expression",
+      "title": "The reply",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Today: \" + string(facts?.today ?? \"\") + \"\\nFrom: \" + string(facts?.from ?? \"\") + \"\\nAuto-Submitted: \" + string(facts?.autoSubmitted ?? \"\") + \"\\nSubject: \" + string(facts?.subject ?? \"\") + \"\\n\\n\" + string(facts?.text ?? \"\")"
+      }
+    },
+    {
+      "id": "schema",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{type: \"object\", properties: {class: {type: \"string\", enum: [\"interested\", \"notNow\", \"notFit\", \"unsubscribe\", \"outOfOffice\", \"bounce\"]}, until: {type: \"string\"}, reason: {type: \"string\"}}, required: [\"class\", \"reason\"]}"
+      }
+    },
+    {
+      "id": "ask",
+      "type": "llm.complete",
+      "title": "Classify the reply",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "feature": "gtm-reply"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "title": "Kept to the classes",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let v = value ?? {};\nlet c = string(v?.class ?? \"\");\nlet u = string(v?.until ?? \"\");\n{class: c in [\"interested\", \"notNow\", \"notFit\", \"unsubscribe\", \"outOfOffice\", \"bounce\"] ? c : \"interested\",\n until: c in [\"notNow\", \"outOfOffice\"] \u0026\u0026 u matches \"^[0-9]{4}-[0-9]{2}-[0-9]{2}$\" ? u : \"\", reason: trim(string(v?.reason ?? \"\"))}"
+      }
+    },
+    {
+      "id": "cls",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "out.class"
+      }
+    },
+    {
+      "id": "until",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "out.until"
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "out.reason"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "class",
+            "type": "string",
+            "description": "interested, notNow, notFit, unsubscribe, outOfOffice or bounce"
+          },
+          {
+            "id": "until",
+            "type": "string",
+            "description": "For notNow and outOfOffice, the date named, YYYY-MM-DD; else empty"
+          },
+          {
+            "id": "reason",
+            "type": "string",
+            "description": "Why, in a sentence"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "facts"
+      },
+      "to": {
+        "node": "rule",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "rule",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isBounce",
+        "pin": "rule"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "bounceIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isBounce",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bounceIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "bounceIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "bounceOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bounceClass",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bounceOut",
+        "pin": "class"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bounceOut",
+        "pin": "until"
+      }
+    },
+    {
+      "from": {
+        "node": "bounceWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bounceOut",
+        "pin": "reason"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "facts"
+      },
+      "to": {
+        "node": "prompt",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "bounceIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "system",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "system"
+      }
+    },
+    {
+      "from": {
+        "node": "prompt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "prompt"
+      }
+    },
+    {
+      "from": {
+        "node": "schema",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "jsonSchema"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cls",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "until",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cls",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "class"
+      }
+    },
+    {
+      "from": {
+        "node": "until",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "until"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "reason"
+      }
+    }
+  ]
+}

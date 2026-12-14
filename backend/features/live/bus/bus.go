@@ -147,6 +147,9 @@ func (b *Bus) Execute(r Request) Result {
 	if !ok {
 		return Result{Common: *r.Fail(http.StatusNotFound, log.Code("unknown_command").Errorf("there is no command %q", r.Type))}
 	}
+	if r.Principal.Guest && !cmd.Guests {
+		return Result{Common: *live.NotForGuests(r.ServiceArgs, "the command "+r.Type)}
+	}
 	if r.ID == "" {
 		return rejected(live.Problem{Path: "id", Message: "a command needs an id", Fix: "send a new unique id with every command"})
 	}
@@ -233,7 +236,8 @@ func (b *Bus) Execute(r Request) Result {
 			return Result{Common: *r.Fail(http.StatusInternalServerError, err)}
 		}
 		read := map[string]uint64{ptg.Key(): state.Seq} // the sequence each target was read at
-		d := live.Decision{ServiceArgs: r.ServiceArgs, Target: tg, State: state.Value, Args: r.Args, Branch: br.name()}
+		seen := map[live.Target]uint64{}                // the latest sequence a target was read at, when later than read
+		d := live.Decision{ServiceArgs: r.ServiceArgs, Target: tg, State: state.Value, Args: r.Args, Branch: br.name(), Command: r.Type}
 		d.Read = func(projection string, t live.Target) (json.RawMessage, error) {
 			if t.Area != cmd.Area {
 				return nil, log.Code("other_area").Errorf("%s changes targets in the %s area only, not %s", r.Type, cmd.Area, t.Area)
@@ -251,6 +255,12 @@ func (b *Bus) Execute(r Request) Result {
 			}
 			if seq, ok := read[pt.Key()]; !ok || v.Seq < seq {
 				read[pt.Key()] = v.Seq
+			} else if v.Seq > seq {
+				// Read again after another commit changed it: what the
+				// decision saw first is stale, so it is decided again
+				// (forge 55a: a posting read its period, then its write
+				// read it again and found no change to make)
+				seen[pt] = max(seen[pt], v.Seq)
 			}
 			return v.Value, nil
 		}
@@ -259,6 +269,15 @@ func (b *Bus) Execute(r Request) Result {
 		}
 		d.Outbox = &live.Outbox{}
 		events, problems := cmd.Decide(d)
+		if len(seen) > 0 && try < Tries-1 {
+			var keys []string
+			for t, seq := range seen {
+				wait[t.Key()] = max(wait[t.Key()], seq)
+				keys = append(keys, b.lockKey(tenant, t))
+			}
+			held = b.hold(held, keys)
+			continue
+		}
 		if len(problems) > 0 {
 			return rejected(problems...)
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/ai/services/chatservice"
@@ -181,6 +182,43 @@ func TestCallTool(t *testing.T) {
 	}
 	if len(by) != 1 || by[0].Kind != features.PrincipalUser {
 		t.Errorf("the read ran as %v", by)
+	}
+}
+
+// Start tool (forge 49d-1) calls a tool in the background as the run's
+// principal and gives a handle whose result is Call tool's outputs; a
+// refused call is the handle's error.
+func TestStartTool(t *testing.T) {
+	reg := extensions.NewRegistry()
+	tools.Tools.Register(reg, tools.Tool{Descriptor: extensions.Descriptor{ID: "t.read"}, Effect: tools.EffectRead,
+		Run: func(c tools.Call) (tools.Result, error) {
+			time.Sleep(20 * time.Millisecond)
+			return tools.Result{Content: map[string]any{"kind": string(c.Principal.Kind)}, Summary: "read"}, nil
+		}})
+	tools.Tools.Register(reg, tools.Tool{Descriptor: extensions.Descriptor{ID: "t.write"}, Effect: tools.EffectWrite,
+		Run: func(c tools.Call) (tools.Result, error) { return tools.Result{}, nil }})
+	Contribute(reg, func() Deps { return Deps{Registry: reg} })
+	start := nodeOf(t, reg, StartToolID)
+	user := features.ServiceArgs{Ctx: context.Background(), Principal: features.LocalPrincipal()}
+	handle := func(name string) *cognition.Pending {
+		out, exec, err := start.Run(cognition.NewExec(user, 1, cognition.Node{ID: "s", Type: StartToolID}, cognition.Values{}), cognition.Values{"name": name})
+		if err != nil || exec != cognition.Then {
+			t.Fatalf("%s: %s, %v", name, exec, err)
+		}
+		return out["handle"].(*cognition.Pending)
+	}
+	p := handle("t.read")
+	if _, _, done := p.Result(); done {
+		t.Error("Start tool waited for the call")
+	}
+	<-p.Done()
+	if out, err, _ := p.Result(); err != nil || out["result"].(map[string]any)["kind"] != string(features.PrincipalUser) || out["summary"] != "read" {
+		t.Errorf("read: %v, %v", out, err)
+	}
+	w := handle("t.write")
+	<-w.Done()
+	if _, err, _ := w.Result(); err == nil {
+		t.Error("a graph wrote without asking, in the background")
 	}
 }
 

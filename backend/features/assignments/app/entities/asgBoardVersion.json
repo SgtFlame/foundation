@@ -1,0 +1,138 @@
+{
+  "id": "asgBoardVersion",
+  "name": "Board version",
+  "owner": "app:assignments",
+  "description": "A committed version of a board (forge 49e-1), <board>-v<n>: its text then, who committed it and why, and its semantic diff against the version before, which the app's assignments-boardDiff job writes from Text diff and the model.",
+  "titleField": "summary",
+  "fields": [
+    {
+      "id": "board",
+      "name": "Board",
+      "type": "relation",
+      "description": "Whose version",
+      "required": true,
+      "relation": {
+        "entity": "asgBoard"
+      }
+    },
+    {
+      "id": "root",
+      "name": "Tree",
+      "type": "text",
+      "description": "The board's tree (its root assignment)"
+    },
+    {
+      "id": "number",
+      "name": "Number",
+      "type": "number",
+      "description": "Its number, from 1",
+      "required": true
+    },
+    {
+      "id": "parent",
+      "name": "Before",
+      "type": "text",
+      "description": "The version before it, if any"
+    },
+    {
+      "id": "markdown",
+      "name": "Text",
+      "type": "longText",
+      "description": "The board's text at this version",
+      "searchable": true
+    },
+    {
+      "id": "summary",
+      "name": "Summary",
+      "type": "text",
+      "description": "What it settles, in the committer's words"
+    },
+    {
+      "id": "byKind",
+      "name": "By",
+      "type": "enum",
+      "description": "Who committed it",
+      "options": [
+        {
+          "id": "agent",
+          "name": "An agent"
+        },
+        {
+          "id": "person",
+          "name": "A person"
+        },
+        {
+          "id": "system",
+          "name": "The app"
+        }
+      ]
+    },
+    {
+      "id": "byId",
+      "name": "Agent",
+      "type": "text",
+      "description": "The committing agent's id"
+    },
+    {
+      "id": "byUser",
+      "name": "Person",
+      "type": "user",
+      "description": "The committing person"
+    },
+    {
+      "id": "assignment",
+      "name": "Assignment",
+      "type": "text",
+      "description": "The assignment whose turn committed it"
+    },
+    {
+      "id": "agents",
+      "name": "Agents",
+      "type": "json",
+      "description": "The board's agents when it was committed"
+    },
+    {
+      "id": "people",
+      "name": "People",
+      "type": "json",
+      "description": "The board's people when it was committed"
+    },
+    {
+      "id": "diff",
+      "name": "Changes",
+      "type": "json",
+      "description": "Its semantic diff: {summary, changes: [{kind, section, summary, before, after}]}"
+    },
+    {
+      "id": "diffError",
+      "name": "Diff error",
+      "type": "text",
+      "description": "Why its diff could not be made"
+    },
+    {
+      "id": "at",
+      "name": "Committed",
+      "type": "dateTime",
+      "description": "When"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_board",
+      "fields": [
+        "board",
+        "number"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (principal.kind == 'agent' && any(record.agents ?? [], string(#) == principal.agent)) || (principal.kind == 'user' && any(record.people ?? [], string(#) == principal.user)) || principal.hasRole('boardMember', record.board)",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (principal.kind == 'agent' && any(record.agents ?? [], string(#) == principal.agent)) || (principal.kind == 'user' && any(record.people ?? [], string(#) == principal.user))",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'",
+    "commands": [
+      "assignments.board.commit",
+      "assignments.board.setDiff"
+    ]
+  }
+}

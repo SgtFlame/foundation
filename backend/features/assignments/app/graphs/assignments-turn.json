@@ -1,0 +1,1964 @@
+{
+  "id": "assignments-turn",
+  "name": "Take an assignment's turn",
+  "description": "The job an assignment's turns run in (forge 49a-2), as its agent, keyed asg-\u003cid\u003e so its turns run one at a time, its id naming the turn so each runs once: reads the assignment (failing retryably while its agent cannot read it yet, before the app's trigger gives it its role), does nothing unless the turn is its next one (a refused start is tried again, so a turn whose agent's role has not reached it yet runs once it has) and it is ready (planning, working, or waiting and woken by a steer note, an answer, its timeout or its children: forge 49c-1; turn 0 is its next turn, for a child's wake), pauses it when its budget is spent or its deadline passed, else starts the turn, gathers its plan, the notes and answers since its last turn and its last turns, runs assignments-turnAgent (assignments-lead for a lead, 49e-3) as the agent confined to the assignment and ends the turn with what it cost. turn.end enqueues the next. A placed assignment's turn (49i-1) is handed to its own queue by turn.place, which only its worker takes.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "assignment",
+            "type": "string",
+            "description": "The assignment's id"
+          },
+          {
+            "id": "turn",
+            "type": "number",
+            "description": "The turn to take; 0 is its next turn (a child's wake, 49c-1)"
+          },
+          {
+            "id": "ended",
+            "type": "string",
+            "description": "The child whose end woke it, if any (49c-1)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "a",
+      "type": "records.get",
+      "title": "The assignment, as its agent reads it",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "kq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {parent: assignment}, limit: 200}"
+      }
+    },
+    {
+      "id": "kids",
+      "type": "records.query",
+      "title": "Its sub-assignments",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "w0id",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "assignment + \"-w\" + string(int(a?.turn ?? 0))"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "records.get",
+      "title": "The wait it may wake from",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgWait"
+      }
+    },
+    {
+      "id": "gate",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let st = string(a?.status ?? \"\");\nlet cur = int(a?.turn ?? 0);\nlet n = int(turn ?? 0) \u003e 0 ? int(turn) : cur + 1;\nlet open = a?.turnOpen ?? false;\nlet again = open \u0026\u0026 n == cur;\nlet steered = int(a?.pendingSteers ?? 0) \u003e 0;\nlet timedOut = st == \"waiting\" \u0026\u0026 string(a?.waitUntil ?? \"\") != \"\" \u0026\u0026 date(string(a?.waitUntil)) \u003c= date(clock);\nlet wk = string(a?.waitKind ?? \"\");\nlet kidsL = kids ?? [];\nlet justEnded = string(ended ?? \"\");\nlet endedIds = map(filter(kidsL, string(#.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"] || string(#._id) == justEnded), string(#._id));\nlet wof = w0?.of;\nlet ofIds = wof == nil || type(wof) == \"string\" ? map(kidsL, string(#._id)) : map(wof, string(#));\nlet doneN = len(filter(ofIds, # in endedIds));\nlet needS = string(w0?.need ?? \"all\");\nlet needN = needS == \"all\" ? len(ofIds) : needS == \"any\" ? 1 : int(needS);\nlet lastAt = string(a?.lastTurnAt ?? \"\");\nlet kidsMet = st == \"waiting\" \u0026\u0026 wk == \"children\" \u0026\u0026 w0 != nil \u0026\u0026 !(w0?.met ?? false) \u0026\u0026 len(ofIds) \u003e 0 \u0026\u0026 doneN \u003e= min(needN, len(ofIds));\nlet kidMsg = st == \"waiting\" \u0026\u0026 wk == \"message\" \u0026\u0026 lastAt != \"\" \u0026\u0026 (justEnded in map(kidsL, string(#._id)) || any(kidsL, string(#.status ?? \"\") in [\"done\", \"failed\", \"cancelled\"] \u0026\u0026 string(#.doneAt ?? \"\") != \"\" \u0026\u0026 date(string(#.doneAt)) \u003e date(lastAt)));\nlet standing = a?.standing ?? false;\nlet day = date(clock).UTC().Format(\"2006-01-02\");\nlet ps = string(a?.periodStart ?? \"\");\nlet pSame = len(ps) \u003e= 10 \u0026\u0026 ps[:10] == day;\nlet pOver = standing \u0026\u0026 pSame \u0026\u0026 (float(a?.periodSpentUsd ?? 0) \u003e= float(a?.budgetUsd ?? 0) || int(a?.periodSpentTurns ?? 0) \u003e= int(a?.budgetTurns ?? 0));\nlet ready = again || (!pOver \u0026\u0026 !open \u0026\u0026 n == cur + 1 \u0026\u0026 (st in [\"planning\", \"working\"] || (st == \"waiting\" \u0026\u0026 (steered || timedOut || kidsMet || kidMsg))));\nlet over = !standing \u0026\u0026 float(a?.spentUsd ?? 0) \u003e= float(a?.budgetUsd ?? 0) || int(a?.spentTurns ?? 0) \u003e= int(a?.budgetTurns ?? 0);\nlet late = string(a?.until ?? \"\") != \"\" \u0026\u0026 date(string(a?.until)) \u003c= date(clock);\n{missing: a == nil, ready: ready, n: n, scheduled: standing \u0026\u0026 st == \"waiting\" \u0026\u0026 wk == \"wakes\" \u0026\u0026 timedOut \u0026\u0026 !steered, stop: ready \u0026\u0026 !again \u0026\u0026 (over || late) ? (over ? \"budget\" : \"deadline\") : \"\"}"
+      }
+    },
+    {
+      "id": "nturn",
+      "type": "data.expression",
+      "title": "The turn it takes",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "number",
+        "expr": "gate.n"
+      }
+    },
+    {
+      "id": "missing?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "gate.missing"
+      }
+    },
+    {
+      "id": "ifMissing",
+      "type": "flow.branch",
+      "title": "Can its agent read it yet?",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "notYet",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"its agent cannot read the assignment yet\""
+      }
+    },
+    {
+      "id": "wait",
+      "type": "jobs.fail",
+      "title": "Try again shortly",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "ready?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "gate.ready"
+      }
+    },
+    {
+      "id": "ifReady",
+      "type": "flow.branch",
+      "title": "Its turn?",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "skippedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "stop?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "gate.stop != \"\""
+      }
+    },
+    {
+      "id": "ifStop",
+      "type": "flow.branch",
+      "title": "Budget spent or deadline passed?",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "stopArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{why: gate.stop}"
+      }
+    },
+    {
+      "id": "stop",
+      "type": "live.sendCommand",
+      "title": "Pause it",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.turn.stop"
+      }
+    },
+    {
+      "id": "stoppedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"paused\""
+      }
+    },
+    {
+      "id": "stopped",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "notStarted",
+      "type": "jobs.fail",
+      "title": "Try again shortly (its role may not have reached it yet; a later try finds it not ready and does nothing)",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "startArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{turn: int(turn ?? 0), ended: string(ended ?? \"\")}"
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Start the turn",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "command": "assignments.turn.start"
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {assignment: assignment}, sort: [{field: \"rank\"}], limit: 200}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "records.query",
+      "title": "Its plan",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "asgStep"
+      }
+    },
+    {
+      "id": "eq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {assignment: assignment}, limit: 500}"
+      }
+    },
+    {
+      "id": "entries",
+      "type": "records.query",
+      "title": "Its journal",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "a2",
+      "type": "records.get",
+      "title": "The assignment, its turn started",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "wid",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "assignment + \"-w\" + string(int(turn ?? 0) - 1)"
+      }
+    },
+    {
+      "id": "w",
+      "type": "records.get",
+      "title": "The wait its last turn ended in, if any",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "entity": "asgWait"
+      }
+    },
+    {
+      "id": "bq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = string(a?.root ?? \"\"); {where: {root: r != \"\" ? r : assignment}, limit: 50}"
+      }
+    },
+    {
+      "id": "boards",
+      "type": "records.query",
+      "title": "Its tree's boards (49e-1)",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgBoard"
+      }
+    },
+    {
+      "id": "dq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = string(a?.root ?? \"\"); {where: {root: r != \"\" ? r : assignment}, limit: 200}"
+      }
+    },
+    {
+      "id": "discussions",
+      "type": "records.query",
+      "title": "Its tree's discussions (49e-2)",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "asgDiscussion"
+      }
+    },
+    {
+      "id": "claims",
+      "type": "records.query",
+      "title": "Its tree's claims (49e-2)",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "entity": "asgClaim"
+      }
+    },
+    {
+      "id": "facts",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = int(turn ?? 0);\nlet rows = entries ?? [];\nlet turns = sortBy(filter(rows, string(#.kind ?? \"\") == \"turn\" \u0026\u0026 int(#.turn ?? 0) \u003c n), int(#.turn ?? 0));\nlet recent = len(turns) \u003e 5 ? turns[len(turns) - 5:] : turns;\nlet day = date(clock).UTC().Format(\"2006-01-02\");\nlet ps = string(a2?.periodStart ?? \"\");\nlet pSame = len(ps) \u003e= 10 \u0026\u0026 ps[:10] == day;\nlet wk = sortBy(filter(rows, string(#.kind ?? \"\") == \"wake\" \u0026\u0026 int(#.turn ?? 0) == n), string(#.at ?? \"\"));\nlet wkShown = len(wk) \u003e 50 ? wk[len(wk) - 50:] : wk;\n{title: string(a2?.title ?? \"\"), goal: string(a2?.goal ?? \"\"), turn: n, autonomy: string(a2?.autonomy ?? \"\"), summary: string(a2?.summary ?? \"\"),\n standing: (a2?.standing ?? false) ? {wakes: a2?.wakes ?? [], scheduled: gate?.scheduled ?? false,\n   period: {usd: float(a2?.budgetUsd ?? 0), spentUsd: pSame ? float(a2?.periodSpentUsd ?? 0) : 0.0, turns: int(a2?.budgetTurns ?? 0), spentTurns: pSame ? int(a2?.periodSpentTurns ?? 0) : 0}} : nil,\n wakes: {count: len(wk), more: len(wk) \u003e len(wkShown), items: map(wkShown, ({source: string(#.source ?? \"\"), text: string(#.text ?? \"\")}))},\n budget: {usd: float(a2?.budgetUsd ?? 0), spentUsd: float(a2?.spentUsd ?? 0), turns: int(a2?.budgetTurns ?? 0), spentTurns: int(a2?.spentTurns ?? 0), until: string(a2?.until ?? \"\")},\n woke: w != nil \u0026\u0026 (w?.met ?? false) ? {kind: string(w?.kind ?? \"\") == \"approval\" ? \"answer\" : string(w?.kind ?? \"\"), question: string(w?.question ?? \"\"), timedOut: w?.timedOut ?? false} : nil,\n steers: map(filter(rows, string(#.kind ?? \"\") in [\"steer\", \"answer\", \"message\"] \u0026\u0026 int(#.turn ?? 0) == n), ({kind: string(#.kind), text: string(#.text ?? \"\"), by: string(#.kind) == \"message\" ? string(#.byId ?? \"\") : string(#.byUser ?? \"\")})),\n heard: map(filter(rows, string(#.kind ?? \"\") == \"heard\" \u0026\u0026 int(#.turn ?? 0) == n), string(#.text ?? \"\")),\n plan: map(steps ?? [], ({id: string(#._id), text: string(#.text ?? \"\"), status: string(#.status ?? \"todo\"), owner: string(#.ownerKind ?? \"agent\")})),\n recent: map(recent, ({turn: int(#.turn ?? 0), decision: string(#.decision ?? \"\"), text: len(string(#.text ?? \"\")) \u003e 1500 ? string(#.text)[:1500] + \"…\" : string(#.text ?? \"\")})),\n notes: map(filter(rows, string(#.kind ?? \"\") == \"note\" \u0026\u0026 int(#.turn ?? 0) == n - 1), string(#.text ?? \"\")),\n children: map(kids ?? [], ({id: string(#._id), title: string(#.title ?? \"\"), status: string(#.status ?? \"\"), mode: string(#.mode ?? \"\"),\n   result: len(string(#.result ?? \"\")) \u003e 2000 ? string(#.result)[:2000] + \"…\" : string(#.result ?? \"\"), error: string(#.error ?? \"\"), spentUsd: float(#.spentUsd ?? 0), agent: string(#.agentName ?? #.agent ?? \"\"), lead: #.lead ?? false, reworkOf: string(#.reworkOf ?? \"\"),\n   person: string(#.person ?? \"\"), due: string(#.due ?? \"\"), task: string(#.task ?? \"\")})),\n people: {asker: string(a2?.askedBy ?? \"\"), followers: map(a2?.followers ?? [], string(#))},\n boards: map(sortBy(filter(boards ?? [], assignment in (#.members ?? [])), string(#._id)), {let b = #; ({id: string(#._id), title: string(#.title ?? \"\"), role: string(#.role ?? \"\"), version: int(#.head ?? 0),\n   changed: string(#.markdown ?? \"\") != string(#.headMarkdown ?? \"\"),\n   discussions: map(filter(discussions ?? [], string(#.board ?? \"\") == string(b._id) \u0026\u0026 string(#.status ?? \"\") != \"resolved\"), {let d = #; ({id: string(d._id), quote: string(d.quote ?? \"\"), status: string(d.status ?? \"\"),\n     suggestion: d.suggestion == nil ? \"\" : \"replace \" + string(d.suggestion.find ?? \"\") + \" with \" + string(d.suggestion.replace ?? \"\"),\n     posts: map(len(d.posts ?? []) \u003e 4 ? (d.posts ?? [])[len(d.posts ?? []) - 4:] : (d.posts ?? []), ({by: string(#.byKind ?? \"\") == \"agent\" ? string(#.byId ?? \"\") : string(#.byKind ?? \"\") == \"person\" ? \"user \" + string(#.byUser ?? \"\") : \"the app\", text: len(string(#.text ?? \"\")) \u003e 600 ? string(#.text)[:600] + \"…\" : string(#.text ?? \"\")}))})}),\n   claims: map(filter(claims ?? [], string(#.board ?? \"\") == string(b._id) \u0026\u0026 string(#.status ?? \"\") == \"held\"), ({item: string(#.item ?? \"\"), by: string(#.assignment ?? \"\") == assignment ? \"you\" : string(#.assignment ?? \"\")})),\n   text: len(string(#.markdown ?? \"\")) \u003e 6000 ? string(#.markdown)[:6000] + \"…\" : string(#.markdown ?? \"\")})})}"
+      }
+    },
+    {
+      "id": "agentId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(a?.agent ?? \"\")"
+      }
+    },
+    {
+      "id": "agentName",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(a?.agentName ?? \"\")"
+      }
+    },
+    {
+      "id": "reach",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"asgAssignment\", id: assignment}"
+      }
+    },
+    {
+      "id": "run",
+      "type": "flow.callGraph",
+      "title": "The turn, as the agent",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "graph": "assignments-turnAgent",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "name",
+            "name": "name",
+            "type": "string",
+            "description": "The agent's name"
+          },
+          {
+            "id": "assignment",
+            "name": "assignment",
+            "type": "string",
+            "description": "The assignment's id, which its transcript and live view are kept under"
+          },
+          {
+            "id": "facts",
+            "name": "facts",
+            "type": "json",
+            "description": "What the turn works from: {title, goal, turn, summary, budget: {usd, spentUsd, turns, spentTurns, until}, woke: {kind, question, timedOut} when it woke from a wait, steers: [{kind: steer|answer|message, text, by}], heard: [unverified replies in its thread], plan: [{id, text, status, owner}], recent: [{turn, decision, text}], notes: [last turn's notes], children: [{id, title, status, mode, result, error, spentUsd, agent, lead, reworkOf, person, due, task}], people: {asker, followers} (49c-2), autonomy (49b-2), boards: [{id, title, role, version, changed, text, discussions: [{id, quote, status, suggestion, posts: [{by, text}]}], claims: [{item, by}]}] (49e-1, 49e-2), standing: {wakes, scheduled, period: {usd, spentUsd, turns, spentTurns}} for a standing assignment, wakes: {count, more, items: [{source, text}]}, what woke it since its last turn (49f-1)}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "reply",
+            "name": "reply",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "calls",
+            "name": "calls",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "usage",
+            "name": "usage",
+            "type": "json",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "endArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let u = usage ?? {};\n{turn: int(turn ?? 0), reply: string(reply ?? \"\"), calls: len(calls ?? []), tokensIn: int(u.inputTokens ?? 0), tokensOut: int(u.outputTokens ?? 0) + int(u.thinkingTokens ?? 0),\n costUsd: float(u.costMicros ?? 0) / 1000000.0, model: string(u.model ?? \"\")}"
+      }
+    },
+    {
+      "id": "end",
+      "type": "live.sendCommand",
+      "title": "End the turn",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.turn.end"
+      }
+    },
+    {
+      "id": "home",
+      "type": "flow.callGraph",
+      "title": "Report in its home thread",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-assignments-homePost",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "assignment",
+            "name": "assignment",
+            "type": "string",
+            "description": "The assignment's id"
+          },
+          {
+            "id": "turn",
+            "name": "turn",
+            "type": "number",
+            "description": "The turn that ended"
+          },
+          {
+            "id": "reply",
+            "name": "reply",
+            "type": "string",
+            "optional": true,
+            "description": "The turn's last words"
+          },
+          {
+            "id": "calls",
+            "name": "calls",
+            "type": "json",
+            "optional": true,
+            "description": "The turn's tool calls, [{name, args, status, error}]: what it decided, which the assignment's record may not show yet"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "posted",
+            "name": "posted",
+            "type": "bool",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "compact",
+      "type": "flow.callGraph",
+      "title": "Compact its journal into its summary when due (49f-1)",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-assignments-compact",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "assignment",
+            "name": "assignment",
+            "type": "string",
+            "description": "The assignment's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "compacted",
+            "name": "compacted",
+            "type": "bool",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "ranStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"ran\""
+      }
+    },
+    {
+      "id": "ran",
+      "type": "flow.return",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "title": "The turn failed",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "override",
+      "type": "data.expression",
+      "title": "The Lead's graph for a lead (49e-3)",
+      "position": {
+        "x": 680,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "(a2?.lead ?? false) == true ? \"assignments-lead\" : \"\""
+      }
+    },
+    {
+      "id": "info",
+      "type": "jobs.info",
+      "title": "The queue this run came from",
+      "position": {
+        "x": 0,
+        "y": 1200
+      }
+    },
+    {
+      "id": "placed?",
+      "type": "data.expression",
+      "title": "Placed elsewhere? (49i-1)",
+      "position": {
+        "x": 680,
+        "y": 1800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(a?.queue ?? \"\") != \"\" \u0026\u0026 string(a?.queue) != string(queue ?? \"\")"
+      }
+    },
+    {
+      "id": "ifPlaced",
+      "type": "flow.branch",
+      "title": "Its turns run on its own worker?",
+      "position": {
+        "x": 2720,
+        "y": 400
+      }
+    },
+    {
+      "id": "placeArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{job: string(job ?? \"\"), turn: int(turn ?? 0), ended: string(ended ?? \"\")}"
+      }
+    },
+    {
+      "id": "place",
+      "type": "live.sendCommand",
+      "title": "Hand the turn to its worker",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "command": "assignments.turn.place"
+      }
+    },
+    {
+      "id": "forwardedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"forwarded\""
+      }
+    },
+    {
+      "id": "forwarded",
+      "type": "flow.return",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "notPlaced",
+      "type": "jobs.fail",
+      "title": "Try again shortly",
+      "position": {
+        "x": 3400,
+        "y": 600
+      },
+      "config": {
+        "retryable": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "a",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "turn"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "turn"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "value"
+      },
+      "to": {
+        "node": "missing?",
+        "pin": "gate"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifMissing",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "missing?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifMissing",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMissing",
+        "pin": "true"
+      },
+      "to": {
+        "node": "wait",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "notYet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wait",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ready?",
+        "pin": "gate"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMissing",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifReady",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ready?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifReady",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifReady",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skippedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stop?",
+        "pin": "gate"
+      }
+    },
+    {
+      "from": {
+        "node": "ifReady",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ifPlaced",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "placed?",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "info",
+        "pin": "queue"
+      },
+      "to": {
+        "node": "placed?",
+        "pin": "queue"
+      }
+    },
+    {
+      "from": {
+        "node": "placed?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifPlaced",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPlaced",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifStop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPlaced",
+        "pin": "true"
+      },
+      "to": {
+        "node": "place",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "place",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "info",
+        "pin": "id"
+      },
+      "to": {
+        "node": "placeArgs",
+        "pin": "job"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "turn"
+      },
+      "to": {
+        "node": "placeArgs",
+        "pin": "turn"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "ended"
+      },
+      "to": {
+        "node": "placeArgs",
+        "pin": "ended"
+      }
+    },
+    {
+      "from": {
+        "node": "placeArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "place",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "place",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "forwarded",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "forwardedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "forwarded",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "place",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "notPlaced",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "place",
+        "pin": "message"
+      },
+      "to": {
+        "node": "notPlaced",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "stop?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifStop",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stopArgs",
+        "pin": "gate"
+      }
+    },
+    {
+      "from": {
+        "node": "ifStop",
+        "pin": "true"
+      },
+      "to": {
+        "node": "stop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "stop",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "stopArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stop",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "stop",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "stopped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stop",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "stopped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stoppedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stopped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "nturn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "turn"
+      }
+    },
+    {
+      "from": {
+        "node": "ifStop",
+        "pin": "false"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "startArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "notStarted",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "message"
+      },
+      "to": {
+        "node": "notStarted",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "eq",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "eq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entries",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "a2",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "wid",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "nturn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wid",
+        "pin": "turn"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w",
+        "pin": "record"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "w"
+      }
+    },
+    {
+      "from": {
+        "node": "nturn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "turn"
+      }
+    },
+    {
+      "from": {
+        "node": "entries",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "entries"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "a2",
+        "pin": "record"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "a2"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "agentId",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "agentName",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "reach",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "run",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "agentName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "run",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "agentId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "asAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "reach",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "reach"
+      }
+    },
+    {
+      "from": {
+        "node": "nturn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "endArgs",
+        "pin": "turn"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "endArgs",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "calls"
+      },
+      "to": {
+        "node": "endArgs",
+        "pin": "calls"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "usage"
+      },
+      "to": {
+        "node": "endArgs",
+        "pin": "usage"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "then"
+      },
+      "to": {
+        "node": "end",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "end",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "endArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "end",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "end",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "home",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "home",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "nturn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "home",
+        "pin": "turn"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "home",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "calls"
+      },
+      "to": {
+        "node": "home",
+        "pin": "calls"
+      }
+    },
+    {
+      "from": {
+        "node": "home",
+        "pin": "then"
+      },
+      "to": {
+        "node": "compact",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "home",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "compact",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "compact",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "compact",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ran",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "compact",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "ran",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "end",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "ran",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ranStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ran",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "kq",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "kq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kids",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "kids",
+        "pin": "records"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "kids"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "ended"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "ended"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "ended"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "ended"
+      }
+    },
+    {
+      "from": {
+        "node": "kids",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "kids"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "w0id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "record"
+      },
+      "to": {
+        "node": "gate",
+        "pin": "w0"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nturn",
+        "pin": "gate"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "bq",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "bq",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "bq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "boards",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "boards",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "boards"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "dq",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "dq",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "dq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "discussions",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "dq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "claims",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "discussions",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "discussions"
+      }
+    },
+    {
+      "from": {
+        "node": "claims",
+        "pin": "records"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "claims"
+      }
+    },
+    {
+      "from": {
+        "node": "a2",
+        "pin": "record"
+      },
+      "to": {
+        "node": "override",
+        "pin": "a2"
+      }
+    },
+    {
+      "from": {
+        "node": "override",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "graphOverride"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "gate",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "gate"
+      }
+    }
+  ]
+}

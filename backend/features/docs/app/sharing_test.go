@@ -354,7 +354,7 @@ func TestReadTool(t *testing.T) {
 		t.Errorf("blocks %v", got["blocks"])
 	}
 	// The page is one passage to cite, opening its tab (forge 35e)
-	seg, ok := docstools.PageSegment(s.root, got)
+	seg, ok := docstools.PageSegment(s.root, person(guest).Principal, got)
 	if !ok || seg.Title != "Handbook" || !strings.Contains(seg.Text, "Welcome.") || seg.Location.Link != "workbench:docsPage/"+page ||
 		seg.Location.RecordID != page || !strings.HasSuffix(seg.Location.Path, "/pages/"+page+".doc.json") || seg.Location.StartLine != 1 || seg.Location.EndLine < 3 {
 		t.Errorf("the page's passage: %+v %v", seg, ok)

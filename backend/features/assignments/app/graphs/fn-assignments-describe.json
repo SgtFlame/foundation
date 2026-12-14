@@ -1,0 +1,570 @@
+{
+  "id": "fn-assignments-describe",
+  "name": "Describes an assignment",
+  "description": "Describes one assignment the caller may read (forge 49g-2): its goal, status, agent, spending, open question and choices, result or error, its plan's steps, its sub-assignments and its last 20 journal entries, with a workbench link.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "assignment",
+            "type": "string",
+            "description": "The assignment's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let s = string(assignment ?? \"\"); s matches \"^[A-Za-z0-9_-]+$\" ? s : \"none\""
+      }
+    },
+    {
+      "id": "a",
+      "type": "records.get",
+      "title": "The assignment as the caller may see it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {assignment: aid}, limit: 200}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgStep"
+      }
+    },
+    {
+      "id": "eq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {assignment: aid}, limit: 500}"
+      }
+    },
+    {
+      "id": "entries",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    },
+    {
+      "id": "kq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {parent: aid}, limit: 100}"
+      }
+    },
+    {
+      "id": "kids",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let es = sortBy(entries ?? [], string(1000000 + int(#.turn ?? 0)) + string(#.at ?? \"\"));\nlet recent = len(es) \u003e 20 ? es[len(es) - 20:] : es;\na == nil ? nil : {assignment: {id: string(a._id), title: string(a.title ?? \"\"), agent: string(a.agentName ?? \"\"), status: string(a.status ?? \"\"), turn: int(a.turn ?? 0), spentUsd: float(a.spentUsd ?? 0), budgetUsd: float(a.budgetUsd ?? 0), standing: a.standing == true, parent: string(a.parent ?? \"\"), question: string(a.question ?? \"\"), homeLink: string(a.homeLink ?? \"\"), link: \"workbench:asgAssignment/\" + string(a._id), goal: string(a.goal ?? \"\"), choices: a.choices ?? [], result: string(a.result ?? \"\"), error: string(a.error ?? \"\"),\n    summary: string(a.summary ?? \"\"), budgetTurns: int(a.budgetTurns ?? 0), until: string(a.until ?? \"\"), autonomy: string(a.autonomy ?? \"\"), waitKind: string(a.waitKind ?? \"\")},\n steps: map(sortBy(steps ?? [], string(#.rank ?? \"\")), ({text: string(#.text ?? \"\"), status: string(#.status ?? \"\"), owner: string(#.owner ?? \"\")})),\n children: map(kids ?? [], {let k = #; {id: string(k._id), title: string(k.title ?? \"\"), agent: string(k.agentName ?? \"\"), status: string(k.status ?? \"\"), turn: int(k.turn ?? 0), spentUsd: float(k.spentUsd ?? 0), budgetUsd: float(k.budgetUsd ?? 0), standing: k.standing == true, parent: string(k.parent ?? \"\"), question: string(k.question ?? \"\"), homeLink: string(k.homeLink ?? \"\"), link: \"workbench:asgAssignment/\" + string(k._id)}}),\n journal: map(recent, ({turn: int(#.turn ?? 0), kind: string(#.kind ?? \"\"), text: len(string(#.text ?? \"\")) \u003e 1500 ? string(#.text)[:1500] + \"…\" : string(#.text ?? \"\"), at: string(#.at ?? \"\")}))}"
+      }
+    },
+    {
+      "id": "found",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "out != nil"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"there is no assignment \" + string(assignment ?? \"\") + \" you may read\""
+      }
+    },
+    {
+      "id": "summary",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "out.assignment.title + \": \" + out.assignment.status + \", turn \" + string(out.assignment.turn) + \", $\" + string(int(out.assignment.spentUsd * 100 + 0.5) / 100.0) + \" of $\" + string(out.assignment.budgetUsd)"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "assignment",
+            "name": "assignment",
+            "type": "json"
+          },
+          {
+            "id": "steps",
+            "name": "steps",
+            "type": "json"
+          },
+          {
+            "id": "children",
+            "name": "children",
+            "type": "json"
+          },
+          {
+            "id": "journal",
+            "name": "journal",
+            "type": "json"
+          },
+          {
+            "id": "summary",
+            "name": "summary",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pa",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "out.assignment"
+      }
+    },
+    {
+      "id": "ps",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "out.steps"
+      }
+    },
+    {
+      "id": "pc",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "out.children"
+      }
+    },
+    {
+      "id": "pj",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "out.journal"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "a",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eq",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "eq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entries",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kq",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "kq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kids",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "entries",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "entries"
+      }
+    },
+    {
+      "from": {
+        "node": "kids",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "kids"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "missing",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignment"
+      },
+      "to": {
+        "node": "why",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "missing",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pa",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ps",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pc",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pj",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "pa",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "assignment"
+      }
+    },
+    {
+      "from": {
+        "node": "ps",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "pc",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "children"
+      }
+    },
+    {
+      "from": {
+        "node": "pj",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "journal"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "out"
+      }
+    },
+    {
+      "from": {
+        "node": "summary",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "summary"
+      }
+    }
+  ]
+}

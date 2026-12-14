@@ -1,0 +1,43 @@
+{
+  "id": "billingTaxRate",
+  "name": "Tax rate",
+  "owner": "app:billing",
+  "description": "A sales tax rate (forge 55c), such as 8.25% state sales tax: a line's tax is its amount times the percent, rounded to the cent, and is credited to the rate's account (2100 Sales tax payable).",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What it is called, such as Texas sales tax",
+      "required": true
+    },
+    {
+      "id": "percent",
+      "name": "Percent",
+      "type": "decimal",
+      "description": "The rate in percent, such as 8.250",
+      "scale": 3,
+      "required": true
+    },
+    {
+      "id": "account",
+      "name": "Account",
+      "type": "relation",
+      "description": "The liability account its tax is credited to (2100 when left out)",
+      "relation": {
+        "entity": "billingAccount"
+      }
+    },
+    {
+      "id": "active",
+      "name": "Active",
+      "type": "bool",
+      "description": "Whether new lines may use it",
+      "default": true
+    }
+  ],
+  "access": {
+    "delete": "false"
+  }
+}

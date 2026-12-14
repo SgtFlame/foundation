@@ -1,0 +1,537 @@
+{
+  "id": "cmd-assignments-held-done",
+  "name": "assignments.held.done",
+  "description": "Reports the target asgCall, an approved held write, made by the app's heldMake job (forge 49b-2), from its assignment's agent: outcome made or failed, result (what the tool gave), error. It becomes a steer note its next turn reads first, and the app's onHeld trigger wakes the agent.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "held.done",
+    "title": "Report a held change made",
+    "description": "Reports the target asgCall, an approved held write, made by the app's heldMake job (forge 49b-2), from its assignment's agent: outcome made or failed, result (what the tool gave), error. It becomes a steer note its next turn reads first, and the app's onHeld trigger wakes the agent.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "made",
+            "failed"
+          ],
+          "description": "made, or failed with error"
+        },
+        "result": {
+          "description": "What the tool gave"
+        },
+        "error": {
+          "type": "string",
+          "description": "Why it failed"
+        }
+      },
+      "required": [
+        "outcome"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgCall",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let x = string(state?.assignment ?? \"\"); x == \"\" ? \"none\" : x"
+      }
+    },
+    {
+      "id": "a",
+      "type": "records.get",
+      "title": "Its assignment",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let c = state;\nlet o = string(args?.outcome ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet mine = string(kind ?? \"\") == \"agent\" \u0026\u0026 string(a?.agent ?? \"\") != \"\" \u0026\u0026 string(a?.agent ?? \"\") == string(agentId ?? \"\");\nlet tool = string(c?.tool ?? c?.title ?? \"a change\");\nlet res = args?.result;\nlet rs = res == nil ? \"\" : toJSON(res);\nlet short = len(rs) \u003e 1500 ? rs[:1500] + \"…\" : rs;\nlet err = trim(string(args?.error ?? \"\"));\n{problem: c == nil ? \"there is no call \" + target\n   : string(c.held ?? \"\") != \"approved\" ? \"it is not an approved held change\"\n   : !mine ? \"only its assignment's agent reports it\"\n   : !(o in [\"made\", \"failed\"]) ? \"outcome is made or failed\"\n   : \"\",\n set: {held: o, heldResult: res},\n aset: {pendingSteers: int(a?.pendingSteers ?? 0) + 1, lastSteerAt: stamp},\n aid: string(a?._id ?? \"\"),\n entry: {assignment: string(a?._id ?? \"\"), turn: int(a?.turn ?? 0) + 1, kind: \"steer\",\n   text: o == \"made\" ? \"Your held change \" + tool + \" was approved by user \" + string(c?.heldBy ?? \"\") + (string(c?.heldNote ?? \"\") == \"\" ? \"\" : \" (\" + string(c.heldNote) + \")\") + \" and made\" + (short == \"\" ? \"\" : \": \" + short)\n     : \"Your held change \" + tool + \" was approved by user \" + string(c?.heldBy ?? \"\") + \" but failed: \" + err,\n   byKind: \"person\", byUser: string(c?.heldBy ?? \"\"), read: false, at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The call",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgCall"
+      }
+    },
+    {
+      "id": "aset",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.aset"
+      }
+    },
+    {
+      "id": "aidV",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.aid"
+      }
+    },
+    {
+      "id": "steered",
+      "type": "records.update",
+      "title": "Its assignment",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-done\""
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Its journal entry",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "a",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aset",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aidV",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "steered",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "aidV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steered",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "aset",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steered",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steered",
+        "pin": "then"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    }
+  ]
+}

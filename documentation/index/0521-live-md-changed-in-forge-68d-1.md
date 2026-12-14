@@ -1,0 +1,1 @@
+| [Live.md](Live.md) › *Changed in forge 68d-1* | A guest's one live connection across the tenants they are a guest of, each frame naming its tenant, and the allow list of commands, queries, calls and pages marked for guests |

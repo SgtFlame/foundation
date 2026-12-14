@@ -1,0 +1,101 @@
+{
+  "id": "gtmLandingPage",
+  "name": "Landing page",
+  "owner": "app:gtm",
+  "description": "A public landing page (forge 62f-1) drawn from sections (hero, benefits, pricing, testimonials, FAQ, form, call to action, text, image, footer) with a theme, served at /p/<tenant>/<slug> once published; publishing copies the design into published, so later edits stay a draft until it is published again.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What the team calls the page, e.g. Spring launch",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "slug",
+      "name": "Address",
+      "type": "text",
+      "description": "The page's address after /p/<tenant>/: lowercase letters, digits and dashes, e.g. spring-launch"
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "The title in the browser tab and in search results"
+    },
+    {
+      "id": "description",
+      "name": "Description",
+      "type": "longText",
+      "description": "The text search results show under the title"
+    },
+    {
+      "id": "sections",
+      "name": "Sections",
+      "type": "json",
+      "description": "The page's sections in order: [{id, type, title, text, image, alt, label, href, label2, href2, align, items: [{title, text, image, price, period, role, label, href, highlight}]}]"
+    },
+    {
+      "id": "theme",
+      "name": "Theme",
+      "type": "json",
+      "description": "{background, surface, text, muted, accent, buttonText (#rrggbb), font, width (720-1280), radius}"
+    },
+    {
+      "id": "campaign",
+      "name": "Campaign",
+      "type": "relation",
+      "description": "The campaign it belongs to",
+      "relation": {
+        "entity": "gtmCampaign"
+      }
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "draft (never published), published, or unpublished",
+      "options": [
+        {
+          "id": "draft",
+          "name": "Draft"
+        },
+        {
+          "id": "published",
+          "name": "Published"
+        },
+        {
+          "id": "unpublished",
+          "name": "Unpublished"
+        }
+      ],
+      "default": "draft"
+    },
+    {
+      "id": "published",
+      "name": "Published design",
+      "type": "json",
+      "description": "What visitors see, copied at publishing: {title, description, sections, theme}"
+    },
+    {
+      "id": "publishedSlug",
+      "name": "Published address",
+      "type": "text",
+      "description": "The slug it was published under"
+    },
+    {
+      "id": "publishedAt",
+      "name": "Published at",
+      "type": "dateTime",
+      "description": "When it was last published"
+    },
+    {
+      "id": "publishedBy",
+      "name": "Published by",
+      "type": "text",
+      "description": "Who last published it (user id)"
+    }
+  ]
+}

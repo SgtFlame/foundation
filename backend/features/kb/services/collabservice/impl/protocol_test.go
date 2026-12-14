@@ -95,7 +95,9 @@ func (f *fakeConn) expectSync(t *testing.T, what string, subtype uint64, payload
 }
 
 func TestRoomSeedRelaySaveHandover(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	volume := filepath.Join(root, "vol")
 	file := filepath.Join(volume, "note.md")
 	if err := os.MkdirAll(volume, 0o755); err != nil {
@@ -111,7 +113,7 @@ func TestRoomSeedRelaySaveHandover(t *testing.T) {
 	events := volumeservice.NewFileEvents()
 	saved := make(chan volumeservice.FileEvent, 1)
 	events.Subscribe(func(e volumeservice.FileEvent) { saved <- e })
-	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(events))
+	s := newService(WithRoot(base), WithGracePeriod(time.Hour), WithFileEvents(events))
 	open := func() uint64 {
 		path := kbservice.NewVolumePath().Folder("vol", "note")
 		resp := s.OpenFile(collabservice.OpenFileArgs{Path: *path, Type: "markdown"})
@@ -185,14 +187,16 @@ func TestRoomSeedRelaySaveHandover(t *testing.T) {
 // not told the room is dirty, so it never saves before it has synced (a
 // save then would store an empty document).
 func TestASeedLeavesTheRoomClean(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	volume := filepath.Join(root, "vol")
 	if err := os.MkdirAll(volume, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	_ = os.WriteFile(filepath.Join(volume, volumeservice.MarkerFile), []byte("{}"), 0o644)
 	_ = os.WriteFile(filepath.Join(volume, "note.md"), []byte("hello"), 0o644)
-	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()))
+	s := newService(WithRoot(base), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()))
 	path := kbservice.NewVolumePath().Folder("vol", "note")
 	id := s.OpenFile(collabservice.OpenFileArgs{Path: *path, Type: "markdown"}).FileID
 	args := features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{TenantID: features.LocalTenantID}}
@@ -213,14 +217,16 @@ func TestASeedLeavesTheRoomClean(t *testing.T) {
 // whole log and stays (forge 18a: a log of 257 to 500 updates, before the
 // writer compacts it, dropped every client that joined)
 func TestALongLogReachesAJoiner(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	volume := filepath.Join(root, "vol")
 	if err := os.MkdirAll(volume, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	_ = os.WriteFile(filepath.Join(volume, volumeservice.MarkerFile), []byte("{}"), 0o644)
 	_ = os.WriteFile(filepath.Join(volume, "note.md"), []byte("hello"), 0o644)
-	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()))
+	s := newService(WithRoot(base), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()))
 	id := s.OpenFile(collabservice.OpenFileArgs{Path: *kbservice.NewVolumePath().Folder("vol", "note"), Type: "markdown"}).FileID
 	sa := features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{TenantID: features.LocalTenantID}}
 	a := newFakeConn()

@@ -1,0 +1,1 @@
+| [Enrichment.md](Enrichment.md) | Enrichment: `crm.enrichment@1` (people, companies, work emails, verification, keyed and costed), *Verify email* without a provider, the Enrichment test server `enrichtest.data`, the contract suite (forge 62k-1), Hunter.io `enrich.hunter` with lookups counted in Usage (62k-2) |

@@ -1,0 +1,56 @@
+# Payments
+
+Taking money through the tenant's own Stripe account: one contract, `payments.stripe@1`, its Stripe type `stripe.api`, the Stripe simulator and the Stripe test server. Invoices, subscriptions and the ledger use it through the connector bus; nothing calls Stripe any other way.
+
+## Built in forge 55b
+
+### The contract: `payments.stripe@1`
+
+`features/payments` (`payments.Contract()`, registered by `wiring/payments.go`). Amounts are integers in the currency's smallest unit (`unitAmount: 2900` is $29.00), currencies lowercase ISO codes (`usd`), times RFC 3339, enums camelCase (`requiresPaymentMethod`, `pastDue`, `noPaymentRequired`). Every operation that makes or changes something takes a `key`, which reaches Stripe as its `Idempotency-Key`, so a retried job makes one customer, one session, one refund.
+
+| Operation | Effect | What it does |
+|---|---|---|
+| `check` | read | Whether the key works, and `livemode` |
+| `customer.create`, `customer.get` | write, read | A customer for someone who pays (keep its id on the CRM company) |
+| `product.create`, `price.create` | write | Products and their prices, once or recurring each day, week, month or year; prices never change, make a new one |
+| `checkout.create`, `checkout.get` | write, read | A Checkout session, Stripe's payment page: `payment` mode for a one-off payment (an invoice's *Pay now*), `subscription` mode to start a subscription (with `trialDays`); `clientReference` is our id for what is paid for, given back on `checkoutCompleted` |
+| `payment.get` | read | A payment intent |
+| `refund.create` | send | Money back on a payment, all of it or `amount`; it asks before it runs |
+| `invoice.get` | read | A Stripe invoice, such as a subscription's for a period |
+| `subscription.get`, `subscription.update`, `subscription.cancel` | read, write | A subscription; its one item's `quantity` (seats) or `price` (a plan change), prorated unless `prorate: false`; `cancelAtPeriodEnd` (false takes a cancel back); `cancel` ends it now |
+| `portal.create` | write | A customer portal session's URL (change card or plan, see invoices, cancel) |
+
+`payments.CheckCheckout` checks a session's arguments the same way in every type (a priceless line needs a name, an amount and a currency, and only in payment mode; `trialDays` only in subscription mode).
+
+Events (`payments.Events`) carry a notice `{id, type, at, object}`, `object` normalized like the operations' results; delivery is both `watch` and `callback`, and each event's subscription name is its Stripe type, which is what a hook registration asks Stripe for:
+
+| Event | Stripe type |
+|---|---|
+| `checkoutCompleted`, `checkoutExpired` | `checkout.session.completed`, `checkout.session.expired` |
+| `paymentSucceeded`, `paymentFailed` | `payment_intent.succeeded`, `payment_intent.payment_failed` |
+| `refundUpdated` | `refund.updated` |
+| `invoicePaid`, `invoicePaymentFailed` | `invoice.paid`, `invoice.payment_failed` |
+| `subscriptionCreated`, `subscriptionUpdated`, `subscriptionDeleted` | `customer.subscription.created`, `.updated`, `.deleted` |
+
+### Stripe: `stripe.api`
+
+`features/payments/stripe`: Stripe's REST API with the standard HTTP client (no SDK), every request naming API version `stripe.APIVersion` (`2026-11-18.endive`), form encoded with bracketed keys. Settings: `secretKey` (a secret; `sk_` or `rk_`, test or live) and an optional `webhookSecret` for an endpoint made by hand in Stripe's dashboard. Errors map to connector codes: 401/403 `auth`, 404 `notFound`, 409 and `idempotency_error` (a key used again with other arguments) `conflict`, 429 `rateLimited`, 5xx `unavailable`, other 4xx (a declined card too) `invalid`. Replies are read in both shapes Stripe has used since 2024: a subscription's period end from its items (since basil) or itself, an invoice's subscription from `parent.subscription_details` or itself, and any id given as an expanded object.
+
+Events arrive two ways, and a trigger may listen to either:
+
+- **Pushed**: the type has `Receives: stripe`. Its `Registrar` makes a webhook endpoint for the connection's hook with `enabled_events` (the listened Stripe types) and the pinned API version, and returns the signing secret Stripe gives only then; Foundation keeps it as the hook secret. Asked again for the same URL, it deletes the old endpoint and makes a new one (the old secret cannot be read back). `Receive` verifies `Stripe-Signature` with that secret, or the `webhookSecret`, within five minutes.
+- **Watched**: `Watch` polls `/v1/events` (kept 30 days) for the contract's types every 30 s, newest first, and emits oldest first with `{"after": <event id>}` as the cursor. A source with no cursor starts at the newest event; a cursor older than 30 days starts again from now.
+
+### The simulator and the test server
+
+`stripe/stripesim` is Stripe's API in memory, written from Stripe's reference for the requests `stripe.api` makes: one account per secret key, `Idempotency-Key` replayed (and refused with other parameters), events listed newest first with `ending_before`/`starting_after`, pushes signed with the scheme `Receive` checks (`Pushes`, or `Deliver` to send them). `Pay`, `FailPayment` and `Expire` do what a customer does on a Checkout page (subscription mode makes the subscription and its first invoice, paid, or trialing), `Renew` and `FailRenewal` move a subscription to its next period (past due when unpaid; one cancelling at period end ends), `Fault`/`FaultFor` fail the next requests. `Transport()` answers in process.
+
+`payments/stripetest` is the **Stripe test server**, type `stripe.test`: `stripe.api`'s own code over the simulator's `Transport`, an account per tenant and `account` setting (`stripetest.Key`). Its contract `stripetest.control@1` has `pay`, `failPayment`, `expire`, `renew`, `failRenewal`, `fail {operation, times, kind}` and `state`; the live call `stripetest.call` and query `stripetest.state` drive it (Forge's `forge stripetest`). Its state lives in the process serving the type.
+
+`payments/contracttest.Run` is the suite every type passes: `stripe.api` against the simulator through pushed and through watched events, and `stripe.test`.
+
+### Test
+
+```
+go test ./features/payments/...
+```

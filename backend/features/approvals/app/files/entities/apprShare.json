@@ -1,0 +1,99 @@
+{
+  "id": "apprShare",
+  "name": "Shared document",
+  "owner": "app:approvals",
+  "description": "A finished document shared with a client's reviewers (forge 66e-3), such as a monthly report: a copy of the document as it was sent, which the guests named read on their review page (as a web page, to print, or as a Word file). Sending it again replaces the copy; revoking it hides it. Made by fn-approvals-share as the person sharing.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "What it is, such as Harbor Bakery, November 2026 report",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "guests",
+      "name": "Guests",
+      "type": "relation",
+      "description": "The guests who may read it (user ids)",
+      "relation": {
+        "entity": "user",
+        "many": true
+      }
+    },
+    {
+      "id": "by",
+      "name": "Shared by",
+      "type": "relation",
+      "description": "Who shared it",
+      "required": true,
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "client",
+      "name": "Client",
+      "type": "text",
+      "description": "The client it is for (a cwClient's id), when it is one"
+    },
+    {
+      "id": "entity",
+      "name": "From type",
+      "type": "text",
+      "description": "The entity type of what it was made from, such as docsPage"
+    },
+    {
+      "id": "record",
+      "name": "From",
+      "type": "text",
+      "description": "The record it was made from, such as the report's page; one share per record"
+    },
+    {
+      "id": "doc",
+      "name": "Document",
+      "type": "json",
+      "description": "The document as sent: a document file {format: 1, doc}, its live tables holding the values they showed"
+    },
+    {
+      "id": "note",
+      "name": "Note",
+      "type": "longText",
+      "description": "A note from whoever shared it, shown above the document"
+    },
+    {
+      "id": "sharedAt",
+      "name": "Shared",
+      "type": "dateTime",
+      "description": "When it was last sent"
+    },
+    {
+      "id": "revoked",
+      "name": "Revoked",
+      "type": "bool",
+      "description": "Revoked shares open nothing"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_record",
+      "fields": [
+        "entity",
+        "record"
+      ]
+    },
+    {
+      "id": "by_client",
+      "fields": [
+        "client"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || string(record.by ?? '') == principal.user",
+    "update": "principal.kind == 'app' || string(record.by ?? '') == principal.user",
+    "delete": "principal.kind == 'app' || principal.owner"
+  }
+}

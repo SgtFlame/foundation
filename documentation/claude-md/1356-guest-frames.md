@@ -1,0 +1,1 @@
+**Guests' allow list** (forge 68d-1, `documentation/Live.md` › *Changed in forge 68d-1*): a guest reaches only commands, queries, calls, connection extensions and pages marked `Guests` (an app's by `guests: true` in its manifest: queries and pages there, commands through a guest role's actions), each frame of their one connection naming its `tenant`; mark only what guests need.

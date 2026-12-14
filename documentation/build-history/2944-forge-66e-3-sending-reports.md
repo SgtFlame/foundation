@@ -1,0 +1,2 @@
+## Forge 66e-3: sending a report to the client
+`clients.sendReport` shares a report's page, once its suggestions are settled, with the client's reviewers as an `apprShare` copy they read on their review page (`/r/<token>/s/<share>`, printable, or as a Word file), marks the report sent and mails the approvers fresh links; Docs gained *Read page document* (`docs.readPage`) ([Clients.md](Clients.md), [Approvals.md](Approvals.md) › *Changed in forge 66e-3*, [Docs.md](Docs.md)).

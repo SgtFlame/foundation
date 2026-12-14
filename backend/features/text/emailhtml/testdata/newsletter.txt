@@ -1,0 +1,41 @@
+Ledgerly news
+December 2026
+
+Hi {{firstName}},
+
+Year-end is close. Here is what changed this month, and why it matters.
+
+What is new
+
+- Bank feeds for 40 more banks
+- Close checklist (https://ledgerly.test/close?src=email&utm=dec) templates
+- Faster reports
+
+Questions? Write to support (mailto:help@ledgerly.test).
+We read everything.
+
+[The close checklist] https://ledgerly.test/close
+
+See what is new: https://ledgerly.test/new
+
+[Bank feeds]
+
+Bank feeds now cover 40 more banks.
+
+[Reports]
+
+Reports open twice as fast.
+
+Try it: https://ledgerly.test/reports
+
+----
+
+20% off annual plans
+Until December 31, for teams moving from spreadsheets.
+Code: CLOSE20
+Claim the offer: https://ledgerly.test/offer?c={{contact}}
+
+You get this because you asked for product news.
+--
+{{postalAddress}}
+Unsubscribe or choose what you get: {{preferences}}

@@ -1,0 +1,1355 @@
+{
+  "id": "billing-recurringRun",
+  "name": "Bill a recurring invoice's due date",
+  "description": "The job billing one date of a recurring invoice schedule (forge 55d-2), enqueued by billing-onRecurringDue as the app, or by billing.invoiceRecurring as the person asking, once per schedule and date (id billing-rec-\u003cschedule\u003e-\u003cdate\u003e) and one at a time per schedule. Expands the schedule's repeat rule (Expand recurrence) from its next date (its start before the first run): the first date on or after it is the one due. When that date is still to come it only keeps it as next. When it is due it makes invoice rec-\u003cschedule\u003e-\u003cyyyymmdd\u003e for that date with the schedule's customer, contact, lines and notes (billing.invoice.save), issues it when autoIssue is on (fn-billing-issueInvoice; an invoice not yet readable retries the job), then moves next to the following date (billing.recurring.advance, which refuses a schedule already moved on). A rule that has ended stops the schedule.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "recurring",
+            "type": "string",
+            "description": "The recurring invoice schedule's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "r",
+      "type": "records.get",
+      "title": "The schedule",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingRecurring"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let today = string(clock)[0:10];\nlet st = string(s?.start ?? \"\");\nlet from = string(s?.next ?? \"\") != \"\" ? string(s.next) : st;\n{ok: s != nil \u0026\u0026 s.active != false \u0026\u0026 st matches \"^\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d$\" \u0026\u0026 string(s?.rrule ?? \"\") != \"\",\n today: today, from: from, had: string(s?.next ?? \"\"),\n start: {date: st == \"\" ? today : st},\n rule: string(s?.rrule ?? \"\"),\n window: {from: (from == \"\" ? today : from) + \"T00:00:00Z\", to: date(today + \"T00:00:00Z\").AddDate(1, 1, 0).Format(\"2006-01-02T15:04:05Z\")}}"
+      }
+    },
+    {
+      "id": "startN",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.start"
+      }
+    },
+    {
+      "id": "ruleN",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.rule"
+      }
+    },
+    {
+      "id": "windowN",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.window"
+      }
+    },
+    {
+      "id": "expand",
+      "type": "time.expand",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "pick",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let dates = filter(map(occ ?? [], string(#.date ?? \"\")), # != \"\" \u0026\u0026 # \u003e= plan.from);\nlet due = len(dates) \u003e 0 ? dates[0] : \"\";\n{due: due, after: len(dates) \u003e 1 ? dates[1] : \"\",\n isDue: due != \"\" \u0026\u0026 due \u003c= plan.today,\n ended: due == \"\",\n invoice: \"rec-\" + string(id) + \"-\" + replace(due, \"-\", \"\"),\n auto: s?.autoIssue != false,\n saveArgs: fromPairs(concat([[\"customer\", string(s?.customer ?? \"\")], [\"date\", due], [\"lines\", s?.lines ?? []],\n   [\"notes\", string(s?.notes ?? \"\") != \"\" ? string(s.notes) : string(s?.name ?? \"\")]],\n   string(s?.contact ?? \"\") != \"\" ? [[\"contact\", string(s.contact)]] : []))}"
+      }
+    },
+    {
+      "id": "okE",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.ok"
+      }
+    },
+    {
+      "id": "okIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "offStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"inactive\""
+      }
+    },
+    {
+      "id": "inactive",
+      "type": "flow.return",
+      "title": "Not billing",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "inactive, ended, notYet, made, moved or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dueE",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "pick.isDue"
+      }
+    },
+    {
+      "id": "dueIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "waitArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{from: plan.had, next: pick.due}"
+      }
+    },
+    {
+      "id": "same",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.had == pick.due"
+      }
+    },
+    {
+      "id": "sameIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "keepNext",
+      "type": "live.sendCommand",
+      "title": "Keep the date it bills next",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "billing.recurring.advance"
+      }
+    },
+    {
+      "id": "notYetStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "pick.ended ? \"ended\" : \"notYet\""
+      }
+    },
+    {
+      "id": "notYet",
+      "type": "flow.return",
+      "title": "Not due yet",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "inactive, ended, notYet, made, moved or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "invId",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "pick.invoice"
+      }
+    },
+    {
+      "id": "mine",
+      "type": "records.get",
+      "title": "That date's invoice, if made",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "needSave",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "mine == nil || string(mine?.status ?? \"draft\") == \"draft\""
+      }
+    },
+    {
+      "id": "saveIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "saveArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "pick.saveArgs"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Make the invoice",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "command": "billing.invoice.save"
+      }
+    },
+    {
+      "id": "badSave",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "!(string(message ?? \"\") contains \"not a draft\")"
+      }
+    },
+    {
+      "id": "badSaveIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4080,
+        "y": 0
+      }
+    },
+    {
+      "id": "refusedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"refused\""
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "The invoice was refused",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "inactive, ended, notYet, made, moved or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "autoE",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "pick.auto"
+      }
+    },
+    {
+      "id": "autoIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4420,
+        "y": 200
+      }
+    },
+    {
+      "id": "day",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "pick.due"
+      }
+    },
+    {
+      "id": "issue",
+      "type": "flow.callGraph",
+      "title": "Issue it",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-billing-issueInvoice",
+        "inputs": [
+          {
+            "id": "invoice",
+            "name": "invoice",
+            "type": "string",
+            "description": "The draft invoice's id"
+          },
+          {
+            "id": "date",
+            "name": "date",
+            "type": "string",
+            "description": "The day it counts on, YYYY-MM-DD (the invoice's date when left out)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "issued",
+            "name": "issued",
+            "type": "json",
+            "optional": true,
+            "description": "{invoice, number, entry, total}"
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was not issued"
+          }
+        ]
+      }
+    },
+    {
+      "id": "notIssued",
+      "type": "data.expression",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(ierr ?? \"\") != \"\" \u0026\u0026 !(string(ierr) contains \"already\")"
+      }
+    },
+    {
+      "id": "issuedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 5440,
+        "y": 0
+      }
+    },
+    {
+      "id": "issueWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 5100,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the invoice could not be issued yet: \" + string(ierr)"
+      }
+    },
+    {
+      "id": "retry",
+      "type": "jobs.fail",
+      "position": {
+        "x": 5780,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "advArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{from: plan.had, next: pick.after, invoice: pick.invoice, date: pick.due}"
+      }
+    },
+    {
+      "id": "advance",
+      "type": "live.sendCommand",
+      "title": "Move on to the next date",
+      "position": {
+        "x": 5780,
+        "y": 200
+      },
+      "config": {
+        "command": "billing.recurring.advance"
+      }
+    },
+    {
+      "id": "madeStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"made\""
+      }
+    },
+    {
+      "id": "made",
+      "type": "flow.return",
+      "title": "Made",
+      "position": {
+        "x": 6120,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "inactive, ended, notYet, made, moved or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "movedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"moved\""
+      }
+    },
+    {
+      "id": "moved",
+      "type": "flow.return",
+      "title": "Already moved on",
+      "position": {
+        "x": 6120,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "inactive, ended, notYet, made, moved or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "recurring"
+      },
+      "to": {
+        "node": "r",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "r",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "startN",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ruleN",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "windowN",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "startN",
+        "pin": "value"
+      },
+      "to": {
+        "node": "expand",
+        "pin": "start"
+      }
+    },
+    {
+      "from": {
+        "node": "ruleN",
+        "pin": "value"
+      },
+      "to": {
+        "node": "expand",
+        "pin": "rrule"
+      }
+    },
+    {
+      "from": {
+        "node": "windowN",
+        "pin": "value"
+      },
+      "to": {
+        "node": "expand",
+        "pin": "window"
+      }
+    },
+    {
+      "from": {
+        "node": "expand",
+        "pin": "occurrences"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "occ"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "r",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "recurring"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okE",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "okE",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "inactive",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "offStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inactive",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dueE",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "okIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "dueIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "dueE",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dueIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitArgs",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "same",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "same",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "dueIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "sameIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "same",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sameIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "sameIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keepNext",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "recurring"
+      },
+      "to": {
+        "node": "keepNext",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "waitArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepNext",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notYetStatus",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "sameIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "notYet",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepNext",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "notYet",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepNext",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "notYet",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "notYetStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notYet",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invId",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "invId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "needSave",
+        "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "dueIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "saveIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "needSave",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "saveIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "saveArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "badSave",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "badSaveIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "badSave",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badSaveIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badSaveIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "autoE",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "autoIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "badSaveIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "autoIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "saveIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "autoIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "autoE",
+        "pin": "value"
+      },
+      "to": {
+        "node": "autoIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "day",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "autoIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "issue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "issue",
+        "pin": "invoice"
+      }
+    },
+    {
+      "from": {
+        "node": "day",
+        "pin": "value"
+      },
+      "to": {
+        "node": "issue",
+        "pin": "date"
+      }
+    },
+    {
+      "from": {
+        "node": "issue",
+        "pin": "error"
+      },
+      "to": {
+        "node": "notIssued",
+        "pin": "ierr"
+      }
+    },
+    {
+      "from": {
+        "node": "issue",
+        "pin": "then"
+      },
+      "to": {
+        "node": "issuedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "notIssued",
+        "pin": "value"
+      },
+      "to": {
+        "node": "issuedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "issue",
+        "pin": "error"
+      },
+      "to": {
+        "node": "issueWhy",
+        "pin": "ierr"
+      }
+    },
+    {
+      "from": {
+        "node": "issuedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "retry",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "issueWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "retry",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "advArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "advArgs",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "issuedIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "advance",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "autoIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "advance",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "recurring"
+      },
+      "to": {
+        "node": "advance",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "advArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "advance",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "advance",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "made",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "madeStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "made",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "advance",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "moved",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "movedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "moved",
+        "pin": "status"
+      }
+    }
+  ]
+}

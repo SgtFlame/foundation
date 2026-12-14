@@ -1,0 +1,438 @@
+{
+  "id": "qry-nexus-doc",
+  "name": "doc",
+  "description": "A space's or channel's document (forge 68r-1), params {space} or {channel}: {found, kind, id, name, forum, title (About \u003cname\u003e when none is set), doc (the ProseMirror document; none for a forum), blurb (a forum's), text (plain), empty, at, by, updated (changed since the caller last marked it seen)}, kept current; found false when the caller cannot see it. Drawn first in a channel or space, collapsing to a pinned line (doc.pinnedHeader). With orSpace (forge 68f-2), a chat or posts channel without a document answers its space's (kind space), so a space's welcome shows in its channels.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "query": "doc",
+    "title": "A space's or channel's document",
+    "description": "A space's or channel's document (forge 68r-1), params {space} or {channel}: {found, kind, id, name, forum, title (About \u003cname\u003e when none is set), doc (the ProseMirror document; none for a forum), blurb (a forum's), text (plain), empty, at, by, updated (changed since the caller last marked it seen)}, kept current; found false when the caller cannot see it. Drawn first in a channel or space, collapsing to a pinned line (doc.pinnedHeader). With orSpace (forge 68f-2), a chat or posts channel without a document answers its space's (kind space), so a space's welcome shows in its channels.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "type": "string",
+          "description": "The space's id"
+        },
+        "channel": {
+          "type": "string",
+          "description": "The channel's id (or space)"
+        },
+        "orSpace": {
+          "type": "boolean",
+          "description": "With channel: answer the channel's space's document when the channel has none (forge 68f-2)"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "space",
+            "name": "space",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "orSpace",
+            "name": "orSpace",
+            "type": "bool",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(space ?? \"\") == \"\" ? \"none\" : string(space)\n"
+      }
+    },
+    {
+      "id": "spc",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(channel ?? \"\") == \"\" ? \"none\" : string(channel)\n"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "seenId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(channel ?? \"\") != \"\" ? \"c-\" + string(channel) + \"-\" + me : \"s-\" + string(space ?? \"\") + \"-\" + me\n"
+      }
+    },
+    {
+      "id": "seen",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusDocSeen"
+      }
+    },
+    {
+      "id": "fid",
+      "type": "data.expression",
+      "title": "The channel's space, when it falls back to it",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "(orSpace ?? false) \u0026\u0026 chan != nil \u0026\u0026 chan.doc == nil \u0026\u0026 string(chan.style ?? \"chat\") != \"forum\" \u0026\u0026 string(chan.space ?? \"\") != \"\" ? string(chan.space) : \"none\"\n"
+      }
+    },
+    {
+      "id": "fspc",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "fseenId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"s-\" + fid + \"-\" + me\n"
+      }
+    },
+    {
+      "id": "fseen",
+      "type": "records.get",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusDocSeen"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let fall = fspc != nil \u0026\u0026 fspc.doc != nil;\nlet isChan = string(channel ?? \"\") != \"\" \u0026\u0026 !fall;\nlet r = fall ? fspc : isChan ? chan : spc;\nlet seen = fall ? fseen : seen0;\nlet forum = isChan \u0026\u0026 string(r?.style ?? \"\") == \"forum\";\nr == nil ? {found: false} :\n{found: true, kind: isChan ? \"channel\" : \"space\", id: r._id, name: string(r.name ?? \"\"), forum: forum,\n title: string(r.docTitle ?? \"\") != \"\" ? string(r.docTitle) : \"About \" + (isChan ? \"#\" : \"\") + string(r.name ?? \"\"),\n doc: forum ? nil : r.doc, blurb: forum ? string(r.blurb ?? \"\") : \"\", text: string(r.docText ?? \"\"),\n empty: forum ? string(r.blurb ?? \"\") == \"\" : r.doc == nil,\n at: r.docAt, by: string(r.docBy ?? \"\"),\n updated: r.docAt != nil \u0026\u0026 (seen == nil || string(seen.at ?? \"\") != string(r.docAt))}\n"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "space"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "space"
+      },
+      "to": {
+        "node": "seenId",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "seenId",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "seenId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "seenId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seen",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "out",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "spc"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "seen0"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "orSpace"
+      },
+      "to": {
+        "node": "fid",
+        "pin": "orSpace"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "fid",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "fid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fspc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "fid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fseenId",
+        "pin": "fid"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "fseenId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "fseenId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fseen",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "fspc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "fspc"
+      }
+    },
+    {
+      "from": {
+        "node": "fseen",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "fseen"
+      }
+    }
+  ]
+}

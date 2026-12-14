@@ -125,3 +125,7 @@ Chronicle's calls are recorded like every other, under their own features: `chro
 
 ## Changed in forge 15b
 - **A usage record keeps the call's temperature** (`Record.Temperature`, `temperature` in `usagedto.UsageRecord` and `Usage.ts`), since a model node may now set it; the model was already recorded.
+
+## Changed in forge 67a
+
+`usage.Recorder.Charge(ctx, feature, provider, op, status, start, costMicros, currency)` records a priced call to a paid service that is not a model (web searches, feature `web-search`), keeping the price its caller gives unless the model catalog prices that provider and operation ([WebSearch.md](WebSearch.md)).

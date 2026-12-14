@@ -1,0 +1,520 @@
+{
+  "id": "cmd-assignments-board-claim",
+  "name": "assignments.board.claim",
+  "description": "Claims an item of a board for an assignment (49e-2), target \u003cboard\u003e-c-\u003cslug\u003e: board, item, assignment; from its agent in its turn. Refused while another assignment holds it.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "board.claim",
+    "title": "Claim an item",
+    "description": "Claims an item of a board for an assignment (49e-2), target \u003cboard\u003e-c-\u003cslug\u003e: board, item, assignment; from its agent in its turn. Refused while another assignment holds it.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board"
+        },
+        "item": {
+          "type": "string",
+          "description": "What is claimed"
+        },
+        "assignment": {
+          "type": "string",
+          "description": "The assignment on the board whose running turn claims it"
+        }
+      },
+      "required": [
+        "board",
+        "item",
+        "assignment"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgClaim",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let s = trim(string(args?.assignment ?? \"\")); s == \"\" ? \"none\" : s"
+      }
+    },
+    {
+      "id": "asg",
+      "type": "records.get",
+      "title": "The assignment whose turn does it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "bid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let s = trim(string(args?.board ?? \"\")); s == \"\" ? \"none\" : s"
+      }
+    },
+    {
+      "id": "b",
+      "type": "records.get",
+      "title": "The board",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgBoard"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args ?? {};\nlet c = state;\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet k = string(kind ?? \"\");\nlet isApp = k == \"app\" || k == \"service\";\nlet isPerson = k == \"user\" \u0026\u0026 any(b?.people ?? [], string(#) == string(me));\nlet isAgent = k == \"agent\" \u0026\u0026 asg != nil \u0026\u0026 string(asg?.agent ?? \"\") == string(agentId ?? \"\") \u0026\u0026 (asg?.turnOpen ?? false) \u0026\u0026 string(asg?._id ?? \"\") in (b?.members ?? []);\nlet who = isAgent ? string(asg._id) : isPerson ? \"user \" + string(me) : \"the app\";\nlet notOn = !(isApp || isPerson || isAgent) ? (k == \"agent\" ? \"only the agent of an assignment on the board, during its turn (assignment), does this\" : \"only a person on the board does this\") : \"\";\nlet item = trim(string(a.item ?? \"\"));\nlet mine = c != nil \u0026\u0026 string(c?.assignment ?? \"\") == string(asg?._id ?? \"\");\nlet held = c != nil \u0026\u0026 string(c?.status ?? \"\") == \"held\" \u0026\u0026 !mine;\n{problem: b == nil ? \"there is no board \" + string(a.board ?? \"\")\n   : notOn != \"\" ? notOn\n   : !isAgent ? \"an assignment's agent claims, in its turn\"\n   : item == \"\" ? \"say what: item\"\n   : len(item) \u003e 200 ? \"an item is at most 200 characters\"\n   : !hasPrefix(target, string(b._id) + \"-c-\") ? \"a claim's id is its board's, -c- and the item's slug\"\n   : held ? \"already claimed by \" + string(c?.assignment ?? \"\") + \": leave it to them, or message them\"\n   : \"\",\n fresh: c == nil,\n values: {board: string(b._id), root: string(b?.root ?? \"\"), item: item, assignment: string(asg?._id ?? \"\"), agent: string(agentId ?? \"\"), status: \"held\", agents: b?.agents ?? [], people: b?.people ?? [], at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "fresh?",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.fresh"
+      }
+    },
+    {
+      "id": "ifFresh",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "vals",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.values"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The claim",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgClaim"
+      }
+    },
+    {
+      "id": "again",
+      "type": "records.update",
+      "title": "The claim, taken again",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgClaim"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifFresh",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fresh?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "fresh?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifFresh",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "vals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifFresh",
+        "pin": "true"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "vals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "ifFresh",
+        "pin": "false"
+      },
+      "to": {
+        "node": "again",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "again",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "vals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "again",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "asg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "asg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "asg"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "b",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "b",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "b"
+      }
+    }
+  ]
+}

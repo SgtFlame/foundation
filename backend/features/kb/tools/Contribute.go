@@ -29,7 +29,7 @@ import (
 // Deps are what the tools call; they are created after the registry, so
 // Contribute takes a function returning them.
 type Deps struct {
-	Root      string // the knowledge base root
+	Root      string // the knowledge base root, holding each tenant's (kbservice.RootFor)
 	Retrieval retrievalservice.Service
 	Volumes   volumeservice.Service
 	Collab    collabservice.Service
@@ -40,15 +40,8 @@ const maxReadLines = 400
 
 const source = "kb"
 
-// register registers t, failing its calls from a tenant that has no Volumes.
+// register registers t; every tenant has its Volumes (forge 68s-1).
 func register(reg *extensions.Registry, t tools.Tool) {
-	run := t.Run
-	t.Run = func(call tools.Call) (tools.Result, error) {
-		if !kbservice.InTenant(call.Principal) {
-			return tools.Result{}, errors.New("Volumes are only available in the default tenant for now")
-		}
-		return run(call)
-	}
 	tools.Tools.Register(reg, t)
 }
 
@@ -69,9 +62,6 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				return tools.Result{}, err
 			}
 			req := searchArgs(call, args.Query, args.Count)
-			if !kbservice.InTenant(call.Principal) && onlyLibrary(req.Sources) {
-				return tools.Result{}, errors.New("Volumes are only available in the default tenant for now")
-			}
 			resp := deps().Retrieval.Retrieve(req)
 			if resp.Common.Code >= 300 {
 				return tools.Result{}, errors.New(resp.Common.Message)
@@ -99,11 +89,11 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				return tools.Result{}, err
 			}
 			d := deps()
-			_, rel, file, err := resolve(d.Root, args.Path, "markdown", "document")
+			_, rel, file, err := resolve(kbservice.RootFor(d.Root, call.Principal), args.Path, "markdown", "document")
 			if err != nil {
 				return tools.Result{}, err
 			}
-			if !volumeservice.May(call.ServiceArgs, d.Root, filepath.Dir(file), "read") {
+			if !volumeservice.May(call.ServiceArgs, kbservice.RootFor(d.Root, call.Principal), filepath.Dir(file), "read") {
 				return tools.Result{}, fmt.Errorf("you may not read %q", rel)
 			}
 			content, err := os.ReadFile(file)
@@ -165,7 +155,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				return tools.Result{}, err
 			}
 			d := deps()
-			path, rel, _, err := resolve(d.Root, args.Path)
+			path, rel, _, err := resolve(kbservice.RootFor(d.Root, call.Principal), args.Path)
 			if err != nil {
 				return tools.Result{}, err
 			}
@@ -192,7 +182,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				return tools.Result{}, err
 			}
 			d := deps()
-			path, rel, _, err := resolve(d.Root, args.Path)
+			path, rel, _, err := resolve(kbservice.RootFor(d.Root, call.Principal), args.Path)
 			if err != nil {
 				return tools.Result{}, err
 			}
@@ -230,20 +220,6 @@ func searchArgs(call tools.Call, query string, count int) retrievalservice.Retri
 		out.TopK = 6
 	}
 	return out
-}
-
-// onlyLibrary tells whether sources name the Volumes and nothing else that
-// could answer.
-func onlyLibrary(sources []string) bool {
-	if len(sources) == 0 {
-		return false
-	}
-	for _, s := range sources {
-		if s != "library" && s != "none" {
-			return false
-		}
-	}
-	return true
 }
 
 // resolve turns a path relative to the root ("veritas/notes.md", the

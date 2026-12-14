@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"os"
 	"path/filepath"
 	"slices"
@@ -38,11 +39,11 @@ type Stores struct {
 }
 
 // Contribute registers the real library and chronicle sources over new
-// in-memory stores; root is the knowledge base root (Volume markers and
-// sidecars are read from it).
+// in-memory stores; root is the knowledge base root, holding each tenant's
+// (kbservice.TenantRoot: Volume markers and sidecars are read from there).
 func Contribute(reg *extensions.Registry, root string) Stores {
 	s := Stores{Library: &Library{}, Memory: &Memory{}}
-	indexsource.Contribute(reg, s.Library, root)
+	indexsource.Contribute(reg, indexsource.Single(s.Library), root)
 	chroniclesource.Contribute(reg, s.Memory)
 	return s
 }
@@ -121,7 +122,7 @@ func (l *Library) Add(volume uint64, path, text string) {
 // starting at line, with its index sidecar, and indexes it as one chunk,
 // so its passage carries the heading and lines as a real index's does.
 func (l *Library) AddFile(root string, volume uint64, path, heading string, line int, text string) error {
-	file := filepath.Join(root, filepath.FromSlash(path))
+	file := filepath.Join(kbservice.TenantRoot(root, features.LocalTenantID), filepath.FromSlash(path)) // root is the base (forge 68s-1)
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return err
 	}

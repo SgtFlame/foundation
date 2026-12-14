@@ -41,14 +41,17 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
+	"github.com/SgtFlame/foundation/backend/features/connectors/oauth"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 	kbtools "github.com/SgtFlame/foundation/backend/features/kb/tools"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
+	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	"github.com/SgtFlame/foundation/backend/features/services"
+	"github.com/SgtFlame/foundation/backend/features/usage"
 	"github.com/gin-gonic/gin"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -110,6 +113,9 @@ type Env struct {
 	// Images is the AI image provider, usage-recorded (forge 35f-7), set
 	// once the AI provider is made.
 	Images *providers.Images
+	// Usage is the usage recorder, set once it is made (forge 62k-2:
+	// enrichment providers count their lookups).
+	Usage **usage.Recorder
 	// KB is the knowledge base's root and services (forge 35a-2), set once
 	// they are made.
 	KB *kbtools.Deps
@@ -125,6 +131,23 @@ type Env struct {
 	// once the config service is made (forge 45b-2b: public forms' branding
 	// and Turnstile key).
 	Config config.Reader
+	// OAuth is OAuth sign-in's deps (forge 66d-4a: a hand-off sign-in from
+	// a review page), set once the connections' deps are.
+	OAuth *oauth.Deps
+	// Identity is the application database, token signer and services
+	// JetStream (forge 68b-1: guests' sign-in), set once they are made.
+	Identity *Identity
+	// Subscriptions opens queries (forge 68d-2: guest.home runs each
+	// tenant's queries as the guest), set once they are made.
+	Subscriptions *subscribe.Subscriptions
+}
+
+// OAuthDeps is OAuth sign-in's deps, or empty ones.
+func (e *Env) OAuthDeps() oauth.Deps {
+	if e == nil || e.OAuth == nil {
+		return oauth.Deps{}
+	}
+	return *e.OAuth
 }
 
 // Knowledge is the knowledge base's root and services, or empty ones.
@@ -197,6 +220,14 @@ func (e *Env) ImageProvider() providers.Images {
 		return nil
 	}
 	return *e.Images
+}
+
+// Recorder is the usage recorder, or nil before it is made.
+func (e *Env) Recorder() *usage.Recorder {
+	if e == nil || e.Usage == nil {
+		return nil
+	}
+	return *e.Usage
 }
 
 // Executable is this binary's path, for features that parse in a child

@@ -225,7 +225,7 @@ func (b *Bus) Transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 			if err != nil {
 				return TransactResult{Result: Result{Common: *r.Fail(http.StatusInternalServerError, err)}}
 			}
-			d := live.Decision{ServiceArgs: r.ServiceArgs, Target: s.tg, State: state, Args: s.op.Args, Branch: br.name()}
+			d := live.Decision{ServiceArgs: r.ServiceArgs, Target: s.tg, State: state, Args: s.op.Args, Branch: br.name(), Command: s.op.Command}
 			d.Read = func(projection string, t live.Target) (json.RawMessage, error) {
 				if t.Area != area {
 					return nil, log.Code("other_area").Errorf("%s changes targets in the %s area only, not %s", s.op.Command, area, t.Area)

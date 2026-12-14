@@ -1,0 +1,495 @@
+{
+  "id": "cmd-nexus-space-setDoc",
+  "name": "nexus.space.setDoc",
+  "description": "Sets the title of the target space's document (forge 68r-1): args.title, at most 120 characters, empty for About \u003cname\u003e. The space's owner and moderators, the Nexus administrators and the tenant's Owner set it; the document itself is edited together in its room.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "space.setDoc",
+    "title": "Set a space's document title",
+    "description": "Sets the title of the target space's document (forge 68r-1): args.title, at most 120 characters, empty for About \u003cname\u003e. The space's owner and moderators, the Nexus administrators and the tenant's Owner set it; the document itself is edited together in its room.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The document's title; empty for About \u003cthe space's name\u003e"
+        }
+      },
+      "required": [
+        "title"
+      ]
+    },
+    "area": "rec",
+    "targetType": "nexusSpace",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "seenT",
+      "type": "records.get",
+      "title": "The target as the caller may see it",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "tenantId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tenant\""
+      }
+    },
+    {
+      "id": "isAdmin",
+      "type": "authz.hasRole",
+      "title": "Holds Nexus administrator",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "role": "admin"
+      }
+    },
+    {
+      "id": "spaceOf",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "target\n"
+      }
+    },
+    {
+      "id": "isMod",
+      "type": "authz.hasRole",
+      "title": "Moderates the space",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "role": "spaceModerator"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let title = trim(string(args.title ?? \"\"));\n{problem: seenT == nil ? \"there is no space \" + target : seenT.archived ?? false ? \"the space is gone\" : !(kind == \"user\" \u0026\u0026 (string(seenT?.owner ?? \"\") == me || mod || (!guest \u0026\u0026 (admin || owner)))) ? \"only the space's owner and moderators change its document\" : len(title) \u003e 120 ? \"a title is at most 120 characters\" : \"\",\n set: [{id: target, set: {docTitle: title}}]}\n"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0list",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.set ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "update nexusSpace (set)",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0id",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0w",
+      "type": "records.update",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "w0s",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "seenT",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "seenT",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "seenT"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "tenantId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isAdmin",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "spaceOf",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isMod",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "isAdmin",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "admin"
+      }
+    },
+    {
+      "from": {
+        "node": "isMod",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mod"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0s",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0s",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0w",
+        "pin": "set"
+      }
+    }
+  ]
+}

@@ -2,6 +2,7 @@ package impl
 
 import (
 	"context"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -18,7 +19,7 @@ import (
 // is missing or out of date (every one with args.Force). It also forgets the
 // files that no longer exist, in the stores and their sidecars.
 func (s *service) Reindex(args indexservice.ReindexArgs) indexservice.ReindexResponse {
-	if s.embedder == nil || s.store == nil {
+	if s.embedder == nil || s.stores == nil {
 		return indexservice.ReindexResponse{Common: *args.Fail(http.StatusServiceUnavailable, errNotConfigured())}
 	}
 	desc := s.embedder.Describe(embedservice.DescribeArgs{ServiceArgs: args.ServiceArgs})
@@ -27,35 +28,42 @@ func (s *service) Reindex(args indexservice.ReindexArgs) indexservice.ReindexRes
 	}
 	ctx := args.Context()
 
-	queued := 0
-	err := filepath.WalkDir(s.root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil // skip what cannot be read
-		}
-		if d.IsDir() {
-			return nil
-		}
-		if source := indexservice.SourceFile(p); source != "" {
-			if _, err := os.Stat(source); err != nil {
-				_ = os.Remove(p) // an orphaned sidecar
-			}
-			return nil
-		}
-		if !indexable(p) || !volumeservice.InsideVolume(s.root, filepath.Dir(p)) {
-			return nil
-		}
-		if args.Force || stale(p, desc) {
-			s.queue.push(p, args.Force)
-			queued++
-		}
-		return nil
-	})
+	// Every tenant's root is indexed into its own store (forge 68s-1)
+	tenants, err := kbservice.Tenants(s.root)
 	if err != nil {
 		return indexservice.ReindexResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}
 	}
-
-	if err := s.forgetMissing(ctx); err != nil {
-		log.Tags("reindex").Log(ctx, slog.LevelWarn, err, "cannot forget removed files")
+	queued := 0
+	for _, tenant := range tenants {
+		root := kbservice.TenantRoot(s.root, tenant)
+		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil // skip what cannot be read
+			}
+			if d.IsDir() {
+				return nil
+			}
+			if source := indexservice.SourceFile(p); source != "" {
+				if _, err := os.Stat(source); err != nil {
+					_ = os.Remove(p) // an orphaned sidecar
+				}
+				return nil
+			}
+			if !indexable(p) || !volumeservice.InsideVolume(root, filepath.Dir(p)) {
+				return nil
+			}
+			if args.Force || stale(p, desc) {
+				s.queue.push(p, args.Force)
+				queued++
+			}
+			return nil
+		})
+		if err != nil {
+			return indexservice.ReindexResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}
+		}
+		if err := s.forgetMissing(ctx, tenant); err != nil {
+			log.Tags("reindex").Log(ctx, slog.LevelWarn, err, "cannot forget removed files")
+		}
 	}
 	return indexservice.ReindexResponse{Common: features.OK(), Queued: queued}
 }
@@ -73,17 +81,21 @@ func stale(file string, desc embedservice.DescribeResponse) bool {
 }
 
 // forgetMissing removes the stored chunks of files that no longer exist.
-func (s *service) forgetMissing(ctx context.Context) error {
-	paths, err := s.store.Paths(ctx)
+func (s *service) forgetMissing(ctx context.Context, tenant uint64) error {
+	store, err := s.storeOf(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	paths, err := store.Paths(ctx)
 	if err != nil {
 		return err
 	}
 	for _, rel := range paths {
-		if _, err := os.Stat(s.abs(rel)); err == nil {
+		if _, err := os.Stat(s.abs(tenant, rel)); err == nil {
 			continue
 		}
 		s.indexMu.Lock()
-		err := s.removeFile(ctx, s.abs(rel))
+		err := s.removeFile(ctx, s.abs(tenant, rel))
 		s.indexMu.Unlock()
 		if err != nil {
 			return err

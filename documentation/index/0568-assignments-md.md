@@ -1,0 +1,1 @@
+| [Assignments.md](Assignments.md) | Assignments: long-running work given to an agent, with its plan, journal, every model and tool call, waits and budget; the `assignments` library app's types, commands, roles and settings (forge 49a-1) |

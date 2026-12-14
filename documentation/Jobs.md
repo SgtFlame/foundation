@@ -148,3 +148,17 @@ In Forge (the user's app), on a fresh `serve` with Vite, a Playwright walk over 
 
 ## Changed in slice 54
 `job.create` is held by every app principal in its tenant (`authz.Action.Apps`, [Apps.md › Changed in slice 54](Apps.md#changed-in-slice-54)): a trigger, or a graph it calls, enqueues jobs that run as the app. Before, an app principal was refused it.
+
+## Changed in forge 62e-5: a trigger's event keeps its place
+
+A trigger's job stores its event's `stream` and `seq` beside the event (the event's JSON leaves them out), and the runner puts them back before the trigger event reads its inputs. *On record changed* gives that sequence as `seq`: one per change, unlike `record._seq`, which is the record's latest change once the projection is settled. Key work done once per change by `seq`; the Workflows app's record triggers make their runs' `source` from it.
+
+## Changed in forge 49a-3: a job's run time
+
+`jobs.Request.WallSeconds` (and `live.Job.WallSeconds`, carried from a command's *Enqueue job*), set by *Enqueue job*'s `wallSeconds` config, is how long the job's run may last in place of the `cognition` section's `maxWallSeconds`, at most `jobs.MaxWall` (six hours). An assignment's turn asks for an hour. The runner keeps a long run's message in progress as before.
+
+## Changed in forge 49i-1: placed queues and workers
+
+A queue whose name starts `placed-` (`jobs.PlacedPrefix`, `jobs.Placed`) is **placed**: its jobs run only on a runner that names it in `Options.Queues`. Every other runner still dispatches to it (its consumer is made, so its messages wait), but never takes its jobs. A runner with `Options.Queues` is a **worker**: it takes only those queues' jobs, placed or not, and follows no dispatch, outbox discovery, triggers or installs, which the tenant's other runners keep doing. `serve --jobs-queues <q>,…` makes a process's runner a worker, and `cli assignments worker --queue placed-<id>` (forge's `forge assignments worker`) is `serve` as one, listening on a loopback port the system picks unless `--addr` says otherwise; it reaches the deployment through `--nats-url`/`--nats-creds` and the shared databases (`--db`, `--app-db` as `postgres://` URLs in a deployment), keeping none of its own.
+
+*Enqueue job* takes a `queue` input in place of its configured queue, and *Job info* gives the `queue` the run came from. Test with `TestPlacedQueueRunsOnItsWorker` (`features/jobs/placed_test.go`).

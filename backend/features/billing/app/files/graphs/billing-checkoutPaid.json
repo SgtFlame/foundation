@@ -1,0 +1,657 @@
+{
+  "id": "billing-checkoutPaid",
+  "name": "Record a Pay now payment",
+  "description": "The job recording a paid Checkout session against its invoice (forge 55c-2), as the app, enqueued by billing-onCheckoutCompleted once per session. Only a session on the connection the business settings name counts. Records the payment through fn-billing-recordPayment (method stripe, so it debits Stripe balance 1050 and credits Accounts receivable) with the session's id as its key, so the event delivered twice records one payment; an amount above what is still owed is refused there and returned.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "invoice",
+            "type": "string",
+            "description": "The invoice's id (the session's clientReference)"
+          },
+          {
+            "id": "session",
+            "type": "string",
+            "description": "The Checkout session's id"
+          },
+          {
+            "id": "amountTotal",
+            "type": "number",
+            "description": "What was paid, in the currency's smallest unit"
+          },
+          {
+            "id": "currency",
+            "type": "string",
+            "description": "Lowercase ISO currency"
+          },
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The Stripe connection the event came from"
+          },
+          {
+            "id": "paymentIntent",
+            "type": "string",
+            "description": "The payment's id, pi_..."
+          }
+        ]
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{go: string(s?.stripeConnection ?? \"\") != \"\" \u0026\u0026 string(s.stripeConnection) == string(conn ?? \"\"),\n amount: decDiv(string(int(cents ?? 0)), 100, 2),\n reference: string(pi ?? \"\") != \"\" ? string(pi) : string(sess),\n date: string(clock)[0:10]}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Not this business's connection",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, recorded or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "amount",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.amount"
+      }
+    },
+    {
+      "id": "date",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.date"
+      }
+    },
+    {
+      "id": "method",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"stripe\""
+      }
+    },
+    {
+      "id": "reference",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.reference"
+      }
+    },
+    {
+      "id": "record",
+      "type": "flow.callGraph",
+      "title": "Record the payment",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "graph": "fn-billing-recordPayment",
+        "inputs": [
+          {
+            "id": "invoice",
+            "name": "invoice",
+            "type": "string",
+            "description": "The invoice's id"
+          },
+          {
+            "id": "amount",
+            "name": "amount",
+            "type": "string",
+            "description": "How much, a decimal such as 120.00 (the balance when left out)"
+          },
+          {
+            "id": "date",
+            "name": "date",
+            "type": "string",
+            "description": "When it was received, YYYY-MM-DD (today when left out)"
+          },
+          {
+            "id": "method",
+            "name": "method",
+            "type": "string",
+            "description": "stripe, bank, cash, check or other (bank)"
+          },
+          {
+            "id": "reference",
+            "name": "reference",
+            "type": "string",
+            "description": "The bank reference, check number or Stripe payment id"
+          },
+          {
+            "id": "key",
+            "name": "key",
+            "type": "string",
+            "description": "Our id for this payment, so it is recorded once (a Stripe Checkout session's id)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "payment",
+            "name": "payment",
+            "type": "json",
+            "optional": true,
+            "description": "{payment, invoice, amount, duplicate}"
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was not recorded"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(error ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "refusedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"refused\""
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, recorded or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "okStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"recorded\""
+      }
+    },
+    {
+      "id": "recorded",
+      "type": "flow.return",
+      "title": "Recorded",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, recorded or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "conn"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "amountTotal"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "cents"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "paymentIntent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pi"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "session"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sess"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "amount",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "date",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reference",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "record",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "record",
+        "pin": "invoice"
+      }
+    },
+    {
+      "from": {
+        "node": "amount",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "amount"
+      }
+    },
+    {
+      "from": {
+        "node": "date",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "date"
+      }
+    },
+    {
+      "from": {
+        "node": "method",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "method"
+      }
+    },
+    {
+      "from": {
+        "node": "reference",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "reference"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "session"
+      },
+      "to": {
+        "node": "record",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "record",
+        "pin": "error"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "record",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "record",
+        "pin": "error"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "recorded",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "okStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recorded",
+        "pin": "status"
+      }
+    }
+  ]
+}

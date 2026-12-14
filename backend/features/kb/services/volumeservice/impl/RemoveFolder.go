@@ -19,7 +19,7 @@ func (s *service) RemoveFolder(args volumeservice.RemoveFolderArgs) volumeservic
 		failed = s.statFolder(sa, dir)
 	}
 	if failed == nil {
-		failed = volumeservice.Check(sa, s.root, filepath.Dir(dir), "write")
+		failed = volumeservice.Check(sa, s.rootOf(filepath.Dir(dir)), filepath.Dir(dir), "write")
 	}
 	if failed == nil && isVolume(dir) {
 		failed = sa.Fail(http.StatusConflict, log.Code("folder_is_volume").Errorf("folder %q is a volume", s.rel(dir)))

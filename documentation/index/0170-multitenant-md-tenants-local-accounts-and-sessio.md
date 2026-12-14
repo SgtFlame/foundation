@@ -1,1 +1,1 @@
-| [MultiTenant.md](MultiTenant.md) | Tenants, local accounts and sessions, the application and tenant databases, the global tenant and Chronicle sharing |
+| [MultiTenant.md](MultiTenant.md) | Tenants, local accounts and sessions, the application and tenant databases, the global tenant and Chronicle sharing; guests sign in on guest hosts with mailed codes (68b-1) |

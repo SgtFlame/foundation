@@ -10,6 +10,7 @@ package toolsnodes
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/SgtFlame/foundation/backend/features"
 	"slices"
@@ -35,6 +36,8 @@ const (
 	DescribeID  = "tools.describe"
 	GraphToolID = "tools.graph"
 	CallToolID  = "tools.call"
+	// StartToolID is Start tool (forge 49d-1): Call tool in the background.
+	StartToolID = "tools.start"
 	// RunPassagesID gives an agent run's numbered passages (forge 15a).
 	RunPassagesID = "tools.runPassages"
 )
@@ -93,6 +96,9 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				{ID: "tools", Name: "Tools", Type: TypeToolSet, Optional: true, Description: "The tools it may call, in place of its config's"},
 				{ID: "level", Name: "Level", Type: "string", Optional: true, Description: "An ai.chat.levels id, in place of its config's (forge 7m: an agent record's level)"},
 				{ID: "plan", Name: "Plan", Type: "bool", Optional: true, Description: "Makes no change (forge 26j-3c): every write it would make is held, its call's status planned, for someone to agree to before a second run without Plan"},
+				{ID: "planExcept", Name: "Plan except", Type: "json", Optional: true, Description: "With Plan on, the tools still made (forge 49b-2): names, or prefixes ending in . such as assignments., so a run whose writes are held keeps its own state"},
+				{ID: "recorder", Name: "Recorder", Type: "string", Optional: true, Description: "A function graph (On call inputs call and context) handed each model call and tool call once it ends, whole (kind model: step, system and tools on the first, the messages new since the last call, reply, toolCalls, model, tokens, costUsd, ms; kind tool: id, tool, args, output, status, approval, error, ms), and while it runs a live view (kind live: step, the text so far, the tool calls running) at most every 0.4 s (forge 49a-3: an assignment's transcript). A failing recorder never fails the run"},
+				{ID: "recordContext", Name: "Record context", Type: cognition.Any, Optional: true, Description: "Given to the recorder with every call, such as the assignment and turn"},
 				{ID: "retrieval", Name: "Retrieval", Type: "json", Optional: true, Description: "Narrows how kb.search searches during the run (forge 15a, 15b): {sources, volumeIds} from an agent's record, never from the model. Its Volumes are searched, and its sources are intersected with the Retrieval group's: it never widens them. Whose memory the chronicle source reads is the run's principal's (Call graph's Memory of)"},
 			}, ModelPins()...),
 			Out: []cognition.Pin{
@@ -202,6 +208,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				cognition.ExecPin(cognition.Then, ""),
 				cognition.DataPin("name", "Name", "string", "The tool's name, such as tasks.readTask"),
 				{ID: "args", Name: "Args", Type: cognition.Any, Optional: true, Description: "Its arguments, an object"},
+				{ID: "key", Name: "Key", Type: "string", Optional: true, Description: "Makes the call idempotent where the tool can be: a command tool's command takes the id tool-<key>, so a call made again commits once (forge 50a-2)"},
 			},
 			Out: []cognition.Pin{
 				cognition.ExecPin(cognition.Then, ""),
@@ -212,46 +219,86 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
-			name, _ := cognition.Get[string](in, "name")
-			fail := func(msg string) (cognition.Values, string, error) {
+			out, msg := callTool(deps(), x, x.ServiceArgs, in)
+			if msg != "" {
 				return cognition.Values{"error": msg, "result": nil, "summary": ""}, "failed", nil
 			}
-			var tool tools.Tool
-			found := false
-			for _, t := range tools.Available(deps().Registry, x.ServiceArgs) {
-				if t.ID == name && !t.Client() {
-					tool, found = t, true
-					break
-				}
-			}
-			if !found {
-				return fail(fmt.Sprintf("there is no tool %q", name))
-			}
-			args := json.RawMessage("{}")
-			if v, ok := in["args"]; ok && v != nil {
-				raw, err := json.Marshal(v)
-				if err != nil {
-					return fail("the arguments cannot be read: " + err.Error())
-				}
-				args = raw
-			}
-			if err := tools.CheckArgs(tool.Input, args); err != nil {
-				return fail(err.Error())
-			}
-			if tool.AsksFor(args) && x.Principal.Kind != features.PrincipalAgent {
-				return fail(fmt.Sprintf("%s needs a person's approval, which a graph cannot ask for", name))
-			}
-			res, err := tool.Run(tools.Call{ServiceArgs: x.ServiceArgs, ID: fmt.Sprintf("%s-%s", x.Node.ID, name), Name: name, Args: args})
-			if err != nil {
-				return fail(err.Error())
-			}
-			content := map[string]any{}
-			for k, v := range res.Content {
-				content[k] = v
-			}
-			return cognition.Values{"result": content, "summary": res.Summary, "error": ""}, cognition.Then, nil
+			return out, cognition.Then, nil
 		},
 	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: StartToolID, Order: 341, Source: "tools"},
+		Title:      "Start tool",
+		Category:   "Tools",
+		Description: "Calls one server tool by name in the background, as Call tool does, and continues at once, giving a handle that Await collects (forge 49d-1); " +
+			"Await's outputs for it are {result, summary, error}, and a tool that fails is an error there. It runs as this run's principal, sandboxed or dry when this run is, and ends with this run.",
+		Example: "Start tool web.read on three addresses, then Await all three",
+		Tags:    []string{"tools", "parallel", "background", "async"},
+		Effects: true,
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				cognition.ExecPin(cognition.Then, ""),
+				cognition.DataPin("name", "Name", "string", "The tool's name, such as web.read"),
+				{ID: "args", Name: "Args", Type: cognition.Any, Optional: true, Description: "Its arguments, an object"},
+				{ID: "key", Name: "Key", Type: "string", Optional: true, Description: "Makes the call idempotent where the tool can be, as Call tool's Key"},
+			},
+			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
+				cognition.DataPin("handle", "Handle", cognition.PendingType, "The started call, for Await")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			name, _ := cognition.Get[string](in, "name")
+			d := deps()
+			p := cognition.Launch(x, "tool:"+name, func(sa features.ServiceArgs) (cognition.Values, error) {
+				out, msg := callTool(d, x, sa, in)
+				if msg != "" {
+					return nil, errors.New(msg)
+				}
+				return out, nil
+			})
+			return cognition.Values{"handle": p}, cognition.Then, nil
+		},
+	})
+}
+
+// callTool runs Call tool's and Start tool's call as sa's principal on
+// sa's context: its outputs, or why it failed.
+func callTool(d Deps, x *cognition.Exec, sa features.ServiceArgs, in cognition.Values) (cognition.Values, string) {
+	name, _ := cognition.Get[string](in, "name")
+	var tool tools.Tool
+	found := false
+	for _, t := range tools.Available(d.Registry, sa) {
+		if t.ID == name && !t.Client() {
+			tool, found = t, true
+			break
+		}
+	}
+	if !found {
+		return nil, fmt.Sprintf("there is no tool %q", name)
+	}
+	args := json.RawMessage("{}")
+	if v, ok := in["args"]; ok && v != nil {
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return nil, "the arguments cannot be read: " + err.Error()
+		}
+		args = raw
+	}
+	if err := tools.CheckArgs(tool.Input, args); err != nil {
+		return nil, err.Error()
+	}
+	if tool.AsksFor(args) && sa.Principal.Kind != features.PrincipalAgent {
+		return nil, fmt.Sprintf("%s needs a person's approval, which a graph cannot ask for", name)
+	}
+	key, _ := cognition.Get[string](in, "key")
+	res, err := tool.Run(tools.Call{ServiceArgs: sa, ID: fmt.Sprintf("%s-%s", x.Node.ID, name), Name: name, Args: args, Key: key})
+	if err != nil {
+		return nil, err.Error()
+	}
+	content := map[string]any{}
+	for k, v := range res.Content {
+		content[k] = v
+	}
+	return cognition.Values{"result": content, "summary": res.Summary, "error": ""}, ""
 }
 
 func cmpOr(a, b string) string {
@@ -361,6 +408,12 @@ func runAgent(x *cognition.Exec, in cognition.Values, d Deps) (cognition.Values,
 		cfg.MaxSteps = int(steps)
 	}
 	plan, _ := cognition.Get[bool](in, "plan")
+	var planExcept []string
+	if raw, ok := in["planExcept"]; ok && raw != nil {
+		if b, err := json.Marshal(raw); err == nil {
+			_ = json.Unmarshal(b, &planExcept)
+		}
+	}
 	if l, _ := cognition.Get[string](in, "level"); l != "" {
 		cfg.Level = l
 	}
@@ -417,13 +470,19 @@ func runAgent(x *cognition.Exec, in cognition.Values, d Deps) (cognition.Values,
 	args := chatservice.CompleteArgs{ServiceArgs: sa, Level: cfg.Level, System: system,
 		Messages: []chatservice.Message{{Role: chatservice.RoleUser, Content: prompt}}}
 	m.Apply(&args)
-	out := tools.Loop{Calls: d.Calls, Chat: d.Chat}.Run(tools.RunArgs{
+	run := tools.RunArgs{
 		CompleteArgs: args,
 		Tools:        offered,
 		Settings:     settings,
 		Cite:         kept.Cite,
 		Plan:         plan,
-	})
+		PlanExcept:   planExcept,
+	}
+	if graph, _ := cognition.Get[string](in, "recorder"); strings.TrimSpace(graph) != "" {
+		r := newRecorder(x, d, strings.TrimSpace(graph), in["recordContext"], cfg.Level, m)
+		run.Stream, run.OnDelta, run.OnModelCall, run.OnCall = true, r.delta, r.modelCall, r.toolCall
+	}
+	out := tools.Loop{Calls: d.Calls, Chat: d.Chat}.Run(run)
 	if c := out.Response.Common; c.Code >= 300 {
 		return nil, "", tools.Log.Code("agent_failed").With("status", c.Code).Errorf("the model failed: %s", c.Message)
 	}

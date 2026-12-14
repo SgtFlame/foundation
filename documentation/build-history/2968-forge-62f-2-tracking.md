@@ -1,0 +1,3 @@
+## Forge 62f-2: first-party tracking and first and last touch
+
+`GTM.md` › *Built in forge 62f-2*: `features/gtm/track` (the `/gtm.js` snippet with a first-party cookie that waits for consent, `POST /gtm/c` keeping `gtmTouch` records as the app, the *Tracking snippet* node), tracking settings on the gtm app, landing pages carrying the snippet, public forms keeping the visitor id (`source.visitor`, from `?axv=`), and the triggers `onVisitorSignedUp` and `onTouch` with `fn-gtm-attribute` keeping a profile's first and last touch. Later parts read visits only from `gtmTouch` (by `visitor`, `contact`, `landingPage`, `at`), and change a profile's touches only through `fn-gtm-attribute`.

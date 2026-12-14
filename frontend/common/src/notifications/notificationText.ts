@@ -11,6 +11,9 @@ export interface Notification {
   app?: string
   read?: boolean
   created?: string
+  // One button (forge 49c-2): a command of the sending app, sent as the
+  // recipient, such as Done on a step an agent gave them
+  action?: { title?: string; command?: string; target?: string; args?: unknown }
 }
 
 // fresh are the unread notifications not in seen, oldest first; seen then

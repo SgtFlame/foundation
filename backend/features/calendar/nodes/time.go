@@ -29,6 +29,7 @@ const (
 	SplitID     = "time.splitRule"
 	BusyID      = "time.busy"
 	FreeSlotsID = "time.freeSlots"
+	OpenSlotsID = "time.openSlots"
 )
 
 // decode turns a pin's plain value into v.
@@ -399,6 +400,67 @@ func Contribute(reg *extensions.Registry) {
 			min := func(pin string) time.Duration { return time.Duration(num(in, pin) * float64(time.Minute)) }
 			slots, err := when.FreeSlots(when.SlotArgs{People: people, Duration: min("durationMinutes"), Window: w, Step: min("stepMinutes"),
 				Before: min("bufferBefore"), After: min("bufferAfter"), Count: c.Count, Spread: c.Spread})
+			if err != nil {
+				return nil, "", err
+			}
+			out, err := plainList(slots)
+			if err != nil {
+				return nil, "", err
+			}
+			return cognition.Values{"slots": out, "count": len(out)}, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: OpenSlotsID, Source: source, Order: 487}, Title: "Open slots", Category: "Time",
+		Description: "Times anyone of several people can be booked (forge 62g-1, booking pages): each person {id, busy: [{start, end}], hours: {zone, days}} as for Free slots, a duration, a window and a step (30 minutes) give every time on the grid when at least one of them is free (with the buffers) inside their working hours and under the daily limit, in time order, each {start, end, person, zone, local, free} given to the free person with the least load (ties to the earlier in People), with its time in that person's zone and everyone who is free then. Booked times count against the daily limit in each person's own day.",
+		Example:     "The times a demo can be booked with any of three sales reps over the next three weeks, 30 minutes with 10 minutes after, at most four a day each",
+		Tags:        []string{"booking", "round robin", "slots", "scheduling", "availability", "calendar"},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				{ID: "people", Name: "People", Type: "json", Description: "[{id, busy, hours}] in the order ties go"},
+				{ID: "durationMinutes", Name: "Duration", Type: "number", Description: "The meeting's length in minutes"},
+				{ID: "window", Name: "Window", Type: "json", Description: "{from, to} instants to look in"},
+				{ID: "stepMinutes", Name: "Step", Type: "number", Optional: true, Description: "The grid slots start on, minutes; 30 when 0"},
+				{ID: "bufferBefore", Name: "Buffer before", Type: "number", Optional: true, Description: "Minutes that must be free before a slot"},
+				{ID: "bufferAfter", Name: "Buffer after", Type: "number", Optional: true, Description: "Minutes that must be free after a slot"},
+				{ID: "load", Name: "Load", Type: "json", Optional: true, Description: "{person: bookings already} for the round-robin"},
+				{ID: "booked", Name: "Booked", Type: "json", Optional: true, Description: "[{person, start}] bookings counted against the daily limit"},
+				{ID: "dayLimit", Name: "Daily limit", Type: "number", Optional: true, Description: "At most this many bookings a person a day; 0 for none"},
+				{ID: "count", Name: "Count", Type: "number", Optional: true, Description: "At most this many slots (200 by default, 500 at most)"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("slots", "Slots", "json", "[{start, end, person, zone, local, free}] in time order"),
+				cognition.DataPin("count", "Count", "number", "How many were found"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var people []when.Person
+			if err := decode(in["people"], &people); err != nil {
+				return nil, "", fmt.Errorf("people: %v", err)
+			}
+			w, err := window(in, "window")
+			if err != nil {
+				return nil, "", err
+			}
+			load := map[string]int{}
+			if in["load"] != nil {
+				var raw map[string]float64
+				if err := decode(in["load"], &raw); err != nil {
+					return nil, "", fmt.Errorf("load: %v", err)
+				}
+				for k, v := range raw {
+					load[k] = int(v)
+				}
+			}
+			var booked []when.Booked
+			if in["booked"] != nil {
+				if err := decode(in["booked"], &booked); err != nil {
+					return nil, "", fmt.Errorf("booked: %v", err)
+				}
+			}
+			min := func(pin string) time.Duration { return time.Duration(num(in, pin) * float64(time.Minute)) }
+			slots, err := when.OpenSlots(when.OpenArgs{People: people, Duration: min("durationMinutes"), Window: w, Step: min("stepMinutes"),
+				Before: min("bufferBefore"), After: min("bufferAfter"), Load: load, Booked: booked, DayLimit: int(num(in, "dayLimit")), Count: int(num(in, "count"))})
 			if err != nil {
 				return nil, "", err
 			}

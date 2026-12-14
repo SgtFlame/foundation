@@ -1,0 +1,205 @@
+{
+  "id": "crm-onProspectRetention",
+  "name": "Old prospects are deleted",
+  "description": "Every day at 03:00 UTC (forge 63m-2), deletes (crm.prospect.purge, as the app) the new and dismissed prospects found more than the app's prospectRetentionDays (90) ago, with their quotes, at most 500 a day; kept and added prospects stay.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:crm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onSchedule",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "at": "03:00"
+      }
+    },
+    {
+      "id": "days",
+      "type": "apps.setting",
+      "title": "Days to keep prospects",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "crm",
+        "key": "prospectRetentionDays"
+      }
+    },
+    {
+      "id": "pQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let d = int(days ?? 90) \u003c 7 ? 7 : int(days ?? 90);\n{filter: {\"and\": [{field: \"state\", op: \"in\", value: [\"new\", \"dismissed\"]}, {field: \"foundAt\", op: \"lt\", value: date(time).Add(duration(\"-\" + string(d * 24) + \"h\")).UTC().Format(\"2006-01-02T15:04:05Z\")}]}, fields: [\"state\", \"foundAt\"], limit: 500}"
+      }
+    },
+    {
+      "id": "old",
+      "type": "records.query",
+      "title": "Expired prospects",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmProspect"
+      }
+    },
+    {
+      "id": "ids",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(old ?? [], string(#._id))"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{days: int(days ?? 90)}"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each one",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "purge",
+      "type": "live.sendCommand",
+      "title": "Delete it",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "crm.prospect.purge"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "days",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pQuery",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "time"
+      },
+      "to": {
+        "node": "pQuery",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "pQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "old",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "old",
+        "pin": "records"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "days",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "purge",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "purge",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "purge",
+        "pin": "args"
+      }
+    }
+  ]
+}

@@ -1,0 +1,241 @@
+{
+  "id": "fn-assignments-handOff",
+  "name": "Hand off to another agent",
+  "description": "Hands the assignment the agent's run is confined to to another agent (forge 49e-2), with assignments.agent.handOff: agent, agentEntity, note. The next turn is the new agent's.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "agent",
+            "type": "string",
+            "optional": false,
+            "description": "The agent's id"
+          },
+          {
+            "id": "agentEntity",
+            "type": "string",
+            "optional": true,
+            "description": "Its record's type; the current one's when left out"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "optional": true,
+            "description": "What it should know"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let reach = me ?? [];\nlen(reach) \u003e 0 ? string(reach[0].id ?? \"\") : \"\""
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "fromPairs(filter(toPairs({agent: agent, agentEntity: agentEntity, note: note}), #[1] != nil \u0026\u0026 #[1] != \"\"))"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "assignments.agent.handOff"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "ok",
+            "name": "ok",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "reach"
+      },
+      "to": {
+        "node": "target",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "args",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "agentEntity"
+      },
+      "to": {
+        "node": "args",
+        "pin": "agentEntity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "note"
+      },
+      "to": {
+        "node": "args",
+        "pin": "note"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "ok"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}

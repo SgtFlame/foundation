@@ -1,0 +1,285 @@
+{
+  "id": "qry-gtm-revenueStats",
+  "name": "revenueStats",
+  "description": "Subscription revenue for the Revenue tab (forge 62i-3), live, as the viewer: this month's summary per currency (as gtm.revenue gives it), each of the last months months' movements per currency, and chart rows of the first currency's movements by month and kind. params {months?} (12 when left out, at most 36).",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "query": "revenueStats",
+    "title": "Subscription revenue",
+    "description": "This month's MRR, ARR, ARPA, movements and trial conversion per currency, and the movements of each recent month. params {months?}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "months": {
+          "type": "number",
+          "description": "How many months back, 12 when left out, at most 36"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "months",
+            "name": "months",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "allQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 5000}"
+      }
+    },
+    {
+      "id": "mrrs",
+      "type": "records.query",
+      "title": "Every subscription's MRR",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmMrr"
+      }
+    },
+    {
+      "id": "movQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{sort: [{field: \"at\"}], limit: 5000}"
+      }
+    },
+    {
+      "id": "movs",
+      "type": "records.query",
+      "title": "The movements",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmMrrMovement"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "answer",
+      "type": "data.expression",
+      "title": "This month",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let thisMonth = string(clock)[0:7];\nlet f = thisMonth;\nlet t = f;\nlet subs = mrrs ?? [];\nlet ms = filter(movs ?? [], string(#.month ?? \"\") \u003e= f \u0026\u0026 string(#.month ?? \"\") \u003c= t);\nlet curs = uniq(concat(map(subs, string(#.currency ?? \"usd\")), map(ms, string(#.currency ?? \"usd\"))));\n{revenue: {from: f, to: t, currencies: map(curs, {\n  let c = #;\n  let cs = filter(subs, string(.currency ?? \"usd\") == c);\n  let paying = filter(cs, decCmp(string(.mrr ?? \"0\"), 0) \u003e 0);\n  let mrr = dec(decSum(cs, \"mrr\"), 2);\n  let accounts = len(uniq(map(paying, string(.company ?? ._id))));\n  let cm = filter(ms, string(.currency ?? \"usd\") == c);\n  let ended = filter(cs, string(.trialEndedAt ?? \"\") != \"\" \u0026\u0026 string(.trialEndedAt)[0:7] \u003e= f \u0026\u0026 string(.trialEndedAt)[0:7] \u003c= t);\n  let converted = len(filter(ended, .trialOutcome == \"converted\"));\n  let lost = len(filter(ended, .trialOutcome == \"lost\"));\n  ({currency: c, mrr: mrr, arr: dec(decMul(mrr, 12), 2), trialMrr: dec(decSum(cs, \"trialMrr\"), 2),\n    paying: len(paying), trialing: len(filter(cs, .status == \"trialing\")), accounts: accounts,\n    arpa: accounts \u003e 0 ? decDiv(mrr, accounts, 2) : \"0.00\",\n    movements: fromPairs(map([\"new\", \"expansion\", \"contraction\", \"churn\", \"reactivation\"], { let k = #; [k, {count: len(filter(cm, .kind == k)), mrr: dec(decSum(filter(cm, .kind == k), \"delta\"), 2)}] })),\n    netNewMrr: dec(decSum(cm, \"delta\"), 2),\n    logosChurned: len(filter(cm, .kind == \"churn\")),\n    trials: {converted: converted, lost: lost, conversion: converted + lost \u003e 0 ? decDiv(converted, converted + lost, 4) : \"0\"}})\n})}}"
+      }
+    },
+    {
+      "id": "history",
+      "type": "data.expression",
+      "title": "The months before",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = int(months ?? 0) \u003e 0 ? min(int(months), 36) : 12;\nlet base = date(string(clock)[0:7] + \"-01\");\nlet ms = movs ?? [];\nlet curs = uniq(concat(map(mrrs ?? [], string(#.currency ?? \"usd\")), map(ms, string(#.currency ?? \"usd\"))));\nlet cur0 = len(curs) \u003e 0 ? curs[0] : \"usd\";\nlet kinds = [\"new\", \"expansion\", \"contraction\", \"churn\", \"reactivation\"];\nlet monthsList = map(0..(n - 1), base.AddDate(0, # - n + 1, 0).Format(\"2006-01\"));\nlet rows = flatten(map(curs, { let c = #; map(monthsList, { let m = #;\n  let cm = filter(ms, string(.currency ?? \"usd\") == c \u0026\u0026 string(.month ?? \"\") == m);\n  fromPairs(concat([[\"month\", m], [\"currency\", c], [\"net\", dec(decSum(cm, \"delta\"), 2)]], map(kinds, { let k = #; [k, dec(decSum(filter(cm, .kind == k), \"delta\"), 2)] })))\n}) }));\n{currency: cur0, months: rows,\n chart: flatten(map(filter(rows, .currency == cur0), { let r = #; map(kinds, ({x: r.month, series: #, y: float(r[#])})) }))}"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{month: answer.revenue.from, currencies: answer.revenue.currencies, currency: history.currency, months: history.months, chart: history.chart}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "{month, currencies: [{currency, mrr, arr, trialMrr, paying, trialing, accounts, arpa, movements, netNewMrr, logosChurned, trials}], currency (the first), months: [{month, currency, new, expansion, contraction, churn, reactivation, net}], chart: [{x: month, series: kind, y}] for the first currency}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "allQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mrrs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "movQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "movs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "mrrs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "mrrs"
+      }
+    },
+    {
+      "from": {
+        "node": "movs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "movs"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "months"
+      },
+      "to": {
+        "node": "history",
+        "pin": "months"
+      }
+    },
+    {
+      "from": {
+        "node": "mrrs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "history",
+        "pin": "mrrs"
+      }
+    },
+    {
+      "from": {
+        "node": "movs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "history",
+        "pin": "movs"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "history",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "answer"
+      }
+    },
+    {
+      "from": {
+        "node": "history",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "history"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

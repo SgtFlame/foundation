@@ -1,0 +1,270 @@
+{
+  "id": "billing-onSubscriptionDeleted",
+  "name": "A Stripe subscription ended",
+  "description": "Takes payments.stripe@1's subscriptionDeleted event (forge 55d): enqueues billing-subscriptionApply as the app once per Stripe event (id billing-sev-\u003cevent\u003e), keyed by the subscription (billing-sub-\u003cid\u003e) so its events, and the invoices its paid periods make, are taken in the order they came.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "connector.on",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "contract": "payments.stripe@1",
+        "event": "subscriptionDeleted",
+        "outputs": [
+          {
+            "id": "id",
+            "name": "Id",
+            "type": "string",
+            "description": "The Stripe event's id, evt_..."
+          },
+          {
+            "id": "type",
+            "name": "Type",
+            "type": "string",
+            "description": "The Stripe event's type, e.g. invoice.paid"
+          },
+          {
+            "id": "at",
+            "name": "At",
+            "type": "string",
+            "description": "When it happened, RFC 3339"
+          },
+          {
+            "id": "object",
+            "name": "Object",
+            "type": "json",
+            "description": "A subscription"
+          }
+        ]
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let o = object ?? {};\nlet sid = string(o?.id ?? \"\");\n{go: sid matches \"^[A-Za-z0-9_-]+$\" \u0026\u0026 string(eid ?? \"\") matches \"^[A-Za-z0-9_-]+$\",\n id: \"billing-sev-\" + string(eid ?? \"\"),\n key: \"billing-sub-\" + sid,\n inputs: {subscription: o, at: string(at ?? \"\"), connection: string(connection ?? \"\"), ended: true}}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.inputs"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Apply it",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "graph": "billing-subscriptionApply"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "object"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "object"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "eid"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "at"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "key",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    }
+  ]
+}

@@ -1,0 +1,1692 @@
+{
+  "id": "crm-researchCompany",
+  "name": "Research a company from its website",
+  "description": "The research job (forge 63l-2), run as the CRM app, keyed by company, day and run (crm.company.research enqueues it): finds the company's site pages (Find site pages), reads its home, about, products, services, customers and pricing pages and its press, news or blog index (at most 8 pages), its feed when it has one, and the dated news items of the last researchMonths months (at most 10, reading at most 4 that lack a date or text); then the researcher agent (crm-researcher) writes what the company does with a page behind each fact, and one command (crm.company.saveResearch) writes the company's fields and its new news items. A site that cannot be read marks the research failed with why.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:crm",
+  "variables": [
+    {
+      "id": "pages",
+      "name": "Pages read",
+      "type": "json"
+    },
+    {
+      "id": "entries",
+      "name": "Feed entries",
+      "type": "json"
+    },
+    {
+      "id": "extra",
+      "name": "Items read",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "company",
+            "type": "string",
+            "description": "The company's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getCo",
+      "type": "records.get",
+      "title": "The company",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "months",
+      "type": "apps.setting",
+      "title": "Months of news",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "crm",
+        "key": "researchMonths"
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "siteOf",
+      "type": "data.expression",
+      "title": "Its website",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(co?.website ?? \"\")) != \"\" ? trim(string(co.website)) : trim(string(co?.domain ?? \"\")) != \"\" ? \"https://\" + trim(string(co.domain)) : \"\""
+      }
+    },
+    {
+      "id": "hasSite",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "site != \"\""
+      }
+    },
+    {
+      "id": "siteIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "noSiteArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{failed: true, note: \"The company has no website: add one and research it again.\"}"
+      }
+    },
+    {
+      "id": "noSite",
+      "type": "live.sendCommand",
+      "title": "No website",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "crm.company.saveResearch"
+      }
+    },
+    {
+      "id": "noSiteStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed: no website\""
+      }
+    },
+    {
+      "id": "noSiteDone",
+      "type": "flow.return",
+      "title": "No website",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "discover",
+      "type": "web.discover",
+      "title": "Find its pages",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "limit": 10
+      }
+    },
+    {
+      "id": "failArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{failed: true, note: \"The website could not be read: \" + string(failure?.message ?? \"it did not answer\")}"
+      }
+    },
+    {
+      "id": "failSave",
+      "type": "live.sendCommand",
+      "title": "It could not be read",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "crm.company.saveResearch"
+      }
+    },
+    {
+      "id": "failStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed: \" + string(failure?.message ?? \"\")"
+      }
+    },
+    {
+      "id": "failDone",
+      "type": "flow.return",
+      "title": "Failed",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pick",
+      "type": "data.expression",
+      "title": "What to read",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "let found = pages ?? [];\nlet sections = filter(found, !(#?.item ?? false));\nlet ofKind = map([\"about\", \"products\", \"services\", \"customers\", \"pricing\"], { let k = #; let n = k in [\"about\", \"products\"] ? 2 : 1; filter(sections, string(#.kind) == k)[:n] });\nlet news = filter(sections, string(#.kind) in [\"press\", \"news\", \"blog\"])[:1];\nlet home = [{url: string(site?.site ?? \"\"), kind: \"home\"}];\nlet read = flatten([home, flatten(ofKind), news])[:8];\nlet horizon = date(time).Add(duration(\"-\" + string(int(months ?? 12) * 730) + \"h\"));\nlet items = filter(found, (#?.item ?? false) \u0026\u0026 string(#.kind) in [\"press\", \"news\", \"blog\"] \u0026\u0026 (string(#?.lastmod ?? \"\") == \"\" || date(string(#.lastmod)) \u003e= horizon));\n{read: map(read, ({url: string(#.url), kind: string(#.kind)})),\n items: map(items[:20], ({url: string(#.url), title: string(#?.text ?? \"\"), date: string(#?.lastmod ?? \"\")})),\n feed: len(feeds ?? []) \u003e 0 ? string(feeds[0].url) : \"\",\n horizon: horizon.Format(\"2006-01-02T15:04:05Z07:00\")}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "flow.sequence",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "count": 4
+      }
+    },
+    {
+      "id": "readList",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "pick.read"
+      }
+    },
+    {
+      "id": "eachPage",
+      "type": "flow.forEach",
+      "title": "Each page",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "pageUrl",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.url"
+      }
+    },
+    {
+      "id": "readPage",
+      "type": "web.read",
+      "title": "Read it",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "pagesV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "variable": "pages",
+        "type": "json"
+      }
+    },
+    {
+      "id": "pagesNext",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([pages ?? [], [{url: string(url ?? \"\"), kind: string(item.kind), title: string(title ?? \"\"), description: string(description ?? \"\"), text: len(string(text ?? \"\")) \u003e 5000 ? string(text)[:5000] : string(text ?? \"\"), links: map(filter(links ?? [], string(#?.area ?? \"\") == \"main\"), string(#.url))[:60]}]])"
+      }
+    },
+    {
+      "id": "keepPage",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "variable": "pages",
+        "type": "json"
+      }
+    },
+    {
+      "id": "feedUrl",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "pick.feed"
+      }
+    },
+    {
+      "id": "hasFeed",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "pick.feed != \"\""
+      }
+    },
+    {
+      "id": "feedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 400
+      }
+    },
+    {
+      "id": "readFeed",
+      "type": "web.feed",
+      "title": "Read its feed",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "keepEntries",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "variable": "entries",
+        "type": "json"
+      }
+    },
+    {
+      "id": "pagesAfter",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "variable": "pages",
+        "type": "json"
+      }
+    },
+    {
+      "id": "entriesV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "variable": "entries",
+        "type": "json"
+      }
+    },
+    {
+      "id": "items",
+      "type": "data.expression",
+      "title": "Its recent news items",
+      "position": {
+        "x": 2380,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "let horizon = date(pick.horizon);\nlet sectionLinks = flatten(map(filter(pages ?? [], string(#.kind) in [\"press\", \"news\", \"blog\"]), { let s = #; map(filter(s.links ?? [], # startsWith trimSuffix(s.url, \"/\") + \"/\" \u0026\u0026 # != s.url), ({url: #, title: \"\", date: \"\"})) }));\nlet fromFeed = map(entries ?? [], ({url: string(#?.link ?? \"\"), title: string(#?.title ?? \"\"), date: string(#?.date ?? \"\"), text: string(#?.summary ?? \"\")}));\nlet pool = filter(flatten([fromFeed, pick.items, sectionLinks]), #.url != \"\");\nlet byUrl = groupBy(pool, .url);\nlet merged = map(keys(byUrl), { let g = byUrl[#]; let dated = filter(g, string(#.date) != \"\"); let titled = filter(g, string(#.title) != \"\"); let texted = filter(g, string(#?.text ?? \"\") != \"\");\n  ({url: #, title: len(titled) \u003e 0 ? titled[0].title : \"\", date: len(dated) \u003e 0 ? string(dated[0].date) : \"\", text: len(texted) \u003e 0 ? texted[0].text : \"\"}) });\nlet recent = filter(merged, #.date == \"\" || date(#.date) \u003e= horizon);\nlet dated = sortBy(filter(recent, #.date != \"\"), #.date, \"desc\");\nlet undated = filter(recent, #.date == \"\");\nlet chosen = flatten([dated, undated])[:10];\n{items: chosen, need: filter(chosen, #.date == \"\" || #.text == \"\")[:4]}"
+      }
+    },
+    {
+      "id": "needList",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "items.need"
+      }
+    },
+    {
+      "id": "eachItem",
+      "type": "flow.forEach",
+      "title": "Each item to read",
+      "position": {
+        "x": 3060,
+        "y": 400
+      }
+    },
+    {
+      "id": "itemUrl",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.url"
+      }
+    },
+    {
+      "id": "readItem",
+      "type": "web.read",
+      "title": "Read the item",
+      "position": {
+        "x": 3740,
+        "y": 200
+      }
+    },
+    {
+      "id": "extraV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1600
+      },
+      "config": {
+        "variable": "extra",
+        "type": "json"
+      }
+    },
+    {
+      "id": "extraNext",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([extra ?? [], [{url: item.url, title: string(title ?? \"\"), date: string(published ?? \"\"), text: len(string(text ?? \"\")) \u003e 2000 ? string(text)[:2000] : string(text ?? \"\")}]])"
+      }
+    },
+    {
+      "id": "keepExtra",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "variable": "extra",
+        "type": "json"
+      }
+    },
+    {
+      "id": "pagesFinal",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1800
+      },
+      "config": {
+        "variable": "pages",
+        "type": "json"
+      }
+    },
+    {
+      "id": "extraFinal",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 2000
+      },
+      "config": {
+        "variable": "extra",
+        "type": "json"
+      }
+    },
+    {
+      "id": "facts",
+      "type": "data.expression",
+      "title": "What was read",
+      "position": {
+        "x": 2720,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "let horizon = date(pick.horizon);\nlet read = extra ?? [];\nlet filled = map(items.items, { let i = #; let r = find(read, .url == i.url);\n  r == nil ? i : ({url: i.url, title: i.title != \"\" ? i.title : r.title, date: i.date != \"\" ? i.date : r.date, text: i.text != \"\" ? i.text : r.text}) });\nlet kept = filter(filled, #.date != \"\" \u0026\u0026 date(#.date) \u003e= horizon);\n{company: string(co?.name ?? \"\"), website: site,\n pages: map(pages ?? [], ({url: #.url, kind: #.kind, title: #.title, description: #.description, text: #.text})),\n items: map(sortBy(kept, #.date, \"desc\"), ({url: #.url, title: #.title, date: #.date, text: len(string(#.text)) \u003e 1500 ? string(#.text)[:1500] : string(#.text)}))}"
+      }
+    },
+    {
+      "id": "nothing",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(facts.pages) == 0"
+      }
+    },
+    {
+      "id": "nothingIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 600
+      }
+    },
+    {
+      "id": "emptyArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{failed: true, note: \"No page of the website could be read: it may be built in the browser only, or refuse robots.\"}"
+      }
+    },
+    {
+      "id": "emptySave",
+      "type": "live.sendCommand",
+      "title": "Nothing read",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "command": "crm.company.saveResearch"
+      }
+    },
+    {
+      "id": "agent",
+      "type": "flow.callGraph",
+      "title": "The researcher writes what it found",
+      "position": {
+        "x": 3740,
+        "y": 600
+      },
+      "config": {
+        "graph": "crm-researcher",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "facts",
+            "name": "facts",
+            "type": "json",
+            "description": "What was read: {company, website, pages: [{url, kind, title, description, text}], items: [{url, title, date, text}]}"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "fields",
+            "name": "fields",
+            "type": "json",
+            "optional": true,
+            "description": "{summary, offerings, headquarters, founded}, only those with a page behind them"
+          },
+          {
+            "id": "sources",
+            "name": "sources",
+            "type": "json",
+            "optional": true,
+            "description": "{field: url}: the page each field came from"
+          },
+          {
+            "id": "news",
+            "name": "news",
+            "type": "json",
+            "optional": true,
+            "description": "[{url, title, date, kind, summary, whyItMatters}] for the items given"
+          },
+          {
+            "id": "dropped",
+            "name": "dropped",
+            "type": "json",
+            "optional": true,
+            "description": "What it said that had no page behind it, in plain words"
+          }
+        ]
+      }
+    },
+    {
+      "id": "agentFailArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{failed: true, note: \"The researcher could not finish: \" + string(error ?? \"it failed\")}"
+      }
+    },
+    {
+      "id": "agentFail",
+      "type": "live.sendCommand",
+      "title": "The researcher failed",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "command": "crm.company.saveResearch"
+      }
+    },
+    {
+      "id": "saveArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{fields: fields ?? {}, sources: sources ?? {}, news: news ?? [], pages: len(facts.pages), note: len(dropped ?? []) \u003e 0 ? \"Left out: \" + join(dropped, \"; \") : \"\"}"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Save what it found",
+      "position": {
+        "x": 4420,
+        "y": 400
+      },
+      "config": {
+        "command": "crm.company.saveResearch"
+      }
+    },
+    {
+      "id": "status",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 2400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"done\""
+      }
+    },
+    {
+      "id": "refusedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed: \" + string(message ?? \"\")"
+      }
+    },
+    {
+      "id": "refusedDone",
+      "type": "flow.return",
+      "title": "Not saved",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Done",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "done, or failed: why"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "getCo",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getCo",
+        "pin": "record"
+      },
+      "to": {
+        "node": "siteOf",
+        "pin": "co"
+      }
+    },
+    {
+      "from": {
+        "node": "siteOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasSite",
+        "pin": "site"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "siteIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasSite",
+        "pin": "value"
+      },
+      "to": {
+        "node": "siteIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "siteIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "noSite",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "noSite",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "noSiteArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noSite",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "noSite",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "noSiteDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "noSiteStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noSiteDone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "siteIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "discover",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "siteOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "discover",
+        "pin": "site"
+      }
+    },
+    {
+      "from": {
+        "node": "discover",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failSave",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "discover",
+        "pin": "failure"
+      },
+      "to": {
+        "node": "failArgs",
+        "pin": "failure"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "failSave",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "failArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failSave",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "failSave",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "failDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "discover",
+        "pin": "failure"
+      },
+      "to": {
+        "node": "failStatus",
+        "pin": "failure"
+      }
+    },
+    {
+      "from": {
+        "node": "failStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failDone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "discover",
+        "pin": "pages"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "pages"
+      }
+    },
+    {
+      "from": {
+        "node": "discover",
+        "pin": "feeds"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "feeds"
+      }
+    },
+    {
+      "from": {
+        "node": "discover",
+        "pin": "site"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "site"
+      }
+    },
+    {
+      "from": {
+        "node": "months",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "months"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "discover",
+        "pin": "then"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "readList",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "eachPage",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "readList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachPage",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachPage",
+        "pin": "item"
+      },
+      "to": {
+        "node": "pageUrl",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachPage",
+        "pin": "body"
+      },
+      "to": {
+        "node": "readPage",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageUrl",
+        "pin": "value"
+      },
+      "to": {
+        "node": "readPage",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "pagesV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pagesNext",
+        "pin": "pages"
+      }
+    },
+    {
+      "from": {
+        "node": "readPage",
+        "pin": "url"
+      },
+      "to": {
+        "node": "pagesNext",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "readPage",
+        "pin": "title"
+      },
+      "to": {
+        "node": "pagesNext",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "readPage",
+        "pin": "description"
+      },
+      "to": {
+        "node": "pagesNext",
+        "pin": "description"
+      }
+    },
+    {
+      "from": {
+        "node": "readPage",
+        "pin": "text"
+      },
+      "to": {
+        "node": "pagesNext",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "readPage",
+        "pin": "links"
+      },
+      "to": {
+        "node": "pagesNext",
+        "pin": "links"
+      }
+    },
+    {
+      "from": {
+        "node": "eachPage",
+        "pin": "item"
+      },
+      "to": {
+        "node": "pagesNext",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "readPage",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepPage",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pagesNext",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepPage",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "feedUrl",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasFeed",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "feedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasFeed",
+        "pin": "value"
+      },
+      "to": {
+        "node": "feedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "feedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "readFeed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "feedUrl",
+        "pin": "value"
+      },
+      "to": {
+        "node": "readFeed",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "readFeed",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepEntries",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "readFeed",
+        "pin": "entries"
+      },
+      "to": {
+        "node": "keepEntries",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "pagesAfter",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "pages"
+      }
+    },
+    {
+      "from": {
+        "node": "entriesV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "entries"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needList",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "eachItem",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "needList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachItem",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachItem",
+        "pin": "item"
+      },
+      "to": {
+        "node": "itemUrl",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachItem",
+        "pin": "body"
+      },
+      "to": {
+        "node": "readItem",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "itemUrl",
+        "pin": "value"
+      },
+      "to": {
+        "node": "readItem",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "extraV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "extraNext",
+        "pin": "extra"
+      }
+    },
+    {
+      "from": {
+        "node": "eachItem",
+        "pin": "item"
+      },
+      "to": {
+        "node": "extraNext",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "readItem",
+        "pin": "title"
+      },
+      "to": {
+        "node": "extraNext",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "readItem",
+        "pin": "published"
+      },
+      "to": {
+        "node": "extraNext",
+        "pin": "published"
+      }
+    },
+    {
+      "from": {
+        "node": "readItem",
+        "pin": "text"
+      },
+      "to": {
+        "node": "extraNext",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "readItem",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepExtra",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "extraNext",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepExtra",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "pagesFinal",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "pages"
+      }
+    },
+    {
+      "from": {
+        "node": "extraFinal",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "extra"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "pick"
+      }
+    },
+    {
+      "from": {
+        "node": "getCo",
+        "pin": "record"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "co"
+      }
+    },
+    {
+      "from": {
+        "node": "siteOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "facts",
+        "pin": "site"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nothing",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then4"
+      },
+      "to": {
+        "node": "nothingIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "nothing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nothingIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "nothingIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "emptySave",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "emptySave",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "emptyArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "emptySave",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "nothingIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "agentFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "error"
+      },
+      "to": {
+        "node": "agentFailArgs",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "agentFail",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "agentFailArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agentFail",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "then"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "fields"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "fields"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "sources"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "sources"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "news"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "news"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "dropped"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "dropped"
+      }
+    },
+    {
+      "from": {
+        "node": "facts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveArgs",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "saveArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedStatus",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedDone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "status",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    }
+  ]
+}

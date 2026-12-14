@@ -1,0 +1,204 @@
+{
+  "id": "fn-workflows-callTool",
+  "name": "Call a workflow step's tool",
+  "description": "Calls one tool for a workflow step (forge 50a-2). workflows-runStep calls this graph as the workflow's agent, so the tool runs held to the roles the workflow's publisher gave it and nothing more; the key makes a command tool's command commit once however often the step is tried.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:workflows",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "name",
+            "type": "string",
+            "description": "The tool's name"
+          },
+          {
+            "id": "args",
+            "type": "json",
+            "description": "Its arguments, the step's parameters filled for one item"
+          },
+          {
+            "id": "key",
+            "type": "string",
+            "description": "The call's key, \u003cstep\u003e-\u003citem\u003e, so a retried call commits once"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tool",
+      "type": "tools.call",
+      "title": "The step's tool, as the workflow",
+      "position": {
+        "x": 340,
+        "y": 0
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "The tool's result, the step's output item"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it failed, empty when it did not"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "The tool's result, the step's output item"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it failed, empty when it did not"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nothing",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "nil"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "tool",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "tool",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "args"
+      },
+      "to": {
+        "node": "tool",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "key"
+      },
+      "to": {
+        "node": "tool",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "tool",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tool",
+        "pin": "result"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "tool",
+        "pin": "error"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "tool",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "nothing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "tool",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "problem"
+      }
+    }
+  ]
+}

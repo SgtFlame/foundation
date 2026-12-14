@@ -1,0 +1,1005 @@
+{
+  "id": "fn-clients-askConnect",
+  "name": "Ask a client to connect an account",
+  "description": "Asks a client to sign their own social account in from their review link (forge 66d-4b), as the caller: makes a tenant connection for the network (social.meta for facebook or instagram), or asks again for the one a waiting account of the client already holds for that network, keeps it on the client as a waiting account (cwAccount, status waiting) and asks the reviewer through the approvals app (fn-approvals-askConnect), whose review page offers Connect. Once they sign in, the clients app's onConnected trigger reads the account and makes it active. Gives the connection's and the request's ids.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "variables": [
+    {
+      "id": "conn",
+      "name": "Connection id",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "network",
+            "type": "string",
+            "description": "The network: facebook or instagram"
+          },
+          {
+            "id": "guest",
+            "type": "string",
+            "optional": true,
+            "description": "The reviewer to ask (a guest's user id); the client's first reviewer when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "pick",
+      "type": "data.expression",
+      "title": "The reviewer",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(guest ?? \"\")) != \"\" ? trim(string(guest)) : len(client?.reviewers ?? []) > 0 ? string((client?.reviewers ?? [])[0]) : \"\""
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "title": "Why it cannot be asked",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "client == nil ? \"there is no client \" + string(cid ?? \"\") :\n!(string(network ?? \"\") in [\"facebook\", \"instagram\"]) ? \"the network is facebook or instagram\" :\nreviewer == \"\" ? \"invite one of the client's contacts to review first (clients.inviteApprover)\" : \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "why != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "wq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {client: string(client ?? \"\")}, limit: 50}"
+      }
+    },
+    {
+      "id": "accounts",
+      "type": "records.query",
+      "title": "The client's accounts",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "cwAccount"
+      }
+    },
+    {
+      "id": "existing",
+      "type": "data.expression",
+      "title": "A waiting account's connection for the network",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let w = filter(accounts ?? [], string(#.status ?? \"\") == \"waiting\" && string(#.network ?? \"\") == string(network ?? \"\") && string(#.connection ?? \"\") != \"\"); len(w) > 0 ? string(w[0].connection) : \"\""
+      }
+    },
+    {
+      "id": "connId",
+      "type": "data.expression",
+      "title": "The connection to sign in",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "existing != \"\" ? existing : string(fresh)"
+      }
+    },
+    {
+      "id": "reuse",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "existing != \"\""
+      }
+    },
+    {
+      "id": "reuseIf",
+      "type": "flow.branch",
+      "title": "Asked before for this network?",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "title": "Keep the connection's id",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "variable": "conn",
+        "type": "string"
+      }
+    },
+    {
+      "id": "connV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "conn",
+        "type": "string"
+      }
+    },
+    {
+      "id": "label",
+      "type": "data.expression",
+      "title": "What to connect",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(client?.name ?? client?._title ?? \"The client\") + (network == \"instagram\" ? \"'s Instagram account\" : \"'s Facebook Page\")"
+      }
+    },
+    {
+      "id": "cargs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{type: \"social.meta\", name: label, owner: \"tenant\", settings: {network: string(network)}}"
+      }
+    },
+    {
+      "id": "makeConn",
+      "type": "live.sendCommand",
+      "title": "Make the connection",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "connection.create"
+      }
+    },
+    {
+      "id": "noConn",
+      "type": "flow.return",
+      "title": "The connection cannot be made",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "noConnWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the connection cannot be made: making a tenant connection needs connection.manage on the tenant\""
+      }
+    },
+    {
+      "id": "aargs",
+      "type": "data.expression",
+      "title": "The waiting account",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwAccount\", match: \"connection\", values: {client: string(cid), connection: string(conn), network: string(network), name: label, status: \"waiting\", problem: nil}}"
+      }
+    },
+    {
+      "id": "keepAcct",
+      "type": "live.sendCommand",
+      "title": "Keep it on the client",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "command": "record.upsert"
+      }
+    },
+    {
+      "id": "ask",
+      "type": "flow.callGraph",
+      "title": "Ask the reviewer",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-approvals-askConnect",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "guest",
+            "name": "guest",
+            "type": "string",
+            "description": "The guest's user id"
+          },
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The tenant connection to sign in"
+          },
+          {
+            "id": "title",
+            "name": "title",
+            "type": "string",
+            "description": "What to connect, such as Harbor Bakery's Facebook Page"
+          },
+          {
+            "id": "client",
+            "name": "client",
+            "type": "string",
+            "optional": true,
+            "description": "The client it is for (a cwClient's id)"
+          },
+          {
+            "id": "network",
+            "name": "network",
+            "type": "string",
+            "optional": true,
+            "description": "The network, for the page's wording: facebook, instagram, linkedin"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was refused"
+          },
+          {
+            "id": "request",
+            "name": "request",
+            "type": "string",
+            "optional": true,
+            "description": "The request's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "askOk",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(request ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "askIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4080,
+        "y": 0
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Asked",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The connection made for the account"
+          },
+          {
+            "id": "request",
+            "type": "string",
+            "description": "The connect request's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "notAsked",
+      "type": "flow.return",
+      "title": "Not asked",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "notAskedWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the account waits on the client, but the reviewer was not asked: \" + (string(error ?? \"\") != \"\" ? string(error) : \"the approvals app is not installed\")"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "why",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "why",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "network"
+      },
+      "to": {
+        "node": "why",
+        "pin": "network"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "reviewer"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "wq",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "wq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "accounts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "accounts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "existing",
+        "pin": "accounts"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "network"
+      },
+      "to": {
+        "node": "existing",
+        "pin": "network"
+      }
+    },
+    {
+      "from": {
+        "node": "existing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "connId",
+        "pin": "existing"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "id"
+      },
+      "to": {
+        "node": "connId",
+        "pin": "fresh"
+      }
+    },
+    {
+      "from": {
+        "node": "connId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "existing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reuse",
+        "pin": "existing"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "reuseIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "reuse",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reuseIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "reuseIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "label",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "network"
+      },
+      "to": {
+        "node": "label",
+        "pin": "network"
+      }
+    },
+    {
+      "from": {
+        "node": "label",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cargs",
+        "pin": "label"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "network"
+      },
+      "to": {
+        "node": "cargs",
+        "pin": "network"
+      }
+    },
+    {
+      "from": {
+        "node": "reuseIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "makeConn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "connV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeConn",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "cargs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeConn",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "makeConn",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "noConn",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "noConnWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noConn",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "aargs",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "connV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aargs",
+        "pin": "conn"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "network"
+      },
+      "to": {
+        "node": "aargs",
+        "pin": "network"
+      }
+    },
+    {
+      "from": {
+        "node": "label",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aargs",
+        "pin": "label"
+      }
+    },
+    {
+      "from": {
+        "node": "makeConn",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "keepAcct",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "aargs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepAcct",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keepAcct",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "connV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "label",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "network"
+      },
+      "to": {
+        "node": "ask",
+        "pin": "network"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "then"
+      },
+      "to": {
+        "node": "askIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "notAsked",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "request"
+      },
+      "to": {
+        "node": "askOk",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "askOk",
+        "pin": "value"
+      },
+      "to": {
+        "node": "askIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "askIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "connV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "request"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "askIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "notAsked",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "error"
+      },
+      "to": {
+        "node": "notAskedWhy",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "notAskedWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notAsked",
+        "pin": "error"
+      }
+    }
+  ]
+}

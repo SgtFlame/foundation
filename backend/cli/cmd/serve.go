@@ -12,6 +12,7 @@ import (
 	chatproxy "github.com/SgtFlame/foundation/backend/features/ai/services/chatservice/proxy"
 	embedproxy "github.com/SgtFlame/foundation/backend/features/ai/services/embedservice/proxy"
 	appproxy "github.com/SgtFlame/foundation/backend/features/apps/services/appservice/proxy"
+	"github.com/SgtFlame/foundation/backend/features/assignments"
 	"github.com/SgtFlame/foundation/backend/features/authz/services/authzservice"
 	authzproxy "github.com/SgtFlame/foundation/backend/features/authz/services/authzservice/proxy"
 	chronicleproxy "github.com/SgtFlame/foundation/backend/features/chronicle/services/chronicleservice/proxy"
@@ -257,6 +258,7 @@ import (
 
 var (
 	serveAddr         string
+	serveJobQueues    []string
 	servePublicURL    string
 	serveKBRoot       string
 	serveDataDir      string
@@ -565,18 +567,20 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			}
 			kbRoot = filepath.Join(home, ".foundation", "kb")
 		}
+		// Each tenant has its own knowledge base root (forge 68s-1); the
+		// single-tenant layout moves into the default tenant's once
+		if err := kbservice.MoveToTenants(kbRoot); err != nil {
+			return err
+		}
 		// Each tenant has its own LanceDB directory; tables from before
-		// tenants move into the default tenant's once. Volumes, and so the
-		// index, are the default tenant's for now
+		// tenants move into the default tenant's once. Each tenant's index
+		// of its Volumes is there too
 		lanceRoot := filepath.Join(dataDir, "lancedb")
 		if err := db.MoveToTenantDir(lanceRoot, features.LocalTenantID); err != nil {
 			return err
 		}
-		store, err := lancestore.Open(ctx, db.TenantDir(lanceRoot, features.LocalTenantID), serveEmbedDims)
-		if err != nil {
-			return err
-		}
-		defer store.Close()
+		indexStores := lancestore.OpenTenants(lanceRoot, serveEmbedDims)
+		defer indexStores.Close()
 		entries := entrystore.OpenTenants(lanceRoot, serveEmbedDims)
 		defer entries.Close()
 		// Searchable records are kept beside them, embedded once the embed
@@ -675,7 +679,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		logssettings.Contribute(registry)
 		usagesettings.Contribute(registry)
 		retrievalsettings.Contribute(registry)
-		indexsource.Contribute(registry, store, kbRoot)
+		indexsource.Contribute(registry, indexStores.For, kbRoot)
 		chroniclesource.Contribute(registry, entries)
 		recordssearch.Contribute(registry, func() *recordssearch.Index { return recordSearch })
 		chroniclecontext.Contribute(registry, func() chroniclecontext.Deps { return chronicleDeps })
@@ -782,7 +786,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// tasks, …): a new feature adds a file there, not lines here
 		var gitMirrors volumeservice.Mirrors // the mirrored Volumes (forge 24e), set once the file events exist
 		var imageProvider providers.Images   // set once the AI provider is made (forge 35f-7)
-		wiringEnv = &wiring.Env{ConnectorDeps: &connectorDeps, ConnectionDeps: &connectionDeps, Files: &transcriptFiles, Images: &imageProvider, Locator: loc, Records: &recordDeps, Mirrors: &gitMirrors, KB: &kbToolDeps}
+		var usageRecorder *usage.Recorder    // set once it is made (forge 62k-2)
+		wiringEnv = &wiring.Env{ConnectorDeps: &connectorDeps, ConnectionDeps: &connectionDeps, OAuth: &oauthDeps, Files: &transcriptFiles, Images: &imageProvider, Usage: &usageRecorder, Locator: loc, Records: &recordDeps, Mirrors: &gitMirrors, KB: &kbToolDeps}
 		if err := wiring.ContributeAll(registry, wiringEnv); err != nil {
 			return err
 		}
@@ -810,7 +815,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// Access is checked against the grants from here on; slice 10's
 		// administrator flag becomes grants once
 		policy := authz.NewPolicy(appDB, registry)
-		authz.SetGuests(identity.GuestFinder(appDB)) // who is a guest where (forge 26j-4a)
+		authz.SetGuests(identity.GuestFinder(appDB))              // who is a guest where (forge 26j-4a)
+		authz.SetMembersAnywhere(identity.MembersAnywhere(appDB)) // every Axiom member, in the global tenant (forge 68e-1)
 		if err := identity.MigrateRoles(ctx, appDB, policy); err != nil {
 			return err
 		}
@@ -902,7 +908,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				configimpl.WithEnv(aisettings.ProvidersID, "openai.apiKey", os.Getenv("OPENAI_API_KEY")),
 			)
 		})
-		wiringEnv.Config = configService // features read settings (features/wiring: forms)
+		wiringEnv.Config = configService                                                   // features read settings (features/wiring: forms)
 		notifications.SetSettings(func(args features.ServiceArgs) notifications.Settings { // keepDays and muted kinds (forge 26e)
 			s, err := config.Read[notifications.Settings](configService, args, notifications.SectionID)
 			if err != nil {
@@ -954,7 +960,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 
 		fileEvents := volumeservice.NewFileEvents()
 		wiringEnv.FileEvents = &fileEvents
-		gitMirrors = volumeservice.Mirrors{Root: kbRoot, Events: fileEvents} // forge 24e
+		gitMirrors = volumeservice.Mirrors{Root: kbservice.TenantRoot(kbRoot, features.LocalTenantID), Events: fileEvents} // forge 24e
 		if loc.Client != nil {
 			// The index must not miss a file: a durable bus, followed only
 			// where the index runs (forge 21f-2)
@@ -1031,6 +1037,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		})
 		defer recorder.Close()
 		imageProvider = usage.ImageProvider(provider, "gemini", recorder)
+		usageRecorder = recorder
 		usageService := usageproxy.Use(loc, func() usageservice.Service { return usageimpl.CreateService(usageimpl.WithDB(gdb)) })
 		embedService := embedproxy.Use(loc, func() embedservice.Service {
 			// The embedding model is ai.embedding's from the catalog, of any
@@ -1113,13 +1120,15 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 
 		// Commands decide on the projections; queries are subscriptions
 		projections := project.New(nats.JS(), registry)
-		wiringEnv.JetStreamFor = projections.JetStreamFor // features' per-tenant buckets (features/wiring: forms)
+		wiringEnv.JetStreamFor = projections.JetStreamFor                                                  // features' per-tenant buckets (features/wiring: forms)
+		wiringEnv.Identity = &wiring.Identity{DB: appDB, Signer: signer, JetStream: projections.JetStream} // guests' sign-in (forge 68b-1)
 		projections.SetAccounts(natsAccounts)
 		// Installed apps' projectors are read as app.<appId>.<name> (forge 26d-1)
 		projections.SetResolver(installs.ProjectorResolver(func() installs.Deps { return installDeps }))
 		defer projections.Close()
 		liveBus := bus.New(projections)
 		subscriptions := subscribe.New(projections, registry)
+		wiringEnv.Subscriptions = subscriptions // guest.home (forge 68d-2)
 		livePresence = presence.New(nats.JS(), userName)
 		livePresence.SetAccounts(natsAccounts)
 		// Graph drafts are edited by bp.* commands; the engine runs their
@@ -1263,7 +1272,9 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// This process runs its share of every tenant's jobs; other
 		// processes on the same JetStream share the queues (forge 07a)
 		jobDeps = jobs.Deps{Projections: projections, Bus: liveBus, Engine: cognitionEngine, Config: configService}
-		jobRunner := jobs.New(jobDeps, jobs.Options{})
+		// With --jobs-queues it is a worker taking only those queues' jobs,
+		// placed ones included (forge 49i-1)
+		jobRunner := jobs.New(jobDeps, jobs.Options{Queues: serveJobQueues})
 		defer jobRunner.Close() // before the projections close
 		jobNodeDeps = jobsnodes.Deps{Runner: jobRunner, Store: projections}
 		branchDeps.Outbox = jobRunner.Outbox // a commit's semantic diff job (forge 19d)
@@ -1349,6 +1360,12 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			if err := controlplane.Start(ctx, func() controlplane.Deps { return controlDeps }); err != nil {
 				return err
 			}
+			// forge 49i-2: placed sub-assignments' workers as containers on
+			// the worker pools that serve their tenants
+			workerDeps := assignments.WorkerDeps{Projections: projections, Data: recordDeps, Bus: liveBus}
+			if err := assignments.StartWorkers(ctx, func() assignments.WorkerDeps { return workerDeps }, tenantIDs, 0); err != nil {
+				return err
+			}
 		}
 		// features' own start work, such as seeding library apps (features/wiring)
 		if err := wiring.SeedAll(ctx, wiring.Started{Store: projections, Apps: appService, Bus: liveBus, Tenants: tenantIDs}); err != nil {
@@ -1376,7 +1393,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				}))
 		})
 
-		indexOpts = append(indexOpts, indeximpl.WithEmbedder(embedService), indeximpl.WithStore(store))
+		indexOpts = append(indexOpts, indeximpl.WithEmbedder(embedService), indeximpl.WithStores(indexStores.For))
 		indexService := indexproxy.Use(loc, func() indexservice.Service { return indeximpl.CreateService(indexOpts...) })
 		// A new embedding model, or a policy that may now allow a keyword-only
 		// Volume's class, reindexes the Volumes (forge 64f-3)
@@ -1387,13 +1404,12 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		})
 
 		// rest.Middleware finds each request's principal and logs it in place
-		// of gin's logger. Only the identity routes work signed out; Volumes
-		// work only in the default tenant
+		// of gin's logger. Only the identity routes work signed out
 		router := gin.New()
 		router.Use(rest.Middleware(rest.WithAuthenticate(auth.Authenticate)), gin.Recovery())
 		public := router.Group("/api/v1")
 		api := public.Group("", rest.RequireUser())
-		volumes := api.Group("", kbhandlers.InTenant())
+		volumes := api.Group("")
 
 		// Connector hooks (forge 26b-1) are outside /api/v1 and its session:
 		// a service proves itself by the signature its connection's type checks
@@ -1402,8 +1418,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			return l
 		}}
 		router.POST(hooks.Path+":id", gin.WrapH(hookServer))
-		wiring.RoutesAll(router, wiringEnv) // features' public routes, outside /api/v1 (features/wiring: forms at /f/)
-		oauth.Register(api, func() oauth.Deps { return oauthDeps }) // the OAuth callback (forge 26a-1)
+		wiring.RoutesAll(router, wiringEnv)                            // features' public routes, outside /api/v1 (features/wiring: forms at /f/)
+		oauth.Register(public, func() oauth.Deps { return oauthDeps }) // the OAuth callback (forge 26a-1), public since 66d-4a
 
 		identityHandler := &identityhandlers.IdentityHandler{}
 		identityHandler.Register(public, identityService)
@@ -1560,6 +1576,7 @@ func init() {
 	// is called directly, e.g.:
 	// serveCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 	serveCmd.Flags().StringVar(&serveAddr, "addr", ":8080", "address to listen on")
+	serveCmd.Flags().StringSliceVar(&serveJobQueues, "jobs-queues", nil, "run only these job queues' jobs, placed ones (placed-…) included, as a worker beside the processes that run the rest (forge 49i-1; cli assignments worker)")
 	serveCmd.Flags().StringVar(&servePublicURL, "public-url", "", "the server's public URL, such as https://axiom.example.com, where OAuth providers send people back (default $FOUNDATION_PUBLIC_URL; an OAuth app registration's redirect base wins)")
 	serveCmd.Flags().StringVar(&serveKBRoot, "kb-root", "", "absolute knowledge base root directory (default ~/.foundation/kb)")
 	serveCmd.Flags().StringVar(&serveDataDir, "data-dir", "", "directory of the database, the LanceDB index and (without Vault) secret.key (default ~/.foundation)")

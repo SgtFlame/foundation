@@ -18,6 +18,7 @@ func (s *service) List(args tenantservice.ListArgs) tenantservice.ListResponse {
 	var out []tenantservice.Summary
 	err := s.db.WithContext(args.Context()).Model(&identity.Tenant{}).
 		Select("tenants.*, (SELECT COUNT(*) FROM memberships WHERE memberships.tenant_id = tenants.id) AS members").
+		Where("tenants.id <> ?", features.GlobalTenantID). // forge 68e-1: never offered
 		Order("tenants.name").Scan(&out).Error
 	if err != nil {
 		return tenantservice.ListResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}

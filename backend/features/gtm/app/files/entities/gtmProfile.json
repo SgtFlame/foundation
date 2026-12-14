@@ -1,0 +1,115 @@
+{
+  "id": "gtmProfile",
+  "name": "Marketing profile",
+  "owner": "app:gtm",
+  "description": "A CRM contact's marketing profile (forge 62b-1), its id the contact's: lifecycle stage, lead source, first and last touch, score and fit. The stage moves forward by itself (a new contact is a lead, or a subscriber when its source is newsletter; an open deal makes an opportunity, a won one a customer) and backwards only by profile.stage with force.",
+  "titleField": "stage",
+  "fields": [
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The CRM contact it describes (the same id)",
+      "relation": {
+        "entity": "crmContact"
+      },
+      "required": true
+    },
+    {
+      "id": "stage",
+      "name": "Lifecycle stage",
+      "type": "enum",
+      "description": "Where the contact is: subscriber, lead, qualified, opportunity, customer or churned",
+      "options": [
+        {
+          "id": "subscriber",
+          "name": "Subscriber"
+        },
+        {
+          "id": "lead",
+          "name": "Lead"
+        },
+        {
+          "id": "qualified",
+          "name": "Qualified"
+        },
+        {
+          "id": "opportunity",
+          "name": "Opportunity"
+        },
+        {
+          "id": "customer",
+          "name": "Customer"
+        },
+        {
+          "id": "churned",
+          "name": "Churned"
+        }
+      ],
+      "required": true,
+      "default": "lead"
+    },
+    {
+      "id": "stageAt",
+      "name": "Stage since",
+      "type": "dateTime",
+      "description": "When the contact reached its stage"
+    },
+    {
+      "id": "source",
+      "name": "Lead source",
+      "type": "text",
+      "description": "Where the contact came from, such as a form, an import or a campaign's UTM source"
+    },
+    {
+      "id": "firstTouch",
+      "name": "First touch",
+      "type": "text",
+      "description": "The first campaign, channel or page that reached the contact"
+    },
+    {
+      "id": "firstTouchAt",
+      "name": "First touch at",
+      "type": "dateTime",
+      "description": "When the first touch was"
+    },
+    {
+      "id": "lastTouch",
+      "name": "Last touch",
+      "type": "text",
+      "description": "The latest campaign, channel or page that reached the contact"
+    },
+    {
+      "id": "lastTouchAt",
+      "name": "Last touch at",
+      "type": "dateTime",
+      "description": "When the last touch was"
+    },
+    {
+      "id": "score",
+      "name": "Score",
+      "type": "number",
+      "description": "The lead score from the scoring rules"
+    },
+    {
+      "id": "fit",
+      "name": "Fit",
+      "type": "number",
+      "description": "How well the contact fits the ideal customer profile, 0 to 100"
+    },
+    {
+      "id": "fitReason",
+      "name": "Why it fits",
+      "type": "longText",
+      "description": "The reasons for the fit score"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_stage",
+      "fields": [
+        "stage"
+      ]
+    }
+  ]
+}

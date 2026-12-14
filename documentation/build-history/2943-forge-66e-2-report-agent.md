@@ -1,0 +1,2 @@
+## Forge 66e-2: the report agent
+The clients app's `clients-reportWriter` agent graph writes a monthly report's *What happened*, *What worked* and *Next month* from the report's numbers and posts, leaving out a section that states a number it did not read; `clients.makeReport` puts them on the new page as suggestions by *Report writer* through Create page file's new `suggest` ([Clients.md](Clients.md) › *Changed in forge 66e-2*, [Docs.md](Docs.md)).

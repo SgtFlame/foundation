@@ -15,7 +15,8 @@
     "infraChannel",
     "infraRollout",
     "infraScript",
-    "infraAptSource"
+    "infraAptSource",
+    "infraWorkerPool"
   ],
   "roles": [
     {
@@ -34,7 +35,8 @@
         "entity:infraChannel.*",
         "entity:infraRollout.*",
         "entity:infraScript.*",
-        "entity:infraAptSource.*"
+        "entity:infraAptSource.*",
+        "entity:infraWorkerPool.*"
       ],
       "installer": true
     },
@@ -58,7 +60,8 @@
         "entity:infraInstance.update",
         "entity:infraUnit.update",
         "entity:infraRollout.create",
-        "entity:infraRollout.update"
+        "entity:infraRollout.update",
+        "entity:infraWorkerPool.read"
       ]
     },
     {
@@ -77,7 +80,8 @@
         "entity:infraChannel.read",
         "entity:infraRollout.read",
         "entity:infraScript.read",
-        "entity:infraAptSource.read"
+        "entity:infraAptSource.read",
+        "entity:infraWorkerPool.read"
       ]
     }
   ]

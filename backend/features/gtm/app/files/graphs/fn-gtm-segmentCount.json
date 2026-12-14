@@ -1,7 +1,7 @@
 {
   "id": "fn-gtm-segmentCount",
   "name": "Count a segment",
-  "description": "Counts the companies or contacts in a segment's ideal customer profile (its CRM saved view), as the caller may read them, so a person sees only the records they may read.",
+  "description": "Counts the companies or contacts in a segment's ideal customer profile (its CRM saved view), as the caller may read them, so a person sees only the records they may read. Given a topic (forge 62b-1), a contacts view also gives consented: how many of them may get marketing email for it now (latest consent granted with basis consent, address and domain not suppressed), read at the moment it is asked, over at most 5000 contacts.",
   "kind": "function",
   "version": 1,
   "owner": "app:gtm",
@@ -19,6 +19,12 @@
             "id": "segment",
             "type": "string",
             "description": "The segment's id"
+          },
+          {
+            "id": "topic",
+            "type": "string",
+            "optional": true,
+            "description": "A topic's id, to count the contacts who may get marketing email for it"
           }
         ]
       }
@@ -176,10 +182,95 @@
       }
     },
     {
+      "id": "contactsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "string(topic ?? \"\") != \"\" \u0026\u0026 plan.entity == \"crmContact\" ? {where: plan.request.where, filter: plan.request.filter, limit: 5000} : {limit: 1}"
+      }
+    },
+    {
+      "id": "people",
+      "type": "records.query",
+      "title": "The view's contacts, when a topic is given",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "topicQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {topic: string(topic ?? \"\") == \"\" ? \"-\" : string(topic)}, limit: 20000}"
+      }
+    },
+    {
+      "id": "consents",
+      "type": "records.query",
+      "title": "The topic's consents",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmConsent"
+      }
+    },
+    {
+      "id": "supQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: string(topic ?? \"\") == \"\" ? 1 : 20000}"
+      }
+    },
+    {
+      "id": "sups",
+      "type": "records.query",
+      "title": "The suppressions",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmSuppression"
+      }
+    },
+    {
+      "id": "consented",
+      "type": "data.expression",
+      "title": "How many may get the topic's email",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "number",
+        "expr": "let t = string(topic ?? \"\");\nlet byContact = groupBy(sortBy(filter(found ?? [], {string(#.basis ?? \"consent\") == \"consent\"}), {string(#.at ?? \"\") + string(#._id)}), {string(#.contact)});\nlet blocked = map(sups ?? [], {string(#.value)});\nt == \"\" || ent != \"crmContact\" ? n : len(filter(people ?? [], {\n  let e = lower(trim(string(#.email ?? \"\"))); let p = split(e, \"@\");\n  let l = byContact[string(#._id)]; e != \"\" \u0026\u0026 l != nil \u0026\u0026 string(last(l).state) == \"granted\" \u0026\u0026 !(e in blocked) \u0026\u0026 !(len(p) == 2 \u0026\u0026 p[1] in blocked)}))"
+      }
+    },
+    {
       "id": "ok",
       "type": "flow.return",
       "position": {
-        "x": 3060,
+        "x": 3400,
         "y": 0
       },
       "config": {
@@ -191,6 +282,12 @@
           {
             "id": "entity",
             "type": "string"
+          },
+          {
+            "id": "consented",
+            "type": "number",
+            "optional": true,
+            "description": "Given a topic and a contacts view, how many of its contacts may get marketing email for the topic now"
           }
         ]
       }
@@ -405,6 +502,146 @@
       "to": {
         "node": "ok",
         "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contactsQ",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "topic"
+      },
+      "to": {
+        "node": "contactsQ",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "contactsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "people",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "topic"
+      },
+      "to": {
+        "node": "topicQ",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "topicQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "topic"
+      },
+      "to": {
+        "node": "supQ",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "supQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sups",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "topic"
+      },
+      "to": {
+        "node": "consented",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "ent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consented",
+        "pin": "ent"
+      }
+    },
+    {
+      "from": {
+        "node": "n",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consented",
+        "pin": "n"
+      }
+    },
+    {
+      "from": {
+        "node": "people",
+        "pin": "records"
+      },
+      "to": {
+        "node": "consented",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "consents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "consented",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "sups",
+        "pin": "records"
+      },
+      "to": {
+        "node": "consented",
+        "pin": "sups"
+      }
+    },
+    {
+      "from": {
+        "node": "consented",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "consented"
       }
     }
   ]

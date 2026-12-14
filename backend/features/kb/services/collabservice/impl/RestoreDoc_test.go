@@ -3,6 +3,7 @@ package impl
 import (
 	"context"
 	"encoding/json"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -33,7 +34,9 @@ func (p writablePage) Access(args features.ServiceArgs) (bool, *features.Service
 // to the writer once someone does; the restorer and whoever edited count
 // among the save's editors; a reader may not restore (forge 35b-4).
 func TestRestoreDoc(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	volume := filepath.Join(root, "vol")
 	file := filepath.Join(volume, "page.doc.json")
 	_ = os.MkdirAll(volume, 0o755)
@@ -47,7 +50,7 @@ func TestRestoreDoc(t *testing.T) {
 	events := volumeservice.NewFileEvents()
 	saves := make(chan volumeservice.FileEvent, 8)
 	events.Subscribe(func(e volumeservice.FileEvent) { saves <- e })
-	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(events), WithDocumentKinds(kinds))
+	s := newService(WithRoot(base), WithGracePeriod(time.Hour), WithFileEvents(events), WithDocumentKinds(kinds))
 	as := func(user uint64) features.ServiceArgs {
 		return features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: user, TenantID: features.LocalTenantID}}
 	}

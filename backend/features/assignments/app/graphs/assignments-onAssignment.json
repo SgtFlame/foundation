@@ -1,0 +1,470 @@
+{
+  "id": "assignments-onAssignment",
+  "name": "An assignment was given",
+  "description": "Grants a new assignment's asker the Asker role, its followers the Follower role and its agent the Assignee role on it, as the app (forge 49a-1), so each reads it with its plan, journal and calls; granting again changes nothing.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "entity",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asgAssignment\""
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(id ?? \"\")"
+      }
+    },
+    {
+      "id": "askerRole",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asker\""
+      }
+    },
+    {
+      "id": "asker",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.askedBy ?? \"\")"
+      }
+    },
+    {
+      "id": "grantAsker",
+      "type": "authz.grantRole",
+      "title": "The asker",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "agentRole",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"assignee\""
+      }
+    },
+    {
+      "id": "agent",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.agent ?? \"\")"
+      }
+    },
+    {
+      "id": "hasAgent",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "agent != \"\" \u0026\u0026 agent != \"0\""
+      }
+    },
+    {
+      "id": "ifAgent",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "grantAgent",
+      "type": "authz.grantRole",
+      "title": "The agent",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "followers",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(record?.followers ?? [], string(#))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each follower",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "follower",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item)"
+      }
+    },
+    {
+      "id": "followerRole",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"follower\""
+      }
+    },
+    {
+      "id": "grantFollower",
+      "type": "authz.grantRole",
+      "title": "A follower",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "asker",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "grantAsker",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "asker",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantAsker",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "askerRole",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantAsker",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantAsker",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantAsker",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasAgent",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "grantAsker",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifAgent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "grantAsker",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "ifAgent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasAgent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifAgent",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifAgent",
+        "pin": "true"
+      },
+      "to": {
+        "node": "grantAgent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantAgent",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "agentRole",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantAgent",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantAgent",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantAgent",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "followers",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "ifAgent",
+        "pin": "false"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "grantAgent",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "grantAgent",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "followers",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "follower",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "grantFollower",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "follower",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantFollower",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "followerRole",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantFollower",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantFollower",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantFollower",
+        "pin": "record"
+      }
+    }
+  ]
+}

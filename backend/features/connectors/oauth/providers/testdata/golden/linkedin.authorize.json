@@ -1,0 +1,10 @@
+{
+  "endpoint": "https://www.linkedin.com/oauth/v2/authorization",
+  "query": {
+    "client_id": "l-client",
+    "redirect_uri": "https://axiom.example.com/api/v1/connectors/oauth/callback",
+    "response_type": "code",
+    "scope": "openid profile w_member_social",
+    "state": "state-1"
+  }
+}

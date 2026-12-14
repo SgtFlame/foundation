@@ -69,13 +69,11 @@ func TestSearchOptions(t *testing.T) {
 		t.Errorf("with options: %+v", got)
 	}
 
-	// Outside the default tenant: memory may be searched, Volumes alone fail
+	// Every tenant has its Volumes (forge 68s-1): another tenant's search
+	// goes on as its own principal, which the library source scopes
 	other := features.Principal{Kind: features.PrincipalAgent, AgentID: 5, TenantID: 9}
-	if err := run(context.Background(), other, `{"query":"refunds"}`); err == nil {
-		t.Error("Volumes searched outside the default tenant")
-	}
-	if err := run(retrieval.WithOptions(context.Background(), retrieval.Options{Sources: []string{"chronicle"}}), other, `{"query":"refunds"}`); err != nil {
-		t.Errorf("memory outside the default tenant: %v", err)
+	if err := run(context.Background(), other, `{"query":"refunds"}`); err != nil {
+		t.Errorf("Volumes in another tenant: %v", err)
 	}
 }
 

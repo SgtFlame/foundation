@@ -150,7 +150,7 @@ func TestMirror(t *testing.T) {
 	if _, e := w.deps.Sync(appArgs(), gitnodes.SyncInput{Connection: "site", Ref: "main", Volume: "site"}); e == nil || e.Code != connectors.CodeInvalid {
 		t.Fatalf("a second mirror into one Volume: %v", e)
 	}
-	_ = kbservice.InTenant
+	_ = kbservice.RootFor
 }
 
 func TestMirrorNode(t *testing.T) {

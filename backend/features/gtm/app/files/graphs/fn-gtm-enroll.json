@@ -1,0 +1,479 @@
+{
+  "id": "fn-gtm-enroll",
+  "name": "Enroll contacts in a sequence",
+  "description": "Enrolls contacts in a sequence (forge 62e-1), as the caller: gtm.enroll for each, at most 500, so each is checked (an address that may not be emailed, or a contact already in it, is refused alone). Gives how many were enrolled and each refusal with its reason.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "variables": [
+    {
+      "id": "refusals",
+      "name": "Refusals",
+      "type": "json"
+    },
+    {
+      "id": "enrolled",
+      "name": "Enrolled",
+      "type": "number"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "sequence",
+            "type": "string",
+            "description": "The sequence's id (gtm.sequences lists them)"
+          },
+          {
+            "id": "contacts",
+            "type": "json",
+            "description": "The CRM contacts' ids, at most 500"
+          },
+          {
+            "id": "owner",
+            "type": "string",
+            "optional": true,
+            "description": "The rep whose mailbox sends (user id); the caller when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ids = map(contacts ?? [], string(#));\nmap(len(ids) \u003e 500 ? ids[:500] : ids, ({target: string(sequence) + \"-\" + #, args: fromPairs(filter(toPairs({sequence: string(sequence), contact: #, owner: string(owner ?? \"\") == \"\" ? nil : string(owner)}), {#[1] != nil}))}))"
+      }
+    },
+    {
+      "id": "zero",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "[]"
+      }
+    },
+    {
+      "id": "init",
+      "type": "data.setVariable",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "variable": "refusals",
+        "type": "json"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each contact",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.target"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.args"
+      }
+    },
+    {
+      "id": "enroll",
+      "type": "live.sendCommand",
+      "title": "Enroll",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.enroll"
+      }
+    },
+    {
+      "id": "count",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(n ?? 0) + 1"
+      }
+    },
+    {
+      "id": "n",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "enrolled",
+        "type": "number"
+      }
+    },
+    {
+      "id": "bump",
+      "type": "data.setVariable",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "variable": "enrolled",
+        "type": "number"
+      }
+    },
+    {
+      "id": "r",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "refusals",
+        "type": "json"
+      }
+    },
+    {
+      "id": "more",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "concat(r ?? [], [{contact: item.args.contact, reason: string(message ?? \"refused\")}])"
+      }
+    },
+    {
+      "id": "note",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "variable": "refusals",
+        "type": "json"
+      }
+    },
+    {
+      "id": "total",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(n ?? 0)"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "enrolled",
+            "type": "number",
+            "description": "How many contacts were enrolled"
+          },
+          {
+            "id": "refused",
+            "type": "json",
+            "description": "Those refused, each {contact, reason}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "contacts"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "contacts"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "sequence"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sequence"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "init",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "zero",
+        "pin": "value"
+      },
+      "to": {
+        "node": "init",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "init",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "target",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "args",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "enroll",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enroll",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enroll",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "n",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "n"
+      }
+    },
+    {
+      "from": {
+        "node": "enroll",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "bump",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bump",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "r",
+        "pin": "value"
+      },
+      "to": {
+        "node": "more",
+        "pin": "r"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "more",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "enroll",
+        "pin": "message"
+      },
+      "to": {
+        "node": "more",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "enroll",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "note",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "more",
+        "pin": "value"
+      },
+      "to": {
+        "node": "note",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "n",
+        "pin": "value"
+      },
+      "to": {
+        "node": "total",
+        "pin": "n"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "total",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "enrolled"
+      }
+    },
+    {
+      "from": {
+        "node": "r",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "refused"
+      }
+    }
+  ]
+}

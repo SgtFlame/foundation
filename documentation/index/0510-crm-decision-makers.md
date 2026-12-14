@@ -1,0 +1,1 @@
+| [CRM.md](CRM.md) › *Built in forge 63m-3* | Decision makers (forge 63m-3): person prospects from a prospect's posts and its team and about pages, each with a quote naming them, `crm.prospect.findPeople`, `savePeople` and `toCrm` (company and contacts without contact details) |

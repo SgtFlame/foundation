@@ -209,7 +209,12 @@ func pageOf(args features.ServiceArgs, d Deps, id string) (ui.Page, bool, error)
 	if i < 0 {
 		return ui.Page{}, true, fmt.Errorf("the app %s has no editor kind %s since version %d", app, name, v.Version)
 	}
-	return kindPage(page, v, m.EditorKinds[i]), true, nil
+	kp := kindPage(page, v, m.EditorKinds[i])
+	// Guests open an editor kind whose page is marked for them (forge 68d-1)
+	if j := slices.IndexFunc(m.Pages, func(p apps.Page) bool { return p.Route == m.EditorKinds[i].Page }); j >= 0 {
+		kp.Guests = m.Pages[j].Guests
+	}
+	return kp, true, nil
 }
 
 // routeParams are the route's params from a page's params, as text, and
@@ -324,7 +329,8 @@ func kindPage(page ui.Page, v apps.Version, k apps.EditorKind) ui.Page {
 		}
 		return map[string]ui.QueryRef{
 			"record":   {Query: "records.get", Params: map[string]any{"entity": entity, "id": id}},
-			"__entity": {Query: "entity.describe", Params: map[string]any{"id": entity, "published": true}},
+			// a guest reads no type definitions: their titles come from the record alone
+			"__entity": {Query: "entity.describe", Params: map[string]any{"id": entity, "published": true}, Members: true},
 		}
 	}
 	out.Heading = func(r *ui.Render) (string, *ui.Subject) {

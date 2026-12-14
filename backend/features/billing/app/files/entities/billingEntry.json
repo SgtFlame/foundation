@@ -1,0 +1,126 @@
+{
+  "id": "billingEntry",
+  "name": "Journal entry",
+  "owner": "app:billing",
+  "description": "A posted journal entry (forge 55a): its lines (billingLine) debit and credit accounts by exactly equal totals. Never edited: a mistake is reversed (billing.entry.post with reverses), which posts the opposite lines and marks this one reversed. Written only by billing.entry.post.",
+  "titleField": "memo",
+  "fields": [
+    {
+      "id": "date",
+      "name": "Date",
+      "type": "date",
+      "description": "The day it counts on",
+      "required": true
+    },
+    {
+      "id": "period",
+      "name": "Period",
+      "type": "relation",
+      "description": "The month it is in",
+      "relation": {
+        "entity": "billingPeriod"
+      }
+    },
+    {
+      "id": "memo",
+      "name": "Memo",
+      "type": "text",
+      "description": "What it is for",
+      "searchable": true
+    },
+    {
+      "id": "total",
+      "name": "Total",
+      "type": "decimal",
+      "description": "The total of its debits (and of its credits)",
+      "scale": 2
+    },
+    {
+      "id": "lineCount",
+      "name": "Lines",
+      "type": "number",
+      "description": "How many lines it has"
+    },
+    {
+      "id": "sourceKind",
+      "name": "Source",
+      "type": "text",
+      "description": "What made it: manual, invoice, payment, expense, reversal …",
+      "default": "manual"
+    },
+    {
+      "id": "sourceId",
+      "name": "Source id",
+      "type": "text",
+      "description": "The source document's id"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "posted, or reversed",
+      "options": [
+        {
+          "id": "posted",
+          "name": "Posted"
+        },
+        {
+          "id": "reversed",
+          "name": "Reversed"
+        }
+      ],
+      "default": "posted"
+    },
+    {
+      "id": "reverses",
+      "name": "Reverses",
+      "type": "relation",
+      "description": "The entry it reverses",
+      "relation": {
+        "entity": "billingEntry"
+      }
+    },
+    {
+      "id": "reversedBy",
+      "name": "Reversed by",
+      "type": "relation",
+      "description": "The entry that reversed it",
+      "relation": {
+        "entity": "billingEntry"
+      }
+    },
+    {
+      "id": "postedAt",
+      "name": "Posted at",
+      "type": "dateTime",
+      "description": "When it posted"
+    },
+    {
+      "id": "postedBy",
+      "name": "Posted by",
+      "type": "text",
+      "description": "Who posted it (user id)"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_period",
+      "fields": [
+        "period"
+      ]
+    },
+    {
+      "id": "by_source",
+      "fields": [
+        "sourceKind",
+        "sourceId"
+      ]
+    }
+  ],
+  "access": {
+    "delete": "false",
+    "commands": [
+      "billing.entry.post"
+    ]
+  }
+}

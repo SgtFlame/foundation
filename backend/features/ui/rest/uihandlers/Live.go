@@ -73,8 +73,11 @@ func ContributeLive(reg *extensions.Registry, service func() uiservice.Service) 
 	live.Extensions.Register(reg, live.Extension{
 		Descriptor: extensions.Descriptor{ID: "ui", Source: "ui"},
 		Frames:     []string{"ui.open", "ui.event", "ui.client", "ui.close"},
+		// On a guest's connection only pages marked for guests open, each in
+		// the tenant its ui.open names (forge 68d-1)
+		Guests: true,
 		Attach: func(c live.Conn) live.ConnHandler {
-			return &uiConn{c: c, service: service(), sessions: map[string]*ui.Session{}}
+			return &uiConn{c: c, service: service(), sessions: map[string]*ui.Session{}, tenants: map[string]features.ServiceArgs{}}
 		},
 	})
 }
@@ -84,10 +87,23 @@ type uiConn struct {
 	service  uiservice.Service
 	mu       sync.Mutex
 	sessions map[string]*ui.Session
+	// tenants are the args each session runs with: a guest's in the tenant
+	// its ui.open named (forge 68d-1)
+	tenants map[string]features.ServiceArgs
 }
 
-func (u *uiConn) args(trace string) features.ServiceArgs {
-	args := u.c.Args()
+// sessionArgs are the args a session's frames run with.
+func (u *uiConn) sessionArgs(session, trace string) features.ServiceArgs {
+	u.mu.Lock()
+	args, ok := u.tenants[session]
+	u.mu.Unlock()
+	if !ok {
+		args = u.c.Args()
+	}
+	return withTrace(args, trace)
+}
+
+func withTrace(args features.ServiceArgs, trace string) features.ServiceArgs {
 	if trace != "" {
 		args.Ctx = logging.WithContext(args.Context(), logging.FromContext(args.Context()).Trace(trace))
 	}
@@ -103,14 +119,20 @@ func (u *uiConn) Handle(frameType string, raw json.RawMessage) {
 		}
 		// Opening waits for the page's queries, so it does not hold up the
 		// connection's other frames
+		base, refused := u.c.ArgsFor(f.Tenant)
+		if refused != nil {
+			u.c.Send(ui.ErrorFrame{Type: "ui.error", Session: f.Session, Code: refused.Code, Message: refused.Message, ErrorCode: refused.ErrorCode})
+			return
+		}
 		go func() {
-			resp := u.service.Open(uiservice.OpenArgs{ServiceArgs: u.args(f.Trace), Session: f.Session, Page: f.Page, Params: f.Params, Client: f.Client, Send: u.c.Send})
+			resp := u.service.Open(uiservice.OpenArgs{ServiceArgs: withTrace(base, f.Trace), Session: f.Session, Page: f.Page, Params: f.Params, Client: f.Client, Send: u.c.Send})
 			if resp.Common.Code >= 300 {
 				u.c.Send(ui.ErrorFrame{Type: "ui.error", Session: f.Session, Code: resp.Common.Code, Message: resp.Common.Message, ErrorCode: resp.Common.ErrorCode})
 				return
 			}
 			u.mu.Lock()
 			u.sessions[f.Session] = resp.Session
+			u.tenants[f.Session] = base
 			u.mu.Unlock()
 		}()
 	case "ui.event":
@@ -119,7 +141,7 @@ func (u *uiConn) Handle(frameType string, raw json.RawMessage) {
 			return
 		}
 		if s := u.session(f.Session); s != nil {
-			u.service.Event(uiservice.EventArgs{ServiceArgs: u.args(f.Trace), Session: s, Handler: f.Handler, Path: f.Path, Payload: f.Payload})
+			u.service.Event(uiservice.EventArgs{ServiceArgs: u.sessionArgs(f.Session, f.Trace), Session: s, Handler: f.Handler, Path: f.Path, Payload: f.Payload})
 		} else {
 			u.c.Send(ui.ErrorFrame{Type: "ui.error", Session: f.Session, Code: 404, Message: "this session is not open", ErrorCode: "session_not_open"})
 		}
@@ -136,12 +158,14 @@ func (u *uiConn) Handle(frameType string, raw json.RawMessage) {
 		if json.Unmarshal(raw, &f) != nil {
 			return
 		}
+		args := u.sessionArgs(f.Session, "")
 		u.mu.Lock()
 		s := u.sessions[f.Session]
 		delete(u.sessions, f.Session)
+		delete(u.tenants, f.Session)
 		u.mu.Unlock()
 		if s != nil {
-			u.service.Close(uiservice.CloseArgs{ServiceArgs: u.c.Args(), Session: s, Forget: true})
+			u.service.Close(uiservice.CloseArgs{ServiceArgs: args, Session: s, Forget: true})
 		}
 	}
 }
@@ -154,10 +178,14 @@ func (u *uiConn) session(id string) *ui.Session {
 
 func (u *uiConn) Close() {
 	u.mu.Lock()
-	open := u.sessions
-	u.sessions = map[string]*ui.Session{}
+	open, tenants := u.sessions, u.tenants
+	u.sessions, u.tenants = map[string]*ui.Session{}, map[string]features.ServiceArgs{}
 	u.mu.Unlock()
-	for _, s := range open {
-		u.service.Close(uiservice.CloseArgs{ServiceArgs: u.c.Args(), Session: s})
+	for id, s := range open {
+		args, ok := tenants[id]
+		if !ok {
+			args = u.c.Args()
+		}
+		u.service.Close(uiservice.CloseArgs{ServiceArgs: args, Session: s})
 	}
 }

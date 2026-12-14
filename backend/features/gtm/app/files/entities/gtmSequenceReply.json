@@ -1,0 +1,144 @@
+{
+  "id": "gtmSequenceReply",
+  "name": "Sequence reply",
+  "owner": "app:gtm",
+  "description": "A reply to a sequence email (forge 62e-3), id rp-<connection>-<UIDVALIDITY>-<UID>: matched by its In-Reply-To or References, classified by the reply classifier, kept with what it was and why; written by the Go to market app.",
+  "titleField": "subject",
+  "storage": {
+    "projection": "sql"
+  },
+  "fields": [
+    {
+      "id": "send",
+      "name": "Email",
+      "type": "relation",
+      "description": "The sequence email it answers",
+      "relation": {
+        "entity": "gtmSequenceSend"
+      }
+    },
+    {
+      "id": "enrollment",
+      "name": "Enrollment",
+      "type": "relation",
+      "description": "The enrollment",
+      "relation": {
+        "entity": "gtmEnrollment"
+      }
+    },
+    {
+      "id": "sequence",
+      "name": "Sequence",
+      "type": "relation",
+      "description": "The sequence",
+      "relation": {
+        "entity": "gtmSequence"
+      }
+    },
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The CRM contact",
+      "relation": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "type": "text",
+      "description": "The rep whose mailbox it arrived in (user id)"
+    },
+    {
+      "id": "from",
+      "name": "From",
+      "type": "text",
+      "description": "Who wrote it"
+    },
+    {
+      "id": "subject",
+      "name": "Subject",
+      "type": "text",
+      "description": "Its subject",
+      "searchable": true
+    },
+    {
+      "id": "snippet",
+      "name": "Snippet",
+      "type": "longText",
+      "description": "The start of its text"
+    },
+    {
+      "id": "messageId",
+      "name": "Message-ID",
+      "type": "text",
+      "description": "Its Message-ID"
+    },
+    {
+      "id": "receivedAt",
+      "name": "Received at",
+      "type": "dateTime",
+      "description": "When it was read"
+    },
+    {
+      "id": "class",
+      "name": "Class",
+      "type": "enum",
+      "description": "What the classifier made of it",
+      "options": [
+        {
+          "id": "interested",
+          "name": "Interested"
+        },
+        {
+          "id": "notNow",
+          "name": "Not now"
+        },
+        {
+          "id": "notFit",
+          "name": "Not a fit"
+        },
+        {
+          "id": "unsubscribe",
+          "name": "Unsubscribe"
+        },
+        {
+          "id": "outOfOffice",
+          "name": "Out of office"
+        },
+        {
+          "id": "bounce",
+          "name": "Bounce"
+        }
+      ]
+    },
+    {
+      "id": "until",
+      "name": "Until",
+      "type": "date",
+      "description": "The date a not-now or out-of-office reply names"
+    },
+    {
+      "id": "reason",
+      "name": "Reason",
+      "type": "text",
+      "description": "The classifier's reason"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_enrollment",
+      "fields": [
+        "enrollment"
+      ]
+    },
+    {
+      "id": "by_sequence_class",
+      "fields": [
+        "sequence",
+        "class"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "id": "fn-billing-findInvoice",
+  "name": "Find invoices",
+  "description": "Invoices the caller may read (forge 55c), newest first, at most 50: by number (any part of it), customer (a CRM company's id) and status (draft, open, partial, paid, void, or overdue: open or partly paid past its due date), each with its customer's name, dates, total, paid and balance.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "number",
+            "type": "string",
+            "description": "Any part of the number, such as 1042"
+          },
+          {
+            "id": "customer",
+            "type": "string",
+            "description": "A CRM company's id"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "description": "draft, open, partial, paid, void or overdue"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let c = string(customer ?? \"\");\n{where: c != \"\" ? {customer: c} : {}, limit: 1000, expand: [\"customer\"]}"
+      }
+    },
+    {
+      "id": "found",
+      "type": "records.query",
+      "title": "The invoices",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "rows",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let today = string(clock)[0:10];\nlet st = string(status ?? \"\");\nlet n = lower(string(number ?? \"\"));\nlet picked = filter(invoices ?? [], {\n  (n == \"\" || lower(string(#.number ?? \"\")) contains n) \u0026\u0026\n  (st == \"\" || (st == \"overdue\" ? (string(#.status ?? \"\") in [\"open\", \"partial\"] \u0026\u0026 string(#.due ?? \"9999\") \u003c today) : string(#.status ?? \"\") == st))});\nlet newest = sortBy(picked, -int(#.seq ?? 0));\n{count: len(picked), invoices: map(newest[0:min(50, len(newest))], ({id: string(#._id), number: string(#.number ?? \"\"), customer: string(#.customer ?? \"\"),\n  customerName: string(#._expanded?.customer?._title ?? \"\"), date: string(#.date ?? \"\"), due: string(#.due ?? \"\"), status: string(#.status ?? \"\"),\n  total: string(#.total ?? \"0.00\"), paid: string(#.paid ?? \"0.00\"), balance: string(#.balance ?? \"0.00\"),\n  overdue: string(#.status ?? \"\") in [\"open\", \"partial\"] \u0026\u0026 string(#.due ?? \"9999\") \u003c today}))}"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "found",
+            "type": "json",
+            "description": "{count, invoices: [{id, number, customer, customerName, date, due, status, total, paid, balance, overdue}]}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "customer"
+      },
+      "to": {
+        "node": "q",
+        "pin": "customer"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "records"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "invoices"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "number"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "number"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "status"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "rows",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rows",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "found"
+      }
+    }
+  ]
+}

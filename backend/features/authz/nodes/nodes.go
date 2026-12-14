@@ -7,6 +7,7 @@ package authznodes
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -26,10 +27,16 @@ const (
 	GrantID   = "authz.grantRole"
 	RevokeID  = "authz.revokeRole"
 	HasRoleID = "authz.hasRole"
+	// TenantRolesID is Tenant roles (forge 68a-2).
+	TenantRolesID = "authz.tenantRoles"
 	// CanID tells whether the run's principal holds an action (forge 15b)
 	CanID = "authz.can"
+	// MayUseAgentID tells whether the run's principal may run an agent (forge 49a-2)
+	MayUseAgentID = "authz.mayUseAgent"
 	// GrantsID lists the grants on an entity type's records (forge 18a)
 	GrantsID = "authz.grants"
+	// AgentsToUseID lists the agents the run's principal may run (forge 49e-3)
+	AgentsToUseID = "authz.agentsToUse"
 )
 
 var kinds = []string{livenodes.KindAction, livenodes.KindTrigger, uinodes.KindHandler, cognition.KindFunction, cognition.KindAgent}
@@ -38,7 +45,7 @@ var inPins = []cognition.Pin{
 	cognition.ExecPin(cognition.Then, ""),
 	{ID: "agent", Name: "Agent", Type: "string", Optional: true, Description: "The agent's id (its record's id), or agent:<id>"},
 	{ID: "user", Name: "User", Type: "string", Optional: true, Description: "A user's id, in place of an agent (forge 07o)"},
-	cognition.DataPin("role", "Role", "string", "The role: an app role's id in its manifest (mailSender), or a role's id"),
+	cognition.DataPin("role", "Role", "string", "The role: an app role's id in its manifest (mailSender), another app's as <app>:<role> (crm:rep, forge 50a-1), or a role's id"),
 	{ID: "entity", Name: "Entity", Type: "string", Optional: true, Description: "With Record, the entity type of the one record it is granted on"},
 	{ID: "record", Name: "Record", Type: "string", Optional: true, Description: "The id of the one record it is granted on, e.g. a mail account"},
 	{ID: "resource", Name: "Resource", Type: "string", Optional: true, Description: "A resource path in place of a record; the tenant when neither is given"},
@@ -46,6 +53,7 @@ var inPins = []cognition.Pin{
 
 // Contribute registers the nodes.
 func Contribute(reg *extensions.Registry) {
+	contributeTenantRoles(reg)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: CanID, Source: source, Order: 975}, Title: "May", Category: "Access",
 		Description: "Whether the run's principal holds an action on a resource (the tenant when none is given), as authz.Check decides it (forge 15b): for a page to show a control only to those who may use it, such as the agent editor's Customize, which needs cognition.write and cognition.publish. The server still checks every command; this only decides what to show.",
@@ -68,6 +76,65 @@ func Contribute(reg *extensions.Registry) {
 				return cognition.Values{"allowed": false}, "", nil
 			}
 			return cognition.Values{"allowed": authz.Check(x.Context(), x.Principal, action, resource).Err(action, resource) == nil}, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: MayUseAgentID, Source: source, Order: 976}, Title: "May use agent", Category: "Access",
+		Description: "Whether the run's principal may run an agent, as Enqueue job's and Call graph's As agent decide it (forge 49a-2): its creator, an app whose records define it, or whoever holds agent.use on its record. For a command to refuse with its own words before it enqueues work as the agent.",
+		Example:     "May use agent with the assignment's agent, before Enqueue job runs its turn as it",
+		Tags:        []string{"rbac", "permission", "access", "agent"},
+		Pins: cognition.Pins{
+			In:  []cognition.Pin{cognition.DataPin("agent", "Agent", "string", "The agent's id (its record's id), or agent:<id>")},
+			Out: []cognition.Pin{cognition.DataPin("allowed", "Allowed", "bool", "Whether the principal may run it"), cognition.DataPin("reason", "Reason", "string", "Why not, when it may not; empty when it may")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			s, _ := cognition.Get[string](in, "agent")
+			id, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimSpace(s), "agent:"), 10, 64)
+			if err != nil || id == 0 {
+				return cognition.Values{"allowed": false, "reason": "there is no agent " + strconv.Quote(s)}, "", nil
+			}
+			if _, err := authz.MayUseAgent(x.Context(), x.Principal, id); err != nil {
+				return cognition.Values{"allowed": false, "reason": "you may not run agent " + s}, "", nil
+			}
+			return cognition.Values{"allowed": true, "reason": ""}, "", nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: AgentsToUseID, Source: source, Order: 977}, Title: "Agents to use", Category: "Access",
+		Description: "The tenant's agents the run's principal may run, as May use agent decides it (forge 49e-3), each with what its record says it does: for a lead agent to give work to others by their descriptions. An agent's own run lists itself too, marked self.",
+		Example:     "Agents to use, for the Lead's agents tool, which the model reads before it spawns sub-assignments",
+		Tags:        []string{"rbac", "agent", "delegate", "list"},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{{ID: "entity", Name: "Entity", Type: "string", Optional: true, Description: "Only agents whose records are of this entity type; every type when empty"}},
+			Out: []cognition.Pin{cognition.DataPin("agents", "Agents", "json",
+				"[{id, name, entity, app, description, self}], at most 100, by name; description is the record's description, purpose or instructions, cut to 400 characters")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			entity, _ := cognition.Get[string](in, "entity")
+			all, err := authz.ListAgents(x.Context(), x.Principal.TenantID)
+			if err != nil {
+				return nil, "", err
+			}
+			out := []any{}
+			for _, a := range all {
+				if len(out) >= 100 {
+					break
+				}
+				if e := strings.TrimSpace(entity); e != "" && a.Entity != e {
+					continue
+				}
+				full, err := authz.MayUseAgent(x.Context(), x.Principal, a.ID)
+				if err != nil {
+					continue
+				}
+				out = append(out, map[string]any{
+					"id": strconv.FormatUint(a.ID, 10), "name": a.Name, "entity": a.Entity, "app": a.App,
+					"description": agentDescription(full.Record),
+					"self":        x.Principal.Kind == features.PrincipalAgent && x.Principal.AgentID == a.ID,
+				})
+			}
+			sortByName(out)
+			return cognition.Values{"agents": out}, "", nil
 		},
 	})
 	cognition.Nodes.Register(reg, cognition.NodeType{
@@ -140,7 +207,7 @@ func Contribute(reg *extensions.Registry) {
 		Examples:    cognition.ConfigExample(GrantsID, `{}`),
 		Tags:        []string{"rbac", "share", "permission", "grants"},
 		Kinds:       kinds, Volatile: true,
-		Sample:      cognition.Values{"grants": []any{}},
+		Sample: cognition.Values{"grants": []any{}},
 		Pins: cognition.Pins{In: []cognition.Pin{
 			cognition.DataPin("entity", "Entity", "string", "The entity type whose records' grants are listed"),
 			{ID: "record", Name: "Record", Type: "string", Optional: true, Description: "One record's id; every record of the type when empty"},
@@ -180,6 +247,43 @@ func Contribute(reg *extensions.Registry) {
 			}
 			record, _ := cognition.Get[string](in, "record")
 			return cognition.Values{"has": authz.HasRole(x.Context(), x.Principal, role, record)}, "", nil
+		},
+	})
+}
+
+// contributeTenantRoles registers Tenant roles (forge 68a-2).
+func contributeTenantRoles(reg *extensions.Registry) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: TenantRolesID, Source: source, Order: 963}, Title: "Tenant roles", Category: "Access",
+		Description: "The tenant roles a person holds on their tenant (built-in, custom and contributed, by id as text) and whether they are a member rather than a guest (forge 68a-2), for an app that gives something to everyone holding a role, such as a Nexus space's audiences, checked at each request. The run's principal by default; another person's (the user input) only for an app's own principal or the service, as a trigger acting for that person. A guest holds none here.",
+		Example:     "Tenant roles of the sender, then the space's audiences matched against them",
+		Examples:    cognition.ConfigExample(TenantRolesID, `{}`),
+		Tags:        []string{"rbac", "role", "audience", "tenant"},
+		Kinds:       append([]string{livenodes.KindCommand, livenodes.KindQuery}, kinds...),
+		Sample:      cognition.Values{"roles": []any{"8"}, "member": true},
+		Pins: cognition.Pins{In: []cognition.Pin{
+			{ID: "user", Name: "User", Type: "string", Optional: true, Description: "Another person's user id; the run's principal when empty"},
+		}, Out: []cognition.Pin{
+			cognition.DataPin("roles", "Roles", "json", "The ids of the tenant roles held on the tenant, as text"),
+			cognition.DataPin("member", "Member", "bool", "Whether they are a member of the tenant, not a guest"),
+		}},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			p := x.Principal
+			if u, _ := cognition.Get[string](in, "user"); strings.TrimSpace(u) != "" && strings.TrimSpace(u) != strconv.FormatUint(p.UserID, 10) {
+				if p.Kind != features.PrincipalApp && p.Kind != features.PrincipalService {
+					return cognition.Values{"roles": []any{}, "member": false}, "", nil
+				}
+				id, err := strconv.ParseUint(strings.TrimSpace(u), 10, 64)
+				if err != nil {
+					return cognition.Values{"roles": []any{}, "member": false}, "", nil
+				}
+				p = authz.MarkGuest(x.Context(), features.Principal{Kind: features.PrincipalUser, UserID: id, TenantID: p.TenantID})
+			}
+			roles := []any{}
+			for _, r := range authz.TenantRoles(x.Context(), p) {
+				roles = append(roles, r)
+			}
+			return cognition.Values{"roles": roles, "member": authz.IsMember(p)}, "", nil
 		},
 	})
 }
@@ -316,6 +420,15 @@ func prepare(x *cognition.Exec, in cognition.Values) (*authz.Policy, grantArgs, 
 	if n, err := strconv.ParseUint(name, 10, 64); err == nil {
 		a.role, found = roles[n]
 	}
+	if appID, role, ok := strings.Cut(name, ":"); !found && ok && appID != "" && role != "" {
+		// Another app's role as <app>:<role> (forge 50a-1: a workflow's
+		// agent is given crm:rep by its publisher)
+		for _, r := range roles {
+			if r.App == appID && r.AppRole == role && r.TenantID == x.Principal.TenantID {
+				a.role, found = r, true
+			}
+		}
+	}
 	if !found {
 		// An app role by its manifest id: the running graph's app's first
 		for _, r := range roles {
@@ -331,4 +444,25 @@ func prepare(x *cognition.Exec, in cognition.Values) (*authz.Policy, grantArgs, 
 		return nil, a, fail("%s cannot be granted on %s", a.role.Name, a.resource)
 	}
 	return pol, a, nil
+}
+
+// agentDescription is what an agent's record says it does, for a model
+// choosing whom to give work to.
+func agentDescription(r map[string]any) string {
+	for _, k := range []string{"description", "purpose", "instructions"} {
+		if v, ok := r[k].(string); ok && strings.TrimSpace(v) != "" {
+			v = strings.TrimSpace(v)
+			if rs := []rune(v); len(rs) > 400 {
+				v = string(rs[:400]) + "…"
+			}
+			return v
+		}
+	}
+	return ""
+}
+
+func sortByName(l []any) {
+	sort.SliceStable(l, func(i, j int) bool {
+		return strings.ToLower(l[i].(map[string]any)["name"].(string)) < strings.ToLower(l[j].(map[string]any)["name"].(string))
+	})
 }

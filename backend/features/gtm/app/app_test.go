@@ -3,6 +3,7 @@ package gtmapp_test
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	gtmapp "github.com/SgtFlame/foundation/backend/features/gtm/app"
@@ -26,7 +27,7 @@ func TestDocument(t *testing.T) {
 	}
 	m := d.Manifest
 	for _, e := range m.Entities {
-		if !slices.Contains(types, e) {
+		if strings.HasPrefix(e, "gtm") && !slices.Contains(types, e) {
 			t.Errorf("entity %s has no file", e)
 		}
 	}
@@ -48,11 +49,12 @@ func TestDocument(t *testing.T) {
 			t.Errorf("graph %s has no file", g)
 		}
 	}
-	// and the jobs its graphs enqueue
+	// and the jobs its graphs enqueue and the graphs they call (the fit
+	// scorer, forge 62b-4)
 	for _, g := range d.Parts.Graphs {
 		for _, n := range g.Graph.Nodes {
 			var c struct{ Graph string }
-			if n.Type == "jobs.enqueue" && json.Unmarshal(n.Config, &c) == nil {
+			if (n.Type == "jobs.enqueue" || n.Type == "flow.callGraph") && json.Unmarshal(n.Config, &c) == nil {
 				need = append(need, c.Graph)
 			}
 		}

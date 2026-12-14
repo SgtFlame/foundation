@@ -3,6 +3,9 @@ package liveservice
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"strconv"
+	"sync/atomic"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/live"
@@ -132,6 +135,66 @@ type Socket interface {
 type ServeArgs struct {
 	features.ServiceArgs // the connection's principal; Ctx ends it
 	Socket               Socket
+	// Guests makes it a guest's connection (forge 68d-1): the principal is
+	// a guest session's (no tenant), and each frame names the tenant it
+	// runs in, allowed only where Guests says the user is a guest.
+	Guests Guests
+}
+
+// Guests tells whether a user is a guest of a tenant now (forge 68d-1),
+// read again for every frame so a removed membership is refused at once.
+type Guests interface {
+	Guest(ctx context.Context, user, tenant uint64) bool
+}
+
+// Global tells how a member reaches the global tenant (forge 68e-1): as
+// its guest, after opening one of its spaces, or as a holder of the
+// Global spaces administrator role, who acts there without membership.
+type Global interface {
+	Reach(ctx context.Context, user uint64) (guest, admin bool)
+}
+
+var global atomic.Pointer[Global]
+
+// SetGlobal sets who answers for the global tenant (wired by serve); nil
+// forgets it, and a member's frame then never reaches it.
+func SetGlobal(g Global) {
+	if g == nil {
+		global.Store(nil)
+		return
+	}
+	global.Store(&g)
+}
+
+// GlobalReach is the answer SetGlobal set, or nil.
+func GlobalReach() Global {
+	if g := global.Load(); g != nil {
+		return *g
+	}
+	return nil
+}
+
+// MemberArgs is what a member's request naming tenant runs as (forge
+// 68e-1; exported in forge 68f-2 for REST requests such as opening a
+// global space's document): its own principal, but for the global tenant,
+// where it runs as the member's guest there or as a Global spaces
+// administrator, and is refused (not_a_guest) otherwise. Other tenants
+// named are ignored.
+func MemberArgs(args features.ServiceArgs, tenant string) (features.ServiceArgs, *features.ServiceResponse) {
+	p := args.Principal
+	id, err := strconv.ParseUint(tenant, 10, 64)
+	if err != nil || id != features.GlobalTenantID || p.TenantID == id || p.Kind != features.PrincipalUser {
+		return args, nil
+	}
+	if g := GlobalReach(); g != nil {
+		guest, admin := g.Reach(args.Context(), p.UserID)
+		if admin || guest {
+			out := args
+			out.Principal = features.Principal{Kind: features.PrincipalUser, UserID: p.UserID, TenantID: id, Guest: guest && !admin}
+			return out, nil
+		}
+	}
+	return args, args.Fail(http.StatusForbidden, live.Log.Tags("connection").Code("not_a_guest").Public("open one of its spaces first").Errorf("user %d does not reach the global tenant", p.UserID))
 }
 
 // ServeResponse is returned once the connection ends.

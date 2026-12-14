@@ -205,6 +205,9 @@ type Job struct {
 	App string `json:"app,omitempty"`
 	// As is who the job runs as: the command's principal.
 	As features.PrincipalRef `json:"as"`
+	// WallSeconds, when set, is how long its run may last, in place of the
+	// cognition section's maxWallSeconds (forge 49a-3: an agent's turn).
+	WallSeconds int `json:"wallSeconds,omitempty"`
 }
 
 // Outbox holds the jobs a decision enqueues, shared by the decision's
@@ -246,6 +249,11 @@ type Decision struct {
 	// on (forge 19a), "" for main: Target is the part's own id, State
 	// and Read the parts as the branch has them.
 	Branch string
+	// Command is the command being decided (its type as the bus resolved
+	// it, an installed app's <appId>.<name>), so what a command graph's
+	// record writes decide can tell which command wrote them (forge 55a,
+	// records.Access.Commands).
+	Command string
 	// Read is another target's state in a projection (nil when it has
 	// none), for a command whose events change it: the commit then expects
 	// it unchanged since, as it does the command's own target.
@@ -336,6 +344,11 @@ type Command struct {
 	// arguments may hold what a tool call must not record, such as a
 	// connection's secrets (forge 07c).
 	NoTool bool
+	// Guests may send it (forge 68d-1): a guest's command is refused
+	// before authz unless its command is marked, so a command that forgets
+	// a row rule still never reaches a guest. An installed app marks the
+	// commands whose action a manifest role with guests: true holds.
+	Guests bool
 	// Action is the authz action it needs, checked on Resource (the
 	// principal's tenant when nil).
 	Action   string
@@ -414,6 +427,8 @@ type Call struct {
 	Title       string
 	Description string
 	Run         func(c CallRun) *features.ServiceResponse
+	// Guests may make it (forge 68d-1), as Command.Guests.
+	Guests bool
 }
 
 // Conn is what a live connection offers its extensions.
@@ -426,6 +441,11 @@ type Conn interface {
 	// OnBinary routes the connection's binary frames on channel to fn.
 	OnBinary(channel uint32, fn func(payload []byte))
 	CloseChannel(channel uint32)
+	// ArgsFor is the args a frame naming tenant runs with (forge 68d-1): a
+	// member's connection's own, whatever it names; on a guest's
+	// connection the guest's in that tenant, refused (not_a_guest) where
+	// they are no guest.
+	ArgsFor(tenant string) (features.ServiceArgs, *features.ServiceResponse)
 }
 
 // Extension handles its own frame types on every connection. Attach is
@@ -435,6 +455,9 @@ type Extension struct {
 	extensions.Descriptor
 	Frames []string
 	Attach func(c Conn) ConnHandler
+	// Guests attaches it to guests' connections too (forge 68d-1); their
+	// frames then name a tenant, read with Conn.ArgsFor.
+	Guests bool
 }
 
 // ConnHandler is an extension's state on one connection.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -108,6 +109,11 @@ func MayUseAgent(ctx context.Context, p features.Principal, id uint64) (AgentInf
 		// (forge 7m); the agent stays held to its own grants
 		return a, nil
 	case p.Kind == features.PrincipalAgent && p.AgentID == a.ID:
+		return a, nil
+	case p.Kind == features.PrincipalApp && p.App != "" && appRuns(p.App, a.ID):
+		// An app runs an agent that holds one of its roles marked appRuns
+		// (forge 49e-3: the Assignments app wakes a parent's agent when a
+		// child on another agent ends); the agent stays held to its grants
 		return a, nil
 	}
 	return a, Check(ctx, p, "agent.use", a.Resource).Err("agent.use", a.Resource)
@@ -261,7 +267,8 @@ func recordRule(id string) string {
 // IsOwner tells whether p is a user holding the tenant's Owner role on its
 // tenant, or the Super Administrator (forge 07o: row rules test it with
 // principal.owner, so an app can let Owners read what Administrators may
-// not without a grant).
+// not without a grant). In the global tenant, a Global spaces
+// administrator is its Owner (forge 68r-1).
 func IsOwner(ctx context.Context, p features.Principal) bool {
 	pol := installed.Load()
 	if pol == nil || p.Kind != features.PrincipalUser {
@@ -278,6 +285,8 @@ func IsOwner(ctx context.Context, p features.Principal) bool {
 		case g.RoleID == RoleSuperAdmin:
 			return true
 		case g.RoleID == RoleOwner && len(path) == 1 && path[0] == tenant:
+			return true
+		case g.RoleID == RoleGlobalSpacesAdmin && p.TenantID == features.GlobalTenantID && !p.Guest && len(path) == 1 && path[0] == tenant:
 			return true
 		}
 	}
@@ -310,4 +319,47 @@ func MayRemember(p features.Principal, user uint64) error {
 		return nil
 	}
 	return log.Code("memory_refused").Public("No one's memory may be searched here").Errorf("a %s principal cannot name whose memory an agent searches", p.Kind)
+}
+
+// appRuns tells whether the agent holds a grant of one of app's roles that
+// lets the app run it (Role.AppRuns, forge 49e-3).
+func appRuns(app string, agent uint64) bool {
+	pol := Installed()
+	if pol == nil {
+		return false
+	}
+	roles, err := pol.Roles()
+	if err != nil {
+		return false
+	}
+	grants, err := pol.GrantsOfAgent(agent)
+	if err != nil {
+		return false
+	}
+	for _, g := range grants {
+		if r, ok := roles[g.RoleID]; ok && r.App == app && r.AppRuns {
+			return true
+		}
+	}
+	return false
+}
+
+// Owners are the users holding the tenant's Owner role on it (forge 68c-2:
+// told once a day when the space guests allowance is full).
+func Owners(tenant uint64) []uint64 {
+	pol := installed.Load()
+	if pol == nil {
+		return nil
+	}
+	grants, err := pol.GrantsOn(nil, Resource("tenant", tenant), false)
+	if err != nil {
+		return nil
+	}
+	var out []uint64
+	for _, g := range grants {
+		if g.RoleID == RoleOwner && g.UserID != 0 && !slices.Contains(out, g.UserID) {
+			out = append(out, g.UserID)
+		}
+	}
+	return out
 }

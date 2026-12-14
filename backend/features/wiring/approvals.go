@@ -9,6 +9,8 @@ import (
 	approvalsnodes "github.com/SgtFlame/foundation/backend/features/approvals/nodes"
 	approvalspublic "github.com/SgtFlame/foundation/backend/features/approvals/public"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
+	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
+	"github.com/SgtFlame/foundation/backend/features/connectors/oauth"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/gin-gonic/gin"
 )
@@ -30,7 +32,23 @@ func init() {
 			approvalspublic.Register(router, func() approvalspublic.Deps {
 				return approvalspublic.Deps{Records: env.RecordDeps(), JetStream: env.JetStreamFor, Send: func(ctx context.Context, l approvalspublic.Link, to, code string) error {
 					return sendReviewCode(env, ctx, l, to, code)
-				}}
+				},
+					// a client connects an account from the page (forge 66d-4a)
+					SignIn: func(ctx context.Context, tenant uint64, connection, returnTo, nonce string) (string, error) {
+						return oauth.StartHandoff(ctx, env.OAuthDeps(), tenant, connection, returnTo, nonce)
+					},
+					SignedIn: func(ctx context.Context, tenant uint64, connection string) (string, bool) {
+						cd := env.Connections()
+						if cd.Projections == nil {
+							return "", false
+						}
+						c, ok, err := connections.Get(ctx, cd.Projections, tenant, connection)
+						if err != nil || !ok || c.Secrets[connections.OAuthSecret] == "" {
+							return "", false
+						}
+						return c.Account, true
+					},
+				}
 			})
 		},
 	})

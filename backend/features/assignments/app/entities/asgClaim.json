@@ -1,0 +1,103 @@
+{
+  "id": "asgClaim",
+  "name": "Claim",
+  "owner": "app:assignments",
+  "description": "An assignment's claim on an item of a board (forge 49e-2), <board>-c-<slug of the item>: committed by expected sequence, so two assignments of a tree never take the same item; released by its holder, or by the app when the holder ends.",
+  "titleField": "item",
+  "fields": [
+    {
+      "id": "board",
+      "name": "Board",
+      "type": "relation",
+      "description": "Where",
+      "required": true,
+      "relation": {
+        "entity": "asgBoard"
+      }
+    },
+    {
+      "id": "root",
+      "name": "Tree",
+      "type": "text",
+      "description": "The board's tree"
+    },
+    {
+      "id": "item",
+      "name": "Item",
+      "type": "text",
+      "description": "What is claimed, in the claimant's words",
+      "required": true
+    },
+    {
+      "id": "assignment",
+      "name": "Held by",
+      "type": "text",
+      "description": "The assignment holding it"
+    },
+    {
+      "id": "agent",
+      "name": "Agent",
+      "type": "text",
+      "description": "Its agent"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "held or released",
+      "required": true,
+      "options": [
+        {
+          "id": "held",
+          "name": "Held"
+        },
+        {
+          "id": "released",
+          "name": "Released"
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "name": "Agents",
+      "type": "json",
+      "description": "The board's agents when it was claimed"
+    },
+    {
+      "id": "people",
+      "name": "People",
+      "type": "json",
+      "description": "The board's people when it was claimed"
+    },
+    {
+      "id": "at",
+      "name": "Claimed",
+      "type": "dateTime",
+      "description": "When it was last claimed"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_root",
+      "fields": [
+        "root"
+      ]
+    },
+    {
+      "id": "by_assignment",
+      "fields": [
+        "assignment"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (principal.kind == 'agent' && any(record.agents ?? [], string(#) == principal.agent)) || (principal.kind == 'user' && any(record.people ?? [], string(#) == principal.user)) || principal.hasRole('boardMember', record.board)",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (principal.kind == 'agent' && any(record.agents ?? [], string(#) == principal.agent)) || (principal.kind == 'user' && any(record.people ?? [], string(#) == principal.user)) || principal.hasRole('boardMember', record.board)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || (principal.kind == 'agent' && any(record.agents ?? [], string(#) == principal.agent)) || (principal.kind == 'user' && any(record.people ?? [], string(#) == principal.user)) || principal.hasRole('boardMember', record.board)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'",
+    "commands": [
+      "assignments.board.claim",
+      "assignments.board.release"
+    ]
+  }
+}

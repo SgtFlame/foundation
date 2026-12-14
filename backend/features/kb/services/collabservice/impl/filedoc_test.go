@@ -36,7 +36,9 @@ func (p pageLike) Access(args features.ServiceArgs) (bool, *features.ServiceResp
 // A file opened as a page and as a file is one room, which lets in whom
 // either way lets in (forge 35a-3).
 func TestFileDocumentSharesTheFileRoom(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	volume := filepath.Join(root, "vol")
 	file := filepath.Join(volume, "page.doc.json")
 	_ = os.MkdirAll(volume, 0o755)
@@ -47,7 +49,7 @@ func TestFileDocumentSharesTheFileRoom(t *testing.T) {
 			return pageLike{file: file}, nil
 		}}, kind == "page"
 	}
-	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()), WithDocumentKinds(kinds))
+	s := newService(WithRoot(base), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()), WithDocumentKinds(kinds))
 	guest := features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: 7, TenantID: features.LocalTenantID}}
 	byPage := s.OpenDoc(collabservice.OpenDocArgs{ServiceArgs: guest, Kind: "page", Ref: json.RawMessage(`{}`)})
 	if byPage.Common.Code != 200 || !byPage.ReadOnly {
@@ -83,7 +85,9 @@ func (suggester) SuggestOnly(args features.ServiceArgs) bool { return args.Princ
 // they hold only suggestions; one holding more resets the room and drops
 // it with 403 suggestions_only (forge 35b-3).
 func TestSuggestOnlySaves(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	volume := filepath.Join(root, "vol")
 	file := filepath.Join(volume, "page.doc.json")
 	_ = os.MkdirAll(volume, 0o755)
@@ -95,7 +99,7 @@ func TestSuggestOnlySaves(t *testing.T) {
 			return suggester{pageLike{file: file}}, nil
 		}}, kind == "page"
 	}
-	s := newService(WithRoot(root), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()), WithDocumentKinds(kinds))
+	s := newService(WithRoot(base), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()), WithDocumentKinds(kinds))
 	commenter := features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: 7, TenantID: features.LocalTenantID}}
 	open := s.OpenDoc(collabservice.OpenDocArgs{ServiceArgs: commenter, Kind: "page", Ref: json.RawMessage(`{}`)})
 	if open.Common.Code != 200 || !open.ReadOnly || !open.SuggestOnly {

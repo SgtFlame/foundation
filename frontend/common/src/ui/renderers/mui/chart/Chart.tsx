@@ -155,7 +155,7 @@ export default function MuiChart(p: RendererProps) {
       )
     } else {
       chart = (
-        <BarChart data={data}>
+        <BarChart data={data} stackOffset={stacked ? 'sign' : undefined}>
           {common}
           {series.map((s, i) => (
             // At most 120px wide, so one month is a bar and not a wall

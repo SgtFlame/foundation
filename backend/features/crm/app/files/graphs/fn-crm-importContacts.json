@@ -1,7 +1,7 @@
 {
   "id": "fn-crm-importContacts",
   "name": "Import contacts",
-  "description": "Imports up to 500 contacts as one batch through record.upsert, matched on email (trimmed and lower-cased first), so importing the same people again updates them rather than adding them twice. Rows without an email are refused. Every row commits or none does; send more than 500 as several calls.",
+  "description": "Imports up to 500 contacts as one batch through record.upsert, matched on email (trimmed and lower-cased first), so importing the same people again updates them rather than adding them twice. Rows without an email are refused. Every row commits or none does; send more than 500 as several calls. With verify (forge 62k-3), each email is checked first without a provider (Verify email): invalid and throwaway addresses are skipped and listed with why, never imported, and the rest keep their emailStatus. With enrich, every imported contact is marked for enrichment, so the CRM looks each up at the data provider in its own job, within the month's budget.",
   "kind": "function",
   "version": 1,
   "owner": "app:crm",
@@ -19,19 +19,53 @@
             "id": "rows",
             "type": "json",
             "description": "The contacts, at most 500: [{name, email, phone, title, company (a company id), owner (a user id), tags, source}]"
+          },
+          {
+            "id": "verify",
+            "type": "bool",
+            "optional": true,
+            "description": "Check each email first and skip invalid or throwaway ones"
+          },
+          {
+            "id": "enrich",
+            "type": "bool",
+            "optional": true,
+            "description": "Look each imported contact up at the data provider (one lookup each, within the month's budget)"
           }
         ]
+      }
+    },
+    {
+      "id": "emails",
+      "type": "data.expression",
+      "title": "The emails to check",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "verify ?? false ? map(rows ?? [], lower(trim(string(#?.email ?? \"\")))) : []"
+      }
+    },
+    {
+      "id": "check",
+      "type": "enrich.verifyEmail",
+      "title": "Check the emails",
+      "position": {
+        "x": 680,
+        "y": 0
       }
     },
     {
       "id": "plan",
       "type": "data.expression",
       "position": {
-        "x": 340,
+        "x": 1020,
         "y": 0
       },
       "config": {
-        "expr": "let rs = rows ?? [];\nlet blank = filter(map(rs, ({row: #index, email: trim(string(#.email ?? \"\"))})), #.email == \"\");\n{problem: len(rs) == 0 ? \"give the rows to import\" : len(rs) \u003e 500 ? \"at most 500 rows at once; send the rest in another call\"\n  : len(blank) \u003e 0 ? \"every contact needs an email to match on; rows without one: \" + join(map(blank, string(#.row)), \", \") : \"\",\n args: {entity: \"crmContact\", match: \"email\",\n   rows: map(rs, fromPairs(concat(filter(toPairs(#), #[0] != \"email\"), [[\"email\", lower(trim(string(#.email ?? \"\")))]])))},\n count: len(rs)}",
+        "expr": "let inRows = rows ?? [];\nlet checked = verify ?? false ? (results ?? []) : [];\nlet verdicts = map(inRows, #index \u003c len(checked) ? checked[#index] : nil);\nlet bad = filter(map(inRows, ({row: #index, email: lower(trim(string(#?.email ?? \"\"))), v: verdicts[#index]})), #.v != nil \u0026\u0026 #.email != \"\" \u0026\u0026 string(#.v.status) in [\"invalid\", \"disposable\"]);\nlet badRows = map(bad, #.row);\nlet rs = map(filter(map(inRows, ({r: #, i: #index})), !(#.i in badRows)), { let v = verdicts[#.i];\n  fromPairs(filter(concat(toPairs(#.r), [[\"emailStatus\", v != nil ? string(v.status) : nil], [\"enrichState\", enrich ?? false ? \"running\" : nil]]), #[1] != nil)) });\nlet blank = filter(map(inRows, ({row: #index, email: trim(string(#?.email ?? \"\"))})), #.email == \"\");\n{problem: len(inRows) == 0 ? \"give the rows to import\" : len(inRows) \u003e 500 ? \"at most 500 rows at once; send the rest in another call\"\n  : len(blank) \u003e 0 ? \"every contact needs an email to match on; rows without one: \" + join(map(blank, string(#.row)), \", \") : \"\",\n args: {entity: \"crmContact\", match: \"email\",\n   rows: map(rs, fromPairs(concat(filter(toPairs(#), #[0] != \"email\"), [[\"email\", lower(trim(string(#.email ?? \"\")))]])))},\n count: len(rs),\n none: len(rs) == 0,\n skipped: map(bad, ({row: #.row, email: #.email, status: string(#.v.status), reason: string(#.v?.reason ?? \"\")}))}",
         "type": "json"
       }
     },
@@ -39,7 +73,7 @@
       "id": "refusedP",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 0
       },
       "config": {
@@ -51,7 +85,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1020,
+        "x": 1700,
         "y": 0
       }
     },
@@ -59,7 +93,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 200
       },
       "config": {
@@ -71,7 +105,7 @@
       "id": "early",
       "type": "flow.return",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 0
       },
       "config": {
@@ -87,7 +121,7 @@
       "id": "args",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 400
       },
       "config": {
@@ -107,8 +141,8 @@
       "id": "send",
       "type": "live.sendCommand",
       "position": {
-        "x": 1360,
-        "y": 200
+        "x": 2380,
+        "y": 0
       },
       "config": {
         "command": "record.upsert"
@@ -118,7 +152,7 @@
       "id": "count",
       "type": "data.expression",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 600
       },
       "config": {
@@ -127,17 +161,78 @@
       }
     },
     {
+      "id": "skipped",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.skipped"
+      }
+    },
+    {
+      "id": "noneB",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.none"
+      }
+    },
+    {
+      "id": "noneIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "noneDone",
+      "type": "flow.return",
+      "title": "Every row was skipped",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "count",
+            "type": "number",
+            "description": "How many contacts were imported"
+          },
+          {
+            "id": "skipped",
+            "type": "json",
+            "description": "The rows skipped by the check: [{row, email, status, reason}]"
+          }
+        ]
+      }
+    },
+    {
       "id": "ok",
       "type": "flow.return",
       "position": {
-        "x": 1700,
+        "x": 2720,
         "y": 0
       },
       "config": {
         "outputs": [
           {
             "id": "count",
-            "type": "number"
+            "type": "number",
+            "description": "How many contacts were imported"
+          },
+          {
+            "id": "skipped",
+            "type": "json",
+            "description": "The rows skipped by the check: [{row, email, status, reason}]"
           }
         ]
       }
@@ -146,7 +241,7 @@
       "id": "refused",
       "type": "flow.return",
       "position": {
-        "x": 1700,
+        "x": 2720,
         "y": 200
       },
       "config": {
@@ -172,6 +267,66 @@
       "to": {
         "node": "plan",
         "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "verify"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "verify"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "enrich"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "enrich"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "rows"
+      },
+      "to": {
+        "node": "emails",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "verify"
+      },
+      "to": {
+        "node": "emails",
+        "pin": "verify"
+      }
+    },
+    {
+      "from": {
+        "node": "emails",
+        "pin": "value"
+      },
+      "to": {
+        "node": "check",
+        "pin": "emails"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "results"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "results"
       }
     },
     {
@@ -237,6 +392,86 @@
     {
       "from": {
         "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "noneIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneB",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "noneB",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "noneIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "noneDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneDone",
+        "pin": "count"
+      }
+    },
+    {
+      "from": {
+        "node": "skipped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noneDone",
+        "pin": "skipped"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "skipped",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "skipped"
+      }
+    },
+    {
+      "from": {
+        "node": "noneIf",
         "pin": "false"
       },
       "to": {

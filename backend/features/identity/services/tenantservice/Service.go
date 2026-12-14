@@ -101,11 +101,20 @@ type AddGuestArgs struct {
 	TenantID uint64
 	Email    string
 	Name     string
+	// Space adds a guest who only joins spaces (forge 68c-2): counted
+	// against Allowance, the tenant's space guests allowance, apart from
+	// the cap on other guests; 0 is no limit (global spaces).
+	Space     bool
+	Allowance int
 }
 
 type AddGuestResponse struct {
 	Common features.ServiceResponse
 	UserID uint64
+	// Member is true when the address is already a member's of the tenant
+	// and Space was asked (forge 68c-2): nothing was added, and UserID is
+	// the member's.
+	Member bool
 }
 
 type RemoveMemberArgs struct {

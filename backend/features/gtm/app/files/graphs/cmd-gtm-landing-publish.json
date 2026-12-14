@@ -1,0 +1,823 @@
+{
+  "id": "cmd-gtm-landing-publish",
+  "name": "gtm.landing.publish",
+  "description": "Publishes the target landing page (forge 62f-1) at /p/\u003ctenant\u003e/\u003cslug\u003e: checks its address (args slug, else its own), that no other page holds it, that it has a title and sections, and that Render landing page leaves nothing out; then copies the design into published (what visitors see until it is published again), marks it published and claims the address with a gtmLandingSlug record of that id in the same commit, so two pages cannot take one address. Publishing under a new address frees the old one.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "landing.publish",
+    "title": "Publish a landing page",
+    "description": "Publishes the target landing page (gtmLandingPage) at /p/\u003ctenant\u003e/\u003cslug\u003e, slug its own unless given. Refused while the address is invalid or another page's, the page has no title or sections, or its design has problems (each named with its path). Marketers only.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "description": "The address to publish it at (lowercase letters, digits and dashes); its own slug when left out"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "gtmLandingPage",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "slugV",
+      "type": "data.expression",
+      "title": "The address",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "lower(trim(string(args?.slug ?? \"\") != \"\" ? string(args.slug) : string(state?.slug ?? \"\")))"
+      }
+    },
+    {
+      "id": "claimId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "slugV matches \"^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$\" ? slugV : \"none\""
+      }
+    },
+    {
+      "id": "claim",
+      "type": "records.get",
+      "title": "Who holds the address",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmLandingSlug"
+      }
+    },
+    {
+      "id": "oldId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.publishedSlug ?? \"\") != \"\" \u0026\u0026 string(state?.publishedSlug ?? \"\") != slugV ? string(state.publishedSlug) : \"none\""
+      }
+    },
+    {
+      "id": "old",
+      "type": "records.get",
+      "title": "The address it was published at",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmLandingSlug"
+      }
+    },
+    {
+      "id": "secs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "state?.sections ?? []"
+      }
+    },
+    {
+      "id": "theme",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "state?.theme ?? {}"
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.title ?? \"\") != \"\" ? string(state.title) : string(state?.name ?? \"\")"
+      }
+    },
+    {
+      "id": "desc",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.description ?? \"\")"
+      }
+    },
+    {
+      "id": "render",
+      "type": "gtm.landingRender",
+      "title": "Its design drawn",
+      "position": {
+        "x": 680,
+        "y": 400
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "title": "What it becomes",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let p1 = first(problems ?? []);\n{problem: state == nil ? \"there is no landing page \" + target\n   : !(slugV matches \"^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$\") ? \"give it an address of lowercase letters, digits and dashes, such as spring-launch\"\n   : claim != nil \u0026\u0026 string(claim?.page ?? \"\") != target ? \"the address \" + slugV + \" is another page's: choose another\"\n   : trim(title) == \"\" ? \"give it a title\"\n   : len(sections ?? []) == 0 ? \"add at least one section\"\n   : p1 != nil ? \"fix its design first: \" + string(p1.path) + \": \" + string(p1.message) : \"\",\n set: {status: \"published\", slug: slugV, publishedSlug: slugV, publishedAt: now().UTC().Format(\"2006-01-02T15:04:05Z\"), publishedBy: string(user ?? \"\"),\n       published: {title: title, description: desc, sections: sections ?? [], theme: theme ?? {}}},\n claim: claim == nil,\n drop: old != nil \u0026\u0026 string(old?.page ?? \"\") == target}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "decide.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "decide.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "setVals",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "decide.set"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "It is published",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmLandingPage"
+      }
+    },
+    {
+      "id": "needClaim",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "decide.claim"
+      }
+    },
+    {
+      "id": "claimIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "claimVals",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{page: target}"
+      }
+    },
+    {
+      "id": "take",
+      "type": "records.create",
+      "title": "The address claimed",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmLandingSlug"
+      }
+    },
+    {
+      "id": "needDrop",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "decide.drop"
+      }
+    },
+    {
+      "id": "dropIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "free",
+      "type": "records.delete",
+      "title": "The old address freed",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmLandingSlug"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "slugV",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "slugV",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "slugV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "claimId",
+        "pin": "slugV"
+      }
+    },
+    {
+      "from": {
+        "node": "claimId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "claim",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "oldId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "slugV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "oldId",
+        "pin": "slugV"
+      }
+    },
+    {
+      "from": {
+        "node": "oldId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "old",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "secs",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "theme",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "title",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "desc",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "secs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "sections"
+      }
+    },
+    {
+      "from": {
+        "node": "theme",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "theme"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "desc",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "description"
+      }
+    },
+    {
+      "from": {
+        "node": "slugV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "slug"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "problems"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "slugV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "slugV"
+      }
+    },
+    {
+      "from": {
+        "node": "claim",
+        "pin": "record"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "claim"
+      }
+    },
+    {
+      "from": {
+        "node": "old",
+        "pin": "record"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "desc",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "desc"
+      }
+    },
+    {
+      "from": {
+        "node": "secs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "sections"
+      }
+    },
+    {
+      "from": {
+        "node": "theme",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "theme"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setVals",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "setVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needClaim",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "claimIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "needClaim",
+        "pin": "value"
+      },
+      "to": {
+        "node": "claimIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "claimIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "take",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "slugV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "take",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "claimVals",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "claimVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "take",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needDrop",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "take",
+        "pin": "then"
+      },
+      "to": {
+        "node": "dropIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "claimIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "dropIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "needDrop",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dropIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "dropIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "free",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "oldId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "free",
+        "pin": "id"
+      }
+    }
+  ]
+}

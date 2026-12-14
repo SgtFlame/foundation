@@ -1,0 +1,487 @@
+{
+  "id": "fn-clients-scheduleReports",
+  "name": "Turn a client's monthly reports on or off",
+  "description": "Turns a client's monthly reports on or off (forge 66e-1), as the caller, by clients.reports.schedule: when on, the monthly job (clients-monthlyReport) makes last month's report on the next 1st of the month at 06:00 in the zone (the client's, else UTC, when left out), as the caller, and enqueues the next. Each change raises the client's reportsVersion, so a job of an earlier schedule does nothing. Gives when the next report is made.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "on",
+            "type": "bool",
+            "description": "Make a report on the 1st of each month"
+          },
+          {
+            "id": "zone",
+            "type": "string",
+            "optional": true,
+            "description": "The time zone the 1st is read in, such as Europe/London; the client's, else UTC, when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let z = trim(string(zone ?? \"\")) != \"\" ? trim(string(zone)) : trim(string(client?.reportsZone ?? \"\")) != \"\" ? trim(string(client.reportsZone)) : \"UTC\";\n{client: string(client?._id ?? \"\"), version: int(client?.reportsVersion ?? 0) + 1, zone: z, on: on ?? false,\n schedule: {frequency: \"monthly\", monthDay: 1, hour: 6, zone: z}}"
+      }
+    },
+    {
+      "id": "schedule",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.schedule"
+      }
+    },
+    {
+      "id": "next",
+      "type": "dashboards.reportNext",
+      "title": "The next 1st, 06:00 in the zone",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "problem",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.client == \"\" ? \"There is no client \" + string(clientId ?? \"\") + \" that you may read.\" : problem != \"\" ? \"The zone \" + plan.zone + \" is not one: \" + problem : \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cmdArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{on: plan.on, zone: plan.zone}"
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.client"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "title": "Schedule them",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "command": "clients.reports.schedule"
+      }
+    },
+    {
+      "id": "sendRefused",
+      "type": "flow.return",
+      "title": "Not scheduled",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nextAt",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.on ? at : \"\""
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Scheduled",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "next",
+            "type": "string",
+            "description": "When the next report is made (RFC 3339, UTC); empty when turned off"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "on"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "on"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "zone"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "zone"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "schedule",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "schedule",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "schedule"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "next",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "clientId"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmdArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "cmdArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "sendRefused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "sendRefused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "nextAt",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "at"
+      },
+      "to": {
+        "node": "nextAt",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "nextAt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "next"
+      }
+    }
+  ]
+}

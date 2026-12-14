@@ -1,0 +1,483 @@
+{
+  "id": "nexus-onAudienceSweep",
+  "name": "Audience memberships are kept current",
+  "description": "Every hour, as the app (forge 68a-2), checks each space membership an audience gave (via audience) against the person's tenant roles now and the space's audiences now: one no audience reaches any more is removed (the onSpaceMember trigger takes them out of its channels and revokes the space's roles), and one whose audience role changed is given that role. A role someone set by hand (space.setRole) is not via an audience and is left alone. At most 500 an hour; the next run takes the rest.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onSchedule",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "every": "1h"
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "{fields: [\"space\", \"user\", \"role\", \"via\"], limit: 500}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "held",
+      "type": "records.query",
+      "title": "Memberships an audience gave",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "list",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "filter(records ?? [], string(#.via ?? \"\") == \"audience\")",
+        "type": "json"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "user",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(item.user ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "spId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "string(item.space ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "sp",
+      "type": "records.get",
+      "title": "The space now",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The person's tenant roles now",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What their audiences give now",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "let held = map(troles ?? [], \"role:\" + string(#));\nlet rank = {viewer: 1, writer: 2, moderator: 3};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\"];\nlet space = sp;\nlet aud = space == nil || (space.archived ?? false) ? 0 : max(concat([0], map(filter(space.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), rank[string(#.role ?? \"\")] ?? 0)));\n{drop: aud == 0, role: names[aud], change: aud \u003e 0 \u0026\u0026 names[aud] != string(item.role ?? \"\")}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "drop",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.drop",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifDrop",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "id",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "string(item._id)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "delArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "expr": "{entity: \"nexusSpaceMember\"}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "del",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "record.delete"
+      }
+    },
+    {
+      "id": "change",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.change",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifChange",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "updArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "expr": "{entity: \"nexusSpaceMember\", set: {role: plan.role}}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "upd",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "held",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "held",
+        "pin": "records"
+      },
+      "to": {
+        "node": "list",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "user",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "value"
+      },
+      "to": {
+        "node": "troles",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "spId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "spId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sp",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "sp",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sp"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "troles"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "member"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tmember"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "drop",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "ifDrop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "drop",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifDrop",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "ifDrop",
+        "pin": "true"
+      },
+      "to": {
+        "node": "del",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "del",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "delArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "del",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifDrop",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifChange",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifChange",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifChange",
+        "pin": "true"
+      },
+      "to": {
+        "node": "upd",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "upd",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "updArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "upd",
+        "pin": "args"
+      }
+    }
+  ]
+}

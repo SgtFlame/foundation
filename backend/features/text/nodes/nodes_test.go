@@ -2,6 +2,7 @@ package textnodes_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/SgtFlame/foundation/backend/features"
@@ -94,5 +95,35 @@ func TestSplitSections(t *testing.T) {
 	r := secs[1].(map[string]any)
 	if r["heading"] != "Refunds" || len(r["headingPath"].([]any)) != 2 || r["startLine"].(float64) != 5 {
 		t.Errorf("refunds = %v", r)
+	}
+}
+
+// Render email HTML draws blocks and names what it left out (forge 62d-1).
+func TestEmailRenderNode(t *testing.T) {
+	reg := extensions.NewRegistry()
+	textnodes.Contribute(reg)
+	var nt cognition.NodeType
+	for _, n := range cognition.Nodes.All(reg) {
+		if n.ID == textnodes.EmailRenderID {
+			nt = n
+		}
+	}
+	if nt.Run == nil {
+		t.Fatal("no email node")
+	}
+	out, _, err := nt.Run(&cognition.Exec{}, cognition.Values{
+		"blocks":    []any{map[string]any{"type": "text", "text": "Hi {{firstName}}"}, map[string]any{"type": "button", "label": "Go", "href": "javascript:x"}},
+		"theme":     map[string]any{"accent": "#0f766e"},
+		"preheader": "News", "title": "December",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _ := out["html"].(string)
+	if !strings.Contains(h, "Hi {{firstName}}") || !strings.Contains(h, "{{preferences}}") || strings.Contains(h, "javascript") {
+		t.Errorf("html: %s", h)
+	}
+	if out["ok"] != false || len(out["problems"].([]any)) != 1 || !strings.Contains(out["text"].(string), "Hi {{firstName}}") {
+		t.Errorf("out: %v", out)
 	}
 }

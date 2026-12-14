@@ -1,0 +1,143 @@
+{
+  "id": "gtmMrr",
+  "name": "Subscription MRR",
+  "owner": "app:gtm",
+  "description": "What one billing subscription brings in each month (forge 62i-1), its id the subscription's: its MRR now (counted while active or past due), its trial MRR while trialing, the month it first counted (its cohort) and how its trial ended. Kept only by gtm.mrr.apply from billing's subscription, in the order of Stripe's events.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The subscription's name, as billing shows it",
+      "searchable": true
+    },
+    {
+      "id": "company",
+      "name": "Company",
+      "type": "relation",
+      "description": "The CRM company that pays",
+      "relation": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "item",
+      "name": "Item",
+      "type": "text",
+      "description": "The billing item subscribed to"
+    },
+    {
+      "id": "currency",
+      "name": "Currency",
+      "type": "text",
+      "description": "The currency its MRR is in, like usd"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "text",
+      "description": "The subscription's status when last applied: trialing, active, pastDue, unpaid, canceled, incomplete, incompleteExpired or paused"
+    },
+    {
+      "id": "mrr",
+      "name": "MRR",
+      "type": "decimal",
+      "scale": 2,
+      "description": "What it brings in a month now: its rate times its quantity, made monthly, while active or past due; 0 otherwise",
+      "default": "0.00"
+    },
+    {
+      "id": "trialMrr",
+      "name": "Trial MRR",
+      "type": "decimal",
+      "scale": 2,
+      "description": "What it would bring in a month while it is trialing; 0 otherwise",
+      "default": "0.00"
+    },
+    {
+      "id": "everCounted",
+      "name": "Has counted",
+      "type": "bool",
+      "description": "Whether it has ever counted towards MRR",
+      "default": false
+    },
+    {
+      "id": "cohort",
+      "name": "Cohort",
+      "type": "text",
+      "description": "The month it first counted, yyyy-mm"
+    },
+    {
+      "id": "firstCountedAt",
+      "name": "First counted",
+      "type": "dateTime",
+      "description": "When it first counted"
+    },
+    {
+      "id": "trialStartedAt",
+      "name": "Trial started",
+      "type": "dateTime",
+      "description": "When its trial began"
+    },
+    {
+      "id": "trialOutcome",
+      "name": "Trial outcome",
+      "type": "enum",
+      "description": "How its trial ended: converted to paying, or lost",
+      "options": [
+        {
+          "id": "open",
+          "name": "Open"
+        },
+        {
+          "id": "converted",
+          "name": "Converted"
+        },
+        {
+          "id": "lost",
+          "name": "Lost"
+        }
+      ]
+    },
+    {
+      "id": "trialEndedAt",
+      "name": "Trial ended",
+      "type": "dateTime",
+      "description": "When its trial ended, converted or lost"
+    },
+    {
+      "id": "churnedAt",
+      "name": "Churned",
+      "type": "dateTime",
+      "description": "When it last stopped counting"
+    },
+    {
+      "id": "movements",
+      "name": "Movements",
+      "type": "number",
+      "description": "How many MRR movements it has had",
+      "default": 0
+    },
+    {
+      "id": "lastEventAt",
+      "name": "Last event",
+      "type": "dateTime",
+      "description": "When the Stripe event behind the last change applied happened; older changes are refused"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_company",
+      "fields": [
+        "company"
+      ]
+    }
+  ],
+  "access": {
+    "delete": "false",
+    "commands": [
+      "gtm.mrr.apply"
+    ]
+  }
+}

@@ -1,0 +1,693 @@
+{
+  "id": "fn-crm-callPrep",
+  "name": "Prepare for a call",
+  "description": "What to know before calling a company (forge 63l-2), as the caller: what it does (its researched summary, offerings, headquarters and founding year, with the page each came from), its news of the last 90 days with why each matters, and our history with it (its active deals and latest activities). Each comes back as a citable passage, so talking points drawn from them cite their source; nothing here is made up by a model.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:crm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "company",
+            "type": "string",
+            "description": "The company's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "getCo",
+      "type": "records.get",
+      "title": "The company",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "nQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {company: company}, sort: [{field: \"date\", desc: true}], limit: 50}"
+      }
+    },
+    {
+      "id": "news",
+      "type": "records.query",
+      "title": "Its news",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompanyNews"
+      }
+    },
+    {
+      "id": "dQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {company: company}, limit: 50, expand: [\"stage\"]}"
+      }
+    },
+    {
+      "id": "deals",
+      "type": "records.query",
+      "title": "Its deals",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmDeal"
+      }
+    },
+    {
+      "id": "aQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {company: company}, sort: [{field: \"at\", desc: true}], limit: 5}"
+      }
+    },
+    {
+      "id": "acts",
+      "type": "records.query",
+      "title": "Its latest activities",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "crmActivity"
+      }
+    },
+    {
+      "id": "prep",
+      "type": "data.expression",
+      "title": "The facts, as passages",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let c = co;\nlet cut = date(time).Add(duration(\"-2160h\")).Format(\"2006-01-02\");\nlet src = c?.researchSources ?? {};\nlet recent = filter(news ?? [], string(#?.date ?? \"\") == \"\" ? string(#?.foundAt ?? \"\") \u003e= cut : string(#.date) \u003e= cut);\nlet open = filter(deals ?? [], string(#?.state ?? \"active\") == \"active\" \u0026\u0026 string(#?._expanded?.stage?.category ?? \"open\") == \"open\");\nlet about = trim(string(c?.summary ?? \"\"));\nlet facts = filter([len(c?.offerings ?? []) \u003e 0 ? \"Offerings: \" + join(c.offerings, \", \") : \"\", string(c?.headquarters ?? \"\") != \"\" ? \"Headquarters: \" + c.headquarters : \"\", string(c?.founded ?? \"\") != \"\" ? \"Founded: \" + c.founded : \"\"], # != \"\");\nc == nil ? {error: \"there is no company \" + string(company)} :\n{company: string(c.name ?? \"\"), website: string(c?.website ?? \"\"), summary: about, offerings: c?.offerings ?? [], headquarters: string(c?.headquarters ?? \"\"), founded: string(c?.founded ?? \"\"),\n researchedAt: c?.researchedAt, researchState: string(c?.researchState ?? \"\"),\n news: map(recent, ({title: string(#.title), date: string(#?.date ?? \"\"), kind: string(#?.kind ?? \"\"), summary: string(#?.summary ?? \"\"), whyItMatters: string(#?.whyItMatters ?? \"\"), url: string(#.url)})),\n deals: map(open, ({id: string(#._id), name: string(#?.name ?? \"\"), amount: #?.amount, stage: string(#?._expanded?.stage?.name ?? \"\"), closeDate: string(#?.closeDate ?? \"\")})),\n activities: map(acts ?? [], ({type: string(#?.type ?? \"\"), subject: string(#?.subject ?? \"\"), at: string(#?.at ?? \"\")})),\n passages: flatten([\n   about == \"\" ? [] : [{id: \"co-\" + string(company), title: string(c.name ?? \"\") + \": what it does\", text: about + (len(facts) \u003e 0 ? \"\\n\" + join(facts, \"\\n\") : \"\"), link: string(src?.summary?.url ?? \"\") != \"\" ? string(src.summary.url) : \"workbench:crmCompany/\" + string(company), entity: \"crmCompany\", recordId: string(company)}],\n   map(recent, ({id: \"news-\" + string(#._id), title: string(#.title) + (string(#?.date ?? \"\") != \"\" ? \" (\" + string(#.date) + \")\" : \"\"), text: string(#?.summary ?? \"\") + (string(#?.whyItMatters ?? \"\") != \"\" ? \"\\nWhy it matters: \" + string(#.whyItMatters) : \"\"), link: string(#.url), entity: \"crmCompanyNews\", recordId: string(#._id)})),\n   map(open, ({id: \"deal-\" + string(#._id), title: \"Deal: \" + string(#?.name ?? \"\"), text: \"Stage \" + string(#?._expanded?.stage?.name ?? \"\") + (#?.amount != nil ? \", amount \" + string(#.amount) : \"\") + (string(#?.closeDate ?? \"\") != \"\" ? \", closing \" + string(#.closeDate) : \"\"), link: \"workbench:crmDeal/\" + string(#._id), entity: \"crmDeal\", recordId: string(#._id)}))]),\n summaryLine: \"Call prep for \" + string(c.name ?? \"\") + \": \" + string(len(recent)) + \" news items, \" + string(len(open)) + \" active deals\"}"
+      }
+    },
+    {
+      "id": "isErr",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "prep?.error != nil"
+      }
+    },
+    {
+      "id": "errIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(prep.error)"
+      }
+    },
+    {
+      "id": "early",
+      "type": "flow.return",
+      "title": "No company",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pCompany",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "prep.company"
+      }
+    },
+    {
+      "id": "pSummary",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "prep.summary"
+      }
+    },
+    {
+      "id": "pFacts",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{website: prep.website, offerings: prep.offerings, headquarters: prep.headquarters, founded: prep.founded, researchedAt: prep.researchedAt, researchState: prep.researchState}"
+      }
+    },
+    {
+      "id": "pNews",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "prep.news"
+      }
+    },
+    {
+      "id": "pDeals",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "prep.deals"
+      }
+    },
+    {
+      "id": "pActs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "prep.activities"
+      }
+    },
+    {
+      "id": "pPassages",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "prep.passages"
+      }
+    },
+    {
+      "id": "pLine",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "prep.summaryLine"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "The facts",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "company",
+            "type": "string",
+            "description": "The company's name"
+          },
+          {
+            "id": "about",
+            "type": "string",
+            "description": "What it does, as research found it (Markdown), or empty when it was not researched"
+          },
+          {
+            "id": "facts",
+            "type": "json",
+            "description": "{website, offerings, headquarters, founded, researchedAt, researchState}"
+          },
+          {
+            "id": "news",
+            "type": "json",
+            "description": "Its news of the last 90 days, newest first: [{title, date, kind, summary, whyItMatters, url}]"
+          },
+          {
+            "id": "deals",
+            "type": "json",
+            "description": "Its active deals: [{id, name, amount, stage, closeDate}]"
+          },
+          {
+            "id": "activities",
+            "type": "json",
+            "description": "Its latest activities: [{type, subject, at}]"
+          },
+          {
+            "id": "passages",
+            "type": "json",
+            "description": "Citable passages, one per fact, news item and deal"
+          },
+          {
+            "id": "summary",
+            "type": "string",
+            "description": "The call's line"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "getCo",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "nQuery",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "nQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "news",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "dQuery",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "dQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deals",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "aQuery",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "aQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "acts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "getCo",
+        "pin": "record"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "co"
+      }
+    },
+    {
+      "from": {
+        "node": "news",
+        "pin": "records"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "news"
+      }
+    },
+    {
+      "from": {
+        "node": "deals",
+        "pin": "records"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "deals"
+      }
+    },
+    {
+      "from": {
+        "node": "acts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "acts"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "company"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "prep",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isErr",
+        "pin": "prep"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "errIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isErr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "prep"
+      }
+    },
+    {
+      "from": {
+        "node": "errIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "early",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "early",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pCompany",
+        "pin": "prep"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pSummary",
+        "pin": "prep"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pFacts",
+        "pin": "prep"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pNews",
+        "pin": "prep"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pDeals",
+        "pin": "prep"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pActs",
+        "pin": "prep"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pPassages",
+        "pin": "prep"
+      }
+    },
+    {
+      "from": {
+        "node": "prep",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pLine",
+        "pin": "prep"
+      }
+    },
+    {
+      "from": {
+        "node": "errIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pCompany",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "company"
+      }
+    },
+    {
+      "from": {
+        "node": "pSummary",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "about"
+      }
+    },
+    {
+      "from": {
+        "node": "pFacts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "facts"
+      }
+    },
+    {
+      "from": {
+        "node": "pNews",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "news"
+      }
+    },
+    {
+      "from": {
+        "node": "pDeals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "deals"
+      }
+    },
+    {
+      "from": {
+        "node": "pActs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "activities"
+      }
+    },
+    {
+      "from": {
+        "node": "pPassages",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "passages"
+      }
+    },
+    {
+      "from": {
+        "node": "pLine",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "summary"
+      }
+    }
+  ]
+}

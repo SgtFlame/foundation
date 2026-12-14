@@ -25,6 +25,8 @@ export interface OpenFileResponse extends ResponseStatus {
 export interface OpenDocRequest {
   kind: string
   ref: Record<string, unknown>
+  // The global tenant, for a document of one of its spaces (forge 68f-2)
+  tenant?: string
 }
 
 export const Collab = {

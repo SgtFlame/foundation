@@ -2,6 +2,7 @@ package collabhandlers
 
 import (
 	"github.com/SgtFlame/foundation/backend/features/kb/rest/collabdto"
+	"github.com/SgtFlame/foundation/backend/features/live/services/liveservice"
 	"github.com/SgtFlame/foundation/backend/features/rest"
 	"github.com/gin-gonic/gin"
 )
@@ -24,6 +25,14 @@ func (ch *CollabHandler) OpenDoc(c *gin.Context) {
 	args, ok := rest.Bind(c, &req)
 	if !ok {
 		return
+	}
+	if req.Tenant != "" {
+		as, refused := liveservice.MemberArgs(args, req.Tenant)
+		if refused != nil {
+			c.JSON(int(refused.Code), collabdto.OpenFileResponse{Status: rest.StatusFrom(*refused)})
+			return
+		}
+		args = as
 	}
 	resp := ch.service.OpenDoc(req.ToArgs(args))
 	c.JSON(int(resp.Common.Code), collabdto.OpenFileResponseFrom(resp))

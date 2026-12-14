@@ -1,0 +1,116 @@
+{
+  "id": "gtmSdrAgent",
+  "name": "SDR agent",
+  "owner": "app:gtm",
+  "description": "A sequence's SDR agent (forge 62e-4): an agent principal that drafts each of the sequence's emails for its contact from the step's text, the contact and the company's research before it goes; with autonomy review a person approves each draft, with send it goes as drafted. One a sequence, set by gtm.sdr.set.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "sequence",
+      "name": "Sequence",
+      "type": "relation",
+      "description": "The sequence whose emails it drafts",
+      "relation": {
+        "entity": "gtmSequence"
+      },
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "Its name, signed on nothing: it is how people know it in the review queue",
+      "required": true
+    },
+    {
+      "id": "principal",
+      "name": "Principal",
+      "type": "principal",
+      "description": "Makes the record an agent principal: it holds roles as people do, and its writes are checked against them alone",
+      "kind": "agent"
+    },
+    {
+      "id": "autonomy",
+      "name": "Autonomy",
+      "type": "enum",
+      "description": "review: every draft waits for a person to approve, edit or discard it; send: drafts go as written",
+      "options": [
+        {
+          "id": "review",
+          "name": "Review every draft"
+        },
+        {
+          "id": "send",
+          "name": "Send as drafted"
+        }
+      ],
+      "default": "review"
+    },
+    {
+      "id": "instructions",
+      "name": "Instructions",
+      "type": "longText",
+      "description": "How it writes: tone, what to lead with, what never to say"
+    },
+    {
+      "id": "level",
+      "name": "Level",
+      "type": "enum",
+      "description": "The chat level it drafts at",
+      "options": [
+        {
+          "id": "fast",
+          "name": "Fast"
+        },
+        {
+          "id": "standard",
+          "name": "Standard"
+        },
+        {
+          "id": "deep",
+          "name": "Deep"
+        }
+      ],
+      "default": "standard"
+    },
+    {
+      "id": "enabled",
+      "name": "Enabled",
+      "type": "bool",
+      "description": "Off: the sequence sends its steps as written",
+      "default": true
+    },
+    {
+      "id": "setBy",
+      "name": "Set by",
+      "type": "text",
+      "description": "Who set it (user id)"
+    },
+    {
+      "id": "drafted",
+      "name": "Drafted",
+      "type": "number",
+      "description": "How many emails it has drafted"
+    },
+    {
+      "id": "lastRunAt",
+      "name": "Last run at",
+      "type": "dateTime",
+      "description": "When it last drafted"
+    },
+    {
+      "id": "lastProblem",
+      "name": "Last problem",
+      "type": "text",
+      "description": "Why its last run wrote no draft, when it did not"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_sequence",
+      "fields": [
+        "sequence"
+      ]
+    }
+  ]
+}

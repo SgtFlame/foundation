@@ -1,0 +1,211 @@
+{
+  "id": "clients-onConnected",
+  "name": "A client connected an account",
+  "description": "When a client signs in an account asked of them (forge 66d-4b), that is an approvals connect request (apprConnect) for a client turning connected, reads the account from the network and makes the client's waiting account active, as the app, through fn-clients-addAccount; the app may use the connection since the client's account holds it. onAccount then reads its last 30 days of counts.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "apprConnect",
+        "events": [
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "fresh",
+      "type": "data.expression",
+      "title": "Just connected, for a client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "record != nil && string(record?.status ?? \"\") == \"connected\" && string(old?.status ?? \"\") != \"connected\" && string(record?.client ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "freshIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "client",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record.client)"
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record.connection)"
+      }
+    },
+    {
+      "id": "add",
+      "type": "flow.callGraph",
+      "title": "Read the account and make it active",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-clients-addAccount",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "client",
+            "name": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "connection",
+            "name": "connection",
+            "type": "string",
+            "description": "The social.publishing connection's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was refused"
+          },
+          {
+            "id": "network",
+            "name": "network",
+            "type": "string",
+            "optional": true,
+            "description": "The account's network"
+          },
+          {
+            "id": "handle",
+            "name": "handle",
+            "type": "string",
+            "optional": true,
+            "description": "The account's handle"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "fresh",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "fresh",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "freshIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fresh",
+        "pin": "value"
+      },
+      "to": {
+        "node": "freshIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "client",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "freshIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "add",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "client",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "add",
+        "pin": "connection"
+      }
+    }
+  ]
+}

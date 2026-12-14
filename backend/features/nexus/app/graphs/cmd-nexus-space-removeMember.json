@@ -113,7 +113,7 @@
       "id": "plan",
       "type": "data.expression",
       "position": {
-        "x": 1020,
+        "x": 1360,
         "y": 0
       },
       "config": {
@@ -125,7 +125,7 @@
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 0
       },
       "config": {
@@ -137,7 +137,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 0
       }
     },
@@ -145,7 +145,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 200
       },
       "config": {
@@ -157,7 +157,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       }
     },
@@ -165,7 +165,7 @@
       "id": "w0list",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 1700,
         "y": 400
       },
       "config": {
@@ -178,7 +178,7 @@
       "type": "flow.forEach",
       "title": "delete nexusSpaceMember (members)",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 200
       }
     },
@@ -186,7 +186,7 @@
       "id": "w0id",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -198,7 +198,7 @@
       "id": "w0w",
       "type": "records.delete",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 0
       },
       "config": {
@@ -209,12 +209,34 @@
       "id": "w0x",
       "type": "data.expression",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 200
       },
       "config": {
         "expr": "item.expect",
         "type": "number"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The sender's tenant roles",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "mineR",
+      "type": "data.expression",
+      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
       }
     }
   ],
@@ -271,12 +293,52 @@
     },
     {
       "from": {
-        "node": "mine",
-        "pin": "record"
+        "node": "mineR",
+        "pin": "value"
       },
       "to": {
         "node": "plan",
         "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "spc"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "troles"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "member"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "tmember"
       }
     },
     {

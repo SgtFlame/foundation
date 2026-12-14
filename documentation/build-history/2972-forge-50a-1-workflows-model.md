@@ -1,0 +1,3 @@
+## Forge 50a-1: the workflows library app
+
+`Workflows.md` › *Built in forge 50a-1*: the `workflows` library app (`wfWorkflow`, an agent per workflow with a numeric id; `wfNode`; `wfConnection`), its structure commands (`workflow.create`, `step.insert`, `node.remove`, `connect`, `workflow.publish`, which snapshots the next version into `published`), the tools `list`, `describe`, `steps` and `publish` (granting the agent its `<app>:<role>` roles as the publisher), and the nodes *Expand parameters* (`workflows.expand`) and *Step catalog* (`workflows.steps`). *Grant role* takes `<app>:<role>`. Later parts run only the `published` snapshot, never the draft records, and run a step's action as the workflow's agent.

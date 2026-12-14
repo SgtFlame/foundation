@@ -1,0 +1,3 @@
+### Part 49i-1: workers over NATS
+
+Placed job queues (`placed-…`, taken only by a runner naming them in `jobs.Options.Queues`), `serve --jobs-queues` and `cli assignments worker --queue`, *Enqueue job*'s `queue` input and *Job info*'s `queue` output; spawn's `placement: container` gives a sub-assignment the queue `placed-<id>`, and its turn job hands itself to that queue with `assignments.turn.place` ([Assignments.md › Built in forge 49i-1](../Assignments.md#built-in-forge-49i-1)). Later parts must know: enqueue an assignment's turns as before, never on its queue directly, since the turn job hands them on; a worker takes no triggers or dispatch, so a deployment always keeps at least one ordinary runner per tenant.

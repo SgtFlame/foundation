@@ -1,0 +1,1 @@
+**Badges** (forge 68j-2, `documentation/Nexus.md` › *Changed in forge 68j-2*): mark people in a space or community only with `nexusBadge`s given by `nexus.badge.give|take` (or an invite's `badges`), read them through `nexus.badges` and draw them with `people.name`'s `badges`; a badge never gives access.

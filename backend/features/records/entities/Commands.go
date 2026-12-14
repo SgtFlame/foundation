@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -573,7 +574,7 @@ func commandSpecs() []spec {
 				if problems != nil {
 					return nil, problems
 				}
-				if a.Access == c.entity().Access {
+				if reflect.DeepEqual(a.Access, c.entity().Access) {
 					return nil, nil
 				}
 				return ev(EventAccessSet, map[string]any{"access": a.Access}), nil

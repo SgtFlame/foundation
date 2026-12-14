@@ -80,6 +80,10 @@ type QueryDecl struct {
 	Params      map[string]any    `json:"params,omitempty"`
 	Bind        map[string]string `json:"bind,omitempty"`
 	Description string            `json:"description,omitempty"`
+	// Members holds the query only in a member's session (forge 68g-2): in
+	// a guest's it is never opened and reads as nothing, for what guests
+	// may not ask (installed apps, workbench-only counts).
+	Members bool `json:"members,omitempty"`
 }
 
 // VariantDecl is a named preset of a prefab's props.

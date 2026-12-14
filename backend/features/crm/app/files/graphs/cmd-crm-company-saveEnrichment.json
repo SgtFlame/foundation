@@ -1,0 +1,469 @@
+{
+  "id": "cmd-crm-company-saveEnrichment",
+  "name": "crm.company.saveEnrichment",
+  "description": "Writes what enrichment found for the target company in one commit (forge 62k-3), sent by the enrichment job as the app: each field (industry, size, employees, location, linkedinUrl, description, founded) is written when it is empty or still holds what enrichment wrote last (kept in enrichSources); a value a person typed is kept and the new one put in enrichSuggestions. A company never researched, with a domain, is marked for research too (researchState running), so the CRM reads its website next. With lookup, the month's lookups and credits on the enrichment settings are counted in the same commit. With failed, it only marks the enrichment failed with the note.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:crm",
+  "spec": {
+    "command": "company.saveEnrichment",
+    "title": "Save a company's enrichment",
+    "description": "Saves what the enrichment job found for the target company: found, company {name, domain, industry, size, employees, location, linkedinUrl, description, founded}, confidence, cost, lookup (a lookup was made, to count); or failed with a note. Sent by the CRM app's enrichment job only.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "found": {
+          "type": "boolean",
+          "description": "Whether the provider knew it"
+        },
+        "company": {
+          "type": "object",
+          "description": "What it found: {name, domain, industry, size (a band such as 11-50), employees, location, linkedinUrl, description, founded}"
+        },
+        "confidence": {
+          "type": "integer",
+          "description": "How sure the provider was, 0 to 100"
+        },
+        "cost": {
+          "type": "number",
+          "description": "Provider credits the lookup spent"
+        },
+        "lookup": {
+          "type": "boolean",
+          "description": "A lookup was made, so it counts against the month's budget"
+        },
+        "failed": {
+          "type": "boolean",
+          "description": "The enrichment failed; note says why"
+        },
+        "note": {
+          "type": "string",
+          "description": "Why it failed, in plain words"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "crmCompany",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "sId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"enrichment\""
+      }
+    },
+    {
+      "id": "getS",
+      "type": "records.get",
+      "title": "The enrichment settings",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmEnrichSettings"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What to write and what to suggest",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let c = state;\nlet at = date(time).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet month = date(time).UTC().Format(\"2006-01\");\nlet srcs = c?.enrichSources ?? {};\nlet sugg = c?.enrichSuggestions ?? {};\nlet g = args?.company ?? {};\nlet n = int(g?.employees ?? 0);\nlet band = string(g?.size ?? \"\");\nlet size = n \u003e 0 ? (n \u003c= 10 ? \"s1\" : n \u003c= 50 ? \"s2\" : n \u003c= 200 ? \"s3\" : n \u003c= 1000 ? \"s4\" : \"s5\")\n  : band == \"1-10\" ? \"s1\" : band == \"11-50\" ? \"s2\" : band == \"51-200\" ? \"s3\" : band in [\"201-500\", \"501-1000\"] ? \"s4\" : band in [\"1001-5000\", \"5001+\"] ? \"s5\" : \"\";\nlet given = {industry: trim(string(g?.industry ?? \"\")), size: size, employees: n \u003e 0 ? n : nil, location: trim(string(g?.location ?? \"\")), linkedinUrl: trim(string(g?.linkedinUrl ?? \"\")),\n  description: trim(string(g?.description ?? \"\")), founded: int(g?.founded ?? 0) \u003e 0 ? string(int(g.founded)) : \"\"};\nlet judged = map(filter(keys(given), given[#] != nil \u0026\u0026 toJSON(given[#]) != \"\\\"\\\"\"), { let f = #; let v = given[f]; let cur = c?.[f]; let prev = srcs[f]?.value;\n  ({field: f, value: v, mine: cur == nil || toJSON(cur) == \"\\\"\\\"\" || (prev != nil \u0026\u0026 toJSON(cur) == toJSON(prev)), same: toJSON(cur) == toJSON(v)}) });\nlet writes = filter(judged, #.mine \u0026\u0026 !#.same);\nlet offers = filter(judged, !#.mine \u0026\u0026 !#.same);\nlet keptSugg = fromPairs(map(filter(keys(sugg), none(judged, {.field == #})), [#, sugg[#]]));\nlet newSrcs = fromPairs(concat(map(filter(keys(srcs), none(writes, {.field == #})), [#, srcs[#]]), map(writes, [#.field, {at: at, value: #.value}])));\nlet newSugg = fromPairs(concat(map(keys(keptSugg), [#, keptSugg[#]]), map(offers, [#.field, {value: #.value, at: at}])));\nlet domain = trim(string(c?.domain ?? \"\"));\nlet site = trim(string(c?.website ?? \"\"));\nlet research = !(args?.failed ?? false) \u0026\u0026 c?.researchedAt == nil \u0026\u0026 string(c?.researchState ?? \"\") != \"running\" \u0026\u0026 (domain != \"\" || site != \"\");\nlet used = string(s?.month ?? \"\") == month ? int(s?.lookups ?? 0) : 0;\nlet spent = string(s?.month ?? \"\") == month ? float(s?.credits ?? 0) : 0.0;\n{problem: c == nil ? \"there is no company \" + target : string(me ?? \"\") != \"app\" ? \"only the CRM's enrichment job saves enrichment\" : \"\",\n set: args?.failed ?? false\n   ? {enrichState: \"failed\", enrichNote: string(args?.note ?? \"the enrichment failed\"), enrichedAt: at}\n   : fromPairs(filter(concat(map(writes, [#.field, #.value]), [[\"enrichSources\", newSrcs], [\"enrichSuggestions\", newSugg], [\"enrichState\", \"done\"],\n       [\"enrichNote\", args?.found ?? false ? \"\" : \"The data provider does not know this company.\"], [\"enrichedAt\", at], [\"enrichConfidence\", int(args?.confidence ?? 0)],\n       [\"researchState\", research ? \"running\" : nil], [\"researchNote\", research ? \"\" : nil], [\"researchRuns\", research ? int(c?.researchRuns ?? 0) + 1 : nil],\n       [\"website\", research \u0026\u0026 site == \"\" ? \"https://\" + domain : nil]]), #[1] != nil)),\n count: (args?.lookup ?? false) \u0026\u0026 s != nil,\n counts: {month: month, lookups: used + 1, credits: spent + float(args?.cost ?? 0)}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "Its fields",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "count",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.count"
+      }
+    },
+    {
+      "id": "countIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "counts",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.counts"
+      }
+    },
+    {
+      "id": "tally",
+      "type": "records.update",
+      "title": "Count the lookup",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmEnrichSettings"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "sId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "getS",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getS",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "count",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "countIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "value"
+      },
+      "to": {
+        "node": "countIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "countIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "tally",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tally",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "counts",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "counts",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tally",
+        "pin": "set"
+      }
+    }
+  ]
+}

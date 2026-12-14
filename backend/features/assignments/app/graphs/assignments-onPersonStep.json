@@ -1,0 +1,520 @@
+{
+  "id": "assignments-onPersonStep",
+  "name": "A step was asked of a person",
+  "description": "When a step is asked of a person (forge 49c-2: an assignment made with a person and no agent), as the app: unless it became a Tasks task, notifies the person with the step's goal and a Done button (person.done, sent as them), keyed so it is sent once; and enqueues its first check (assignments-personCheck) at its due date, or sooner: an hour on for a Tasks task, a day on otherwise; keyed asg-\u003cid\u003e-check.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = record ?? {};\nlet id0 = string(id ?? \"\");\nlet person = string(r.person ?? \"\");\nlet tnow = date(clock);\nlet day = tnow.Add(duration(string(r.task ?? \"\") != \"\" ? \"1h\" : \"24h\"));\nlet due = string(r.due ?? \"\");\nlet firstAt = due != \"\" \u0026\u0026 date(due) \u003c day ? date(due) : day;\nlet goal = string(r.goal ?? \"\");\n{go: person != \"\" \u0026\u0026 string(r.status ?? \"\") == \"waiting\",\n notify: string(r.task ?? \"\") == \"\",\n person: person,\n title: \"A step for you: \" + string(r.title ?? id0) + (due != \"\" ? \" (due \" + due[:10] + \")\" : \"\"),\n body: len(goal) \u003e 280 ? goal[:280] + \"…\" : goal,\n key: \"assignments:\" + id0 + \":step\",\n action: {title: \"Done\", command: \"assignments.person.done\", target: id0, args: {outcome: \"done\"}},\n job: \"asg-\" + id0 + \"-check-1\", jobKey: \"asg-\" + id0 + \"-check\",\n at: firstAt.UTC().Format(\"2006-01-02T15:04:05Z\"),\n inputs: {assignment: id0, n: 1}}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "ifGo",
+      "type": "flow.branch",
+      "title": "A person's step?",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "notify?",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.notify"
+      }
+    },
+    {
+      "id": "ifNotify",
+      "type": "flow.branch",
+      "title": "Not a Tasks task?",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "person",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.person"
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.title"
+      }
+    },
+    {
+      "id": "body",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.body"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "action",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.action"
+      }
+    },
+    {
+      "id": "tell",
+      "type": "notify.send",
+      "title": "Tell the person, with Done",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "kind": "step"
+      }
+    },
+    {
+      "id": "jid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.job"
+      }
+    },
+    {
+      "id": "jkey",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.jobKey"
+      }
+    },
+    {
+      "id": "jat",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.at"
+      }
+    },
+    {
+      "id": "jin",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 2000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.inputs"
+      }
+    },
+    {
+      "id": "check",
+      "type": "jobs.enqueue",
+      "title": "Its first check",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "graph": "assignments-personCheck"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifGo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifGo",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify?",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifGo",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ifNotify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "notify?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifNotify",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "person",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "title",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "body",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "key",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "action",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifNotify",
+        "pin": "true"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "action",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tell",
+        "pin": "action"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jkey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jat",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jin",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "tell",
+        "pin": "then"
+      },
+      "to": {
+        "node": "check",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ifNotify",
+        "pin": "false"
+      },
+      "to": {
+        "node": "check",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "check",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "jkey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "check",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "jat",
+        "pin": "value"
+      },
+      "to": {
+        "node": "check",
+        "pin": "runAt"
+      }
+    },
+    {
+      "from": {
+        "node": "jin",
+        "pin": "value"
+      },
+      "to": {
+        "node": "check",
+        "pin": "inputs"
+      }
+    }
+  ]
+}

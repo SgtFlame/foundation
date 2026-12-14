@@ -58,6 +58,14 @@ func InstalledTools(args features.ServiceArgs, reg *extensions.Registry, d Deps)
 	return out
 }
 
+// CallKeyInput is the On call input a manifest tool's graph declares to
+// get the call's idempotency key (tools.Call.Key: a workflow step's
+// <step>-<item>, the same however often the step is tried; empty from a
+// chat or an agent), so a tool that writes can name what it writes by it
+// (forge 62e-2). It is left out of the tool's input schema, and whatever a
+// caller passes under that name is replaced.
+const CallKeyInput = "callKey"
+
 // appTool is one manifest tool as a server tool.
 func appTool(d Deps, app string, t apps.Tool, g cognition.Graph, types []cognition.NodeType) tools.Tool {
 	effect := tools.Effect(t.Effect)
@@ -78,6 +86,13 @@ func appTool(d Deps, app string, t apps.Tool, g cognition.Graph, types []cogniti
 			if len(call.Args) > 0 {
 				if err := json.Unmarshal(call.Args, &inputs); err != nil {
 					return tools.Result{}, fmt.Errorf("the arguments are not an object: %v", err)
+				}
+			}
+			// A graph that declares callKey gets the call's key (a workflow
+			// step's <step>-<item>, forge 62e-2) and nothing else there.
+			for _, p := range in {
+				if p.ID == CallKeyInput {
+					inputs[CallKeyInput] = call.Key
 				}
 			}
 			if d.Nodes.Engine == nil {
@@ -181,6 +196,9 @@ func InputSchema(pins []cognition.Pin) json.RawMessage {
 	props := map[string]any{}
 	required := []string{}
 	for _, p := range pins {
+		if p.ID == CallKeyInput {
+			continue // the caller's key, never the model's
+		}
 		s := map[string]any{}
 		switch t := p.Type; {
 		case t == "string":

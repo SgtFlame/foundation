@@ -25,20 +25,20 @@ func (s *service) OpenFile(args collabservice.OpenFileArgs) collabservice.OpenFi
 	}
 	path := args.Path
 	path.Type(args.Type)
-	file, failed := volumeservice.Resolve(sa, s.root, path, true)
+	file, failed := volumeservice.Resolve(sa, kbservice.RootFor(s.root, sa.Principal), path, true)
 	if failed == nil {
 		failed = s.statFile(sa, file)
 	}
-	if failed == nil && !volumeservice.InsideVolume(s.root, filepath.Dir(file)) {
+	if failed == nil && !volumeservice.InsideVolume(s.rootOf(filepath.Dir(file)), filepath.Dir(file)) {
 		failed = sa.Fail(http.StatusBadRequest, log.Code("not_in_volume").Errorf("%q is not inside a volume", s.rel(file)))
 	}
 	if failed == nil {
-		failed = volumeservice.Check(sa, s.root, filepath.Dir(file), "read")
+		failed = volumeservice.Check(sa, s.rootOf(filepath.Dir(file)), filepath.Dir(file), "read")
 	}
 	if failed != nil {
 		return collabservice.OpenFileResponse{Common: *failed}
 	}
-	readOnly := !volumeservice.May(sa, s.root, filepath.Dir(file), "write")
+	readOnly := !volumeservice.May(sa, s.rootOf(filepath.Dir(file)), filepath.Dir(file), "write")
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -46,13 +46,15 @@ func (s *service) OpenFile(args collabservice.OpenFileArgs) collabservice.OpenFi
 	if !ok {
 		dir := filepath.Dir(file)
 		r = newRoom(s, features.NewTSID(), fileDoc{svc: s, file: file, typ: args.Type}, func(args features.ServiceArgs) (bool, *features.ServiceResponse) {
-			if !kbservice.InTenant(args.Principal) {
-				return false, args.Fail(authz.Status, kbservice.ErrOtherTenant())
+			// A room's id reaches no one in another tenant: the file must
+			// lie in the joiner's own root (forge 68s-1)
+			if !kbservice.Within(kbservice.RootFor(s.root, args.Principal), file) {
+				return false, args.Fail(authz.Status, log.Code("other_tenant").Errorf("this file belongs to another tenant"))
 			}
-			if f := volumeservice.Check(args, s.root, dir, "read"); f != nil {
+			if f := volumeservice.Check(args, s.rootOf(dir), dir, "read"); f != nil {
 				return false, f
 			}
-			return !volumeservice.May(args, s.root, dir, "write"), nil
+			return !volumeservice.May(args, s.rootOf(dir), dir, "write"), nil
 		})
 		r.fileAccess = true
 		s.rooms[r.id] = r
@@ -62,10 +64,13 @@ func (s *service) OpenFile(args collabservice.OpenFileArgs) collabservice.OpenFi
 		dir := filepath.Dir(file)
 		r.fileAccess = true
 		r.allow(func(args features.ServiceArgs) (bool, *features.ServiceResponse) {
-			if f := volumeservice.Check(args, s.root, dir, "read"); f != nil {
+			if !kbservice.Within(kbservice.RootFor(s.root, args.Principal), file) {
+				return false, args.Fail(authz.Status, log.Code("other_tenant").Errorf("this file belongs to another tenant"))
+			}
+			if f := volumeservice.Check(args, s.rootOf(dir), dir, "read"); f != nil {
 				return false, f
 			}
-			return !volumeservice.May(args, s.root, dir, "write"), nil
+			return !volumeservice.May(args, s.rootOf(dir), dir, "write"), nil
 		})
 	}
 	return collabservice.OpenFileResponse{Common: features.OK(), FileID: r.id, ReadOnly: readOnly}
@@ -102,6 +107,7 @@ func (s *service) OpenDoc(args collabservice.OpenDocArgs) collabservice.OpenFile
 	r, ok := s.byPath[doc.key()]
 	if !ok {
 		r = newRoom(s, features.NewTSID(), doc, d.Access)
+		r.tenant = sa.Principal.TenantID
 		if suggester != nil {
 			r.suggesters = append(r.suggesters, suggester)
 		}

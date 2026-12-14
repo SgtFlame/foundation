@@ -166,6 +166,7 @@ func contributeSearch(reg *extensions.Registry, deps func() Deps) {
 			}
 			return records.Resource(p, q.Entity)
 		},
+		Guests: true, // decided by the guest's own roles and row rules (forge 68g-2)
 		Run: republished(deps, func(features.ServiceArgs, Deps, json.RawMessage) []string { return nil }, func(f live.Feed) error {
 			var q SearchQuery
 			_ = json.Unmarshal(f.Params(), &q)

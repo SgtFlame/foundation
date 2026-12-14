@@ -1,0 +1,420 @@
+{
+  "id": "cmd-billing-quote-accept",
+  "name": "billing.quote.accept",
+  "description": "Accepts a quote (forge 55c): the quote becomes accepted and a draft invoice with its customer, contact, lines and totals is made (id \u003cquote\u003e-inv), due after the business's payment terms, in one commit. Refused when the quote is missing, already accepted, declined or expired.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:billing",
+  "spec": {
+    "command": "quote.accept",
+    "title": "Accept a quote",
+    "description": "Accepts the target quote and makes its draft invoice (\u003cquote\u003e-inv); args {date? (today)}.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "description": "The invoice's date, YYYY-MM-DD (today when left out)"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "billingQuote",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let today = string(clock)[0:10];\nlet d = string(args?.date ?? \"\") == \"\" ? today : string(args.date);\nlet okDate = d matches \"^[0-9]{4}-[0-9]{2}-[0-9]{2}$\";\nlet terms = int(settings?.termsDays ?? 30);\nlet inv = target + \"-inv\";\n{problem: state == nil ? \"there is no quote \" + target\n   : !(string(state.status ?? \"draft\") in [\"draft\", \"sent\"]) ? \"the quote \" + string(state.number ?? target) + \" is \" + string(state.status)\n   : !okDate ? \"date is YYYY-MM-DD\"\n   : \"\",\n invoice: inv,\n quoteSet: {status: \"accepted\", invoice: inv, acceptedAt: clock},\n invoiceValues: {customer: state?.customer, contact: state?.contact, date: d,\n                 due: okDate ? string(date(d) + duration(string(terms * 24) + \"h\"))[0:10] : d,\n                 lines: state?.lines ?? [], subtotal: state?.subtotal ?? \"0.00\", tax: state?.tax ?? \"0.00\", total: state?.total ?? \"0.00\",\n                 balance: \"0.00\", currency: state?.currency ?? \"usd\", notes: state?.notes ?? \"\", quote: target, status: \"draft\"}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "steps",
+      "type": "flow.sequence",
+      "title": "Accept the quote, then make its invoice",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "qSet",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.quoteSet"
+      }
+    },
+    {
+      "id": "accept",
+      "type": "records.update",
+      "title": "Accept the quote",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingQuote"
+      }
+    },
+    {
+      "id": "invId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.invoice"
+      }
+    },
+    {
+      "id": "invVals",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.invoiceValues"
+      }
+    },
+    {
+      "id": "makeInv",
+      "type": "records.create",
+      "title": "Make the draft invoice",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "settings"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "qSet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "accept",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "accept",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "qSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "accept",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invVals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "makeInv",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeInv",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "invVals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeInv",
+        "pin": "values"
+      }
+    }
+  ]
+}

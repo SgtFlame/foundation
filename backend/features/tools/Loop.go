@@ -62,6 +62,10 @@ type RunArgs struct {
 	// carries on, so the planned calls are the plan's writes for a person
 	// to confirm. It wins over Allowed, an agent's own roles and Gate.
 	Plan bool
+	// PlanExcept are tools a plan still makes (forge 49b-2): names, or
+	// prefixes ending in "." (assignments. for an assignment's own turn
+	// tools), so a run whose writes are held can still keep its own state.
+	PlanExcept []string
 	// Stream streams each model call, sending its text to OnDelta; steps
 	// after one that said something start with a blank line.
 	Stream  bool
@@ -69,12 +73,26 @@ type RunArgs struct {
 	// OnCall hears every change of a call's status, from running (or
 	// awaiting, or client) to how it ended.
 	OnCall func(call ToolCall)
+	// OnModelCall hears each model call once it has answered (forge 49a-3:
+	// an assignment's transcript): the step, the request as sent (its
+	// messages are the whole history so far), the response and how long
+	// it took, busy tries included.
+	OnModelCall func(ModelCall)
 	// OnRetry hears that a model call the provider refused as busy will be
 	// tried again after wait (try counts from 1).
 	OnRetry func(try int, wait time.Duration, status int)
 	// Cite numbers a result's segments as the round's next citations; nil
 	// leaves them unnumbered.
 	Cite func(segments []retrieval.Scored) []retrieval.Scored
+}
+
+// ModelCall is one model call of a loop, as OnModelCall hears it.
+type ModelCall struct {
+	Step     int
+	Request  chatservice.CompleteArgs
+	Response chatservice.CompleteResponse
+	Started  time.Time
+	Took     time.Duration
 }
 
 // Outcome is how the loop ended.
@@ -119,7 +137,11 @@ func (l Loop) Run(args RunArgs) Outcome {
 		if final {
 			req.ToolChoice = chatservice.ToolChoiceNone
 		}
+		started := time.Now()
 		resp := l.completeRetrying(args, req, len(texts) > 0, &out)
+		if args.OnModelCall != nil {
+			args.OnModelCall(ModelCall{Step: step, Request: req, Response: resp, Started: started, Took: time.Since(started)})
+		}
 		out.Steps++
 		out.Usage = append(out.Usage, resp.Usage)
 		out.Response = resp
@@ -295,7 +317,7 @@ func (l Loop) call(args RunArgs, step, n int, c chatservice.ToolCall, byWire map
 	rec.Approval = ApprovalAuto
 	if tool.AsksFor(c.Args) {
 		switch {
-		case args.Plan:
+		case args.Plan && !PlanExempt(args.PlanExcept, tool.ID):
 			rec.Approval = ApprovalPlanned
 			return end(StatusPlanned, map[string]any{"planned": "Not made yet: this change is a step of your plan, made only once the person confirms it. Do not call it again; carry on, then tell them the plan in a few lines."}, "")
 		case args.Allowed[tool.ID]:
@@ -499,4 +521,15 @@ func Enabled(server []Tool, client []Tool, settings toolssettings.Tools) []Tool 
 		out = append(out, t)
 	}
 	return out
+}
+
+// PlanExempt tells whether a plan still makes tool (RunArgs.PlanExcept):
+// it is named, or starts with a prefix ending in ".".
+func PlanExempt(except []string, tool string) bool {
+	for _, e := range except {
+		if e == tool || (strings.HasSuffix(e, ".") && strings.HasPrefix(tool, e)) {
+			return true
+		}
+	}
+	return false
 }

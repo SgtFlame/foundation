@@ -56,6 +56,7 @@ export interface QueryDecl {
   query: string // a registered query or data.query graph
   params?: Record<string, unknown>
   bind?: Record<string, string> // param → props.<prop> or state.<value>
+  members?: boolean // held only in members' sessions, never guests' (forge 68g-2)
   description?: string
 }
 

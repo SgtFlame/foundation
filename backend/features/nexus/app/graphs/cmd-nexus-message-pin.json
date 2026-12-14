@@ -1,7 +1,7 @@
 {
   "id": "cmd-nexus-message-pin",
   "name": "nexus.message.pin",
-  "description": "Pins the target message to its channel, or unpins it with pinned false (forge 26d-4): a nexusPin record pin-\u003cmessage\u003e keeps it, with who pinned it and its text then, for the channel's Pinned tab. Anyone who can read the message may pin or unpin it.",
+  "description": "Pins the target message to its channel, or unpins it with pinned false (forge 26d-4): a nexusPin record pin-<message> keeps it, with who pinned it and its text then, for the channel's Pinned tab. Anyone who can read the message may pin or unpin it.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
@@ -80,7 +80,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let want = args?.pinned ?? true;\nlet text = string(state?.text ?? \"\");\n{problem: state == nil ? \"there is no message \" + target : (state.deleted ?? false) \u0026\u0026 want ? \"the message was deleted\" : me == \"\" ? \"only a person pins a message\" : \"\",\n added: want \u0026\u0026 pin == nil ? [{id: \"pin-\" + target, values: {channel: string(state?.channel ?? \"\"), message: target, by: me, text: len(text) \u003e 280 ? text[:280] + \"…\" : text, author: string(state?.authorName ?? \"\"), authorUser: state?.author, private: state?.private ?? false, sentAt: string(state?.outsideAt ?? \"\") != \"\" ? string(state.outsideAt) : string(state?.createdAt ?? \"\")}}] : [],\n removed: !want \u0026\u0026 pin != nil ? [{id: \"pin-\" + target}] : []}\n"
+        "expr": "let want = args?.pinned ?? true;\nlet text = string(state?.text ?? \"\");\n{problem: state == nil ? \"there is no message \" + target : (state.deleted ?? false) && want ? \"the message was deleted\" : me == \"\" && !(string(kind ?? \"\") == \"agent\" && string(state?.agent ?? \"\") != \"\" && string(state?.agent ?? \"\") == string(agentId ?? \"\")) ? \"only a person, or an agent its own message, pins a message\" : \"\",\n added: want && pin == nil ? [{id: \"pin-\" + target, values: {channel: string(state?.channel ?? \"\"), message: target, by: me != \"\" ? me : \"agent:\" + string(agentId ?? \"\"), text: len(text) > 280 ? text[:280] + \"…\" : text, author: string(state?.authorName ?? \"\"), authorUser: state?.author, private: state?.private ?? false, sentAt: string(state?.outsideAt ?? \"\") != \"\" ? string(state.outsideAt) : string(state?.createdAt ?? \"\")}}] : [],\n removed: !want && pin != nil ? [{id: \"pin-\" + target}] : []}\n"
       }
     },
     {
@@ -493,6 +493,26 @@
       "to": {
         "node": "w2w",
         "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentId"
       }
     }
   ]

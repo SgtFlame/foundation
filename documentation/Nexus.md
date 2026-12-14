@@ -338,7 +338,7 @@ The fixture is the stack serve wires, with access control and a job runner for t
 
 - Mention counts per channel: mentions reach people as notifications instead.
 - Removing someone else from a channel (a space's owner or moderator removes people from a space, forge 26k-1).
-- A space's role changes after joining, archiving a space, and editing a space template from the app.
+- Archiving a space, and editing a space template from the app.
 - Retention settings and channel export.
 - Bridges: a mention of an outside member whose account is not linked stays as written (`@<member id>`). An outside file's content stays outside (the contract has no download).
 - A record command sent directly (`record.create` on `nexusMessage`) skips the command's checks: entity and row rules still hold, but such a message may claim `private: false` in a private channel.
@@ -350,3 +350,183 @@ A run's `facts` also carry `link`, the message's workbench link (`workbench:nexu
 ## Changed in forge 26l-2c
 
 `nexus-agentReply` reads `people.availability` for the asker and the channel's members (quietly; nothing without People) and its prompt says who is around: `Who is around now: user:3 Away until Mon Jan 5, 9:00 AM (their time 18:20, Europe/Berlin); …`.
+
+## Changed in forge 68a-1: space roles
+
+A space's roles are **viewer, writer, moderator and owner** (`nexusSpaceMember.role`; `member`, from before, is read as writer everywhere and stored as writer when given). A viewer reads, reacts and replies in threads but never starts a message, post or topic (Tony, 2026-12-12); a writer posts; a moderator adds people as viewers or writers, moves them between those two, makes channels and moderates forums; the owner also makes and unmakes moderators. Nobody becomes owner by a command, so a guest is at most a moderator.
+
+- `nexus.space.addMember {user, role?}` takes `viewer`, `writer` (the default) or `moderator` (owner only); `nexus.space.join` joins as a writer.
+- `nexus.space.setRole {user, role}` (`cmd-nexus-space-setRole`, new) changes a member's role: the owner anyone's but their own, a moderator only between viewer and writer. `nexusSpaceMember` takes `access.commands` (only the space commands write it), so `record.update` cannot raise anyone; its update rule lets the space's owner and moderators through to the command.
+- `onSpaceMember` also follows `updated`: a role raised to moderator by the owner grants *Space moderator*, one lowered takes it away.
+- **Who posts in a channel**: `nexusChannel.postRole` (`moderator`, set by `nexus.channel.create {postRole}`) lets only the channel's admins and the space's owner and moderators post there at all; `announcements` keeps its meaning (only they start posts, everyone replies). The `channels` query gives each channel's `postRole` and each space's `role` as one of the four.
+
+**Deviation from the plan**: no `nexus.space.migrateRoles` command and no *Space role* node: the library app is installed once per tenant and never upgraded in place, so old `member` rows are read as writer where roles are compared, and the role is read from the membership in each command's own decision, as the forum's moderator checks already did. 68a-2's audiences add the one shared decision.
+
+`TestSpaceRoles` covers it.
+
+## Changed in forge 68a-2: audiences
+
+A space's owner lets people of the tenant in without adding them one by one: `nexusSpace.audiences` is a list of `{who, role}`, `who` being `members` (every member of the tenant, never a guest) or `role:<id>` (everyone holding that tenant role on the tenant itself: built-in, custom or contributed), `role` viewer, writer or moderator (an audience never makes an owner). Tony chose this on 2026-12-12: roles come from tenant roles because there are no RBAC groups yet, and they are **checked at each request**, not copied.
+
+- `nexus.space.setAudiences {audiences}` (`cmd-nexus-space-setAudiences`, new; owner only, at most 20, each `who` once) is the only command that writes a space after it is made (`nexusSpace.access.commands`).
+- A person's role in a space is the higher of their own and their audiences', worked out by every command that reads it (message, board, channel, topic and moderation commands, `space.addMember`, `setRole`, `removeMember`) and by the `channels` query, from the new *Tenant roles* node (`authz.tenantRoles`: the role ids as text and `member`).
+- The user role's row rule shows a space, a private one too, to everyone its audiences reach (`principal.member`, `principal.holdsRole('role:<id>')`, new in row rules); `channels` offers it under `others`, and `nexus.space.join` joins it with the audience's role and `nexusSpaceMember.via = "audience"` (an open space joins as at least a writer). `onSpaceMember` vouches for such a membership by the person's tenant roles and makes an audience's moderators *Space moderator*; it now also follows the app's own changes (`ownChanges`).
+- `onAudienceSweep` (`nexus-onAudienceSweep`, hourly, as the app) removes the memberships audiences gave that none reaches any more and gives the rest their audiences' current role; a role set by hand (`space.setRole` clears `via`) is left alone. Until the sweep runs, someone who lost the role still posts in channels they had joined, but no longer acts as a space moderator.
+- Agents hold `entity:nexusSpace.read` with the row rule `false`, so commands they send read no space.
+
+`TestSpaceAudiences` covers it.
+
+## Changed in forge 49b-1: assignments in threads
+
+A member asking a mentioned agent to take the work on (`/assign`, or *take this*, *take it*, *take on*, *take over*) makes `nexus-onMention` enqueue `nexus-takeOn` as that agent (`take-<message>-<agent>`) instead of `nexus-agentRun`: it makes the work an assignment of the Assignments app homed in the thread and posts `ack-tk-<message>-<agent>` with a card `{kind: assignment, assignment}` (`documentation/Assignments.md` › *Built in forge 49b-1*). An agent with an assignment card in a thread is not run by a mention there; the new `onAssignmentReply` trigger passes each reply in such a thread to its assignments (`nexus-assignmentHeard`, as the agent, sending `assignments.agent.heard`), and the assignment's turn reports are the agent's own messages in the thread, carrying the same card. Without the Assignments app installed, take-on answers that it could not take the work on.
+
+## Changed in forge 68c-1: invites
+
+A space's owner and moderators invite people (`nexusInvite`, new, written only by `nexus.invite.create|revoke`):
+
+- **Personal** invites (`invite.create {email, role?, days?}`) are for one address, used once. The `onInvite` trigger (as the app) mails a join link, `https://<first guest host>/join/<token>`, with a fixed text naming the space, the tenant and who invited, through the tenant's sender (the app setting `inviteConnection`, a `mail.transport@1` connection, sent as the tenant's service principal) or the deployment's sender (`identity.mail`, 68b-1). An address of a member of the tenant is instead added to the space at once, with the invite's role and no mail. The invite's `status` then says `sent`, `added` (with `member`) or `failed` (with `error`).
+- **Open** invites (`invite.create {kind: "open", maxUses?, domains?, approval?}`) are a link and an eight-letter `code` from a 31-letter alphabet without look-alikes. The code is unique in the deployment: the *Invite code* node (`nexus.inviteCode`, `features/nexus/invites`) reserves it in the services account's KV `nexus_invite_codes` (`code.<CODE>` → tenant and invite), and `invites.Lookup` finds an invite from a code as typed. 68c-2 joins with them.
+- Defaults (Q9, as proposed): 30 days, 100 uses for an open invite, no domain limit, no approval. A moderator invites viewers and writers; only the owner invites a moderator, and only by email, never by link. `token` is `i<tenant>_` and 43 random characters (*Random token*).
+- The space's moderators and whoever made an invite see it; `invite.revoke` (the same people) sets `revoked`.
+- **Block this email** (`nexusBlock`, new, written only by `nexus.block.create|remove`): a moderator blocks an address in the whole tenant from a space they moderate. A personal invite to a blocked address is never mailed (`failed`, "blocked"), and 68c-2's join refuses it. The space's moderators see and remove the blocks made from it.
+- A membership the app makes from an invite names it (`nexusSpaceMember.invite`), and `onSpaceMember` vouches for it because the app made it (`_createdBy` 0) with an invite, granting *Space moderator* for a moderator's invite.
+- *Mail an invite* (`nexus.inviteMail`, trigger kind) and *Invite code* run only for the Nexus app; their dependencies are wired from `wiring/nexusinvites.go` (`identity.MemberByEmail`, `TenantName`, `UserName`, the guest hosts, the senders).
+
+`TestInvites`, `TestJoinMember`, `TestBlock` and `TestInviteMailFails` cover it, and `features/nexus/invites`' `TestCodes` and `TestNodes` cover the codes and the nodes (the tenant's sender is tested at the node, given a connection, not through the app setting, which the Nexus test stack does not serve).
+
+## Changed in forge 68c-2: joining and leaving
+
+People join a space by invite on the guest host (`features/nexus/public`, wired as routes from `wiring/nexusinvites.go`):
+
+- **Pages**: `/join` asks for an open invite's code and forwards `/join?code=` to `/join/<token>` (codes found with `invites.Lookup`); `/join/<token>` shows the space's name, icon, description and tenant and asks for the email address. They are plain server-rendered pages (a strict CSP, `noindex`, never cached) until the guest client draws them (68g-1), and they answer only on a guest host.
+- **API**: `POST /api/v1/guest/join/<token>/code {email, stamp?, solution?}` checks the invite lets the address in and mails a six-digit code with 68b's `guest.IssueCode` (a blocked address is answered the same and mailed nothing); `POST /api/v1/guest/join/<token> {email, code, name?}` checks it with `guest.CheckCode`, adds the person as a **space guest** of the tenant (`tenantservice.AddGuest` with `Space`; a member of the tenant is answered `member: true` and added as themselves), and sends `nexus.invite.join` as the Nexus app; a guest's guest session starts on the same code (`guest.SignedIn`), answering `{status: joined|requested, space, tenant, member}`.
+- **Limits**: joins an hour per invite and per tenant (the app setting `joinsPerHour`, 60), in the services account's KV `nexus_join_rates`; while an invite's bucket is below half, the code needs proof of work first (428 `challenge` with a signed `stamp` used once, `nexus_join_stamps`, difficulty from forms' `DifficultyFor`). Turnstile is not used here yet.
+- **The space guests allowance** (Q8, Q18): space guests (`Membership.Via` `space`) count against the app setting `guestAllowance` (100), apart from other guests' cap; past it the join is refused with *This space is full* and the tenant's Owners are notified once a day (`authz.Owners`). Global spaces (tenant 2) have no allowance.
+- **The join** (`nexus.invite.join`, sent only by the app or a service; `cmd-nexus-invite-join`): refuses a revoked, expired, used-up or blocked invite, a personal invite for another address and an open one outside its `domains`; counts the use in the same commit (expect `_seq`), so two joiners never take the last use; makes the `nexusSpaceMember` with the invite's role, `status: requested` when the invite needs approval. Someone already in the space uses nothing.
+- **Approval**: `onJoinRequest` notifies the space's owner and moderators; `nexus.space.approve {user}` (a moderator) sets `status: active`, and only then `onSpaceMember` grants the space roles. `space.removeMember` turns them away.
+- **Leaving**: `onSpaceLeft` runs *Leave tenant* (`nexus.leaveTenant`, the Nexus app only) when a person's last space membership in the tenant goes, which removes a space guest's membership of the tenant (`identity.SpaceGuest`, then `RemoveMember`); members and other guests stay.
+- **Guests' standing**: a message a guest posts carries `standing: guest` (*Current user*'s new `guest` output), which the message's create rule allows only for a guest, and channel agents weigh it as an outsider's (26j-3c).
+- *Space member*, *Space moderator* and *Private channel member* are `guests: true`, so the app grants them to guests; what else guests reach is 68d-1's allow list.
+
+`TestJoins`, `TestGuestStanding` and `TestJoinPages` (two processes over one JetStream) cover it, with `tenantservice`'s `TestGuestAllowance`.
+
+## Changed in forge 68d-1: what guests reach
+
+- A manifest may mark **queries** and **pages** `guests: true`; an installed app's **command** is open to guests when a role with `guests: true` holds its action (`apps.Manifest.ForGuests`). Nothing else of an app reaches a guest, even where a row rule would let it.
+- Nexus marks `nexus.channels`, `nexus.messages` and `nexus.unread`. Its commands open to guests follow its `guests: true` roles: *Space member*, *Space moderator*, *Private channel member* and the new **Channel guest** (`channelGuest`).
+- **Channel guest** is held per channel: `onGuestMember` (on `nexusMember` created or deleted, its own changes too) grants it to a person who is not a member of the tenant (*Tenant roles*' `member`) when they join a channel and takes it back when they leave. It reads the channel and its members, messages, reactions, votes, pins, post versions, boards, topic marks and moderation actions, and makes messages, reactions, votes, topic reads, watches and reports, all by `principal.hasRole('channelGuest', record.channel)`.
+
+`TestGuestChannelAccess` covers it, with `apps`' `TestForGuests`.
+
+
+## Changed in forge 68e-1: global spaces
+
+Global spaces are Nexus spaces in the global tenant (`features.GlobalTenantID`, 2; Q6, Tony 2026-12-12: as proposed), open to people from every tenant: Axiom's Support and Training spaces, a beta testers' community.
+
+- **The global tenant is a hosting tenant**: `identity.EnsureGlobalTenant` makes its row once (named by the guest hosts' brand, else *Axiom*; renamed when that changes), and the `globalspaces` wiring seeds the Nexus app there at every start. It has no members: `tenantservice` refuses to add one or delete it (409 `global_tenant`) and leaves it out of the tenant list, so nobody's session starts there. People reach it only as its guests.
+- **Global spaces administrator** (`authz.RoleGlobalSpacesAdmin`, 120, a contributed role): every permission in the global tenant, crossing app fences as an Owner does. Three new `authz.Role` fields hold it there: `Pinned` (granted and honoured only on `tenant:2`), `Fences` and `SuperOnly` (only a Super Administrator grants it, `Policy.MayGrant`; never a guest, `GuestMay`). When the global tenant is made, the root tenant's Owners get it, else the Super Administrators.
+- **Acting there from one's own tenant**: a member's live connection runs a frame naming tenant `2` as a holder of the role there (a member principal of tenant 2), or as the member's guest there once they joined a space, and refuses it otherwise (403 `not_a_guest`; `liveservice.Global`, `nexusglobal.Reach`). Frames naming any other tenant still run in the member's own.
+- **Every Axiom member** (deviation from the slice plan: no new `everyone` audience): in the global tenant, the `members` audience means every member of some tenant. `authz.IsMember` answers it there through `authz.SetMembersAnywhere` (`identity.MembersAnywhere`: an enabled, non-guest membership of another tenant, cached 15 seconds), so `principal.member`, *Tenant roles*' `member` and every audience check work unchanged. The Messaging app labels it *Every Axiom member* there (68f-2).
+- **Joining**: `nexus.global.join {space}` (a live call; `nexusglobal.Join`) takes a member of a tenant into a global space whose audiences include `members`, with no emailed code, since their session proves who they are: it adds them as a space guest of the global tenant by their account's email (`AddGuest` with `Space`, so leaving the last space takes them out), then the Nexus app sends `nexus.space.joinEveryone {user}`, which writes their `nexusSpaceMember` with `via: audience` and the audience's role, a moderator audience joining as a writer. `onSpaceMember` grants roles for such a membership written by the app. A refused join takes the new guest out again.
+- **Offered spaces**: `guest.home` on a member's session shows only the global tenant (the spaces they joined) and `offered`, the global spaces open to members that they have not joined.
+
+`TestGlobalSpaces` (the role pinned and granted only by a Super Administrator, an administrator making spaces there, another tenant's Owner refused, `offered`, joining twice, the closed space hidden, the joined member's role and home) , `TestGlobalTenant` (the row, the role given to the root tenant's Owners, members anywhere) and `TestMemberFramesInTheGlobalTenant` cover it.
+
+## Changed in forge 68r-1: space and channel documents
+
+Every space and every chat or posts channel has a document, drawn first in it and folding to one pinned line (`doc.pinnedHeader`, `ServerUI.md` › *Changed in forge 68r-1*); a forum has a short blurb instead.
+
+- **Fields**: `nexusSpace` and `nexusChannel` gain `doc` (`richText`), `docTitle` (empty reads *About <name>*), `docText` (its plain text, for agents and the pinned line), `docAt` and `docBy` (when and by whom it last changed); `nexusChannel` gains `blurb` (a forum's, Markdown, at most 500 characters). `nexusSpaceTemplate` gains `doc`, a template's starter document.
+- **Editing together**: the collaboration kind `nexusDoc` (`features/nexus/spacedocs`, `{space}` or `{channel}`, opened with `doc.richText`'s `room` prop) lets in whoever reads the space or channel, and writes for its editors (`spacedocs.MayEdit`): the record's owner, the space's moderators (guests too, when made moderators), the Nexus administrators and the tenant's Owner (in the global tenant, its Global spaces administrators, now `authz.IsOwner` there). A forum has no room (400 `forum_blurb`). The writer's save is the app's `nexus.space.saveDoc` or `nexus.channel.saveDoc` `{content, text, by}`, which only the app sends, so the record keeps `docAt`, `docBy` and `docText` with the document.
+- **Title and blurb**: `nexus.space.setDoc {title}` and `nexus.channel.setDoc {title}` or `{blurb}` (a forum's only), by the same editors. The two types' update rules now let a space's moderators, the Nexus administrators and the tenant's Owner (never a guest) write them; `nexusSpace` still takes only its listed commands.
+- **Updated**: `nexusDocSeen` (`s-<space>-<user>` or `c-<channel>-<user>`, each person's own) holds the `docAt` a person saw, set by `nexus.space.docSeen` and `nexus.channel.docSeen` (guests too). The `nexus.doc {space}` or `{channel}` query (guests too) gives `{found, kind, id, name, forum, title, doc, blurb, text, empty, at, by, updated}`, where `updated` is true until the caller marks the latest version seen. A change notifies nobody.
+- **Starter documents**: `nexus.space.create` gives a new space its template's document, or *Welcome*, *Rules* and *How to get help* from the built-in templates.
+- **Agents**: `nexus-agentRun` passes the channel's document (a forum's blurb) and its space's as `facts.channel.document` and `facts.space`, and `nexus-agentReply`'s prompt shows them as untrusted data.
+
+Deviation: the document is drawn above the transcript and folds when the transcript scrolls, rather than being the transcript's first row, since `mui.virtualList` windows its rows on the server.
+
+`TestSpaceDocuments` covers it (the starter document, the room's writers and readers, saves by the app only, *Updated* per person, the title's editors, a forum's blurb, an agent given both documents).
+
+## Changed in forge 49b-2: agents edit and pin their own messages
+
+An agent edits its own messages (`nexus.message.edit`: the message's `agent` must be the sender's agent; the *Channel agent* role gained `nexusMessage.update`, which the type's update rule already kept to its own) and pins them (`nexus.message.pin`, `by` `agent:<id>`; the role gained `nexusPin.read|create`, the pin's row rule and `nexusPin`'s create rule an agent's own pin). Assignments keep their status message current this way (`Assignments.md` › *Built in forge 49b-2*).
+
+## Changed in forge 68f-1: the Access tab's server side
+
+What a space's Access tab (Forge's Messaging app) needs beyond 68a's and 68c's commands.
+
+- **Access facts**: the `nexus.access {space}` query (guests too) gives the caller's role in the space (`viewer`, `writer`, `moderator` or `owner`, with its audiences) and `asked`; for the space's owner and moderators also `allowance` (the app setting `guestAllowance`), `guests` (guests who joined the tenant by a space), `members` (whom a members audience reaches), `roles` (`[{id, name, people}]`, the tenant roles an audience may name: built-in, contributed and the tenant's custom roles, never an app's, from `authz.TenantRoleChoices`), `sender` (`tenant` when the app setting `inviteConnection` is set, `deployment` when the deployment's `identity.mail` sender is, else `none`), `joinBase` (where invite links point, before the token), `guestUsers` (which of its people are guests) and `audiences`. The facts come from the node *Space access facts* (`nexus.accessFacts`, `nexus/invites`), only the Nexus app's graphs use it and a guest learns none of it.
+- **Ask to write**: `nexus.space.askToWrite` (a viewer who joined, guests too) sets `askedAt` on their `nexusSpaceMember`, and the trigger `onAskToWrite` tells the space's owner and moderators (key `nexus:<space>:write:<user>:<askedAt>`, linking `workbench:nexusSpace/<space>`). `nexus.space.setRole` answers it: `writer` lets them write, `viewer` keeps them a viewer, and either clears `askedAt`. The `nexus.channels` query's spaces say `asked`. A person may now update their own membership, still only through the commands `nexusSpaceMember`'s `access.commands` lists.
+- **Block a guest by name**: `nexus.block.create` takes `user` in place of `email`, blocking the address a guest of the tenant joined with (the node *Guest's email*, `nexus.guestEmail`); naming a member is refused.
+
+Deviation: the slice asked that each gesture undo by request; the Access tab's gestures are record commands, which are not ops of the operation log, so each has its own way back (*Remove* and invite again, *Revoke*, the role select, *Remove* on an audience) rather than *Undo*.
+
+`TestSpaceAccess` covers it (the owner's, a moderator's and a viewer's facts, the ask told to the moderators and cleared by either answer, blocking a guest's address and refusing a member's).
+
+## Changed in forge 68f-2: templates, moderators' channels and documents in channels
+
+What Messaging's Support and Training spaces, *New space*'s audiences and its channels' documents need.
+
+- **Templates**: `nexus.space.create` has two more built-in templates. `support`: *announcements* (posts, only leads post), *questions* (a forum tagged `question`, `bug`, `how-to`, `account`) and *triage* (a private chat for the space's moderators). `training`: *announcements*, *lessons* (posts, only leads post) and *questions* (a forum tagged `lesson`, `exercise`, `setup`).
+- **Audiences on create**: `nexus.space.create` takes `audiences` (`[{audience, role}]`, checked as `nexus.space.setAudiences` checks them), so a space is made with who reads it.
+- **Moderators' channels**: `nexusChannel.moderators` (a template channel's `moderators: true`) is a channel holding only the space's owners and moderators. `nexus-onSpaceMember` adds a `nexusMember` row and the channel's `member` role when someone becomes a moderator or owner, and removes both when they stop being one or leave.
+- **A channel shows its space's document**: `nexus.doc {channel, orSpace: true}` answers a chat or posts channel that has no document of its own with its space's (`kind: space`), so a channel can draw one pinned header either way.
+- **Access without a space**: `nexus.access {}` answers `{found: false, role: "", manage: false, roles, members}`, the tenant roles an audience may name, for a *New space* dialog.
+- **A global space's document from a member's connection**: a collaboration room remembers its tenant (the tenant `OpenDoc` opened it in), and `POST /collab/docs/open {tenant}` and `collab.join` act there through `liveservice.MemberArgs` (the member frames' rule, `Live.md` › *Changed in forge 68f-2*), so a Global spaces administrator edits tenant 2's documents from their own tenant's session (deferred from 68r-1).
+
+`TestSupportAndTrainingSpaces`, `TestAccessWithoutASpace`, `TestChannelShowsItsSpacesDocument` (`nexus`) and `TestGlobalDocumentJoinedFromAMember` (`collabservice`) cover it.
+
+## Changed in forge 49g-2: a person's conversation with their agent
+
+`nexus.agent.open {agent}` (target `dma-<person>-<agent>`) makes a private channel named after the agent with the person (admin) and the agent as members, for an agent the person made or their personal agent; the `nexus.assign {agent, goal}` tool opens it and posts *@Agent take this: <goal>* there, which the take-on turns into an assignment homed in that thread ([Assignments.md › Built in forge 49g-2](Assignments.md#built-in-forge-49g-2)). Posting in a private channel the same batch makes fails the message's create rule, since the member role comes from the `onMember` trigger a moment later: post after, retrying while it is refused.
+
+## Changed in forge 68g-1 to 68g-3: the guest client
+
+The join page's data is JSON too (`GET /api/v1/guest/join/<token>` gives the space's card; `GET /api/v1/guest/join?code=` finds an invite by its code), drawn by the guest client. A space member may delete their own `nexusSpaceMember` (*Leave space*). `guest.home` reads a tenant again when it shows nothing (a join's roles reach the rules a moment after the membership lists the tenant): up to five times two seconds apart, then at its refresh, for guests and for a member's global tenant alike. `nexus-onGuestMember` gives the Channel guest role in the global tenant to members too, since every Axiom member counts as a member there yet holds no role: a member who joined a global space from the Axiom client's *Spaces* view reads its channels (`TestGlobalSpaces`).
+
+## Changed in forge 68s-2: read-only Volumes in spaces
+
+A space attaches Volumes of its tenant, read only: `nexusSpace.volumes` (Volume ids, a `tags` field) and `volumeTitles` (`{id: title}`), set only by `nexus.space.setVolumes {volumes: [{id, title?}]}` (at most 20, replacing the list). Only the space's owner or a tenant administrator (the tenant's Owner or Administrator, a Nexus administrator; in the global tenant its Global spaces administrators, who count as its Owner) sets them, never a guest and never a moderator by space role, and only with Volumes the setter reads by their own grants: the command reads them with *Readable Volumes* (`kb.readableVolumes`), which lists a tenant's Volumes by `authz.WithoutVouchers`, so another tenant's Volume, or one the setter reads only through a space, is refused.
+
+Whoever holds a role in the space reads its attached Volumes: its owner, a space role granted to them (`spaceMember`, `spaceModerator`, guests included), an audience that holds them, or, for an agent, being a channel agent of one of its channels. A tenant member who only sees a public space reads none of them. `features/nexus/library` vouches `volume.read` (never write) for them through `authz.Vouch` (RBAC.md › *Changed in forge 68s-2*), so the kb tools and the `library` retrieval source let them read it (`kb.volumes` lists only what its caller reads by their own grants, since forge 68s-3); a Volume detached, or a reader who leaves, is refused at the next request. Two live queries marked for guests show them, reading the saved file and never the room, polled every 5 s:
+
+- `nexus.space.library {space, volume?, path?}`: `{space, volumes: [{id, title, name}], volume, path, folders: [{name, path}], files: [{name, path, type}], refused}`, a folder's markdown and document files;
+- `nexus.space.file {space, volume, path}`: `{name, type, text, outline: [{level, title, line}], modifiedAt, refused}`, a document's derived Markdown (`volumeservice.TextOf`), at most 2 MB.
+
+A channel agent searches the Volumes its channel's space attaches beside its own (`nexus-agentRun` adds them to its facts' `volumes`). Tested by `TestSpaceLibrary`.
+
+## Changed in forge 68s-3: the Library page
+
+- `nexus.space.search {space, query, count?}` (for guests): `{space, query, hits: [{volume, path, title, heading, text, startLine, endLine}], refused}`, passages of the space's attached Volumes only. It checks the caller's role in the space as the library queries do, then retrieves as the tenant's Nexus service (`ServicePrincipalFor`) narrowed to those Volumes (`VolumeIDs`), since a guest holds no retrieval of their own; hits outside them are dropped, and paths are in the Volume. It answers once per query.
+- `nexus.space.library` gives `attach` when the caller may attach Volumes (`library.MayAttach`: the space's owner, the tenant's Owner or an Administrator), so a page shows its attach controls only to them.
+- `nexus.channels`' spaces and `guest.home`'s carry `library` when the space attaches a Volume, so clients offer its Library.
+
+Forge's Messaging app draws them as the space's Library page (`/space/:id/library`, guests too). Tested by `TestSpaceLibrary`.
+
+## Changed in forge 68j-1: communities
+
+A **community** groups spaces of one tenant (or of the global tenant, for every Axiom member) under one name, drawn as one block; its spaces are its cohorts, such as each beta or batch run as its own space (Tony's decision, 2026-12-13: as proposed). It carries no access of its own: who reads a space is still the space's roles and audiences.
+
+- `nexusCommunity` (`name`, `icon` an emoji, `description`, `spaces` in drawing order, at most 50, `owner`, `createdAt`), changed only by `nexus.community.create|update|setSpaces|move`. A tenant administrator makes communities and sets any space; the community's owner edits it and adds only spaces they own. `nexusSpace.community` marks the space's community (one at most, index `by_community`), set in the same commit as `setSpaces`, and cleared when a space leaves.
+- `nexus.community.move {user, from, to, role?}` moves a person between two of the community's spaces in one commit (their membership of `from` goes, one of `to` is made or changed, `via: community`); only someone moderating both moves people, only `to`'s owner makes moderators, and nobody moves a space's owner. What they wrote stays where they wrote it.
+- `nexus.invite.create` takes `spaces: [{space, role}]`, other spaces of the same community the joiner is placed in; the inviter must moderate each, and a guest's role there is viewer or writer. `nexus.invite.join` makes those memberships beside the invite's own.
+- Members read a community; a space's members and moderators read the communities of their spaces (row rule over `spaces`), so guests see theirs.
+- `nexus.channels` gives `communities: [{id, name, icon, description, spaces}]` (only the caller's spaces) and each space's `community`; `guest.home`'s tenants carry `communities` and spaces `community`, so clients draw a community's spaces as one block.
+
+Forge's Messaging app draws them (the Communities and Community pages, community blocks in the sidebar, *Also place them in* on invites). Tested by `TestCommunities`.
+
+## Changed in forge 68j-2: badges
+
+A **badge** marks people, such as beta testers or staff, beside their names in a space or in every space of a community. Badges never give access (Tony's decision, 2026-12-13: as proposed).
+
+- `nexusBadge` (`name` 1 to 30 characters, `icon` an emoji, `color` one of the theme's `primary`, `secondary`, `success`, `warning`, `info`, `error`, and exactly one of `space` or `community`, `by`, `createdAt`), changed only by `nexus.badge.save` (makes it, or changes its name, icon and color; its scope never changes) and `nexus.badge.delete`. Who manages a badge: a tenant administrator; for a space badge the space's owner or moderators; for a community badge the community's owner or anyone moderating one of its spaces.
+- `nexusBadgeHolder` (id `<badge>-<user>`, `badge`, `user`, `space`, `community`, `by`, `createdAt`), written only by `nexus.badge.give|take {user}` and `nexus.invite.join`. A badge is given only to someone in its space, or in one of its community's spaces.
+- `nexus.invite.create` takes `badges` (at most 10, the space's or its community's), and `nexus.invite.join` gives them to the joiner (not while the invite waits for approval).
+- The live query `nexus.badges {space?, channel?}` (marked for guests) gives the space's and its community's badges with their holder counts, `holders` (user id → badge ids) and `manage` (whether the caller manages the space's badges); it reads as the app, since a holder's row is not every reader's, and is read again every few seconds.
+- The `people.name` primitive takes `badges` (`[{name, icon, color}]`), drawn after the name as small chips, at most three then *+N*.
+
+Forge's Messaging app draws them (names in channels, the Access tab's *Badges*, People filtered by a badge, badges on invites). Tested by `TestBadges`.
+
+## Changed in forge 68i-1: a guest's request waits for the team
+
+A guest's message in a space with a channel agent is an outsider's request, like a bridged outsider's (forge 26j-3c): the agent sees the guest's standing in its facts and prompt, searches only what the guest may read, and holds any write it plans on a proposed reply. `nexus.message.approve` now refuses a guest (`guest` from *Current user*), so only a member of the team approves the write a guest asked for; before, a guest writer could approve the proposal their own request held. `TestGuestAsksSpaceAgent` (`features/nexus/guestagent_test.go`) is the acceptance: the held proposal, the guest's approval refused, a member's approval making the write once, and nothing cited from a space the guest is not in.

@@ -50,6 +50,32 @@
       "name": "Triggers",
       "type": "markdown",
       "description": "The events that make them look for a solution now"
+    },
+    {
+      "id": "rules",
+      "name": "Rules",
+      "type": "json",
+      "description": "The Segment builder's rules over the ideal customer profile's contacts (forge 62b-3): stages (lifecycle stages to keep), minScore, source (text the source contains) and topic (the topic whose consent counts)",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minScore": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        }
+      }
     }
   ],
   "indexes": [

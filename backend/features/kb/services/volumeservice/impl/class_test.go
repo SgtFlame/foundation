@@ -15,8 +15,10 @@ import (
 // A Volume is internal until classified (forge 64f-2); its class covers
 // its folders and shows in listings.
 func TestVolumeClass(t *testing.T) {
-	root := t.TempDir()
-	s := &service{root: root, events: volumeservice.NewFileEvents()}
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
+	s := &service{root: base, events: volumeservice.NewFileEvents()}
 	args := features.ServiceArgs{Ctx: context.Background(), Principal: features.LocalPrincipal()}
 	path := func(f ...string) kbservice.VolumePath { return *kbservice.NewVolumePath().Folder(f...) }
 	if err := os.MkdirAll(filepath.Join(root, "deals", "acme"), 0o755); err != nil {

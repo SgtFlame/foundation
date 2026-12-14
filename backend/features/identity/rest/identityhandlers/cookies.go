@@ -40,3 +40,14 @@ func refreshToken(c *gin.Context) string {
 	}
 	return cookie.Value
 }
+
+// refusedOnGuestHost answers 403 wrong_host when the request came to a
+// guest host, where only guests sign in (forge 68b-1), and says whether it
+// did.
+func refusedOnGuestHost(c *gin.Context) bool {
+	if !identity.OnGuestHost(c.Request) {
+		return false
+	}
+	c.JSON(http.StatusForbidden, gin.H{"message": "this address is for guests; members sign in at the workbench's address", "errorCode": "wrong_host"})
+	return true
+}

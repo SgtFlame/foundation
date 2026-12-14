@@ -2,6 +2,7 @@ package socialnodes
 
 import (
 	"encoding/base64"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,7 +18,9 @@ import (
 // refuses a file that is not an image, a path outside the Volume and a
 // Volume that does not exist.
 func TestImages(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	vol := filepath.Join(root, "marketing")
 	_ = os.MkdirAll(filepath.Join(vol, "launch"), 0o755)
 	_ = os.WriteFile(filepath.Join(vol, ".volume.json"), []byte(`{"id":"42"}`), 0o644)
@@ -26,7 +29,7 @@ func TestImages(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(vol, "notes.md"), []byte("# hi"), 0o644)
 	reg := extensions.NewRegistry()
 	reg.Declare(cognition.Nodes)
-	Contribute(reg, func() string { return root })
+	Contribute(reg, func() string { return base })
 	var nt cognition.NodeType
 	for _, n := range cognition.Nodes.All(reg) {
 		if n.ID == ImagesID {

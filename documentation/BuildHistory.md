@@ -1620,3 +1620,523 @@ The `clients` app keeps a client's social accounts (`cwAccount`, a held `social.
 
 ## Forge 66d-2b: LinkedIn through Ayrshare
 `social.ayrshare` publishes to and reads a LinkedIn company page or personal profile linked to an Ayrshare profile, passing the contract suite against `ayrshare/ayrsharesim` ([Social.md](Social.md) › *Built in forge 66d-2b*). The post key is Ayrshare's `idempotencyKey`; a used key unknown to the session and ledger is `conflict`. Its insights are today's followers only.
+
+## Forge 66d-4a: hand-off sign-ins
+A tenant connection can be signed in by someone without a session (`oauth.StartHandoff`/`FinishHandoff`, the state keyed by tenant and bound to the starting browser by a nonce cookie, tokens kept as the service principal; the OAuth callback is on the public route group), [Connectors.md](Connectors.md) › *Changed in forge 66d-4a*. A page that starts one checks who may sign the connection in first.
+
+## Forge 66d-4b: a client connects their account
+The approvals app's `apprConnect` asks a client's reviewer to sign a tenant connection in from their review link (*Connect*, a hand-off sign-in), and the clients app's `askConnect` makes the connection and a waiting account, made active by `onConnected` once signed in ([Approvals.md](Approvals.md), [Clients.md](Clients.md) › *Changed in forge 66d-4b*). Forge's starter seeds `approvals` before `clients`.
+
+## Forge 66e-1: monthly client reports
+The clients app's `cwReport` holds a client's month of numbers, read from its account days and published posts by `clients.makeReport`, which makes the report's page under the client's *Reports* from the monthly report template with figures bound to the report; `clients.reports.schedule` enqueues the monthly job as its sender, at the next 1st in the client's zone ([Clients.md](Clients.md) › *Changed in forge 66e-1*). Docs' *Create page file* takes `written` to write a page's bound values as it is made (`docs.WriteBound`, [Docs.md](Docs.md)).
+
+## Forge 66e-2: the report agent
+The clients app's `clients-reportWriter` agent graph writes a monthly report's *What happened*, *What worked* and *Next month* from the report's numbers and posts, leaving out a section that states a number it did not read; `clients.makeReport` puts them on the new page as suggestions by *Report writer* through Create page file's new `suggest` ([Clients.md](Clients.md) › *Changed in forge 66e-2*, [Docs.md](Docs.md)).
+
+## Forge 66e-3: sending a report to the client
+`clients.sendReport` shares a report's page, once its suggestions are settled, with the client's reviewers as an `apprShare` copy they read on their review page (`/r/<token>/s/<share>`, printable, or as a Word file), marks the report sent and mails the approvers fresh links; Docs gained *Read page document* (`docs.readPage`) ([Clients.md](Clients.md), [Approvals.md](Approvals.md) › *Changed in forge 66e-3*, [Docs.md](Docs.md)).
+
+## Forge 66e-4: the Clients dashboard
+`dashboards.fromTemplate` gained the `clients` template (approvals waiting, posts, engagement and content by client, followers from the monthly reports, reports by status), and the shared icon map `summarize` and `mark_email_read` for the Clients app's Results tab ([Dashboards.md](Dashboards.md) › *Changed in forge 66e-4*).
+
+## Forge 66f: the gate judges a post by its item
+
+`approvals.gate` (`fn-approvals-gate`) judges a social post with no requests of its own by its content item, since clients approve items and a publish gates the post ([Approvals.md](../Approvals.md) › *Changed in forge 66f*). A publish needing approval now goes out once the client approved the post's item.
+
+## Forge 62b-1: audiences and consent
+
+The `gtm` app gains marketing profiles (`gtmProfile`, a CRM contact's lifecycle stage, moved forward by the `onContact` and `onDealStage` triggers), topics, consents kept as evidence and never changed, and suppressions; `gtm.mayEmail` and `gtm.segmentCount`'s `topic` read consent at the moment they are asked ([GTM.md](../GTM.md) › *Built in forge 62b-1*). Later parts (bulk sending, sequences, the preference centre) must ask `gtm.mayEmail`'s rule at the moment of sending, never a copy, and record every change of mind as a new `gtmConsent` through `gtm.consent.record`.
+
+## Forge 62b-2: sign-ups and the preference centre
+
+Topics name the forms that subscribe (with an optional consent box and double opt-in by a confirmation email); contacts change their topics, confirm or unsubscribe at `/prefs/<token>`, a signed link for one contact, without signing in ([GTM.md](../GTM.md) › *Built in forge 62b-2*). A later sender (62c, 62d) puts *Preferences link* in every email's footer and its `/unsubscribe` address in `List-Unsubscribe`, and every fixture seeding Forge's starter registers `gtmprefs.Contribute`.
+
+## Forge 63l-1: reading web pages
+
+`features/web` adds `web.pages@1` (read, discover, feed, check) and the in-process `web.fetch` type ([Web.md](../Web.md) › *Built in forge 63l-1*): an SSRF guard on every address and redirect, robots.txt, one request per site at a time across processes (KV `web_<tenant>`, which also caches pages a day), at most 2 MB of readable types, and HTML, feeds and sitemaps parsed only in a child (`FOUNDATION_WEB_CHILD`). Nodes *Read web page*, *Find site pages*, *Read feed*; the `web.read` tool cites the page (`Location.Link` an `https` URL, opened in a new tab). Later parts (63l-2 company research, 63i) read the web only through this contract; tests run against `features/web/webtest`, and `FOUNDATION_WEB_ALLOW_HOSTS` lets development reach it.
+
+## Forge 63l-2: company research
+
+The `crm` app researches a company from its website ([CRM.md](../CRM.md) › *Built in forge 63l-2*): new `crmCompany` fields and the `crmCompanyNews` type, `crm.company.research` and the app-only `crm.company.saveResearch`, the job `crm-researchCompany` over `web.pages@1` and the agent graph `crm-researcher`, the triggers `crm-onResearchAsked`, `crm-onCompanyCreated`, `crm-onResearchDay` and `crm-onCompanyNews`, the tools `crm.researchCompany` and `crm.callPrep`, and the settings `researchOnCreate`, `researchMonthly` and `researchMonths`. Depends on 63l-1.
+
+For later parts:
+- A job a person's command starts runs as that person; when its result must be written by the app alone, have the command change the record and a trigger (with `ownChanges`) enqueue the job, as `crm-onResearchAsked` does.
+- An installed tool's `passages` reach the caller as segments; its content carries only their count.
+- 63l-3 draws the research on the company tab and lets a person accept or dismiss `researchSuggestions` (by `record.update`, which leaves `researchSources` as it is).
+
+## Forge 63l-3: what the research screens needed
+
+Forge's CRM draws company research (its `CRMApp.md` › *Built in forge 63l-3*). Foundation gained only two small things: *Open link* (`ui.openLink`) opens `http://` links as well as `https://` (a company's source page may be plain HTTP), and the renderer's icon map has `travel_explore` (the *Research* button). Part 63l is done.
+
+## Forge 62b-3: audiences, segments and a contact's marketing
+
+`gtmSegment` keeps its rules (stages, lowest score, source, topic) on the record, and the queries `gtm.contactMarketing`, `gtm.segmentMatches` and `gtm.topicCounts` read consent and suppression as the viewer, live ([GTM.md](../GTM.md) › *Built in forge 62b-3*). A later sender (62c, 62d) counts and picks its audience with `gtm.segmentMatches`' rules and `gtm.mayEmail`, never a copy of a count. In an `=` expression, a `let` inside a closure that reads another `let` of the closure can fail at run time with `interface conversion: interface {} is bool, not string`: compute the lookup once outside the closure (`fromPairs`) instead.
+
+## Forge 62b-4: lead scoring and the AI fit score
+
+`gtmScoreRule` and `gtmScoreEvent` (id `<rule>-<source>`, made only by the app) score a contact once per rule and source, summed into `gtmProfile.score`; the AI fit score is the keyed `gtm-fitContact` job over the agent graph `gtm-fitter`, run only while the `fitScoring` setting is on ([GTM.md](../GTM.md) › *Built in forge 62b-4*). A later part that wants a contact scored adds a rule kind and a trigger making score events, never writes `score` itself. The strategist reads consent with `gtm.mayEmail` and records it with `gtm.addConsent`. `TestDocument` counts a graph reached only through *Call graph* as used.
+
+## Forge 62c-1a: the bulk email contract and its test server
+
+`mail.bulk@1` (`features/mailbulk`), the Bulk mail test server `bulktest.mail` with `bulktest.control@1`, `bulktest.call` and `bulktest.state`, and `mailbulk/contracttest` ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1a*). A later provider type (SES in 62c-1b, Postmark and SendGrid in 62c-2) implements only the contract and passes the suite against a simulator; a sender keys each batch and each recipient, so a retry sends nobody twice, and reads bounces and complaints from the contract's events, never from the provider's own API.
+
+## Forge 62c-1b: Amazon SES and domain checks
+
+`mail.ses` (`features/mailbulk/ses`: SES v2 with Signature Version 4, events through SNS under the new callback scheme `sns`), its simulator `ses/sessim`, the result status `deferred`, and `mailbulk/dnscheck` ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1b*). A sender must send `deferred` recipients again under a new batch key; a callback scheme verified by a certificate the service serves (not a shared secret) is the type's own work, and `connectors/hooks`' scheme test skips it. Read DNS only through a `dnscheck.Resolver`.
+
+## Forge 62c-1c: email sends
+
+The gtm app's `gtmSend`/`gtmSendTo`, `gtm.send.schedule|pause|resume|cancel`, the batch job `gtm-sendBatch`, the event job `gtm-sendEvent` and its five `onBulk*` triggers ([GTM.md](../GTM.md) › *Built in forge 62c-1c*); `mailbulk/pace` and *Send allowance* ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1c*); *Preferences link* for many contacts. Send marketing email only through a `gtmSend`, whose batches check consent and suppression as they go; every fixture that seeds the gtm app contributes `mailbulk`, `bulktest` and `pace`.
+
+## Forge 62c-1d: link tracking and the domain check
+
+The redirector `/t/<token>` and *Track links* (`gtm.trackLinks`) in `gtm/prefs`, `gtmSend.trackLinks`/`trackOpens`, the send job's tracked bodies ([GTM.md](../GTM.md) › *Built in forge 62c-1d*); *Check sending domain* (`mail.domainCheck`) and `dnscheck.Static` ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-1d*). A bulk email's links are tracked only through signed tokens for one row and one address; every fixture that seeds the gtm app also contributes `dnscheck`.
+
+## Forge 62d-1: email designs
+
+`features/text/emailhtml` and *Render email HTML* (`email.render`): a design of blocks and a theme drawn as Outlook-safe table HTML with inline CSS, a preheader and a plain-text twin, merge fields kept, addresses checked ([BulkMail.md](../BulkMail.md) › *Built in forge 62d-1*). A campaign's email is drawn only by Render (62d-2's send job does), never by hand-joined HTML; every rendered email carries the footer with `{{postalAddress}}` and `{{preferences}}`, which the send fills.
+
+## Forge 62d-2: email campaigns
+
+`gtmSend`'s design (`blocks`, `theme`, `preheader`), A/B subjects (`subjectB`, `splitB`, `gtmSendTo.variant` by *Stable bucket*, `data.bucket`), `gtm.send.schedule` drawing the design with *Render email HTML*, the queries `gtm.sendReport` and `gtm.emailPreview`, the tools `gtm.emailDraft` and `gtm.sendTest`, and the Content writer drafting campaigns ([GTM.md](../GTM.md) › *Built in forge 62d-2*). Split people into groups by *Stable bucket* of their ids, never a stored random draw; a designed send's HTML carries its own footer, so later parts must not append one.
+
+## Forge 62d-3: `mui.htmlView` width
+
+`mui.htmlView` takes `width` (pixels): the sandboxed frame is drawn at that width, centred, never wider than its box (`ServerUI.md`). Forge's campaign editor uses it to preview an email at a phone's 375 px. A prefab cannot set a width through `sx` (theme tokens only), so a component that needs a fixed width takes it as a prop.
+
+## Forge 62d-4: draft inputs optional, preview with the postal address
+
+`gtm.emailDraft`'s On call pins are optional (its schema required every one, so changing a draft was refused; forge's golden test `gtm-email-campaign` found it), and `gtm.emailPreview` fills the postal address from the settings (`GTM.md` › *Changed in forge 62d-4*). A function graph behind a tool marks every pin a model may leave out `optional`.
+
+## Forge 62g-1: demo booking pages
+
+*Open slots* (`time.openSlots`, `when.OpenSlots`: round-robin free times on a grid; [Calendar.md](../Calendar.md) › *Changed in forge 62g-1*) and the gtm app's booking pages: `gtmBookingPage`, `gtmBooking`, the claim `gtmBookingSlot` (`<rep>-<start>`, made in the booking's commit), `gtm.booking.make|cancel`, the tools `gtm.bookingSlots` and `gtm.bookingPage`, the trigger `onBooking` and the job `gtm-bookingFollow` (contact, deal, event, confirmation with an invitation, reminder, notification), the app-only role `bookingKeeper` ([GTM.md](../GTM.md) › *Built in forge 62g-1*). Book and offer times as the app (the public page, 62g-2): both read the reps' calendars. A trigger on records the app itself writes needs `ownChanges`.
+
+## Forge 62g-2: the public booking page
+
+`features/gtm/book`: `/book/<token>` (token `b<tenant>.<page>.<mac>` on the preferences key), its times, booking and cancel-link routes acting as the gtm app, KV rate limits, and *Booking link* (`gtm.bookingLink`); `gtmBooking.cancelUrl`, which the follow-up's emails carry ([GTM.md](../GTM.md) › *Built in forge 62g-2*). The routes read free times by running the app's `gtm.bookingSlots` tool from Go (`tools.Available`), so the page and the app agree on what is free.
+
+## Forge 62g-3: the booking page's preview
+
+`gtmBookingPage.preview` and `previewAsk`, kept by the trigger `onBookingPageChanged` as the app ([GTM.md](../GTM.md) › *Changed in forge 62g-3*). Read a booking page's free times in the app's own UI from the preview, never by calling `gtm.bookingSlots` as a person (the reps' calendars refuse them).
+
+## Forge 62g-4: booking pages from the strategist, preview kept after bookings, person columns
+
+`GTM.md` › *Changed in forge 62g-4*: the trigger `onBookingTaken` (with `ownChanges`) reads a page's preview again when a booking is made or its status changes; the 🧭 GTM strategist has `gtm.bookingPage` and `people.findPeople`. `ServerUI.md` › *Changed in forge 62g-4*: `mui.table` columns of `type: "person"` show a user id as the member's name. Later parts showing people in tables use that type rather than ids.
+
+## Forge 62f-1: landing pages
+
+`GTM.md` › *Built in forge 62f-1*: `features/text/landinghtml` draws a landing page from JSON sections and a theme as safe HTML (every address checked, forms only from the Forms public surface, no script unless asked); the gtm app's `gtmLandingPage` and `gtmLandingSlug` (an address's claim), `gtm.landing.publish`/`unpublish`, and `features/gtm/landing` serving published pages at `/p/<tenant>/<slug>` as the app. Later parts draw landing pages only with `landinghtml.Render` (or *Render landing page*), add the tracking snippet through `Options.Script`, and read what visitors see from `published`, never the draft.
+
+## Forge 62f-2: first-party tracking and first and last touch
+
+`GTM.md` › *Built in forge 62f-2*: `features/gtm/track` (the `/gtm.js` snippet with a first-party cookie that waits for consent, `POST /gtm/c` keeping `gtmTouch` records as the app, the *Tracking snippet* node), tracking settings on the gtm app, landing pages carrying the snippet, public forms keeping the visitor id (`source.visitor`, from `?axv=`), and the triggers `onVisitorSignedUp` and `onTouch` with `fn-gtm-attribute` keeping a profile's first and last touch. Later parts read visits only from `gtmTouch` (by `visitor`, `contact`, `landingPage`, `at`), and change a profile's touches only through `fn-gtm-attribute`.
+
+## Forge 62f-3: the landing page queries
+
+`GTM.md` › *Built in forge 62f-3*: `gtm.landingPreview` (a page's draft drawn live as the viewer) and `gtm.landingStats` (this month's views and sign-ups, in all and per page). A designer previews a page only through `gtm.landingPreview`, so it is drawn by the renderer visitors get.
+
+## Forge 62f-4: drafting landing pages, sign-ups naming their page
+
+`GTM.md` › *Changed in forge 62f-4*: the tool `gtm.landingDraft` (the Content writer's), the snippet's `axp=` and forms' `source.page`, and form touches taking the landing page and campaign of the visitor's view. Later parts read where a sign-up happened from the form touch's `landingPage`, `campaign` and `path`, never from the submission's referrer.
+
+## Forge 62h-3a and 62h-3b: LinkedIn profiles and X
+
+`Social.md` › *Built in forge 62h-3a* and *62h-3b*, `Connectors.md` › *Changed in forge 62h-3a*: the connector types `social.linkedin` (a person's own profile, Posts API, no counts) and `social.x` (X API v2 on the tenant's own X app), the OAuth providers `linkedin` and `x`, and the simulators `linkedinsim` and `xsim`. Later parts publish to them only through `social.publishing@1` (`gtm.post.schedule`), never their APIs; posting as a LinkedIn company page needs an app LinkedIn approves for its Community Management API, a provider of its own.
+
+## Forge 50a-1: the workflows library app
+
+`Workflows.md` › *Built in forge 50a-1*: the `workflows` library app (`wfWorkflow`, an agent per workflow with a numeric id; `wfNode`; `wfConnection`), its structure commands (`workflow.create`, `step.insert`, `node.remove`, `connect`, `workflow.publish`, which snapshots the next version into `published`), the tools `list`, `describe`, `steps` and `publish` (granting the agent its `<app>:<role>` roles as the publisher), and the nodes *Expand parameters* (`workflows.expand`) and *Step catalog* (`workflows.steps`). *Grant role* takes `<app>:<role>`. Later parts run only the `published` snapshot, never the draft records, and run a step's action as the workflow's agent.
+
+## Forge 50a-2: workflow runs
+
+`Workflows.md` › *Built in forge 50a-2*: `wfExecution` and `wfStep`. Each step is the keyed job `workflows-runStep`, run as the app, with tool steps called as the workflow's agent. `workflows.execution.start`, `stepDone` (records the step, enqueues the next ones and keeps the open count, in one commit, refused for a settled step) and `cancel`. The tools `run`, `runs` and `replay`. The nodes *Prepare step* (`workflows.prepare`) and *Next steps* (`workflows.next`). `tools.Call.Key` and *Call tool*'s `key` make command tools idempotent (`tool-<key>`). Later parts start runs only through `workflows.execution.start` (50a-3's triggers with `mode: trigger`), and keep a step's effects behind keys, since a step's job may run more than once.
+
+## Forge 50a-3: workflow triggers
+
+`Workflows.md` › *Built in forge 50a-3*: schedule, form, CRM, task, message and webhook triggers. `fn-workflows-fire` starts the matching workflows' runs as `<workflow>-<source>`. The tick `workflows-onMinute` with *Next run time* (`workflows.nextRun`) runs schedules. The public route `POST /hooks/wf/<tenant>.<workflow>.<secret>` (`features/workflows/hooks`) runs webhooks. `maxRunsPerHour` is enforced by `workflows.execution.start` for trigger runs. The app's own *Workflow trigger reader* role reads the source types, and the source apps are optional requirements. A new trigger source adds an app trigger that calls `fn-workflows-fire` with a source id that names the event, and a `workflows.Triggers` entry.
+
+## Forge 50a-4: keeping workflow runs (iteration 50's engine done)
+
+`Workflows.md` › *Built in forge 50a-4*: step items cut at 64 KB (`truncated`); the settings `keepDays`/`keepRuns`; `fn-workflows-prune` (tool `prune`, daily trigger `onDay`) and `fn-workflows-deleteRun` (tool `deleteRun`). Measured at about 150 ms a step. Part 50a is done: a later part reads a step's stored items knowing they may be cut, and deletes runs only through `deleteRun`.
+
+## Forge 50b-1: what the workflows' simple view reads
+
+`Workflows.md` › *Built in forge 50b-1*:
+
+- the live queries `workflows.chain` (*Step chain*, `workflows.Chain`: steps in run order with depth, insertion point and insertable variables with samples) and `workflows.catalog`;
+- the primitive `mui.variableInput` (`ServerUI.md` › *Changed in forge 50b-1*).
+
+A later part that shows a workflow's steps reads them through `workflows.chain` rather than ordering connections itself. A step's `sample` (the first item of its last output) is what its variables' samples show, so *Test step* (50b-2) should keep its output there.
+
+## Forge 50b-2: testing a workflow's steps
+
+`Workflows.md` › *Built in forge 50b-2*:
+
+- the tool `workflows.testStep` (`fn-workflows-testStep`), which runs one step of the draft on what the step before it last gave and keeps its output as the step's `sample`;
+- *Test input* (`workflows.testInput`);
+- *Parameter value* (`workflows.paramValue`).
+
+A step's `sample` is a list of items per output. Its tool calls are real (as the workflow's agent), so a test asks as any write does.
+
+## Forge 50b-3: workflow templates
+
+`Workflows.md` › *Built in forge 50b-3*:
+
+- `workflows.Templates` and *Workflow templates* (`workflows.templates`);
+- the query `workflows.templates` and the tool `workflows.fromTemplate`;
+- the deal trigger's `stage`, `moved` and `won`.
+
+A new template is a `Templates` entry whose trigger has a sample and whose empty settings are named in `fill`; `TestTemplates` checks it. A record trigger's `old` holds only the fields the change replaced: test a field's presence in it (`"stage" in old`) before comparing.
+
+## Forge 62e-1: sales sequences
+
+`GTM.md` › *Built in forge 62e-1* and `Workflows.md` › *Built in forge 62e-1*:
+
+- the gtm types `gtmSequence`, `gtmEnrollment` and `gtmMailbox`, the commands `gtm.enroll` and `gtm.enrollment.exit`, the tools `gtm.newSequence`, `gtm.enroll` and `gtm.sequences`;
+- the workflows trigger kind `trigger.sequence`, the triggers `onEnrollment` and `onSequenceRunEnded` and the role *Sequence keeper*.
+
+A sequence is a workflow: later parts add steps (62e-2's `gtm.sequenceEmail`) and exits (62e-3), never a second engine. Enroll only through `gtm.enroll`, which numbers each round and names its run, and end an enrollment only through `gtm.enrollment.exit` (people and the app) or the run ending; the workflows app starts and cancels the run from the enrollment. A trigger on records the app writes itself (`wfExecution`) needs `ownChanges`.
+
+## Forge 62e-2: sequence emails
+
+`GTM.md` › *Built in forge 62e-2* and `Apps.md` › *Changed in forge 62e-2*:
+
+- `gtmSequenceSend`, the email step `gtm.sequenceEmail`, the trigger `onSequenceSend` and the job `gtm-sequenceSend` (window, daily cap, threading, consent checked again), the role *Sequence sender*;
+- a manifest tool's graph that declares the On call input `callKey` gets the call's idempotency key (a workflow step's `<step>-<item>`), hidden from the model.
+
+A tool that writes from a workflow step names what it writes by its `callKey`, so a step tried again writes once. Count what a shared resource may still do (a mailbox's daily cap) inside jobs keyed by that resource, which run one at a time, rather than with a counter.
+
+## Forge 62e-3: replies and exits
+
+`GTM.md` › *Built in forge 62e-3*: `gtmSequenceReply`; replies read from the reps' mailbox connections (`messageArrived`), matched by In-Reply-To and References; the editable `gtm-replyClassifier`; exits on replies, bookings and a deal's stage; not-now contacts enrolled again on the date named.
+
+Read a mailbox connection's messages only from a trigger on *On connector event* that checks a record of the app holds the connection, and fetch each in its own keyed job. Classify text with an editable agent graph and keep the action in the job, so a person can change what counts as interested without touching what happens next.
+
+## Forge 62e-4: the SDR agent
+
+`GTM.md` › *Built in forge 62e-4*: `gtmSdrAgent` (an agent principal, one a sequence, autonomy review or send) set by `gtm.sdr.set` and granted the record-scoped app role `sdr` on its sequence; a sequence's emails queued `drafting`, drafted by the editable `gtm-sdrAgent` run as the agent from the brief, the contact and `crm.callPrep`'s research, then held for review (`gtm.sequenceSend.approve`, `gtm.sequenceSend.discard`, the `gtm.sequenceReview` query) or sent. Later parts: only the agent writes a draft (`gtm.sequenceSend.draft`); never send an email still `drafting` or `held`.
+
+## Forge 62e-5: sequence counts, segment enrollment and SQL storage
+
+`GTM.md` › *Built in forge 62e-5*: the `gtm.sequenceStats` query (each sequence's enrolled, active, finished, replied, sent and held counts, live), the `gtm.enrollSegment` tool (a segment's saved view of contacts or companies, at most 500 contacts, each through `fn-gtm-enroll`), and SQL storage for `gtmEnrollment`, `gtmSequenceSend` and `gtmSequenceReply`, so counts past 10 000 records do not reach the scan limit. Later parts: count sequence records with aggregates, which run in SQL.
+
+Also: *On record changed* gives `seq`, the change's place in the records' stream (a trigger's job keeps its event's stream and sequence beside the event, which its JSON leaves out), and the Workflows app's record triggers key their runs by it: `record._seq` is the record's latest change once the projection is settled, so two changes close together started one run. Later parts: key once-per-change work by `seq`, never by `record._seq`.
+
+## Forge 62e-6: the strategist drafts sequences
+
+`GTM.md` › *Built in forge 62e-6*: the `gtm.sequenceSteps` tool (steps added at the end of a sequence's chain through `workflows.step.insert`), the GTM strategist's sequence tools and instructions, the review queue ordered by creation, and three more icons. Part 62e is done.
+
+## Forge 55a: exact money and the ledger
+
+`Billing.md` › *Built in forge 55a*: `features/decimal` and its expression functions; the `billing` library app's ledger (accounts, periods, entries, lines, balances), `billing.entry.post`, `billing.period.close`, `billing.setup`, `billing.trialBalance`. Also `records.Access.Commands` (records written only by named commands, `Records.md` › *Changed in forge 55a*), `live.Decision.Command`, and stale reads decided again (`Live.md` › *Changed in forge 55a*). Later parts: post every source document (invoices, payments, expenses) through `billing.entry.post`, and work out amounts with the `dec*` functions.
+
+## Forge 55b: Stripe
+
+`Payments.md` › *Built in forge 55b*: the `payments.stripe@1` contract, the `stripe.api` type (REST, pinned API version `2026-11-18.endive`, idempotency keys, webhook registration with the signing secret kept as the hook secret, signature checks, the polled event list), `stripe/stripesim`, the Stripe test server `stripe.test` with `stripetest.control@1` and `stripetest.call`, and `payments/contracttest`. Later parts: take payments and run subscriptions only through this contract (55c Checkout for invoices, 55d subscriptions), each call keyed by the record it is for, and test against `stripe.test`.
+
+## Forge 55c: quotes, invoices and payments
+
+`Billing.md` › *Built in forge 55c*: business settings, items, tax rates, quotes, invoices, payments and credit notes on the `billing` app (which now requires `crm`); `billing.invoice.save|void`, `billing.quote.save|accept`, `billing.invoice.setCheckout|remind`; `billing.entry.post` takes `effects` (issue, apply, record) so a document commits with its posting; the tools `issueInvoice`, `recordPayment` (keyed), `issueCreditNote`, `findInvoice`, `createInvoice`, `sendReminder`; Pay now as a Stripe Checkout session per invoice and balance, its `checkoutCompleted` event recorded once per session; a daily notice of overdue invoices. Later parts: post new documents with `effects` rather than a second command, and take money through `payments.stripe@1` keyed by the document.
+
+### Part 55d: subscriptions and recurring invoices
+
+Built in forge 55d (`documentation/Billing.md` › *Built in forge 55d*).
+
+**Subscriptions**
+- `billingItem.interval` gives a recurring item a Stripe product and price (`billing-itemPrice`, `billing.item.setStripe`).
+- `billingSubscription` is kept from Stripe's subscription events by `billing.subscription.apply`, in order: stale events are refused, and a canceled subscription stays canceled.
+- Paid periods become issued, paid invoices `si-<in_…>` (`billing-stripeInvoicePaid`).
+- The tools are `subscribeLink` and `portalLink`.
+
+**Recurring invoices**
+- `billingRecurring` schedules bill each date of an RRULE as invoice `rec-<schedule>-<yyyymmdd>` (`billing-recurringRun`, `billing.recurring.advance`).
+- The daily `onRecurringDue` and the tool `invoiceRecurring` (`billing.recurring.billNow`) start the runs.
+
+**For later parts**
+- Jobs that follow one Stripe subscription share the key `billing-sub-<id>`.
+- A job that saves a record and then calls a graph that reads it retries with *Fail* (retryable) until the record is readable.
+- A Function graph cannot hold *Enqueue job*: send a command that enqueues it.
+
+### Part 55e: invoice and quote PDFs
+
+Built in forge 55e (`documentation/Billing.md` › *Built in forge 55e*).
+
+- `features/text/pdfdoc` draws a simplified document layout as a PDF with go-pdf/fpdf, in a child process (`FOUNDATION_PDF_CHILD`, checked first in both `cli/main.go`s). The *Render PDF* node (`pdf.render`, `textnodes.ContributePDF`, wired in `wiring/pdf.go`) gives it as base64 for *Upload file*.
+- Invoices and quotes keep `pdf`, `pdfOf` (a fingerprint of what the PDF shows) and `pdfAt`. The triggers `onInvoiceDoc` and `onQuoteDoc` enqueue `billing-renderPdf` whenever the fingerprint moves, and `billing.invoice.setPdf`/`billing.quote.setPdf` refuse a stale drawing.
+- The tool `billing.documentPdf` gives the link, whether the PDF is current, and an email draft with the PDF attached (`heldBy`).
+
+**For later parts**
+- Draw any printable document with *Render PDF* from a layout built in an expression, never through a browser.
+- A job that keeps something derived from a record (a file, a summary) stores a fingerprint of what it read. The trigger compares the fingerprint so that the job's own write starts nothing, and the keeping command refuses a fingerprint that moved.
+- A test fixture that seeds the starter registers `textnodes.ContributePDF`, or the billing app does not publish.
+
+### Part 62i-1: subscription MRR and movements
+
+Built in forge 62i-1 (`documentation/GTM.md` › *Built in forge 62i-1*).
+
+- `gtmMrr` and `gtmMrrMovement` are kept from billing's subscriptions only by `gtm.mrr.apply` (job `gtm-mrrApply`, trigger `onSubscriptionMrr`, keyed by subscription; stale and unchanged applies are refused).
+- Billing keeps `rate` and `interval` on `billingSubscription`. `billing.subscribeLink` without a trial no longer sends `trialDays: 0`.
+- The tools are `gtm.revenue` (MRR, ARR, ARPA, movements, net new MRR, logo churn, trial conversion) and `gtm.cohorts`.
+
+**For later parts**
+- Read revenue from `gtmMrr` and `gtmMrrMovement`, never from Stripe or billing's invoices.
+- Forge's starter seeds billing before gtm, since gtm's revenue trigger reads billing's subscriptions.
+
+### Part 62i-2: lifecycle and workflows from revenue
+
+Built in forge 62i-2 (`documentation/GTM.md` › *Built in forge 62i-2*).
+
+- gtm's `onRevenueMovement` makes a company's contacts customers on new or reactivated MRR and churned once nothing of theirs counts.
+- Workflows' `trigger.revenue {on}` fires on MRR movements (`onRevenue`) and on a subscription turning `pastDue` (`onPastDue`); templates *Failed payment follow-up* and *Win back a churned customer*.
+
+**For later parts**
+- Start revenue automation from `trigger.revenue`, never from billing's or Stripe's events directly.
+
+### Part 62i-3: revenue queries and widgets
+
+Built in forge 62i-3 (`documentation/GTM.md` › *Built in forge 62i-3*): the live queries `gtm.revenueStats` and `gtm.revenueCohorts`, and three revenue widgets in Dashboards' `gtm` template.
+
+### Part 62i-4: the strategist reads revenue
+
+Built in forge 62i-4 (`documentation/GTM.md` › *Built in forge 62i-4*): the GTM strategist's `gtm.revenue` and `gtm.cohorts` tools, `mui.chart` stacking negative values below zero, the `paid` icon. Part 62i is done.
+
+### Part 62j-2 to 62j-4: goals, the campaign analyst, the funnel, ROI and forecast
+
+Built in forge 62j-2 to 62j-4 (`documentation/GTM.md` › *Built in forge 62j-2*, *62j-3*, *62j-4*): goal and newsletter widgets and *Contacts by stage* in the `gtm` dashboard template (15 widgets plus one per goal), `gtm.analyst` setting up the weekly report with a summary in a Nexus channel, and the read tools `gtm.funnel`, `gtm.roi` and `gtm.forecast`.
+
+- A manifest tool's graph that must run another app's write tool calls that app's graph with *Call graph* and names the app in `optionalApps`; `tools.call` refuses write tools there.
+
+### Part 62j-5: the growth query
+
+Built in forge 62j-5 (`documentation/GTM.md` › *Built in forge 62j-5*): the live query `gtm.growthStats` composed from `gtm.funnel`, `gtm.roi` and `gtm.forecast`. In expr, `/` is float division: take `int(x / 12)` for a year from a month index.
+
+### Part 62j-6: ad spend
+
+Built in forge 62j-6 (`documentation/Ads.md`, `documentation/GTM.md` › *Built in forge 62j-6*): the read-only contract `ads.reporting@1`, the Ads test server `adstest.ads` and the suite `ads/contracttest`; the Go to market app's `gtmAdAccount` and `gtmAdSpend`, kept by the keyed `gtm-adSpendSync` job, and actual ad spend in `gtm.roi`. Later ad network types (62j-7) only implement the contract and pass the suite. A connector's `auth` error marks the whole connection failed until it is updated: test an account's own error with a non-retryable code such as `notFound`.
+
+### Part 62j-7: Google Ads, Meta and LinkedIn Ads
+
+Built in forge 62j-7 (`documentation/Ads.md` › *Built in forge 62j-7*): `ads.google` (Google Ads API v26, developer token), `ads.meta` (Graph v27.0) and `ads.linkedin` (LinkedIn-Version 202611), each passing `ads/contracttest` against a simulator, wired in `wiring/ads.go`; the google, meta and linkedin OAuth providers declare the ads scopes. A new ad network only implements the contract and passes the suite. Rest.li query values (`dateRange`, `List(...)`) are written by hand, never through `url.Values`.
+
+### Part 62j-8: No CAC without spend (forge 62j-8)
+
+`fn-gtm-roi` leaves `cac` and `payback` null for a row with no spend counted (`GTM.md` › *Built in forge 62j-8*); `qry-gtm-growthStats` regenerated from it. Part 62j is built.
+
+## Forge 62c-2: Postmark and SendGrid
+
+`mail.postmark` and `mail.sendgrid` (`features/mailbulk/postmark`, `features/mailbulk/sendgrid`), each passing `mailbulk/contracttest` against its simulator (`pmsim`, `sgsim`), each making its own webhook through `adapter.Registrar` under the new callback schemes `postmark` (a secret header the type sets, Postmark signing nothing) and `sendgrid` (the signed event webhook's ECDSA key) ([BulkMail.md](../BulkMail.md) › *Built in forge 62c-2*). A provider that signs nothing gets a secret header from the type's Registrar; a scheme a type verifies itself is skipped in `connectors/hooks`' scheme test. A provider with one message id per request (SendGrid) gives each recipient the id and its place, and reads the place back from custom args in events.
+
+### Parts 62k-1 and 62k-2: enrichment and Hunter.io
+
+Built in forge 62k-1 and 62k-2 (`documentation/Enrichment.md`): `features/enrichment` with `crm.enrichment@1`, `VerifyEmail` and the *Verify email* node, the Enrichment test server (`enrichtest.data`, `enrichtest.control@1`, `enrichtest.call`/`enrichtest.state`), `enrichment/contracttest`, and `enrich.hunter` against `hunter/huntersim`, wired in `wiring/enrichment.go`. `wiring.Env.Usage` (set by both serves) hands features the usage recorder; `usage.Recorder.Lookup` records a call to a paid data service that is not a model. A new enrichment provider only implements the contract, passes the suite and counts its requests through `enrichment.Meter`. The CRM's enrichment (62k-3) calls the contract through a job, never a provider directly.
+
+### Part 62k-3: enrichment in the CRM
+
+Built in forge 62k-3 (`documentation/CRM.md` › *Built in forge 62k-3*): the `crm` app's `crmEnrichSettings` (connection, monthly budget, the month's counts), enrichment fields on contacts and companies, `crm.contact.enrich`/`crm.company.enrich` with triggers enqueuing keyed jobs as the app, the app-only save commands writing with provenance and suggestions and counting the lookup, research started for a company never researched, the `enrichContact`/`enrichCompany` tools, and `importContacts`' `verify` and `enrich`. Generator `crm-builder/62k3` (project files). Every fixture seeding the starter registers the enrichment contract, the Enrichment test server's type and *Verify email*. A graph that calls a connector as an app passes a connection held in one of the app's own records.
+
+## Forge 62k-4: the Sales app's enrichment
+
+Forge's screens for enrichment (forge `CRMApp.md` › *Built in part 62k-4*), with three Foundation changes ([Enrichment.md](Enrichment.md) › *Changed in forge 62k-4*): `enrichtest.Resolver` wired as *Verify email*'s resolver, the crm enrichment jobs retrying a refused save, and `Records.upload` sending multipart (browser uploads had been refused since they were built). Any new client method that posts a `FormData` must set `Content-Type: multipart/form-data`, because the shared client defaults to JSON. Part 62k is done.
+
+## Forge 62l-1 and 62l-2: the launch golden test
+
+Iteration 62's golden test is Forge's (`gtm-launch`, `TestGTMLaunch`); it changed the `gtm` app ([GTM.md](GTM.md) › *Built in forge 62l-1 and 62l-2*): `gtm.plan.draft` takes `campaigns`, a booking keeps the tracking visitor and joins the visit (`onVisitorBooked`, touch kind `booking`), the tracking snippet tags booking links, and `gtm-onContact` runs on the app's own changes. A trigger that must also see records its own app writes sets `ownChanges`.
+
+## Forge 62l-3: the Sequence runner role
+
+Forge's launch walk found that a sequence published by a Marketer sent nothing, since a workflow's agent holds only roles its publisher may grant. The `gtm` app now grants its own *Sequence runner* role to each sequence's workflow agent on that sequence (`onSequenceRunner`, [GTM.md](GTM.md) › *Changed in forge 62l-3*). An app whose records drive a workflow should grant that workflow's agent what its steps need, rather than rely on the publisher's grants.
+
+### Part 63m-1: community posts
+
+Built in forge 63m-1 (`documentation/Community.md`): `features/community` with `community.posts@1` (`search`, `recent`, `thread`), the nodes *Search posts*, *Recent posts*, *Read thread* and the `community.search` tool; `community.hackernews` (`community/hackernews`, against `hackernews/hnsim`), the Community test server (`communitytest.site`, `communitytest.control@1`, `communitytest.call`/`communitytest.state`) and `community/contracttest`, wired in `wiring/community.go`. The web feature gained `Fetcher.API` (JSON for adapters, uncached), the reader's `KindFragments` and the `team` page kind (`documentation/Web.md` › *Changed in forge 63m-1*); `wiring/web.go`'s `webDepsOf` shares one fetcher and reader. The plan named HN's Firebase API for items and lists; HN Search's `items/<id>` gives a whole thread in one request, so Firebase is not used. Later parts read community sites only through the contract, keep `recent`'s cursor on the watch's record, and reach the test server by naming its connection (no connection means Hacker News).
+
+### Part 63m-2: prospect watches and triage
+
+Built in forge 63m-2 (`documentation/CRM.md` › *Built in forge 63m-2*): the `crm` app's `crmProspectWatch` and `crmProspect`, the daily and on-demand watch job `crm-prospectWatch` (keyed by watch and day or run, job key `crm-watch-<watch>`), the triage agent graph `crm-prospectTriage` (Fast level, feature `crm-discover`; a prospect only with a quote found in its post), dedupe against CRM companies (owner notified) and earlier prospects (evidence added), `crm.prospect.save|keep|dismiss|purge|watch.run`, retention (`prospectRetentionDays`), the digest, and the tools `crm.prospects` and `crm.discoverProspects`. The community nodes' inputs became optional and the Community test server gained Go helpers (`Community.md` › *Changed in forge 63m-2*). Later parts write prospects only through those commands (63m-3's person prospects and *Add to CRM* add commands of their own), and keep ids `p-<watch>-<domain or name>`.
+
+### Part 63m-3: decision makers
+
+Built in forge 63m-3 (`documentation/CRM.md` › *Built in forge 63m-3*): person prospects (`kind` person, ids `<company prospect id>-<name slug>`) found by the job `crm-findDecisionMakers` (posts read again, the company's team or about pages) through the agent graph `crm-decisionMakers` (a person only with a quote naming them, found in a page given), started by the watch for a fit of 60 or more or by `crm.prospect.findPeople`, written only by `crm.prospect.savePeople`; `crm.prospect.toCrm` makes the CRM company and contacts without contact details. Later parts write people only through these commands, and never store an email or phone on a prospect.
+
+### Part 67a: the web search contract
+
+Built in forge 67a (`documentation/WebSearch.md`): `features/web/search` with `web.search@1` (`search`, `similar`), `search.Search`/`Similar` over the bus with the tenant's KV cache (`web_search_<tenant>`, an hour) and usage charges (`usage.Recorder.Charge`, feature `web-search`, priced from the type's `search.Profile`), the *Web search* node and the `web.search` tool; the Web search test server (`searchtest.web`, `searchtest.control@1`, `searchtest.call`/`searchtest.state`) and `web/search/contracttest`, wired in `wiring/websearch.go`. The plan had the test server need no connection; it needs one, so a search without a connection never reaches it. Until 67c's settings, the connection used when none is given is the tenant's first usable `web.search` connection the caller may use. Later parts add provider types (each passing the suite against a simulator and registering a profile) and search only through `search.Search`.
+
+### Part 49a-1: the Assignments app
+
+Built in forge 49a-1 (`documentation/Assignments.md`): `features/assignments`, the `assignments` library app seeded in every tenant (`wiring/assignments.go`): `asgAssignment`, `asgStep`, `asgWait`, `asgEntry`, `asgCall`; the people's commands (`create`, `steer`, `answer`, `pause`, `resume`, `cancel`, `setBudget`, `step.add|update|move|remove`), each with a journal entry; roles `manager`, `member`, and `asker`, `follower`, `assignee` granted per assignment by the `onAssignment` trigger; the budget settings and ceilings. Commands decide who may by the assignment itself (`askedBy`), since the per-record roles arrive a moment later from the trigger. Later parts write turns, waits, calls and spending only as the app.
+
+### Part 49a-2: assignment turns and durable waits
+
+Built in forge 49a-2 (`documentation/Assignments.md` › *Built in forge 49a-2*): an assignment's turns run as its agent in the keyed `assignments-turn` job (`asg-<id>`, one id per turn), each starting with `turn.start`, running the editable `assignments-turnAgent` graph over facts with steer notes first, and ending with `turn.end`, which records what it cost and enqueues the next turn (at once, or at a wait's timeout). Waits are `asgWait` records with no ceiling but the deadline; steer notes, answers, resume and a new budget enqueue a wake. The agent's tools (`addStep`, `updateStep`, `note`, `wait`, `finish`, `fail`) send the `agent.*` and `step.*` commands. Later parts: a record-scoped role reaches the other types of its app only through a row rule for each (the `assignee` role's); a turn's facts read what it woke from from its wait record, never from the assignment's status, which `turn.start` has already changed.
+
+### Part 68a-1: space roles
+
+Built in forge 68a-1 (`documentation/Nexus.md` › *Changed in forge 68a-1*): a Nexus space's roles are viewer, writer, moderator and owner; viewers read, react and reply in threads but start nothing; `nexus.space.setRole` changes roles (moderators only between viewer and writer, the owner makes moderators, nobody becomes owner); `nexusSpaceMember` is written only by the space commands (`access.commands`); a channel's `postRole: moderator` keeps posting to its leads. Old `member` rows read as writer. Later parts compare space roles with `member` mapped to `writer`.
+
+### Part 49a-3: the transcript, live views and long turns
+
+Built in forge 49a-3 (`documentation/Assignments.md` › *Built in forge 49a-3*): the Agent node's *Recorder* input (a function graph handed each model call and tool call as it ends, and live views while it runs; `tools.RunArgs.OnModelCall`), the assignment's transcript as `asgCall` records written by `assignments.turn.call` and read by `assignments.transcript`, the live view of a running turn on the app's `live` ephemeral topic, `wallSeconds` on *Enqueue job* (`jobs.Request.WallSeconds`, at most six hours), and *Wait* bounded only by the run's wall. Later parts: show a turn from the transcript and the live topic, never from usage captures or Cognition traces.
+
+### Part 68a-2: audiences
+
+Built in forge 68a-2 (`documentation/Nexus.md` › *Changed in forge 68a-2*): a Nexus space's audiences give everyone holding a tenant role, or every member, a role in it, checked at each request; `nexus.space.setAudiences`, the hourly `onAudienceSweep`, the *Tenant roles* node (`authz.tenantRoles`, `authz.TenantRoles`, `HoldsRole`, `IsMember`) and `principal.holdsRole`/`principal.member` in row rules.
+
+Later parts must: read a person's space role through the audience-aware expression the space commands use (own role or audience role, the higher), never `nexusSpaceMember.role` alone; never let an audience reach a guest (`member` and `holdsRole` are false for guests); and give an app role that sends space commands `entity:nexusSpace.read` (with a `false` row rule if it should see none), since those commands now read the space.
+
+### Part 49d-1: fork and join inside a run
+
+Built in forge 49d-1 (`documentation/Cognition.md` › *Built in forge 49d-1*): *Start graph* (`flow.start`) and *Start tool* (`tools.start`) start work in the background and give a `pending` handle (`cognition.Pending`, `cognition.Launch`); *Await* (`flow.await`) collects all or any of them with a timeout and cancels what it leaves running; *Parallel* (`flow.parallel`) maps a graph over a list at most `limit` at once. Branches are runs of their own on a context derived from the node's, so they keep the principal, sandbox and dry run and end with the run. Later parts: run independent slow work of one turn this way instead of making it a child assignment; a child assignment (49c) is for work that outlives a run or needs its own agent.
+
+### Part 68b-1: guest codes and the guest session
+
+Built in forge 68b-1 (`documentation/MultiTenant.md` › *Changed in forge 68b-1 and 68b-2*): `features/identity/guest` (the `/api/v1/guest/` routes: status, code, verify, refresh, logout), the `identity.mail` and `identity.guest` app-scope sections, guest hosts (`identity.OnGuestHost`, `wrong_host` both ways), and guest sessions with no tenant (`Signer.VerifyGuest`, `Sessions.StartGuest`/`RotateGuest`, `axiom_guest_*` cookies). `wiring.Env.Identity` gives a feature the application database, the signer and the services JetStream.
+
+Later parts must: accept a guest session only where the guest feature says (the live connection in 68d through `guest.Authenticate`), never behind `rest.RequireUser()`; send deployment mail (codes, invites, digests) only through `identity.mail`, never a tenant's connection, unless the tenant set its own invite sender.
+
+### Part 49c-1: sub-assignments and joins
+
+Built in forge 49c-1 (`documentation/Assignments.md` › *Built in forge 49c-1*): `assignments.agent.spawn` (tool `assignments.spawn`) makes child assignments `<parent>-k<n>` with budgets set aside from the parent's (`carvedUsd`), bounded by `maxDepth` and `maxChildren`; their first turns start when the spawning turn ends; `assignments.wait {for: "children", of?, need?}` joins all, any or a number of them, woken by the keyed `asg-<parent>-wake-c<child>` job each ending child enqueues; the `onEnded` trigger reports a child to its parent (`assignments.child.report`) and cancels a cancelled assignment's running children. Later parts: a thread per child (49b-1) and people's steps (49c-2) hang off the same `parent` link; a child whose agent may not run the parent's agent wakes its parent only at the wait's timeout until that is decided.
+
+### Part 68b-2: a guest's password or codes
+
+Built in forge 68b-2 (`documentation/MultiTenant.md` › *Changed in forge 68b-1 and 68b-2*): after a guest's second sign-in by code the guest client is told to ask once how they want to sign in (`askMethod`); `POST /api/v1/guest/method` and `/login`; `User.SignInMethod`, `CodeSignIns`, `AskMethodAfter`. Codes always remain a way in. The guest client (68g) draws the question and the password form.
+
+### Part 49b-1: assignments homed in Nexus threads
+
+Built in forge 49b-1 (`documentation/Assignments.md` › *Built in forge 49b-1*): a member asking a Nexus agent in a thread to take work on makes it an assignment homed there (`nexus-takeOn`, as the agent, through `assignments.create` with `askedFor`, checked against the message); each turn reports in the thread (`fn-assignments-homePost`), a sub-assignment gets a thread of its own, replies reach the assignment (`nexus-onAssignmentReply` → `assignments.agent.heard`: a member's steers and wakes it, anyone else's is information only), and assignments of one tree message each other (`assignments.agent.message`, woken by the sender's `turn.end`). Later parts must know: an agent may create only `system` journal entries as itself before its assignee role arrives; a job enqueued from inside a run confined to one assignment keeps that reach, so wake other assignments from `turn.end`; the assignments app names Nexus types only through dynamic `entity` inputs.
+
+### Part 68c-1: invites
+
+Built in forge 68c-1 (`documentation/Nexus.md` › *Changed in forge 68c-1*): Nexus space invites, personal (mailed through the tenant's `inviteConnection` or the deployment's sender, a member added at once) and open (a link and an eight-letter code unique in the deployment, `nexus_invite_codes`), `nexus.invite.create|revoke`, *Block this email* (`nexusBlock`, `nexus.block.create|remove`), the *Invite code* and *Mail an invite* nodes (`features/nexus/invites`, wired in `wiring/nexusinvites.go`), and `identity.MemberByEmail`, `TenantName`, `UserName`.
+
+Later parts must: find an open invite only through `invites.Lookup` (codes are in the services account, not the tenant's); refuse a join whose address has a `nexusBlock` in the tenant; make the guest's membership as the app with `invite` set, so `onSpaceMember` vouches for it; and count an invite's `uses` with an expected-sequence update.
+
+### Part 49e-1: blackboards for assignment trees
+
+Built in forge 49e-1 (`documentation/Assignments.md` › *Built in forge 49e-1*): every assignment tree has a board (`asgBoard`, `<root>-board`, made with its root) and may open more per role or sub-team (`assignments.board.open`); agents edit a board's Markdown draft together with people through *Edit text together* (tool `boardEdit`) and commit versions (`asgBoardVersion`, `assignments.board.commit`), each described by the app's editable `assignments-boardDiff` job (*Text diff*, the model, *Anchor resolve*); a child spawned onto a board joins it, and every turn's prompt shows the boards its assignment is on. Later parts must know: who is on a board is its `agents`, `people` and `members` lists, kept by the commands that put assignments on it (the *Board member* role the `onBoard` trigger grants follows them); a blank draft is written with `record.update`, since an edit needs text to find; expressions have no regular-expression replace, so slugs are made character by character.
+
+### Part 68c-2: joining and leaving
+
+Built in forge 68c-2 (`documentation/Nexus.md` › *Changed in forge 68c-2*): the join pages and API on the guest host (`features/nexus/public`), `nexus.invite.join` and `nexus.space.approve`, `onJoinRequest` and `onSpaceLeft` with *Leave tenant* (`nexus.leaveTenant`), space guests (`Membership.Via`, `AddGuestArgs.Space`/`Allowance`, `space_full`) and the space guests allowance, joins an hour with proof of work, guests' `standing: guest`, *Current user*'s `guest` output, `authz.Owners`, `identity.SpaceGuest`, and `guest.IssueCode`, `CheckCode`, `SignedIn`, `Level` for other guest pages.
+
+Later parts must: join people only through `nexus.invite.join` as the app; count space guests only through `AddGuest` with `Space`; and grant guests only roles marked `guests: true`.
+
+### Part 49e-2: discussions, claims and hand-off
+
+Built in forge 49e-2 (`documentation/Assignments.md` › *Built in forge 49e-2*): discussions on a board (`asgDiscussion`, about a quote of the draft, with an optional suggestion applied by the app's `assignments-applySuggestion` job through *Edit text together*), mentions that give the mentioned assignments the post as a steer and wake them, claims on board items (`asgClaim`, keyed by the item's slug, so one assignment holds an item), and hand-off of an assignment to another agent (`assignments.agent.handOff`, applied by `turn.end`). Later parts must know: an assignment's update rule now lets users and agents through, since only its listed commands may write it; a post's mention reaches an agent as a message entry with `via` `board`; a hand-off takes effect when the turn that asked ends, and the next turn runs as the new agent.
+
+### Part 68d-1: guest frames and the allow list
+
+Built in forge 68d-1 (`documentation/Live.md`, `ServerUI.md` and `Nexus.md` › *Changed in forge 68d-1*): a guest's one live connection (`GET /api/v1/guest/live`, `livehandlers.Guest`, `ServeArgs.Guests`, `identity.IsGuest`) whose frames name their `tenant` and run as the guest there (`Conn.ArgsFor`, 403 `not_a_guest`, read per frame); the allow list (`live.Command|Query|Call|Extension.Guests`, `ui.Page.Guests`, `live.NotForGuests`, 403 `not_for_guests`); manifest `guests: true` on queries and pages and `Manifest.ForGuests` for commands; Nexus's `channelGuest` role kept by `onGuestMember`.
+
+Later parts must: mark for guests (`Guests: true`, a manifest's `guests: true`) only what a guest needs, never open a whole feature; and add `tenant` to every frame the guest client sends.
+
+### Part 49e-3: the Lead
+
+Built in forge 49e-3 (`documentation/Assignments.md` › *Built in forge 49e-3*): lead assignments (`lead`) whose turns run the editable `assignments-lead` agent graph at the Deep level, the `agents` tool over the new *Agents to use* node (`authz.agentsToUse`, the agents the run's principal may run with their records' descriptions), and rework as a new sub-assignment (`assignments.agent.spawn {reworkOf}`, the `rework` tool). Later parts must know: the turn job picks the Lead's graph by *Call graph*'s override, so a graph put in its place keeps `assignments-turnAgent`'s inputs and outputs; a child on any agent wakes its parent as it ends (the follow-up in 3018).
+
+### Part 68d-2: a guest's home, account and digest
+
+Built in forge 68d-2 (`documentation/MultiTenant.md` › *Changed in forge 68d-2*): `guest.home`, a tenantless live query (`live.Query.Tenantless`) merging each guest tenant's Nexus channels, unread counts and notifications run as the guest there (`wiring.Env.Subscriptions`, `identity.GuestTenants`); the guest account route (`User.Avatar`, `Zone`, `GuestDigest`); the mention digest (hourly, daily by default, weekly or off) swept by every process and claimed per guest per period in `identity_guest_digests` (`guest.SendDigests`, `notifications.UnreadSince`), with a signed link to change it (`guest.DigestToken`, `/digest/<token>`).
+
+Later parts must: draw the guest client's tenant rail and bell from `guest.home` (68g), and show a guest's name and avatar from their `User`, never a per-tenant profile.
+
+### Part 49e-3 follow-up: a child wakes its parent
+
+Tony, 2026-12-12: a narrow permission lets a sub-assignment on another agent wake its parent. A manifest role's `appRuns` lets the app's own principal run agents holding that role (`authz.MayUseAgent`, `RBAC.md` › *Changed in forge 49e-3*); the Assignments app's `assignee` is `appRuns`, and `assignments.child.report` enqueues the parent's next turn as its agent. Later parts must know: an app runs only agents holding one of its `appRuns` roles, never others, so give that flag only to a role the app grants for work it resumes.
+
+### Part 49i-1: workers over NATS
+
+Placed job queues (`placed-…`, taken only by a runner naming them in `jobs.Options.Queues`), `serve --jobs-queues` and `cli assignments worker --queue`, *Enqueue job*'s `queue` input and *Job info*'s `queue` output; spawn's `placement: container` gives a sub-assignment the queue `placed-<id>`, and its turn job hands itself to that queue with `assignments.turn.place` ([Assignments.md › Built in forge 49i-1](../Assignments.md#built-in-forge-49i-1)). Later parts must know: enqueue an assignment's turns as before, never on its queue directly, since the turn job hands them on; a worker takes no triggers or dispatch, so a deployment always keeps at least one ordinary runner per tenant.
+
+### Part 49i-2: containers from desired state
+
+Worker pools (`infraWorkerPool`) in the root tenant; `assignments.StartWorkers` (with `serve --control-plane`) makes an instance and serve unit per placed sub-assignment on a pool serving its tenant, removes them when it ends, and reports the worker onto the assignment through `assignments.worker.set` ([Assignments.md › Built in forge 49i-2](../Assignments.md#built-in-forge-49i-2)). Later parts must know: a tenant never writes the root tenant's records; work that needs infrastructure asks through a follower that runs with the control plane, and only on what the root tenant's administrator allowed it (a pool naming the tenant).
+
+### Part 68e-1: global spaces
+
+Built in forge 68e-1 (`documentation/Nexus.md` › *Changed in forge 68e-1*): the global tenant (2) made a hosting tenant with no members and the Nexus app (`identity.EnsureGlobalTenant`, `wiring/globalspaces.go`); the *Global spaces administrator* role (120; new `authz.Role` fields `Pinned`, `Fences`, `SuperOnly`); member frames naming tenant 2 (`liveservice.Global`); `members` meaning every Axiom member there (`authz.SetMembersAnywhere`, `identity.MembersAnywhere`); `nexus.global.join` and `nexus.space.joinEveryone`; `guest.home`'s `offered`.
+
+Later parts must: open global spaces in the Messaging app through frames naming tenant `2` (68f-2), label a global space's `members` audience *Every Axiom member*, and join members through `nexus.global.join`, never by an invite.
+
+### Part 49c-2: people's steps
+
+An agent asks a person to do a step with `askPerson`: a sub-assignment with `person` and no agent, as a Tasks task when the agent names a project, else a notification with a *Done* button; reminders daily from the due date, time-out after four, and its end wakes the parent like any child's ([Assignments.md › Built in forge 49c-2](../Assignments.md#built-in-forge-49c-2)). Notifications gained an action button ([Notifications.md › Changed in forge 49c-2](../Notifications.md#changed-in-forge-49c-2-an-action-button)). Later parts must know: a library app seeded before another may not name its types; read them with a dynamic `entity` input as a principal the other app allows, and notice their changes by a keyed check job rather than a trigger. A notification's button sends only the sender app's own command, as the recipient.
+
+### Part 68r-1: space and channel documents
+
+Built in forge 68r-1 (`documentation/Nexus.md` and `ServerUI.md` › *Changed in forge 68r-1*): `doc`, `docTitle`, `docText`, `docAt`, `docBy` on Nexus spaces and channels and a forum's `blurb`; the `nexusDoc` collaboration kind (`features/nexus/spacedocs`) whose saves are the app's `saveDoc` commands; `setDoc`, `docSeen`, `nexusDocSeen` and the `nexus.doc` query; starter documents; channel agents given the documents; `doc.pinnedHeader` and `doc.richText`'s `room` prop; `authz.IsOwner` true for a Global spaces administrator in the global tenant.
+
+Later parts must: draw a channel's and space's document with `doc.pinnedHeader` over `nexus.doc`, marking it seen on `expand` (68f-2, the guest client 68g), and edit it through its `nexusDoc` room, never with `record.setRichText`.
+
+### Part 49b-2: the status card and control from chat
+
+An assignment homed in a Nexus thread keeps its status in one card message, edited in place in 5-second windows and pinned, which a bridge carries to Slack, Discord and Teams; one-word replies (`pause`, `stop`, `resume` from its asker, `status` from anyone) control it; `assignments.card` is the live status card; an agent with autonomy `propose` holds its writes, which its askers approve or dismiss on the card and the app makes as the agent ([Assignments.md › Built in forge 49b-2](../Assignments.md#built-in-forge-49b-2)). The Agent node's plan takes `planExcept` ([Tools.md › Changed in forge 49b-2](../Tools.md#changed-in-forge-49b-2)); Nexus agents edit and pin their own messages ([Nexus.md › Changed in forge 49b-2](../Nexus.md#changed-in-forge-49b-2-agents-edit-and-pin-their-own-messages)). Later parts must know: a job id built from a time needs `int(...)` (an expression's division is a float, and `3.59e+08` is no job id); an app trigger's branches must all reach the next step (a `jobs.enqueue` exec out is `then`); a record-scoped role reaches another type only with a row rule for it.
+
+### Part 68f-1: the Access tab's server side
+
+Built in forge 68f-1 (`documentation/Nexus.md` › *Changed in forge 68f-1*): the `nexus.access` query over the node *Space access facts* (`nexus.accessFacts`) and `authz.TenantRoleChoices`; `nexus.space.askToWrite`, `nexusSpaceMember.askedAt` and the `onAskToWrite` trigger, cleared by `nexus.space.setRole`; `asked` on the `nexus.channels` query's spaces; `nexus.block.create {user}` through *Guest's email* (`nexus.guestEmail`); `identity.SpaceGuestCount`, `MemberCount` and `GuestEmail`.
+
+Later parts must: read a space's access facts only through `nexus.access` (the guest client's role badge, 68g), and register `invites.ContributeAccess` in any registry that seeds the Nexus app (Forge's starter and golden fixtures do).
+
+### Part 49f-1: standing assignments
+
+A standing assignment (`standing`, `wakes`) never runs out of days: it sleeps between turns and wakes on schedules, other apps' record changes its agent may read and connector events its asker may use, sent as `assignments.wake` by `assignments.StartWakes`; its budget is per day, its journal is compacted into its summary by `fn-assignments-compact`, and a homed one posts a daily digest ([Assignments.md › Built in forge 49f-1](../Assignments.md#built-in-forge-49f-1)). Later parts must know: *Ask model*'s `value` is set only with a `jsonSchema` (read `text` otherwise); a `dateTime` field is cleared with null, never `""`, and a `set` that filters nulls must add the clear itself; a job enqueued for another assignment from a trigger goes as the app with `As`, since agents hold no `job.create`.
+
+### Part 68f-2: templates, moderators' channels and documents in channels
+
+Built in forge 68f-2 (`documentation/Nexus.md` and `Live.md` › *Changed in forge 68f-2*): the `support` and `training` templates and `audiences` on `nexus.space.create`; `nexusChannel.moderators` kept by `nexus-onSpaceMember`; `nexus.doc {orSpace}`; `nexus.access` with no space; collaboration rooms remembering their tenant and `OpenDoc {tenant}` through the exported `liveservice.MemberArgs`; `AppEditorObject.tenant` sent in `ui.open` and on document rooms; icons `admin_panel_settings`, `how_to_reg`, `lock`, `person_remove` and `pin` in the renderer's icon map.
+
+Later parts must: reach another tenant from a member's request only through `liveservice.MemberArgs`; give a new room-backed document kind the room's tenant (the room keeps the one it was opened in).
+
+### Part 49g-2: assigning from the chat
+
+`nexus.agent.open` makes a person's conversation with their own Nexus agent (a private channel `dma-<person>-<agent>`), the `nexus.assign` tool posts the ask there for the take-on to turn into an assignment, and the assignments app gives chat and agents `assignments.list`, `describe`, `steer`, `answer` and `cancel`; chat commands get the tab's editor registry (`ChatCommandContext.registry`) ([Assignments.md › Built in forge 49g-2](../Assignments.md#built-in-forge-49g-2)). Later parts must know: a message posted in a private channel the same command makes is refused (the member role is granted by a trigger after), so post afterwards and retry; an assignment's turn lists its tools, so new app tools never reach turns unless added to that list.
+
+### Parts 68g-1 to 68g-3: the guest client
+
+Built for forge 68g (`documentation/ServerUI.md` › *Changed in forge 68g-2*, `Nexus.md` › *Changed in forge 68g-1 to 68g-3*): the join card as JSON; *Leave space* for space members; tenants on every live frame from the browser (`LiveConnection.configure`, `LiveTenant`, tenants on commands, queries, presence and calls); guest pages without the member reach check, `members` queries a guest never holds, prefab definitions held as the service for guests, guest-readable records queries and ephemeral signals; `configStore.unavailable()`; *Mark all read* for guests; phones showing a thread over its channel; `guest.home` reading an empty tenant again; Channel guest roles for members in the global tenant.
+
+Later parts must: mark a new query a guest page reads `Guests` (or the prefab's query `members`); give a new browser call or presence a tenant when its page has one (`useUiHost().tenant`); keep `guest.home`'s rereads bounded (a reread must never answer at once).
+
+### Part 49h-1: the demo, end to end
+
+`TestTheDemo` runs iteration 49's demo with two people, a sub-assignment on another agent, a steer, a person's step and a held write approved on the card; an agent may now message another agent's assignment in its tree ([Assignments.md › Built in forge 49h-1](../Assignments.md#built-in-forge-49h-1)). Later parts must know: since 68f-1 a fixture that imports the Nexus app registers `invites.ContributeAccess` too (its `nexus.accessFacts` and `nexus.guestEmail` nodes), and the status card query's answer is a map (`children`, `held`, `status`), not text.
+
+### Part 68s-1: Volumes in every tenant
+
+Built for forge 68s-1 (`documentation/MultiTenant.md` › *Changed in forge 68s-1*): per-tenant knowledge base roots `<kb-root>/tenants/<id>`, moved once from the single-tenant layout by `kbservice.MoveToTenants` (marker `.tenants`, resumable); kb, volume and collab services resolve the principal's root (`RootFor`) or the file's (`TenantOfFile`); the index keeps a LanceDB store per tenant (`lancestore.Tenants`, `indeximpl.WithStores`) and the `library` source searches the caller's; `kbhandlers.InTenant`, `kbservice.InTenant` and the Volumes command's tenant-1 check are gone; repository mirrors stay in tenant 1's root.
+
+Later parts must: resolve every Volume path through `RootFor`/`TenantOfFile`, never the configured root; put test files under `kbservice.TenantRoot(base, 1)`; run background work on a file as its tenant (`docs.Saved.Tenant`).
+
+### Part 68s-2: read-only Volumes in spaces
+
+Built for forge 68s-2 (`documentation/Nexus.md` and `RBAC.md` › *Changed in forge 68s-2*): `authz.Vouch` and `authz.WithoutVouchers`; *Readable Volumes* (`kb.readableVolumes`, `kbnodes.ContributeVolumes`); `nexusSpace.volumes`/`volumeTitles` and `nexus.space.setVolumes`; `features/nexus/library` (the `volume.read` voucher for those holding a role in a space, the guest queries `nexus.space.library` and `nexus.space.file`), wired from `wiring/nexuslibrary.go`; channel agents searching their space's Volumes.
+
+Later parts must: register *Readable Volumes* in every fixture that seeds the Nexus app (`kbnodes.ContributeVolumes`); read a space's Volumes only through the library queries or a vouched check, never by walking the knowledge base for a guest.
+
+### Part 68s-3: a space's Library
+
+Built for forge 68s-3 (`documentation/Nexus.md` › *Changed in forge 68s-3*): `nexus.space.search` (retrieval as the tenant's Nexus service, narrowed to the space's Volumes), `attach` on `nexus.space.library` (`library.MayAttach`), `library` on `nexus.channels`' and `guest.home`'s spaces, `kb.volumes` listing by grants alone, and the Library page's icons in `iconMap.ts`.
+
+Later parts must: search a space's Volumes for a guest only through `nexus.space.search`, never with a retrieval of the guest's own.
+
+### Part 68j-1: communities
+
+Built for forge 68j-1 (`documentation/Nexus.md` › *Changed in forge 68j-1*): `nexusCommunity` and `nexus.community.create|update|setSpaces|move`, `nexusSpace.community`, invites placing joiners in several of a community's spaces (`spaces` on `nexus.invite.create`, made by `nexus.invite.join`), and `communities` on `nexus.channels` and `guest.home`.
+
+Later parts must: group spaces only through a community's `spaces` (set by `nexus.community.setSpaces`, which keeps each space's `community` in step), and move people between cohorts only through `nexus.community.move`; never give a community access of its own.
+
+### Part 68j-2: badges
+
+Built for forge 68j-2 (`documentation/Nexus.md` › *Changed in forge 68j-2*): `nexusBadge` and `nexusBadgeHolder`, `nexus.badge.save|delete|give|take`, badges on invites, the live query `nexus.badges` (`features/nexus/badges`, wired in `wiring/nexusbadges.go`) and `people.name`'s `badges`.
+
+Later parts must: give and take badges only through `nexus.badge.give|take` (or an invite), read who holds what only through `nexus.badges`, and never decide access by a badge.
+
+### Forge 68i-1: a guest's request waits for the team
+
+`nexus.message.approve` refuses guests, so a channel agent's write that a guest asked for waits for a member of the team; `TestGuestAsksSpaceAgent` covers a channel agent answering a guest end to end. The `block`, `save` and `military_tech` icons joined `iconMap.ts`.
+
+Later parts must: decide approvals of anything an outsider or guest asked for as a member only, reading `guest` from *Current user*.

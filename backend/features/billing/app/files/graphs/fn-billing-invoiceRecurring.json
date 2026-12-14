@@ -1,0 +1,243 @@
+{
+  "id": "fn-billing-invoiceRecurring",
+  "name": "Bill a recurring invoice now",
+  "description": "Bills a recurring invoice schedule's due date now (forge 55d-2), as the caller, instead of waiting for the daily run, through billing.recurring.billNow, which enqueues the same background run with the id the daily run would use, so the date is billed once whoever asks first. Answers {date, invoice, queued} or {error} (nothing due yet names the next date).",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "recurring",
+            "type": "string",
+            "description": "The recurring invoice schedule's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let x = string(recurring ?? \"\"); x == \"\" ? \"none\" : x"
+      }
+    },
+    {
+      "id": "r",
+      "type": "records.get",
+      "title": "The schedule",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingRecurring"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let d = string(s?.next ?? \"\") != \"\" ? string(s.next) : string(s?.start ?? \"\");\n{date: d, invoice: \"rec-\" + string(id ?? \"\") + \"-\" + replace(d, \"-\", \"\"), queued: true}"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{}"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "title": "Bill it",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "command": "billing.recurring.billNow"
+      }
+    },
+    {
+      "id": "failOut",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "billing",
+            "type": "json",
+            "description": "{date, invoice, queued}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why nothing was billed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "okOut",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "billing",
+            "type": "json",
+            "description": "{date, invoice, queued}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why nothing was billed"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "recurring"
+      },
+      "to": {
+        "node": "rid",
+        "pin": "recurring"
+      }
+    },
+    {
+      "from": {
+        "node": "rid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "r",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "r",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "recurring"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "recurring"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "billing"
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	recordsearch "github.com/SgtFlame/foundation/backend/features/records/search"
+	"github.com/nats-io/nats.go/jetstream"
 	"hash/fnv"
 	"math"
 	"path/filepath"
@@ -38,6 +39,8 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/jobs"
 	jobsnodes "github.com/SgtFlame/foundation/backend/features/jobs/nodes"
+	kbnodes "github.com/SgtFlame/foundation/backend/features/kb/nodes"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
@@ -47,6 +50,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/messaging"
 	"github.com/SgtFlame/foundation/backend/features/messaging/msgtest"
 	"github.com/SgtFlame/foundation/backend/features/nexus"
+	"github.com/SgtFlame/foundation/backend/features/nexus/badges"
+	"github.com/SgtFlame/foundation/backend/features/nexus/invites"
+	"github.com/SgtFlame/foundation/backend/features/nexus/library"
 	"github.com/SgtFlame/foundation/backend/features/notifications"
 	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
@@ -86,7 +92,34 @@ type stack struct {
 	gone *sync.Map
 	// jobs enqueues jobs, such as a schedule trigger's tick (forge 26j-4)
 	jobs *jobs.Runner
+	// mail holds the invites mailed (forge 68c-1)
+	mail *mailbox
+	// left are the guests taken out of the tenant (forge 68c-2)
+	left *sync.Map
+	// kb is the knowledge base's root, tenant 1's under it (forge 68s-2)
+	kb string
 }
+
+// mailbox is where the invite mail goes in these tests (forge 68c-1).
+type mailbox struct {
+	mu   sync.Mutex
+	sent []sentMail
+	fail error
+}
+
+type sentMail struct {
+	Connection string
+	Mail       invites.Mail
+}
+
+func (m *mailbox) all() []sentMail {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]sentMail(nil), m.sent...)
+}
+
+// memberEmails are the tenant's members' addresses (forge 68c-1).
+var memberEmails = map[string]uint64{"ana@example.com": ana, "bo@example.com": bo, "cy@example.com": cy}
 
 const (
 	ana = 7
@@ -107,6 +140,9 @@ func newStack(t *testing.T) *stack {
 	cognitionnodes.Contribute(reg)
 	uinodes.Contribute(reg)
 	authznodes.Contribute(reg)
+	kbBase := t.TempDir() // the knowledge base (forge 68s-2)
+	kbservice.ContributeAccess(reg)
+	kbnodes.ContributeVolumes(reg, func() string { return kbBase })
 	if err := uicomponents.Contribute(reg); err != nil {
 		t.Fatal(err)
 	}
@@ -148,6 +184,57 @@ func newStack(t *testing.T) *stack {
 	})
 	contributeHelperMode(t, reg)
 	authz.ContributeAgents(reg)
+	// Invites (forge 68c-1): codes in the server's JetStream, mail in a box
+	box := &mailbox{}
+	left := &sync.Map{}
+	var inviteJS jetstream.JetStream
+	invites.Contribute(reg, func() invites.Deps {
+		return invites.Deps{JetStream: inviteJS,
+			Member: func(_ context.Context, tenant uint64, email string) (uint64, bool) {
+				id, ok := memberEmails[strings.ToLower(email)]
+				return id, ok && tenant == features.LocalTenantID
+			},
+			TenantName: func(context.Context, uint64) string { return "Acme" },
+			UserName:   func(_ context.Context, id uint64) string { return fmt.Sprint("User ", id) },
+			Hosts:      func(context.Context) []string { return []string{"chat.example.com"} },
+			LeaveTenant: func(_ context.Context, _ uint64, user uint64) (bool, error) {
+				member := false
+				for _, id := range memberEmails {
+					member = member || id == user
+				}
+				if member {
+					return false, nil
+				}
+				left.Store(user, true)
+				return true, nil
+			},
+			Send: func(_ context.Context, _ uint64, connection string, m invites.Mail) error {
+				box.mu.Lock()
+				defer box.mu.Unlock()
+				if box.fail != nil {
+					return box.fail
+				}
+				box.sent = append(box.sent, sentMail{connection, m})
+				return nil
+			}}
+	})
+	// The Access tab's facts (forge 68f-1): two space guests, three
+	// members, the deployment's sender set; user 60 is a guest.
+	invites.ContributeAccess(reg, func() invites.AccessDeps {
+		return invites.AccessDeps{
+			SpaceGuests: func(context.Context, uint64) int { return 2 },
+			Members:     func(context.Context, uint64) int { return 3 },
+			GuestEmail: func(_ context.Context, _ uint64, user uint64) string {
+				if user == 60 {
+					return "dee@outside.org"
+				}
+				return ""
+			},
+			DeploymentMail: func(context.Context) bool { return true },
+			Hosts:          func(context.Context) []string { return []string{"chat.example.com"} },
+			IsGuest:        func(_ context.Context, _ uint64, user uint64) bool { return user >= 50 },
+		}
+	})
 	// Connectors, for bridges (forge 26f-2): chat.messaging@1, the
 	// Messaging test server, connections and their event sources
 	connectors.Contribute(reg, func() connectors.Deps { return cxDeps })
@@ -194,6 +281,7 @@ func newStack(t *testing.T) *stack {
 	t.Cleanup(func() { authz.SetAgents(nil) })
 
 	srv := natsd.StartTest(t)
+	inviteJS = srv.JS()
 	p := project.New(srv.JS(), reg)
 	t.Cleanup(p.Close)
 	eng := engine.New(traces.In(gdb), reg, nil)
@@ -219,6 +307,13 @@ func newStack(t *testing.T) *stack {
 	index := recordsearch.New(t.TempDir(), 16, wordsEmbed, func() data.Deps { return dataDeps })
 	t.Cleanup(index.Close)
 	dataDeps.Search = index
+	// Read-only Volumes in spaces (forge 68s-2), over a knowledge base of
+	// the stack's own
+	libraryDeps := func() library.Deps { return library.Deps{Records: dataDeps, Root: kbBase, Retrieval: libSearch} }
+	library.Contribute(reg, libraryDeps)
+	badges.Contribute(reg, func() data.Deps { return dataDeps })
+	authz.Vouch("volume.read", "nexus.spaces", library.Vouch(libraryDeps))
+	t.Cleanup(func() { authz.Vouch("volume.read", "nexus.spaces", nil) })
 	entityDeps = entities.Deps{Projections: p, DB: gdb, OnPublish: func(args features.ServiceArgs) error { return data.Follow(args, dataDeps) }}
 	prefabDeps = prefabs.Deps{Projections: p, DB: gdb}
 	appDeps = manifests.Deps{Projections: p, DB: gdb}
@@ -275,7 +370,7 @@ func newStack(t *testing.T) *stack {
 		t.Fatal(err)
 	}
 	return &stack{t: t, reg: reg, bus: b, subs: subs, p: p, data: dataDeps, jobs: nodesRunner,
-		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol, gone: gone}
+		srv: srv, dispatcher: dispatcher, connDeps: func() connections.Deps { return connDeps }, install: installDep, model: chat, pol: pol, gone: gone, mail: box, left: left, kb: kbBase}
 }
 
 func until(t *testing.T, what string, ok func() bool) {
@@ -287,6 +382,13 @@ func until(t *testing.T, what string, ok func() bool) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
+}
+
+// asApp sends a Nexus command as the Nexus app (forge 68c-2: joins).
+func (s *stack) asApp(command, target string, args any) bus.Result {
+	raw, _ := json.Marshal(args)
+	return s.bus.Execute(bus.Request{ServiceArgs: features.ServiceArgs{Ctx: context.Background(), Principal: features.AppPrincipal(features.LocalTenantID, nexus.AppID)},
+		ID: fmt.Sprintf("c%d", s.n.Add(1)), Type: "nexus." + command, Target: target, Args: raw})
 }
 
 // do sends a Nexus command as a user.

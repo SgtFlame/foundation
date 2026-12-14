@@ -1,0 +1,546 @@
+{
+  "id": "asgAssignment",
+  "name": "Assignment",
+  "owner": "app:assignments",
+  "description": "A lasting piece of work given to an agent (forge 49a): the asker's goal, where it reports (its home: a Nexus thread, a chat conversation or a record), its plan (asgStep), the turns it has taken and their journal (asgEntry) with every model and tool call (asgCall), what it waits on (asgWait), its budget and what it has spent, and its result. People change it only through the app's commands (create, steer, pause, resume, cancel, setBudget, answer); its turns, waits, status and spending are written by the app alone.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "What it is, in a few words",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "goal",
+      "name": "Goal",
+      "type": "longText",
+      "description": "The asker's words: what is to be done",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "agentEntity",
+      "name": "Agent type",
+      "type": "text",
+      "description": "The entity type of the agent's record, such as nexusAgent"
+    },
+    {
+      "id": "agent",
+      "name": "Agent",
+      "type": "text",
+      "description": "The agent's id (its record's id); empty for a step given to a person"
+    },
+    {
+      "id": "agentName",
+      "name": "Agent name",
+      "type": "text",
+      "description": "The agent's name when it was assigned"
+    },
+    {
+      "id": "person",
+      "name": "Person",
+      "type": "user",
+      "description": "The person it is given to, for a person's step (49c)"
+    },
+    {
+      "id": "due",
+      "name": "Due",
+      "type": "dateTime",
+      "description": "A person's step (49c-2): when it is due; reminders go out from then, once a day for three more days, and it times out a day after the last"
+    },
+    {
+      "id": "step",
+      "name": "Step",
+      "type": "text",
+      "description": "A person's step (49c-2): the parent's plan step it does, if one was named"
+    },
+    {
+      "id": "task",
+      "name": "Task",
+      "type": "text",
+      "description": "A person's step (49c-2): the Tasks task it became, when the agent named a project; else the person was notified with Done"
+    },
+    {
+      "id": "reminders",
+      "name": "Reminders",
+      "type": "number",
+      "description": "A person's step (49c-2): how many reminders were sent"
+    },
+    {
+      "id": "askedBy",
+      "name": "Asked by",
+      "type": "user",
+      "description": "Who gave it",
+      "required": true
+    },
+    {
+      "id": "followers",
+      "name": "Followers",
+      "type": "json",
+      "description": "User ids of the people following it, who read it and its journal"
+    },
+    {
+      "id": "home",
+      "name": "Home",
+      "type": "json",
+      "description": "Where it reports: {kind: nexusThread|conversation|record, entity, id, link}"
+    },
+    {
+      "id": "homeLink",
+      "name": "Home link",
+      "type": "text",
+      "description": "A workbench link to its home"
+    },
+    {
+      "id": "homeThread",
+      "name": "Home thread",
+      "type": "text",
+      "description": "The Nexus message whose thread is its home (49b-1): people's replies there steer it and its turns report there"
+    },
+    {
+      "id": "takenFrom",
+      "name": "Taken from",
+      "type": "text",
+      "description": "The Nexus message it was taken on from (49b-1), for one an agent took on in a thread"
+    },
+    {
+      "id": "boards",
+      "name": "Boards opened",
+      "type": "number",
+      "description": "How many boards it opened (49e-1)",
+      "default": 0
+    },
+    {
+      "id": "handOff",
+      "name": "Hand-off",
+      "type": "json",
+      "description": "A hand-off its agent asked for in a turn (49e-2): {agent, agentEntity, note}; done when its turn ends"
+    },
+    {
+      "id": "lead",
+      "name": "Leads",
+      "type": "bool",
+      "description": "Whether its turns run the Lead's graph (49e-3), assignments-lead: it plans, gives parts to other agents by their descriptions, reviews their results and asks for rework",
+      "default": false
+    },
+    {
+      "id": "reworkOf",
+      "name": "Rework of",
+      "type": "text",
+      "description": "The sub-assignment of the same parent it redoes (49e-3), with what to change in its goal"
+    },
+    {
+      "id": "placement",
+      "name": "Placement",
+      "type": "text",
+      "description": "Where its turns run (49i-1): here, on the tenant's runners (when empty), or container, on a worker of its own"
+    },
+    {
+      "id": "queue",
+      "name": "Queue",
+      "type": "text",
+      "description": "The placed job queue its turns run on (49i-1), placed-<id>, which only its own worker takes; empty for the tenant's runners"
+    },
+    {
+      "id": "placedJob",
+      "name": "Handed on",
+      "type": "text",
+      "description": "The last turn job handed to its own queue (49i-1)"
+    },
+    {
+      "id": "worker",
+      "name": "Worker",
+      "type": "json",
+      "description": "Its worker as the control plane reports it (49i-2): {state (waiting, starting, up, down, removed, refused), pool, host, instance, problem, at}"
+    },
+    {
+      "id": "parent",
+      "name": "Parent",
+      "type": "relation",
+      "description": "The assignment that spawned it (49c)",
+      "relation": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "root",
+      "name": "Root",
+      "type": "text",
+      "description": "The first assignment of its tree; its own id at the root"
+    },
+    {
+      "id": "depth",
+      "name": "Depth",
+      "type": "number",
+      "description": "How far below the root (0 at the root)",
+      "default": 0
+    },
+    {
+      "id": "parentAgent",
+      "name": "Parent's agent",
+      "type": "text",
+      "description": "A child's: its parent's agent, woken when the child ends (49c-1)"
+    },
+    {
+      "id": "children",
+      "name": "Children",
+      "type": "number",
+      "description": "How many sub-assignments it has spawned (49c-1)",
+      "default": 0
+    },
+    {
+      "id": "carvedUsd",
+      "name": "Set aside, USD",
+      "type": "number",
+      "description": "What its running children may still spend, set aside from its budget until they end (49c-1)",
+      "default": 0
+    },
+    {
+      "id": "mode",
+      "name": "Mode",
+      "type": "enum",
+      "description": "A child's: sync (its parent waits for it) or async (it reports back)",
+      "options": [
+        {
+          "id": "sync",
+          "name": "Sync"
+        },
+        {
+          "id": "async",
+          "name": "Async"
+        }
+      ]
+    },
+    {
+      "id": "standing",
+      "name": "Standing",
+      "type": "bool",
+      "description": "Has no end: woken by schedules and events until stopped (49f)",
+      "default": false
+    },
+    {
+      "id": "wakes",
+      "name": "Wakes",
+      "type": "json",
+      "description": "A standing assignment's wakes (49f-1): [{kind: schedule, minutes, at}, {kind: record, entity, events, where}, {kind: connector, connection, contract, event}]"
+    },
+    {
+      "id": "periodStart",
+      "name": "Day",
+      "type": "dateTime",
+      "description": "A standing assignment's: the UTC day its day's spending counts from (49f-1)"
+    },
+    {
+      "id": "periodSpentUsd",
+      "name": "Spent today, USD",
+      "type": "number",
+      "description": "A standing assignment's: what it spent that day, against budgetUsd (49f-1)",
+      "default": 0
+    },
+    {
+      "id": "periodSpentTurns",
+      "name": "Turns today",
+      "type": "number",
+      "description": "A standing assignment's: turns it took that day, against budgetTurns (49f-1)",
+      "default": 0
+    },
+    {
+      "id": "openChildren",
+      "name": "Children open",
+      "type": "number",
+      "description": "A standing assignment's: its sub-assignments still going, at most maxChildren (49f-1)",
+      "default": 0
+    },
+    {
+      "id": "compactedTurn",
+      "name": "Compacted to",
+      "type": "number",
+      "description": "The last turn its summary covers, compacted from its journal (49f-1)",
+      "default": 0
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "Where it stands",
+      "required": true,
+      "options": [
+        {
+          "id": "planning",
+          "name": "Planning"
+        },
+        {
+          "id": "working",
+          "name": "Working"
+        },
+        {
+          "id": "waiting",
+          "name": "Waiting"
+        },
+        {
+          "id": "paused",
+          "name": "Paused"
+        },
+        {
+          "id": "done",
+          "name": "Done"
+        },
+        {
+          "id": "failed",
+          "name": "Failed"
+        },
+        {
+          "id": "cancelled",
+          "name": "Cancelled"
+        }
+      ]
+    },
+    {
+      "id": "pausedFrom",
+      "name": "Paused from",
+      "type": "text",
+      "description": "The status it had when paused, which resume brings back"
+    },
+    {
+      "id": "pausedWhy",
+      "name": "Why paused",
+      "type": "text",
+      "description": "person, budget or deadline"
+    },
+    {
+      "id": "turn",
+      "name": "Turn",
+      "type": "number",
+      "description": "The number of its last turn (0 before the first)",
+      "default": 0
+    },
+    {
+      "id": "budgetUsd",
+      "name": "Budget, USD",
+      "type": "number",
+      "description": "The most its turns may cost; a standing assignment's, a day (49f-1)"
+    },
+    {
+      "id": "budgetTurns",
+      "name": "Budget, turns",
+      "type": "number",
+      "description": "The most turns it may take; a standing assignment's, a day (49f-1)"
+    },
+    {
+      "id": "until",
+      "name": "Deadline",
+      "type": "dateTime",
+      "description": "When it must be done by; it pauses then"
+    },
+    {
+      "id": "spentUsd",
+      "name": "Spent, USD",
+      "type": "number",
+      "description": "What its turns have cost so far",
+      "default": 0
+    },
+    {
+      "id": "spentTurns",
+      "name": "Turns taken",
+      "type": "number",
+      "description": "How many turns it has taken",
+      "default": 0
+    },
+    {
+      "id": "autonomy",
+      "name": "Autonomy",
+      "type": "enum",
+      "description": "auto: its writes are made; propose: each turn's writes wait for a member's approval. The asker may lower the agent's own, never raise it",
+      "options": [
+        {
+          "id": "auto",
+          "name": "Make changes"
+        },
+        {
+          "id": "propose",
+          "name": "Propose changes"
+        }
+      ]
+    },
+    {
+      "id": "turnOpen",
+      "name": "Turn running",
+      "type": "bool",
+      "description": "Whether a turn has started and not ended (49a-2)",
+      "default": false
+    },
+    {
+      "id": "decision",
+      "name": "Decision",
+      "type": "text",
+      "description": "What the running turn decided with its tools: wait, finish or fail; empty is continue"
+    },
+    {
+      "id": "waitKind",
+      "name": "Waiting on",
+      "type": "text",
+      "description": "time, message, approval or children while it waits; a standing assignment's wakes or period (49f-1)"
+    },
+    {
+      "id": "waitUntil",
+      "name": "Waits until",
+      "type": "dateTime",
+      "description": "When its wait times out and it wakes anyway"
+    },
+    {
+      "id": "question",
+      "name": "Question",
+      "type": "text",
+      "description": "What it asked its askers, while it waits for an answer"
+    },
+    {
+      "id": "choices",
+      "name": "Choices",
+      "type": "json",
+      "description": "The choices it offered with its question"
+    },
+    {
+      "id": "pendingSteers",
+      "name": "Steers waiting",
+      "type": "number",
+      "description": "Steer notes and answers its next turn has not read yet",
+      "default": 0
+    },
+    {
+      "id": "lastSteerAt",
+      "name": "Last steered",
+      "type": "dateTime",
+      "description": "When it was last steered or answered"
+    },
+    {
+      "id": "summary",
+      "name": "Summary",
+      "type": "longText",
+      "description": "The running summary its turns keep, so prompts stay small",
+      "searchable": true
+    },
+    {
+      "id": "result",
+      "name": "Result",
+      "type": "longText",
+      "description": "What it produced, when done or failed",
+      "searchable": true
+    },
+    {
+      "id": "produced",
+      "name": "Produced",
+      "type": "json",
+      "description": "The records it produced: [{entity, id, title, link}]"
+    },
+    {
+      "id": "reach",
+      "name": "Reach",
+      "type": "json",
+      "description": "What its turns may change: [{entity, id}] (its home and subjects)"
+    },
+    {
+      "id": "error",
+      "name": "Error",
+      "type": "text",
+      "description": "Why it failed or stopped"
+    },
+    {
+      "id": "lastTurnAt",
+      "name": "Last turn",
+      "type": "dateTime",
+      "description": "When its last turn ended"
+    },
+    {
+      "id": "doneAt",
+      "name": "Ended",
+      "type": "dateTime",
+      "description": "When it finished, failed or was cancelled"
+    },
+    {
+      "id": "createdAt",
+      "name": "Created",
+      "type": "createdAt",
+      "description": "When it was given"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_status",
+      "fields": [
+        "status"
+      ]
+    },
+    {
+      "id": "by_askedBy",
+      "fields": [
+        "askedBy"
+      ]
+    },
+    {
+      "id": "by_agent",
+      "fields": [
+        "agent"
+      ]
+    },
+    {
+      "id": "by_root",
+      "fields": [
+        "root"
+      ]
+    },
+    {
+      "id": "by_parent",
+      "fields": [
+        "parent"
+      ]
+    },
+    {
+      "id": "by_homeThread",
+      "fields": [
+        "homeThread"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || any(record.followers ?? [], string(#) == principal.user) || principal.hasRole('asker', record._id) || principal.hasRole('follower', record._id) || principal.hasRole('assignee', record._id) || principal.hasRole('assignee', record.parent ?? '')",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || principal.hasRole('assignee', record.parent ?? '')",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || string(record.askedBy ?? '') == principal.user || principal.hasRole('asker', record._id) || (principal.kind == 'agent' && string(record.agent ?? '') == principal.agent) || principal.hasRole('assignee', record.parent ?? '') || principal.kind == 'user' || principal.kind == 'agent'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'",
+    "commands": [
+      "assignments.create",
+      "assignments.steer",
+      "assignments.pause",
+      "assignments.resume",
+      "assignments.cancel",
+      "assignments.setBudget",
+      "assignments.answer",
+      "assignments.turn.start",
+      "assignments.turn.stop",
+      "assignments.turn.end",
+      "assignments.agent.note",
+      "assignments.agent.wait",
+      "assignments.agent.finish",
+      "assignments.agent.fail",
+      "assignments.agent.spawn",
+      "assignments.child.report",
+      "assignments.agent.heard",
+      "assignments.agent.message",
+      "assignments.board.open",
+      "assignments.board.discuss",
+      "assignments.board.reply",
+      "assignments.agent.handOff",
+      "assignments.turn.place",
+      "assignments.worker.set",
+      "assignments.agent.askPerson",
+      "assignments.person.done",
+      "assignments.person.set",
+      "assignments.held.decide",
+      "assignments.held.done",
+      "assignments.wake",
+      "assignments.turn.summary"
+    ]
+  }
+}

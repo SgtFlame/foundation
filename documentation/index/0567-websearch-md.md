@@ -1,0 +1,1 @@
+| [WebSearch.md](WebSearch.md) | Web search: `web.search@1` (search with recency, dates, sites, category, language and contents; similar pages), the tenant's hour-long cache and usage charges, the Web search test server `searchtest.web`, the contract suite, the *Web search* node and the `web.search` tool (forge 67a) |

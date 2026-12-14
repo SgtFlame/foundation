@@ -1,0 +1,13 @@
+{
+  "title": "<script>alert(1)</script>",
+  "theme": {"accent": "red;}</style><script>x</script>", "font": "x}</style><script>", "width": 99999},
+  "sections": [
+    {"id": "x\" onload=\"y", "type": "hero", "title": "<img src=x onerror=alert(1)>", "label": "Go", "href": "javascript:alert(1)", "image": "data:image/png;base64,AAAA"},
+    {"type": "text", "text": "[click](javascript:alert(1)) and [ok](https://ok.test \"x)"},
+    {"type": "form", "href": "https://evil.test/f/1_abc"},
+    {"type": "image", "image": "javascript:x"},
+    {"type": "marquee", "text": "nope"},
+    {"type": "faq", "items": [{"text": "no question"}]},
+    {"type": "cta", "title": "No button"}
+  ]
+}

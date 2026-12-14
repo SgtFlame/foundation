@@ -1,0 +1,283 @@
+{
+  "id": "fn-gtm-sdrDraft",
+  "name": "Write the draft",
+  "description": "The SDR agent's tool (forge 62e-4): writes its draft of the sequence email it was given with gtm.sequenceSend.draft, as the agent, so only the sequence's own SDR agent can, and only while the email is being drafted. The draft then waits for review or goes, as the agent's autonomy says.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "send",
+            "type": "string",
+            "description": "The sequence email to draft (its id)"
+          },
+          {
+            "id": "subject",
+            "type": "string",
+            "optional": true,
+            "description": "The subject; leave it empty when the email follows up in its thread"
+          },
+          {
+            "id": "body",
+            "type": "string",
+            "description": "The email, in Markdown, ready to send, with nothing left to fill in"
+          },
+          {
+            "id": "callKey",
+            "type": "string",
+            "optional": true,
+            "description": "The call's key, given by the caller"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(send ?? \"\") == \"\" ? \"none\" : string(send)"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{subject: string(subject ?? \"\"), body: string(body ?? \"\")}"
+      }
+    },
+    {
+      "id": "write",
+      "type": "live.sendCommand",
+      "title": "The draft",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.sequenceSend.draft"
+      }
+    },
+    {
+      "id": "okWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "okStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"drafted\""
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "drafted, or refused"
+          },
+          {
+            "id": "why",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "noStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"refused\""
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "drafted, or refused"
+          },
+          {
+            "id": "why",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "send"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "send"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subject"
+      },
+      "to": {
+        "node": "args",
+        "pin": "subject"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "body"
+      },
+      "to": {
+        "node": "args",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "write",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "write",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "write",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "okStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "okWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "noStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "why"
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { live, type Ack, type CommandOptions, type Position } from './LiveConnection.ts'
+import { useLiveTenant } from './useQuery.ts'
 
 export interface PendingCommand {
   key: number
@@ -24,19 +25,20 @@ export interface CommandState {
 let next = 0
 
 export function useCommand(): CommandState {
+  const tenant = useLiveTenant()
   const [list, setList] = useState<PendingCommand[]>([])
   const send = useCallback(async (command: string, target: string, args?: unknown, options?: CommandOptions) => {
     const key = ++next
     setList((l) => [...l, { key, command, target, args }])
     try {
-      const ack = await live.command(command, target, args, options)
+      const ack = await live.command(command, target, args, tenant && !options?.tenant ? { ...options, tenant } : options)
       setList((l) => l.map((p) => (p.key === key ? { ...p, ack } : p)))
       return ack
     } catch (err) {
       setList((l) => l.filter((p) => p.key !== key))
       throw err
     }
-  }, [])
+  }, [tenant])
   const pending = useCallback(
     (pos: Position) => list.filter((p) => !p.ack || (pos[p.ack.stream] ?? 0) < p.ack.seq),
     [list],

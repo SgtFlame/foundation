@@ -1,0 +1,411 @@
+{
+  "id": "fn-workflows-deleteRun",
+  "name": "Delete a workflow run",
+  "description": "Deletes one finished run with its steps (forge 50a-4), as the caller; the daily prune calls it as the app. A run still running is left alone.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:workflows",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "run",
+            "type": "string",
+            "description": "The run's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ex",
+      "type": "records.get",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfExecution"
+      }
+    },
+    {
+      "id": "done",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "ex != nil \u0026\u0026 string(ex?.status ?? \"running\") != \"running\""
+      }
+    },
+    {
+      "id": "doneIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "stepsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {execution: run}, limit: 1000}"
+      }
+    },
+    {
+      "id": "steps",
+      "type": "records.query",
+      "title": "Its steps",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfStep"
+      }
+    },
+    {
+      "id": "stepIds",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(steps ?? [], string(#._id))"
+      }
+    },
+    {
+      "id": "eachStep",
+      "type": "flow.forEach",
+      "title": "Each step",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "stepArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"wfStep\"}"
+      }
+    },
+    {
+      "id": "delStep",
+      "type": "live.sendCommand",
+      "title": "Delete the step",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "record.delete"
+      }
+    },
+    {
+      "id": "runArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"wfExecution\"}"
+      }
+    },
+    {
+      "id": "delRun",
+      "type": "live.sendCommand",
+      "title": "Delete the run",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "command": "record.delete"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "deleted",
+            "type": "bool",
+            "description": "Whether it was deleted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "kept",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "deleted",
+            "type": "bool",
+            "description": "Whether it was deleted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "no",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "false"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "run"
+      },
+      "to": {
+        "node": "ex",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "ex",
+        "pin": "record"
+      },
+      "to": {
+        "node": "done",
+        "pin": "ex"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "doneIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "done",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "doneIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "no",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "deleted"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "run"
+      },
+      "to": {
+        "node": "stepsQ",
+        "pin": "run"
+      }
+    },
+    {
+      "from": {
+        "node": "stepsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steps",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "steps",
+        "pin": "records"
+      },
+      "to": {
+        "node": "stepIds",
+        "pin": "steps"
+      }
+    },
+    {
+      "from": {
+        "node": "doneIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "eachStep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stepIds",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachStep",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachStep",
+        "pin": "body"
+      },
+      "to": {
+        "node": "delStep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eachStep",
+        "pin": "item"
+      },
+      "to": {
+        "node": "delStep",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "stepArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "delStep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "eachStep",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "delRun",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "run"
+      },
+      "to": {
+        "node": "delRun",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "runArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "delRun",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "delRun",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "delRun",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "deleted"
+      }
+    }
+  ]
+}

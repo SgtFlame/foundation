@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -30,15 +31,15 @@ func (s *service) EditFile(args collabservice.EditFileArgs) collabservice.EditFi
 	}
 	path := args.Path
 	path.Type(args.Type)
-	file, failed := volumeservice.Resolve(sa, s.root, path, true)
+	file, failed := volumeservice.Resolve(sa, kbservice.RootFor(s.root, sa.Principal), path, true)
 	if failed == nil {
 		failed = s.statFile(sa, file)
 	}
-	if failed == nil && !volumeservice.InsideVolume(s.root, filepath.Dir(file)) {
+	if failed == nil && !volumeservice.InsideVolume(s.rootOf(filepath.Dir(file)), filepath.Dir(file)) {
 		failed = sa.Fail(http.StatusBadRequest, log.Code("not_in_volume").Errorf("%q is not inside a volume", s.rel(file)))
 	}
 	if failed == nil {
-		failed = volumeservice.Check(sa, s.root, filepath.Dir(file), "write")
+		failed = volumeservice.Check(sa, s.rootOf(filepath.Dir(file)), filepath.Dir(file), "write")
 	}
 	if failed != nil {
 		return collabservice.EditFileResponse{Common: *failed}

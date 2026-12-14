@@ -1,0 +1,507 @@
+{
+  "id": "cmd-clients-reports-schedule",
+  "name": "clients.reports.schedule",
+  "description": "Turns the target client's monthly reports on or off in one commit (forge 66e-1): keeps reportsOn, reportsZone and a raised reportsVersion on the client and, when on, enqueues the monthly job (clients-monthlyReport), as the sender, for the next 1st of the month at 06:00 in the zone, at the id cw-rep-\u003cclient\u003e-\u003cperiod\u003e-v\u003cversion\u003e; a job of an earlier version does nothing. Refused for a client that does not exist or a zone that is not one.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:clients",
+  "spec": {
+    "command": "reports.schedule",
+    "title": "Schedule a client's monthly reports",
+    "description": "Turns the target client's monthly reports on or off (the target is the cwClient's id): on, last month's report is made on the 1st of each month at 06:00 in the zone (the client's, else UTC, when left out), as the sender, until turned off.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "description": "Make a report on the 1st of each month"
+        },
+        "zone": {
+          "type": "string",
+          "description": "The time zone the 1st is read in, such as Europe/London"
+        }
+      },
+      "required": [
+        "on"
+      ]
+    },
+    "area": "rec",
+    "targetType": "cwClient",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let z = trim(string(args?.zone ?? \"\")) != \"\" ? trim(string(args.zone)) : trim(string(state?.reportsZone ?? \"\")) != \"\" ? trim(string(state.reportsZone)) : \"UTC\";\n{exists: state != nil, version: int(state?.reportsVersion ?? 0) + 1, zone: z, on: args?.on ?? false,\n schedule: {frequency: \"monthly\", monthDay: 1, hour: 6, zone: z}}"
+      }
+    },
+    {
+      "id": "schedule",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.schedule"
+      }
+    },
+    {
+      "id": "next",
+      "type": "dashboards.reportNext",
+      "title": "The next 1st, 06:00 in the zone",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "problem",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "!plan.exists ? \"There is no client \" + string(target) + \".\" : problem != \"\" ? \"The zone \" + plan.zone + \" is not one: \" + problem : \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{reportsOn: plan.on, reportsZone: plan.zone, reportsVersion: float(plan.version)}"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "isOn",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.on"
+      }
+    },
+    {
+      "id": "onIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"cw-rep-\" + target + \"-\" + period + \"-v\" + string(plan.version)"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{client: target, version: float(plan.version), period: period}"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "graph": "clients-monthlyReport"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "schedule",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "schedule",
+        "pin": "value"
+      },
+      "to": {
+        "node": "next",
+        "pin": "schedule"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "next",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isOn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "onIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isOn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "onIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "period"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "period"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "onIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "next",
+        "pin": "at"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "runAt"
+      }
+    }
+  ]
+}

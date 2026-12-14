@@ -1,0 +1,841 @@
+{
+  "id": "nexus-onInvite",
+  "name": "Send a personal invite",
+  "description": "Mails a new personal invite, as the app (forge 68c-1): through the tenant's invite connection (the inviteConnection setting) or the deployment's sender, naming the space, the tenant and who invited. An address of a member of the tenant is added to the space at once with the invite's role instead (the membership names the invite, which vouches for it), and a blocked address gets nothing. The invite's status then says sent, added or failed, with the error.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusInvite",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "rec",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "record ?? {}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "title": "A personal invite to send",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(rec.kind ?? \"\") == \"personal\" \u0026\u0026 string(rec.status ?? \"\") == \"sending\" \u0026\u0026 !(rec.revoked ?? false)"
+      }
+    },
+    {
+      "id": "start",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(rec.space ?? \"none\")"
+      }
+    },
+    {
+      "id": "space",
+      "type": "records.get",
+      "title": "The space",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "bq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {email: string(rec.email ?? \"none\")}, limit: 1}"
+      }
+    },
+    {
+      "id": "blocks",
+      "type": "records.query",
+      "title": "Blocks of the address",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusBlock"
+      }
+    },
+    {
+      "id": "isBlocked",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(blocks ?? []) \u003e 0 || space == nil"
+      }
+    },
+    {
+      "id": "blocked",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "conn",
+      "type": "apps.setting",
+      "title": "The tenant's invite sender",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "app": "nexus",
+        "key": "inviteConnection"
+      }
+    },
+    {
+      "id": "email",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(rec.email ?? \"\")"
+      }
+    },
+    {
+      "id": "token",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(rec.token ?? \"\")"
+      }
+    },
+    {
+      "id": "spaceName",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(space?.name ?? \"a space\")"
+      }
+    },
+    {
+      "id": "by",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(rec.by ?? \"\")"
+      }
+    },
+    {
+      "id": "connection",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(conn ?? \"\")"
+      }
+    },
+    {
+      "id": "mail",
+      "type": "nexus.inviteMail",
+      "title": "Mail it, unless the address is a member's",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "seq",
+      "type": "flow.sequence",
+      "title": "Add a member, then say what happened",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "isMember",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "member != \"\""
+      }
+    },
+    {
+      "id": "added",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "mTarget",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(rec.space) + \"-\" + member"
+      }
+    },
+    {
+      "id": "mArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusSpaceMember\", values: {space: string(rec.space), user: member, role: string(rec.role ?? \"writer\"), invite: string(rec._id), private: space?.private ?? false, owner: space?.owner}}"
+      }
+    },
+    {
+      "id": "addIt",
+      "type": "live.sendCommand",
+      "title": "Add the member (one already there is refused, and skipped)",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "invId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(rec._id)"
+      }
+    },
+    {
+      "id": "okArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusInvite\", set: {status: member != \"\" ? \"added\" : \"sent\", member: member, error: \"\"}}"
+      }
+    },
+    {
+      "id": "sayOk",
+      "type": "live.sendCommand",
+      "title": "Sent or added",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "failArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusInvite\", set: {status: \"failed\", error: error}}"
+      }
+    },
+    {
+      "id": "sayFail",
+      "type": "live.sendCommand",
+      "title": "Not sent",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "blockArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusInvite\", set: {status: \"failed\", error: space == nil ? \"the space is gone\" : \"the address is blocked in the tenant\"}}"
+      }
+    },
+    {
+      "id": "sayBlocked",
+      "type": "live.sendCommand",
+      "title": "Blocked",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "rec",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "space",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bq",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "bq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "blocks",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "blocks",
+        "pin": "records"
+      },
+      "to": {
+        "node": "isBlocked",
+        "pin": "blocks"
+      }
+    },
+    {
+      "from": {
+        "node": "space",
+        "pin": "record"
+      },
+      "to": {
+        "node": "isBlocked",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "true"
+      },
+      "to": {
+        "node": "blocked",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isBlocked",
+        "pin": "value"
+      },
+      "to": {
+        "node": "blocked",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "blocked",
+        "pin": "true"
+      },
+      "to": {
+        "node": "sayBlocked",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayBlocked",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "blockArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayBlocked",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "space",
+        "pin": "record"
+      },
+      "to": {
+        "node": "blockArgs",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invId",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "email",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "token",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "space",
+        "pin": "record"
+      },
+      "to": {
+        "node": "spaceName",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "by",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "connection",
+        "pin": "conn"
+      }
+    },
+    {
+      "from": {
+        "node": "blocked",
+        "pin": "false"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "email",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "email"
+      }
+    },
+    {
+      "from": {
+        "node": "token",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "token"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "by",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "by"
+      }
+    },
+    {
+      "from": {
+        "node": "connection",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mail",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "then"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "member"
+      },
+      "to": {
+        "node": "isMember",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "added",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isMember",
+        "pin": "value"
+      },
+      "to": {
+        "node": "added",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "added",
+        "pin": "true"
+      },
+      "to": {
+        "node": "addIt",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mTarget",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "member"
+      },
+      "to": {
+        "node": "mTarget",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "mTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addIt",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mArgs",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "member"
+      },
+      "to": {
+        "node": "mArgs",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "space",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mArgs",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "mArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "addIt",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "sayOk",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayOk",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "member"
+      },
+      "to": {
+        "node": "okArgs",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "okArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayOk",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "sayFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayFail",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "mail",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failArgs",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "failArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sayFail",
+        "pin": "args"
+      }
+    }
+  ]
+}

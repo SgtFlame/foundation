@@ -1,0 +1,578 @@
+{
+  "id": "cmd-assignments-held-decide",
+  "name": "assignments.held.decide",
+  "description": "Approves or dismisses the target asgCall, a write its assignment's agent held for approval (forge 49b-2: with autonomy propose a turn's writes are planned, not made): decision approve or dismiss, note. Its askers, followers and managers decide, once, while the assignment goes on. The app's onHeld trigger then makes an approved one as the agent (heldMake) and wakes the agent; a dismissed one is a steer note its next turn reads first.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:assignments",
+  "spec": {
+    "command": "held.decide",
+    "title": "Approve or dismiss a held change",
+    "description": "Approves or dismisses the target asgCall, a write its assignment's agent held for approval (forge 49b-2: with autonomy propose a turn's writes are planned, not made): decision approve or dismiss, note. Its askers, followers and managers decide, once, while the assignment goes on. The app's onHeld trigger then makes an approved one as the agent (heldMake) and wakes the agent; a dismissed one is a steer note its next turn reads first.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "dismiss"
+          ],
+          "description": "approve to have it made, dismiss to drop it"
+        },
+        "note": {
+          "type": "string",
+          "description": "What to tell the agent"
+        }
+      },
+      "required": [
+        "decision"
+      ]
+    },
+    "area": "rec",
+    "targetType": "asgCall",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "user",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "tenantId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tenant\""
+      }
+    },
+    {
+      "id": "isMgr",
+      "type": "authz.hasRole",
+      "title": "Holds Assignment manager",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "role": "manager"
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let x = string(state?.assignment ?? \"\"); x == \"\" ? \"none\" : x"
+      }
+    },
+    {
+      "id": "a",
+      "type": "records.get",
+      "title": "Its assignment",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let c = state;\nlet d = string(args?.decision ?? \"\");\nlet note = trim(string(args?.note ?? \"\"));\nlet st = string(a?.status ?? \"\");\nlet stamp = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet may = string(a?.askedBy ?? \"\") == string(me) || any(a?.followers ?? [], string(#) == string(me)) || mgr == true || owner == true;\nlet tool = string(c?.tool ?? c?.title ?? \"a change\");\nlet approve = d == \"approve\";\n{problem: c == nil ? \"there is no call \" + target\n   : string(c.status ?? \"\") != \"planned\" ? \"it is not a held change\"\n   : string(c.held ?? \"\") != \"\" ? \"it was already decided (\" + string(c.held) + \")\"\n   : a == nil ? \"its assignment cannot be read\"\n   : !may ? \"only its askers, followers and managers decide its held changes\"\n   : st in [\"done\", \"failed\", \"cancelled\"] ? \"its assignment has already ended (\" + st + \")\"\n   : !(d in [\"approve\", \"dismiss\"]) ? \"decision is approve or dismiss\"\n   : \"\",\n set: {held: approve ? \"approved\" : \"dismissed\", heldBy: string(me), heldNote: note, heldAt: stamp},\n aset: approve ? {pendingSteers: int(a?.pendingSteers ?? 0)} : {pendingSteers: int(a?.pendingSteers ?? 0) + 1, lastSteerAt: stamp},\n aid: string(a?._id ?? \"\"),\n entry: {assignment: string(a?._id ?? \"\"), turn: int(a?.turn ?? 0) + 1, kind: approve ? \"system\" : \"steer\",\n   text: approve ? \"User \" + string(me) + \" approved the held change \" + tool + (note == \"\" ? \"\" : \": \" + note) : \"User \" + string(me) + \" dismissed your held change \" + tool + \" (call \" + target + \")\" + (note == \"\" ? \"; do not make it\" : \": \" + note),\n   byKind: \"person\", byUser: string(me), read: approve, at: stamp}}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "change",
+      "type": "records.update",
+      "title": "The call",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "asgCall"
+      }
+    },
+    {
+      "id": "aset",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.aset"
+      }
+    },
+    {
+      "id": "aidV",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.aid"
+      }
+    },
+    {
+      "id": "steered",
+      "type": "records.update",
+      "title": "Its assignment (a dismissal steers it)",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "eid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-held\""
+      }
+    },
+    {
+      "id": "evals",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Its journal entry",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgEntry"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "tenantId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isMgr",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "a",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "a",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "isMgr",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mgr"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "change",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "change",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aset",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aidV",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "then"
+      },
+      "to": {
+        "node": "steered",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "aidV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steered",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "aset",
+        "pin": "value"
+      },
+      "to": {
+        "node": "steered",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "eid",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "evals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "steered",
+        "pin": "then"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "eid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "evals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    }
+  ]
+}

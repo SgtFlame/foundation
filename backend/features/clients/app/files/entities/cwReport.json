@@ -1,0 +1,150 @@
+{
+  "id": "cwReport",
+  "name": "Client report",
+  "owner": "app:clients",
+  "description": "A client's monthly results (forge 66e): the month's numbers, read from the client's account days and published posts by clients.makeReport and kept here at the key <client>-<month>, and the Docs page under the client's Reports that shows them in live figures bound to this record. A report is a draft until it is sent to the client; a sent report keeps its numbers.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "key",
+      "name": "Key",
+      "type": "text",
+      "description": "<client>-<month>, the record's match key",
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The report's title, such as November 2026",
+      "required": true
+    },
+    {
+      "id": "client",
+      "name": "Client",
+      "type": "relation",
+      "description": "The client",
+      "relation": {
+        "entity": "cwClient"
+      },
+      "required": true
+    },
+    {
+      "id": "month",
+      "name": "Month",
+      "type": "text",
+      "description": "The month it covers, YYYY-MM (days in UTC)",
+      "required": true
+    },
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "text",
+      "description": "The id of its Docs page, under the client's Reports"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "draft while it is being written; sent once the client has it, when its numbers stay as they were",
+      "options": [
+        {
+          "id": "draft",
+          "name": "Draft"
+        },
+        {
+          "id": "sent",
+          "name": "Sent"
+        }
+      ],
+      "default": "draft"
+    },
+    {
+      "id": "followers",
+      "name": "Followers",
+      "type": "number",
+      "description": "Followers across the client's accounts on the month's last day read"
+    },
+    {
+      "id": "followersChange",
+      "name": "Follower change",
+      "type": "number",
+      "description": "Followers gained (or lost) over the month, across accounts: each account's last day read less its first"
+    },
+    {
+      "id": "reach",
+      "name": "Reach",
+      "type": "number",
+      "description": "Accounts reached over the month, summed by day"
+    },
+    {
+      "id": "impressions",
+      "name": "Impressions",
+      "type": "number",
+      "description": "Times the content was shown over the month"
+    },
+    {
+      "id": "engagements",
+      "name": "Engagements",
+      "type": "number",
+      "description": "Likes, comments, shares, saves and clicks over the month"
+    },
+    {
+      "id": "engagementRate",
+      "name": "Engagement rate",
+      "type": "number",
+      "description": "Engagements per hundred impressions, to one decimal"
+    },
+    {
+      "id": "posts",
+      "name": "Posts published",
+      "type": "number",
+      "description": "The client's social posts published in the month"
+    },
+    {
+      "id": "postsPlanned",
+      "name": "Posts in the retainer",
+      "type": "number",
+      "description": "Posts a month the client's retainer holds"
+    },
+    {
+      "id": "accounts",
+      "name": "Accounts",
+      "type": "number",
+      "description": "Accounts with counts in the month"
+    },
+    {
+      "id": "by",
+      "name": "Made by",
+      "type": "user",
+      "description": "Who made it, or whose monthly schedule did"
+    },
+    {
+      "id": "madeAt",
+      "name": "Numbers read",
+      "type": "dateTime",
+      "description": "When its numbers were last read"
+    },
+    {
+      "id": "sentAt",
+      "name": "Sent",
+      "type": "dateTime",
+      "description": "When it was sent to the client"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_key",
+      "fields": [
+        "key"
+      ]
+    },
+    {
+      "id": "by_client",
+      "fields": [
+        "client",
+        "month"
+      ]
+    }
+  ]
+}

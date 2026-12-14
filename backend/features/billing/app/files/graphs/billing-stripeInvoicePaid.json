@@ -1,0 +1,1286 @@
+{
+  "id": "billing-stripeInvoicePaid",
+  "name": "Invoice a subscription's paid period",
+  "description": "The job turning a paid Stripe invoice of a subscription into billing's own (forge 55d), as the app, enqueued by billing-onStripeInvoicePaid once per Stripe invoice. Only an invoice on the connection the business settings name counts. Waits (retrying) until the subscription is kept, then drafts invoice si-\u003cStripe invoice\u003e for its customer with one line for the item and period at the amount Stripe took (billing.invoice.save), issues it (fn-billing-issueInvoice, so the ledger gets the sale) and records Stripe's payment on it (fn-billing-recordPayment, method stripe, keyed by the Stripe invoice). Each step that already happened is passed over, so a retry or a second delivery invoices and records once; an invoice not yet readable to issue retries the job.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "invoice",
+            "type": "json",
+            "description": "The Stripe invoice as payments.stripe@1 gives it"
+          },
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The Stripe connection the event came from"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "subId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let x = string(si?.subscription ?? \"\"); x == \"\" ? \"none\" : x"
+      }
+    },
+    {
+      "id": "sub",
+      "type": "records.get",
+      "title": "The subscription",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingSubscription"
+      }
+    },
+    {
+      "id": "invId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"si-\" + string(si?.id ?? \"\")"
+      }
+    },
+    {
+      "id": "mine",
+      "type": "records.get",
+      "title": "Its invoice, if made",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let amt = decDiv(string(int(si?.amountPaid ?? 0)), 100, 2);\nlet paidAt = string(si?.paidAt ?? \"\") != \"\" ? string(si.paidAt) : string(clock);\nlet from = string(si?.periodStart ?? \"\")[0:10];\nlet to = string(si?.periodEnd ?? \"\")[0:10];\nlet item = string(b?.item ?? \"\");\nlet what = string(b?.name ?? \"\") != \"\" ? string(b.name) : \"Subscription\";\n{mine: string(s?.stripeConnection ?? \"\") != \"\" \u0026\u0026 string(s.stripeConnection) == string(conn ?? \"\"),\n waiting: b == nil,\n noCustomer: b != nil \u0026\u0026 string(b?.customer ?? \"\") == \"\",\n save: mine == nil || string(mine?.status ?? \"draft\") == \"draft\",\n target: \"si-\" + string(si?.id ?? \"\"),\n args: {customer: string(b?.customer ?? \"\"), date: paidAt[0:10], due: paidAt[0:10],\n        lines: [fromPairs(concat([[\"description\", what + (from != \"\" ? \" \" + from + \" to \" + to : \"\")], [\"quantity\", \"1\"], [\"rate\", amt], [\"taxRate\", \"\"]], item != \"\" ? [[\"item\", item]] : []))],\n        notes: \"Paid through Stripe (\" + string(si?.number ?? si?.id ?? \"\") + \") for subscription \" + string(si?.subscription ?? \"\")},\n date: paidAt[0:10], amount: amt, reference: string(si?.id ?? \"\"), key: \"stripe-\" + string(si?.id ?? \"\")}"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "notMine",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "!plan.mine"
+      }
+    },
+    {
+      "id": "mineIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Not this business's connection",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, recorded, noCustomer or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "waiting",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.waiting"
+      }
+    },
+    {
+      "id": "waitIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "waitWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the subscription \" + string(si?.subscription ?? \"\") + \" is not kept yet\""
+      }
+    },
+    {
+      "id": "wait",
+      "type": "jobs.fail",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "noCust",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.noCustomer"
+      }
+    },
+    {
+      "id": "custIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "noCustStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"noCustomer\""
+      }
+    },
+    {
+      "id": "noCustomer",
+      "type": "flow.return",
+      "title": "The subscription names no customer",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, recorded, noCustomer or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "needSave",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.save"
+      }
+    },
+    {
+      "id": "saveIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.target"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Draft the invoice",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "billing.invoice.save"
+      }
+    },
+    {
+      "id": "day",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.date"
+      }
+    },
+    {
+      "id": "issue",
+      "type": "flow.callGraph",
+      "title": "Issue it",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-billing-issueInvoice",
+        "inputs": [
+          {
+            "id": "invoice",
+            "name": "invoice",
+            "type": "string",
+            "description": "The draft invoice's id"
+          },
+          {
+            "id": "date",
+            "name": "date",
+            "type": "string",
+            "description": "The day it counts on, YYYY-MM-DD (the invoice's date when left out)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "issued",
+            "name": "issued",
+            "type": "json",
+            "optional": true,
+            "description": "{invoice, number, entry, total}"
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was not issued"
+          }
+        ]
+      }
+    },
+    {
+      "id": "notIssued",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(ierr ?? \"\") != \"\" \u0026\u0026 !(string(ierr) contains \"already\")"
+      }
+    },
+    {
+      "id": "issuedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4080,
+        "y": 0
+      }
+    },
+    {
+      "id": "issueWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the invoice could not be issued yet: \" + string(ierr)"
+      }
+    },
+    {
+      "id": "retry",
+      "type": "jobs.fail",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "amount",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.amount"
+      }
+    },
+    {
+      "id": "method",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"stripe\""
+      }
+    },
+    {
+      "id": "reference",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.reference"
+      }
+    },
+    {
+      "id": "pkey",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "record",
+      "type": "flow.callGraph",
+      "title": "Record Stripe's payment",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "graph": "fn-billing-recordPayment",
+        "inputs": [
+          {
+            "id": "invoice",
+            "name": "invoice",
+            "type": "string",
+            "description": "The invoice's id"
+          },
+          {
+            "id": "amount",
+            "name": "amount",
+            "type": "string",
+            "description": "How much, a decimal such as 120.00 (the balance when left out)"
+          },
+          {
+            "id": "date",
+            "name": "date",
+            "type": "string",
+            "description": "When it was received, YYYY-MM-DD (today when left out)"
+          },
+          {
+            "id": "method",
+            "name": "method",
+            "type": "string",
+            "description": "stripe, bank, cash, check or other (bank)"
+          },
+          {
+            "id": "reference",
+            "name": "reference",
+            "type": "string",
+            "description": "The bank reference, check number or Stripe payment id"
+          },
+          {
+            "id": "key",
+            "name": "key",
+            "type": "string",
+            "description": "Our id for this payment, so it is recorded once (a Stripe Checkout session's id)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "payment",
+            "name": "payment",
+            "type": "json",
+            "optional": true,
+            "description": "{payment, invoice, amount, duplicate}"
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was not recorded"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(error ?? \"\") != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 5100,
+        "y": 0
+      }
+    },
+    {
+      "id": "refusedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"refused\""
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, recorded, noCustomer or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "okStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"recorded\""
+      }
+    },
+    {
+      "id": "recorded",
+      "type": "flow.return",
+      "title": "Recorded",
+      "position": {
+        "x": 5440,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, recorded, noCustomer or refused"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "subId",
+        "pin": "si"
+      }
+    },
+    {
+      "from": {
+        "node": "subId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sub",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "invId",
+        "pin": "si"
+      }
+    },
+    {
+      "from": {
+        "node": "invId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "conn"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "si"
+      }
+    },
+    {
+      "from": {
+        "node": "sub",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notMine",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "mineIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "notMine",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mineIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "mineIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waiting",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "mineIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "waitIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "waiting",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "waitWhy",
+        "pin": "si"
+      }
+    },
+    {
+      "from": {
+        "node": "waitIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "wait",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "waitWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wait",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noCust",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "waitIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "custIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "noCust",
+        "pin": "value"
+      },
+      "to": {
+        "node": "custIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "custIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "noCustomer",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "noCustStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noCustomer",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "needSave",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "custIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "saveIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "needSave",
+        "pin": "value"
+      },
+      "to": {
+        "node": "saveIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "saveIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "day",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "issue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "save",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "issue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "issue",
+        "pin": "invoice"
+      }
+    },
+    {
+      "from": {
+        "node": "day",
+        "pin": "value"
+      },
+      "to": {
+        "node": "issue",
+        "pin": "date"
+      }
+    },
+    {
+      "from": {
+        "node": "saveIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "record",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "issue",
+        "pin": "error"
+      },
+      "to": {
+        "node": "notIssued",
+        "pin": "ierr"
+      }
+    },
+    {
+      "from": {
+        "node": "issue",
+        "pin": "then"
+      },
+      "to": {
+        "node": "issuedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "notIssued",
+        "pin": "value"
+      },
+      "to": {
+        "node": "issuedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "issue",
+        "pin": "error"
+      },
+      "to": {
+        "node": "issueWhy",
+        "pin": "ierr"
+      }
+    },
+    {
+      "from": {
+        "node": "issuedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "retry",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "issueWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "retry",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "issuedIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "record",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "invoice"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "amount",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "amount",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "amount"
+      }
+    },
+    {
+      "from": {
+        "node": "day",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "date"
+      }
+    },
+    {
+      "from": {
+        "node": "method",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "method"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reference",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "reference",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "reference"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pkey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "pkey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "record",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "record",
+        "pin": "error"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "record",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "record",
+        "pin": "error"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "recorded",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "okStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recorded",
+        "pin": "status"
+      }
+    }
+  ]
+}

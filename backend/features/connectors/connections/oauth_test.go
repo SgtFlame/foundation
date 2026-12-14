@@ -273,3 +273,60 @@ func TestDeletedConnectionRevokesItsSignIn(t *testing.T) {
 	f.ok("connection.delete", c.ID, map[string]any{})
 	eventually(t, "the refresh token revoked", 10*time.Second, func() bool { return slices.Contains(prov.RevokedTokens(), tok.RefreshToken) })
 }
+
+// A hand-off sign-in (forge 66d-4a): started for a tenant connection on
+// someone's behalf with a nonce, finished without a session only by the
+// browser holding that nonce, its tokens kept as the tenant's service
+// principal; a personal connection cannot be handed off.
+func TestOAuthHandoff(t *testing.T) {
+	f, prov, od := oauthSetup(t)
+	ctx := context.Background()
+	c := f.create(map[string]any{"type": "test.oauth", "name": "Client page", "owner": "tenant", "settings": map[string]any{"label": "a"}})
+	mine := f.create(map[string]any{"type": "test.oauth", "name": "Mine", "settings": map[string]any{"label": "b"}})
+	if _, err := oauth.StartHandoff(ctx, od, 1, mine.ID, "/r/x", "nonce-0123456789abcdef"); codeOf(err) != "oauth_handoff_owner" {
+		t.Fatalf("a personal connection handed off: %v", err)
+	}
+	if _, err := oauth.StartHandoff(ctx, od, 1, c.ID, "/r/x", "short"); codeOf(err) != "invalid_args" {
+		t.Fatalf("a short nonce: %v", err)
+	}
+	nonce := "nonce-0123456789abcdef"
+	u, err := oauth.StartHandoff(ctx, od, 1, c.ID, "/r/tok", nonce)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, q, err := prov.Consent(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := q.Get("state")
+	if tn, ok := oauth.HandoffTenant(key); !ok || tn != 1 {
+		t.Fatalf("state %s names tenant %d", key, tn)
+	}
+	if _, err := oauth.Finish(args(), od, key, q.Get("code"), ""); codeOf(err) != "oauth_state_other" {
+		t.Fatalf("a person finished a hand-off: %v", err)
+	}
+	if _, err := oauth.FinishHandoff(ctx, od, key, q.Get("code"), "", "another-browser-nonce"); codeOf(err) != "oauth_state_other" {
+		t.Fatalf("another browser finished it: %v", err)
+	}
+	// The wrong browser spent nothing: the state is still there
+	done, err := oauth.FinishHandoff(ctx, od, key, q.Get("code"), "", nonce)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Connection != c.ID || done.Account != "ann@example.com" || done.Return != "/r/tok" {
+		t.Fatalf("done: %+v", done)
+	}
+	if _, err := oauth.FinishHandoff(ctx, od, key, q.Get("code"), "", nonce); codeOf(err) != "oauth_state_unknown" {
+		t.Fatalf("a spent hand-off: %v", err)
+	}
+	got, ok, err := connections.Get(ctx, f.live.Projections, 1, c.ID)
+	if err != nil || !ok || got.Secrets[connections.OAuthSecret] == "" || got.Account != "ann@example.com" {
+		t.Fatalf("the connection after the hand-off: %+v %v", got, err)
+	}
+	// A person's state is never taken for a hand-off
+	u, _ = oauth.Start(args(), od, c.ID, "")
+	_, q, _ = prov.Consent(u)
+	if _, err := oauth.FinishHandoff(ctx, od, q.Get("state"), q.Get("code"), "", nonce); codeOf(err) != "oauth_state_unknown" {
+		t.Fatalf("a person's state finished as a hand-off: %v", err)
+	}
+}

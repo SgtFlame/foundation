@@ -18,6 +18,11 @@ func (s *service) AddMember(args tenantservice.AddMemberArgs) tenantservice.AddM
 	if f := check(args.ServiceArgs, "tenant.addMember", args.TenantID); f != nil {
 		return tenantservice.AddMemberResponse{Common: *f}
 	}
+	if args.TenantID == features.GlobalTenantID {
+		// forge 68e-1: the global tenant has guests, never members
+		return tenantservice.AddMemberResponse{Common: *args.Fail(http.StatusConflict,
+			log.Code("global_tenant").Public("The global tenant has no members: invite people to its spaces").New("the global tenant has no members"))}
+	}
 	if _, f := s.find(args.ServiceArgs, args.TenantID); f != nil {
 		return tenantservice.AddMemberResponse{Common: *f}
 	}

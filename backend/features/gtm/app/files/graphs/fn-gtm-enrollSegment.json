@@ -1,0 +1,634 @@
+{
+  "id": "fn-gtm-enrollSegment",
+  "name": "Enroll a segment in a sequence",
+  "description": "Enrolls a segment's contacts in a sequence (forge 62e-5), as the caller: the contacts its ideal customer profile (a CRM saved view) holds, or the contacts of the companies it holds, at most 500, each through gtm.enroll (fn-gtm-enroll), so an address that may not be emailed or a contact already in it is refused alone. Gives how many were enrolled and each refusal.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "sequence",
+            "type": "string",
+            "description": "The sequence's id"
+          },
+          {
+            "id": "segment",
+            "type": "string",
+            "description": "The segment's id (gtmSegment)"
+          },
+          {
+            "id": "owner",
+            "type": "string",
+            "optional": true,
+            "description": "The rep whose mailbox sends (user id); the caller when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "segId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(segment ?? \"\") == \"\" ? \"none\" : string(segment)"
+      }
+    },
+    {
+      "id": "seg",
+      "type": "records.get",
+      "title": "The segment",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSegment"
+      }
+    },
+    {
+      "id": "vq",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(seg?.icp ?? \"\") == \"\" ? \"none\" : string(seg.icp)"
+      }
+    },
+    {
+      "id": "view",
+      "type": "records.get",
+      "title": "Its saved view",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmSavedView"
+      }
+    },
+    {
+      "id": "views",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "view == nil ? [] : [view]"
+      }
+    },
+    {
+      "id": "coQ",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let v = first(views ?? []);\nv != nil \u0026\u0026 string(v.entity ?? \"\") == \"crmCompany\" ? {where: v.where ?? {}, filter: v.filter, limit: 500} : {where: {_id: \"none\"}, limit: 1}"
+      }
+    },
+    {
+      "id": "companies",
+      "type": "records.query",
+      "title": "Its companies",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany",
+        "quiet": true
+      }
+    },
+    {
+      "id": "ctQ",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let v = first(views ?? []);\nv == nil ? {where: {_id: \"none\"}, limit: 1}\n  : string(v.entity ?? \"\") == \"crmContact\" ? {where: v.where ?? {}, filter: v.filter, limit: 500}\n  : len(cos ?? []) == 0 ? {where: {_id: \"none\"}, limit: 1}\n  : {filter: {field: \"company\", op: \"in\", value: map(cos, string(#._id))}, limit: 500}"
+      }
+    },
+    {
+      "id": "contacts",
+      "type": "records.query",
+      "title": "Its contacts",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact",
+        "quiet": true
+      }
+    },
+    {
+      "id": "problem",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let v = first(views ?? []);\nseg == nil ? \"there is no segment \" + segId\n  : string(seg.icp ?? \"\") == \"\" ? \"the segment \" + string(seg.name ?? \"\") + \" has no ideal customer profile (a CRM saved view) yet\"\n  : v == nil ? \"the segment's saved view is gone, or you may not read it\"\n  : !(string(v.entity ?? \"\") in [\"crmContact\", \"crmCompany\"]) ? \"the segment's saved view lists neither contacts nor companies\"\n  : len(people ?? []) == 0 ? \"the segment holds no contacts you may read\" : \"\""
+      }
+    },
+    {
+      "id": "refused?",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 4080,
+        "y": 0
+      }
+    },
+    {
+      "id": "zero",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "number",
+        "expr": "0"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "[]"
+      }
+    },
+    {
+      "id": "early",
+      "type": "flow.return",
+      "title": "Nothing to enroll",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "enrolled",
+            "type": "number",
+            "description": "How many contacts were enrolled"
+          },
+          {
+            "id": "refused",
+            "type": "json",
+            "description": "Those refused, each {contact, reason}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why nothing could be enrolled"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ids",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(people ?? [], string(#._id))"
+      }
+    },
+    {
+      "id": "enroll",
+      "type": "flow.callGraph",
+      "title": "Enroll each",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "graph": "fn-gtm-enroll",
+        "inputs": [
+          {
+            "id": "sequence",
+            "name": "sequence",
+            "type": "string",
+            "description": "The sequence's id (gtm.sequences lists them)"
+          },
+          {
+            "id": "contacts",
+            "name": "contacts",
+            "type": "json",
+            "description": "The CRM contacts' ids, at most 500"
+          },
+          {
+            "id": "owner",
+            "name": "owner",
+            "type": "string",
+            "optional": true,
+            "description": "The rep whose mailbox sends (user id); the caller when left out"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "enrolled",
+            "name": "enrolled",
+            "type": "number",
+            "optional": true,
+            "description": "How many contacts were enrolled"
+          },
+          {
+            "id": "refused",
+            "name": "refused",
+            "type": "json",
+            "optional": true,
+            "description": "Those refused, each {contact, reason}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "noError",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "enrolled",
+            "type": "number",
+            "description": "How many contacts were enrolled"
+          },
+          {
+            "id": "refused",
+            "type": "json",
+            "description": "Those refused, each {contact, reason}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why nothing could be enrolled"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "segment"
+      },
+      "to": {
+        "node": "segId",
+        "pin": "segment"
+      }
+    },
+    {
+      "from": {
+        "node": "segId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "seg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "vq",
+        "pin": "seg"
+      }
+    },
+    {
+      "from": {
+        "node": "vq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "view",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "view",
+        "pin": "record"
+      },
+      "to": {
+        "node": "views",
+        "pin": "view"
+      }
+    },
+    {
+      "from": {
+        "node": "views",
+        "pin": "value"
+      },
+      "to": {
+        "node": "coQ",
+        "pin": "views"
+      }
+    },
+    {
+      "from": {
+        "node": "coQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "companies",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "views",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ctQ",
+        "pin": "views"
+      }
+    },
+    {
+      "from": {
+        "node": "companies",
+        "pin": "records"
+      },
+      "to": {
+        "node": "ctQ",
+        "pin": "cos"
+      }
+    },
+    {
+      "from": {
+        "node": "ctQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contacts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "seg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "seg"
+      }
+    },
+    {
+      "from": {
+        "node": "segId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "segId"
+      }
+    },
+    {
+      "from": {
+        "node": "views",
+        "pin": "value"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "views"
+      }
+    },
+    {
+      "from": {
+        "node": "contacts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused?",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "early",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "zero",
+        "pin": "value"
+      },
+      "to": {
+        "node": "early",
+        "pin": "enrolled"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "early",
+        "pin": "refused"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "early",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "contacts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "ids",
+        "pin": "people"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "enroll",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "sequence"
+      },
+      "to": {
+        "node": "enroll",
+        "pin": "sequence"
+      }
+    },
+    {
+      "from": {
+        "node": "ids",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enroll",
+        "pin": "contacts"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "enroll",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "enroll",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "enroll",
+        "pin": "enrolled"
+      },
+      "to": {
+        "node": "out",
+        "pin": "enrolled"
+      }
+    },
+    {
+      "from": {
+        "node": "enroll",
+        "pin": "refused"
+      },
+      "to": {
+        "node": "out",
+        "pin": "refused"
+      }
+    },
+    {
+      "from": {
+        "node": "noError",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "error"
+      }
+    }
+  ]
+}

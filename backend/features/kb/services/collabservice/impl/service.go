@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"sync"
 	"time"
 
@@ -49,7 +50,16 @@ func (s *service) forgetRoom(r *room) {
 }
 
 func (s *service) rel(p string) string {
-	return volumeservice.Rel(s.root, p)
+	return volumeservice.Rel(s.rootOf(p), p)
 }
 
 var log = volumeservice.Log.Tags("collab")
+
+// rootOf is the knowledge base root of the tenant whose files hold p
+// (forge 68s-1): the root under which p was resolved.
+func (s *service) rootOf(p string) string {
+	if _, root, ok := kbservice.TenantOfFile(s.root, p); ok {
+		return root
+	}
+	return s.root
+}

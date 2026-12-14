@@ -15,7 +15,45 @@
     "gtmCampaign",
     "gtmDecision",
     "gtmContentItem",
-    "gtmSocialPost"
+    "gtmSocialPost",
+    "gtmProfile",
+    "gtmTopic",
+    "gtmConsent",
+    "gtmSuppression",
+    "crmContact",
+    "crmDeal",
+    "crmStage",
+    "formsSubmission",
+    "gtmScoreRule",
+    "gtmScoreEvent",
+    "crmActivity",
+    "crmCompany",
+    "gtmSend",
+    "gtmSendTo",
+    "gtmBookingPage",
+    "gtmBooking",
+    "gtmBookingSlot",
+    "crmPipeline",
+    "calCalendar",
+    "calOccurrence",
+    "calAvailability",
+    "calEvent",
+    "gtmLandingPage",
+    "gtmLandingSlug",
+    "gtmTouch",
+    "gtmSequence",
+    "gtmEnrollment",
+    "gtmMailbox",
+    "gtmSequenceSend",
+    "gtmSequenceReply",
+    "gtmSdrAgent",
+    "crmCompanyNews",
+    "gtmMrr",
+    "gtmMrrMovement",
+    "billingSubscription",
+    "billingSettings",
+    "gtmAdAccount",
+    "gtmAdSpend"
   ],
   "commands": [
     {
@@ -73,6 +111,132 @@
       "action": "entity:gtmSocialPost.update",
       "title": "Unschedule a social post",
       "description": "Takes the target social post off the schedule: it becomes approved and its publish job does nothing (forge 62h-2c)"
+    },
+    {
+      "type": "consent.record",
+      "graph": "cmd-gtm-consent-record",
+      "action": "entity:gtmConsent.create",
+      "title": "Record consent",
+      "description": "Records a contact's consent for a topic as new evidence at the target id: args {contact, topic, state (granted, withdrawn or pending), basis?, how?, source?, shown?, note?}"
+    },
+    {
+      "type": "suppress",
+      "graph": "cmd-gtm-suppress",
+      "action": "entity:gtmSuppression.create",
+      "title": "Suppress an address",
+      "description": "Suppresses an email address or a whole domain at the target id: args {value, reason?, note?}; refused when it is already suppressed"
+    },
+    {
+      "type": "profile.stage",
+      "graph": "cmd-gtm-profile-stage",
+      "action": "entity:gtmProfile.update",
+      "title": "Set a lifecycle stage",
+      "description": "Sets the lifecycle stage of the target contact's marketing profile, making the profile when it has none: args {stage, source?, force?}; only forward unless force"
+    },
+    {
+      "type": "send.schedule",
+      "graph": "cmd-gtm-send-schedule",
+      "action": "entity:gtmSend.update",
+      "title": "Schedule an email send",
+      "description": "Schedules the target email send to start at args.at (its sendAt, or now): checks it has a topic, a connection, a from address, a subject and a body, makes it scheduled and enqueues its first batch"
+    },
+    {
+      "type": "send.pause",
+      "graph": "cmd-gtm-send-pause",
+      "action": "entity:gtmSend.update",
+      "title": "Pause an email send",
+      "description": "Pauses the target scheduled or sending email send: no further batch goes until it is resumed; args {reason?}"
+    },
+    {
+      "type": "send.resume",
+      "graph": "cmd-gtm-send-resume",
+      "action": "entity:gtmSend.update",
+      "title": "Resume an email send",
+      "description": "Resumes the target paused email send from where it stopped, checking consents again"
+    },
+    {
+      "type": "send.cancel",
+      "graph": "cmd-gtm-send-cancel",
+      "action": "entity:gtmSend.update",
+      "title": "Cancel an email send",
+      "description": "Cancels the target email send that has not finished: nothing more is sent"
+    },
+    {
+      "type": "booking.make",
+      "graph": "cmd-gtm-booking-make",
+      "action": "entity:gtmBooking.create",
+      "title": "Book a meeting",
+      "description": "Books a time on a booking page (args page, rep, start, name, email, company?, zone?, answers?, cancelToken, cancelUrl?): checks the page is active, the rep is one of its reps, the time is on the page's grid, its length, after the notice and inside the days ahead, the answers to required questions, and that the rep has no booking or calendar event then (with buffers); claims the time with a booked-slot record of its own id in the same commit, so a second visitor's claim is refused with slot_taken; the app then follows it up."
+    },
+    {
+      "type": "booking.cancel",
+      "graph": "cmd-gtm-booking-cancel",
+      "action": "entity:gtmBooking.update",
+      "title": "Cancel a booking",
+      "description": "Cancels the target booking (args token from the visitor's cancel link, or none for a Marketer, reason?): frees its time and marks it cancelled; the app cancels the calendar event and tells the visitor."
+    },
+    {
+      "type": "landing.publish",
+      "graph": "cmd-gtm-landing-publish",
+      "action": "entity:gtmLandingPage.update",
+      "title": "Publish a landing page",
+      "description": "Publishes the target landing page at /p/<tenant>/<slug> (args slug? to change its address): checks the address (lowercase letters, digits and dashes), that no other page holds it, that it has a title and sections, and that Render landing page leaves nothing out; copies the design into published and claims the address in the same commit."
+    },
+    {
+      "type": "landing.unpublish",
+      "graph": "cmd-gtm-landing-unpublish",
+      "action": "entity:gtmLandingPage.update",
+      "title": "Unpublish a landing page",
+      "description": "Takes the target landing page off its address: visitors get Page not found, and the address is free for another page; publishing again puts it back."
+    },
+    {
+      "type": "enroll",
+      "graph": "cmd-gtm-enroll",
+      "action": "entity:gtmEnrollment.create",
+      "title": "Enroll a contact in a sequence",
+      "description": "Enrolls a contact in a sequence (target <sequence>-<contact>, args sequence, contact, owner?): refused when the sequence is paused, the contact has no address, is suppressed, withdrew consent to the sequence's topic or is already in it; the Workflows app then starts the sequence's run for it."
+    },
+    {
+      "type": "enrollment.exit",
+      "graph": "cmd-gtm-enrollment-exit",
+      "action": "entity:gtmEnrollment.update",
+      "title": "Take a contact out of a sequence",
+      "description": "Ends the target enrollment as exited (args why?); the Workflows app cancels its run, so nothing more is sent."
+    },
+    {
+      "type": "sdr.set",
+      "graph": "cmd-gtm-sdr-set",
+      "action": "entity:gtmSdrAgent.update",
+      "title": "Set a sequence's SDR agent",
+      "description": "Sets or changes the target sequence's SDR agent (args name?, autonomy? review|send, instructions?, level?, enabled?): it drafts each email of the sequence for its contact before it goes; with review every draft waits for a person"
+    },
+    {
+      "type": "sequenceSend.draft",
+      "graph": "cmd-gtm-sequenceSend-draft",
+      "action": "entity:gtmSequenceSend.update",
+      "title": "Write the draft of a sequence email",
+      "description": "The SDR agent's own command (args subject?, body): writes its draft of the target email, which then waits for review or goes, as the agent's autonomy says; refused from anyone but the sequence's SDR agent and once the email is no longer being drafted"
+    },
+    {
+      "type": "sequenceSend.approve",
+      "graph": "cmd-gtm-sequenceSend-approve",
+      "action": "entity:gtmSequenceSend.update",
+      "title": "Approve a sequence email",
+      "description": "Approves the target email held for review (args subject?, body? to change it first): it goes from the owner's mailbox in its window"
+    },
+    {
+      "type": "sequenceSend.discard",
+      "graph": "cmd-gtm-sequenceSend-discard",
+      "action": "entity:gtmSequenceSend.update",
+      "title": "Discard a sequence email",
+      "description": "Discards the target email held for review (args why?): it is skipped and the sequence goes on"
+    },
+    {
+      "type": "mrr.apply",
+      "graph": "cmd-gtm-mrr-apply",
+      "action": "entity:gtmMrr.create",
+      "title": "Apply a subscription's MRR",
+      "description": "Keeps a subscription's MRR and writes its movement (target the billing subscription; args at, status, mrr, trialMrr, company?, item?, name?, currency?). Sent by the Go to market app's job; refused when older than the last change applied or when nothing moved."
     }
   ],
   "roles": [
@@ -80,7 +244,7 @@
       "id": "marketer",
       "title": "Marketer",
       "installer": true,
-      "description": "Plans go to market: changes every plan, segment, persona, offer, channel, competitor, goal, budget line, campaign and decision",
+      "description": "Plans go to market: changes every plan, segment, persona, offer, channel, competitor, goal, budget line, campaign and decision, and the audiences: marketing profiles, topics, consents (recorded, never changed), suppressions and scoring rules",
       "actions": [
         "entity:gtmPlan.*",
         "entity:gtmSegment.*",
@@ -93,7 +257,31 @@
         "entity:gtmCampaign.*",
         "entity:gtmDecision.*",
         "entity:gtmContentItem.*",
-        "entity:gtmSocialPost.*"
+        "entity:gtmSocialPost.*",
+        "entity:gtmProfile.*",
+        "entity:gtmTopic.*",
+        "entity:gtmConsent.*",
+        "entity:gtmSuppression.*",
+        "entity:gtmScoreRule.*",
+        "entity:gtmScoreEvent.read",
+        "entity:gtmSend.*",
+        "entity:gtmSendTo.*",
+        "entity:gtmBookingPage.*",
+        "entity:gtmBooking.*",
+        "entity:gtmBookingSlot.*",
+        "entity:gtmLandingPage.*",
+        "entity:gtmLandingSlug.*",
+        "entity:gtmTouch.*",
+        "entity:gtmSequence.*",
+        "entity:gtmEnrollment.*",
+        "entity:gtmMailbox.*",
+        "entity:gtmSequenceSend.*",
+        "entity:gtmSequenceReply.*",
+        "entity:gtmSdrAgent.*",
+        "entity:gtmMrr.read",
+        "entity:gtmMrrMovement.read",
+        "entity:gtmAdAccount.*",
+        "entity:gtmAdSpend.read"
       ]
     },
     {
@@ -112,7 +300,28 @@
         "entity:gtmCampaign.read",
         "entity:gtmDecision.read",
         "entity:gtmContentItem.read",
-        "entity:gtmSocialPost.read"
+        "entity:gtmSocialPost.read",
+        "entity:gtmProfile.read",
+        "entity:gtmTopic.read",
+        "entity:gtmConsent.read",
+        "entity:gtmSuppression.read",
+        "entity:gtmScoreRule.read",
+        "entity:gtmScoreEvent.read",
+        "entity:gtmSend.read",
+        "entity:gtmSendTo.read",
+        "entity:gtmBookingPage.read",
+        "entity:gtmBooking.read",
+        "entity:gtmLandingPage.read",
+        "entity:gtmTouch.read",
+        "entity:gtmSequence.read",
+        "entity:gtmEnrollment.read",
+        "entity:gtmSequenceSend.read",
+        "entity:gtmSequenceReply.read",
+        "entity:gtmSdrAgent.read",
+        "entity:gtmMrr.read",
+        "entity:gtmMrrMovement.read",
+        "entity:gtmAdAccount.read",
+        "entity:gtmAdSpend.read"
       ]
     },
     {
@@ -148,6 +357,141 @@
         "gtmSocialPost": "principal.hasRole('planReader', [string(record.plan ?? \"\")])"
       },
       "agentWarning": "An agent that is a Plan reader reads the whole plan and every record of it"
+    },
+    {
+      "id": "lifecycleKeeper",
+      "title": "Lifecycle keeper",
+      "description": "Held by the Go to market app itself (forge 62b-1, 62b-4) so its triggers can read new contacts, companies, deals, activities and form submissions, keep marketing profiles, sign-ups' consents and lead scores, and score fit against the segments; grant it to no one",
+      "actions": [
+        "entity:crmContact.read",
+        "entity:crmDeal.read",
+        "entity:crmStage.read",
+        "entity:gtmProfile.*",
+        "entity:formsSubmission.read",
+        "entity:crmActivity.read",
+        "entity:crmCompany.read",
+        "entity:gtmScoreRule.read",
+        "entity:gtmScoreEvent.*",
+        "entity:gtmConsent.read",
+        "entity:gtmSegment.read",
+        "entity:gtmPersona.read",
+        "entity:gtmSend.*",
+        "entity:gtmSendTo.*"
+      ],
+      "agentWarning": "A Lifecycle keeper reads every CRM contact, company, deal, stage and activity"
+    },
+    {
+      "id": "bookingKeeper",
+      "title": "Booking keeper",
+      "description": "Held by the Go to market app itself (forge 62g-1) so booking pages can read the reps' calendars, occurrences and working hours, put a booked meeting on the rep's calendar and make the visitor's contact and deal; grant it to no one",
+      "actions": [
+        "entity:calCalendar.read",
+        "entity:calOccurrence.read",
+        "entity:calAvailability.read",
+        "entity:calEvent.*",
+        "entity:crmContact.create",
+        "entity:crmContact.update",
+        "entity:crmDeal.create",
+        "entity:crmContact.read",
+        "entity:crmDeal.read",
+        "entity:crmStage.read",
+        "entity:crmPipeline.read",
+        "entity:gtmBookingPage.read",
+        "entity:gtmBooking.*",
+        "entity:gtmBookingSlot.*"
+      ],
+      "agentWarning": "A Booking keeper reads every calendar's busy times and writes events on them"
+    },
+    {
+      "id": "sequenceSender",
+      "title": "Sequence sender",
+      "description": "Held by the Go to market app itself (forge 62e-2, 62e-3) so it can send sequence emails from the reps' mailboxes, check consent and suppressions again before each, keep each enrollment's thread, read replies, take contacts out, record their opt-outs and enroll them again after a not-now; grant it to no one",
+      "actions": [
+        "entity:gtmSequenceSend.*",
+        "entity:gtmEnrollment.read",
+        "entity:gtmEnrollment.update",
+        "entity:gtmMailbox.read",
+        "entity:gtmSequence.read",
+        "entity:crmContact.read",
+        "entity:gtmConsent.read",
+        "entity:gtmSuppression.read",
+        "entity:gtmSequenceReply.*",
+        "entity:gtmEnrollment.create",
+        "entity:gtmTopic.read",
+        "entity:gtmConsent.create",
+        "entity:gtmSuppression.create",
+        "entity:gtmBooking.read",
+        "entity:crmDeal.read",
+        "entity:gtmSdrAgent.read",
+        "entity:gtmSdrAgent.update",
+        "entity:crmCompany.read",
+        "entity:crmCompanyNews.read",
+        "entity:crmActivity.read"
+      ],
+      "agentWarning": "A Sequence sender sends email from every rep's mailbox"
+    },
+    {
+      "id": "sdr",
+      "title": "SDR agent",
+      "description": "Granted by the Go to market app to a sequence's SDR agent on that sequence (forge 62e-4): reads the sequence, its enrollments and emails and writes drafts of its emails; grant it to no one",
+      "actions": [
+        "entity:gtmSequence.read",
+        "entity:gtmSdrAgent.read",
+        "entity:gtmEnrollment.read",
+        "entity:gtmSequenceSend.read",
+        "entity:gtmSequenceSend.update"
+      ],
+      "rowRules": {
+        "gtmSequence": "principal.hasRole('sdr', record._id ?? \"\")",
+        "gtmSdrAgent": "principal.hasRole('sdr', record.sequence ?? \"\")",
+        "gtmEnrollment": "principal.hasRole('sdr', record.sequence ?? \"\")",
+        "gtmSequenceSend": "principal.hasRole('sdr', record.sequence ?? \"\")"
+      },
+      "agentWarning": "An SDR agent writes the drafts of one sequence's emails"
+    },
+    {
+      "id": "sequenceRunner",
+      "title": "Sequence runner",
+      "description": "Granted by the Go to market app to a sequence's own workflow agent on that sequence (forge 62l-3): reads the sequence, its enrollments and SDR agent and queues its emails, whoever published it; grant it to no one",
+      "actions": [
+        "entity:gtmSequence.read",
+        "entity:gtmEnrollment.read",
+        "entity:gtmSdrAgent.read",
+        "entity:gtmSequenceSend.read",
+        "entity:gtmSequenceSend.create"
+      ],
+      "rowRules": {
+        "gtmSequence": "principal.hasRole('sequenceRunner', record._id ?? \"\")",
+        "gtmEnrollment": "principal.hasRole('sequenceRunner', record.sequence ?? \"\")",
+        "gtmSdrAgent": "principal.hasRole('sequenceRunner', record.sequence ?? \"\")",
+        "gtmSequenceSend": "principal.hasRole('sequenceRunner', record.sequence ?? \"\")"
+      },
+      "agentWarning": "A sequence's workflow reads its enrollments and queues its emails"
+    },
+    {
+      "id": "revenueKeeper",
+      "title": "Revenue keeper",
+      "description": "Held by the Go to market app itself (forge 62i-1) so it can read billing's subscriptions and settings and keep each one's MRR and movements; grant it to no one",
+      "agentWarning": "A Revenue keeper reads every billing subscription",
+      "actions": [
+        "entity:billingSubscription.read",
+        "entity:billingSettings.read",
+        "entity:crmCompany.read",
+        "entity:gtmMrr.*",
+        "entity:gtmMrrMovement.*"
+      ]
+    },
+    {
+      "id": "adSpendKeeper",
+      "title": "Ad spend keeper",
+      "description": "Held by the Go to market app itself (forge 62j-6) so it can read its ad accounts' spend through their connections and keep it as gtmAdSpend days; grant it to no one",
+      "agentWarning": "An Ad spend keeper reads every ad account's spend",
+      "actions": [
+        "entity:gtmAdAccount.*",
+        "entity:gtmAdSpend.*",
+        "entity:gtmCampaign.read",
+        "entity:gtmChannel.read"
+      ]
     }
   ],
   "tools": [
@@ -184,7 +528,7 @@
       "graph": "fn-gtm-draftPlan",
       "title": "Draft a plan",
       "effect": "write",
-      "description": "Proposes a whole plan as one draft (segments, personas, offers, channels, competitors, goals, decisions) in one commit; the owner keeps it or discards it whole"
+      "description": "Proposes a whole plan as one draft (segments, personas, offers, channels, competitors, goals, decisions, and campaigns naming their channel and goal) in one commit; the owner keeps it or discards it whole"
     },
     {
       "name": "discardDraft",
@@ -220,6 +564,153 @@
       "title": "Discard proposed content",
       "effect": "write",
       "description": "Removes a batch of content proposals whole (args {batch}): its items still proposed, with their social posts; approved or reworked items stay"
+    },
+    {
+      "name": "addConsent",
+      "graph": "fn-gtm-addConsent",
+      "title": "Record consent",
+      "effect": "write",
+      "description": "Records that a contact granted or withdrew consent for a topic (or legitimate interest for one-to-one outreach), with how and where; consents are evidence and are never changed"
+    },
+    {
+      "name": "mayEmail",
+      "graph": "fn-gtm-mayEmail",
+      "title": "May we email them?",
+      "effect": "read",
+      "description": "Whether marketing email for a topic may go to a contact now: their latest consent for the topic is granted and their address and domain are not suppressed, with the reason"
+    },
+    {
+      "name": "topics",
+      "graph": "fn-gtm-topics",
+      "title": "Topics",
+      "effect": "read",
+      "description": "The topics people subscribe to, with each one's id, name, status, double opt-in and consent text"
+    },
+    {
+      "name": "sendTest",
+      "graph": "fn-gtm-sendTest",
+      "title": "Send a test email",
+      "effect": "external",
+      "description": "Sends an email send as it stands (its design drawn now, or its html and text) to one address, the person testing it (to; else its reply-to or from address), once per subject when it tests two, marked [Test]; nobody else gets anything. Gives each subject's outcome"
+    },
+    {
+      "name": "emailDraft",
+      "graph": "fn-gtm-emailDraft",
+      "title": "Draft an email campaign",
+      "effect": "write",
+      "description": "Makes a draft email send from a design (blocks, theme, preheader, subject and an optional subject B) for a topic, or changes a draft one's design, and says what Render email HTML left out; nothing is sent until a marketer schedules it. Gives the send's id and the problems"
+    },
+    {
+      "name": "bookingSlots",
+      "graph": "fn-gtm-bookingSlots",
+      "title": "Free times on a booking page",
+      "effect": "read",
+      "description": "The times a booking page offers (args page, from?, to?, count?): every time one of its reps is free inside their working hours, after the page's notice and within its days ahead, with the rep it would go to (round-robin by fewest bookings in the next 14 days), in time order."
+    },
+    {
+      "name": "bookingPage",
+      "graph": "fn-gtm-bookingPage",
+      "title": "Make or change a booking page",
+      "effect": "write",
+      "description": "Makes a booking page, or changes one (args page? to change, name, intro, reps (user ids), durationMinutes, bufferBefore, bufferAfter, noticeHours, horizonDays, dayLimit, questions, defaultLink, links, connection, from, makeDeal, status); gives its id and what is missing before it can take bookings."
+    },
+    {
+      "name": "landingDraft",
+      "graph": "fn-gtm-landingDraft",
+      "title": "Draft a landing page",
+      "effect": "write",
+      "description": "Makes a draft landing page from sections (hero, benefits, pricing, testimonials, questions, sign-up form, call to action, text, image, footer), its address, title and description for search results and theme, or changes a page's draft, and says what Render landing page left out; visitors see nothing until a marketer publishes it. Gives the page's id and the problems"
+    },
+    {
+      "name": "newSequence",
+      "graph": "fn-gtm-newSequence",
+      "title": "Make a sales sequence",
+      "effect": "write",
+      "description": "Makes a sales sequence (args name, campaign?, topic?): a draft workflow triggered by enrollments in it, and the sequence record; needs Marketer and Workflow builder. Add its emails and waits as the workflow's steps, then publish and turn it on."
+    },
+    {
+      "name": "sequenceSteps",
+      "graph": "fn-gtm-sequenceSteps",
+      "title": "Add a sequence's steps",
+      "effect": "write",
+      "description": "Adds steps at the end of a sales sequence (args sequence, steps: [{kind: email, subject, body} | {kind: wait, days} | {kind: call, title?} | {kind: linkedin, title?}]), in order; an email with an empty subject follows up in the thread. Gives how many were added and why it stopped; the sequence stays a draft until it is published."
+    },
+    {
+      "name": "enroll",
+      "graph": "fn-gtm-enroll",
+      "title": "Enroll contacts in a sequence",
+      "effect": "write",
+      "description": "Enrolls CRM contacts in a sequence (args sequence, contacts (ids, at most 500), owner?): each is checked alone; gives how many were enrolled and each refusal with its reason."
+    },
+    {
+      "name": "sequences",
+      "graph": "fn-gtm-sequences",
+      "title": "Sales sequences",
+      "effect": "read",
+      "description": "Lists the sales sequences (args campaign?), each with its workflow and how many enrollments are active, paused, finished and exited."
+    },
+    {
+      "name": "sequenceEmail",
+      "graph": "fn-gtm-sequenceEmail",
+      "title": "Sequence email",
+      "effect": "write",
+      "description": "A sales sequence's email step (args enrollment, subject?, body): queues the email to the enrolled contact, which the app sends from the owner's mailbox in its window and under its daily cap; nothing for a contact no longer in the sequence. An empty subject follows up in the same thread."
+    },
+    {
+      "name": "sdrDraft",
+      "graph": "fn-gtm-sdrDraft",
+      "title": "Write the draft",
+      "effect": "write",
+      "description": "For a sequence's SDR agent only (args send, subject?, body): writes its draft of the email it was given. Keep the subject empty when the email follows up in its thread."
+    },
+    {
+      "name": "enrollSegment",
+      "graph": "fn-gtm-enrollSegment",
+      "title": "Enroll a segment in a sequence",
+      "effect": "write",
+      "description": "Enrolls a segment's contacts in a sequence (args sequence, segment, owner?): the contacts its ideal customer profile holds, or its companies' contacts, at most 500, each checked; gives how many were enrolled and each refusal with its reason."
+    },
+    {
+      "name": "revenue",
+      "graph": "fn-gtm-revenue",
+      "title": "Subscription revenue",
+      "effect": "read",
+      "description": "Subscription revenue from billing's Stripe subscriptions, per currency: MRR now, trial MRR, paying and trialing subscriptions, average revenue per account, and for the months asked (from, to as yyyy-mm; this month when left out) MRR movements by kind (new, expansion, contraction, churn, reactivation) with net new MRR, logo churn, and trials converted and lost."
+    },
+    {
+      "name": "cohorts",
+      "graph": "fn-gtm-cohorts",
+      "title": "Revenue cohorts",
+      "effect": "read",
+      "description": "Subscription cohorts by the month each first paid (the last months months, 12 when left out): how many subscriptions and how much MRR each cohort started with, and how many and how much remain in each month since."
+    },
+    {
+      "name": "analyst",
+      "graph": "fn-gtm-analyst",
+      "title": "Set up the campaign analyst",
+      "effect": "write",
+      "description": "Sets up the campaign analyst (args {channel: a Nexus channel's id or name, weekday?: mon..sun, hour?: 0..23, zone?}): the caller's Go to market dashboard (made from the gtm template when they have none) sent every week with a short written summary of what changed, posted to the channel as the caller. Gives {dashboard, report, channel, nextAt, problem}."
+    },
+    {
+      "name": "funnel",
+      "graph": "fn-gtm-funnel",
+      "title": "Marketing funnel",
+      "effect": "read",
+      "description": "The funnel from visit to customer for the contacts first reached between from and to (yyyy-mm-dd; the last 90 days when left out): visitors, contacts, leads, qualified, opportunities and customers with each step's conversion, in total and by the contacts' first source, campaign or channel (by: source, campaign or channel)."
+    },
+    {
+      "name": "roi",
+      "graph": "fn-gtm-roi",
+      "title": "Marketing ROI",
+      "effect": "read",
+      "description": "Spend, new customers, new MRR, CAC and payback months for the months from to to (yyyy-mm; the last three months when left out), in total and by channel. Spend comes from the plans' budget lines (month, quarter or year periods), customers from new subscriptions (else won deals), credited to the channel of the campaign that first reached them."
+    },
+    {
+      "name": "forecast",
+      "graph": "fn-gtm-forecast",
+      "title": "Revenue forecast",
+      "effect": "read",
+      "description": "MRR for the next months months (6 when left out) projected from MRR now and the last three months' average net new MRR, the open pipeline by close month with its weighted value, overdue deals, and the plans' goals over MRR or deals to compare. A projection from the trend."
     }
   ],
   "triggers": [
@@ -234,6 +725,192 @@
       "graph": "gtm-onMetricsHour",
       "title": "Social posts' metrics",
       "description": "Every hour, as the app, reads back the likes, reposts, replies, impressions and clicks of the posts published in the last 30 days through their connections (forge 62h-2c)"
+    },
+    {
+      "id": "onContact",
+      "graph": "gtm-onContact",
+      "title": "A contact was added",
+      "description": "Makes a new CRM contact's marketing profile, as the app: a lead, or a subscriber when its source is newsletter (forge 62b-1)"
+    },
+    {
+      "id": "onDealStage",
+      "graph": "gtm-onDealStage",
+      "title": "A deal moved",
+      "description": "Moves the lifecycle stage of a deal's contacts forward, as the app: an open deal makes them opportunities, a won one customers (forge 62b-1)"
+    },
+    {
+      "id": "onFormSubmission",
+      "graph": "gtm-onFormSubmission",
+      "title": "Someone signed up on a form",
+      "description": "When a form that subscribes to a topic is submitted, records the contact's consent as the app: pending with a confirmation email when the topic asks for double opt-in, else granted (forge 62b-2)"
+    },
+    {
+      "id": "onScoreForm",
+      "graph": "gtm-onScoreForm",
+      "title": "A form was submitted",
+      "description": "Scores the contact a form submission made by the active form rules (forge 62b-4)"
+    },
+    {
+      "id": "onScoreActivity",
+      "graph": "gtm-onScoreActivity",
+      "title": "An activity was logged",
+      "description": "Scores an activity's contact by the active activity rules (forge 62b-4)"
+    },
+    {
+      "id": "onScoreStage",
+      "graph": "gtm-onScoreStage",
+      "title": "A stage was reached",
+      "description": "Scores a contact reaching a lifecycle stage by the active stage rules (forge 62b-4)"
+    },
+    {
+      "id": "onScoreConsent",
+      "graph": "gtm-onScoreConsent",
+      "title": "A topic was granted",
+      "description": "Scores a contact granting a topic by the active consent rules (forge 62b-4)"
+    },
+    {
+      "id": "onScoreEvent",
+      "graph": "gtm-onScoreEvent",
+      "title": "Points were given",
+      "description": "Keeps a contact's score the sum of its score events, and its first and last touch (forge 62b-4)"
+    },
+    {
+      "id": "onFitAsked",
+      "graph": "gtm-onFitAsked",
+      "title": "A contact changed",
+      "description": "When fitScoring is on, scores a new or changed contact's fit against the segments in the background (forge 62b-4)"
+    },
+    {
+      "id": "onBulkDelivered",
+      "graph": "gtm-onBulkDelivered",
+      "title": "An email was delivered",
+      "description": "Marks the send's recipient delivered (forge 62c-1c)"
+    },
+    {
+      "id": "onBulkBounced",
+      "graph": "gtm-onBulkBounced",
+      "title": "An email bounced",
+      "description": "Marks the send's recipient bounced, suppresses the address on a permanent bounce and pauses the send past its bounce limit (forge 62c-1c)"
+    },
+    {
+      "id": "onBulkComplained",
+      "graph": "gtm-onBulkComplained",
+      "title": "An email was marked as spam",
+      "description": "Marks the send's recipient complained, suppresses the address and pauses the send past its complaint limit (forge 62c-1c)"
+    },
+    {
+      "id": "onBulkOpened",
+      "graph": "gtm-onBulkOpened",
+      "title": "An email was opened",
+      "description": "Keeps when the send's recipient first opened it (forge 62c-1c)"
+    },
+    {
+      "id": "onBulkClicked",
+      "graph": "gtm-onBulkClicked",
+      "title": "A link in an email was followed",
+      "description": "Keeps when the send's recipient first followed a link, and which (forge 62c-1c)"
+    },
+    {
+      "id": "onBooking",
+      "graph": "gtm-onBooking",
+      "title": "A booking was made or cancelled",
+      "description": "Enqueues the follow-up of a new booking (contact, deal, event, confirmation, reminder) or of a cancelled one (event cancelled, visitor told), keyed by booking and status so each runs once"
+    },
+    {
+      "id": "onBookingPageChanged",
+      "graph": "gtm-onBookingPageChanged",
+      "title": "A booking page was made or changed",
+      "description": "Writes the page's preview of its next free times, read as the app (which may read the reps' calendars), whenever a person makes or changes the page or asks for it again (forge 62g-3)"
+    },
+    {
+      "id": "onBookingTaken",
+      "graph": "gtm-onBookingTaken",
+      "title": "A booking was made or cancelled: preview again",
+      "description": "Writes the booking's page's preview of its next free times again, read as the app, when a booking is made or its status changes, so a time just taken is never shown as free (forge 62g-4)"
+    },
+    {
+      "id": "onTouch",
+      "graph": "gtm-onTouch",
+      "title": "A visitor came back",
+      "description": "When a page view arrives from a visitor already known to be a contact, gives it that contact and keeps the contact's last touch (forge 62f-2)"
+    },
+    {
+      "id": "onVisitorSignedUp",
+      "graph": "gtm-onVisitorSignedUp",
+      "title": "A visitor signed up",
+      "description": "When a form submission carries a tracking visitor id and made or updated a contact, keeps a form touch, gives the visitor's earlier touches that contact, and keeps the contact's first and last touch and lead source (forge 62f-2)"
+    },
+    {
+      "id": "onVisitorBooked",
+      "graph": "gtm-onVisitorBooked",
+      "title": "A tracked visitor booked a demo",
+      "description": "When a booking made from a tracked visit is given its contact, keeps a booking touch, gives the visitor's earlier touches that contact, and keeps the contact's first and last touch and lead source (forge 62l-2)"
+    },
+    {
+      "id": "onSequenceSend",
+      "graph": "gtm-onSequenceSend",
+      "title": "A sequence email was queued",
+      "description": "Sends it in the background, one at a time per mailbox (keyed by the owner's mailbox), once per change"
+    },
+    {
+      "id": "onSequenceReply",
+      "graph": "gtm-onSequenceReply",
+      "title": "A message arrived in a rep's mailbox",
+      "description": "Reads it in the background when a rep's mailbox connection reports it, once per message: a reply to a sequence email is classified and acted on"
+    },
+    {
+      "id": "onSequenceBooking",
+      "graph": "gtm-onSequenceBooking",
+      "title": "A meeting was booked: leave sequences",
+      "description": "Takes the contact out of the sequences that exit on a meeting"
+    },
+    {
+      "id": "onSequenceDeal",
+      "graph": "gtm-onSequenceDeal",
+      "title": "A deal reached a sequence's stage",
+      "description": "Takes the deal's contacts out of the sequences that exit at that stage"
+    },
+    {
+      "id": "onSdrAgent",
+      "graph": "gtm-onSdrAgent",
+      "title": "An SDR agent was set",
+      "description": "Gives the agent the SDR agent role on its sequence, once"
+    },
+    {
+      "id": "onSequenceRunner",
+      "graph": "gtm-onSequenceRunner",
+      "title": "A sequence was made",
+      "description": "Gives the sequence's own workflow agent the Sequence runner role on it, as the app, so its email steps run whoever published it (forge 62l-3)"
+    },
+    {
+      "id": "onSequenceDraft",
+      "graph": "gtm-onSequenceDraft",
+      "title": "A sequence email waits for its draft",
+      "description": "Runs the sequence's SDR agent on it in the background, once"
+    },
+    {
+      "id": "onSubscriptionMrr",
+      "graph": "gtm-onSubscriptionMrr",
+      "title": "A subscription changed",
+      "description": "Keeps its MRR and writes the movement when what it brings in changed (forge 62i-1), once per change and in order"
+    },
+    {
+      "id": "onRevenueMovement",
+      "graph": "gtm-onRevenueMovement",
+      "title": "Revenue moved a customer",
+      "description": "Makes a company's contacts customers on a new or reactivated subscription, and churned once none of its subscriptions counts (forge 62i-2)"
+    },
+    {
+      "id": "onAdAccount",
+      "graph": "gtm-onAdAccount",
+      "title": "An ad account was added",
+      "description": "Reads a new ad account's last 30 days of spend at once, as the app, by the ad spend job (forge 62j-6)"
+    },
+    {
+      "id": "onAdSpendDay",
+      "graph": "gtm-onAdSpendDay",
+      "title": "Ad spend every day",
+      "description": "Every day at 06:30 UTC, as the app, enqueues the ad spend job for each ad account to read its last 7 days, once per account and day (forge 62j-6)"
     }
   ],
   "requires": {
@@ -242,12 +919,133 @@
       "record"
     ],
     "apps": [
-      "crm"
+      "crm",
+      "calendar"
     ],
     "optionalApps": [
       "tasks",
       "approvals",
-      "clients"
+      "clients",
+      "forms",
+      "billing",
+      "dashboards"
     ]
+  },
+  "queries": [
+    {
+      "name": "contactMarketing",
+      "graph": "qry-gtm-contactMarketing",
+      "description": "One contact's marketing profile, suppression and latest consent per topic, for the contact's Marketing panel: params {contact}"
+    },
+    {
+      "name": "segmentMatches",
+      "graph": "qry-gtm-segmentMatches",
+      "description": "The Segment builder's live count, consented count and sample of contacts: params {segment}"
+    },
+    {
+      "name": "topicCounts",
+      "graph": "qry-gtm-topicCounts",
+      "description": "Each topic with its granted, pending, withdrawn and reachable counts, for the Audiences tab: params {}"
+    },
+    {
+      "name": "sendReport",
+      "graph": "qry-gtm-sendReport",
+      "title": "An email send's report",
+      "description": "Live counts of an email send's recipients (queued, sent, delivered, opened, clicked, bounced, complained, skipped, rejected), by subject variant, and unsubscribes from its topic since it went. params {send}."
+    },
+    {
+      "name": "emailPreview",
+      "graph": "qry-gtm-emailPreview",
+      "title": "An email send's preview",
+      "description": "An email send's design drawn as it would go (Render email HTML), kept current as the design changes: html, text, problems. params {send}."
+    },
+    {
+      "name": "landingPreview",
+      "graph": "qry-gtm-landingPreview",
+      "title": "A landing page's preview",
+      "description": "A landing page's draft drawn as it would be published (Render landing page), kept current as it changes: html, problems, url, status. params {page}."
+    },
+    {
+      "name": "landingStats",
+      "graph": "qry-gtm-landingStats",
+      "title": "Landing pages' visits this month",
+      "description": "Each landing page's views and form sign-ups since the first of the month (UTC), and all tracked views and sign-ups, kept current as visits arrive: {since, views, signups, pages: [{id, views, signups}]}."
+    },
+    {
+      "name": "sequenceReview",
+      "graph": "qry-gtm-sequenceReview",
+      "description": "The review queue: sequence emails held for review, oldest first, with the contact, the brief and the draft: params {sequence?}"
+    },
+    {
+      "name": "sequenceStats",
+      "graph": "qry-gtm-sequenceStats",
+      "description": "Each sequence's enrollments by status, emails sent and held for review, and replies, for the Sequences tab: params {sequence?}"
+    },
+    {
+      "name": "revenueStats",
+      "graph": "qry-gtm-revenueStats",
+      "description": "This month's subscription revenue per currency and each recent month's MRR movements, for the Revenue tab: params {months?}"
+    },
+    {
+      "name": "revenueCohorts",
+      "graph": "qry-gtm-revenueCohorts",
+      "description": "Subscription cohorts by the month they first counted, with what each keeps, for the Revenue tab: params {months?}"
+    },
+    {
+      "name": "growthStats",
+      "graph": "qry-gtm-growthStats",
+      "description": "The funnel of the last 90 days by first source, ROI of the last three months by channel, and the MRR forecast, for the Revenue tab: params {months?}"
+    }
+  ],
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "fitScoring": {
+          "type": "boolean",
+          "title": "Score fit with AI",
+          "description": "Ask the model how well each new or changed contact fits the plans' segments and personas (0 to 100, with why); each scoring is one model call"
+        },
+        "postalAddress": {
+          "type": "string",
+          "title": "Postal address",
+          "description": "The business's postal address, printed at the foot of every marketing email as the law asks (CAN-SPAM); sends are refused without it"
+        },
+        "dailyCap": {
+          "type": "integer",
+          "title": "Daily sends per connection",
+          "description": "At most this many marketing emails a UTC day through one connection, shared by every send; 0 for no cap"
+        },
+        "perSecond": {
+          "type": "number",
+          "title": "Sends per second",
+          "description": "At most this many marketing emails a second through one connection (Amazon SES starts at 1 a second in its sandbox, 14 after); 0 for no pace"
+        },
+        "trackingOn": {
+          "type": "boolean",
+          "title": "Track visitors",
+          "description": "Keep page views of your landing pages and of the sites below as touches, with UTM codes and referrer, and join a visitor's touches to the contact when they sign up on a form (forge 62f-2)"
+        },
+        "trackingDomains": {
+          "type": "string",
+          "title": "Sites that may send views",
+          "description": "Your own websites that carry the tracking snippet, separated by commas, e.g. codeandcastles.com (subdomains included); landing pages always may"
+        },
+        "trackingConsent": {
+          "type": "boolean",
+          "title": "Wait for consent",
+          "description": "The snippet keeps no cookie and sends nothing until the site's consent banner calls axiom('consent', true) (or sets window.axiomConsent = true); turn off only where no consent is needed"
+        }
+      }
+    },
+    "defaults": {
+      "fitScoring": false,
+      "postalAddress": "",
+      "dailyCap": 10000,
+      "perSecond": 10,
+      "trackingOn": false,
+      "trackingDomains": "",
+      "trackingConsent": true
+    }
   }
 }

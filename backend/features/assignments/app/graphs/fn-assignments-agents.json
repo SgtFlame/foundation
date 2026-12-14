@@ -1,0 +1,85 @@
+{
+  "id": "fn-assignments-agents",
+  "name": "Agents to give work to",
+  "description": "Lists the agents the calling agent may give sub-assignments to (forge 49e-3), as Agents to use decides it: each with its id, name, entity type, app and what its record says it does, so a lead spawns each part to the agent whose description fits it.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "entity",
+            "type": "string",
+            "optional": true,
+            "description": "Only agents whose records are of this entity type"
+          }
+        ]
+      }
+    },
+    {
+      "id": "list",
+      "type": "authz.agentsToUse",
+      "position": {
+        "x": 340,
+        "y": 0
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "agents",
+            "name": "agents",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "list",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "agents"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "agents"
+      }
+    }
+  ]
+}

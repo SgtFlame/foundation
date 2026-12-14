@@ -1,0 +1,157 @@
+{
+  "id": "qry-billing-trialBalance",
+  "name": "trialBalance",
+  "description": "A month's trial balance (forge 55a), live, read as the viewer: each account's debits, credits and net in the month, in exact decimal, the totals, and whether they balance. params {period}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:billing",
+  "spec": {
+    "query": "trialBalance",
+    "title": "Trial balance",
+    "description": "A month's balances per account with totals. params {period}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "type": "string",
+          "description": "The month, YYYY-MM"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "period",
+            "name": "period",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {period: string(period ?? \"\")}, limit: 1000, expand: [\"account\"]}"
+      }
+    },
+    {
+      "id": "bals",
+      "type": "records.query",
+      "title": "The month's balances",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingBalance"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rows = sortBy(found ?? [], string(#.account ?? \"\"));\nlet dr = decSum(rows, \"debit\");\nlet cr = decSum(rows, \"credit\");\n{period: string(period ?? \"\"), balanced: decCmp(dr, cr) == 0, debit: dec(dr, 2), credit: dec(cr, 2),\n accounts: map(rows, ({account: string(#.account ?? \"\"), name: string(#._expanded?.account?._title ?? \"\"), debit: dec(#.debit ?? \"0\", 2), credit: dec(#.credit ?? \"0\", 2), net: dec(#.net ?? \"0\", 2)}))}"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "{period, balanced, debit, credit, accounts: [{account, name, debit, credit, net}]}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "period"
+      },
+      "to": {
+        "node": "q",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bals",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "bals",
+        "pin": "records"
+      },
+      "to": {
+        "node": "result",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "period"
+      },
+      "to": {
+        "node": "result",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "result"
+      }
+    }
+  ]
+}

@@ -84,6 +84,13 @@ type QueryRef struct {
 	Query  string
 	Params any
 	Bind   map[string]string
+	// Members holds it only in a member's session (forge 68g-2): a guest's
+	// never opens it, and it reads as nothing there
+	Members bool
+	// Service holds it as the tenant's service principal (forge 68g-2): a
+	// guest's session reads the prefab definitions of the page it may open
+	// this way, never anything a person owns
+	Service bool
 }
 
 // Subject is what a page's tab reports to the workbench context. Object,
@@ -121,6 +128,9 @@ type Page struct {
 	// re-renders only the regions that read it.
 	Render   func(r *Render) *Node
 	Handlers map[string]func(h *Handle) error
+	// Guests may open it (forge 68d-1); a guest's session of any other
+	// page is refused before it opens.
+	Guests bool
 	// Dry runs its handlers and logic as dry runs (forge 04c): graphs in
 	// their drafts, and commands shown as dryRun actions, never sent.
 	Dry bool

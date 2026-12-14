@@ -1,0 +1,112 @@
+{
+  "id": "billingPayment",
+  "name": "Payment",
+  "owner": "app:billing",
+  "description": "Money received against an invoice (forge 55c): by Stripe, bank transfer, cash or check. Recorded only with its journal entry (Bank or Stripe balance against Accounts receivable) by billing.entry.post, once: a Stripe payment's id names its Checkout session.",
+  "titleField": "reference",
+  "fields": [
+    {
+      "id": "invoice",
+      "name": "Invoice",
+      "type": "relation",
+      "description": "The invoice it pays",
+      "relation": {
+        "entity": "billingInvoice"
+      },
+      "required": true
+    },
+    {
+      "id": "customer",
+      "name": "Customer",
+      "type": "relation",
+      "description": "Who paid",
+      "relation": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "date",
+      "name": "Date",
+      "type": "date",
+      "description": "When it was received",
+      "required": true
+    },
+    {
+      "id": "amount",
+      "name": "Amount",
+      "type": "decimal",
+      "description": "How much",
+      "scale": 2,
+      "required": true
+    },
+    {
+      "id": "method",
+      "name": "Method",
+      "type": "enum",
+      "description": "stripe, bank, cash, check or other",
+      "options": [
+        {
+          "id": "stripe",
+          "name": "Stripe"
+        },
+        {
+          "id": "bank",
+          "name": "Bank transfer"
+        },
+        {
+          "id": "cash",
+          "name": "Cash"
+        },
+        {
+          "id": "check",
+          "name": "Check"
+        },
+        {
+          "id": "other",
+          "name": "Other"
+        }
+      ],
+      "default": "bank"
+    },
+    {
+      "id": "reference",
+      "name": "Reference",
+      "type": "text",
+      "description": "The bank reference, check number or Stripe payment id",
+      "searchable": true
+    },
+    {
+      "id": "account",
+      "name": "Deposited to",
+      "type": "relation",
+      "description": "The account it went into (1000 Bank, 1050 Stripe balance)",
+      "relation": {
+        "entity": "billingAccount"
+      }
+    },
+    {
+      "id": "entry",
+      "name": "Entry",
+      "type": "relation",
+      "description": "Its journal entry",
+      "relation": {
+        "entity": "billingEntry"
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_invoice",
+      "fields": [
+        "invoice"
+      ]
+    }
+  ],
+  "access": {
+    "update": "false",
+    "delete": "false",
+    "commands": [
+      "billing.entry.post"
+    ]
+  }
+}

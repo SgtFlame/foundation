@@ -56,3 +56,7 @@ Not built yet: a per-person setting for which kinds notify, the Requirements and
 ## Changed in forge 26l-3c: quiet times
 
 The bell holds new notifications (no toast, no browser notification) while its person is on Do not disturb or away, says *Notifications paused until …* with *Resume*, and gives what it held once when the quiet time ends ([People.md](People.md) › *Built in forge 26l-3c*). Notifications are still made, listed and counted as before; only how the browser tells the person waits.
+
+## Changed in forge 49c-2: an action button
+
+A notification may carry one button, `action {title, command, target, args}` (the *Notify* node's `action` input; a `json` field on the type, added to a tenant's published type by `Ensure` when it lacks it). The command must be one of the sending app's own (`<app>.…`, and the notification must name its `app`), or `Notify` refuses with 400 `bad_notification`; the bell shows the button under the time and sends the command **as the recipient**, then marks the notification read, so the command decides whether they may. Assignments' people's steps use it for *Done* (`Assignments.md` › *Built in forge 49c-2*). `TestActionButton` and `TestEnsureAddsNewFields` cover it.

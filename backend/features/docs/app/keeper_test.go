@@ -163,7 +163,9 @@ func TestKeeperRuns(t *testing.T) {
 	tool := func(name, args string) chatservice.Message {
 		return chatservice.Message{Role: chatservice.RoleAssistant, ToolCalls: []chatservice.ToolCall{{ID: name, Name: strings.ReplaceAll(name, ".", "_"), Args: json.RawMessage(args)}}}
 	}
-	say := func(text string) chatservice.Message { return chatservice.Message{Role: chatservice.RoleAssistant, Content: text} }
+	say := func(text string) chatservice.Message {
+		return chatservice.Message{Role: chatservice.RoleAssistant, Content: text}
+	}
 	s.chat.mu.Lock()
 	s.chat.script = []chatservice.Message{
 		tool("docs.keeper.describe", `{"page":"`+page+`"}`),

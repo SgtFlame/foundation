@@ -1,0 +1,545 @@
+{
+  "id": "fn-billing-portalLink",
+  "name": "Make a customer portal link",
+  "description": "Makes a link to Stripe's customer portal for a subscription's customer (forge 55d), as the caller, on the business settings' Stripe connection: there the customer changes their card or plan, sees their invoices or cancels, and Stripe's events bring the change back to the subscription. They come back to the business settings' page after paying. Answers {url} or {error}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "subscription",
+            "type": "string",
+            "description": "The subscription's id (sub_...)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "subId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let x = string(subscription ?? \"\"); x == \"\" ? \"none\" : x"
+      }
+    },
+    {
+      "id": "sub",
+      "type": "records.get",
+      "title": "The subscription",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingSubscription"
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ret = trim(string(s?.payReturnUrl ?? \"\"));\n{error: b == nil ? \"there is no subscription \" + string(id ?? \"\")\n    : string(b?.stripeCustomer ?? \"\") == \"\" ? \"the subscription has no Stripe customer yet\"\n    : string(s?.stripeConnection ?? \"\") == \"\" || ret == \"\" ? \"set the Stripe connection and the page after paying in the business settings first\"\n    : \"\",\n connection: string(s?.stripeConnection ?? \"\"), customer: string(b?.stripeCustomer ?? \"\"), ret: ret}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.error != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "errText",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.error"
+      }
+    },
+    {
+      "id": "failOut",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "link",
+            "type": "json",
+            "description": "{url}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why no link was made"
+          }
+        ]
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.connection"
+      }
+    },
+    {
+      "id": "pCust",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.customer"
+      }
+    },
+    {
+      "id": "pRet",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.ret"
+      }
+    },
+    {
+      "id": "portal",
+      "type": "connector.call",
+      "title": "Open the customer portal",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "contract": "payments.stripe@1",
+        "operation": "portal.create",
+        "inputs": [
+          {
+            "id": "customer",
+            "name": "Customer",
+            "type": "string",
+            "description": "The customer's id"
+          },
+          {
+            "id": "returnUrl",
+            "name": "ReturnUrl",
+            "type": "string",
+            "description": "Where the customer goes when they leave the portal"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "id",
+            "name": "Id",
+            "type": "string",
+            "description": "The session's id"
+          },
+          {
+            "id": "url",
+            "name": "Url",
+            "type": "string",
+            "description": "The page to send the customer to, where they change their card, plan or cancel"
+          }
+        ],
+        "connection": true,
+        "effect": "write",
+        "sample": {
+          "id": "bps_1",
+          "url": "https://billing.stripe.com/p/session/bps_1"
+        },
+        "title": "Open the customer portal"
+      }
+    },
+    {
+      "id": "stripeErr",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Stripe refused: \" + string(err?.message ?? err ?? \"\")"
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "link",
+            "type": "json",
+            "description": "{url}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why no link was made"
+          }
+        ]
+      }
+    },
+    {
+      "id": "answer",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{url: string(url)}"
+      }
+    },
+    {
+      "id": "okOut",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "link",
+            "type": "json",
+            "description": "{url}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why no link was made"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "subscription"
+      },
+      "to": {
+        "node": "subId",
+        "pin": "subscription"
+      }
+    },
+    {
+      "from": {
+        "node": "subId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sub",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "sub",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subscription"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errText",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "errText",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pCust",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pRet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "portal",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "portal",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "pCust",
+        "pin": "value"
+      },
+      "to": {
+        "node": "portal",
+        "pin": "customer"
+      }
+    },
+    {
+      "from": {
+        "node": "pRet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "portal",
+        "pin": "returnUrl"
+      }
+    },
+    {
+      "from": {
+        "node": "portal",
+        "pin": "error"
+      },
+      "to": {
+        "node": "stripeErr",
+        "pin": "err"
+      }
+    },
+    {
+      "from": {
+        "node": "portal",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stripeErr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "portal",
+        "pin": "url"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "portal",
+        "pin": "then"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "link"
+      }
+    }
+  ]
+}

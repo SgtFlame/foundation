@@ -1,0 +1,765 @@
+{
+  "id": "fn-workflows-fromTemplate",
+  "name": "Make a workflow from a template",
+  "description": "Makes a draft workflow from a built-in template (forge 50b-3), as the caller: workflows.workflow.create with the template's trigger, the trigger's settings and sample (so the steps' settings offer its fields at once), then each step in order with workflows.step.insert after the one before it. Gives the new workflow's id, or why it could not; the settings the template leaves empty (fill) are for the person to fill in before publishing.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:workflows",
+  "variables": [
+    {
+      "id": "wid",
+      "name": "Workflow",
+      "type": "string"
+    },
+    {
+      "id": "failure",
+      "name": "Failure",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "template",
+            "type": "string",
+            "description": "The template's id (workflows.templates lists them), such as new-lead"
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "optional": true,
+            "description": "The workflow's name; the template's title when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tpl",
+      "type": "workflows.templates",
+      "title": "The template",
+      "position": {
+        "x": 340,
+        "y": 0
+      }
+    },
+    {
+      "id": "known",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "t != nil"
+      }
+    },
+    {
+      "id": "knownIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "unknownOut",
+      "type": "flow.return",
+      "title": "There is no such template",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "workflow",
+            "type": "string",
+            "description": "The new workflow's id"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it could not be made; empty when it was"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknownMsg",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"there is no template \" + string(template ?? \"\") + \"; workflows.templates lists them\""
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "variable": "wid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "widV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "wid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "createArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{name: trim(string(name ?? \"\")) != \"\" ? trim(string(name)) : t.title, description: t.description, trigger: t.trigger.action}"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "title": "Make the workflow",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "workflows.workflow.create"
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "title": "It was refused",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "workflow",
+            "type": "string",
+            "description": "The new workflow's id"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it could not be made; empty when it was"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trigRefusedOut",
+      "type": "flow.return",
+      "title": "The trigger's settings were refused",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "workflow",
+            "type": "string",
+            "description": "The new workflow's id"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it could not be made; empty when it was"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trigId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "wid + \"-t\""
+      }
+    },
+    {
+      "id": "trigArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"wfNode\", set: {name: t.trigger.name, params: t.trigger.params ?? {}, sample: t.trigger.sample}}"
+      }
+    },
+    {
+      "id": "setTrig",
+      "type": "live.sendCommand",
+      "title": "The trigger's settings and sample",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "Each step, after the one before it",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(t.steps, ({target: wid + \"-\" + string(#index + 1),\n  args: {after: #index == 0 ? wid + \"-t\" : wid + \"-\" + string(#index), output: int(#.output ?? 0), action: #.action, name: #.name, params: #.params ?? {}}}))"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each step",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "stepTarget",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.target)"
+      }
+    },
+    {
+      "id": "stepArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.args"
+      }
+    },
+    {
+      "id": "insert",
+      "type": "live.sendCommand",
+      "title": "Insert the step",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "command": "workflows.step.insert"
+      }
+    },
+    {
+      "id": "noteFail",
+      "type": "data.setVariable",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "variable": "failure",
+        "type": "string"
+      }
+    },
+    {
+      "id": "failMsg",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.args.name) + \": \" + string(message ?? \"refused\")"
+      }
+    },
+    {
+      "id": "failV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "failure",
+        "type": "string"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "workflow",
+            "type": "string",
+            "description": "The new workflow's id"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it could not be made; empty when it was"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "template"
+      },
+      "to": {
+        "node": "tpl",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "tpl",
+        "pin": "template"
+      },
+      "to": {
+        "node": "known",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "knownIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "known",
+        "pin": "value"
+      },
+      "to": {
+        "node": "knownIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "knownIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "unknownOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "template"
+      },
+      "to": {
+        "node": "unknownMsg",
+        "pin": "template"
+      }
+    },
+    {
+      "from": {
+        "node": "unknownMsg",
+        "pin": "value"
+      },
+      "to": {
+        "node": "unknownOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "knownIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "tpl",
+        "pin": "template"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "createArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "setTrig",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "trigId",
+        "pin": "wid"
+      }
+    },
+    {
+      "from": {
+        "node": "trigId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setTrig",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "tpl",
+        "pin": "template"
+      },
+      "to": {
+        "node": "trigArgs",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "trigArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setTrig",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "setTrig",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "trigRefusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "trigRefusedOut",
+        "pin": "workflow"
+      }
+    },
+    {
+      "from": {
+        "node": "setTrig",
+        "pin": "message"
+      },
+      "to": {
+        "node": "trigRefusedOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "setTrig",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tpl",
+        "pin": "template"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "wid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "stepTarget",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "stepArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "insert",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stepTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "insert",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "stepArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "insert",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "insert",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "noteFail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "failMsg",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "insert",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failMsg",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "failMsg",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noteFail",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "widV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "workflow"
+      }
+    },
+    {
+      "from": {
+        "node": "failV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "error"
+      }
+    }
+  ]
+}

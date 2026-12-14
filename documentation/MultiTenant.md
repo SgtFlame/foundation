@@ -3,7 +3,7 @@
 ## Context
 Tenants and users scope configuration ([Configuration.md](Configuration.md)), Chronicle ownership and sharing ([Chronicle.md](Chronicle.md)), feedback weights ([ContextRetrieval.md](ContextRetrieval.md)), graphs, tool policies and budgets. This document collects the decisions in one place.
 
-Built: the seams (slice 1); local accounts, sessions, tenants, the application database, per-tenant LanceDB directories and the Account, Tenant and User editors (slice 10); the global tenant and Chronicle sharing (slice 11). OIDC, per-tenant Volumes, the `db.ForTenant` resolver and the rest are in [plans/MultiTenant.md](plans/MultiTenant.md).
+Built: the seams (slice 1); local accounts, sessions, tenants, the application database, per-tenant LanceDB directories and the Account, Tenant and User editors (slice 10); the global tenant and Chronicle sharing (slice 11). Per-tenant Volumes since forge 68s-1 (below). OIDC, the `db.ForTenant` resolver and the rest are in [plans/MultiTenant.md](plans/MultiTenant.md).
 
 ## Decisions
 - **JWT lifetime and revocation** (MultiTenant 2): a 15-minute access JWT in an HTTP-only cookie, plus a refresh token stored server-side (hashed, rotated on each use). Logging out, removing a membership or disabling a user revokes the refresh tokens. The signing key is sealed by `config.Cipher`, whose key is Vault's `server/db-key` with Vault (slice 12).
@@ -25,7 +25,7 @@ Built: the seams (slice 1); local accounts, sessions, tenants, the application d
 | Resource | Scope | Notes |
 |---|---|---|
 | Configuration | app → tenant → user layers | Who writes each scope is an [RBAC.md](RBAC.md) question. |
-| Volumes (KB) | tenant, optionally user | Only the default tenant's for now (per-tenant roots are planned). `VolumePath` supports `root/tenant/user/...`. |
+| Volumes (KB) | tenant, optionally user | Each tenant's own root, `<kb-root>/tenants/<id>` (forge 68s-1). |
 | Index (LanceDB) | tenant | One LanceDB directory per tenant, `<data-dir>/lancedb/<tenantId>/`. |
 | Chronicles | user, shareable to the tenant or the global tenant | See [Sharing Chronicles](#sharing-chronicles). |
 | Conversations | user | |
@@ -76,7 +76,7 @@ What was decided while building, beyond the answers to questions 2 to 5.
 **Per-tenant LanceDB directories** (seam 7)
 - `db.TenantDir(root, tenant)` is `<data-dir>/lancedb/<tenantId>`. At start, `db.MoveToTenantDir` moves the single-tenant layout's tables into tenant 1's directory, once.
 - Chronicle entries use `entrystore.Tenants`, one entries table per tenant, opened when first used.
-- **Volumes stay the default tenant's.** The knowledge base root is not per tenant yet, so the Volumes, their index (one `lancestore` in `lancedb/1`) and collaboration belong to tenant 1:
+- **Volumes stayed the default tenant's** until forge 68s-1, which gave every tenant its own root (see *Changed in forge 68s-1* below). Before it, the Volumes, their index (one `lancestore` in `lancedb/1`) and collaboration belonged to tenant 1:
   - `kbhandlers.InTenant()` refuses the `/kb` and `/index` routes elsewhere (`403 volumes_unavailable`);
   - the `library` source finds nothing there, and the kb tools fail;
   - the Volumes command is hidden.
@@ -94,7 +94,7 @@ What was decided while building, beyond the answers to questions 2 to 5.
 - The access token lasts 15 minutes and the refresh token 30 days, with a 30-second grace for concurrent refreshes.
 - Auth is opt-in: single-user mode lasts until `/setup`.
 - The tenant database is today's `foundation.db`, and app-scope settings stay there.
-- Volumes, their index and collaboration are the default tenant's only.
+- Volumes, their index and collaboration were the default tenant's only (every tenant has its own since forge 68s-1).
 - Switching tenants reloads the page.
 - The Account page is a workbench editor, not a route.
 - Users are disabled, never deleted. A deleted tenant's content is kept, unreachable.
@@ -147,3 +147,50 @@ A **guest** is a person a tenant adds by email who never signs in there, yet hol
 - `identity.GuestFinder(appDB)` answers `authz.IsGuest` (wired with `authz.SetGuests` in `serve.go`).
 - Since forge 66c-1 a graph adds a guest with *Add guest* (`identity.addGuest`, `features/identity/nodes`, wired by `wiring/identity.go` over the locator's tenant service): `tenantservice.AddGuest` in the run's tenant as the run's principal, giving the guest's user id or leaving by *Failed* with the service's message; a fixture that opens its own application database makes its service with `tenantimpl.New` (the singleton keeps the first database).
 - Administration › Tenants has **Add guest…** (email and full name, shown with `tenant.addGuest` on the tenant) and marks guests among the members (*guest · no role*) (forge 26j-4c).
+
+## Changed in forge 68b-1 and 68b-2: guests sign in
+
+A person with a guest membership somewhere signs in on a **guest host** with a code mailed by the deployment, into a **guest session** that has no tenant (`features/identity/guest`, wired by `wiring/guest.go`).
+
+- **Settings** (app scope only): `identity.mail` is the deployment's mail sender: `connection`, a `mail.transport@1` connection in the root tenant, plus `from`, `fromName` and `replyTo`. Mail goes out as the root tenant's service principal over the connector bus. `identity.guest` holds `hosts`, the guest hosts (the default is `chat.tryaxiomai.com`; the first is where links point) and `brand` (`name`, `logo`).
+- **Hosts**: `identity.OnGuestHost(r)` reads `X-Forwarded-Host`, else `Host`, without the port. Guest routes answer 403 `wrong_host` anywhere but a guest host. `identity/login` and `identity/setup` answer 403 `wrong_host` on a guest host, so each host has one kind of session.
+- **Routes** (`/api/v1/guest/`, outside the member session's groups):
+  - `GET status`: whether this is a guest host, the brand, whether mail is set up, and the signed-in guest's `account`.
+  - `POST code {email}`: mails a six-digit code (ten minutes, used once) only to an enabled user with a guest membership. It answers the same 200 `{sent, expiresAt}` for any address, and keeps a code for every address so `verify` answers the same too. Limits: 3 codes per email in ten minutes and 20 per client address in an hour (429 `too_many_codes`). It answers 503 `mail_not_configured` without a sender.
+  - `POST verify {email, code}`: five wrong codes lock the address for an hour (429 `locked`). The right code starts the guest session.
+  - `POST refresh` and `POST logout`.
+- **Storage**: codes, the key the codes are signed with, and the rate buckets live in the services account's KV (`identity_guest_codes`, `identity_guest_keys`, `identity_guest_rates`), so any process verifies a code another sent.
+- **The guest session**: `Signer.Issue` with tenant 0 makes a token of kind `guest` (claim `knd`), which only `Signer.VerifyGuest` accepts. `Verify`, and so the member `Authenticator` and every route behind `rest.RequireUser()`, refuses it. Its cookies are `axiom_guest_access` (path `/api`) and `axiom_guest_refresh` (path `/api/v1/guest`): HTTP-only, `SameSite=Strict` and host-only. `guest.Authenticate(r, signer)` gives the principal: the user, `TenantID` 0, `Guest` true. `Sessions.StartGuest`/`RotateGuest` keep its refresh tokens as rows with tenant 0. Refreshing re-reads the guest memberships, and with the last one gone the session ends (401 `session_ended`). Member and guest refresh tokens are never accepted the other way round.
+- **Password or codes** (forge 68b-2): `User.SignInMethod` (empty, `code` or `password`), `CodeSignIns` and `AskMethodAfter`. After the second sign-in by code, `verify`, `login` and `status` answer `askMethod: true`, once. `POST method {method, password?}` takes the answer on the guest session: `code`, `later` (asked again in 30 days) or `password` (the account's password, checked as members' are; setting it ends the person's other sessions and starts a new one). `POST login {email, password}` signs a guest in (401 `bad_login` alike for a wrong password and an address that is no guest's; 10 tries an hour per address, then 429 `too_many_tries`). An email code always works too, so a forgotten password needs no reset of its own.
+- **Deviation from the plan**: the tests use a stand-in for the deployment's sender (`guest.Deps.Send`) rather than a stand-in `mail.transport@1` type. The wiring's sender is a small adapter over the connector bus, as review codes' is (66c-2).
+
+`TestGuestCodes` (two processes), `TestGuestHosts`, `TestGuestSessionKind` and `TestGuestPassword` cover it.
+
+## Changed in forge 68c-2: space guests
+
+A guest who joined a Nexus space has `Membership.Via` `space` (`identity.ViaSpace`): `tenantservice.AddGuest {Space: true, Allowance}` adds them, counting only space guests against `Allowance` (409 `space_full`, *This space is full*; 0 is unlimited) and other guests against the tenant's cap, and answers a member of the tenant with `Member: true`, adding nothing. `identity.SpaceGuest` tells whether a user is in the tenant only that way, so leaving their last space removes them (`Nexus.md` › *Changed in forge 68c-2*). `authz.Owners(tenant)` lists the tenant's Owners.
+
+## Changed in forge 68d-2: a guest's home, account and digest
+
+- **`guest.home`** (`features/identity/guest/home`, a live query marked `Guests` and `Tenantless`): a guest's connection subscribes to it with no `tenant`, the only query a tenantless guest subscription may open (`live.Query.Tenantless`; any other answers 403 `not_a_guest`). It lists every tenant the caller is a guest of (`identity.GuestTenants`), and in each the Nexus spaces with the caller's role, their channels and direct conversations with unread counts (`nexus.channels` and `nexus.unread`), and the tenant's unread notifications (`notifications.count`), each run as the guest in that tenant through `wiring.Env.Subscriptions` and kept current. It sums `notifications` (the guest client's bell) and `unread` across tenants. The tenants are read again after any change in a tenant's channels and every 30 seconds, so a guest who leaves their last space there loses the tenant at once. Global spaces (tenant 2, 68e) come first, marked `global`.
+- **Account** (Q10, as proposed; Tony, 2026-12-12): `User.Avatar` (a PNG, JPEG or WebP data URL of at most 64 KB, its bytes checked), `User.Zone` (from the browser) and the name are the same in every tenant; guests have no People profile. `POST /api/v1/guest/account {name?, avatar?, zone?, digest?, digestDay?}` sets them on the guest session, and `status` returns them in `account`.
+- **Mention digest** (Q11, Tony 2026-12-12: on by default): `User.Digest` is `hourly`, `daily` (the default), `weekly` (on `DigestDay`, 0 Sunday to 6 Saturday) or `off`. Every process sweeps every 15 minutes (`guest.SendDigests`, started by `wiring/guest.go`); when a guest's period is due in their zone (every hour; daily from 08:00; weekly from 08:00 on their day), the period's key `<user>.<hour|date|week>` is created in the services account's KV `identity_guest_digests` by one process only, which mails the guest's unread notifications of that period across their tenants (`notifications.UnreadSince`, read as the guest there) through the deployment's sender. A period with nothing new sends nothing.
+- **The digest's link**: every digest ends with *Click here to disable or change the frequency of these digests*, a link to `https://<guest host>/digest/<token>` (`guest.DigestToken`: the user's id and a MAC with the deployment's guest key), a small server-rendered page on the guest host that opens without signing in and saves the frequency and day, or turns the digest off.
+
+`TestGuestHome` (two tenants with Nexus, unread counts followed, a tenant dropped on leaving), `TestGuestDigest` (daily before and after eight in the guest's zone with two processes at once, hourly, weekly on its day, off), `TestGuestAccount` and `TestDigestLink` cover it.
+
+## Changed in forge 68e-1: the global tenant's row
+
+The global tenant (2) now has a row, made by `identity.EnsureGlobalTenant` at start, and hosts the global spaces. It has no members: it is refused as a target of `add-member` and `delete` (409 `global_tenant`) and left out of `tenants/list`; people are in it only as guests, joined through `nexus.global.join` (`Nexus.md` › *Changed in forge 68e-1*).
+
+## Changed in forge 68s-1
+
+**Every tenant has its own Volumes.** The knowledge base root (`--kb-root`) now holds one root per tenant, `<kb-root>/tenants/<id>/` (`kbservice.TenantRoot`). Services keep the configured root and resolve every path through the principal's tenant (`kbservice.RootFor`), or a file's tenant from its path (`kbservice.TenantOfFile`), so paths a person or a model names stay relative to their own tenant's root and never reach another's.
+
+- **The move**: at start `kbservice.MoveToTenants` moves the single-tenant layout (Volumes in the root itself) into tenant 1's root once, leaving a `.tenants` marker; a move cut short is finished at the next start, and a new root only gets the marker.
+- **The index** keeps each tenant's chunks in its own LanceDB directory (`lancestore.Tenants`, `lancedb/<id>`); `indexservice` indexes a file into the store of the tenant whose root holds it, `Reindex` walks every tenant's root, and `Find` and the `library` source search only the caller's tenant's store (a call naming no principal is the default tenant's). Volume ids are TSIDs, unique across tenants.
+- **Collaboration**: a file room admits only principals whose own root holds the file, whatever grants they hold in their tenant.
+- **Removed**: `kbhandlers.InTenant()`, `kbservice.InTenant` and the 403 `volumes_unavailable`; the kb tools and `kb.volumes` serve every tenant, and the Volumes command shows in every tenant. Docs pages find their Volume in the caller's tenant only (`docs.VolumeDir(base, principal, id)`) and mark saves as that tenant's service principal.
+- **Not yet per tenant**: repository mirrors (forge 24e) stay in the default tenant's root (`mirrors_unavailable` elsewhere).
+- Tests: `kbservice` (the move, cut short, a new root), `volumeservice/impl` `TestVolumesPerTenant`, `collabservice/impl` `TestRoomsStayInTheirTenant`, `indexservice/impl` `TestIndexPerTenant`.
+

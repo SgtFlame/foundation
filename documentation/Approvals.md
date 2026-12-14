@@ -49,3 +49,21 @@ Tests: `go test ./features/approvals/public` (the code flow across two processes
 - `approvals.link` also gives `url` from it, and leaves `connection` empty when none is given.
 - `approvals.revoke {guest?, client?}` (graph `fn-approvals-revoke`) revokes the caller's links that still work for a guest, a client or both, leaving other people's, and gives their ids.
 - The review page lists a waiting request the guest already decided at its version under *Decided* (*You approved it*, *You asked for changes*), read from their own `apprDecision`s, so a second decision right after a first never posts the first request again while `onDecision` folds it, and a request under `all` stops waiting for them once they decided. A refused decision is logged with its reason.
+
+## Changed in forge 66d-4b: connect requests
+
+A client may be asked to sign their own social account in from their review link, so the freelancer never holds the client's password. `apprConnect` is one such request: `title`, `guest` (the reviewer asked), `by`, `connection` (a tenant connection), `client`, `network`, `status` (`asked`, `connected`, `withdrawn`), `account` and `connectedAt`. `approvals.askConnect {guest, connection, title, client?, network?}` (`fn-approvals-askConnect`, as the caller) withdraws the caller's earlier asked requests for the connection and makes the request; a member makes and changes only their own, a manager all, the Client approver reads those naming them, and only the app marks one connected.
+
+The review page lists the guest's asked requests under *Connect your accounts*, each with a *Connect* link (`GET /r/<token>/connect/<request>`, a navigation since the page's CSP allows forms only to itself): after checking the session and that the request names this guest, it starts a hand-off sign-in (`oauth.StartHandoff`, Connectors.md › *Changed in forge 66d-4a*) with a fresh nonce in the cookie and returns to `/r/<token>?oauth=done`. When the page next sees a request's connection signed in, it marks the request `connected` as the approvals app (command id `review-connected-<request>`, so once) and shows it as connected. Tested by `public` `TestConnectAccount`.
+
+Since 66d-4b Forge's starter seeds `approvals` before `clients`, whose manifest reads `apprConnect`.
+
+## Changed in forge 66e-3: shared documents
+
+A finished document (a client's monthly report) can be shared with a client's reviewers to read, not to approve. `apprShare` holds a copy of it as sent: `title`, `guests` (the reviewers who may read it), `by`, `client`, `entity` and `record` (what it was made from; one share per record), `doc` (the document file `{format: 1, doc}`, its live tables holding the values they showed), `note`, `sharedAt` and `revoked`. `approvals.share {title, guests, doc, client?, entity?, record?, note?}` (`fn-approvals-share`, as the caller) makes it, or replaces the caller's earlier share of the same record (copy, guests and note, shown again if revoked). A member makes and changes only their own, a manager all, and the Client approver reads those naming them until revoked.
+
+The review page lists them under *Shared with you*, newest first (a link made for a client shows only that client's), each with *Read* (`GET /r/<token>/s/<share>`: the document as a page through `prosemirror.HTML`, with print styles so the browser's print makes the PDF, and a CSP allowing only inline styles and `data:` images) and *Download Word file* (`GET /r/<token>/s/<share>/docx`, `docx.Write`). Both need the link's session and a share naming the guest, not revoked, of the link's client. Tested by `public` `TestSharedDocument`.
+
+## Changed in forge 66f: a post passes by its item
+
+A client approves a content item (the Clients app asks for its drafts as items), while a publish asks the gate about the social post. So `fn-approvals-gate` judges a `gtmSocialPost` that nobody asked about on its own by its content item: approved when the item's latest request is approved and the item's title and body are still what was approved; stale once the item changes after asking. A post with requests of its own is judged by those alone, as before.

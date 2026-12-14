@@ -20,7 +20,7 @@ func (s *service) MakeFolder(args volumeservice.MakeFolderArgs) volumeservice.Ma
 		failed = s.statFolder(sa, filepath.Dir(dir))
 	}
 	if failed == nil {
-		failed = volumeservice.Check(sa, s.root, filepath.Dir(dir), "write")
+		failed = volumeservice.Check(sa, s.rootOf(filepath.Dir(dir)), filepath.Dir(dir), "write")
 	}
 	if failed != nil {
 		return volumeservice.MakeFolderResponse{Common: *failed}

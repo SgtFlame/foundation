@@ -1,0 +1,3 @@
+### Part 63m-3: decision makers
+
+Built in forge 63m-3 (`documentation/CRM.md` › *Built in forge 63m-3*): person prospects (`kind` person, ids `<company prospect id>-<name slug>`) found by the job `crm-findDecisionMakers` (posts read again, the company's team or about pages) through the agent graph `crm-decisionMakers` (a person only with a quote naming them, found in a page given), started by the watch for a fit of 60 or more or by `crm.prospect.findPeople`, written only by `crm.prospect.savePeople`; `crm.prospect.toCrm` makes the CRM company and contacts without contact details. Later parts write people only through these commands, and never store an email or phone on a prospect.

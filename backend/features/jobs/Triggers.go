@@ -402,7 +402,8 @@ func (r *Runner) onEvent(t *tenant, app, trigger, graph, node, queue string, own
 		return
 	}
 	e.Stream, e.Seq = md.Stream, md.Sequence.Stream
-	inputs, _ := json.Marshal(map[string]any{"event": e})
+	// the event keeps its place, which its JSON leaves out (forge 62e-5)
+	inputs, _ := json.Marshal(map[string]any{"event": e, "stream": e.Stream, "seq": e.Seq})
 	id := fmt.Sprintf("%s-%s-%d", app, trigger, e.Seq)
 	req := Request{ID: id, Graph: graph, Event: node, Trigger: trigger, App: app, Inputs: inputs, Queue: queue,
 		As: features.AppPrincipal(t.id, app).Ref(), Request: e.RequestID}
@@ -537,7 +538,7 @@ func (r *Runner) followOutbox(t *tenant, area live.Area) error {
 // sent the command; a job refused is logged and dropped.
 func (r *Runner) enqueueOutbox(tenant uint64, e live.Event) error {
 	for _, j := range e.Jobs {
-		req := Request{ID: j.ID, Graph: j.Graph, Inputs: j.Inputs, Queue: j.Queue, Key: j.Key, RunAt: j.RunAt, App: j.App, As: j.As, Request: e.RequestID}
+		req := Request{ID: j.ID, Graph: j.Graph, Inputs: j.Inputs, Queue: j.Queue, Key: j.Key, RunAt: j.RunAt, App: j.App, As: j.As, Request: e.RequestID, WallSeconds: j.WallSeconds}
 		res := r.send(tenant, "job.enqueue", j.ID, "enqueue-"+j.ID, e.RequestID, req)
 		switch {
 		case res.Common.Code >= 500:

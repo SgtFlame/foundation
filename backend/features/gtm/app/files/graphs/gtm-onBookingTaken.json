@@ -1,0 +1,289 @@
+{
+  "id": "gtm-onBookingTaken",
+  "name": "Preview a booking page's free times again after a booking",
+  "description": "When a booking is made or cancelled (forge 62g-4), reads its page's next eight free times again as the app and writes them on the page as its preview, so the Booking tab's next free time and the page's Times never offer a time just taken. Bookings are written by the app, so it listens to its own changes; it writes only the page, which does not start it again.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmBooking",
+        "ownChanges": true,
+        "events": [
+          "created",
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "live",
+      "type": "data.expression",
+      "title": "Whether it was made or its status changed",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "record != nil \u0026\u0026 string(record.page ?? \"\") != \"\" \u0026\u0026 (old == nil || string(old.status ?? \"\") != string(record.status ?? \"\"))"
+      }
+    },
+    {
+      "id": "liveIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "pid",
+      "type": "data.expression",
+      "title": "Its page",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record.page)"
+      }
+    },
+    {
+      "id": "count",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "number",
+        "expr": "8.0"
+      }
+    },
+    {
+      "id": "slots",
+      "type": "flow.callGraph",
+      "title": "Its free times, as the public page reads them",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-gtm-bookingSlots",
+        "inputs": [
+          {
+            "id": "page",
+            "name": "page",
+            "type": "string",
+            "description": "The booking page's id"
+          },
+          {
+            "id": "from",
+            "name": "from",
+            "type": "string",
+            "optional": true,
+            "description": "Look from this instant (the page's notice from now when earlier or left out)"
+          },
+          {
+            "id": "to",
+            "name": "to",
+            "type": "string",
+            "optional": true,
+            "description": "Look until this instant (the page's days ahead when later or left out)"
+          },
+          {
+            "id": "count",
+            "name": "count",
+            "type": "number",
+            "optional": true,
+            "description": "At most this many times (200 when left out)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "page",
+            "name": "page",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "slots",
+            "name": "slots",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "problem",
+            "name": "problem",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmBookingPage\", set: {preview: {at: now().UTC().Format(\"2006-01-02T15:04:05Z\"),\n  slots: map(slots ?? [], {{start: string(#.start), person: string(#.person)}}),\n  problem: string(problem ?? \"\")}}}"
+      }
+    },
+    {
+      "id": "save",
+      "type": "live.sendCommand",
+      "title": "Keep the preview on the page",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "live",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "live",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "liveIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "live",
+        "pin": "value"
+      },
+      "to": {
+        "node": "liveIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pid",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "liveIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "slots",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "slots",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "count",
+        "pin": "value"
+      },
+      "to": {
+        "node": "slots",
+        "pin": "count"
+      }
+    },
+    {
+      "from": {
+        "node": "slots",
+        "pin": "slots"
+      },
+      "to": {
+        "node": "args",
+        "pin": "slots"
+      }
+    },
+    {
+      "from": {
+        "node": "slots",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "args",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "slots",
+        "pin": "then"
+      },
+      "to": {
+        "node": "save",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "save",
+        "pin": "args"
+      }
+    }
+  ]
+}

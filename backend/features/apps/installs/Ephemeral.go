@@ -146,6 +146,7 @@ func contributeEphemeral(reg *extensions.Registry, deps func() Deps) {
 		Description: "The latest ephemeral signal of an installed app's topic from each sender, keyed by a record (who is typing in a channel): {<sender>: {from, value, expires}}, a sender removed once its signal's time to live passes. Signals are never stored, so a new subscriber sees only those sent after it.",
 		Params:      json.RawMessage(`{"type":"object","properties":{"app":{"type":"string","description":"The app's id"},"topic":{"type":"string","description":"One of its manifest's ephemeral topics"},"key":{"type":"string","description":"The record's id the signals are keyed by"}},"required":["app","topic","key"]}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"app":"nexus","topic":"typing","key":"0K1Z2Y3X4W5V6"}`)},
+		Guests:      true, // checked against the keying record, as the guest (forge 68g-2)
 		Run: func(f live.Feed) error {
 			var a ephemeralParams
 			_ = json.Unmarshal(f.Params(), &a)
@@ -201,7 +202,7 @@ func contributeEphemeral(reg *extensions.Registry, deps func() Deps) {
 
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: "live.publish", Source: "apps", Order: 580}, Title: "Publish", Category: "Commands", Effects: true,
-		Kinds:       []string{"ui.handler", "server.action", "prefab.logic"},
+		Kinds:       []string{"ui.handler", "server.action", "prefab.logic", "function"},
 		Description: "Sends an ephemeral signal of one of the app's topics (its manifest's ephemeral), keyed by a record, as the run's user: never stored, seen by whoever may read that record and follows the topic now, until its time to live passes. For typing and the like, never for data.",
 		Example:     "Publish typing on the channel's id with value true, for 5 seconds",
 		Examples:    cognition.ConfigExample("live.publish", `{"topic":"typing"}`),

@@ -289,3 +289,15 @@ An agent of the tenant holds the app roles with `members: true` as a member does
 ## Changed in forge 62m-2a
 
 `authz.HasRole` (row rules' `principal.hasRole`) gives false for a retired agent, as `Check` already refused one: an agent whose record is deleted holds no role, whatever grants remain (a page keeper's, `documentation/Docs.md` › *Built in forge 62m-2a*).
+
+## Changed in forge 49e-3
+
+An app manifest's role may set `appRuns` (`apps.Role.AppRuns`, kept as `CustomRole.AppRuns` and `Role.AppRuns`): the app's own principal (its triggers and jobs) may then run, through `MayUseAgent` and `AsAgent`, any agent that holds a grant of that role, and no other agent. The run is still the agent held to its own grants, acting for the agent's creator. The Assignments app marks `assignee` so, to wake a parent's agent when a sub-assignment on another agent ends. Mark a role `appRuns` only when the app hands that role to an agent to do work the app must resume.
+
+## Changed in forge 68e-1
+
+A role may be `Pinned` to one tenant (granted only on `tenant:<id>`, `GrantableOn`, and ignored on any other path), `Fences` (crosses app fences as an Owner does) and `SuperOnly` (only a Super Administrator grants it, and never to a guest). The *Global spaces administrator* (120) is all three, pinned to the global tenant. `IsMember` in the global tenant asks `SetMembersAnywhere` whether the user is a member of some tenant (`Nexus.md` › *Changed in forge 68e-1*).
+
+## Changed in forge 68s-2
+
+A feature may **vouch** for one action that the grants deny: `authz.Vouch(action, id, voucher)` registers a `Voucher(ctx, p, resource) (reason, ok)` that `Check` asks only after the policy denied, for that action alone (a nil voucher removes it). The Nexus spaces vouch `volume.read` on the Volumes a space attaches for those holding a role in it (`Nexus.md` › *Changed in forge 68s-2*). A check that must stand on the principal's own grants (attaching a Volume) runs on `authz.WithoutVouchers(ctx)`, which vouchers' own checks run on too. Vouch only read actions, and keep a voucher cheap: it runs on every denied check of its action.

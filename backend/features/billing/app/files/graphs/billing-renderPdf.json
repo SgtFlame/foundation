@@ -1,0 +1,1145 @@
+{
+  "id": "billing-renderPdf",
+  "name": "Draw an invoice or quote PDF",
+  "description": "The job drawing an invoice's or quote's PDF (forge 55e), as the app, enqueued by billing-onInvoiceDoc and billing-onQuoteDoc. Reads the document as it is now with its customer, contact and the business settings; does nothing when its PDF already shows it (pdfOf). Lays it out (the business's name, address and brand colour; the customer; number, dates and status; the lines as a table; subtotal, tax, total and for an invoice what is paid, credited and due; a Pay now link while an invoice is unpaid; notes and the settings' footer), draws it with Render PDF in a child process, uploads it and keeps it with billing.invoice.setPdf or billing.quote.setPdf, which refuse it when the document changed meanwhile (a later job draws that). A layout Render PDF refuses is returned as failed.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "entity",
+            "type": "string",
+            "description": "billingInvoice or billingQuote"
+          },
+          {
+            "id": "id",
+            "type": "string",
+            "description": "The document's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "invId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "entity == \"billingInvoice\" ? id : \"none\""
+      }
+    },
+    {
+      "id": "inv",
+      "type": "records.get",
+      "title": "The invoice",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "quoteId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "entity == \"billingQuote\" ? id : \"none\""
+      }
+    },
+    {
+      "id": "quote",
+      "type": "records.get",
+      "title": "The quote",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingQuote"
+      }
+    },
+    {
+      "id": "doc",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "entity == \"billingInvoice\" ? i : q"
+      }
+    },
+    {
+      "id": "companyId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(d?.customer ?? \"\") == \"\" ? \"none\" : string(d.customer)"
+      }
+    },
+    {
+      "id": "company",
+      "type": "records.get",
+      "title": "The customer",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "contactId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(d?.contact ?? \"\") == \"\" ? \"none\" : string(d.contact)"
+      }
+    },
+    {
+      "id": "contact",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let isInv = entity == \"billingInvoice\";\nlet of = (toJSON({status: d?.status, number: d?.number, customer: d?.customer, contact: d?.contact, date: d?.date, due: d?.due, expires: d?.expires, lines: d?.lines, subtotal: d?.subtotal, tax: d?.tax, total: d?.total, paid: d?.paid, credited: d?.credited, balance: d?.balance, currency: d?.currency, notes: d?.notes, pay: d?.checkoutUrl}));\nlet cur = upper(string(d?.currency ?? s?.currency ?? \"usd\"));\nlet accent = string(s?.brandColor ?? \"\") matches \"^#[0-9a-fA-F]{6}$\" ? string(s.brandColor) : \"#1f6feb\";\nlet num = string(d?.number ?? id);\nlet status = string(d?.status ?? \"draft\");\nlet stamp = status == \"paid\" ? \"PAID\" : status == \"void\" ? \"VOID\" : status == \"draft\" ? \"DRAFT\" : status in [\"accepted\", \"declined\", \"expired\"] ? upper(status) : \"\";\nlet biz = string(s?.name ?? \"\") != \"\" ? string(s.name) : \"Invoice\";\nlet meta = flatten([\n  [num],\n  [\"Date \" + string(d?.date ?? \"\")],\n  isInv \u0026\u0026 string(d?.due ?? \"\") != \"\" ? [\"Due \" + string(d.due)] : [],\n  !isInv \u0026\u0026 string(d?.expires ?? \"\") != \"\" ? [\"Valid until \" + string(d.expires)] : []]);\nlet to = flatten([\n  [string(co?.name ?? \"\")],\n  c != nil \u0026\u0026 string(c?.name ?? \"\") != \"\" ? [\"Attn: \" + string(c.name)] : [],\n  string(co?.headquarters ?? \"\") != \"\" ? [string(co.headquarters)] : [],\n  c != nil \u0026\u0026 string(c?.email ?? \"\") != \"\" ? [string(c.email)] : []]);\nlet rows = map(d?.lines ?? [], [string(#.description ?? \"\") != \"\" ? string(#.description) : string(#.item ?? \"\"), dec(string(#.quantity ?? 1)), string(#.rate ?? \"0.00\"), decCmp(string(#.tax ?? \"0\"), 0) == 0 || string(#.taxPercent ?? \"\") == \"\" ? \"\" : dec(string(#.taxPercent)) + \"%\", string(#.amount ?? \"0.00\")]);\nlet totals = flatten([\n  [{label: \"Subtotal\", value: cur + \" \" + string(d?.subtotal ?? \"0.00\")}],\n  [{label: \"Tax\", value: cur + \" \" + string(d?.tax ?? \"0.00\")}],\n  [{label: \"Total\", value: cur + \" \" + string(d?.total ?? \"0.00\"), bold: !isInv}],\n  isInv \u0026\u0026 decCmp(string(d?.paid ?? \"0\"), 0) != 0 ? [{label: \"Paid\", value: \"-\" + cur + \" \" + string(d.paid)}] : [],\n  isInv \u0026\u0026 decCmp(string(d?.credited ?? \"0\"), 0) != 0 ? [{label: \"Credited\", value: \"-\" + cur + \" \" + string(d.credited)}] : [],\n  isInv ? [{label: \"Balance due\", value: cur + \" \" + string(d?.balance ?? d?.total ?? \"0.00\"), bold: true}] : []]);\nlet pay = isInv \u0026\u0026 status in [\"open\", \"partial\"] \u0026\u0026 string(d?.checkoutUrl ?? \"\") != \"\";\nlet blocks = flatten([\n  [{type: \"columns\", columns: [\n    flatten([[{type: \"heading\", text: biz, level: 1}], string(s?.address ?? \"\") != \"\" ? [{type: \"text\", text: string(s.address), muted: true}] : [], string(s?.email ?? \"\") != \"\" ? [{type: \"text\", text: string(s.email), muted: true}] : []]),\n    flatten([[{type: \"heading\", text: isInv ? \"INVOICE\" : \"QUOTE\", level: 1, align: \"right\"}], [{type: \"text\", text: join(meta, \"\\n\"), align: \"right\"}], stamp != \"\" ? [{type: \"heading\", text: stamp, level: 2, align: \"right\"}] : []])]}],\n  [{type: \"space\", height: 12}],\n  [{type: \"text\", text: isInv ? \"Bill to\" : \"Prepared for\", bold: true, size: 9, muted: true}],\n  [{type: \"text\", text: join(filter(to, # != \"\"), \"\\n\")}],\n  [{type: \"space\", height: 12}],\n  [{type: \"table\", head: [\"Description\", \"Qty\", \"Rate\", \"Tax\", \"Amount\"], widths: [5, 1, 1.6, 1, 1.8], aligns: [\"left\", \"right\", \"right\", \"right\", \"right\"], rows: rows}],\n  [{type: \"totals\", items: totals}],\n  pay ? [{type: \"space\", height: 10}, {type: \"link\", text: \"Pay now: \" + string(d.checkoutUrl), url: string(d.checkoutUrl)}] : [],\n  string(d?.notes ?? \"\") != \"\" ? [{type: \"space\", height: 10}, {type: \"text\", text: \"Notes\", bold: true, size: 9, muted: true}, {type: \"text\", text: string(d.notes)}] : []]);\n{go: d != nil \u0026\u0026 string(d?.pdfOf ?? \"\") != of, isInv: isInv, of: of, at: string(clock),\n layout: {size: \"letter\", title: (isInv ? \"Invoice \" : \"Quote \") + num, author: biz, accent: accent, footer: string(s?.footer ?? \"\"), blocks: blocks}}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.go"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "title": "Nothing to draw",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it could not be drawn, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "layout",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.layout"
+      }
+    },
+    {
+      "id": "render",
+      "type": "pdf.render",
+      "title": "Draw the PDF",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "failStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed\""
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "title": "The layout was refused",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it could not be drawn, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pdfType",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"application/pdf\""
+      }
+    },
+    {
+      "id": "isInv",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.isInv"
+      }
+    },
+    {
+      "id": "which",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 200
+      }
+    },
+    {
+      "id": "upInv",
+      "type": "records.uploadFile",
+      "title": "Keep the invoice's PDF file",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingInvoice",
+        "encoding": "base64"
+      }
+    },
+    {
+      "id": "upQuote",
+      "type": "records.uploadFile",
+      "title": "Keep the quote's PDF file",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingQuote",
+        "encoding": "base64"
+      }
+    },
+    {
+      "id": "invArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{file: file, of: plan.of, at: plan.at}"
+      }
+    },
+    {
+      "id": "quoteArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{file: file, of: plan.of, at: plan.at}"
+      }
+    },
+    {
+      "id": "keepInv",
+      "type": "live.sendCommand",
+      "title": "Keep it on the invoice",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "command": "billing.invoice.setPdf"
+      }
+    },
+    {
+      "id": "keepQuote",
+      "type": "live.sendCommand",
+      "title": "Keep it on the quote",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "command": "billing.quote.setPdf"
+      }
+    },
+    {
+      "id": "keptStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"kept\""
+      }
+    },
+    {
+      "id": "noProblem",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "kept",
+      "type": "flow.return",
+      "title": "Kept",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it could not be drawn, or empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "staleStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"stale\""
+      }
+    },
+    {
+      "id": "stale",
+      "type": "flow.return",
+      "title": "The document changed meanwhile",
+      "position": {
+        "x": 5100,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "skipped, kept, stale or failed"
+          },
+          {
+            "id": "problem",
+            "type": "string",
+            "description": "Why it could not be drawn, or empty"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "invId",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "invId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "invId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inv",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "quoteId",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "quoteId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "quoteId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "quote",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "doc",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "inv",
+        "pin": "record"
+      },
+      "to": {
+        "node": "doc",
+        "pin": "i"
+      }
+    },
+    {
+      "from": {
+        "node": "quote",
+        "pin": "record"
+      },
+      "to": {
+        "node": "doc",
+        "pin": "q"
+      }
+    },
+    {
+      "from": {
+        "node": "doc",
+        "pin": "value"
+      },
+      "to": {
+        "node": "companyId",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "companyId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "company",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "doc",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contactId",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "contactId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contact",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "doc",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "company",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "co"
+      }
+    },
+    {
+      "from": {
+        "node": "contact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "noProblem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "layout",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "layout",
+        "pin": "value"
+      },
+      "to": {
+        "node": "render",
+        "pin": "layout"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "failStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isInv",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "which",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isInv",
+        "pin": "value"
+      },
+      "to": {
+        "node": "which",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "which",
+        "pin": "true"
+      },
+      "to": {
+        "node": "upInv",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "name"
+      },
+      "to": {
+        "node": "upInv",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "pdfType",
+        "pin": "value"
+      },
+      "to": {
+        "node": "upInv",
+        "pin": "contentType"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "pdf"
+      },
+      "to": {
+        "node": "upInv",
+        "pin": "content"
+      }
+    },
+    {
+      "from": {
+        "node": "which",
+        "pin": "false"
+      },
+      "to": {
+        "node": "upQuote",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "name"
+      },
+      "to": {
+        "node": "upQuote",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "pdfType",
+        "pin": "value"
+      },
+      "to": {
+        "node": "upQuote",
+        "pin": "contentType"
+      }
+    },
+    {
+      "from": {
+        "node": "render",
+        "pin": "pdf"
+      },
+      "to": {
+        "node": "upQuote",
+        "pin": "content"
+      }
+    },
+    {
+      "from": {
+        "node": "upInv",
+        "pin": "file"
+      },
+      "to": {
+        "node": "invArgs",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "upQuote",
+        "pin": "file"
+      },
+      "to": {
+        "node": "quoteArgs",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "quoteArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "upInv",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepInv",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keepInv",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "invArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepInv",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "upQuote",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keepQuote",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keepQuote",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "quoteArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepQuote",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keepInv",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepQuote",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keptStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "noProblem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kept",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "keepInv",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepQuote",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "staleStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "noProblem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "problem"
+      }
+    }
+  ]
+}

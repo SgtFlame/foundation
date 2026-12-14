@@ -53,6 +53,15 @@ const Projector = "jobs.job"
 // DefaultQueue is the queue of a job that names none.
 const DefaultQueue = "default"
 
+// PlacedPrefix starts a placed queue's name (forge 49i-1): its jobs run
+// only on a runner that names the queue in Options.Queues, a worker in a
+// process or container of its own; other runners dispatch to it but never
+// take its jobs.
+const PlacedPrefix = "placed-"
+
+// Placed tells whether a queue is placed.
+func Placed(queue string) bool { return strings.HasPrefix(queue, PlacedPrefix) }
+
 // Statuses a job moves through.
 const (
 	StatusQueued   = "queued"   // waiting to run (or for its runAt)
@@ -96,6 +105,9 @@ type Request struct {
 	RunAt time.Time `json:"runAt,omitzero"`
 	// MaxAttempts overrides the jobs section's for this job.
 	MaxAttempts int `json:"maxAttempts,omitempty"`
+	// WallSeconds, when set, is how long its run may last, in place of the
+	// cognition section's maxWallSeconds, at most MaxWall (forge 49a-3).
+	WallSeconds int `json:"wallSeconds,omitempty"`
 	// Request is the request that enqueued it (the command's or round's).
 	Request string `json:"request,omitempty"`
 }
@@ -125,6 +137,9 @@ const (
 const keepRuns = 20
 
 // Job is a job's state, as jobs.job holds it.
+// MaxWall is the longest a job's own WallSeconds lets its run last.
+const MaxWall = 6 * time.Hour
+
 type Job struct {
 	Request
 	Status     string    `json:"status"`

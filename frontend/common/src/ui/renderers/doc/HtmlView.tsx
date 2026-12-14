@@ -19,6 +19,7 @@ export function HtmlView(p: RendererProps) {
   const allowRemote = p.props.allowRemote === true || ownAllow
   const collapse = p.props.collapseQuotes !== false
   const maxHeight = p.props.maxHeight as number | undefined
+  const width = typeof p.props.width === 'number' && p.props.width > 0 ? p.props.width : undefined
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(40)
   const [pending, setPending] = useState<{ href: string; text: string }>()
@@ -92,7 +93,7 @@ export function HtmlView(p: RendererProps) {
         </Alert>
       )}
       <Box component="iframe" ref={frame} title="Message" sandbox="allow-same-origin" referrerPolicy="no-referrer" srcDoc={srcDoc}
-        sx={{ display: 'block', width: '100%', height: shown, border: 0, bgcolor: '#fff', borderRadius: 1 }}
+        sx={{ display: 'block', width: width ? `${width}px` : '100%', maxWidth: '100%', mx: width ? 'auto' : undefined, height: shown, border: 0, bgcolor: '#fff', borderRadius: 1 }}
         scrolling={maxHeight && height > maxHeight ? 'yes' : 'no'} />
       <Dialog open={!!pending} onClose={() => setPending(undefined)} maxWidth="sm">
         <DialogTitle>This link goes somewhere else</DialogTitle>

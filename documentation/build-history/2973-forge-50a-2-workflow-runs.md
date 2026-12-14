@@ -1,0 +1,3 @@
+## Forge 50a-2: workflow runs
+
+`Workflows.md` › *Built in forge 50a-2*: `wfExecution` and `wfStep`. Each step is the keyed job `workflows-runStep`, run as the app, with tool steps called as the workflow's agent. `workflows.execution.start`, `stepDone` (records the step, enqueues the next ones and keeps the open count, in one commit, refused for a settled step) and `cancel`. The tools `run`, `runs` and `replay`. The nodes *Prepare step* (`workflows.prepare`) and *Next steps* (`workflows.next`). `tools.Call.Key` and *Call tool*'s `key` make command tools idempotent (`tool-<key>`). Later parts start runs only through `workflows.execution.start` (50a-3's triggers with `mode: trigger`), and keep a step's effects behind keys, since a step's job may run more than once.

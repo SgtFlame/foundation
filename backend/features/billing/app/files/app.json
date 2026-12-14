@@ -1,0 +1,363 @@
+{
+  "id": "billing",
+  "name": "Billing",
+  "icon": "receipt_long",
+  "description": "Invoicing, payments and expenses for a small business, on a small ledger that is always right (forge 55): money in exact decimal, journal entries that always balance, closed months that never change; items, tax rates, quotes and invoices to CRM companies, payments and credit notes, each posted with its journal entry in one commit. Stripe payments, subscriptions, expenses and an accountant's QuickBooks or Xero come in later parts.",
+  "entities": [
+    "billingAccount",
+    "billingPeriod",
+    "billingEntry",
+    "billingLine",
+    "billingBalance",
+    "billingSettings",
+    "billingItem",
+    "billingTaxRate",
+    "billingQuote",
+    "billingInvoice",
+    "billingPayment",
+    "billingCreditNote",
+    "crmCompany",
+    "crmContact",
+    "billingSubscription",
+    "billingRecurring"
+  ],
+  "commands": [
+    {
+      "type": "entry.post",
+      "graph": "cmd-billing-entry-post",
+      "action": "entity:billingEntry.create",
+      "title": "Post a journal entry",
+      "description": "Posts a balanced journal entry (target: the entry's id; args date YYYY-MM-DD, memo, lines [{account, debit or credit, memo?}], sourceKind?, sourceId?), or reverses one (args date, reverses: the entry's id). With effects it also, in the same commit, issues a draft invoice (issue), applies a payment or credit to an open invoice (apply {invoice, amount, kind}) and records the payment or credit note (record {entity, id, values}). Refused, with nothing written, when the debits and credits differ, an account is missing or inactive, the month is closed, or an effect does not fit its invoice."
+    },
+    {
+      "type": "period.close",
+      "graph": "cmd-billing-period-close",
+      "action": "entity:billingPeriod.update",
+      "title": "Close a month",
+      "description": "Closes the target month (YYYY-MM) so nothing more posts in it; only the billing Owner (or the tenant's Owner) may."
+    },
+    {
+      "type": "invoice.save",
+      "graph": "cmd-billing-invoice-save",
+      "action": "entity:billingInvoice.create",
+      "title": "Save a draft invoice",
+      "description": "Makes or changes a draft invoice (target: its id; args customer, contact?, date?, due?, lines [{item?, description?, quantity, rate?, taxRate?}], notes?). Prices, tax and totals are worked out in exact decimal from the items and tax rates; an issued invoice cannot change."
+    },
+    {
+      "type": "invoice.void",
+      "graph": "cmd-billing-invoice-void",
+      "action": "entity:billingInvoice.update",
+      "title": "Void a draft invoice",
+      "description": "Voids a draft invoice (target). An issued invoice is credited with a credit note instead."
+    },
+    {
+      "type": "quote.save",
+      "graph": "cmd-billing-quote-save",
+      "action": "entity:billingQuote.create",
+      "title": "Save a quote",
+      "description": "Makes or changes a quote (target: its id; args customer, contact?, date?, expires?, lines, notes?, status? draft, sent or declined). An accepted quote cannot change."
+    },
+    {
+      "type": "quote.accept",
+      "graph": "cmd-billing-quote-accept",
+      "action": "entity:billingQuote.update",
+      "title": "Accept a quote",
+      "description": "Accepts a draft or sent quote (target) and makes a draft invoice with its lines (id <quote>-inv), in one commit."
+    },
+    {
+      "type": "invoice.setCheckout",
+      "graph": "cmd-billing-invoice-setCheckout",
+      "action": "entity:billingInvoice.update",
+      "title": "Keep an invoice's Pay now link",
+      "description": "Keeps the Stripe Checkout session made for an open invoice's balance (target; args session, url, balance). Sent by the billing app; refused when the invoice is no longer open or its balance moved."
+    },
+    {
+      "type": "invoice.remind",
+      "graph": "cmd-billing-invoice-remind",
+      "action": "entity:billingInvoice.update",
+      "title": "Count a reminder",
+      "description": "Counts a reminder sent for an open invoice (target; args {}): reminders goes up by one and remindedAt is now."
+    },
+    {
+      "type": "item.setStripe",
+      "graph": "cmd-billing-item-setStripe",
+      "action": "entity:billingItem.update",
+      "title": "Keep an item's Stripe price",
+      "description": "Keeps the Stripe product and recurring price made for an item's rate and period (target the item; args product, price, rate, interval). Sent by the billing app; refused when the item's rate or period moved since."
+    },
+    {
+      "type": "subscription.apply",
+      "graph": "cmd-billing-subscription-apply",
+      "action": "entity:billingSubscription.update",
+      "title": "Apply a Stripe subscription event",
+      "description": "Makes or changes a subscription from a Stripe subscription event (target the subscription's id; args at, status, quantity, price, ...). Sent by the billing app; an event older than the last applied is refused, and a canceled subscription stays canceled."
+    },
+    {
+      "type": "recurring.advance",
+      "graph": "cmd-billing-recurring-advance",
+      "action": "entity:billingRecurring.update",
+      "title": "Move a recurring invoice on",
+      "description": "Moves a recurring invoice schedule to the date it bills next, counting the invoice just made (target the schedule; args from (the next date it had), next, invoice?, date?). Sent by the billing app's run; refused when the schedule already moved on, so each date bills once."
+    },
+    {
+      "type": "recurring.billNow",
+      "graph": "cmd-billing-recurring-billNow",
+      "action": "entity:billingRecurring.update",
+      "title": "Bill a recurring invoice now",
+      "description": "Bills a recurring invoice schedule's due date now instead of waiting for the daily run (target the schedule; args {}): the same background run the daily one starts, once per date. Refused when nothing is due yet."
+    },
+    {
+      "type": "invoice.setPdf",
+      "graph": "cmd-billing-invoice-setPdf",
+      "action": "entity:billingInvoice.update",
+      "title": "Keep an invoice's PDF",
+      "description": "Keeps the PDF the billing app drew of an invoice (target the invoice; args file, of (what it shows), at). Sent by the billing app's job; refused when the invoice changed since it was drawn, so an old PDF never replaces a newer one."
+    },
+    {
+      "type": "quote.setPdf",
+      "graph": "cmd-billing-quote-setPdf",
+      "action": "entity:billingQuote.update",
+      "title": "Keep a quote's PDF",
+      "description": "Keeps the PDF the billing app drew of a quote (target the quote; args file, of (what it shows), at). Sent by the billing app's job; refused when the quote changed since it was drawn, so an old PDF never replaces a newer one."
+    }
+  ],
+  "queries": [
+    {
+      "name": "trialBalance",
+      "graph": "qry-billing-trialBalance",
+      "description": "A month's trial balance (params period YYYY-MM): each account's debits, credits and net, the totals, and whether they balance."
+    }
+  ],
+  "tools": [
+    {
+      "name": "setup",
+      "graph": "fn-billing-setup",
+      "title": "Set up the chart of accounts",
+      "effect": "write",
+      "description": "Makes the small-business chart of accounts (bank, receivables, payables, sales tax, equity, sales, subscriptions, expense accounts) where it is missing; returns how many accounts it made."
+    },
+    {
+      "name": "trialBalance",
+      "graph": "fn-billing-trialBalance",
+      "title": "Read a month's trial balance",
+      "effect": "read",
+      "description": "Each account's debits, credits and net in a month (args period YYYY-MM), the totals and whether they balance."
+    },
+    {
+      "name": "issueInvoice",
+      "graph": "fn-billing-issueInvoice",
+      "title": "Issue an invoice",
+      "effect": "write",
+      "description": "Issues a draft invoice (args invoice, date?): posts Accounts receivable against each line's income account and the tax accounts, and opens the invoice, in one commit."
+    },
+    {
+      "name": "recordPayment",
+      "graph": "fn-billing-recordPayment",
+      "title": "Record a payment",
+      "effect": "write",
+      "description": "Records money received against an open invoice (args invoice, amount (the balance when left out), date?, method? stripe|bank|cash|check|other, reference?, key? (once per key)): posts it into Bank (or Stripe balance) against Accounts receivable and lowers the invoice's balance."
+    },
+    {
+      "name": "issueCreditNote",
+      "graph": "fn-billing-issueCreditNote",
+      "title": "Credit an invoice",
+      "effect": "write",
+      "description": "Takes an amount off an open invoice with a credit note (args invoice, amount, reason, date?): posts Sales against Accounts receivable."
+    },
+    {
+      "name": "findInvoice",
+      "graph": "fn-billing-findInvoice",
+      "title": "Find invoices",
+      "effect": "read",
+      "description": "Invoices by number, customer (a CRM company's id) or status (draft, open, partial, paid, void, overdue), newest first, with their totals and balances."
+    },
+    {
+      "name": "createInvoice",
+      "graph": "fn-billing-createInvoice",
+      "title": "Draft an invoice",
+      "effect": "write",
+      "description": "Drafts an invoice for a customer (args customer, lines [{item? or description and rate, quantity}], notes?) for a person to check and issue; nothing is posted until it is issued."
+    },
+    {
+      "name": "sendReminder",
+      "graph": "fn-billing-sendReminder",
+      "title": "Draft a payment reminder",
+      "effect": "write",
+      "description": "Drafts a polite payment reminder for an open invoice (to its contact, with what is owed, how late it is and its Pay now link) for the person to review and send from their mail; call it again with sent true once they sent it, to count it on the invoice. Never sends anything itself."
+    },
+    {
+      "name": "subscribeLink",
+      "graph": "fn-billing-subscribeLink",
+      "title": "Make a subscribe link",
+      "effect": "write",
+      "description": "Makes a Stripe Checkout link that starts a customer's subscription to a recurring item (billed every day, week, month or year), with an optional free trial and quantity (seats). Send the link to the customer; once they pay, the subscription appears in billing by itself. Needs the Stripe connection and the return page in the business settings."
+    },
+    {
+      "name": "portalLink",
+      "graph": "fn-billing-portalLink",
+      "title": "Make a customer portal link",
+      "effect": "write",
+      "description": "Makes a link to Stripe's customer portal for a subscription's customer, where they change their card or plan, see their invoices or cancel."
+    },
+    {
+      "name": "invoiceRecurring",
+      "graph": "fn-billing-invoiceRecurring",
+      "title": "Bill a recurring invoice now",
+      "effect": "write",
+      "description": "Bills a recurring invoice schedule's due date now instead of waiting for the daily run: makes that date's invoice (issued when the schedule says so) in the background, once. Answers the date and the invoice's id, or when it is next due."
+    },
+    {
+      "name": "documentPdf",
+      "graph": "fn-billing-documentPdf",
+      "title": "Get an invoice or quote PDF",
+      "effect": "read",
+      "description": "The PDF of an invoice or quote: its download link, whether it shows the document as it is now (a new one is drawn by itself after each change), and an email draft to the customer's contact with the PDF attached and, for an unpaid invoice, its Pay now link, for Mail to send."
+    }
+  ],
+  "roles": [
+    {
+      "id": "owner",
+      "title": "Billing owner",
+      "description": "Everything in billing, closing months too",
+      "installer": true,
+      "actions": [
+        "entity:billingAccount.*",
+        "entity:billingBalance.*",
+        "entity:billingCreditNote.*",
+        "entity:billingEntry.*",
+        "entity:billingInvoice.*",
+        "entity:billingItem.*",
+        "entity:billingLine.*",
+        "entity:billingPayment.*",
+        "entity:billingPeriod.*",
+        "entity:billingQuote.*",
+        "entity:billingRecurring.*",
+        "entity:billingSettings.*",
+        "entity:billingSubscription.*",
+        "entity:billingTaxRate.*",
+        "entity:crmCompany.read",
+        "entity:crmContact.read"
+      ]
+    },
+    {
+      "id": "bookkeeper",
+      "title": "Bookkeeper",
+      "description": "Posts entries and keeps the books; does not close months or change payment settings",
+      "actions": [
+        "entity:billingAccount.*",
+        "entity:billingBalance.*",
+        "entity:billingCreditNote.*",
+        "entity:billingEntry.*",
+        "entity:billingInvoice.*",
+        "entity:billingItem.*",
+        "entity:billingLine.*",
+        "entity:billingPayment.*",
+        "entity:billingPeriod.*",
+        "entity:billingQuote.*",
+        "entity:billingRecurring.*",
+        "entity:billingSettings.*",
+        "entity:billingSubscription.*",
+        "entity:billingTaxRate.*",
+        "entity:crmCompany.read",
+        "entity:crmContact.read"
+      ]
+    },
+    {
+      "id": "viewer",
+      "title": "Billing viewer",
+      "description": "Reads the books and reports",
+      "actions": [
+        "entity:billingAccount.read",
+        "entity:billingBalance.read",
+        "entity:billingCreditNote.read",
+        "entity:billingEntry.read",
+        "entity:billingInvoice.read",
+        "entity:billingItem.read",
+        "entity:billingLine.read",
+        "entity:billingPayment.read",
+        "entity:billingPeriod.read",
+        "entity:billingQuote.read",
+        "entity:billingRecurring.read",
+        "entity:billingSettings.read",
+        "entity:billingSubscription.read",
+        "entity:billingTaxRate.read",
+        "entity:crmCompany.read",
+        "entity:crmContact.read"
+      ]
+    }
+  ],
+  "requires": {
+    "primitives": [],
+    "apps": [
+      "crm"
+    ]
+  },
+  "triggers": [
+    {
+      "id": "onInvoiceOpen",
+      "graph": "billing-onInvoiceOpen",
+      "title": "An invoice opened or its balance moved",
+      "description": "Makes the invoice's Pay now link (a Stripe Checkout session for its balance) in the background when Stripe is set up"
+    },
+    {
+      "id": "onCheckoutCompleted",
+      "graph": "billing-onCheckoutCompleted",
+      "title": "A customer paid through Pay now",
+      "description": "Records the payment against its invoice, once per Checkout session"
+    },
+    {
+      "id": "onReminders",
+      "graph": "billing-onReminders",
+      "title": "Overdue invoices, daily",
+      "description": "Tells the maker of each overdue invoice not reminded this week"
+    },
+    {
+      "id": "onItemChanged",
+      "graph": "billing-onItemChanged",
+      "title": "A recurring item's rate or period changed",
+      "description": "Makes its Stripe product and recurring price in the background when Stripe is set up"
+    },
+    {
+      "id": "onSubscriptionCreated",
+      "graph": "billing-onSubscriptionCreated",
+      "title": "A Stripe subscription began",
+      "description": "Keeps it as a subscription, once per event, in order"
+    },
+    {
+      "id": "onSubscriptionUpdated",
+      "graph": "billing-onSubscriptionUpdated",
+      "title": "A Stripe subscription changed",
+      "description": "Applies the change (status, quantity, renewal, cancel at period end), once per event, in order"
+    },
+    {
+      "id": "onSubscriptionDeleted",
+      "graph": "billing-onSubscriptionDeleted",
+      "title": "A Stripe subscription ended",
+      "description": "Marks it canceled"
+    },
+    {
+      "id": "onStripeInvoicePaid",
+      "graph": "billing-onStripeInvoicePaid",
+      "title": "A subscription's period was paid",
+      "description": "Issues an invoice for the period and records Stripe's payment on it, once per Stripe invoice"
+    },
+    {
+      "id": "onRecurringDue",
+      "graph": "billing-onRecurringDue",
+      "title": "Recurring invoices, daily",
+      "description": "Makes the invoice of each recurring schedule due today or earlier, once per date"
+    },
+    {
+      "id": "onInvoiceDoc",
+      "graph": "billing-onInvoiceDoc",
+      "title": "An invoice changed",
+      "description": "Draws its PDF again in the background when what it shows changed"
+    },
+    {
+      "id": "onQuoteDoc",
+      "graph": "billing-onQuoteDoc",
+      "title": "A quote changed",
+      "description": "Draws its PDF again in the background when what it shows changed"
+    }
+  ]
+}

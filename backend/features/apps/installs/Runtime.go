@@ -35,7 +35,9 @@ func CommandFor(deps func() Deps, inner Resolver[live.Command]) Resolver[live.Co
 		if app, name, ok := apps.Unscoped(typ); ok {
 			if in, ok := Running(args.Context(), d.Projections, args.Principal.TenantID, app); ok {
 				if c, g, ok := in.Version.Command(name); ok {
-					return command(d, typ, app, name, c, g), true
+					cmd := command(d, typ, app, name, c, g)
+					cmd.Guests = in.Version.Manifest.ForGuests(c.Action)
+					return cmd, true
 				}
 			}
 		}
@@ -60,8 +62,10 @@ func QueryFor(deps func() Deps, inner Resolver[live.Query]) Resolver[live.Query]
 		}
 		if app, name, ok := apps.Unscoped(typ); ok {
 			if in, ok := Running(args.Context(), d.Projections, args.Principal.TenantID, app); ok {
-				if _, g, ok := in.Version.Query(name); ok {
-					return query(d, typ, app, name, g), true
+				if q, g, ok := in.Version.Query(name); ok {
+					lq := query(d, typ, app, name, g)
+					lq.Guests = q.Guests
+					return lq, true
 				}
 			}
 		}

@@ -1,0 +1,3 @@
+### Part 49a-1: the Assignments app
+
+Built in forge 49a-1 (`documentation/Assignments.md`): `features/assignments`, the `assignments` library app seeded in every tenant (`wiring/assignments.go`): `asgAssignment`, `asgStep`, `asgWait`, `asgEntry`, `asgCall`; the people's commands (`create`, `steer`, `answer`, `pause`, `resume`, `cancel`, `setBudget`, `step.add|update|move|remove`), each with a journal entry; roles `manager`, `member`, and `asker`, `follower`, `assignee` granted per assignment by the `onAssignment` trigger; the budget settings and ceilings. Commands decide who may by the assignment itself (`askedBy`), since the per-record roles arrive a moment later from the trigger. Later parts write turns, waits, calls and spending only as the app.

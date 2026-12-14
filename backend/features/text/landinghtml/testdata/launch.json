@@ -1,0 +1,27 @@
+{
+  "title": "Ledgerly — bookkeeping that closes itself",
+  "description": "Ledgerly reconciles your bank feeds every night so month-end takes an hour, not a week.",
+  "theme": {"accent": "#0f766e", "surface": "#f0fdfa"},
+  "sections": [
+    {"id": "top", "type": "hero", "title": "Close your books in an hour", "text": "Ledgerly matches every bank line to its invoice overnight, so **month-end is a review**, not a project.", "label": "Book a demo", "href": "#signup", "label2": "See pricing", "href2": "#pricing", "image": "https://cdn.ledgerly.test/hero.png", "alt": "The Ledgerly reconciliation screen"},
+    {"type": "benefits", "title": "Why teams switch", "items": [
+      {"title": "Nightly reconciliation", "text": "Bank feeds matched to invoices while you sleep."},
+      {"title": "Audit trail", "text": "Every change kept, with who made it and why.", "image": "https://cdn.ledgerly.test/icons/audit.svg"},
+      {"title": "Works with your bank", "text": "Over 9,000 banks through [Open Banking](https://ledgerly.test/banks)."}
+    ]},
+    {"id": "pricing", "type": "pricing", "title": "Simple pricing", "text": "Every plan includes unlimited users.", "items": [
+      {"title": "Starter", "price": "$29", "period": "a month", "text": "- One company\n- Two bank feeds", "label": "Start free", "href": "https://app.ledgerly.test/signup"},
+      {"title": "Growth", "price": "$79", "period": "a month", "text": "One company\nUnlimited bank feeds\nApproval rules", "label": "Book a demo", "href": "#signup", "highlight": true}
+    ]},
+    {"type": "testimonials", "title": "Accountants like it too", "items": [
+      {"text": "We closed November in **forty minutes**.", "title": "Priya Shah", "role": "Controller, Northwind Books", "image": "https://cdn.ledgerly.test/priya.jpg"}
+    ]},
+    {"type": "faq", "title": "Questions", "items": [
+      {"title": "Do I need to change banks?", "text": "No. Ledgerly reads your existing feeds."},
+      {"title": "Is my data safe?", "text": "Yes:\n- encrypted at rest\n- SOC 2 Type II"}
+    ]},
+    {"id": "signup", "type": "form", "title": "Book a 30-minute demo", "text": "Tell us a little about your books.", "href": "https://axiom.test/f/1_k3yXyZ"},
+    {"type": "cta", "title": "Ready for a calmer month-end?", "label": "Start free", "href": "https://app.ledgerly.test/signup"},
+    {"type": "footer", "text": "© 2026 Ledgerly Inc. · [Privacy](https://ledgerly.test/privacy) · [hello@ledgerly.test](mailto:hello@ledgerly.test)"}
+  ]
+}

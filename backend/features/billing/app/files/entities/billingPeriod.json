@@ -1,0 +1,65 @@
+{
+  "id": "billingPeriod",
+  "name": "Period",
+  "owner": "app:billing",
+  "description": "An accounting month (forge 55a), id YYYY-MM: open until billing.period.close closes it, after which nothing posts in it. Every posting's batch also changes its period, so a posting and the close are strictly ordered: a posting either commits before the close or is refused after it.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The month, such as 2026-12",
+      "required": true
+    },
+    {
+      "id": "start",
+      "name": "Starts",
+      "type": "date",
+      "description": "Its first day"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "open, or closed (nothing posts in it)",
+      "options": [
+        {
+          "id": "open",
+          "name": "Open"
+        },
+        {
+          "id": "closed",
+          "name": "Closed"
+        }
+      ],
+      "default": "open"
+    },
+    {
+      "id": "entries",
+      "name": "Entries",
+      "type": "number",
+      "description": "How many entries have posted in it",
+      "default": 0
+    },
+    {
+      "id": "closedAt",
+      "name": "Closed at",
+      "type": "dateTime",
+      "description": "When it was closed"
+    },
+    {
+      "id": "closedBy",
+      "name": "Closed by",
+      "type": "text",
+      "description": "Who closed it (user id)"
+    }
+  ],
+  "access": {
+    "delete": "false",
+    "commands": [
+      "billing.entry.post",
+      "billing.period.close"
+    ]
+  }
+}

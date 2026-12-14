@@ -1,0 +1,597 @@
+{
+  "id": "fn-billing-documentPdf",
+  "name": "Get an invoice or quote PDF",
+  "description": "Gives an invoice's or quote's PDF (forge 55e), as the caller: its download link (served only to those who may read the document), its name, when it was drawn and whether it shows the document as it is now (current; a new one is drawn by itself after each change), and an email draft for Mail: to the document's contact, a subject naming it, a short body with the total or the balance due and, for an unpaid invoice, its Pay now link, and the PDF as an attachment held by the document. Answers {pdf {url, name, drawnAt, current}, draft {to, subject, body, attachments}, document, number, kind} or {error}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "document",
+            "type": "string",
+            "description": "The invoice's or quote's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "inv",
+      "type": "records.get",
+      "title": "The invoice",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "quote",
+      "type": "records.get",
+      "title": "The quote",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingQuote"
+      }
+    },
+    {
+      "id": "doc",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "i != nil ? i : q"
+      }
+    },
+    {
+      "id": "invFile",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "i?.pdf"
+      }
+    },
+    {
+      "id": "quoteFile",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "q?.pdf"
+      }
+    },
+    {
+      "id": "invUrl",
+      "type": "records.fileUrl",
+      "title": "The invoice PDF's link",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingInvoice",
+        "field": "pdf"
+      }
+    },
+    {
+      "id": "quoteUrl",
+      "type": "records.fileUrl",
+      "title": "The quote PDF's link",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingQuote",
+        "field": "pdf"
+      }
+    },
+    {
+      "id": "contactId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(d?.contact ?? \"\") == \"\" ? \"none\" : string(d.contact)"
+      }
+    },
+    {
+      "id": "contact",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "bizId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"business\""
+      }
+    },
+    {
+      "id": "biz",
+      "type": "records.get",
+      "title": "The business settings",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "billingSettings"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let isInv = i != nil;\nlet kind = isInv ? \"invoice\" : \"quote\";\nlet num = string(d?.number ?? id);\nlet cur = upper(string(d?.currency ?? s?.currency ?? \"usd\"));\nlet status = string(d?.status ?? \"draft\");\nlet file = d?.pdf;\nlet url = isInv ? iu : qu;\nlet who = string(c?.name ?? \"\") != \"\" ? split(string(c.name), \" \")[0] : \"there\";\nlet from = string(s?.name ?? \"\") != \"\" ? string(s.name) : \"us\";\nlet pay = isInv \u0026\u0026 status in [\"open\", \"partial\"] \u0026\u0026 string(d?.checkoutUrl ?? \"\") != \"\";\nlet amount = isInv ? (status in [\"open\", \"partial\"] ? \"The balance due is \" + cur + \" \" + string(d?.balance ?? d?.total ?? \"0.00\") + (string(d?.due ?? \"\") != \"\" ? \", due \" + string(d.due) : \"\") + \".\" : \"The total is \" + cur + \" \" + string(d?.total ?? \"0.00\") + \".\") : \"The total is \" + cur + \" \" + string(d?.total ?? \"0.00\") + (string(d?.expires ?? \"\") != \"\" ? \", and the quote is valid until \" + string(d.expires) : \"\") + \".\";\nlet body = \"Hi \" + who + \",\\n\\nPlease find \" + kind + \" \" + num + \" from \" + from + \" attached. \" + amount + (pay ? \"\\n\\nYou can pay it online here: \" + string(d.checkoutUrl) : \"\") + \"\\n\\nThank you,\\n\" + from;\nlet att = file == nil ? [] : [{id: string(file.id), name: string(file.name ?? (num + \".pdf\")), size: file.size, contentType: \"application/pdf\", heldBy: {entity: isInv ? \"billingInvoice\" : \"billingQuote\", record: id, field: \"pdf\"}}];\nd == nil ? {error: \"there is no invoice or quote \" + id} :\n{error: \"\", answer: {document: id, number: num, kind: kind,\n  pdf: {url: string(url ?? \"\"), name: file == nil ? \"\" : string(file.name ?? \"\"), drawnAt: string(d?.pdfAt ?? \"\"), current: file != nil \u0026\u0026 string(d?.pdfOf ?? \"\") == (toJSON({status: d?.status, number: d?.number, customer: d?.customer, contact: d?.contact, date: d?.date, due: d?.due, expires: d?.expires, lines: d?.lines, subtotal: d?.subtotal, tax: d?.tax, total: d?.total, paid: d?.paid, credited: d?.credited, balance: d?.balance, currency: d?.currency, notes: d?.notes, pay: d?.checkoutUrl}))},\n  draft: {to: c != nil \u0026\u0026 string(c?.email ?? \"\") != \"\" ? [string(c.email)] : [], subject: (isInv ? \"Invoice \" : \"Quote \") + num + \" from \" + from, body: body, attachments: att}}}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.error != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "errText",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.error"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{}"
+      }
+    },
+    {
+      "id": "failOut",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "document",
+            "type": "json",
+            "description": "{pdf {url, name, drawnAt, current}, draft {to, subject, body, attachments}, document, number, kind}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why there is no PDF"
+          }
+        ]
+      }
+    },
+    {
+      "id": "answer",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.answer"
+      }
+    },
+    {
+      "id": "noError",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"\""
+      }
+    },
+    {
+      "id": "okOut",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "document",
+            "type": "json",
+            "description": "{pdf {url, name, drawnAt, current}, draft {to, subject, body, attachments}, document, number, kind}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why there is no PDF"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "document"
+      },
+      "to": {
+        "node": "inv",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "document"
+      },
+      "to": {
+        "node": "quote",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inv",
+        "pin": "record"
+      },
+      "to": {
+        "node": "doc",
+        "pin": "i"
+      }
+    },
+    {
+      "from": {
+        "node": "quote",
+        "pin": "record"
+      },
+      "to": {
+        "node": "doc",
+        "pin": "q"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "document"
+      },
+      "to": {
+        "node": "invUrl",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inv",
+        "pin": "record"
+      },
+      "to": {
+        "node": "invFile",
+        "pin": "i"
+      }
+    },
+    {
+      "from": {
+        "node": "invFile",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invUrl",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "document"
+      },
+      "to": {
+        "node": "quoteUrl",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "quote",
+        "pin": "record"
+      },
+      "to": {
+        "node": "quoteFile",
+        "pin": "q"
+      }
+    },
+    {
+      "from": {
+        "node": "quoteFile",
+        "pin": "value"
+      },
+      "to": {
+        "node": "quoteUrl",
+        "pin": "file"
+      }
+    },
+    {
+      "from": {
+        "node": "doc",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contactId",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "contactId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contact",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "bizId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "biz",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "document"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inv",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "i"
+      }
+    },
+    {
+      "from": {
+        "node": "doc",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "invUrl",
+        "pin": "url"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "iu"
+      }
+    },
+    {
+      "from": {
+        "node": "quoteUrl",
+        "pin": "url"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "qu"
+      }
+    },
+    {
+      "from": {
+        "node": "contact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "biz",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "s"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "document"
+      }
+    },
+    {
+      "from": {
+        "node": "errText",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errText",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "document"
+      }
+    },
+    {
+      "from": {
+        "node": "noError",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "error"
+      }
+    }
+  ]
+}

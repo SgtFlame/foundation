@@ -1,0 +1,72 @@
+{
+  "id": "billingBalance",
+  "name": "Balance",
+  "owner": "app:billing",
+  "description": "An account's totals in one month (forge 55a), id <account>-<period>: its debits and credits so far, kept exact by billing.entry.post in the same batch as the lines. A period's balances sum to zero debit minus credit (the trial balance).",
+  "titleField": "account",
+  "fields": [
+    {
+      "id": "account",
+      "name": "Account",
+      "type": "relation",
+      "description": "The account",
+      "relation": {
+        "entity": "billingAccount"
+      },
+      "required": true
+    },
+    {
+      "id": "period",
+      "name": "Period",
+      "type": "text",
+      "description": "The month (YYYY-MM)",
+      "required": true
+    },
+    {
+      "id": "debit",
+      "name": "Debits",
+      "type": "decimal",
+      "description": "The sum of its debits in the month",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "credit",
+      "name": "Credits",
+      "type": "decimal",
+      "description": "The sum of its credits in the month",
+      "scale": 2,
+      "default": "0.00"
+    },
+    {
+      "id": "net",
+      "name": "Net",
+      "type": "decimal",
+      "description": "Debits minus credits",
+      "scale": 2,
+      "default": "0.00"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_period",
+      "fields": [
+        "period"
+      ]
+    },
+    {
+      "id": "by_account",
+      "fields": [
+        "account",
+        "period"
+      ]
+    }
+  ],
+  "access": {
+    "update": "",
+    "delete": "false",
+    "commands": [
+      "billing.entry.post"
+    ]
+  }
+}

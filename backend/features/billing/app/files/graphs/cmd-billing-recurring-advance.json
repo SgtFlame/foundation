@@ -1,0 +1,254 @@
+{
+  "id": "cmd-billing-recurring-advance",
+  "name": "billing.recurring.advance",
+  "description": "Moves a recurring invoice schedule on (forge 55d-2), sent only by the billing app's run billing-recurringRun: next becomes the date it bills next and, when an invoice was made, made counts it and lastInvoice and lastDate name it. Refused when the schedule's next is no longer the date the run started from, so two runs never bill one date twice.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:billing",
+  "spec": {
+    "command": "recurring.advance",
+    "title": "Move a recurring invoice on",
+    "description": "Moves the target schedule on; args {from (the next date it had, \"\" before its first run), next (\"\" once its rule has ended), invoice? (the invoice just made), date? (its date)}.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "The next date the schedule had when the run started, YYYY-MM-DD, or empty before its first run"
+        },
+        "next": {
+          "type": "string",
+          "description": "The date it bills next, YYYY-MM-DD, or empty once its rule has ended"
+        },
+        "invoice": {
+          "type": "string",
+          "description": "The invoice just made, if one was"
+        },
+        "date": {
+          "type": "string",
+          "description": "The date the invoice was made for, YYYY-MM-DD"
+        }
+      },
+      "required": [
+        "from",
+        "next"
+      ]
+    },
+    "area": "rec",
+    "targetType": "billingRecurring",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "state == nil ? \"there is no recurring invoice \" + target\n  : string(state.next ?? \"\") != string(args?.from ?? \"\") ? \"the schedule already moved on to \" + string(state.next ?? \"its first run\")\n  : \"\""
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "why != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let inv = string(args?.invoice ?? \"\");\nfromPairs(concat([[\"next\", string(args?.next ?? \"\") == \"\" ? nil : string(args.next)]],\n  inv != \"\" ? [[\"lastInvoice\", inv], [\"lastDate\", string(args?.date ?? \"\")], [\"made\", int(state?.made ?? 0) + 1]] : [],\n  string(args?.next ?? \"\") == \"\" ? [[\"active\", false]] : []))"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "Move it on",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "billingRecurring"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "why",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "why",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "why",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "set",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "set",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    }
+  ]
+}

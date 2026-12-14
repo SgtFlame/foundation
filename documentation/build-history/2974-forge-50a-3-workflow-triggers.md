@@ -1,0 +1,3 @@
+## Forge 50a-3: workflow triggers
+
+`Workflows.md` › *Built in forge 50a-3*: schedule, form, CRM, task, message and webhook triggers. `fn-workflows-fire` starts the matching workflows' runs as `<workflow>-<source>`. The tick `workflows-onMinute` with *Next run time* (`workflows.nextRun`) runs schedules. The public route `POST /hooks/wf/<tenant>.<workflow>.<secret>` (`features/workflows/hooks`) runs webhooks. `maxRunsPerHour` is enforced by `workflows.execution.start` for trigger runs. The app's own *Workflow trigger reader* role reads the source types, and the source apps are optional requirements. A new trigger source adds an app trigger that calls `fn-workflows-fire` with a source id that names the event, and a `workflows.Triggers` entry.

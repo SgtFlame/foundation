@@ -35,7 +35,13 @@ type Claims struct {
 	jwt.RegisteredClaims
 	TenantID      string `json:"tid"`
 	PolicyVersion int    `json:"pv"`
+	// Kind is guest for a guest session (forge 68b-1), which has no
+	// tenant; empty for a member's.
+	Kind string `json:"knd,omitempty"`
 }
+
+// KindGuestSession is a guest session's token kind (forge 68b-1).
+const KindGuestSession = "guest"
 
 // Signer signs and verifies access tokens with HMAC-SHA256.
 type Signer struct {
@@ -81,7 +87,9 @@ func LoadSigner(gdb *gorm.DB, cipher *config.Cipher) (*Signer, error) {
 	return NewSigner(key), nil
 }
 
-// Issue makes an access token for u in tenant, and its expiry.
+// Issue makes an access token for u in tenant, and its expiry. Tenant 0
+// is a guest session (forge 68b-1): a guest token, which only
+// VerifyGuest accepts.
 func (s *Signer) Issue(u User, tenant uint64) (string, time.Time, error) {
 	now := s.now()
 	expires := now.Add(AccessLifetime)
@@ -95,6 +103,9 @@ func (s *Signer) Issue(u User, tenant uint64) (string, time.Time, error) {
 		TenantID:      strconv.FormatUint(tenant, 10),
 		PolicyVersion: u.PolicyVersion,
 	}
+	if tenant == 0 {
+		claims.Kind = KindGuestSession
+	}
 	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(s.key)
 	return token, expires, err
 }
@@ -103,27 +114,55 @@ func (s *Signer) Issue(u User, tenant uint64) (string, time.Time, error) {
 // which rest.RequireUser answers with session_expired.
 var ErrExpired = rest.ErrExpired
 
-// Verify checks an access token and returns its principal.
+// ErrWrongKind is a member token given where a guest's is wanted, or the
+// reverse (forge 68b-1).
+var ErrWrongKind = errors.New("identity: a token of the other kind of session")
+
+// Verify checks a member's access token and returns its principal; a
+// guest's is refused (forge 68b-1).
 func (s *Signer) Verify(token string) (features.Principal, error) {
+	p, kind, err := s.verify(token)
+	if err == nil && kind != "" {
+		return features.Principal{}, ErrWrongKind
+	}
+	return p, err
+}
+
+// VerifyGuest checks a guest session's access token (forge 68b-1): its
+// principal is the user with no tenant, marked a guest. A member's token
+// is refused.
+func (s *Signer) VerifyGuest(token string) (features.Principal, error) {
+	p, kind, err := s.verify(token)
+	if err == nil && kind != KindGuestSession {
+		return features.Principal{}, ErrWrongKind
+	}
+	p.Guest = err == nil
+	return p, err
+}
+
+func (s *Signer) verify(token string) (features.Principal, string, error) {
 	var claims Claims
 	_, err := jwt.ParseWithClaims(token, &claims, func(*jwt.Token) (any, error) { return s.key, nil },
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithIssuer(issuer),
 		jwt.WithExpirationRequired(), jwt.WithTimeFunc(s.now))
 	if errors.Is(err, jwt.ErrTokenExpired) {
-		return features.Principal{}, ErrExpired
+		return features.Principal{}, "", ErrExpired
 	}
 	if err != nil {
-		return features.Principal{}, err
+		return features.Principal{}, "", err
 	}
 	user, err := strconv.ParseUint(claims.Subject, 10, 64)
 	if err != nil {
-		return features.Principal{}, err
+		return features.Principal{}, "", err
 	}
 	tenant, err := strconv.ParseUint(claims.TenantID, 10, 64)
 	if err != nil {
-		return features.Principal{}, err
+		return features.Principal{}, "", err
 	}
-	return features.Principal{Kind: features.PrincipalUser, UserID: user, TenantID: tenant}, nil
+	if (tenant == 0) != (claims.Kind == KindGuestSession) {
+		return features.Principal{}, "", ErrWrongKind
+	}
+	return features.Principal{Kind: features.PrincipalUser, UserID: user, TenantID: tenant}, claims.Kind, nil
 }
 
 // NewRefreshToken makes a random refresh token: what the cookie holds, and

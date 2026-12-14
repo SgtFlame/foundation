@@ -1,0 +1,986 @@
+{
+  "id": "fn-crm-discoverProspects",
+  "name": "Discover prospects",
+  "description": "Finds companies that fit in public posts (forge 63m-2), as the caller: with a watch (its id or name), runs it now (crm.prospect.watch.run), its prospects landing within a minute or two; without, searches Hacker News for the words given (of the kinds given, launch and show when left out, since the date given, the last 30 days when left out, at most 30 posts) and has the triage agent judge each against the brief given, returning the candidates with the quote behind each and saving nothing.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:crm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "watch",
+            "type": "string",
+            "optional": true,
+            "description": "A watch's id or name, to run it now"
+          },
+          {
+            "id": "brief",
+            "type": "string",
+            "optional": true,
+            "description": "Without a watch, who we sell to and what makes a good moment"
+          },
+          {
+            "id": "query",
+            "type": "string",
+            "optional": true,
+            "description": "Without a watch, the words to search for"
+          },
+          {
+            "id": "kinds",
+            "type": "json",
+            "optional": true,
+            "description": "Without a watch, the kinds of post: launch, show, ask, story, job; launch and show when left out"
+          },
+          {
+            "id": "since",
+            "type": "string",
+            "optional": true,
+            "description": "Without a watch, only posts since this date, YYYY-MM-DD; the last 30 days when left out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "wQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{fields: [\"name\"], limit: 500}"
+      }
+    },
+    {
+      "id": "watches",
+      "type": "records.query",
+      "title": "The watches",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmProspectWatch"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "Run a watch or search",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let w = trim(string(watch ?? \"\"));\nlet hit = w == \"\" ? nil : find(watches ?? [], string(#._id) == w || lower(string(#?.name ?? \"\")) == lower(w));\n{run: w != \"\", id: hit == nil ? \"\" : string(hit._id), name: string(hit?.name ?? \"\"),\n problem: w != \"\" \u0026\u0026 hit == nil ? \"there is no watch \" + w : w == \"\" \u0026\u0026 trim(string(brief ?? \"\")) == \"\" ? \"give a watch, or a brief and the words to search for\" : \"\",\n kinds: len(kinds ?? []) \u003e 0 ? kinds : [\"launch\", \"show\"],\n since: trim(string(since ?? \"\")) != \"\" ? trim(string(since)) : date(time).Add(duration(\"-720h\")).UTC().Format(\"2006-01-02\")}"
+      }
+    },
+    {
+      "id": "refusedB",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "refusedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "early",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "runB",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.run"
+      }
+    },
+    {
+      "id": "runIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    },
+    {
+      "id": "wid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.id"
+      }
+    },
+    {
+      "id": "empty",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{}"
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Run it now",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "crm.prospect.watch.run"
+      }
+    },
+    {
+      "id": "started",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"running: \" + plan.name + \"'s prospects land within a minute or two\""
+      }
+    },
+    {
+      "id": "runDone",
+      "type": "flow.return",
+      "title": "Started",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string",
+            "description": "What happens next"
+          }
+        ]
+      }
+    },
+    {
+      "id": "runRefused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kindsV",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.kinds"
+      }
+    },
+    {
+      "id": "sinceV",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.since"
+      }
+    },
+    {
+      "id": "lim",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "number",
+        "expr": "30"
+      }
+    },
+    {
+      "id": "search",
+      "type": "community.search",
+      "title": "Search Hacker News",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "searchFail",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the search failed: \" + string(failure?.message ?? \"\")"
+      }
+    },
+    {
+      "id": "searchDone",
+      "type": "flow.return",
+      "title": "Search failed",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it failed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "postsV",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(posts ?? [], ({id: string(#.id), kind: string(#.kind), title: string(#?.title ?? \"\"), text: len(string(#?.text ?? \"\")) \u003e 1500 ? string(#.text)[:1500] : string(#?.text ?? \"\"), url: string(#.url), link: string(#?.link ?? \"\"), author: string(#?.author ?? \"\"), postedAt: string(#?.postedAt ?? \"\")}))"
+      }
+    },
+    {
+      "id": "noRoles",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "[]"
+      }
+    },
+    {
+      "id": "triage",
+      "type": "flow.callGraph",
+      "title": "The triage agent judges them",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "graph": "crm-prospectTriage",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "brief",
+            "name": "brief",
+            "type": "string",
+            "description": "Who we sell to and what makes a good moment, in the rep's words"
+          },
+          {
+            "id": "buyerRoles",
+            "name": "buyerRoles",
+            "type": "json",
+            "optional": true,
+            "description": "Who decides to buy, such as [\"CTO\"]"
+          },
+          {
+            "id": "posts",
+            "name": "posts",
+            "type": "json",
+            "description": "The posts: [{id, kind, title, text, url, link, author, postedAt}]"
+          },
+          {
+            "id": "examples",
+            "name": "examples",
+            "type": "json",
+            "optional": true,
+            "description": "The rep's last decisions: [{name, state (kept or dismissed), reason, whyFits}]"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "candidates",
+            "name": "candidates",
+            "type": "json",
+            "optional": true,
+            "description": "[{post, company, website, fit, signals, whyFits, quote}], only those whose quote is in their post"
+          },
+          {
+            "id": "dropped",
+            "name": "dropped",
+            "type": "json",
+            "optional": true,
+            "description": "What it said that had no words behind it, in plain words"
+          }
+        ]
+      }
+    },
+    {
+      "id": "triageFail",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the triage agent failed: \" + string(error ?? \"\")"
+      }
+    },
+    {
+      "id": "triageDone",
+      "type": "flow.return",
+      "title": "Triage failed",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it failed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(sortBy(candidates ?? [], #.fit, \"desc\"), { let c = #; let p = find(posts, .id == string(c.post)); ({company: c.company, website: c.website, fit: c.fit, signals: c.signals, whyFits: c.whyFits, quote: c.quote, post: {url: string(p?.url ?? \"\"), title: string(p?.title ?? \"\"), postedAt: string(p?.postedAt ?? \"\")}}) })"
+      }
+    },
+    {
+      "id": "summary",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "len(result) == 0 ? \"No post fits.\" : join(map(result, \"- **\" + #.company + \"** (\" + string(#.fit) + \"): \" + #.whyFits + \" \\\"\" + #.quote + \"\\\" [\" + #.post.title + \"](\" + #.post.url + \")\"), \"\\n\")"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "title": "Candidates",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "candidates",
+            "type": "json",
+            "description": "[{company, website, fit, signals, whyFits, quote, post: {url, title, postedAt}}], best first, not saved"
+          },
+          {
+            "id": "summary",
+            "type": "string",
+            "description": "The candidates as a short list"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "wQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "watches",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "watch"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "watch"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "brief"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "brief"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "kinds"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kinds"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "since"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "since"
+      }
+    },
+    {
+      "from": {
+        "node": "watches",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "watches"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedB",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "refusedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedB",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refusedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "early",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "early",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runB",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "refusedIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "runIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "runB",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wid",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "runIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "started",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "runDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "started",
+        "pin": "value"
+      },
+      "to": {
+        "node": "runDone",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "runRefused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "message"
+      },
+      "to": {
+        "node": "runRefused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "kindsV",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sinceV",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "runIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "search",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "query"
+      },
+      "to": {
+        "node": "search",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "kindsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "search",
+        "pin": "kinds"
+      }
+    },
+    {
+      "from": {
+        "node": "sinceV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "search",
+        "pin": "since"
+      }
+    },
+    {
+      "from": {
+        "node": "lim",
+        "pin": "value"
+      },
+      "to": {
+        "node": "search",
+        "pin": "limit"
+      }
+    },
+    {
+      "from": {
+        "node": "search",
+        "pin": "error"
+      },
+      "to": {
+        "node": "searchDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "search",
+        "pin": "failure"
+      },
+      "to": {
+        "node": "searchFail",
+        "pin": "failure"
+      }
+    },
+    {
+      "from": {
+        "node": "searchFail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "searchDone",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "search",
+        "pin": "posts"
+      },
+      "to": {
+        "node": "postsV",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "search",
+        "pin": "then"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "brief"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "brief"
+      }
+    },
+    {
+      "from": {
+        "node": "noRoles",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "buyerRoles"
+      }
+    },
+    {
+      "from": {
+        "node": "postsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "noRoles",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "examples"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "triageDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "error"
+      },
+      "to": {
+        "node": "triageFail",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "triageFail",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triageDone",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "candidates"
+      },
+      "to": {
+        "node": "result",
+        "pin": "candidates"
+      }
+    },
+    {
+      "from": {
+        "node": "postsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "summary",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "candidates"
+      }
+    },
+    {
+      "from": {
+        "node": "summary",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "summary"
+      }
+    }
+  ]
+}

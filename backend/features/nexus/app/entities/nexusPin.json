@@ -31,7 +31,9 @@
       "id": "authorUser",
       "name": "Author (person)",
       "type": "relation",
-      "relation": {"entity": "user"},
+      "relation": {
+        "entity": "user"
+      },
       "description": "The person who wrote the message"
     },
     {
@@ -65,7 +67,7 @@
     }
   ],
   "access": {
-    "create": "principal.kind == 'app' || (principal.kind == 'user' && string(record.by ?? '') == principal.user)",
+    "create": "principal.kind == 'app' || (principal.kind == 'user' && string(record.by ?? '') == principal.user) || (principal.kind == 'agent' && string(record.by ?? '') == 'agent:' + principal.agent)",
     "update": "principal.kind == 'app'",
     "delete": "principal.kind == 'app' || principal.kind == 'user'"
   }

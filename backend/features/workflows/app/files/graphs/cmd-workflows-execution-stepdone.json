@@ -1,0 +1,576 @@
+{
+  "id": "cmd-workflows-execution-stepdone",
+  "name": "workflows.execution.stepDone",
+  "description": "Settles one step on the target run in one commit (forge 50a-2), as workflows-runStep sends it as the app: records the step (wfStep, at the step's id; its input and output over 64 KB each cut to their first items, or none, and marked truncated, forge 50a-4), enqueues each step that follows (workflows-runStep at its own id, after the step's delay when a Delay step asked for one; enqueued if and only if this commits) and keeps the run's count of open steps: one fewer, plus those it enqueued. The run fails with the step's error when it failed, and succeeds when no step is left open. Refused when the step is settled already (so a job run again settles once), the run is missing or has ended.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:workflows",
+  "spec": {
+    "command": "execution.stepDone",
+    "title": "Settle a workflow step",
+    "description": "Settles one step on the target run: args {step: {id, node, name, action, attempt, status, input, output, error?, startedAt}, next: [{id, node, items}], delayMinutes?}; sent by the app's runStep job.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "object",
+          "description": "The step as it ran: {id, node, name, action, attempt, status (succeeded or failed), input, output (a list per output), error?, startedAt}"
+        },
+        "next": {
+          "type": "array",
+          "description": "The steps that follow, each {id, node, items}, from Next steps"
+        },
+        "delayMinutes": {
+          "type": "number",
+          "description": "Minutes to wait before the next steps run (a Delay step)"
+        }
+      },
+      "required": [
+        "step"
+      ]
+    },
+    "area": "rec",
+    "targetType": "wfExecution",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.step?.id ?? \"\")"
+      }
+    },
+    {
+      "id": "stepRec",
+      "type": "records.get",
+      "title": "The step, if settled already",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "wfStep"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let s = args.step ?? {};\nlet failed = string(s.status ?? \"\") == \"failed\";\nlet next = failed ? [] : (args.next ?? []);\nlet open = int(state?.open ?? 0) - 1 + len(next);\nlet d = float(args.delayMinutes ?? 0);\nlet cap = 65536;\nlet inBig = len(toJSON(s.input ?? [])) \u003e cap;\nlet in1 = inBig ? (len(s.input ?? []) \u003e 0 ? [s.input[0]] : []) : (s.input ?? []);\nlet inKept = len(toJSON(in1)) \u003e cap ? [] : in1;\nlet outBig = len(toJSON(s.output ?? [])) \u003e cap;\nlet out1 = outBig ? map(s.output ?? [], len(#) \u003e 0 ? [#[0]] : []) : (s.output ?? []);\nlet outKept = len(toJSON(out1)) \u003e cap ? [] : out1;\n{problem: state == nil ? \"there is no run \" + target\n   : sid == \"\" || !(sid matches \"^[A-Za-z0-9_-]+$\") ? \"a step's id is letters, digits, - and _\"\n   : stepRec != nil ? \"step \" + sid + \" is settled already\"\n   : string(state.status ?? \"\") != \"running\" ? \"the run has ended: \" + string(state.status ?? \"\") : \"\",\n stepValues: fromPairs(filter(toPairs({execution: target, workflow: state?.workflow, node: s.node, name: s.name, action: s.action, attempt: s.attempt,\n   status: failed ? \"failed\" : \"succeeded\", input: inKept, output: outKept, error: s.error, startedAt: s.startedAt, finishedAt: clock, truncated: inBig || outBig}), {#[1] != nil})),\n set: failed ? {status: \"failed\", error: string(s.error ?? \"a step failed\"), failedStep: string(s.name ?? \"\"), finishedAt: clock, open: open \u003c 0 ? 0 : open, steps: int(state?.steps ?? 0) + 1}\n   : open \u003c= 0 ? {status: \"succeeded\", finishedAt: clock, open: 0, steps: int(state?.steps ?? 0) + 1}\n   : {open: open, steps: int(state?.steps ?? 0) + 1},\n jobs: map(next, ({id: string(#.id), inputs: {execution: target, step: string(#.id), node: string(#.node), items: #.items ?? []}})),\n delay: d \u003e= 1 ? string(int(d)) + \"m\" : \"\"}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "decide.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "decide.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "stepValues",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "decide.stepValues",
+        "type": "json"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The step as it ran",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "wfStep"
+      }
+    },
+    {
+      "id": "jobList",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "expr": "decide.jobs",
+        "type": "json"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each step that follows",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "jobInputs",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.inputs",
+        "type": "json"
+      }
+    },
+    {
+      "id": "delay",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "expr": "decide.delay",
+        "type": "string"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Run it",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "graph": "workflows-runStep"
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "expr": "decide.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "The run's open steps",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "entity": "wfExecution"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stepRec",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "stepRec",
+        "pin": "record"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "stepRec"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stepValues",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "stepValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobList",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "jobList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "jobInputs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "delay",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "jobInputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "delay",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "delay"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "decide"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    }
+  ]
+}

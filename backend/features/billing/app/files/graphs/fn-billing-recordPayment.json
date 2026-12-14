@@ -1,0 +1,624 @@
+{
+  "id": "fn-billing-recordPayment",
+  "name": "Record a payment",
+  "description": "Records money received against an open invoice (forge 55c), as the caller: one journal entry debits Bank (1000), or Stripe balance (1050) for a Stripe payment, and credits Accounts receivable (1100), and the same commit records the payment and lowers the invoice's balance (billing.entry.post with effects.apply and effects.record). With a key it is recorded once: the payment's id is p-\u003ckey\u003e, and asking again answers the payment already there. Answers {payment, invoice, amount, duplicate} or {error}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:billing",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "invoice",
+            "type": "string",
+            "description": "The invoice's id"
+          },
+          {
+            "id": "amount",
+            "type": "string",
+            "description": "How much, a decimal such as 120.00 (the balance when left out)"
+          },
+          {
+            "id": "date",
+            "type": "string",
+            "description": "When it was received, YYYY-MM-DD (today when left out)"
+          },
+          {
+            "id": "method",
+            "type": "string",
+            "description": "stripe, bank, cash, check or other (bank)"
+          },
+          {
+            "id": "reference",
+            "type": "string",
+            "description": "The bank reference, check number or Stripe payment id"
+          },
+          {
+            "id": "key",
+            "type": "string",
+            "description": "Our id for this payment, so it is recorded once (a Stripe Checkout session's id)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "inv",
+      "type": "records.get",
+      "title": "The invoice",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "billingInvoice"
+      }
+    },
+    {
+      "id": "nid",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let k = string(key ?? \"\");\nlet safe = join(map(split(k, \"\"), {# matches \"^[A-Za-z0-9_-]$\" ? # : \"-\"}), \"\");\nlet pid = k != \"\" ? \"p-\" + safe : \"p-\" + string(fresh);\nlet m = string(method ?? \"\") == \"\" ? \"bank\" : string(method);\nlet amt = string(amount ?? \"\") != \"\" ? string(amount) : string(i?.balance ?? \"0\");\nlet d = string(day ?? \"\") != \"\" ? string(day) : string(clock)[0:10];\nlet acct = m == \"stripe\" ? \"1050\" : \"1000\";\n{error: i == nil ? \"there is no invoice \" + string(id ?? \"\") : !(m in [\"stripe\", \"bank\", \"cash\", \"check\", \"other\"]) ? \"method is stripe, bank, cash, check or other\" : \"\",\n target: \"pay-\" + pid,\n args: {date: d, memo: \"Payment for \" + string(i?.number ?? id), sourceKind: \"payment\", sourceId: pid,\n        lines: [{account: acct, debit: amt, memo: \"Payment \" + string(reference ?? \"\")}, {account: \"1100\", credit: amt, memo: string(i?.number ?? \"\")}],\n        effects: {apply: {invoice: string(id ?? \"\"), amount: amt, kind: \"payment\"},\n                  record: {entity: \"billingPayment\", id: pid, values: {method: m, reference: string(reference ?? \"\"), account: acct}}}},\n answer: {payment: pid, invoice: string(id ?? \"\"), amount: amt, duplicate: false},\n again: {payment: pid, invoice: string(id ?? \"\"), amount: amt, duplicate: true},\n keyed: k != \"\"}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.error != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "errText",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.error"
+      }
+    },
+    {
+      "id": "failOut",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "payment",
+            "type": "json",
+            "description": "{payment, invoice, amount, duplicate}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was not recorded"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.target"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "post",
+      "type": "live.sendCommand",
+      "title": "Post it, record it and pay the invoice",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "command": "billing.entry.post"
+      }
+    },
+    {
+      "id": "answer",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.answer"
+      }
+    },
+    {
+      "id": "okOut",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "payment",
+            "type": "json",
+            "description": "{payment, invoice, amount, duplicate}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was not recorded"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dup",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.keyed \u0026\u0026 message contains \"already posted\""
+      }
+    },
+    {
+      "id": "dupIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "again",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.again"
+      }
+    },
+    {
+      "id": "dupOut",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "payment",
+            "type": "json",
+            "description": "{payment, invoice, amount, duplicate}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was not recorded"
+          }
+        ]
+      }
+    },
+    {
+      "id": "noOut",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "payment",
+            "type": "json",
+            "description": "{payment, invoice, amount, duplicate}"
+          },
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was not recorded"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "inv",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inv",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "i"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "invoice"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "amount"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "amount"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "date"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "day"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "method"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "method"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "reference"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "reference"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "key"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "nid",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "fresh"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errText",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "errText",
+        "pin": "value"
+      },
+      "to": {
+        "node": "failOut",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "post",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okOut",
+        "pin": "payment"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dup",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "message"
+      },
+      "to": {
+        "node": "dup",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "dupIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "dup",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dupIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "again",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "dupIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "dupOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "again",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dupOut",
+        "pin": "payment"
+      }
+    },
+    {
+      "from": {
+        "node": "dupIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "noOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "message"
+      },
+      "to": {
+        "node": "noOut",
+        "pin": "error"
+      }
+    }
+  ]
+}

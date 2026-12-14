@@ -462,7 +462,7 @@ func (e *evaluator) appSettings(r *Render, path string) any {
 
 func (e *evaluator) user() map[string]any {
 	p := e.s.principal
-	return map[string]any{"id": strconv.FormatUint(p.UserID, 10), "tenant": strconv.FormatUint(p.TenantID, 10), "kind": p.Kind}
+	return map[string]any{"id": strconv.FormatUint(p.UserID, 10), "tenant": strconv.FormatUint(p.TenantID, 10), "kind": p.Kind, "guest": p.Guest}
 }
 
 // expression runs an "=" binding over props, state, queries, app, user,
@@ -566,7 +566,10 @@ func (e *evaluator) definition(r *Render, id string, version int, draft bool) (*
 		return nil, []Problem{{Message: fmt.Sprintf("%q is not a prefab", id)}}
 	}
 	if _, ok := s.queries[name]; !ok && s.o.Subs != nil {
-		if fail := s.hold(name, QueryRef{Query: "prefab.describe", Params: params}); fail != nil {
+		// a guest reads the definitions of a page marked for them as the
+		// tenant's service (forge 68g-2): templates, never a person's data
+		asService := s.principal.Guest && s.page.Guests && !draft
+		if fail := s.hold(name, QueryRef{Query: "prefab.describe", Params: params, Service: asService}); fail != nil {
 			return nil, []Problem{{Message: fail.Message}}
 		}
 		s.fresh = append(s.fresh, s.queries[name])
@@ -758,6 +761,12 @@ func (e *evaluator) mount(r *Render, outer *scope, kp, id string, version int, d
 // holdFor holds an instance's declared query: props bound now, state
 // bound as the session binds it, subscribed again when either changes.
 func (s *Session) holdFor(inst *instance, name string, d QueryDecl) *Problem {
+	if d.Members && s.principal.Guest {
+		// never asked in a guest's session (forge 68g-2): its name reads
+		// as nothing rather than as a query the prefab does not hold
+		inst.queries[name] = inst.kp + "#" + name
+		return nil
+	}
 	params := maps.Clone(d.Params)
 	if params == nil {
 		params = map[string]any{}

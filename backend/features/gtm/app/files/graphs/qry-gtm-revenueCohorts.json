@@ -1,0 +1,231 @@
+{
+  "id": "qry-gtm-revenueCohorts",
+  "name": "revenueCohorts",
+  "description": "Subscription cohorts for the Revenue tab (forge 62i-3), live, as the viewer: as gtm.cohorts gives them, plus a row per cohort with what it started with, what it brings now and the share of its starting MRR it keeps. params {months?} (12 when left out, at most 36).",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "query": "revenueCohorts",
+    "title": "Revenue cohorts",
+    "description": "Subscriptions grouped by the month they first counted, with what each cohort keeps month by month. params {months?}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "months": {
+          "type": "number",
+          "description": "How many months of cohorts, 12 when left out, at most 36"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "months",
+            "name": "months",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "allQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 5000}"
+      }
+    },
+    {
+      "id": "mrrs",
+      "type": "records.query",
+      "title": "Every subscription's MRR",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmMrr"
+      }
+    },
+    {
+      "id": "movQ",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{sort: [{field: \"at\"}], limit: 5000}"
+      }
+    },
+    {
+      "id": "movs",
+      "type": "records.query",
+      "title": "The movements",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmMrrMovement"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "answer",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let n = int(months ?? 0) \u003e 0 ? min(int(months), 36) : 12;\nlet base = date(string(clock)[0:7] + \"-01\");\nlet start = base.AddDate(0, 1 - n, 0).Format(\"2006-01\");\n      let ms = movs ?? [];\nlet groups = groupBy(filter(mrrs ?? [], string(#.cohort ?? \"\") \u003e= start \u0026\u0026 string(#.cohort ?? \"\") != \"\"), string(#.cohort));\nlet ks = sort(keys(groups));\n{cohorts: map(ks, {\n  let c = #;\n  let subs = groups[c];\n  let ids = map(subs, string(._id));\n  let mine = filter(ms, string(.subscription) in ids);\n  let firsts = filter(mine, .kind == \"new\");\n  let span = int((base.Year() - date(c + \"-01\").Year()) * 12 + int(base.Month()) - int(date(c + \"-01\").Month()));\n  ({cohort: c, subscriptions: len(subs), mrr: dec(decSum(firsts, \"to\"), 2),\n    months: map(0..span, {\n      let m = date(c + \"-01\").AddDate(0, #, 0).Format(\"2006-01\");\n      let upto = filter(mine, string(.month) \u003c= m);\n      let live = filter(map(ids, { let s = #; let mm = filter(upto, .subscription == s); len(mm) \u003e 0 ? string(mm[len(mm) - 1].to ?? \"0\") : \"0\" }), decCmp(#, 0) \u003e 0);\n      ({month: m, subscriptions: len(live), mrr: dec(decSum(live), 2)})\n    })})\n})}"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let cs = answer.cohorts ?? [];\n{cohorts: cs, rows: map(cs, { let lm = len(#.months) \u003e 0 ? #.months[len(#.months) - 1] : {subscriptions: 0, mrr: \"0.00\"};\n  ({cohort: #.cohort, started: #.subscriptions, startMrr: #.mrr, now: lm.subscriptions, mrrNow: lm.mrr,\n    kept: decCmp(#.mrr, 0) \u003e 0 ? float(decDiv(lm.mrr, #.mrr, 4)) : 0.0}) })}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "type": "json",
+            "description": "{cohorts: [{cohort, subscriptions, mrr, months: [{month, subscriptions, mrr}]}], rows: [{cohort, started, startMrr, now, mrrNow, kept (a fraction)}]}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "allQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mrrs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "movQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "movs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "months"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "months"
+      }
+    },
+    {
+      "from": {
+        "node": "mrrs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "mrrs"
+      }
+    },
+    {
+      "from": {
+        "node": "movs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "movs"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "result",
+        "pin": "answer"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

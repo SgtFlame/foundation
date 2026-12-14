@@ -1,0 +1,36 @@
+{
+  "name": "Document seen",
+  "description": "Which version of a space's or channel's document one person has seen (forge 68r-1), kept by nexus.space.docSeen and nexus.channel.docSeen: its id is s-<space>-<user> or c-<channel>-<user>; each person sees only their own.",
+  "owner": "app:nexus",
+  "titleField": "of",
+  "fields": [
+    {
+      "id": "of",
+      "name": "Of",
+      "type": "text",
+      "required": true,
+      "description": "space:<id> or channel:<id>"
+    },
+    {
+      "id": "user",
+      "name": "User",
+      "type": "relation",
+      "relation": {
+        "entity": "user"
+      },
+      "required": true
+    },
+    {
+      "id": "at",
+      "name": "Seen version",
+      "type": "dateTime",
+      "description": "The document's docAt when it was seen"
+    }
+  ],
+  "access": {
+    "read": "principal.kind != 'user' || string(record.user) == principal.user",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && string(record.user) == principal.user)"
+  }
+}

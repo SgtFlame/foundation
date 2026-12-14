@@ -35,6 +35,14 @@ func FollowSaves(ctx context.Context, root string, events volumeservice.FileEven
 	})
 }
 
+// tenantOr is tenant, or the default tenant for none.
+func tenantOr(tenant uint64) uint64 {
+	if tenant == 0 {
+		return features.LocalTenantID
+	}
+	return tenant
+}
+
 // MarkSaved sends page.saved for one page: record.update of lastSavedAt,
 // hash and links (the pages it links to, which backlinks read, forge
 // 35a-3), refused quietly when the page has no record (a file made by
@@ -49,7 +57,7 @@ func MarkSaved(ctx context.Context, b *bus.Bus, s Saved, at time.Time) {
 	if links == nil {
 		links = []string{}
 	}
-	args := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipalFor(features.LocalTenantID, "docs")}
+	args := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipalFor(tenantOr(s.Tenant), "docs")}
 	// Who edited since the last version (forge 35b-4): its next version's
 	// authors, added once each, before the hash that keeps a version
 	if len(s.By) > 0 {

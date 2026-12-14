@@ -2,6 +2,10 @@
 import AddIcon from '@mui/icons-material/Add'
 import CircleIcon from '@mui/icons-material/Circle'
 import LinkOffIcon from '@mui/icons-material/LinkOff'
+// Messaging's communities and badges (forge 68j), and blocking a guest (68c)
+import BlockIcon from '@mui/icons-material/Block'
+import MilitaryTechIcon from '@mui/icons-material/MilitaryTech'
+import SaveIcon from '@mui/icons-material/Save'
 // Block mode's slash menu (forge 35c-2)
 import NotesIcon from '@mui/icons-material/Notes'
 import TitleIcon from '@mui/icons-material/Title'
@@ -50,6 +54,9 @@ import CompareArrowsIcon from '@mui/icons-material/CompareArrows'
 // Meetings (forge 18e)
 import RecordVoiceOverIcon from '@mui/icons-material/RecordVoiceOver'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
+// CSV import's buttons (forge 62k-4)
+import UploadIcon from '@mui/icons-material/Upload'
+import FactCheckIcon from '@mui/icons-material/FactCheck'
 // Discussions (forge 18c)
 import FormatQuoteIcon from '@mui/icons-material/FormatQuote'
 import DoneAllIcon from '@mui/icons-material/DoneAll'
@@ -63,6 +70,12 @@ import DownloadIcon from '@mui/icons-material/Download'
 import SportsEsportsIcon from '@mui/icons-material/SportsEsports'
 import LabelIcon from '@mui/icons-material/Label'
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts'
+// Messaging's Access tab (forge 68f-2)
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings'
+import HowToRegIcon from '@mui/icons-material/HowToReg'
+import LockIcon from '@mui/icons-material/Lock'
+import PersonRemoveIcon from '@mui/icons-material/PersonRemove'
+import PinIcon from '@mui/icons-material/Pin'
 import ForumIcon from '@mui/icons-material/Forum'
 import MarkEmailUnreadIcon from '@mui/icons-material/MarkEmailUnread'
 import AttachFileIcon from '@mui/icons-material/AttachFile'
@@ -154,6 +167,31 @@ import CropLandscapeIcon from '@mui/icons-material/CropLandscape'
 import CropFreeIcon from '@mui/icons-material/CropFree'
 // Scheduled reports in the Dashboards app (forge 48b-2c)
 import ScheduleSendIcon from '@mui/icons-material/ScheduleSend'
+import PublicIcon from '@mui/icons-material/Public'
+import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
+import AddLinkIcon from '@mui/icons-material/AddLink'
+import SummarizeIcon from '@mui/icons-material/Summarize'
+import MarkEmailReadIcon from '@mui/icons-material/MarkEmailRead'
+import TravelExploreIcon from '@mui/icons-material/TravelExplore'
+
+// The Workflows app (forge 50b)
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
+import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import PendingIcon from '@mui/icons-material/Pending'
+import PublishIcon from '@mui/icons-material/Publish'
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutlineOutlined'
+import TuneIcon from '@mui/icons-material/Tune'
+// Sales sequences (forge 62e-6)
+import ForwardToInboxIcon from '@mui/icons-material/ForwardToInbox'
+import PaidIcon from '@mui/icons-material/Paid'
+import GroupAddIcon from '@mui/icons-material/GroupAdd'
+import LogoutIcon from '@mui/icons-material/Logout'
+// A space's Library (forge 68s-3)
+import LocalLibraryIcon from '@mui/icons-material/LocalLibrary'
+import FolderSpecialIcon from '@mui/icons-material/FolderSpecial'
+import FolderOpenIcon from '@mui/icons-material/FolderOpen'
+import FindInPageIcon from '@mui/icons-material/FindInPage'
+import SearchOffIcon from '@mui/icons-material/SearchOff'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
@@ -218,6 +256,11 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   sports_esports: SportsEsportsIcon,
   label: LabelIcon,
   manage_accounts: ManageAccountsIcon,
+  admin_panel_settings: AdminPanelSettingsIcon,
+  how_to_reg: HowToRegIcon,
+  lock: LockIcon,
+  person_remove: PersonRemoveIcon,
+  pin: PinIcon,
   forum: ForumIcon,
   mark_email_unread: MarkEmailUnreadIcon,
   attach_file: AttachFileIcon,
@@ -243,9 +286,20 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   group: GroupIcon,
   link: LinkIcon,
   link_off: LinkOffIcon,
+  block: BlockIcon,
+  military_tech: MilitaryTechIcon,
+  save: SaveIcon,
+  public: PublicIcon, // a client's social account (forge 66d-5)
+  hourglass_empty: HourglassEmptyIcon,
+  add_link: AddLinkIcon,
+  summarize: SummarizeIcon,
+  mark_email_read: MarkEmailReadIcon,
+  travel_explore: TravelExploreIcon, // company research (forge 63l-3)
   undo: UndoIcon,
   record_voice_over: RecordVoiceOverIcon,
   upload_file: UploadFileIcon,
+  upload: UploadIcon,
+  fact_check: FactCheckIcon,
   dashboard: DashboardIcon,
   dns: DnsIcon,
   inventory_2: Inventory2Icon,
@@ -294,6 +348,21 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   crop_landscape: CropLandscapeIcon,
   crop_free: CropFreeIcon,
   schedule_send: ScheduleSendIcon,
+  forward_to_inbox: ForwardToInboxIcon,
+  paid: PaidIcon,
+  group_add: GroupAddIcon,
+  logout: LogoutIcon,
+  auto_awesome: AutoAwesomeIcon,
+  check_circle: CheckCircleIcon,
+  pending: PendingIcon,
+  publish: PublishIcon,
+  remove_circle_outline: RemoveCircleOutlineIcon,
+  tune: TuneIcon,
+  local_library: LocalLibraryIcon,
+  folder_special: FolderSpecialIcon,
+  folder_open: FolderOpenIcon,
+  find_in_page: FindInPageIcon,
+  search_off: SearchOffIcon,
 }
 
 // An icon by name, as a component for places that take one (the Editors view)

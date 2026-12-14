@@ -1,0 +1,462 @@
+{
+  "id": "fn-gtm-mayEmail",
+  "name": "May we email them?",
+  "description": "Whether marketing email for a topic may go to a contact now (forge 62b-1), read at the moment it is asked: the contact has an email address, its latest consent for the topic is granted with basis consent (legitimate interest never counts), and neither its address nor its domain is suppressed. Gives ok, the reason, the address and the deciding consent's id.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "contact",
+            "type": "string",
+            "description": "The CRM contact's id"
+          },
+          {
+            "id": "topic",
+            "type": "string",
+            "description": "The topic's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "person",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "consentQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {contact: string(contact ?? \"\")}, limit: 500}"
+      }
+    },
+    {
+      "id": "consents",
+      "type": "records.query",
+      "title": "Its consents",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmConsent"
+      }
+    },
+    {
+      "id": "addr",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let e = lower(trim(string(person?.email ?? \"\")));\nlet parts = split(e, \"@\");\n{email: e, domain: len(parts) == 2 ? parts[1] : \"\"}"
+      }
+    },
+    {
+      "id": "supQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {value: addr.email == \"\" ? \"-\" : addr.email}, limit: 1}"
+      }
+    },
+    {
+      "id": "supAddr",
+      "type": "records.query",
+      "title": "Whether the address is suppressed",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmSuppression"
+      }
+    },
+    {
+      "id": "domQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {value: addr.domain == \"\" ? \"-\" : addr.domain}, limit: 1}"
+      }
+    },
+    {
+      "id": "supDom",
+      "type": "records.query",
+      "title": "Whether the domain is suppressed",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmSuppression"
+      }
+    },
+    {
+      "id": "judge",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let mine = sortBy(filter(found ?? [], {string(#.topic ?? \"\") == string(topic ?? \"\") \u0026\u0026 string(#.basis ?? \"consent\") == \"consent\"}), {string(#.at ?? \"\") + string(#._id)}, \"desc\");\nlet latest = len(mine) \u003e 0 ? mine[0] : nil;\nlet reason = person == nil ? \"there is no contact \" + string(contact ?? \"\")\n  : addr.email == \"\" ? \"the contact has no email address\"\n  : len(byAddr ?? []) \u003e 0 ? addr.email + \" is suppressed (\" + string(byAddr[0].reason) + \")\"\n  : len(byDomain ?? []) \u003e 0 ? addr.domain + \" is suppressed (\" + string(byDomain[0].reason) + \")\"\n  : latest == nil ? \"the contact never consented to this topic\"\n  : latest.state == \"withdrawn\" ? \"the contact withdrew consent on \" + string(latest.at)\n  : latest.state == \"pending\" ? \"the contact has not confirmed the subscription yet\"\n  : \"\";\n{ok: reason == \"\", reason: reason == \"\" ? \"consent granted on \" + string(latest.at) : reason, email: addr.email, consent: latest == nil ? \"\" : string(latest._id)}"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "judge.ok"
+      }
+    },
+    {
+      "id": "reason",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "judge.reason"
+      }
+    },
+    {
+      "id": "email",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "judge.email"
+      }
+    },
+    {
+      "id": "consent",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "judge.consent"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "ok",
+            "type": "bool",
+            "description": "Whether marketing email for the topic may go to the contact now"
+          },
+          {
+            "id": "reason",
+            "type": "string",
+            "description": "Why, in a few words"
+          },
+          {
+            "id": "email",
+            "type": "string",
+            "description": "The contact's address, lowercased"
+          },
+          {
+            "id": "consent",
+            "type": "string",
+            "description": "The deciding consent's id, empty when there is none"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "person",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "consentQ",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "consentQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "record"
+      },
+      "to": {
+        "node": "addr",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supQ",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "supQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supAddr",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "domQ",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "domQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "supDom",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "consents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "topic"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "topic"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "record"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "addr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "addr"
+      }
+    },
+    {
+      "from": {
+        "node": "supAddr",
+        "pin": "records"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "byAddr"
+      }
+    },
+    {
+      "from": {
+        "node": "supDom",
+        "pin": "records"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "byDomain"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reason",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "email",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "judge",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consent",
+        "pin": "judge"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "ok"
+      }
+    },
+    {
+      "from": {
+        "node": "reason",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "reason"
+      }
+    },
+    {
+      "from": {
+        "node": "email",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "email"
+      }
+    },
+    {
+      "from": {
+        "node": "consent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "consent"
+      }
+    }
+  ]
+}

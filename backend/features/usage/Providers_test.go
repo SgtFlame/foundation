@@ -131,3 +131,26 @@ func TestCapturedCallsKeepTheirText(t *testing.T) {
 		t.Fatalf("captures %+v (the expired one should be purged)", caps)
 	}
 }
+
+// A charge keeps the price its caller gives, unless the catalog prices
+// the provider's model.
+func TestCharge(t *testing.T) {
+	gdb, err := db.Open(db.WithPath(filepath.Join(t.TempDir(), "test.db")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Migrate(gdb, Models()...); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRecorder(StoreIn(gdb), func(context.Context) (aisettings.Models, error) { return aisettings.Models{}, nil }, NewEvents(), nil)
+	args := features.ServiceArgs{Principal: features.LocalPrincipal()}
+	r.Charge(args.CallContext(), "web-search", "searchtest.web", "search", 200, time.Now(), 5000, "")
+	r.Close()
+	var recs []Record
+	if err := gdb.Find(&recs).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 1 || recs[0].Feature != "web-search" || recs[0].ModelName != "search" || recs[0].CostMicros != 5000 || recs[0].Currency != "USD" || recs[0].Status != 200 {
+		t.Fatalf("%+v", recs)
+	}
+}

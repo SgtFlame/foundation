@@ -1,0 +1,1 @@
+**Space documents** (forge 68r-1, `documentation/Nexus.md` › *Changed in forge 68r-1*): a Nexus space's or channel's document is edited only in its `nexusDoc` room, whose saves the app commits with who and when, and read through `nexus.doc`; draw it with `doc.pinnedHeader`, marking it seen on `expand`.

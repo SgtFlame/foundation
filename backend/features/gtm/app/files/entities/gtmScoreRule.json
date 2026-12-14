@@ -1,0 +1,72 @@
+{
+  "id": "gtmScoreRule",
+  "name": "Scoring rule",
+  "owner": "app:gtm",
+  "description": "A lead scoring rule (forge 62b-4): when something happens to a contact (a form submitted, an activity logged, a lifecycle stage reached, a topic granted), optionally only a given form, activity type, stage or topic, the contact's score gains its points (negative points take some away). A rule counts once per contact and thing that happened; changing a rule does not score past events again.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What the rule rewards, such as Booked a demo",
+      "required": true,
+      "searchable": true
+    },
+    {
+      "id": "on",
+      "name": "When",
+      "type": "enum",
+      "description": "What happens: form (a form is submitted), activity (an activity is logged), stage (a lifecycle stage is reached) or consent (a topic is granted)",
+      "options": [
+        {
+          "id": "form",
+          "name": "A form is submitted"
+        },
+        {
+          "id": "activity",
+          "name": "An activity is logged"
+        },
+        {
+          "id": "stage",
+          "name": "A stage is reached"
+        },
+        {
+          "id": "consent",
+          "name": "A topic is granted"
+        }
+      ],
+      "required": true,
+      "default": "activity"
+    },
+    {
+      "id": "match",
+      "name": "Only",
+      "type": "text",
+      "description": "Only this form's id, activity type (call, email, meeting, message, note), stage (subscriber, lead, qualified, opportunity, customer, churned) or topic's id; empty for any"
+    },
+    {
+      "id": "points",
+      "name": "Points",
+      "type": "number",
+      "description": "The points it adds; negative to take some away",
+      "required": true,
+      "default": 10
+    },
+    {
+      "id": "active",
+      "name": "Active",
+      "type": "bool",
+      "description": "Whether it scores new events",
+      "default": true
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_on",
+      "fields": [
+        "on"
+      ]
+    }
+  ]
+}

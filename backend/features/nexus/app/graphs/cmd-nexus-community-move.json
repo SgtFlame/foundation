@@ -1,0 +1,988 @@
+{
+  "id": "cmd-nexus-community-move",
+  "name": "nexus.community.move",
+  "description": "A community (forge 68j-1) groups spaces of one tenant, or of the global tenant for every Axiom member, under one name, drawn as one block; its spaces are its cohorts. Moves a person (args.user) from one of the target community's spaces (args.from) to another (args.to) with args.role (viewer, writer or moderator; their role in from when left out), in one commit: their membership of from goes, one of to is made or changed. What they wrote stays where they wrote it. Only someone moderating both spaces (their owner or a moderator) moves people; only to's owner makes moderators; nobody moves a space's owner.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "community.move",
+    "title": "Move to cohort",
+    "description": "A community (forge 68j-1) groups spaces of one tenant, or of the global tenant for every Axiom member, under one name, drawn as one block; its spaces are its cohorts. Moves a person (args.user) from one of the target community's spaces (args.from) to another (args.to) with args.role (viewer, writer or moderator; their role in from when left out), in one commit: their membership of from goes, one of to is made or changed. What they wrote stays where they wrote it. Only someone moderating both spaces (their owner or a moderator) moves people; only to's owner makes moderators; nobody moves a space's owner.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "user": {
+          "type": "string",
+          "description": "The person's user id"
+        },
+        "from": {
+          "type": "string",
+          "description": "The space they leave"
+        },
+        "to": {
+          "type": "string",
+          "description": "The space they join"
+        },
+        "role": {
+          "type": "string",
+          "description": "Their role in it: viewer, writer or moderator"
+        }
+      },
+      "required": [
+        "user",
+        "from",
+        "to"
+      ]
+    },
+    "area": "rec",
+    "targetType": "nexusCommunity",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "fromId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args?.from ?? \"none\")"
+      }
+    },
+    {
+      "id": "toId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args?.to ?? \"none\")"
+      }
+    },
+    {
+      "id": "spFrom",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "spTo",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "theirFromId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "fid + \"-\" + string(args?.user ?? \"\")"
+      }
+    },
+    {
+      "id": "theirFrom",
+      "type": "records.get",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "theirToId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "tid + \"-\" + string(args?.user ?? \"\")"
+      }
+    },
+    {
+      "id": "theirTo",
+      "type": "records.get",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "myFromId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "fid + \"-\" + me"
+      }
+    },
+    {
+      "id": "myFrom",
+      "type": "records.get",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "myToId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "tid + \"-\" + me"
+      }
+    },
+    {
+      "id": "myTo",
+      "type": "records.get",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let u = string(args?.user ?? \"\");\nlet f = string(args?.from ?? \"\");\nlet t = string(args?.to ?? \"\");\nlet r0 = string(args?.role ?? \"\");\nlet role = r0 == \"\" ? (string(theirFrom?.role ?? \"writer\") in [\"viewer\", \"writer\", \"moderator\"] ? string(theirFrom?.role ?? \"writer\") : \"writer\") : r0;\nlet ids = map(state?.spaces ?? [], string(#));\nlet modFrom = kind == \"user\" \u0026\u0026 (string(spFrom?.owner ?? \"\") == me || string(myFrom?.role ?? \"\") in [\"owner\", \"moderator\"]);\nlet modTo = kind == \"user\" \u0026\u0026 (string(spTo?.owner ?? \"\") == me || string(myTo?.role ?? \"\") in [\"owner\", \"moderator\"]);\nlet ownsTo = kind == \"user\" \u0026\u0026 (string(spTo?.owner ?? \"\") == me || string(myTo?.role ?? \"\") == \"owner\");\n{problem: state == nil ? \"there is no community \" + target : u == \"\" || f == \"\" || t == \"\" ? \"name the person, the cohort they leave and the cohort they join\" : f == t ? \"they would leave and join the same space\" : !(f in ids) || !(t in ids) ? \"both cohorts must be spaces of the community\" : spFrom == nil || spTo == nil || (spTo.archived ?? false) ? \"there is no such space\" : !(modFrom \u0026\u0026 modTo) ? \"only someone moderating both spaces moves people between them\" : theirFrom == nil || string(theirFrom.status ?? \"active\") == \"requested\" ? \"they are not in the space they leave\" : string(theirFrom.role ?? \"\") == \"owner\" ? \"the space's owner stays in it\" : theirTo != nil \u0026\u0026 string(theirTo.role ?? \"\") == \"owner\" ? \"they own the space they join\" : !(role in [\"viewer\", \"writer\", \"moderator\"]) ? \"a cohort's role is viewer, writer or moderator\" : role == \"moderator\" \u0026\u0026 !ownsTo ? \"only the space's owner makes moderators\" : \"\",\n leave: [{id: theirFrom?._id ?? \"\"}],\n make: theirTo == nil ? [{id: t + \"-\" + u, values: {space: t, user: u, role: role, via: \"community\", status: \"active\", private: spTo?.private ?? false, owner: spTo?.owner}}] : [],\n change: theirTo != nil ? [{id: theirTo._id, set: {role: role, status: \"active\", via: \"community\"}}] : []}\n"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "seq",
+      "type": "flow.sequence",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "count": 3
+      }
+    },
+    {
+      "id": "w0List",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.leave ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "Leave the old cohort",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0Id",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0W",
+      "type": "records.delete",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "w1List",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.make ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1",
+      "type": "flow.forEach",
+      "title": "Join the new one",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "w1Id",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w1W",
+      "type": "records.create",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "w1V",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w2List",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "expr": "plan.change ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w2",
+      "type": "flow.forEach",
+      "title": "Or change the membership they had",
+      "position": {
+        "x": 2720,
+        "y": 400
+      }
+    },
+    {
+      "id": "w2Id",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 600
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w2W",
+      "type": "records.update",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "w2V",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 800
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "fromId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "toId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "fromId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spFrom",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "toId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spTo",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "fromId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "theirFromId",
+        "pin": "fid"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "theirFromId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "theirFromId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "theirFrom",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "toId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "theirToId",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "theirToId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "theirToId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "theirTo",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "fromId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "myFromId",
+        "pin": "fid"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "myFromId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "myFromId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "myFrom",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "toId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "myToId",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "myToId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "myToId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "myTo",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spFrom",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "spFrom"
+      }
+    },
+    {
+      "from": {
+        "node": "spTo",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "spTo"
+      }
+    },
+    {
+      "from": {
+        "node": "theirFrom",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "theirFrom"
+      }
+    },
+    {
+      "from": {
+        "node": "theirTo",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "theirTo"
+      }
+    },
+    {
+      "from": {
+        "node": "myFrom",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "myFrom"
+      }
+    },
+    {
+      "from": {
+        "node": "myTo",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "myTo"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0List",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0List",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0Id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1List",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1List",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1Id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w1W",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1W",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1V",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1V",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1W",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2List",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "w2",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w2List",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w2Id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w2W",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w2Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2W",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w2V",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w2V",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2W",
+        "pin": "set"
+      }
+    }
+  ]
+}

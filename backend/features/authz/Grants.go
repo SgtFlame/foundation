@@ -177,6 +177,8 @@ func GrantableOn(role Role, resource string) bool {
 		return false
 	case role.TenantID != 0 && path[0] != Resource("tenant", role.TenantID):
 		return false
+	case role.Pinned != 0 && path[0] != Resource("tenant", role.Pinned):
+		return false
 	case role.App != "":
 		// An app's role: on the tenant, or on the app and below
 		return len(path) == 1 || path[1] == "app:"+role.App

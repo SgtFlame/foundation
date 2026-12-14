@@ -1,0 +1,116 @@
+{
+  "id": "fn-gtm-topics",
+  "name": "The topics",
+  "description": "The topics people subscribe to (forge 62b-4), with each one's id, name, status, whether it asks for double opt-in and its consent text, for the chat to name a topic to gtm.mayEmail and gtm.addConsent.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 200}"
+      }
+    },
+    {
+      "id": "topics",
+      "type": "records.query",
+      "title": "The topics",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmTopic"
+      }
+    },
+    {
+      "id": "list",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(sortBy(found ?? [], {string(#.name ?? \"\")}), {{id: string(#._id), name: string(#.name ?? \"\"), status: string(#.status ?? \"active\"), doubleOptIn: #.doubleOptIn != false, shown: string(#.shown ?? \"\")}})"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "topics",
+            "type": "json",
+            "description": "[{id, name, status, doubleOptIn, shown}]"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "topics",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "topics",
+        "pin": "records"
+      },
+      "to": {
+        "node": "list",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "topics"
+      }
+    }
+  ]
+}

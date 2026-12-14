@@ -1,7 +1,7 @@
 {
   "id": "nexus-onMention",
   "name": "An agent was mentioned",
-  "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent (job id mention-\u003cmessage\u003e-\u003cagent\u003e), which runs the agent as itself and posts its answer in the message's thread. Messages agents write mention no agent into running, so agents never answer each other in a loop. It hears the app's own messages too (forge 26j-3c), so an outside author naming @\u003cagent\u003e through a bridge runs it.",
+  "description": "Runs each agent a new message mentions that is a member of its channel (forge 28m), as the app: enqueues nexus-agentRun once per message and agent (job id mention-\u003cmessage\u003e-\u003cagent\u003e), which runs the agent as itself and posts its answer in the message's thread. Messages agents write mention no agent into running, so agents never answer each other in a loop. It hears the app's own messages too (forge 26j-3c), so an outside author naming @\u003cagent\u003e through a bridge runs it. Forge 49b-1: a member asking a mentioned agent to take the work on (/assign, or take this, it, on or over) enqueues nexus-takeOn as that agent (job id take-\u003cmessage\u003e-\u003cagent\u003e) instead, which makes it an assignment homed in the thread; an agent that already holds an assignment in the thread (a message of its with an assignment card) is not run, since nexus-onAssignmentReply passes replies on to the assignment.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -57,6 +57,54 @@
       }
     },
     {
+      "id": "rootId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let r = record ?? {}; string(r.parent ?? \"\") != \"\" ? string(r.parent) : id"
+      }
+    },
+    {
+      "id": "rootMsg",
+      "type": "records.get",
+      "title": "The thread's first message",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "tq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {parent: rootId}, limit: 500}"
+      }
+    },
+    {
+      "id": "replies",
+      "type": "records.query",
+      "title": "The thread's replies",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -65,7 +113,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let r = record ?? {};\nlet mentioned = r.mentions ?? [];\nlet byAgent = string(r.agent ?? \"\") != \"\" || (r.deleted ?? false);\nlet agents = byAgent ? [] : map(filter(members ?? [], string(#.agent ?? \"\") != \"\" \u0026\u0026 string(#.agent) in mentioned), string(#.agent));\nmap(agents, ({id: \"mention-\" + id + \"-\" + #, inputs: {message: id, agent: #}}))"
+        "expr": "let r = record ?? {};\nlet mentioned = r.mentions ?? [];\nlet byAgent = string(r.agent ?? \"\") != \"\" || (r.deleted ?? false);\nlet agents = byAgent ? [] : map(filter(members ?? [], string(#.agent ?? \"\") != \"\" \u0026\u0026 string(#.agent) in mentioned), string(#.agent));\nlet lt = lower(string(r.text ?? \"\"));\nlet asker = string(r.author ?? \"\") != \"\" ? string(r.author) : string(r.standing ?? \"\") == \"member\" ? string(r.linkedUser ?? \"\") : \"\";\nlet wantsTake = asker != \"\" \u0026\u0026 !(r.proposed ?? false) \u0026\u0026 (hasPrefix(trim(lt), \"/assign\") || lt matches \"(^|[^a-z])take (this|it|on|over)([^a-z]|$)\");\nlet thread = concat(rootMsg == nil ? [] : [rootMsg], replies ?? []);\nlet holding = map(filter(thread, string(#.agent ?? \"\") != \"\" \u0026\u0026 string((#.card ?? {}).kind ?? \"\") == \"assignment\"), string(#.agent));\nlet free = filter(agents, !(# in holding));\nlet t = trim(string(r.text ?? \"\"));\nlet ci = indexOf(t, \":\");\nlet t1 = trim(split(ci \u003e= 0 \u0026\u0026 ci \u003c 80 \u0026\u0026 trim(t[ci + 1:]) != \"\" ? t[ci + 1:] : t, \"\\n\")[0]);\nlet title = len(t1) \u003e 80 ? t1[:80] + \"…\" : t1;\nlet goal = rootId != id \u0026\u0026 rootMsg != nil ? string(rootMsg.text ?? \"\") + \"\\n\\n\" + t : t;\nlet link = \"workbench:nexusChannel/\" + cid + \"?message=\" + rootId;\n{runs: wantsTake ? [] : map(free, ({id: \"mention-\" + id + \"-\" + #, inputs: {message: id, agent: #}})),\n takes: wantsTake ? map(free, ({id: \"take-\" + id + \"-\" + #, as: #, inputs: {message: id, agent: #, channel: cid, root: rootId, goal: goal, title: title, asker: asker, link: link}})) : []}"
       }
     },
     {
@@ -73,7 +121,7 @@
       "type": "flow.forEach",
       "title": "Each mentioned agent",
       "position": {
-        "x": 1700,
+        "x": 2040,
         "y": 0
       }
     },
@@ -81,7 +129,7 @@
       "id": "jobId",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       },
       "config": {
@@ -93,7 +141,7 @@
       "id": "inputs",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 200
       },
       "config": {
@@ -106,11 +154,92 @@
       "type": "jobs.enqueue",
       "title": "Run it as a job",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 0
       },
       "config": {
         "graph": "nexus-agentRun"
+      }
+    },
+    {
+      "id": "runs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.runs"
+      }
+    },
+    {
+      "id": "takes",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.takes"
+      }
+    },
+    {
+      "id": "eachTake",
+      "type": "flow.forEach",
+      "title": "Each agent asked to take it on",
+      "position": {
+        "x": 2380,
+        "y": 400
+      }
+    },
+    {
+      "id": "takeId",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.id"
+      }
+    },
+    {
+      "id": "takeAs",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.as"
+      }
+    },
+    {
+      "id": "takeInputs",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.inputs"
+      }
+    },
+    {
+      "id": "take",
+      "type": "jobs.enqueue",
+      "title": "Take it on, as the agent",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-takeOn"
       }
     }
   ],
@@ -191,8 +320,208 @@
         "pin": "value"
       },
       "to": {
+        "node": "runs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "runs",
+        "pin": "value"
+      },
+      "to": {
         "node": "each",
         "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "takes",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "eachTake",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "takes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachTake",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachTake",
+        "pin": "item"
+      },
+      "to": {
+        "node": "takeId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachTake",
+        "pin": "item"
+      },
+      "to": {
+        "node": "takeAs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachTake",
+        "pin": "item"
+      },
+      "to": {
+        "node": "takeInputs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachTake",
+        "pin": "body"
+      },
+      "to": {
+        "node": "take",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "takeId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "take",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "takeAs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "take",
+        "pin": "as"
+      }
+    },
+    {
+      "from": {
+        "node": "takeInputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "take",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "rootId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "rootId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "rootId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rootMsg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "rootId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tq",
+        "pin": "rootId"
+      }
+    },
+    {
+      "from": {
+        "node": "tq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "replies",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "rootMsg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rootMsg"
+      }
+    },
+    {
+      "from": {
+        "node": "replies",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "replies"
+      }
+    },
+    {
+      "from": {
+        "node": "rootId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rootId"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "cid"
       }
     },
     {

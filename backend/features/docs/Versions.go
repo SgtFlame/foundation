@@ -199,7 +199,7 @@ func (d Deps) pageAndFile(args features.ServiceArgs, pageID, access string) (map
 	if !MayPage(args.Context(), args.Principal, volume, page, access) {
 		return nil, "", fmt.Errorf("you may not %s page %s", map[string]string{"read": "read", "write": "change"}[access], pageID)
 	}
-	dir, err := VolumeDir(d.Root, volume)
+	dir, err := VolumeDir(d.Root, args.Principal, volume)
 	if err != nil {
 		return nil, "", fmt.Errorf("there is no page %s", pageID)
 	}

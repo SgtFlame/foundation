@@ -3,6 +3,7 @@ package kbtools
 import (
 	"context"
 	"encoding/json"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,7 +18,9 @@ import (
 // kb.read reads a document as its derived Markdown, so a citation's lines
 // are lines of that Markdown; kb.edit refuses a document (forge 35a-1).
 func TestReadDocument(t *testing.T) {
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	_ = os.MkdirAll(filepath.Join(root, "v"), 0o755)
 	_ = os.WriteFile(filepath.Join(root, "v", volumeservice.MarkerFile), []byte(`{"id":"1"}`), 0o644)
 	_ = os.WriteFile(filepath.Join(root, "v", "sop.doc.json"), []byte(`{"format":1,"doc":{"type":"doc","content":[`+
@@ -25,7 +28,7 @@ func TestReadDocument(t *testing.T) {
 		`{"type":"paragraph","content":[{"type":"text","text":"Ask a lead."}]}]}}`), 0o644)
 	reg := extensions.NewRegistry()
 	reg.Declare(tools.Tools)
-	Contribute(reg, func() Deps { return Deps{Root: root} })
+	Contribute(reg, func() Deps { return Deps{Root: base} })
 	byID := map[string]tools.Tool{}
 	for _, tool := range tools.Tools.All(reg) {
 		byID[tool.ID] = tool

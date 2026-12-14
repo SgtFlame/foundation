@@ -1,0 +1,396 @@
+{
+  "id": "workflows-onRevenue",
+  "name": "Subscription revenue moved (workflows)",
+  "description": "When the Go to market app records an MRR movement (forge 62i-2), starts the workflows whose revenue trigger listens to its kind (new, expansion, contraction, churn, reactivation, or any), as the app, with {event, id, company: {id, name}, movement} as their trigger data.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:workflows",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmMrrMovement",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "companyId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.company ?? \"\")"
+      }
+    },
+    {
+      "id": "company",
+      "type": "records.get",
+      "title": "Its company",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "Which trigger, and its data",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{fire: record != nil \u0026\u0026 string(record?.kind ?? \"\") != \"\", kind: \"trigger.revenue\", key: \"\", event: string(record?.kind ?? \"\"), source: string(id) + \"-\" + string(seq),\n data: {event: string(record?.kind ?? \"\"), id: string(id),\n   company: {id: string(record?.company ?? \"\"), name: string(co?.name ?? record?.label ?? \"\")},\n   movement: {kind: record?.kind, from: record?.from, to: record?.to, delta: record?.delta, currency: record?.currency, item: record?.item,\n     subscription: record?.subscription, month: record?.month, at: record?.at, fromTrial: record?.fromTrial == true, label: record?.label}}}"
+      }
+    },
+    {
+      "id": "go",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.fire"
+      }
+    },
+    {
+      "id": "goIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "pKind",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.kind"
+      }
+    },
+    {
+      "id": "pKey",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "pEvent",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.event"
+      }
+    },
+    {
+      "id": "pData",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.data"
+      }
+    },
+    {
+      "id": "pSource",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.source"
+      }
+    },
+    {
+      "id": "fire",
+      "type": "flow.callGraph",
+      "title": "Start the workflows listening",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "graph": "fn-workflows-fire",
+        "inputs": [
+          {
+            "id": "kind",
+            "name": "kind",
+            "type": "string",
+            "description": "The trigger kind, such as trigger.crm"
+          },
+          {
+            "id": "key",
+            "name": "key",
+            "type": "string",
+            "description": "What it listens to, such as crmDeal or a form's id; empty for kinds without a key"
+          },
+          {
+            "id": "event",
+            "name": "event",
+            "type": "string",
+            "description": "created, updated or completed"
+          },
+          {
+            "id": "data",
+            "name": "data",
+            "type": "json",
+            "description": "The trigger data, $trigger in the run"
+          },
+          {
+            "id": "source",
+            "name": "source",
+            "type": "string",
+            "description": "The source event's id, letters, digits, - and _ (a record id and its sequence)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "runs",
+            "name": "runs",
+            "type": "json",
+            "optional": true,
+            "description": "The runs it asked for, each {workflow, run}; a workflow that is off, busy or already started for this event is refused quietly"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "companyId",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "companyId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "company",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "seq"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "seq"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "company",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "co"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "go",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "go",
+        "pin": "value"
+      },
+      "to": {
+        "node": "goIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pKind",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pEvent",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pData",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pSource",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "goIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "fire",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pKind",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fire",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "pKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fire",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "pEvent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fire",
+        "pin": "event"
+      }
+    },
+    {
+      "from": {
+        "node": "pData",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fire",
+        "pin": "data"
+      }
+    },
+    {
+      "from": {
+        "node": "pSource",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fire",
+        "pin": "source"
+      }
+    }
+  ]
+}

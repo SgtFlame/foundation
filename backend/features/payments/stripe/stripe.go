@@ -1,0 +1,899 @@
+// Package stripe is Stripe as a payments.stripe@1 type (forge 55b):
+// stripe.api, on Stripe's REST API with the standard HTTP client (no SDK;
+// Tony, 2026-12-10), pinned to one API version.
+//
+// A connection's settings are secretKey (a secret: a restricted or secret
+// key, test or live) and an optional webhookSecret (an endpoint made by
+// hand in Stripe's dashboard). Requests are form encoded with bracketed
+// keys; a keyed operation sends its key as Stripe's Idempotency-Key, so a
+// retried call makes one object. Replies are read in both shapes Stripe
+// has given since 2024 (a subscription's period on its items since basil,
+// an invoice's subscription under parent), and enums become camelCase.
+//
+// Events come both ways: pushed to the connection's hook (verified with
+// the Stripe-Signature scheme, the endpoint registered by the type's
+// Registrar, which keeps the signing secret Stripe gives once), and
+// polled from /v1/events (kept 30 days) as a watched source, newest
+// first, emitted oldest first with the newest event id as the cursor.
+//
+// Tests run against stripe/stripesim, never stripe.com.
+package stripe
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/SgtFlame/foundation/backend/features/connectors"
+	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
+	"github.com/SgtFlame/foundation/backend/features/connectors/hooks/verify"
+	"github.com/SgtFlame/foundation/backend/features/payments"
+)
+
+// TypeID is the connector type.
+const TypeID = "stripe.api"
+
+// APIVersion is the Stripe API version every request names (checked
+// 2026-12-10 at docs.stripe.com/api/versioning).
+const APIVersion = "2026-11-18.endive"
+
+// BaseURL is Stripe's API.
+const BaseURL = "https://api.stripe.com"
+
+// SettingsSchema is stripe.api's settings.
+const SettingsSchema = `{"type":"object","properties":{
+  "secretKey":{"type":"secret","title":"Secret key","description":"A Stripe secret or restricted key (sk_ or rk_, test or live) allowed to read and write customers, products, prices, Checkout sessions, payment intents, refunds, invoices, subscriptions, portal sessions, webhook endpoints and events"},
+  "webhookSecret":{"type":"secret","title":"Webhook signing secret","description":"Only for an endpoint made by hand in Stripe's dashboard (whsec_); left empty, Axiom registers its own endpoint and keeps its secret"}},
+  "required":["secretKey"]}`
+
+// Type is stripe.api.
+func Type() connectors.Type {
+	return connectors.Type{
+		ID: TypeID, Contracts: []string{payments.ContractRef}, Source: connectors.SourceBuiltin, Settings: json.RawMessage(SettingsSchema),
+		Receives: verify.Stripe,
+		Meta: connectors.Meta{Title: "Stripe", Description: "Payments through the tenant's own Stripe account: implements payments.stripe@1, customers, products and prices, Checkout sessions for one-off payments and subscriptions, refunds, Stripe invoices, subscription changes and the customer portal, with payment, invoice and subscription events pushed to Axiom's hook and polled from Stripe's event list.",
+			Tags: []string{"payments", "stripe", "billing", "subscriptions"}},
+	}
+}
+
+// Settings are what a connection resolves to.
+type Settings struct {
+	SecretKey     string `json:"secretKey"`
+	WebhookSecret string `json:"webhookSecret"`
+	HookSecret    string `json:"hookSecret"` // the registered endpoint's, kept by Foundation
+}
+
+// Options are for tests: BaseURL Stripe's address, HTTP the client, Now
+// the clock, Poll how often Watch asks for new events (30 s).
+type Options struct {
+	BaseURL string
+	HTTP    *http.Client
+	Now     func() time.Time
+	Poll    time.Duration
+}
+
+func (o Options) base() string {
+	if o.BaseURL != "" {
+		return strings.TrimRight(o.BaseURL, "/")
+	}
+	return BaseURL
+}
+
+func (o Options) now() time.Time {
+	if o.Now != nil {
+		return o.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func (o Options) client() *http.Client {
+	if o.HTTP != nil {
+		return o.HTTP
+	}
+	return &http.Client{Timeout: 60 * time.Second}
+}
+
+func (o Options) poll() time.Duration {
+	if o.Poll > 0 {
+		return o.Poll
+	}
+	return 30 * time.Second
+}
+
+// Impl is the adapter implementation.
+func Impl(o Options) adapter.Impl {
+	return adapter.Impl{Type: TypeID, Open: func(ctx adapter.Context, conn adapter.Connection) (adapter.Session, error) {
+		return Open(conn, o)
+	}, Receive: receiver{o}, Register: registrar{o}}
+}
+
+func readSettings(conn adapter.Connection) (Settings, error) {
+	var st Settings
+	if len(conn.Settings) > 0 {
+		if err := json.Unmarshal(conn.Settings, &st); err != nil {
+			return st, connectors.Errorf(connectors.CodeInvalid, "the connection's settings are not valid: %v", err)
+		}
+	}
+	return st, nil
+}
+
+// Open opens a connection's session.
+func Open(conn adapter.Connection, o Options) (*Session, error) {
+	st, err := readSettings(conn)
+	if err != nil {
+		return nil, err
+	}
+	if st.SecretKey == "" {
+		return nil, connectors.Errorf(connectors.CodeAuth, "the connection needs a Stripe secret key").NotRetryable()
+	}
+	return &Session{o: o, st: st, hc: o.client()}, nil
+}
+
+// Session is one connection's Stripe account.
+type Session struct {
+	o  Options
+	st Settings
+	hc *http.Client
+}
+
+func (x *Session) Close() error { return nil }
+
+// apiError is Stripe's error body.
+type apiError struct {
+	Error struct {
+		Type    string `json:"type"`
+		Code    string `json:"code"`
+		Message string `json:"message"`
+		Param   string `json:"param"`
+	} `json:"error"`
+}
+
+// call sends one request with the session's key and decodes the reply.
+func (x *Session) call(ctx adapter.Context, method, path string, form url.Values, key string, out any) error {
+	return do(ctx, x.o, x.hc, x.st.SecretKey, method, path, form, key, out)
+}
+
+func do(ctx adapter.Context, o Options, hc *http.Client, secret, method, path string, form url.Values, key string, out any) error {
+	u := o.base() + path
+	var body io.Reader
+	if method == http.MethodGet || method == http.MethodDelete {
+		if len(form) > 0 {
+			u += "?" + form.Encode()
+		}
+	} else {
+		body = strings.NewReader(form.Encode())
+	}
+	r, err := http.NewRequestWithContext(ctx, method, u, body)
+	if err != nil {
+		return connectors.Errorf(connectors.CodeInvalid, "%v", err)
+	}
+	r.Header.Set("Authorization", "Bearer "+secret)
+	r.Header.Set("Stripe-Version", APIVersion)
+	if body != nil {
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	if key != "" {
+		r.Header.Set("Idempotency-Key", key)
+	}
+	resp, err := hc.Do(r)
+	if err != nil {
+		return connectors.Errorf(connectors.CodeUnavailable, "Stripe cannot be reached: %v", err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode >= 300 {
+		var e apiError
+		_ = json.Unmarshal(raw, &e)
+		return errorOf(resp.StatusCode, e)
+	}
+	if out != nil {
+		if err := json.Unmarshal(raw, out); err != nil {
+			return connectors.Errorf(connectors.CodeUnavailable, "Stripe's reply is not readable: %v", err)
+		}
+	}
+	return nil
+}
+
+// errorOf maps a Stripe error to a connector error.
+func errorOf(status int, e apiError) error {
+	msg := e.Error.Message
+	if msg == "" {
+		msg = http.StatusText(status)
+	}
+	switch {
+	case status == 429:
+		return connectors.Errorf(connectors.CodeRateLimited, "Stripe asks to slow down: %s", msg)
+	case status == 401 || status == 403:
+		return connectors.Errorf(connectors.CodeAuth, "Stripe refused the key: %s", msg).NotRetryable()
+	case status == 404:
+		return connectors.Errorf(connectors.CodeNotFound, "%s", msg)
+	case status == 409 || e.Error.Type == "idempotency_error":
+		return connectors.Errorf(connectors.CodeConflict, "%s", msg)
+	case status >= 500:
+		return connectors.Errorf(connectors.CodeUnavailable, "Stripe failed: %s", msg)
+	}
+	if e.Error.Param != "" {
+		return connectors.Errorf(connectors.CodeInvalid, "Stripe refused %s: %s", e.Error.Param, msg)
+	}
+	return connectors.Errorf(connectors.CodeInvalid, "Stripe refused it: %s", msg)
+}
+
+// ref is an id Stripe gives as a string, or as an expanded object.
+type ref string
+
+func (r *ref) UnmarshalJSON(b []byte) error {
+	if len(b) > 0 && b[0] == '{' {
+		var o struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(b, &o); err != nil {
+			return err
+		}
+		*r = ref(o.ID)
+		return nil
+	}
+	if string(b) == "null" {
+		*r = ""
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	*r = ref(s)
+	return nil
+}
+
+// Camel turns a Stripe enum (requires_payment_method) into ours
+// (requiresPaymentMethod).
+func Camel(s string) string {
+	var b strings.Builder
+	up := false
+	for _, c := range s {
+		if c == '_' {
+			up = true
+			continue
+		}
+		if up {
+			c = unicode.ToUpper(c)
+			up = false
+		}
+		b.WriteRune(c)
+	}
+	return b.String()
+}
+
+// Snake turns ours back into Stripe's.
+func Snake(s string) string {
+	var b strings.Builder
+	for _, c := range s {
+		if unicode.IsUpper(c) {
+			b.WriteByte('_')
+			c = unicode.ToLower(c)
+		}
+		b.WriteRune(c)
+	}
+	return b.String()
+}
+
+// When turns Stripe's Unix seconds into RFC 3339 ("" for none).
+func When(t int64) string {
+	if t == 0 {
+		return ""
+	}
+	return time.Unix(t, 0).UTC().Format(time.RFC3339)
+}
+
+type sCustomer struct {
+	ID       string            `json:"id"`
+	Email    string            `json:"email"`
+	Name     string            `json:"name"`
+	Metadata map[string]string `json:"metadata"`
+}
+
+func (c sCustomer) ours() payments.Customer {
+	return payments.Customer{ID: c.ID, Email: c.Email, Name: c.Name, Metadata: nonEmpty(c.Metadata)}
+}
+
+type sProduct struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Active      bool   `json:"active"`
+}
+
+func (p sProduct) ours() payments.Product {
+	return payments.Product{ID: p.ID, Name: p.Name, Description: p.Description, Active: p.Active}
+}
+
+type sPrice struct {
+	ID         string `json:"id"`
+	Product    ref    `json:"product"`
+	Currency   string `json:"currency"`
+	UnitAmount int64  `json:"unit_amount"`
+	Recurring  *struct {
+		Interval      string `json:"interval"`
+		IntervalCount int    `json:"interval_count"`
+	} `json:"recurring"`
+	Nickname string `json:"nickname"`
+	Active   bool   `json:"active"`
+}
+
+func (p sPrice) ours() payments.Price {
+	out := payments.Price{ID: p.ID, Product: string(p.Product), Currency: p.Currency, UnitAmount: p.UnitAmount, Nickname: p.Nickname, Active: p.Active}
+	if p.Recurring != nil {
+		out.Recurring = &payments.Recurring{Interval: p.Recurring.Interval, IntervalCount: p.Recurring.IntervalCount}
+	}
+	return out
+}
+
+type sSession struct {
+	ID              string `json:"id"`
+	URL             string `json:"url"`
+	Mode            string `json:"mode"`
+	Status          string `json:"status"`
+	PaymentStatus   string `json:"payment_status"`
+	Customer        ref    `json:"customer"`
+	CustomerEmail   string `json:"customer_email"`
+	CustomerDetails *struct {
+		Email string `json:"email"`
+	} `json:"customer_details"`
+	PaymentIntent     ref               `json:"payment_intent"`
+	Subscription      ref               `json:"subscription"`
+	Invoice           ref               `json:"invoice"`
+	AmountTotal       int64             `json:"amount_total"`
+	Currency          string            `json:"currency"`
+	ClientReferenceID string            `json:"client_reference_id"`
+	Metadata          map[string]string `json:"metadata"`
+	ExpiresAt         int64             `json:"expires_at"`
+}
+
+func (s sSession) ours() payments.Session {
+	out := payments.Session{ID: s.ID, URL: s.URL, Mode: s.Mode, Status: s.Status, PaymentStatus: Camel(s.PaymentStatus), Customer: string(s.Customer),
+		CustomerEmail: s.CustomerEmail, PaymentIntent: string(s.PaymentIntent), Subscription: string(s.Subscription), Invoice: string(s.Invoice),
+		AmountTotal: s.AmountTotal, Currency: s.Currency, ClientReference: s.ClientReferenceID, Metadata: nonEmpty(s.Metadata), ExpiresAt: When(s.ExpiresAt)}
+	if out.CustomerEmail == "" && s.CustomerDetails != nil {
+		out.CustomerEmail = s.CustomerDetails.Email
+	}
+	return out
+}
+
+type sPaymentIntent struct {
+	ID             string            `json:"id"`
+	Status         string            `json:"status"`
+	Amount         int64             `json:"amount"`
+	AmountReceived int64             `json:"amount_received"`
+	Currency       string            `json:"currency"`
+	Customer       ref               `json:"customer"`
+	Metadata       map[string]string `json:"metadata"`
+}
+
+func (p sPaymentIntent) ours() payments.PaymentIntent {
+	return payments.PaymentIntent{ID: p.ID, Status: Camel(p.Status), Amount: p.Amount, AmountReceived: p.AmountReceived, Currency: p.Currency, Customer: string(p.Customer), Metadata: nonEmpty(p.Metadata)}
+}
+
+type sRefund struct {
+	ID            string `json:"id"`
+	Status        string `json:"status"`
+	Amount        int64  `json:"amount"`
+	Currency      string `json:"currency"`
+	PaymentIntent ref    `json:"payment_intent"`
+	Reason        string `json:"reason"`
+}
+
+func (r sRefund) ours() payments.Refund {
+	return payments.Refund{ID: r.ID, Status: Camel(r.Status), Amount: r.Amount, Currency: r.Currency, PaymentIntent: string(r.PaymentIntent), Reason: Camel(r.Reason)}
+}
+
+type sInvoice struct {
+	ID           string `json:"id"`
+	Number       string `json:"number"`
+	Status       string `json:"status"`
+	Customer     ref    `json:"customer"`
+	Subscription ref    `json:"subscription"` // before basil
+	Parent       *struct {
+		SubscriptionDetails *struct {
+			Subscription ref `json:"subscription"`
+		} `json:"subscription_details"`
+	} `json:"parent"`
+	AmountDue         int64  `json:"amount_due"`
+	AmountPaid        int64  `json:"amount_paid"`
+	Currency          string `json:"currency"`
+	HostedInvoiceURL  string `json:"hosted_invoice_url"`
+	StatusTransitions struct {
+		PaidAt int64 `json:"paid_at"`
+	} `json:"status_transitions"`
+	PeriodStart int64 `json:"period_start"`
+	PeriodEnd   int64 `json:"period_end"`
+}
+
+func (i sInvoice) ours() payments.Invoice {
+	out := payments.Invoice{ID: i.ID, Number: i.Number, Status: Camel(i.Status), Customer: string(i.Customer), Subscription: string(i.Subscription),
+		AmountDue: i.AmountDue, AmountPaid: i.AmountPaid, Currency: i.Currency, HostedURL: i.HostedInvoiceURL,
+		PaidAt: When(i.StatusTransitions.PaidAt), PeriodStart: When(i.PeriodStart), PeriodEnd: When(i.PeriodEnd)}
+	if out.Subscription == "" && i.Parent != nil && i.Parent.SubscriptionDetails != nil {
+		out.Subscription = string(i.Parent.SubscriptionDetails.Subscription)
+	}
+	return out
+}
+
+type sItem struct {
+	ID               string `json:"id"`
+	Price            ref    `json:"price"`
+	Quantity         int64  `json:"quantity"`
+	CurrentPeriodEnd int64  `json:"current_period_end"` // since basil
+}
+
+type sSubscription struct {
+	ID       string `json:"id"`
+	Status   string `json:"status"`
+	Customer ref    `json:"customer"`
+	Items    struct {
+		Data []sItem `json:"data"`
+	} `json:"items"`
+	CurrentPeriodEnd  int64             `json:"current_period_end"` // before basil
+	CancelAtPeriodEnd bool              `json:"cancel_at_period_end"`
+	TrialEnd          int64             `json:"trial_end"`
+	Metadata          map[string]string `json:"metadata"`
+}
+
+func (s sSubscription) ours() payments.Subscription {
+	out := payments.Subscription{ID: s.ID, Status: Camel(s.Status), Customer: string(s.Customer), Items: []payments.Item{},
+		CancelAtPeriodEnd: s.CancelAtPeriodEnd, TrialEnd: When(s.TrialEnd), Metadata: nonEmpty(s.Metadata)}
+	end := s.CurrentPeriodEnd
+	for _, it := range s.Items.Data {
+		out.Items = append(out.Items, payments.Item{ID: it.ID, Price: string(it.Price), Quantity: it.Quantity})
+		if it.CurrentPeriodEnd > end {
+			end = it.CurrentPeriodEnd
+		}
+	}
+	if s.Status != "canceled" {
+		out.CurrentPeriodEnd = When(end)
+	}
+	return out
+}
+
+func nonEmpty(m map[string]string) map[string]string {
+	if len(m) == 0 {
+		return nil
+	}
+	return m
+}
+
+// Normalize turns a Stripe object of a type an event carries into ours,
+// by its "object" field; an unknown one is left as it is.
+func Normalize(raw json.RawMessage) (json.RawMessage, error) {
+	var head struct {
+		Object string `json:"object"`
+	}
+	if err := json.Unmarshal(raw, &head); err != nil {
+		return nil, err
+	}
+	var v any
+	var err error
+	switch head.Object {
+	case "checkout.session":
+		var s sSession
+		err = json.Unmarshal(raw, &s)
+		v = s.ours()
+	case "payment_intent":
+		var s sPaymentIntent
+		err = json.Unmarshal(raw, &s)
+		v = s.ours()
+	case "refund":
+		var s sRefund
+		err = json.Unmarshal(raw, &s)
+		v = s.ours()
+	case "invoice":
+		var s sInvoice
+		err = json.Unmarshal(raw, &s)
+		v = s.ours()
+	case "subscription":
+		var s sSubscription
+		err = json.Unmarshal(raw, &s)
+		v = s.ours()
+	case "customer":
+		var s sCustomer
+		err = json.Unmarshal(raw, &s)
+		v = s.ours()
+	default:
+		return raw, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(v)
+}
+
+// form builds Stripe's bracketed form fields.
+type form url.Values
+
+func (f form) set(k, v string) {
+	if v != "" {
+		url.Values(f).Set(k, v)
+	}
+}
+
+func (f form) num(k string, n int64) {
+	if n != 0 {
+		url.Values(f).Set(k, strconv.FormatInt(n, 10))
+	}
+}
+
+func (f form) metadata(prefix string, m map[string]string) {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		url.Values(f).Set(prefix+"["+k+"]", m[k])
+	}
+}
+
+func decode[T any](args json.RawMessage) (T, error) {
+	var v T
+	if err := json.Unmarshal(args, &v); err != nil {
+		return v, connectors.Errorf(connectors.CodeInvalid, "the arguments cannot be read: %v", err)
+	}
+	return v, nil
+}
+
+type byID struct {
+	ID string `json:"id"`
+}
+
+// idPath checks an id given for a path: Stripe's ids are letters, digits
+// and _.
+func idPath(id string) (string, error) {
+	if id == "" || len(id) > 255 || strings.IndexFunc(id, func(c rune) bool {
+		return !(c == '_' || c == '-' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
+	}) >= 0 {
+		return "", connectors.Errorf(connectors.CodeInvalid, "%q is not a Stripe id", id)
+	}
+	return url.PathEscape(id), nil
+}
+
+func (x *Session) get(ctx adapter.Context, args json.RawMessage, path string, out any) error {
+	in, err := decode[byID](args)
+	if err != nil {
+		return err
+	}
+	id, err := idPath(in.ID)
+	if err != nil {
+		return err
+	}
+	return x.call(ctx, http.MethodGet, path+id, nil, "", out)
+}
+
+// Call runs one operation.
+func (x *Session) Call(ctx adapter.Context, op string, args json.RawMessage) (json.RawMessage, error) {
+	var out any
+	var err error
+	switch op {
+	case "check":
+		var b struct {
+			Livemode bool `json:"livemode"`
+		}
+		err = x.call(ctx, http.MethodGet, "/v1/balance", nil, "", &b)
+		out = map[string]any{"ok": true, "livemode": b.Livemode}
+	case "customer.create":
+		out, err = x.customerCreate(ctx, args)
+	case "customer.get":
+		var c sCustomer
+		err = x.get(ctx, args, "/v1/customers/", &c)
+		out = c.ours()
+	case "product.create":
+		out, err = x.productCreate(ctx, args)
+	case "price.create":
+		out, err = x.priceCreate(ctx, args)
+	case "checkout.create":
+		out, err = x.checkoutCreate(ctx, args)
+	case "checkout.get":
+		var s sSession
+		err = x.get(ctx, args, "/v1/checkout/sessions/", &s)
+		out = s.ours()
+	case "payment.get":
+		var p sPaymentIntent
+		err = x.get(ctx, args, "/v1/payment_intents/", &p)
+		out = p.ours()
+	case "refund.create":
+		out, err = x.refundCreate(ctx, args)
+	case "invoice.get":
+		var i sInvoice
+		err = x.get(ctx, args, "/v1/invoices/", &i)
+		out = i.ours()
+	case "subscription.get":
+		var s sSubscription
+		err = x.get(ctx, args, "/v1/subscriptions/", &s)
+		out = s.ours()
+	case "subscription.update":
+		out, err = x.subscriptionUpdate(ctx, args)
+	case "subscription.cancel":
+		out, err = x.subscriptionCancel(ctx, args)
+	case "portal.create":
+		out, err = x.portalCreate(ctx, args)
+	default:
+		return nil, connectors.Errorf(connectors.CodeNotSupported, "stripe.api has no operation %s", op)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(out)
+}
+
+func needKey(k string) error {
+	if strings.TrimSpace(k) == "" {
+		return connectors.Errorf(connectors.CodeInvalid, "key is required, so a retried call makes one")
+	}
+	if len(k) > 255 {
+		return connectors.Errorf(connectors.CodeInvalid, "key is at most 255 characters")
+	}
+	return nil
+}
+
+func (x *Session) customerCreate(ctx adapter.Context, args json.RawMessage) (any, error) {
+	in, err := decode[struct {
+		Key      string            `json:"key"`
+		Email    string            `json:"email"`
+		Name     string            `json:"name"`
+		Metadata map[string]string `json:"metadata"`
+	}](args)
+	if err != nil {
+		return nil, err
+	}
+	if err := needKey(in.Key); err != nil {
+		return nil, err
+	}
+	f := form{}
+	f.set("email", in.Email)
+	f.set("name", in.Name)
+	f.metadata("metadata", in.Metadata)
+	var c sCustomer
+	if err := x.call(ctx, http.MethodPost, "/v1/customers", url.Values(f), "customer-"+in.Key, &c); err != nil {
+		return nil, err
+	}
+	return c.ours(), nil
+}
+
+func (x *Session) productCreate(ctx adapter.Context, args json.RawMessage) (any, error) {
+	in, err := decode[struct {
+		Key         string `json:"key"`
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	}](args)
+	if err != nil {
+		return nil, err
+	}
+	if err := needKey(in.Key); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(in.Name) == "" {
+		return nil, connectors.Errorf(connectors.CodeInvalid, "name is required")
+	}
+	f := form{}
+	f.set("name", in.Name)
+	f.set("description", in.Description)
+	var p sProduct
+	if err := x.call(ctx, http.MethodPost, "/v1/products", url.Values(f), "product-"+in.Key, &p); err != nil {
+		return nil, err
+	}
+	return p.ours(), nil
+}
+
+var intervals = map[string]bool{"day": true, "week": true, "month": true, "year": true}
+
+func (x *Session) priceCreate(ctx adapter.Context, args json.RawMessage) (any, error) {
+	in, err := decode[struct {
+		Key        string              `json:"key"`
+		Product    string              `json:"product"`
+		Currency   string              `json:"currency"`
+		UnitAmount int64               `json:"unitAmount"`
+		Recurring  *payments.Recurring `json:"recurring"`
+		Nickname   string              `json:"nickname"`
+	}](args)
+	if err != nil {
+		return nil, err
+	}
+	if err := needKey(in.Key); err != nil {
+		return nil, err
+	}
+	if in.Product == "" || !payments.ValidCurrency(in.Currency) || in.UnitAmount < 0 {
+		return nil, connectors.Errorf(connectors.CodeInvalid, "a price needs a product, a lowercase currency such as usd and a unitAmount of 0 or more")
+	}
+	f := form{}
+	f.set("product", in.Product)
+	f.set("currency", in.Currency)
+	url.Values(f).Set("unit_amount", strconv.FormatInt(in.UnitAmount, 10))
+	f.set("nickname", in.Nickname)
+	if in.Recurring != nil {
+		if !intervals[in.Recurring.Interval] {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "recurring.interval is day, week, month or year")
+		}
+		f.set("recurring[interval]", in.Recurring.Interval)
+		f.num("recurring[interval_count]", int64(in.Recurring.IntervalCount))
+	}
+	var p sPrice
+	if err := x.call(ctx, http.MethodPost, "/v1/prices", url.Values(f), "price-"+in.Key, &p); err != nil {
+		return nil, err
+	}
+	return p.ours(), nil
+}
+
+func (x *Session) checkoutCreate(ctx adapter.Context, args json.RawMessage) (any, error) {
+	in, err := decode[payments.CheckoutArgs](args)
+	if err != nil {
+		return nil, err
+	}
+	if err := payments.CheckCheckout(in); err != nil {
+		return nil, err
+	}
+	f := form{}
+	f.set("mode", in.Mode)
+	f.set("success_url", in.SuccessURL)
+	f.set("cancel_url", in.CancelURL)
+	f.set("customer", in.Customer)
+	if in.Customer == "" {
+		f.set("customer_email", in.CustomerEmail)
+	}
+	f.set("client_reference_id", in.ClientReference)
+	f.metadata("metadata", in.Metadata)
+	for i, l := range in.Lines {
+		p := fmt.Sprintf("line_items[%d]", i)
+		if l.Price != "" {
+			f.set(p+"[price]", l.Price)
+		} else {
+			f.set(p+"[price_data][currency]", l.Currency)
+			url.Values(f).Set(p+"[price_data][unit_amount]", strconv.FormatInt(l.UnitAmount, 10))
+			f.set(p+"[price_data][product_data][name]", l.Name)
+		}
+		q := l.Quantity
+		if q == 0 {
+			q = 1
+		}
+		f.num(p+"[quantity]", q)
+	}
+	if in.Mode == "subscription" {
+		f.num("subscription_data[trial_period_days]", int64(in.TrialDays))
+		f.metadata("subscription_data[metadata]", in.Metadata)
+	} else {
+		f.metadata("payment_intent_data[metadata]", in.Metadata)
+	}
+	var s sSession
+	if err := x.call(ctx, http.MethodPost, "/v1/checkout/sessions", url.Values(f), "checkout-"+in.Key, &s); err != nil {
+		return nil, err
+	}
+	return s.ours(), nil
+}
+
+var reasons = map[string]bool{"duplicate": true, "fraudulent": true, "requestedByCustomer": true}
+
+func (x *Session) refundCreate(ctx adapter.Context, args json.RawMessage) (any, error) {
+	in, err := decode[struct {
+		Key           string `json:"key"`
+		PaymentIntent string `json:"paymentIntent"`
+		Amount        int64  `json:"amount"`
+		Reason        string `json:"reason"`
+	}](args)
+	if err != nil {
+		return nil, err
+	}
+	if err := needKey(in.Key); err != nil {
+		return nil, err
+	}
+	if in.PaymentIntent == "" || in.Amount < 0 || (in.Reason != "" && !reasons[in.Reason]) {
+		return nil, connectors.Errorf(connectors.CodeInvalid, "a refund needs a paymentIntent, an amount above 0 if given, and a reason of duplicate, fraudulent or requestedByCustomer if given")
+	}
+	f := form{}
+	f.set("payment_intent", in.PaymentIntent)
+	f.num("amount", in.Amount)
+	f.set("reason", Snake(in.Reason))
+	var r sRefund
+	if err := x.call(ctx, http.MethodPost, "/v1/refunds", url.Values(f), "refund-"+in.Key, &r); err != nil {
+		return nil, err
+	}
+	return r.ours(), nil
+}
+
+func (x *Session) subscriptionUpdate(ctx adapter.Context, args json.RawMessage) (any, error) {
+	in, err := decode[struct {
+		Key               string `json:"key"`
+		ID                string `json:"id"`
+		Quantity          int64  `json:"quantity"`
+		Price             string `json:"price"`
+		CancelAtPeriodEnd *bool  `json:"cancelAtPeriodEnd"`
+		Prorate           *bool  `json:"prorate"`
+	}](args)
+	if err != nil {
+		return nil, err
+	}
+	if err := needKey(in.Key); err != nil {
+		return nil, err
+	}
+	id, err := idPath(in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if in.Quantity < 0 || (in.Quantity == 0 && in.Price == "" && in.CancelAtPeriodEnd == nil) {
+		return nil, connectors.Errorf(connectors.CodeInvalid, "give a quantity of 1 or more, a price or cancelAtPeriodEnd")
+	}
+	f := form{}
+	if in.Quantity > 0 || in.Price != "" {
+		var cur sSubscription
+		if err := x.call(ctx, http.MethodGet, "/v1/subscriptions/"+id, nil, "", &cur); err != nil {
+			return nil, err
+		}
+		if len(cur.Items.Data) != 1 {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "the subscription has %d items; only one item's quantity or price can be changed", len(cur.Items.Data))
+		}
+		f.set("items[0][id]", cur.Items.Data[0].ID)
+		f.num("items[0][quantity]", in.Quantity)
+		f.set("items[0][price]", in.Price)
+		if in.Prorate != nil && !*in.Prorate {
+			f.set("proration_behavior", "none")
+		} else {
+			f.set("proration_behavior", "create_prorations")
+		}
+	}
+	if in.CancelAtPeriodEnd != nil {
+		f.set("cancel_at_period_end", strconv.FormatBool(*in.CancelAtPeriodEnd))
+	}
+	var s sSubscription
+	if err := x.call(ctx, http.MethodPost, "/v1/subscriptions/"+id, url.Values(f), "subscription-"+in.Key, &s); err != nil {
+		return nil, err
+	}
+	return s.ours(), nil
+}
+
+func (x *Session) subscriptionCancel(ctx adapter.Context, args json.RawMessage) (any, error) {
+	in, err := decode[struct {
+		Key string `json:"key"`
+		ID  string `json:"id"`
+	}](args)
+	if err != nil {
+		return nil, err
+	}
+	if err := needKey(in.Key); err != nil {
+		return nil, err
+	}
+	id, err := idPath(in.ID)
+	if err != nil {
+		return nil, err
+	}
+	var s sSubscription
+	if err := x.call(ctx, http.MethodDelete, "/v1/subscriptions/"+id, nil, "cancel-"+in.Key, &s); err != nil {
+		return nil, err
+	}
+	return s.ours(), nil
+}
+
+func (x *Session) portalCreate(ctx adapter.Context, args json.RawMessage) (any, error) {
+	in, err := decode[struct {
+		Customer  string `json:"customer"`
+		ReturnURL string `json:"returnUrl"`
+	}](args)
+	if err != nil {
+		return nil, err
+	}
+	if in.Customer == "" || !(strings.HasPrefix(in.ReturnURL, "https://") || strings.HasPrefix(in.ReturnURL, "http://")) {
+		return nil, connectors.Errorf(connectors.CodeInvalid, "a portal session needs a customer and an http(s) returnUrl")
+	}
+	f := form{}
+	f.set("customer", in.Customer)
+	f.set("return_url", in.ReturnURL)
+	var p struct {
+		ID  string `json:"id"`
+		URL string `json:"url"`
+	}
+	if err := x.call(ctx, http.MethodPost, "/v1/billing_portal/sessions", url.Values(f), "", &p); err != nil {
+		return nil, err
+	}
+	return payments.Portal{ID: p.ID, URL: p.URL}, nil
+}

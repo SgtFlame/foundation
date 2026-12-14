@@ -64,7 +64,7 @@ func GuestMay(role Role) bool {
 	switch {
 	case role.Scope == OnApp:
 		return false
-	case role.ID == RoleOwner || role.ID == RoleAdmin:
+	case role.ID == RoleOwner || role.ID == RoleAdmin || role.SuperOnly:
 		return false
 	case role.App != "":
 		return role.Guests

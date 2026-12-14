@@ -2,15 +2,19 @@
   "id": "crm",
   "name": "CRM",
   "icon": "handshake",
-  "description": "The CRM library app (forge 40d): companies, contacts, pipelines with their stages, deals moving through them, activities on their timelines and saved views, with the Sales rep and Sales manager roles and the tools chat and agents use. Forge's CRM app (40e) requires it for its pages; Invoicing, Support, the Nexus and Forms use its companies and contacts.",
+  "description": "The CRM library app (forge 40d): companies, contacts, pipelines with their stages, deals moving through them, activities on their timelines and saved views, with the Sales rep and Sales manager roles and the tools chat and agents use. Forge's CRM app (40e) requires it for its pages; Invoicing, Support, the Nexus and Forms use its companies and contacts. Research (forge 63l-2) fills a company from its own website: what it does and its recent press releases and news.",
   "entities": [
     "crmCompany",
+    "crmCompanyNews",
     "crmContact",
     "crmPipeline",
     "crmStage",
     "crmDeal",
     "crmActivity",
-    "crmSavedView"
+    "crmSavedView",
+    "crmEnrichSettings",
+    "crmProspectWatch",
+    "crmProspect"
   ],
   "commands": [
     {
@@ -47,6 +51,104 @@
       "action": "entity:crmDeal.update",
       "title": "Reassign a record",
       "description": "Gives the target company, contact, deal or activity a new owner: args {entity, owner}; Sales managers only"
+    },
+    {
+      "type": "company.research",
+      "graph": "cmd-crm-company-research",
+      "action": "entity:crmCompany.update",
+      "title": "Research a company from its website",
+      "description": "Researches the target company from its website in the background (args {website?}, replacing its website when given) and fills what it does, its offerings, headquarters, founding year and recent news, never overwriting what a person typed"
+    },
+    {
+      "type": "company.saveResearch",
+      "graph": "cmd-crm-company-saveResearch",
+      "action": "entity:crmCompany.update",
+      "title": "Save a company's research",
+      "description": "Writes what research found for the target company and its new news items in one commit; sent by the CRM app's research job only"
+    },
+    {
+      "type": "contact.enrich",
+      "graph": "cmd-crm-contact-enrich",
+      "action": "entity:crmContact.update",
+      "title": "Enrich a contact",
+      "description": "Looks the target contact up at the tenant's data provider in the background (by email, LinkedIn profile, or name and company domain) and fills their title, seniority, department, LinkedIn, location and phone, checking their email too, never overwriting what a person typed"
+    },
+    {
+      "type": "company.enrich",
+      "graph": "cmd-crm-company-enrich",
+      "action": "entity:crmCompany.update",
+      "title": "Enrich a company",
+      "description": "Looks the target company up by its domain at the tenant's data provider in the background and fills its industry, size, employees, location, LinkedIn, description and founding year, never overwriting what a person typed; a company never researched is then researched from its website"
+    },
+    {
+      "type": "contact.saveEnrichment",
+      "graph": "cmd-crm-contact-saveEnrichment",
+      "action": "entity:crmContact.update",
+      "title": "Save a contact's enrichment",
+      "description": "Writes what enrichment found for the target contact and counts the lookup in one commit; sent by the CRM app's enrichment job only"
+    },
+    {
+      "type": "company.saveEnrichment",
+      "graph": "cmd-crm-company-saveEnrichment",
+      "action": "entity:crmCompany.update",
+      "title": "Save a company's enrichment",
+      "description": "Writes what enrichment found for the target company and counts the lookup in one commit; sent by the CRM app's enrichment job only"
+    },
+    {
+      "type": "prospect.watch.run",
+      "graph": "cmd-crm-prospect-watch-run",
+      "action": "entity:crmProspectWatch.update",
+      "title": "Run a prospect watch now",
+      "description": "Reads the target watch's sources now in the background, as the daily run does; its prospects land within a minute or two (runState running until done)"
+    },
+    {
+      "type": "prospect.save",
+      "graph": "cmd-crm-prospect-save",
+      "action": "entity:crmProspectWatch.update",
+      "title": "Save a watch's prospects",
+      "description": "Writes a run's new prospects, new evidence on known ones and the watch's cursors in one commit; sent by the CRM app's watch job only"
+    },
+    {
+      "type": "prospect.keep",
+      "graph": "cmd-crm-prospect-keep",
+      "action": "entity:crmProspect.update",
+      "title": "Keep a prospect",
+      "description": "Keeps the target prospect for follow-up: kept prospects are never deleted by retention and teach the triage agent what fits; args {reason?}"
+    },
+    {
+      "type": "prospect.dismiss",
+      "graph": "cmd-crm-prospect-dismiss",
+      "action": "entity:crmProspect.update",
+      "title": "Dismiss a prospect",
+      "description": "Dismisses the target prospect, with why: the reason teaches the triage agent what does not fit; args {reason?}"
+    },
+    {
+      "type": "prospect.purge",
+      "graph": "cmd-crm-prospect-purge",
+      "action": "entity:crmProspect.delete",
+      "title": "Delete an expired prospect",
+      "description": "Deletes the target prospect once it is new or dismissed and older than the retention setting; sent by the CRM app's retention trigger only"
+    },
+    {
+      "type": "prospect.findPeople",
+      "graph": "cmd-crm-prospect-findPeople",
+      "action": "entity:crmProspect.update",
+      "title": "Find a prospect's decision makers",
+      "description": "Looks in the target company prospect's posts and on its website's team and about pages for the people who decide to buy, in the background; they land as person prospects with the page or post that names them, never with an email or phone"
+    },
+    {
+      "type": "prospect.savePeople",
+      "graph": "cmd-crm-prospect-savePeople",
+      "action": "entity:crmProspect.update",
+      "title": "Save a prospect's decision makers",
+      "description": "Writes the decision makers found for the target company prospect as person prospects in one commit; sent by the CRM app's decision-maker job only"
+    },
+    {
+      "type": "prospect.toCrm",
+      "graph": "cmd-crm-prospect-toCrm",
+      "action": "entity:crmProspect.update",
+      "title": "Add a prospect to the CRM",
+      "description": "Adds the target company prospect to the CRM as a company with its website (which starts its research), or links the company already there by domain, and a contact for each person prospect chosen (all not dismissed when none are named), with name, title and where they were found but no email; marks them added. args {people?}"
     }
   ],
   "queries": [
@@ -74,12 +176,16 @@
       "description": "Uses the CRM, changes every company, contact, deal and activity, reassigns them (record.reassign) and makes pipelines",
       "actions": [
         "entity:crmCompany.*",
+        "entity:crmCompanyNews.*",
         "entity:crmContact.*",
         "entity:crmPipeline.*",
         "entity:crmStage.*",
         "entity:crmDeal.*",
         "entity:crmActivity.*",
-        "entity:crmSavedView.*"
+        "entity:crmSavedView.*",
+        "entity:crmEnrichSettings.*",
+        "entity:crmProspectWatch.*",
+        "entity:crmProspect.*"
       ]
     },
     {
@@ -88,12 +194,16 @@
       "description": "Uses the CRM: reads every record, and changes the companies, contacts, deals and activities they own and shared ones with no owner",
       "actions": [
         "entity:crmCompany.*",
+        "entity:crmCompanyNews.*",
         "entity:crmContact.*",
         "entity:crmPipeline.*",
         "entity:crmStage.*",
         "entity:crmDeal.*",
         "entity:crmActivity.*",
-        "entity:crmSavedView.*"
+        "entity:crmSavedView.*",
+        "entity:crmEnrichSettings.read",
+        "entity:crmProspectWatch.*",
+        "entity:crmProspect.*"
       ]
     }
   ],
@@ -138,7 +248,21 @@
       "graph": "fn-crm-importContacts",
       "title": "Import contacts",
       "effect": "write",
-      "description": "Imports up to 500 contacts as one batch, matched on email, so importing again updates them"
+      "description": "Imports up to 500 contacts as one batch, matched on email, so importing again updates them; with verify, each email is checked first and invalid or throwaway ones are skipped with why; with enrich, each imported contact is looked up at the data provider"
+    },
+    {
+      "name": "researchCompany",
+      "graph": "fn-crm-researchCompany",
+      "title": "Research a company",
+      "effect": "write",
+      "description": "Starts researching a company from its website (by id, else by its website's domain, else making it with the name and website given); the results (what it does, offerings, headquarters, founded, recent news) land on the company within a minute"
+    },
+    {
+      "name": "callPrep",
+      "graph": "fn-crm-callPrep",
+      "title": "Prepare for a call",
+      "effect": "read",
+      "description": "What to know before calling a company: what it does, its news of the last 90 days with why each matters, its active deals and latest activities, each a citable passage"
     },
     {
       "name": "agentOptions",
@@ -146,6 +270,133 @@
       "title": "Agent options",
       "effect": "read",
       "description": "What the CRM gives agents: its tools and what each does, its records, proposals and how an agent gets access"
+    },
+    {
+      "name": "enrichContact",
+      "graph": "fn-crm-enrichContact",
+      "title": "Enrich a contact",
+      "effect": "write",
+      "description": "Looks a contact up at the tenant's data provider (by id, else by email): title, seniority, department, LinkedIn, location, phone and whether their email takes mail land on the contact within a minute; spends one lookup of the month's budget"
+    },
+    {
+      "name": "enrichCompany",
+      "graph": "fn-crm-enrichCompany",
+      "title": "Enrich a company",
+      "effect": "write",
+      "description": "Looks a company up at the tenant's data provider (by id, else by domain): industry, size, employees, location, LinkedIn, description and founding year land on the company within a minute; spends one lookup of the month's budget"
+    },
+    {
+      "name": "discoverProspects",
+      "graph": "fn-crm-discoverProspects",
+      "title": "Discover prospects",
+      "effect": "write",
+      "description": "Finds companies that fit in public posts: with a watch, runs it now (its prospects land within a minute or two); without, searches Hacker News for the words given and has the triage agent judge each post against the brief given, returning the candidates with the quote behind each, saving nothing"
+    },
+    {
+      "name": "prospects",
+      "graph": "fn-crm-prospects",
+      "title": "Prospects",
+      "effect": "read",
+      "description": "Lists prospects (newest first) of a watch or of every watch the caller may read, by state (new when left out) and kind (company when left out), each with its fit, why it fits, its signals, the posts behind it and, for a company, its decision makers with their roles"
+    }
+  ],
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "researchOnCreate": {
+          "type": "boolean",
+          "title": "Research new companies",
+          "description": "Research a company from its website as soon as it is made with one"
+        },
+        "researchMonthly": {
+          "type": "boolean",
+          "title": "Research open deals' companies monthly",
+          "description": "Research again, every 30 days, the companies with an active deal, notifying their owner of each new press release"
+        },
+        "researchMonths": {
+          "type": "integer",
+          "title": "Months of news",
+          "description": "How far back research keeps a company's news",
+          "minimum": 1,
+          "maximum": 36
+        },
+        "prospectRetentionDays": {
+          "type": "integer",
+          "title": "Keep prospects for (days)",
+          "description": "New and dismissed prospects older than this are deleted with their quotes; kept and added ones stay",
+          "minimum": 7,
+          "maximum": 365
+        }
+      }
+    },
+    "defaults": {
+      "researchOnCreate": true,
+      "researchMonthly": true,
+      "researchMonths": 12,
+      "prospectRetentionDays": 90
+    }
+  },
+  "triggers": [
+    {
+      "id": "onCompanyCreated",
+      "title": "A company with a website was made",
+      "description": "Researches it from its website when researchOnCreate is on (forge 63l-2)",
+      "graph": "crm-onCompanyCreated"
+    },
+    {
+      "id": "onResearchDay",
+      "title": "Open deals' companies are researched again",
+      "description": "Every day at 06:00 UTC, researches again the companies with an active deal researched over 30 days ago, when researchMonthly is on",
+      "graph": "crm-onResearchDay"
+    },
+    {
+      "id": "onCompanyNews",
+      "title": "A new press release on a company",
+      "description": "Notifies the company's owner of a new press release research found on a company it researched before",
+      "graph": "crm-onCompanyNews"
+    },
+    {
+      "id": "onResearchAsked",
+      "title": "Research asked for a company",
+      "description": "Enqueues the research job as the app when a company's research starts",
+      "graph": "crm-onResearchAsked"
+    },
+    {
+      "id": "onContactEnrichAsked",
+      "graph": "crm-onContactEnrichAsked",
+      "title": "Enrichment asked for a contact",
+      "description": "Looks the contact up at the data provider in the background, as the app (forge 62k-3)"
+    },
+    {
+      "id": "onCompanyEnrichAsked",
+      "graph": "crm-onCompanyEnrichAsked",
+      "title": "Enrichment asked for a company",
+      "description": "Looks the company up at the data provider in the background, as the app (forge 62k-3)"
+    },
+    {
+      "id": "onProspectDay",
+      "title": "Prospect watches read every day",
+      "description": "Every day at 07:00 UTC, enqueues each active watch's run as the app (forge 63m-2)",
+      "graph": "crm-onProspectDay"
+    },
+    {
+      "id": "onWatchRunAsked",
+      "title": "A watch run was asked for",
+      "description": "Enqueues the watch job as the app when a rep runs a watch (forge 63m-2)",
+      "graph": "crm-onWatchRunAsked"
+    },
+    {
+      "id": "onProspectRetention",
+      "title": "Old prospects are deleted",
+      "description": "Every day at 03:00 UTC, deletes new and dismissed prospects older than prospectRetentionDays (forge 63m-2)",
+      "graph": "crm-onProspectRetention"
+    },
+    {
+      "id": "onPeopleAsked",
+      "title": "Decision makers asked for",
+      "description": "Enqueues the decision-maker job as the app when a company prospect's people are looked for (forge 63m-3)",
+      "graph": "crm-onPeopleAsked"
     }
   ]
 }

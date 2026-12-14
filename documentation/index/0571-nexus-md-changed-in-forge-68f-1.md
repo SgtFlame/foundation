@@ -1,0 +1,1 @@
+| [Nexus.md](Nexus.md) › *Changed in forge 68f-1* | The Access tab's server side: the `nexus.access` query (role, guest allowance, invite sender, tenant roles for audiences, join links), *Ask to write* (`nexus.space.askToWrite`, answered by `space.setRole`), blocking a guest by name |

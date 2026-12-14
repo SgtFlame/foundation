@@ -1,0 +1,469 @@
+{
+  "id": "cmd-crm-company-saveResearch",
+  "name": "crm.company.saveResearch",
+  "description": "Writes what research found for the target company in one commit (forge 63l-2), sent by the research job as the app: each field (summary, offerings, headquarters, founded) is written when it is empty or still holds what research wrote last (kept in researchSources with the page it came from); a value a person typed is kept and the new one put in researchSuggestions for the rep to accept or dismiss. News items are made as crmCompanyNews, one per URL per company, so research run again adds only what is new; a new press release on a company researched before is marked announce, which notifies its owner. With failed, it only marks the research failed with the note.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:crm",
+  "spec": {
+    "command": "company.saveResearch",
+    "title": "Save a company's research",
+    "description": "Saves what the research job found for the target company: fields {summary, offerings, headquarters, founded}, sources {field: url}, news [{url, title, date, kind, summary, whyItMatters}], pages (how many were read); or failed with a note. Sent by the CRM app's research job only.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "fields": {
+          "type": "object",
+          "description": "What it found: {summary, offerings, headquarters, founded}; a field left out or empty is not written"
+        },
+        "sources": {
+          "type": "object",
+          "description": "The page each field came from: {field: url}"
+        },
+        "news": {
+          "type": "array",
+          "description": "Recent press releases and news: [{url, title, date, kind (press, news, blog, event, hiring), summary, whyItMatters}]",
+          "items": {
+            "type": "object"
+          }
+        },
+        "pages": {
+          "type": "integer",
+          "description": "How many pages were read"
+        },
+        "failed": {
+          "type": "boolean",
+          "description": "The research failed; note says why"
+        },
+        "note": {
+          "type": "string",
+          "description": "Why it failed, or what was left out, in plain words"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "crmCompany",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "nQuery",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {company: target}, fields: [\"url\"], limit: 2000}"
+      }
+    },
+    {
+      "id": "have",
+      "type": "records.query",
+      "title": "Its news already kept",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompanyNews"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What to write and what to suggest",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let c = state;\nlet at = date(time).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet srcs = c?.researchSources ?? {};\nlet sugg = c?.researchSuggestions ?? {};\nlet given = args?.fields ?? {};\nlet urls = args?.sources ?? {};\nlet judged = map(filter([\"summary\", \"offerings\", \"headquarters\", \"founded\"], !(given[#] == nil || toJSON(given[#]) in [\"\\\"\\\"\", \"[]\"])), { let f = #; let v = given[f]; let cur = c?.[f]; let prev = srcs[f]?.value;\n  ({field: f, value: v, url: string(urls[f] ?? \"\"), mine: cur == nil || toJSON(cur) in [\"\\\"\\\"\", \"[]\"] || (prev != nil \u0026\u0026 toJSON(cur) == toJSON(prev)), same: toJSON(cur) == toJSON(v)}) });\nlet writes = filter(judged, #.mine);\nlet offers = filter(judged, !#.mine \u0026\u0026 !#.same);\nlet keptSugg = fromPairs(map(filter(keys(sugg), none(writes, {.field == #}) \u0026\u0026 none(offers, {.field == #})), [#, sugg[#]]));\nlet newSrcs = fromPairs(concat(map(filter(keys(srcs), none(writes, {.field == #})), [#, srcs[#]]), map(writes, [#.field, {url: #.url, at: at, value: #.value}])));\nlet newSugg = fromPairs(concat(map(keys(keptSugg), [#, keptSugg[#]]), map(offers, [#.field, {value: #.value, url: #.url, at: at}])));\nlet known = map(have ?? [], string(#.url));\nlet before = c?.researchedAt != nil;\nlet recent = date(time).Add(duration(\"-720h\"));\nlet fresh = filter(args?.news ?? [], string(#?.url ?? \"\") != \"\" \u0026\u0026 !(string(#.url) in known));\nlet byUrl = groupBy(fresh, string(.url));\nlet news = map(keys(byUrl), byUrl[#][0]);\nlet kinds = [\"press\", \"news\", \"blog\", \"event\", \"hiring\"];\n{problem: c == nil ? \"there is no company \" + target : string(me ?? \"\") != \"app\" ? \"only the CRM's research job saves research\" : \"\",\n set: args?.failed ?? false\n   ? {researchState: \"failed\", researchNote: string(args?.note ?? \"the research failed\"), researchedAt: at}\n   : fromPairs(concat(map(writes, [#.field, #.value]), [[\"researchSources\", newSrcs], [\"researchSuggestions\", newSugg], [\"researchState\", \"done\"], [\"researchNote\", string(args?.note ?? \"\")], [\"researchedAt\", at], [\"researchPages\", int(args?.pages ?? 0)]])),\n creates: args?.failed ?? false ? [] : map(news, ({values: {company: target, url: string(#.url), title: string(#?.title ?? \"\") != \"\" ? string(#.title) : string(#.url), date: string(#?.date ?? \"\") != \"\" ? string(#.date)[0:10] : nil,\n   kind: string(#?.kind ?? \"\") in kinds ? string(#.kind) : \"news\", summary: string(#?.summary ?? \"\"), whyItMatters: string(#?.whyItMatters ?? \"\"), source: \"website\", foundAt: at,\n   announce: before \u0026\u0026 string(#?.kind ?? \"\") == \"press\" \u0026\u0026 string(#?.date ?? \"\") != \"\" \u0026\u0026 date(string(#.date)[0:10], \"2006-01-02\") \u003e= recent}}))}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.update",
+      "title": "Its fields",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmCompany"
+      }
+    },
+    {
+      "id": "list",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.creates"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each new item",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.values"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "Keep the item",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmCompanyNews"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "time"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "nQuery",
+        "pin": "value"
+      },
+      "to": {
+        "node": "have",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "nQuery",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "have",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "have"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "values",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}

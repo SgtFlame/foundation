@@ -1,0 +1,376 @@
+{
+  "id": "assignments-onBoard",
+  "name": "A board was made or joined",
+  "description": "Grants the agents and people on a board the Board member role on it, as the app (forge 49e-1), when it is made and when its agents or people change; granting again changes nothing. Their access reaches its versions through the role's row rule.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "ownChanges": true,
+        "entity": "asgBoard",
+        "events": [
+          "created",
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "joined",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(event ?? \"\") == \"created\" || \"agents\" in (old ?? {}) || \"people\" in (old ?? {})"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "entity",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asgBoard\""
+      }
+    },
+    {
+      "id": "role",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"boardMember\""
+      }
+    },
+    {
+      "id": "agents",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(map(record?.agents ?? [], string(#)), # != \"\" \u0026\u0026 # != \"0\")"
+      }
+    },
+    {
+      "id": "eachAgent",
+      "type": "flow.forEach",
+      "title": "Each agent",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "agent",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item)"
+      }
+    },
+    {
+      "id": "grantAgent",
+      "type": "authz.grantRole",
+      "title": "An agent",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "people",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(map(record?.people ?? [], string(#)), # matches \"^[0-9]+$\")"
+      }
+    },
+    {
+      "id": "eachPerson",
+      "type": "flow.forEach",
+      "title": "Each person",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "person",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item)"
+      }
+    },
+    {
+      "id": "grantPerson",
+      "type": "authz.grantRole",
+      "title": "A person",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "event"
+      },
+      "to": {
+        "node": "joined",
+        "pin": "event"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "joined",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "joined",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "agents",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "eachAgent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "agents",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachAgent",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachAgent",
+        "pin": "item"
+      },
+      "to": {
+        "node": "agent",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachAgent",
+        "pin": "body"
+      },
+      "to": {
+        "node": "grantAgent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "agent",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantAgent",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "role",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantAgent",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantAgent",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "grantAgent",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "people",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "eachAgent",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "eachPerson",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "people",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachPerson",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachPerson",
+        "pin": "item"
+      },
+      "to": {
+        "node": "person",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachPerson",
+        "pin": "body"
+      },
+      "to": {
+        "node": "grantPerson",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "person",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantPerson",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "role",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantPerson",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grantPerson",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "grantPerson",
+        "pin": "record"
+      }
+    }
+  ]
+}

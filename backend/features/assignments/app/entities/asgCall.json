@@ -1,0 +1,209 @@
+{
+  "id": "asgCall",
+  "name": "Call",
+  "owner": "app:assignments",
+  "description": "One model call or tool call of an assignment's turn (forge 49a), kept with the assignment so anyone who may read it sees exactly what its agent was asked and answered: a model call's system prompt, messages, tools offered, reply and reasoning summary with tokens and cost; a tool call's arguments, result and approval. Written by the app alone; secrets and sealed values never enter it. A tool call planned while the agent's writes are held (49b-2) waits here for a person to approve or dismiss it.",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "assignment",
+      "name": "Assignment",
+      "type": "relation",
+      "description": "Whose",
+      "required": true,
+      "relation": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "turn",
+      "name": "Turn",
+      "type": "number",
+      "description": "The turn",
+      "required": true
+    },
+    {
+      "id": "seq",
+      "name": "Order",
+      "type": "number",
+      "description": "Its place in the turn, from 1",
+      "required": true
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "A model call or a tool call",
+      "required": true,
+      "options": [
+        {
+          "id": "model",
+          "name": "Model call"
+        },
+        {
+          "id": "tool",
+          "name": "Tool call"
+        }
+      ]
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "The model or the tool's name"
+    },
+    {
+      "id": "model",
+      "name": "Model",
+      "type": "text",
+      "description": "model: the model"
+    },
+    {
+      "id": "system",
+      "name": "System prompt",
+      "type": "longText",
+      "description": "model: the system prompt"
+    },
+    {
+      "id": "messages",
+      "name": "Messages",
+      "type": "json",
+      "description": "model: the messages new since the turn's last model call (the first holds the prompt, later ones the tool results) [{role, content, toolCalls?, results?}]"
+    },
+    {
+      "id": "tools",
+      "name": "Tools offered",
+      "type": "json",
+      "description": "model: the names of the tools offered"
+    },
+    {
+      "id": "reply",
+      "name": "Reply",
+      "type": "longText",
+      "description": "model: the reply's text"
+    },
+    {
+      "id": "reasoning",
+      "name": "Reasoning",
+      "type": "longText",
+      "description": "model: the reasoning summary, when the model gives one"
+    },
+    {
+      "id": "tool",
+      "name": "Tool",
+      "type": "text",
+      "description": "tool: its name"
+    },
+    {
+      "id": "args",
+      "name": "Arguments",
+      "type": "json",
+      "description": "tool: its arguments; model: the tool calls it asked for {toolCalls: [{id, name, args}]}"
+    },
+    {
+      "id": "output",
+      "name": "Result",
+      "type": "json",
+      "description": "tool: its result (cut to the tools section's maxResultKB)"
+    },
+    {
+      "id": "approval",
+      "name": "Approval",
+      "type": "text",
+      "description": "tool: how it was allowed (auto, agent, held, approved, denied)"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "text",
+      "description": "ok, or the error's code"
+    },
+    {
+      "id": "error",
+      "name": "Error",
+      "type": "text",
+      "description": "What failed"
+    },
+    {
+      "id": "tokensIn",
+      "name": "Tokens in",
+      "type": "number",
+      "description": "model: input tokens"
+    },
+    {
+      "id": "tokensOut",
+      "name": "Tokens out",
+      "type": "number",
+      "description": "model: output tokens"
+    },
+    {
+      "id": "costUsd",
+      "name": "Cost, USD",
+      "type": "number",
+      "description": "model: its cost"
+    },
+    {
+      "id": "startedAt",
+      "name": "Started",
+      "type": "dateTime",
+      "description": "When it started"
+    },
+    {
+      "id": "ms",
+      "name": "Milliseconds",
+      "type": "number",
+      "description": "How long it took"
+    },
+    {
+      "id": "held",
+      "name": "Held",
+      "type": "text",
+      "description": "A held write (49b-2): empty while it waits for a person, then approved or dismissed (held.decide), then made or failed once the app made it as the agent"
+    },
+    {
+      "id": "heldBy",
+      "name": "Decided by",
+      "type": "text",
+      "description": "A held write: the user who approved or dismissed it"
+    },
+    {
+      "id": "heldNote",
+      "name": "Note",
+      "type": "text",
+      "description": "A held write: what they said"
+    },
+    {
+      "id": "heldAt",
+      "name": "Decided at",
+      "type": "dateTime",
+      "description": "A held write: when it was decided"
+    },
+    {
+      "id": "heldResult",
+      "name": "Its result",
+      "type": "json",
+      "description": "A held write: what the tool gave when it was made"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_turn",
+      "fields": [
+        "assignment",
+        "turn",
+        "seq"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service' || principal.owner || principal.hasRole('manager', 'tenant') || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment)",
+    "create": "principal.kind == 'app' || principal.kind == 'service' || principal.hasRole('assignee', record.assignment)",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || principal.hasRole('asker', record.assignment) || principal.hasRole('follower', record.assignment) || principal.hasRole('assignee', record.assignment) || principal.hasRole('manager', 'tenant') || principal.owner",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'",
+    "commands": [
+      "assignments.turn.call",
+      "assignments.held.decide",
+      "assignments.held.done"
+    ]
+  }
+}

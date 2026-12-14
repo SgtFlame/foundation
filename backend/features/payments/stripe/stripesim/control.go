@@ -1,0 +1,215 @@
+package stripesim
+
+import (
+	"fmt"
+	"time"
+)
+
+func (s *Sim) session(a *Account, id string) (map[string]any, error) {
+	cs := a.objects[id]
+	if cs == nil || cs["object"] != "checkout.session" {
+		return nil, fmt.Errorf("no Checkout session %s", id)
+	}
+	if cs["status"] != "open" {
+		return nil, fmt.Errorf("the Checkout session %s is %s", id, cs["status"])
+	}
+	return cs, nil
+}
+
+// customerOf gives the session's customer, made from its email when it
+// has none (as Checkout does).
+func (s *Sim) customerOf(a *Account, cs map[string]any) string {
+	if c, ok := cs["customer"].(string); ok && c != "" {
+		return c
+	}
+	email, _ := cs["customer_email"].(string)
+	c := map[string]any{"id": a.id("cus"), "object": "customer", "email": email, "name": "", "metadata": map[string]any{}, "created": s.now().Unix()}
+	a.objects[c["id"].(string)] = c
+	cs["customer"] = c["id"]
+	if email == "" {
+		email = "buyer@example.test"
+	}
+	cs["customer_details"] = map[string]any{"email": email}
+	return c["id"].(string)
+}
+
+// Pay pays an open Checkout session as its customer would on Stripe's
+// page: payment mode makes a succeeded payment intent; subscription mode
+// makes the subscription (trialing when it has a trial) and its first
+// invoice, paid. The events are those Stripe sends, in its order.
+func (s *Sim) Pay(key, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.account(key)
+	cs, err := s.session(a, id)
+	if err != nil {
+		return err
+	}
+	cust := s.customerOf(a, cs)
+	now := s.now()
+	total := toInt(cs["amount_total"])
+	cur, _ := cs["currency"].(string)
+	meta := cs["metadata"]
+	if cs["mode"] == "payment" {
+		pi := map[string]any{"id": a.id("pi"), "object": "payment_intent", "status": "succeeded", "amount": total, "amount_received": total, "currency": cur, "customer": cust, "metadata": meta}
+		a.objects[pi["id"].(string)] = pi
+		cs["payment_intent"] = pi["id"]
+		cs["status"], cs["payment_status"] = "complete", "paid"
+		s.event(a, "payment_intent.succeeded", pi)
+		s.event(a, "checkout.session.completed", public(cs))
+		return nil
+	}
+	trial := toInt(cs["_trial"])
+	start := now
+	end := start.AddDate(0, 1, 0)
+	status := "active"
+	var trialEnd any
+	if trial > 0 {
+		status = "trialing"
+		end = start.AddDate(0, 0, int(trial))
+		trialEnd = end.Unix()
+	}
+	sid := a.id("sub")
+	var items []map[string]any
+	for _, l := range cs["_lines"].([]map[string]any) {
+		pr := a.objects[l["price"].(string)]
+		items = append(items, map[string]any{"id": a.id("si"), "object": "subscription_item", "price": pr, "quantity": l["quantity"], "subscription": sid,
+			"current_period_start": start.Unix(), "current_period_end": end.Unix()})
+	}
+	sub := map[string]any{"id": sid, "object": "subscription", "status": status, "customer": cust, "items": map[string]any{"object": "list", "data": items},
+		"cancel_at_period_end": false, "trial_end": trialEnd, "metadata": meta, "created": now.Unix()}
+	a.objects[sid] = sub
+	paid := total
+	if trial > 0 {
+		paid = 0
+	}
+	inv := s.invoice(a, sub, cust, cur, paid, start, end, true)
+	cs["subscription"], cs["invoice"] = sid, inv["id"]
+	cs["status"], cs["payment_status"] = "complete", "paid"
+	if trial > 0 {
+		cs["payment_status"] = "no_payment_required"
+	}
+	s.event(a, "customer.subscription.created", public(sub))
+	s.event(a, "invoice.paid", inv)
+	s.event(a, "checkout.session.completed", public(cs))
+	return nil
+}
+
+func (s *Sim) invoice(a *Account, sub map[string]any, cust, cur string, amount int64, start, end time.Time, paid bool) map[string]any {
+	a.n++
+	inv := map[string]any{"id": fmt.Sprintf("in_%d", a.n), "object": "invoice", "number": fmt.Sprintf("SIM-%04d", a.n), "customer": cust, "currency": cur,
+		"amount_due": amount, "amount_paid": 0, "status": "open", "hosted_invoice_url": s.base() + "/i/" + fmt.Sprint(a.n),
+		"parent":       map[string]any{"type": "subscription_details", "subscription_details": map[string]any{"subscription": sub["id"]}},
+		"period_start": start.Unix(), "period_end": end.Unix(), "status_transitions": map[string]any{"paid_at": nil}}
+	if paid {
+		inv["status"], inv["amount_paid"] = "paid", amount
+		inv["status_transitions"] = map[string]any{"paid_at": s.now().Unix()}
+	}
+	a.objects[inv["id"].(string)] = inv
+	return inv
+}
+
+// FailPayment declines a payment-mode session's card: its payment intent
+// waits for another payment method and the session stays open.
+func (s *Sim) FailPayment(key, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.account(key)
+	cs, err := s.session(a, id)
+	if err != nil {
+		return err
+	}
+	if cs["mode"] != "payment" {
+		return fmt.Errorf("the Checkout session %s is not in payment mode", id)
+	}
+	cust := s.customerOf(a, cs)
+	pi := map[string]any{"id": a.id("pi"), "object": "payment_intent", "status": "requires_payment_method", "amount": cs["amount_total"], "amount_received": int64(0),
+		"currency": cs["currency"], "customer": cust, "metadata": cs["metadata"],
+		"last_payment_error": map[string]any{"type": "card_error", "code": "card_declined", "message": "Your card was declined."}}
+	a.objects[pi["id"].(string)] = pi
+	cs["payment_intent"] = pi["id"]
+	s.event(a, "payment_intent.payment_failed", pi)
+	return nil
+}
+
+// Expire expires an open Checkout session.
+func (s *Sim) Expire(key, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.account(key)
+	cs, err := s.session(a, id)
+	if err != nil {
+		return err
+	}
+	cs["status"] = "expired"
+	s.event(a, "checkout.session.expired", public(cs))
+	return nil
+}
+
+func (s *Sim) subscription(a *Account, id string) (map[string]any, error) {
+	sub := a.objects[id]
+	if sub == nil || sub["object"] != "subscription" {
+		return nil, fmt.Errorf("no subscription %s", id)
+	}
+	if sub["status"] == "canceled" {
+		return nil, fmt.Errorf("the subscription %s is canceled", id)
+	}
+	return sub, nil
+}
+
+// renew moves a subscription to its next period, its invoice paid or not.
+func (s *Sim) renew(key, id string, paid bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.account(key)
+	sub, err := s.subscription(a, id)
+	if err != nil {
+		return err
+	}
+	items := sub["items"].(map[string]any)["data"].([]map[string]any)
+	if sub["cancel_at_period_end"] == true {
+		sub["status"] = "canceled"
+		s.event(a, "customer.subscription.deleted", public(sub))
+		return nil
+	}
+	var amount int64
+	cur := ""
+	var start, end time.Time
+	for _, it := range items {
+		pr := it["price"].(map[string]any)
+		amount += toInt(pr["unit_amount"]) * toInt(it["quantity"])
+		cur = pr["currency"].(string)
+		start = time.Unix(toInt(it["current_period_end"]), 0).UTC()
+		rec := pr["recurring"].(map[string]any)
+		n := int(toInt(rec["interval_count"]))
+		switch rec["interval"] {
+		case "day":
+			end = start.AddDate(0, 0, n)
+		case "week":
+			end = start.AddDate(0, 0, 7*n)
+		case "year":
+			end = start.AddDate(n, 0, 0)
+		default:
+			end = start.AddDate(0, n, 0)
+		}
+		it["current_period_start"], it["current_period_end"] = start.Unix(), end.Unix()
+	}
+	inv := s.invoice(a, sub, sub["customer"].(string), cur, amount, start, end, paid)
+	if paid {
+		sub["status"] = "active"
+		s.event(a, "invoice.paid", inv)
+	} else {
+		sub["status"] = "past_due"
+		s.event(a, "invoice.payment_failed", inv)
+	}
+	s.event(a, "customer.subscription.updated", public(sub))
+	return nil
+}
+
+// Renew starts a subscription's next period with its invoice paid (or
+// ends it, when it cancels at the end of the period).
+func (s *Sim) Renew(key, id string) error { return s.renew(key, id, true) }
+
+// FailRenewal starts the next period with its invoice unpaid: the
+// subscription is past due.
+func (s *Sim) FailRenewal(key, id string) error { return s.renew(key, id, false) }

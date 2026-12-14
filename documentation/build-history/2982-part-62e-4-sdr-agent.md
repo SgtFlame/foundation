@@ -1,0 +1,3 @@
+## Forge 62e-4: the SDR agent
+
+`GTM.md` › *Built in forge 62e-4*: `gtmSdrAgent` (an agent principal, one a sequence, autonomy review or send) set by `gtm.sdr.set` and granted the record-scoped app role `sdr` on its sequence; a sequence's emails queued `drafting`, drafted by the editable `gtm-sdrAgent` run as the agent from the brief, the contact and `crm.callPrep`'s research, then held for review (`gtm.sequenceSend.approve`, `gtm.sequenceSend.discard`, the `gtm.sequenceReview` query) or sent. Later parts: only the agent writes a draft (`gtm.sequenceSend.draft`); never send an email still `drafting` or `held`.

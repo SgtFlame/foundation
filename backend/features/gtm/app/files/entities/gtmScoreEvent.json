@@ -1,0 +1,60 @@
+{
+  "id": "gtmScoreEvent",
+  "name": "Score event",
+  "owner": "app:gtm",
+  "description": "Points a scoring rule gave a contact for one thing that happened (forge 62b-4), its id the rule's and the thing's, so a rule counts it once. A contact's score is the sum of its score events; only the Go to market app makes them.",
+  "titleField": "because",
+  "fields": [
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The CRM contact it scored",
+      "relation": {
+        "entity": "crmContact"
+      },
+      "required": true
+    },
+    {
+      "id": "rule",
+      "name": "Rule",
+      "type": "relation",
+      "description": "The rule that gave the points",
+      "relation": {
+        "entity": "gtmScoreRule"
+      },
+      "required": true
+    },
+    {
+      "id": "points",
+      "name": "Points",
+      "type": "number",
+      "description": "The points given",
+      "required": true
+    },
+    {
+      "id": "because",
+      "name": "Because",
+      "type": "text",
+      "description": "What happened, in words, such as Meeting: Demo"
+    },
+    {
+      "id": "at",
+      "name": "At",
+      "type": "dateTime",
+      "description": "When it was scored"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_contact",
+      "fields": [
+        "contact"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app'",
+    "update": "false"
+  }
+}

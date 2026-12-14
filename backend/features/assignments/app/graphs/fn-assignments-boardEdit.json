@@ -1,0 +1,829 @@
+{
+  "id": "fn-assignments-boardEdit",
+  "name": "Edit a board",
+  "description": "Edits the draft of a board the assignment the agent's run is confined to is on (forge 49e-1), as the agent, through Edit text together, so whoever has it open sees it at once and keeps their typing: board (its tree's own when left out), edits ([{find, replace}], each find exactly once in the draft), append (Markdown added at its end). Gives {applied, problems}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:assignments",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "board",
+            "type": "string",
+            "optional": true,
+            "description": "The board's id; your tree's own when left out"
+          },
+          {
+            "id": "edits",
+            "type": "json",
+            "optional": true,
+            "description": "[{find, replace}], each find occurring exactly once in the draft"
+          },
+          {
+            "id": "append",
+            "type": "string",
+            "optional": true,
+            "description": "Markdown to add at the end of the draft"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let reach = me ?? [];\nlen(reach) \u003e 0 ? string(reach[0].id ?? \"\") : \"none\""
+      }
+    },
+    {
+      "id": "asg",
+      "type": "records.get",
+      "title": "The assignment the run is confined to",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgAssignment"
+      }
+    },
+    {
+      "id": "bid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let b = trim(string(board ?? \"\"));\nlet root = string(asg?.root ?? \"\") != \"\" ? string(asg?.root) : aid;\nb != \"\" ? b : root + \"-board\""
+      }
+    },
+    {
+      "id": "b",
+      "type": "records.get",
+      "title": "The board",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "asgBoard"
+      }
+    },
+    {
+      "id": "problem",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "asg == nil ? \"this runs only in an assignment's turn\"\n  : b == nil || !(aid in (b?.members ?? [])) ? \"there is no board \" + bid + \" that this assignment is on\"\n  : \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "eds",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let t = string(b?.markdown ?? \"\");\nlet n = len(t);\nlet add = trim(string(append ?? \"\"), \"\\n\");\nlet sep = n == 0 ? \"\" : hasSuffix(t, \"\\n\\n\") ? \"\" : hasSuffix(t, \"\\n\") ? \"\\n\" : \"\\n\\n\";\nconcat(type(edits) == \"array\" ? map(edits, ({find: string(#?.find ?? \"\"), replace: string(#?.replace ?? \"\")})) : [],\n  add == \"\" ? [] : [{start: n, end: n, find: \"\", replace: sep + add + \"\\n\"}])"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(eds) == 0"
+      }
+    },
+    {
+      "id": "ifNone",
+      "type": "flow.branch",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "noEdits",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"give edits or append\""
+      }
+    },
+    {
+      "id": "empty",
+      "type": "flow.return",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blank",
+      "type": "data.expression",
+      "title": "A blank draft, which has nothing to find",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(b?.markdown ?? \"\") == \"\" \u0026\u0026 (type(edits) != \"array\" || len(edits) == 0)"
+      }
+    },
+    {
+      "id": "ifBlank",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "firstArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"asgBoard\", set: {markdown: trim(string(append ?? \"\"), \"\\n\") + \"\\n\"}}"
+      }
+    },
+    {
+      "id": "write",
+      "type": "live.sendCommand",
+      "title": "Write the first text",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "wrote",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{applied: [true], problems: [\"\"], live: false}"
+      }
+    },
+    {
+      "id": "firstOk",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "writeFailed",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "entity",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"asgBoard\""
+      }
+    },
+    {
+      "id": "edit",
+      "type": "collab.edit",
+      "title": "Edit the draft together",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "field": "markdown"
+      }
+    },
+    {
+      "id": "result",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{applied: applied, problems: problems, live: live}"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 600
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "reach"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "asg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "board"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "board"
+      }
+    },
+    {
+      "from": {
+        "node": "asg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "asg"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bid",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "b",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "asg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "asg"
+      }
+    },
+    {
+      "from": {
+        "node": "b",
+        "pin": "record"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "problem",
+        "pin": "bid"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "problem",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "b",
+        "pin": "record"
+      },
+      "to": {
+        "node": "eds",
+        "pin": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "edits"
+      },
+      "to": {
+        "node": "eds",
+        "pin": "edits"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "append"
+      },
+      "to": {
+        "node": "eds",
+        "pin": "append"
+      }
+    },
+    {
+      "from": {
+        "node": "eds",
+        "pin": "value"
+      },
+      "to": {
+        "node": "none",
+        "pin": "eds"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifNone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifNone",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifNone",
+        "pin": "true"
+      },
+      "to": {
+        "node": "empty",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "noEdits",
+        "pin": "value"
+      },
+      "to": {
+        "node": "empty",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "ifNone",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifBlank",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "b",
+        "pin": "record"
+      },
+      "to": {
+        "node": "blank",
+        "pin": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "edits"
+      },
+      "to": {
+        "node": "blank",
+        "pin": "edits"
+      }
+    },
+    {
+      "from": {
+        "node": "blank",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifBlank",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "append"
+      },
+      "to": {
+        "node": "firstArgs",
+        "pin": "append"
+      }
+    },
+    {
+      "from": {
+        "node": "ifBlank",
+        "pin": "true"
+      },
+      "to": {
+        "node": "write",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "write",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "firstArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "write",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "firstOk",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "wrote",
+        "pin": "value"
+      },
+      "to": {
+        "node": "firstOk",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "writeFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "message"
+      },
+      "to": {
+        "node": "writeFailed",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "ifBlank",
+        "pin": "false"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "entity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "bid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "eds",
+        "pin": "value"
+      },
+      "to": {
+        "node": "edit",
+        "pin": "edits"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "applied"
+      },
+      "to": {
+        "node": "result",
+        "pin": "applied"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "problems"
+      },
+      "to": {
+        "node": "result",
+        "pin": "problems"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "live"
+      },
+      "to": {
+        "node": "result",
+        "pin": "live"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "result",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "edit",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failed",
+        "pin": "error"
+      }
+    }
+  ]
+}

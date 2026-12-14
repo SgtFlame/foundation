@@ -1,6 +1,7 @@
 // Opening a cited passage (forge 15b): a Chronicle entry in its editor, a
 // Volume file at the cited lines, or (forge 18f) whatever its workbench:
-// link opens, such as a Blackboards section on its board. Chat's citations and the chat.sources
+// link opens, such as a Blackboards section on its board, or (forge 63l-1) a
+// web page in a new browser tab. Chat's citations and the chat.sources
 // primitive (an agent run's or a draft's sources) share it.
 
 import { ChronicleObject } from '../../editors/chronicle/ChronicleObject.ts'
@@ -22,6 +23,11 @@ export function openable(segment: OpenableSegment): boolean {
 // Opens what a segment cites; false when it names nothing
 export function openSegment(registry: EditorRegistry, segment: OpenableSegment): boolean {
   const { entryId, path, startLine, endLine, link } = segment.location
+  if (link && /^https?:\/\//i.test(link)) {
+    // a web page read by web.read (forge 63l-1) opens in a new browser tab
+    window.open(link, '_blank', 'noopener,noreferrer')
+    return true
+  }
   if (link) {
     openWorkbenchLink(registry, link).catch((err: unknown) => log.In('chat').fromError(err).With('link', link).warn('cannot open the cited place'))
     return true

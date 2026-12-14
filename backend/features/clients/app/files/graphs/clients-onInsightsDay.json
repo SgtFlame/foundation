@@ -44,14 +44,14 @@
     {
       "id": "list",
       "type": "data.expression",
-      "title": "Those with a connection",
+      "title": "Those with a connection, not waiting for the client",
       "position": {
         "x": 680,
         "y": 0
       },
       "config": {
         "type": "json",
-        "expr": "filter(accounts ?? [], string(#.connection ?? \"\") != \"\")"
+        "expr": "filter(accounts ?? [], string(#.connection ?? \"\") != \"\" \u0026\u0026 string(#.status ?? \"\") != \"waiting\")"
       }
     },
     {

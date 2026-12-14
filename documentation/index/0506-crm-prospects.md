@@ -1,0 +1,1 @@
+| [CRM.md](CRM.md) › *Built in forge 63m-2* | Prospect watches (forge 63m-2): `crmProspectWatch` and `crmProspect`, the daily watch job over Hacker News, searches, the hiring thread and feeds, the triage agent with quoted evidence, dedupe against the CRM, keep and dismiss, retention, the digest, the `crm.prospects` and `crm.discoverProspects` tools |

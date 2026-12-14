@@ -15,19 +15,19 @@ type service struct {
 // The path helpers are shared with other services in volumeservice/Files.go.
 
 func (s *service) resolve(args features.ServiceArgs, path kbservice.VolumePath, requireFolder bool) (string, *features.ServiceResponse) {
-	return volumeservice.Resolve(args, s.root, path, requireFolder)
+	return volumeservice.Resolve(args, kbservice.RootFor(s.root, args.Principal), path, requireFolder)
 }
 
 func (s *service) statFolder(args features.ServiceArgs, dir string) *features.ServiceResponse {
-	return volumeservice.StatFolder(args, s.root, dir)
+	return volumeservice.StatFolder(args, s.rootOf(dir), dir)
 }
 
 func (s *service) insideVolume(dir string) bool {
-	return volumeservice.InsideVolume(s.root, dir)
+	return volumeservice.InsideVolume(s.rootOf(dir), dir)
 }
 
 func (s *service) rel(dir string) string {
-	return volumeservice.Rel(s.root, dir)
+	return volumeservice.Rel(s.rootOf(dir), dir)
 }
 
 var (
@@ -43,4 +43,13 @@ func classOf(dir string) dataclass.Class {
 		return ""
 	}
 	return marker.Class.Or(dataclass.Default)
+}
+
+// rootOf is the knowledge base root of the tenant whose files hold p
+// (forge 68s-1): the root under which p was resolved.
+func (s *service) rootOf(p string) string {
+	if _, root, ok := kbservice.TenantOfFile(s.root, p); ok {
+		return root
+	}
+	return s.root
 }

@@ -64,6 +64,11 @@ type CollaborateArgs struct {
 	features.ServiceArgs
 	FileID uint64
 	Conn   Conn
+	// ArgsFor is what the connection runs as in another tenant (forge
+	// 68f-2: a Global spaces administrator's member connection in the
+	// global tenant), asked when the room's document was opened there;
+	// nil keeps ServiceArgs
+	ArgsFor func(tenant uint64) (features.ServiceArgs, *features.ServiceResponse)
 }
 
 // CollaborateResponse is returned once the connection ends.

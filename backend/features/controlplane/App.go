@@ -41,6 +41,7 @@ const (
 	EntityRollout     = "infraRollout"
 	EntityScript      = "infraScript"
 	EntityAptSource   = "infraAptSource"
+	EntityWorkerPool  = "infraWorkerPool"
 )
 
 //go:embed infra

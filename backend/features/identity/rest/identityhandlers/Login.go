@@ -6,8 +6,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Login handles POST /api/v1/identity/login.
+// Login handles POST /api/v1/identity/login; on a guest host it answers
+// 403 wrong_host (forge 68b-1).
 func (ih *IdentityHandler) Login(c *gin.Context) {
+	if refusedOnGuestHost(c) {
+		return
+	}
 	var req identitydto.LoginRequest
 	args, ok := rest.Bind(c, &req)
 	if !ok {

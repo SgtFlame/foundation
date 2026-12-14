@@ -20,7 +20,7 @@ const CanID = "records.can"
 // dashboard's viewer holds the maker role's record.update on the type,
 // but its row rule refuses another's dashboard).
 func contributeCan(reg *extensions.Registry, deps func() data.Deps) {
-	node(reg, 655, cognition.NodeType{
+	node(reg, 656, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: CanID}, Title: "May on record", Category: "Access", Volatile: true,
 		Description: "Whether the run's principal may read, update or delete one record, as the record commands decide it: record.<action> on its entity type, then the row rules (the type's own and those of the app roles giving it) on the record as it is now. For a page to show a control only to those who may use it, such as a dashboard's Add widget, hidden from its viewers. False when there is no such record or the principal may not read it. The server still checks every command; this only decides what to show.",
 		Example:     "May update the dashboard at the page's id, into Set state mayEdit on mount",

@@ -176,9 +176,11 @@ type fixture struct {
 
 func newFixture(t *testing.T, opts ...Option) *fixture {
 	t.Helper()
-	root := t.TempDir()
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	_ = os.MkdirAll(root, 0o755)
 	f := &fixture{root: root, embedder: &fakeEmbedder{model: "fake-1"}, store: newMemStore()}
-	opts = append([]Option{WithRoot(root), WithEmbedder(f.embedder), WithStore(f.store), WithChunkSize(400), WithOverlap(64)}, opts...)
+	opts = append([]Option{WithRoot(base), WithEmbedder(f.embedder), WithStore(f.store), WithChunkSize(400), WithOverlap(64)}, opts...)
 	f.svc = newService(opts...)
 	f.volume(t, "vol", 7)
 	return f

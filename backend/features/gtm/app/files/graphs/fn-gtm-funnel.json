@@ -1,0 +1,538 @@
+{
+  "id": "fn-gtm-funnel",
+  "name": "Marketing funnel",
+  "description": "The funnel from visit to customer as the caller (forge 62j-3), for the contacts first reached between from and to (dates, yyyy-mm-dd; the last 90 days when left out): visitors the tracking snippet saw, contacts, leads, qualified, opportunities (or a deal with the contact) and customers (or a won deal, or a new subscription at the contact's company), in total and by the contacts' first source, first campaign or that campaign's channel, with each step's conversion. A contact counts at every step up to its stage. Answers {funnel: {from, to, by, steps, total, groups}}.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "from",
+            "type": "string",
+            "optional": true,
+            "description": "The first day, yyyy-mm-dd; 90 days ago when empty"
+          },
+          {
+            "id": "to",
+            "type": "string",
+            "optional": true,
+            "description": "The last day, yyyy-mm-dd; today when empty"
+          },
+          {
+            "id": "by",
+            "type": "string",
+            "optional": true,
+            "description": "source (the default), campaign or channel"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "range",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let today = string(clock)[0:10];\nlet f = string(from ?? \"\") matches \"^\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d$\" ? string(from) : (date(clock) - duration(\"2160h\")).Format(\"2006-01-02\");\nlet t = string(to ?? \"\") matches \"^\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d$\" ? string(to) : today;\n{from: f, to: t, by: string(by ?? \"\") in [\"campaign\", \"channel\"] ? by : \"source\"}"
+      }
+    },
+    {
+      "id": "tq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {\"and\": [{field: \"at\", op: \"gte\", value: r.from + \"T00:00:00Z\"}, {field: \"at\", op: \"lte\", value: r.to + \"T23:59:59Z\"}]}, limit: 5000}"
+      }
+    },
+    {
+      "id": "touches",
+      "type": "records.query",
+      "title": "The touches in the range",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmTouch",
+        "quiet": true
+      }
+    },
+    {
+      "id": "ctq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{sort: [{field: \"at\"}], limit: 5000}"
+      }
+    },
+    {
+      "id": "ctouches",
+      "type": "records.query",
+      "title": "Contacts' touches, oldest first",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmTouch",
+        "quiet": true
+      }
+    },
+    {
+      "id": "all",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 5000}"
+      }
+    },
+    {
+      "id": "profiles",
+      "type": "records.query",
+      "title": "The marketing profiles",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmProfile",
+        "quiet": true
+      }
+    },
+    {
+      "id": "contacts",
+      "type": "records.query",
+      "title": "The contacts",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "entity": "crmContact",
+        "quiet": true
+      }
+    },
+    {
+      "id": "deals",
+      "type": "records.query",
+      "title": "The deals",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "entity": "crmDeal",
+        "quiet": true
+      }
+    },
+    {
+      "id": "stages",
+      "type": "records.query",
+      "title": "The deal stages",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "entity": "crmStage",
+        "quiet": true
+      }
+    },
+    {
+      "id": "campaigns",
+      "type": "records.query",
+      "title": "The campaigns",
+      "position": {
+        "x": 340,
+        "y": 1200
+      },
+      "config": {
+        "entity": "gtmCampaign",
+        "quiet": true
+      }
+    },
+    {
+      "id": "channels",
+      "type": "records.query",
+      "title": "The channels",
+      "position": {
+        "x": 340,
+        "y": 1400
+      },
+      "config": {
+        "entity": "gtmChannel",
+        "quiet": true
+      }
+    },
+    {
+      "id": "nq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {kind: \"new\"}, limit: 5000}"
+      }
+    },
+    {
+      "id": "news",
+      "type": "records.query",
+      "title": "New subscriptions",
+      "position": {
+        "x": 340,
+        "y": 1600
+      },
+      "config": {
+        "entity": "gtmMrrMovement",
+        "quiet": true
+      }
+    },
+    {
+      "id": "answer",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let f = r.from; let t = r.to; let grp = r.by;\nlet rank = {subscriber: 0, lead: 1, qualified: 2, opportunity: 3, customer: 4, churned: 4};\nlet profOf = fromPairs(map(profiles ?? [], [string(#._id), #]));\nlet campName = fromPairs(map(campaigns ?? [], [string(#._id), string(#.name ?? \"\")]));\nlet campChan = fromPairs(map(campaigns ?? [], [string(#._id), string(#.channel ?? \"\")]));\nlet chanName = fromPairs(map(channels ?? [], [string(#._id), string(#.name ?? \"\")]));\nlet wonStage = map(filter(stages ?? [], #.category == \"won\"), string(#._id));\nlet ct = ctouches ?? [];\nlet paidCo = map(news ?? [], string(#.company ?? \"\"));\nlet reached = filter(contacts ?? [], (string(profOf[string(#._id)]?.firstTouchAt ?? \"\") != \"\" ? string(profOf[string(#._id)].firstTouchAt)[0:10] : string(#._createdAt ?? \"\")[0:10]) \u003e= f \u0026\u0026 (string(profOf[string(#._id)]?.firstTouchAt ?? \"\") != \"\" ? string(profOf[string(#._id)].firstTouchAt)[0:10] : string(#._createdAt ?? \"\")[0:10]) \u003c= t);\nlet rows = map(reached, {\n  let c = #;\n  let id = string(c._id);\n  let p = profOf[id];\n  let mine = filter(ct, string(.contact) == id);\n  let withCamp = filter(mine, string(.campaign ?? \"\") != \"\");\n  let camp = len(withCamp) \u003e 0 ? string(withCamp[0].campaign) : \"\";\n  let src = string(p?.source ?? \"\") != \"\" ? string(p.source) : len(mine) \u003e 0 \u0026\u0026 string(mine[0].source ?? \"\") != \"\" ? string(mine[0].source) : string(c.source ?? \"\") != \"\" ? string(c.source) : \"unknown\";\n  let key = grp == \"campaign\" ? (camp != \"\" ? (campName[camp] ?? camp) : \"no campaign\") : grp == \"channel\" ? (camp != \"\" \u0026\u0026 string(campChan[camp] ?? \"\") != \"\" ? (chanName[campChan[camp]] ?? \"channel\") : \"no channel\") : src;\n  let st = int(rank[string(p?.stage ?? \"\")] ?? 0);\n  let co = string(c.company ?? \"\");\n  let myDeals = filter(deals ?? [], id in (.contacts ?? []) || (co != \"\" \u0026\u0026 string(.company ?? \"\") == co));\n  let won = st \u003e= 4 || any(myDeals, string(.stage ?? \"\") in wonStage) || (co != \"\" \u0026\u0026 co in paidCo);\n  let opp = won || len(myDeals) \u003e 0 || st \u003e= 3;\n  ({key: key, lead: st \u003e= 1 || opp, qualified: st \u003e= 2 || opp, opportunity: opp, customer: won})\n});\nlet vs = map(touches ?? [], {\n  let x = #;\n  let camp = string(x.campaign ?? \"\");\n  ({visitor: string(x.visitor ?? \"\"), key: grp == \"source\" ? (string(x.source ?? \"\") != \"\" ? string(x.source) : \"unknown\") : camp == \"\" ? (grp == \"campaign\" ? \"no campaign\" : \"no channel\") : grp == \"campaign\" ? (campName[camp] ?? camp) : (string(campChan[camp] ?? \"\") != \"\" ? (chanName[campChan[camp]] ?? \"channel\") : \"no channel\")})\n});\nlet groupKeys = uniq(concat(map(rows, .key), map(vs, .key)));\nlet counts = map(concat([nil], groupKeys), {\n  let k = #;\n  let rs = k == nil ? rows : filter(rows, .key == k);\n  let vv = k == nil ? vs : filter(vs, .key == k);\n  let n = {visitors: len(uniq(map(vv, .visitor))), contacts: len(rs), leads: len(filter(rs, .lead)), qualified: len(filter(rs, .qualified)), opportunities: len(filter(rs, .opportunity)), customers: len(filter(rs, .customer))};\n  ({key: k, visitors: n.visitors, contacts: n.contacts, leads: n.leads, qualified: n.qualified, opportunities: n.opportunities, customers: n.customers, conversion: {\n    visitorToContact: n.visitors \u003e 0 ? decDiv(n.contacts, n.visitors, 4) : nil,\n    contactToLead: n.contacts \u003e 0 ? decDiv(n.leads, n.contacts, 4) : nil,\n    leadToQualified: n.leads \u003e 0 ? decDiv(n.qualified, n.leads, 4) : nil,\n    qualifiedToOpportunity: n.qualified \u003e 0 ? decDiv(n.opportunities, n.qualified, 4) : nil,\n    opportunityToCustomer: n.opportunities \u003e 0 ? decDiv(n.customers, n.opportunities, 4) : nil,\n    contactToCustomer: n.contacts \u003e 0 ? decDiv(n.customers, n.contacts, 4) : nil}})\n});\n{funnel: {from: f, to: t, by: grp, steps: [\"visitors\", \"contacts\", \"leads\", \"qualified\", \"opportunities\", \"customers\"],\n  total: counts[0], groups: sortBy(counts[1:], -.contacts),\n  note: len(contacts ?? []) \u003e= 5000 || len(touches ?? []) \u003e= 5000 ? \"counted the first 5000 records\" : \"\"}}"
+      }
+    },
+    {
+      "id": "fun",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "answer.funnel"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "funnel",
+            "type": "json",
+            "description": "{from, to, by, steps, total {visitors, contacts, leads, qualified, opportunities, customers, conversion}, groups [{key, ...the same}], note}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "from"
+      },
+      "to": {
+        "node": "range",
+        "pin": "from"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "to"
+      },
+      "to": {
+        "node": "range",
+        "pin": "to"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "by"
+      },
+      "to": {
+        "node": "range",
+        "pin": "by"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "range",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tq",
+        "pin": "r"
+      }
+    },
+    {
+      "from": {
+        "node": "tq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "touches",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "ctq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ctouches",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "profiles",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contacts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deals",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stages",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "campaigns",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "value"
+      },
+      "to": {
+        "node": "channels",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "nq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "news",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "r"
+      }
+    },
+    {
+      "from": {
+        "node": "touches",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "touches"
+      }
+    },
+    {
+      "from": {
+        "node": "ctouches",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "ctouches"
+      }
+    },
+    {
+      "from": {
+        "node": "profiles",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "profiles"
+      }
+    },
+    {
+      "from": {
+        "node": "contacts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "contacts"
+      }
+    },
+    {
+      "from": {
+        "node": "deals",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "deals"
+      }
+    },
+    {
+      "from": {
+        "node": "stages",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "stages"
+      }
+    },
+    {
+      "from": {
+        "node": "campaigns",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "campaigns"
+      }
+    },
+    {
+      "from": {
+        "node": "channels",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "channels"
+      }
+    },
+    {
+      "from": {
+        "node": "news",
+        "pin": "records"
+      },
+      "to": {
+        "node": "answer",
+        "pin": "news"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fun",
+        "pin": "answer"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fun",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "funnel"
+      }
+    }
+  ]
+}

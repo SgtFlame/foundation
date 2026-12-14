@@ -1,0 +1,1 @@
+| [Nexus.md](Nexus.md) › *Changed in forge 68f-2* | Support and Training templates, audiences on `nexus.space.create`, moderators-only channels, a channel showing its space's document (`nexus.doc {orSpace}`), `nexus.access` without a space, global documents edited from a member's connection |

@@ -72,3 +72,54 @@ func TestAddGuest(t *testing.T) {
 		t.Errorf("after making Lee a member: %v", m.Guests)
 	}
 }
+
+// TestGuestAllowance (forge 68c-2): guests who joined a space count against
+// the space guests allowance, apart from the other guests' cap; a member
+// joining a space is answered as a member, adding nothing; no allowance
+// (global spaces) is unlimited.
+func TestGuestAllowance(t *testing.T) {
+	gdb, err := db.Open(db.WithPath(filepath.Join(t.TempDir(), "app.db")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Migrate(gdb, identity.Models()...); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []any{
+		&identity.Tenant{Model: db.Model{ID: 1}, Name: "Northwind"},
+		&identity.User{Model: db.Model{ID: 1}, Username: "ana", Email: "ana@example.com", PasswordHash: "x"},
+		&identity.Membership{TenantID: 1, UserID: 1},
+	} {
+		if err := gdb.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := newService(WithDB(gdb), WithMaxGuests(1))
+	args := features.ServiceArgs{Ctx: context.Background(), Principal: features.ServicePrincipal(1)}
+	join := func(email string, allowance int) tenantservice.AddGuestResponse {
+		return s.AddGuest(tenantservice.AddGuestArgs{ServiceArgs: args, TenantID: 1, Email: email, Space: true, Allowance: allowance})
+	}
+	for _, e := range []string{"a@x.org", "b@x.org"} {
+		if r := join(e, 2); r.Common.Code != 200 || r.Member {
+			t.Fatalf("joining %s: %+v", e, r)
+		}
+	}
+	if r := join("c@x.org", 2); r.Common.Code != 409 || r.Common.ErrorCode != "space_full" || r.Common.Message != "This space is full" {
+		t.Fatalf("past the allowance: %+v", r.Common)
+	}
+	if r := join("ana@example.com", 2); r.Common.Code != 200 || !r.Member || r.UserID != 1 {
+		t.Fatalf("a member joining: %+v", r)
+	}
+	// the other guests' cap is apart
+	if r := s.AddGuest(tenantservice.AddGuestArgs{ServiceArgs: args, TenantID: 1, Email: "approver@x.org"}); r.Common.Code != 200 {
+		t.Fatalf("an approver past the space guests: %+v", r.Common)
+	}
+	if r := join("d@x.org", 0); r.Common.Code != 200 {
+		t.Fatalf("no allowance: %+v", r.Common)
+	}
+	var via []string
+	gdb.Model(&identity.Membership{}).Where("kind = ?", identity.KindGuest).Order("id").Pluck("via", &via)
+	if len(via) != 4 || via[0] != identity.ViaSpace || via[2] != "" {
+		t.Fatalf("the guests' via: %q", via)
+	}
+}

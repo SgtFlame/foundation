@@ -1,0 +1,243 @@
+{
+  "id": "fn-workflows-run",
+  "name": "Run a workflow",
+  "description": "Runs a published workflow now (forge 50a-2), as the caller: starts a run (workflows.execution.start, mode manual) with the data given as its trigger data, and gives the run's id. The run's steps then run in the background as the workflow; workflows.runs shows how it went.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:workflows",
+  "variables": [
+    {
+      "id": "run",
+      "name": "Run",
+      "type": "string"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "workflow",
+            "type": "string",
+            "description": "The workflow's id"
+          },
+          {
+            "id": "data",
+            "type": "json",
+            "optional": true,
+            "description": "Its trigger data, $trigger in expressions: an object"
+          }
+        ]
+      }
+    },
+    {
+      "id": "newId",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "runId",
+      "type": "data.setVariable",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "variable": "run",
+        "type": "string"
+      }
+    },
+    {
+      "id": "runV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "run",
+        "type": "string"
+      }
+    },
+    {
+      "id": "startArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{workflow: string(workflow ?? \"\"), trigger: data ?? {}, mode: \"manual\"}"
+      }
+    },
+    {
+      "id": "start",
+      "type": "live.sendCommand",
+      "title": "Start the run",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "workflows.execution.start"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "run",
+            "type": "string",
+            "description": "The run's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refusedOut",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it cannot run"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "runId",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newId",
+        "pin": "id"
+      },
+      "to": {
+        "node": "runId",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "runId",
+        "pin": "then"
+      },
+      "to": {
+        "node": "start",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "runV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "workflow"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "workflow"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "data"
+      },
+      "to": {
+        "node": "startArgs",
+        "pin": "data"
+      }
+    },
+    {
+      "from": {
+        "node": "startArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "start",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "runV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "run"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "start",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refusedOut",
+        "pin": "error"
+      }
+    }
+  ]
+}

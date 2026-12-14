@@ -1,0 +1,83 @@
+{
+  "id": "billingLine",
+  "name": "Journal line",
+  "owner": "app:billing",
+  "description": "One line of a journal entry (forge 55a), id <entry>-<n>: a debit or a credit to one account, in exact decimal. Never changed or deleted; written only by billing.entry.post.",
+  "titleField": "memo",
+  "fields": [
+    {
+      "id": "entry",
+      "name": "Entry",
+      "type": "relation",
+      "description": "Its entry",
+      "relation": {
+        "entity": "billingEntry"
+      },
+      "required": true
+    },
+    {
+      "id": "account",
+      "name": "Account",
+      "type": "relation",
+      "description": "The account",
+      "relation": {
+        "entity": "billingAccount"
+      },
+      "required": true
+    },
+    {
+      "id": "debit",
+      "name": "Debit",
+      "type": "decimal",
+      "description": "The debit, or 0.00",
+      "scale": 2
+    },
+    {
+      "id": "credit",
+      "name": "Credit",
+      "type": "decimal",
+      "description": "The credit, or 0.00",
+      "scale": 2
+    },
+    {
+      "id": "memo",
+      "name": "Memo",
+      "type": "text",
+      "description": "What the line is for"
+    },
+    {
+      "id": "period",
+      "name": "Period",
+      "type": "text",
+      "description": "The month (YYYY-MM)"
+    },
+    {
+      "id": "date",
+      "name": "Date",
+      "type": "date",
+      "description": "The entry's date"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_entry",
+      "fields": [
+        "entry"
+      ]
+    },
+    {
+      "id": "by_account_period",
+      "fields": [
+        "account",
+        "period"
+      ]
+    }
+  ],
+  "access": {
+    "update": "false",
+    "delete": "false",
+    "commands": [
+      "billing.entry.post"
+    ]
+  }
+}
