@@ -142,7 +142,7 @@ export function FieldDisplay({ field, value, expanded, entity, record }: FieldDi
 // A user field's person by name, from the tenant's members (forge 40h
 // follow-up), else by id
 function UserName({ id }: { id: string }) {
-  const users = useUserNames()
+  const users = useUserNames([id])
   return <Typography variant="body2">{users.get(id) ?? `User ${id}`}</Typography>
 }
 

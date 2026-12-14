@@ -129,14 +129,16 @@ function RelationInput(p: FieldInputProps) {
   )
 }
 
-// People are the tenant's members by name (forge 18a), when the person may
+// People are the tenant's members and guests by name (forge 18a), when the person may
 // list them; otherwise their ids are typed
 function UserInput({ field, value, onChange, label, problem, disabled }: FieldInputProps) {
   const many = !!field.relation?.many
-  const users = useUserNames()
+  const ids = many ? ((value as string[] | null) ?? []).map(str) : value ? [str(value)] : []
+  // Ids it holds that the list does not name (a guest invited since it was
+  // read) read the list again (forge 099-016)
+  const users = useUserNames(ids)
   const options = [...users].map(([id, name]) => ({ id, label: name })).sort((x, y) => x.label.localeCompare(y.label))
   const labelOf = (id: string) => options.find((o) => o.id === id)?.label ?? id
-  const ids = many ? ((value as string[] | null) ?? []) : value ? [str(value)] : []
   return (
     // Keyed by the names' count: a free-solo input keeps the text it first
     // showed, the id, until it is made again once the names arrive

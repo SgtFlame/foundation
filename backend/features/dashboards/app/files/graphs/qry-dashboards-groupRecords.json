@@ -1,7 +1,7 @@
 {
   "id": "qry-dashboards-groupRecords",
   "name": "groupRecords",
-  "description": "The records behind one group of a widget, live (forge 48b-2c), as the viewer reads them: the widget's spec with its dashboard's filters narrowed to the group through Widget records, for the Dashboards app's drill-down. params {id, key}: key is the group's key as JSON text (null for the group without a value), empty for none chosen.",
+  "description": "The records behind one group of a widget, live (forge 48b-2c), as the viewer reads them: the widget's spec with its dashboard's filters narrowed to the group through Widget records, for the Dashboards app's drill-down. params {id, key, view?}: view {range?, person?} replaces the dashboard's date range or person for this reader alone (forge 099-017); key is the group's key as JSON text (null for the group without a value), empty for none chosen.",
   "kind": "data.query",
   "version": 1,
   "owner": "app:dashboards",
@@ -43,6 +43,11 @@
             "id": "key",
             "name": "key",
             "type": "string"
+          },
+          {
+            "id": "view",
+            "name": "view",
+            "type": "json"
           }
         ]
       }
@@ -153,6 +158,19 @@
           }
         ]
       }
+    },
+    {
+      "id": "filters",
+      "type": "data.expression",
+      "title": "The dashboard's filters, with the viewer's own",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let v = type(view) == \"map\" ? view : {};\nd == nil ? nil : {range: \"range\" in v ? v.range : d.range, person: \"person\" in v ? v.person : d.person, zone: d.zone}"
+      }
     }
   ],
   "edges": [
@@ -228,8 +246,8 @@
     },
     {
       "from": {
-        "node": "dash",
-        "pin": "record"
+        "node": "filters",
+        "pin": "value"
       },
       "to": {
         "node": "drill",
@@ -334,6 +352,26 @@
       "to": {
         "node": "ret",
         "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "dash",
+        "pin": "record"
+      },
+      "to": {
+        "node": "filters",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "view"
+      },
+      "to": {
+        "node": "filters",
+        "pin": "view"
       }
     }
   ]

@@ -43,13 +43,13 @@
       "name": "widget",
       "graph": "qry-dashboards-widget",
       "title": "A widget's numbers",
-      "description": "A widget's groups as the viewer may read them, live: {groups: [{key, label, values}], problem, request}; params {id}"
+      "description": "A widget's groups as the viewer may read them, live: {groups: [{key, label, values}], problem, request}; params {id, view?: {range?, person?} in place of the dashboard's for this reader}"
     },
     {
       "name": "groupRecords",
       "graph": "qry-dashboards-groupRecords",
       "title": "The records behind a group",
-      "description": "The records behind one group of a widget as the viewer may read them, live: {records (each with _title), entity, more, problem}; params {id, key: the group's key as JSON text}"
+      "description": "The records behind one group of a widget as the viewer may read them, live: {records (each with _title), entity, more, problem}; params {id, key: the group's key as JSON text, view?: {range?, person?} in place of the dashboard's}"
     }
   ],
   "roles": [

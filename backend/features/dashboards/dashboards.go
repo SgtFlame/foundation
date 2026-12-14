@@ -7,6 +7,7 @@ package dashboards
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -169,13 +170,46 @@ func Request(args features.ServiceArgs, d data.Deps, s Spec, f Filters, now time
 	return q, next, nil
 }
 
+// BucketLabels names a time bucket's keys (its first day) as a person reads
+// them: Dec 2026, Q1 2027, 2027, the week of Dec 7, Dec 7 2026. A key that
+// is not a date is left out.
+func BucketLabels(unit string, groups []data.Group) map[string]string {
+	out := map[string]string{}
+	for _, g := range groups {
+		var s string
+		if json.Unmarshal(g.Key, &s) != nil || len(s) < 10 {
+			continue
+		}
+		t, err := time.Parse("2006-01-02", s[:10])
+		if err != nil {
+			continue
+		}
+		switch unit {
+		case "year":
+			out[string(g.Key)] = t.Format("2006")
+		case "quarter":
+			out[string(g.Key)] = fmt.Sprintf("Q%d %d", (int(t.Month())-1)/3+1, t.Year())
+		case "month":
+			out[string(g.Key)] = t.Format("Jan 2006")
+		case "week":
+			out[string(g.Key)] = "Week of " + t.Format("Jan 2")
+		default:
+			out[string(g.Key)] = t.Format("Jan 2 2006")
+		}
+	}
+	return out
+}
+
 // Labels names a relation groupBy's keys (forge 48a-1): the related
 // records' titles as args may read them, or a user's display name; other
 // keys, and those not found, are left out, so a chart shows them as they
 // are.
 func Labels(args features.ServiceArgs, d data.Deps, q data.Aggregation, groups []data.Group) map[string]string {
 	out := map[string]string{}
-	if q.GroupBy == "" || q.Bucket != nil {
+	if q.GroupBy != "" && q.Bucket != nil {
+		return BucketLabels(q.Bucket.Unit, groups)
+	}
+	if q.GroupBy == "" {
 		return out
 	}
 	e, problems := data.Entity(args, d.Projections, q.Entity)

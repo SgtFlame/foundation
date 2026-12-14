@@ -103,8 +103,13 @@ export function cellText(f: EntityField | undefined, v: unknown, expanded?: unkn
     case 'bool':
       return v === true ? 'Yes' : 'No'
     case 'money':
-      if (f.currency) return `${str(v)} ${f.currency}`
-      break
+      return moneyText(str(v), f.currency)
+    case 'date':
+      return dateText(str(v))
+    case 'dateTime':
+    case 'createdAt':
+    case 'updatedAt':
+      return dateTimeText(str(v))
     case 'relation':
       if (expanded && typeof expanded === 'object') {
         return Array.isArray(expanded) ? expanded.map((m) => titleOf(m as Row)).join(', ') : titleOf(expanded as Row)
@@ -119,7 +124,46 @@ export function cellText(f: EntityField | undefined, v: unknown, expanded?: unkn
 export function figureText(f: EntityField | undefined, op: AggregateOp, v: unknown): string {
   if (v === undefined || v === null) return op === 'count' || op === 'sum' ? '0' : '—'
   const s = str(v)
-  return f?.type === 'money' && f.currency && op !== 'count' ? `${s} ${f.currency}` : s
+  return f?.type === 'money' && op !== 'count' ? moneyText(s, f.currency) : s
+}
+
+// The written forms below are twins of the server's (docs.MoneyText,
+// DateText, DateTimeText): written values are compared with the server's,
+// so both give the same string, in no one's zone and no one's language.
+
+const currencySymbols: Record<string, string> = { USD: '$', EUR: '€', GBP: '£', JPY: '¥' }
+
+// moneyText is $1,200 or $1,200.50 with a known symbol, else 1,200 CHF
+export function moneyText(v: string, currency?: string): string {
+  const n = Number(v.trim())
+  if (v.trim() === '' || !Number.isFinite(n)) return currency ? `${v} ${currency}` : v
+  const cents = Math.round(Math.abs(n) * 100)
+  const whole = Math.floor(cents / 100)
+  const frac = cents % 100
+  let num = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  if (frac !== 0) num += `.${String(frac).padStart(2, '0')}`
+  const sign = n < 0 ? '-' : ''
+  const sym = currency ? currencySymbols[currency] : undefined
+  if (sym) return sign + sym + num
+  return currency ? `${sign}${num} ${currency}` : sign + num
+}
+
+const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+// dateText is a date (2026-12-08) as Dec 8, 2026
+export function dateText(v: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v)
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return v
+  return `${monthNames[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}`
+}
+
+// dateTimeText is an instant as Dec 8, 2026, 20:14 UTC
+export function dateTimeText(v: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(v)) return v
+  const d = new Date(v)
+  if (Number.isNaN(d.getTime())) return v
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${monthNames[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}, ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`
 }
 
 // The name an aggregate's value has in a group: as, else op_field (count)

@@ -29,7 +29,7 @@ func TestWrittenValues(t *testing.T) {
 	if len(w.Columns) != 4 || w.Columns[1].Name != "status" || len(w.Rows) != 3 || !w.More {
 		t.Fatalf("written %+v", w)
 	}
-	if got := strings.Join(w.Rows[0].Cells, "|"); got != "Launch week|Live|1200.00 USD|Ana" {
+	if got := strings.Join(w.Rows[0].Cells, "|"); got != "Launch week|Live|$1,200|Ana" {
 		t.Errorf("first row %q", got)
 	}
 	md := prosemirror.Markdown(prosemirror.Node{Type: "doc", Content: []prosemirror.Node{docs.BoundNode(prosemirror.BoundTable, "Campaigns", docs.Binding{Entity: "campaign"}, w)}})
@@ -55,7 +55,7 @@ func TestWrittenValues(t *testing.T) {
 		t.Fatalf("by status %+v %v", w, err)
 	}
 	for _, g := range w.Groups {
-		if g.Key == "Live" && !strings.HasPrefix(g.Value, "1250") || g.Key == "Planned" && !strings.HasPrefix(g.Value, "1100") {
+		if g.Key == "Live" && g.Value != "$1,250" || g.Key == "Planned" && g.Value != "$1,100" {
 			t.Errorf("group %+v", g)
 		}
 	}

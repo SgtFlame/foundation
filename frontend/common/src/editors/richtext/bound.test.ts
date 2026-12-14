@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { EntityType } from '../../services/Entities.ts'
-import { aggregateRequest, cellText, findRequest, limitOf, sameWritten, writtenFigure, writtenTable } from './bound.ts'
+import { aggregateRequest, cellText, dateText, dateTimeText, moneyText, findRequest, limitOf, sameWritten, writtenFigure, writtenTable } from './bound.ts'
 
 const campaign: EntityType = {
   id: 'campaign', name: 'Campaign', titleField: 'title', indexes: [], access: {}, version: 1,
@@ -22,7 +22,7 @@ test('a table writes its rows as the server would', () => {
   const w = writtenTable(b, campaign, [
     { _id: '1', title: 'Launch week', status: 'live', budget: '1200.00', owner: '9', _expanded: { owner: { _id: '9', _title: 'Ana' } } },
   ], 'cursor')
-  assert.deepEqual(w.rows, [{ id: '1', cells: ['Launch week', 'Live', '1200.00 USD', 'Ana'] }])
+  assert.deepEqual(w.rows, [{ id: '1', cells: ['Launch week', 'Live', '$1,200', 'Ana'] }])
   assert.equal(w.more, true)
   assert.deepEqual(findRequest({ entity: 'campaign', status: 'status' }, campaign).fields, ['title', 'status'])
   assert.equal(limitOf({ limit: 1000 }), 200)
@@ -38,7 +38,7 @@ test('cells and figures', () => {
   assert.deepEqual(writtenFigure({ entity: 'campaign' }, campaign, []), { value: '0' })
   const by = writtenFigure({ entity: 'campaign', groupBy: 'status', aggregates: [{ op: 'sum', field: 'budget' }] }, campaign,
     [{ key: 'live', values: { sum_budget: '1250.00' } }, { key: 'planned', values: {} }])
-  assert.deepEqual(by.groups, [{ key: 'Live', value: '1250.00 USD' }, { key: 'Planned', value: '0' }])
+  assert.deepEqual(by.groups, [{ key: 'Live', value: '$1,250' }, { key: 'Planned', value: '0' }])
 })
 
 test('written values compare without their time', () => {
@@ -46,4 +46,14 @@ test('written values compare without their time', () => {
   assert.ok(sameWritten({ rows: [], more: false }, {}))
   assert.ok(!sameWritten({ value: '4' }, { value: '5' }))
   assert.ok(sameWritten(undefined, {}))
+})
+
+test('cells read as a person reads them, as the server writes them', () => {
+  assert.equal(moneyText('1234567.5', 'USD'), '$1,234,567.50')
+  assert.equal(moneyText('-12.5', 'EUR'), '-€12.50')
+  assert.equal(moneyText('900', 'CHF'), '900 CHF')
+  assert.equal(dateText('2026-12-08'), 'Dec 8, 2026')
+  assert.equal(dateTimeText('2026-12-08T20:14:31.132844104Z'), 'Dec 8, 2026, 20:14 UTC')
+  assert.equal(dateTimeText('2026-12-08T14:14:00-06:00'), 'Dec 8, 2026, 20:14 UTC')
+  assert.equal(dateTimeText('soon'), 'soon')
 })

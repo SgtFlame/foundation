@@ -75,6 +75,10 @@ export default function MuiChart(p: RendererProps) {
       formatter={(v) => fmt(v)}
       labelFormatter={(l) => xLabel(String(l))}
       contentStyle={{ background: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, borderRadius: 8, color: theme.palette.text.primary }}
+      // Recharts paints its values dark and its hover band light grey
+      // whatever the theme: both follow it here
+      itemStyle={{ color: theme.palette.text.primary }}
+      cursor={{ fill: theme.palette.action.hover }}
     />
   )
 
@@ -100,13 +104,17 @@ export default function MuiChart(p: RendererProps) {
         // 40h follow-up): a stage with nothing in it is an empty row under
         // its name, never a pinch between its neighbours. A transparent
         // bar before each band centres it (the colour is not a data field
-        // named fill, which Recharts would paint that bar with too).
-        <BarChart layout="vertical" data={slices.map((s) => ({ ...s, pad: (maxOf(slices) - s.v) / 2 }))} barCategoryGap={4}>
+        // named fill, which Recharts would paint that bar with too). Bands
+        // are at most 44px tall, so two stages are two bands and not two
+        // blocks filling the widget, and they do not grow in: the pad does
+        // not animate, so a growing band was drawn off centre and a
+        // screenshot could catch it as a sliver.
+        <BarChart layout="vertical" data={slices.map((s) => ({ ...s, pad: (maxOf(slices) - s.v) / 2 }))} barCategoryGap={6} maxBarSize={44}>
           <XAxis type="number" hide domain={[0, maxOf(slices) || 1]} />
           <YAxis type="category" dataKey="name" tick={axis} stroke="none" width={88} />
           {tooltip}
           <Bar dataKey="pad" stackId="f" fill="transparent" tooltipType="none" isAnimationActive={false} />
-          <Bar dataKey="v" stackId="f" name={series.length === 1 ? series[0].label : undefined} onClick={onSlice} style={{ cursor: clickable }} radius={4} minPointSize={0}>
+          <Bar dataKey="v" stackId="f" name={series.length === 1 ? series[0].label : undefined} onClick={onSlice} style={{ cursor: clickable }} radius={4} minPointSize={0} isAnimationActive={false}>
             {slices.map((s) => <Cell key={s.id} fill={s.color} />)}
             <LabelList position="center" dataKey="v" fill={theme.palette.text.primary} stroke="none" fontSize={12} formatter={(v: unknown) => fmt(v)} style={{ pointerEvents: 'none' }} />
           </Bar>
@@ -150,7 +158,8 @@ export default function MuiChart(p: RendererProps) {
         <BarChart data={data}>
           {common}
           {series.map((s, i) => (
-            <Bar key={s.key} dataKey={`s${i}`} name={s.label} stackId={stacked ? 'a' : undefined} fill={colorAt(i, s.other)} radius={stacked && i < series.length - 1 ? 0 : [4, 4, 0, 0]}
+            // At most 120px wide, so one month is a bar and not a wall
+            <Bar key={s.key} dataKey={`s${i}`} name={s.label} stackId={stacked ? 'a' : undefined} fill={colorAt(i, s.other)} radius={stacked && i < series.length - 1 ? 0 : [4, 4, 0, 0]} maxBarSize={120}
               onClick={onPoint(s.key)} style={{ cursor: clickable }} />
           ))}
         </BarChart>

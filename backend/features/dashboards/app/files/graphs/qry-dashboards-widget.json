@@ -1,7 +1,7 @@
 {
   "id": "qry-dashboards-widget",
   "name": "widget",
-  "description": "One widget's groups, live (forge 48a-1), as the viewer reads them: its spec with its dashboard's filters through Read widget, running again when the records it reads change and when the date range moves. params {id}.",
+  "description": "One widget's groups, live (forge 48a-1), as the viewer reads them: its spec with its dashboard's filters through Read widget, running again when the records it reads change and when the date range moves. params {id, view?}: view {range?, person?} replaces the dashboard's date range or person for this reader alone (forge 099-017: a viewer looks at another period without changing the dashboard).",
   "kind": "data.query",
   "version": 1,
   "owner": "app:dashboards",
@@ -34,6 +34,11 @@
             "id": "id",
             "name": "id",
             "type": "string"
+          },
+          {
+            "id": "view",
+            "name": "view",
+            "type": "json"
           }
         ]
       }
@@ -140,6 +145,19 @@
           }
         ]
       }
+    },
+    {
+      "id": "filters",
+      "type": "data.expression",
+      "title": "The dashboard's filters, with the viewer's own",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let v = type(view) == \"map\" ? view : {};\nd == nil ? nil : {range: \"range\" in v ? v.range : d.range, person: \"person\" in v ? v.person : d.person, zone: d.zone}"
+      }
     }
   ],
   "edges": [
@@ -205,8 +223,8 @@
     },
     {
       "from": {
-        "node": "dash",
-        "pin": "record"
+        "node": "filters",
+        "pin": "value"
       },
       "to": {
         "node": "read",
@@ -301,6 +319,26 @@
       "to": {
         "node": "ret",
         "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "dash",
+        "pin": "record"
+      },
+      "to": {
+        "node": "filters",
+        "pin": "d"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "view"
+      },
+      "to": {
+        "node": "filters",
+        "pin": "view"
       }
     }
   ]

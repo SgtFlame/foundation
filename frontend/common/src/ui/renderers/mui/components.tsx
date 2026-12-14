@@ -72,6 +72,7 @@ import { FieldInput } from '../record/FieldEditor.tsx'
 import { isComputed, same } from '../record/fields.ts'
 import { useUserNames } from '../../../components/undo/UndoButtons.tsx'
 import { fileText } from './fileText.ts'
+import { formatValue, type Format } from '../../../components/charts/chartData.ts'
 import { useCompact } from '../../compact.ts'
 
 // The least a finger can hit on a phone (forge 87a-2)
@@ -326,8 +327,10 @@ export function MuiSelect(p: P) {
   const [value, setValue] = useValue<string>(p, '')
   const options = (p.props.options as Option[]) ?? []
   const id = `ui-${p.path.join('-')}`
+  // Wide enough for its label beside the arrow (a long label was cut off)
+  const minWidth = Math.max(160, str(p.props.label).length * 8 + 64)
   return (
-    <FormControl size="small" sx={{ minWidth: 160 }} disabled={!!p.props.disabled}>
+    <FormControl size="small" sx={{ minWidth }} disabled={!!p.props.disabled}>
       <InputLabel id={id}>{str(p.props.label)}</InputLabel>
       <Select labelId={id} label={str(p.props.label)} value={value ?? ''} onChange={(e) => setValue(String(e.target.value))}>
         {options.map((o) => (
@@ -533,6 +536,10 @@ export interface Column {
   recordField?: Field
   actions?: { id: string; label?: string; icon?: string }[]
   options?: { value: string; label?: string }[]
+  // A number's format, as mui.chart's (number groups digits: 109,000), and
+  // currency; without one the value shows as it is
+  format?: Format
+  currency?: string
 }
 
 // at reads a row's value by a dotted path.
@@ -587,6 +594,9 @@ export function TableCellValue({ column, row, rowKey, emit }: { column: Column; 
   }
   if (column.type === 'dateTime' && typeof v === 'string') return <>{new Date(v).toLocaleString()}</>
   if (column.type === 'file') return <>{fileText(v)}</>
+  if (column.format && v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) {
+    return <>{formatValue(Number(v), column.format ?? 'number', column.currency || 'USD')}</>
+  }
   return <>{str(v)}</>
 }
 

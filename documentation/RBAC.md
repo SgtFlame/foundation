@@ -264,6 +264,7 @@ Agents search Volumes and memory ([ContextRetrieval.md › Changed in forge 15a]
 
 ## Changed in forge 15b
 - ***May*** (`authz.can`, `authznodes`): whether the run's principal holds an action on a resource (the tenant by default), as `authz.Check` decides. For a page to show a control only to those who may use it (Forge's agent editor's *Customize*, which needs `cognition.write` and `cognition.publish`); every command is still checked.
+- ***May on record*** (`records.can`, `recordsnodes`, forge 099-017): whether the run's principal may read, update or delete one record as the record commands decide: `record.<action>` on its entity type, then the row rules (the type's own and its allowing app roles') on the record as it is now; false for a record it cannot read. *May* checks grants only, so where every member holds a role whose row rule narrows it (the Dashboards maker's `record.update` on its own dashboards), a page asks *May on record* to hide controls from those the rule refuses (Forge's dashboard viewers).
 - **`retrieval.vote`** (class write, `Apps`): voting on segments, which a host app's trigger does for a reviewer's outcome ([Tools.md › Changed in forge 15b](Tools.md#changed-in-forge-15b)).
 
 ## Changed in forge 18a

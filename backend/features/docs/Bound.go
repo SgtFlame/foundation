@@ -3,7 +3,9 @@ package docs
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -213,9 +215,11 @@ func CellText(f records.Field, raw, expanded json.RawMessage) string {
 		}
 		return "No"
 	case "money":
-		if f.Currency != "" {
-			return rawString(raw) + " " + f.Currency
-		}
+		return MoneyText(rawString(raw), f.Currency)
+	case "date":
+		return DateText(rawString(raw))
+	case "dateTime", "createdAt", "updatedAt":
+		return DateTimeText(rawString(raw))
 	case "relation":
 		if len(expanded) > 0 && string(expanded) != "null" {
 			var one map[string]any
@@ -257,10 +261,84 @@ func figureText(f records.Field, op string, raw json.RawMessage) string {
 		return "—"
 	}
 	s := rawString(raw)
-	if f.Type == "money" && f.Currency != "" && op != "count" {
-		return s + " " + f.Currency
+	if f.Type == "money" && op != "count" {
+		return MoneyText(s, f.Currency)
 	}
 	return s
+}
+
+// The written forms below are twins of bound.ts's (moneyText, dateText,
+// dateTimeText): a block's written values are compared with what the
+// browser works out, so both must give the same string, in no one's zone
+// and no one's language.
+
+var currencySymbols = map[string]string{"USD": "$", "EUR": "€", "GBP": "£", "JPY": "¥"}
+
+// MoneyText is a money value as a bound block shows it: $1,200 or
+// $1,200.50 with a known symbol, else 1,200 CHF; a value that is not a
+// number as it is.
+func MoneyText(v, currency string) string {
+	n, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+	if err != nil {
+		if currency == "" {
+			return v
+		}
+		return v + " " + currency
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	cents := int64(math.Round(n * 100))
+	whole, frac := cents/100, cents%100
+	digits := strconv.FormatInt(whole, 10)
+	var b strings.Builder
+	for i, c := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(c)
+	}
+	num := b.String()
+	if frac != 0 {
+		num += fmt.Sprintf(".%02d", frac)
+	}
+	sign := ""
+	if neg {
+		sign = "-"
+	}
+	if sym, ok := currencySymbols[currency]; ok {
+		return sign + sym + num
+	}
+	if currency == "" {
+		return sign + num
+	}
+	return sign + num + " " + currency
+}
+
+var monthNames = [...]string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
+
+// DateText is a date (2026-12-08) as Dec 8, 2026; anything else as it is.
+func DateText(v string) string {
+	if len(v) < 10 {
+		return v
+	}
+	t, err := time.Parse("2006-01-02", v[:10])
+	if err != nil {
+		return v
+	}
+	return fmt.Sprintf("%s %d, %d", monthNames[t.Month()-1], t.Day(), t.Year())
+}
+
+// DateTimeText is an instant as Dec 8, 2026, 20:14 UTC, to the minute;
+// anything else as it is.
+func DateTimeText(v string) string {
+	t, err := time.Parse(time.RFC3339Nano, v)
+	if err != nil {
+		return v
+	}
+	t = t.UTC()
+	return fmt.Sprintf("%s %d, %d, %02d:%02d UTC", monthNames[t.Month()-1], t.Day(), t.Year(), t.Hour(), t.Minute())
 }
 
 func optionName(f records.Field, id string) string {

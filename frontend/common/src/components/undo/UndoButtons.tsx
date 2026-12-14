@@ -10,21 +10,53 @@ import type { UndoState } from '../../live/useUndo.ts'
 import type { UndoConflict, UndoResult } from '../../services/Apps.ts'
 import { Tenants } from '../../services/Tenants.ts'
 import { useSession } from '../../session/session.ts'
+import { idsToAsk } from './userNames.ts'
 
 let names: Promise<Map<string, string>> | undefined
+// Ids already asked for again, and whether the person may not list people
+const asked = new Set<string>()
+let denied = false
+const listeners = new Set<(m: Map<string, string>) => void>()
 
-// The tenant's members' names by id, read once; empty when the caller may
-// not list them
-export function useUserNames(): Map<string, string> {
+function readNames(tenant: string): Promise<Map<string, string>> {
+  const p = Tenants.members(tenant)
+    .then((r) => new Map(r.users.map((u) => [u.id, u.displayName || u.username])))
+    .catch(() => {
+      denied = true
+      return new Map<string, string>()
+    })
+  names = p
+  void p.then((m) => {
+    if (names === p) for (const l of listeners) l(m)
+  })
+  return p
+}
+
+// The tenant's members' (and guests') names by id, read once; empty when
+// the caller may not list them. Given the ids a view shows, an id the list
+// does not name, such as a guest invited since it was read, reads it again
+// once (forge 099-016)
+export function useUserNames(ids: readonly string[] = []): Map<string, string> {
   const tenant = useSession().account?.tenantId
   const [map, setMap] = useState(new Map<string, string>())
   useEffect(() => {
     if (!tenant) return
-    names ??= Tenants.members(tenant)
-      .then((r) => new Map(r.users.map((u) => [u.id, u.displayName || u.username])))
-      .catch(() => new Map<string, string>())
-    void names.then(setMap)
+    listeners.add(setMap)
+    void (names ?? readNames(tenant)).then(setMap)
+    return () => {
+      listeners.delete(setMap)
+    }
   }, [tenant])
+  const key = ids.join(',')
+  useEffect(() => {
+    if (!tenant || !names || !key) return
+    void names.then((m) => {
+      const ask = idsToAsk(m, key.split(','), asked, denied)
+      if (ask.length === 0) return
+      for (const id of ask) asked.add(id)
+      void readNames(tenant)
+    })
+  }, [tenant, key])
   return map
 }
 
