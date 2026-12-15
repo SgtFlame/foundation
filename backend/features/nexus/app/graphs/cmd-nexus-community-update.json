@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-community-update",
   "name": "nexus.community.update",
-  "description": "A community (forge 68j-1) groups spaces of one tenant, or of the global tenant for every Axiom member, under one name, drawn as one block; its spaces are its cohorts. Changes the target community's name, icon or description, those given in args (an empty icon or description clears it). Only its owner or a tenant administrator changes it.",
+  "description": "A community (forge 68j-1) groups spaces of one tenant, or of the global tenant for every Axiom member, under one name, drawn as one block; its spaces are its cohorts. Changes the target community's name, icon or description, those given in args (an empty icon or description clears it). Only its owner or a tenant administrator changes it. Since forge 68k-1 args.dms narrows its spaces' direct messages (members, off, or empty).",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "community.update",
     "title": "Change a community",
-    "description": "A community (forge 68j-1) groups spaces of one tenant, or of the global tenant for every Axiom member, under one name, drawn as one block; its spaces are its cohorts. Changes the target community's name, icon or description, those given in args (an empty icon or description clears it). Only its owner or a tenant administrator changes it.",
+    "description": "A community (forge 68j-1) groups spaces of one tenant, or of the global tenant for every Axiom member, under one name, drawn as one block; its spaces are its cohorts. Changes the target community's name, icon or description, those given in args (an empty icon or description clears it). Only its owner or a tenant administrator changes it. Since forge 68k-1 args.dms narrows its spaces' direct messages (members, off, or empty).",
     "args": {
       "type": "object",
       "properties": {
@@ -23,6 +23,10 @@
         "description": {
           "type": "string",
           "description": "Its new description, at most 500 characters"
+        },
+        "dms": {
+          "type": "string",
+          "description": "Forge 68k-1: narrows its spaces' direct messages: members (guests start none), off, or empty to leave each space's own"
         }
       }
     },
@@ -98,7 +102,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet given = args ?? {};\nlet pairs = filter([[\"name\", trim(string(given?.name ?? \"\"))], [\"icon\", trim(string(given?.icon ?? \"\"))], [\"description\", trim(string(given?.description ?? \"\"))]], #[0] in given);\n{problem: state == nil ? \"there is no community \" + target : !(tadmin || (kind == \"user\" \u0026\u0026 string(state.owner ?? \"\") == me)) ? \"only the community's owner or a tenant administrator changes it\" : \"name\" in given \u0026\u0026 (trim(string(given.name ?? \"\")) == \"\" || len(trim(string(given.name ?? \"\"))) \u003e 60) ? \"a community's name is 1 to 60 characters\" : len(string(given?.description ?? \"\")) \u003e 500 ? \"a community's description is at most 500 characters\" : len(pairs) == 0 ? \"name what to change: name, icon or description\" : \"\",\n set: [{id: target, set: fromPairs(pairs)}]}\n"
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet given = args ?? {};\nlet pairs = filter([[\"name\", trim(string(given?.name ?? \"\"))], [\"icon\", trim(string(given?.icon ?? \"\"))], [\"description\", trim(string(given?.description ?? \"\"))], [\"dms\", string(given?.dms ?? \"\")]], #[0] in given);\n{problem: state == nil ? \"there is no community \" + target : !(tadmin || (kind == \"user\" \u0026\u0026 string(state.owner ?? \"\") == me)) ? \"only the community's owner or a tenant administrator changes it\" : \"name\" in given \u0026\u0026 (trim(string(given.name ?? \"\")) == \"\" || len(trim(string(given.name ?? \"\"))) \u003e 60) ? \"a community's name is 1 to 60 characters\" : len(string(given?.description ?? \"\")) \u003e 500 ? \"a community's description is at most 500 characters\" : !(string(given?.dms ?? \"\") in [\"\", \"members\", \"off\"]) ? \"dms is members, off or empty\" : len(pairs) == 0 ? \"name what to change: name, icon, description or dms\" : \"\",\n set: [{id: target, set: fromPairs(pairs)}]}\n"
       }
     },
     {

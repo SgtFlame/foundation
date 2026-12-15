@@ -116,6 +116,26 @@
       "name": "Community",
       "type": "text",
       "description": "Forge 68j-1: the community the space is a cohort of, kept by community.setSpaces; empty for none"
+    },
+    {
+      "id": "dms",
+      "name": "Direct messages",
+      "type": "enum",
+      "options": [
+        {
+          "id": "everyone",
+          "name": "Everyone"
+        },
+        {
+          "id": "members",
+          "name": "Members only"
+        },
+        {
+          "id": "off",
+          "name": "Off"
+        }
+      ],
+      "description": "Forge 68k-1: who may start direct messages with others in the space (nexus.dm.start): everyone (members and guests; empty reads as everyone), members, or off; set by space.setDMs"
     }
   ],
   "access": {
@@ -127,7 +147,8 @@
       "nexus.space.saveDoc",
       "nexus.space.setDoc",
       "nexus.space.setVolumes",
-      "nexus.community.setSpaces"
+      "nexus.community.setSpaces",
+      "nexus.space.setDMs"
     ]
   },
   "indexes": [

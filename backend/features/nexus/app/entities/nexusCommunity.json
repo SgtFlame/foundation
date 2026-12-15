@@ -42,6 +42,22 @@
       "id": "createdAt",
       "name": "Made",
       "type": "createdAt"
+    },
+    {
+      "id": "dms",
+      "name": "Direct messages",
+      "type": "enum",
+      "options": [
+        {
+          "id": "members",
+          "name": "Members only"
+        },
+        {
+          "id": "off",
+          "name": "Off"
+        }
+      ],
+      "description": "Forge 68k-1: narrows its spaces' direct messages: members (guests start none) or off; empty leaves each space's own setting"
     }
   ],
   "indexes": [],

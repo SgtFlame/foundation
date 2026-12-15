@@ -1,0 +1,53 @@
+{
+  "name": "Blocked person",
+  "description": "One person's block of another in the tenant (forge 68k-1): the blocked person can no longer start a direct conversation with them, write in one they share, or notify them by a mention. Its id is <by>-<user>; made by user.block, removed by user.unblock; read by both",
+  "owner": "app:nexus",
+  "titleField": "user",
+  "fields": [
+    {
+      "id": "by",
+      "name": "Blocked by",
+      "type": "relation",
+      "relation": {
+        "entity": "user"
+      },
+      "required": true,
+      "description": "Who blocked"
+    },
+    {
+      "id": "user",
+      "name": "Blocked",
+      "type": "relation",
+      "relation": {
+        "entity": "user"
+      },
+      "required": true,
+      "description": "Who is blocked"
+    },
+    {
+      "id": "createdAt",
+      "name": "Blocked on",
+      "type": "createdAt"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_by",
+      "fields": [
+        "by"
+      ]
+    },
+    {
+      "id": "by_user",
+      "fields": [
+        "user"
+      ]
+    }
+  ],
+  "access": {
+    "commands": [
+      "nexus.user.block",
+      "nexus.user.unblock"
+    ]
+  }
+}

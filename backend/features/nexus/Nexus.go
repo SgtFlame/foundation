@@ -66,6 +66,8 @@ const (
 	EntityCommunity     = "nexusCommunity"     // forge 68j-1: a named group of spaces, its cohorts
 	EntityBadge         = "nexusBadge"         // forge 68j-2: a label of a space or community
 	EntityBadgeHolder   = "nexusBadgeHolder"   // forge 68j-2: a person holding a badge
+	EntityUserBlock     = "nexusUserBlock"     // forge 68k-1: one person blocking another in the tenant
+	EntityDmAsk         = "nexusDmAsk"         // forge 68k-1: a direct conversation asked for in a space
 )
 
 //go:embed app

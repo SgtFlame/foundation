@@ -1,7 +1,7 @@
 {
   "id": "nexus-onMessage",
   "name": "A message was posted",
-  "description": "Notifies the people a new message mentions, as the app, once per message and person (key nexus:\u003cmessage\u003e:mention): in a private channel only its members, and never its author; agents it mentions are run by nexus-onMention instead (forge 28m). The notification links to the message. The app's own messages count too (forge 26f-2: a bridged message mentioning a person whose outside account is linked).",
+  "description": "Notifies the people a new message mentions, as the app, once per message and person (key nexus:\u003cmessage\u003e:mention): in a private channel only its members, and never its author; agents it mentions are run by nexus-onMention instead (forge 28m). The notification links to the message. The app's own messages count too (forge 26f-2: a bridged message mentioning a person whose outside account is linked). Since forge 68k-1 a person who blocked the author (nexusUserBlock) is not notified.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -68,6 +68,30 @@
       }
     },
     {
+      "id": "bq",
+      "type": "data.expression",
+      "config": {
+        "type": "json",
+        "expr": "{where: {user: string(record?.author ?? \"\") == \"\" ? \"none\" : string(record.author)}, limit: 2000}"
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "blocks",
+      "type": "records.query",
+      "title": "Who blocked the author (forge 68k-1)",
+      "config": {
+        "entity": "nexusUserBlock"
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -76,7 +100,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let author = string(record?.author ?? \"\");\nlet ids = map(members ?? [], string(#.user ?? \"\"));\nlet priv = chan?.private ?? false;\nlet agents = map(filter(members ?? [], string(#.agent ?? \"\") != \"\"), string(#.agent));\nlet to = filter(record?.mentions ?? [], # != author \u0026\u0026 !(# in agents) \u0026\u0026 (!priv || # in ids));\nlet where = chan == nil ? \"a channel\" : (chan.kind ?? \"\") == \"direct\" ? \"a direct message\" : \"#\" + (chan.name ?? \"\");\nlet text = record?.text ?? \"\";\n{to: to, title: \"You were mentioned in \" + where, body: len(text) \u003e 140 ? text[:140] + \"…\" : text,\n link: \"workbench:nexusChannel/\" + cid + \"?message=\" + id, key: \"nexus:\" + id + \":mention\"}"
+        "expr": "let author = string(record?.author ?? \"\");\nlet ids = map(members ?? [], string(#.user ?? \"\"));\nlet priv = chan?.private ?? false;\nlet agents = map(filter(members ?? [], string(#.agent ?? \"\") != \"\"), string(#.agent));\nlet blockedBy = map(blocks ?? [], string(#.by ?? \"\"));\nlet to = filter(record?.mentions ?? [], !(# in blockedBy) \u0026\u0026 # != author \u0026\u0026 !(# in agents) \u0026\u0026 (!priv || # in ids));\nlet where = chan == nil ? \"a channel\" : (chan.kind ?? \"\") == \"direct\" ? \"a direct message\" : \"#\" + (chan.name ?? \"\");\nlet text = record?.text ?? \"\";\n{to: to, title: \"You were mentioned in \" + where, body: len(text) \u003e 140 ? text[:140] + \"…\" : text,\n link: \"workbench:nexusChannel/\" + cid + \"?message=\" + id, key: \"nexus:\" + id + \":mention\"}"
       }
     },
     {
@@ -401,6 +425,36 @@
       "to": {
         "node": "notify",
         "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "bq",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "bq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "blocks",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "blocks",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "blocks"
       }
     }
   ]
