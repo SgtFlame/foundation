@@ -230,6 +230,10 @@ ui            = false
 disable_mlock = true
 api_addr      = "http://$VAULT_IP:8200"
 
+# Since Vault 2.0 generate-root needs a token unless named here, and the
+# seed makes its root token from the recovery keys alone.
+enable_unauthenticated_access = ["generate-root"]
+
 storage "file" {
   path = "/opt/vault/data"
 }
