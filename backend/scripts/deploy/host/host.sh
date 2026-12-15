@@ -118,14 +118,21 @@ if sync_file postgres "$pg_conf/conf.d/axiom.conf" 0644 <<<"listen_addresses = '
 else
   restart=0
 fi
-hba=$(on postgres cat "$pg_conf/pg_hba.conf")
-line="host axiom,axiom_app axiom $AXIOM_IP/32 scram-sha-256"
-if ! grep -qxF "$line" <<<"$hba"; then
-  log "letting the server reach PostgreSQL"
-  printf '%s\n%s\n' "$hba" "$line" | lxc file push --mode 0640 --uid "$(on postgres id -u postgres)" --gid "$(on postgres id -g postgres)" - "postgres$pg_conf/pg_hba.conf"
+# pg_hba.conf whole: Ubuntu's own entries plus the server's. (Appending to
+# the file once lost it: lxc exec in the push's arguments read the pipe.)
+if sync_file postgres "$pg_conf/pg_hba.conf" 0644 <<HBA; then
+local   all             postgres                                peer
+local   all             all                                     peer
+host    all             all             127.0.0.1/32            scram-sha-256
+host    all             all             ::1/128                 scram-sha-256
+local   replication     all                                     peer
+host    replication     all             127.0.0.1/32            scram-sha-256
+host    replication     all             ::1/128                 scram-sha-256
+host    axiom,axiom_app axiom           $AXIOM_IP/32            scram-sha-256
+HBA
   restart=1
 fi
-if (( restart )); then
+if (( restart )) || ! on postgres runuser -u postgres -- pg_isready -q; then
   on postgres systemctl restart postgresql
 fi
 # systemctl returns before the cluster (postgresql@<version>-main) is up.
