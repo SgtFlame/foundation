@@ -57,7 +57,7 @@ var ok = j(`{"type":"object","properties":{"ok":{"type":"boolean","description":
 func ControlContract() connectors.Contract {
 	return connectors.Contract{
 		ID: ControlID, Version: 1,
-		Meta: connectors.Meta{Title: "Git test server control", Description: "Drives the Git test server from outside: push a commit as someone else would, fail the next calls of an operation, protect a branch, merge a pull request, and read a repository's branches, log and pull requests. For tests only.", Tags: []string{"git", "test"}},
+		Meta: connectors.Meta{Title: "Git test server control", Description: "Drives the Git test server from outside: push a commit or a tag as someone else would, fail the next calls of an operation, protect a branch, merge a pull request, and read a repository's branches, log and pull requests. For tests only.", Tags: []string{"git", "test"}},
 		Operations: []connectors.Operation{
 			{
 				ID: "push", Title: "Push from outside", Description: "Commits to a branch as someone outside Axiom would, raising git.repo's pushed event. Without changes it writes pushes/<n>.md.",
@@ -72,6 +72,16 @@ func ControlContract() connectors.Contract {
 				Result:   j(`{"type":"object","properties":{"sha":{"type":"string","description":"The new commit"},"branch":{"type":"string","description":"The branch"}},"required":["sha","branch"]}`),
 				Examples: []connectors.Example{{Args: j(`{"branch":"main","message":"Fix a typo","changes":[{"path":"README.md","content":"# Site\n"}]}`), Result: j(`{"sha":"1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c","branch":"main"}`)}},
 				Errors:   []string{connectors.CodeInvalid},
+			},
+			{
+				ID: "tag", Title: "Tag a commit", Description: "Points a tag at a commit (the default branch's head when ref is left out), as someone pushing a tag would, raising git.repo's pushed event for refs/tags/<name> (forge 68p-1: releases).",
+				Effect: connectors.EffectWrite,
+				Args: j(`{"type":"object","properties":{
+  "name":{"type":"string","description":"The tag's name, v1.2.0"},
+  "ref":{"type":"string","description":"The branch or commit to tag; the default branch when left out"}},"required":["name"]}`),
+				Result:   j(`{"type":"object","properties":{"sha":{"type":"string","description":"The commit tagged"},"ref":{"type":"string","description":"The full tag ref"}},"required":["sha","ref"]}`),
+				Examples: []connectors.Example{{Args: j(`{"name":"v1.2.0"}`), Result: j(`{"sha":"1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c","ref":"refs/tags/v1.2.0"}`)}},
+				Errors:   []string{connectors.CodeInvalid, connectors.CodeNotFound},
 			},
 			{
 				ID: "fail", Title: "Fail the next calls", Description: "Makes the next times calls of a git.repo or git.review operation fail with the error kind given (rateLimited and unavailable are retried by jobs).",
@@ -198,6 +208,7 @@ type repo struct {
 	blobs     map[string][]byte
 	commits   map[string]*commit
 	refs      map[string]string // branch → sha
+	tags      map[string]string // tag → sha (forge 68p-1)
 	protected map[string]bool
 	faults    map[string]*fault
 	prs       []*pr
@@ -243,7 +254,7 @@ func (s *Server) repo(tenant uint64, conn string) *repo {
 	k := strconv.FormatUint(tenant, 10) + "." + conn
 	r := s.repos[k]
 	if r == nil {
-		r = &repo{def: "main", blobs: map[string][]byte{}, commits: map[string]*commit{}, refs: map[string]string{},
+		r = &repo{def: "main", blobs: map[string][]byte{}, commits: map[string]*commit{}, refs: map[string]string{}, tags: map[string]string{},
 			protected: map[string]bool{}, faults: map[string]*fault{}, wake: make(chan struct{})}
 		s.repos[k] = r
 	}
@@ -294,6 +305,9 @@ func (r *repo) resolve(ref string) (*commit, error) {
 	}
 	b := strings.TrimPrefix(ref, "refs/heads/")
 	if sha, ok := r.refs[b]; ok {
+		return r.commits[sha], nil
+	}
+	if sha, ok := r.tags[strings.TrimPrefix(ref, "refs/tags/")]; ok {
 		return r.commits[sha], nil
 	}
 	if c, ok := r.commits[ref]; ok {
@@ -471,6 +485,11 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 		refs := []git.Ref{}
 		for b, sha := range r.refs {
 			if name := "refs/heads/" + b; strings.HasPrefix(name, a.Prefix) {
+				refs = append(refs, git.Ref{Name: name, SHA: sha})
+			}
+		}
+		for t, sha := range r.tags {
+			if name := "refs/tags/" + t; strings.HasPrefix(name, a.Prefix) {
 				refs = append(refs, git.Ref{Name: name, SHA: sha})
 			}
 		}
@@ -720,6 +739,23 @@ func (x *session) control(ctx adapter.Context, op string, args json.RawMessage) 
 		sha := r.make(c)
 		r.move(b, sha)
 		return git.Result(map[string]any{"sha": sha, "branch": b})
+	case "tag":
+		var a struct{ Name, Ref string }
+		if err := git.Unmarshal(args, &a); err != nil {
+			return nil, err
+		}
+		name, err := git.BranchName(a.Name)
+		if err != nil {
+			return nil, err
+		}
+		c, err := r.resolve(a.Ref)
+		if err != nil {
+			return nil, err
+		}
+		before := r.tags[name]
+		r.tags[name] = c.SHA
+		r.emit(git.EventPush, git.Pushed{Ref: "refs/tags/" + name, Before: before, After: c.SHA})
+		return git.Result(map[string]any{"sha": c.SHA, "ref": "refs/tags/" + name})
 	case "fail":
 		var a struct {
 			Operation, Kind string

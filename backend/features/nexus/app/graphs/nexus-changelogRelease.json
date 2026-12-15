@@ -1,0 +1,502 @@
+{
+  "id": "nexus-changelogRelease",
+  "name": "Draft a release's changelog",
+  "description": "The job nexus-onChangelogPush enqueues (forge 68p-1), as the app: for each channel following the connection by tag (not archived), drafts the release's post from the pull requests merged since its last tag (its nexusChange records without a release) through nexus-changelogDraft, then marks them as named by this tag. The draft's id names the channel and the tag, so a retried job drafts once.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The repository's connection"
+          },
+          {
+            "id": "tag",
+            "type": "string",
+            "description": "The tag pushed"
+          },
+          {
+            "id": "sha",
+            "type": "string",
+            "description": "The commit it points at"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"changelogConnection\", op: \"eq\", value: connection ?? \"none\"}, limit: 200}"
+      }
+    },
+    {
+      "id": "chans",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "list",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(chans ?? [], string(#.changelogRule ?? \"\") == \"tag\" \u0026\u0026 !(#.archived ?? false) \u0026\u0026 string(#.style ?? \"\") == \"posts\")"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each channel following it by tag",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "chq",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: string(item._id)}, limit: 500}"
+      }
+    },
+    {
+      "id": "found",
+      "type": "records.query",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChange"
+      }
+    },
+    {
+      "id": "pending",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "sortBy(filter(found ?? [], string(#.release ?? \"\") == \"\"), int(#.number ?? 0))"
+      }
+    },
+    {
+      "id": "changes",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(pending, ({number: int(#.number ?? 0), title: string(#.title ?? \"\"), body: string(#.body ?? \"\"), url: string(#.url ?? \"\")}))"
+      }
+    },
+    {
+      "id": "subject",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Release \" + (tag ?? \"\")"
+      }
+    },
+    {
+      "id": "draft",
+      "type": "flow.callGraph",
+      "title": "Draft its post",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-changelogDraft",
+        "inputs": [
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "json",
+            "description": "The changelog channel's record"
+          },
+          {
+            "id": "release",
+            "name": "release",
+            "type": "string",
+            "description": "The release: a tag, or #\u003cnumber\u003e of a merged pull request"
+          },
+          {
+            "id": "title",
+            "name": "title",
+            "type": "string",
+            "description": "The post's subject"
+          },
+          {
+            "id": "changes",
+            "name": "changes",
+            "type": "json",
+            "description": "The pull requests it names: [{number, title, body, url}]"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "message",
+            "name": "message",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "mark",
+      "type": "flow.forEach",
+      "title": "Mark them as named",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "markArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusChange\", set: {release: tag ?? \"\"}}"
+      }
+    },
+    {
+      "id": "markId",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item._id)"
+      }
+    },
+    {
+      "id": "update",
+      "type": "live.sendCommand",
+      "title": "Named by this tag",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ok",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"drafted\""
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "cq",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chans",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "chans",
+        "pin": "records"
+      },
+      "to": {
+        "node": "list",
+        "pin": "chans"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "chq",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "chq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pending",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "pending",
+        "pin": "value"
+      },
+      "to": {
+        "node": "changes",
+        "pin": "pending"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "tag"
+      },
+      "to": {
+        "node": "subject",
+        "pin": "tag"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "draft",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "draft",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "tag"
+      },
+      "to": {
+        "node": "draft",
+        "pin": "release"
+      }
+    },
+    {
+      "from": {
+        "node": "subject",
+        "pin": "value"
+      },
+      "to": {
+        "node": "draft",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "changes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "draft",
+        "pin": "changes"
+      }
+    },
+    {
+      "from": {
+        "node": "draft",
+        "pin": "then"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pending",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mark",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "tag"
+      },
+      "to": {
+        "node": "markArgs",
+        "pin": "tag"
+      }
+    },
+    {
+      "from": {
+        "node": "mark",
+        "pin": "item"
+      },
+      "to": {
+        "node": "markId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "mark",
+        "pin": "body"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "markId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "markArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    }
+  ]
+}

@@ -92,7 +92,7 @@
         "y": 0
       },
       "config": {
-        "expr": "{problem: state == nil ? \"there is no message \" + target : state.deleted ?? false ? \"the message was deleted\" : !(state.proposed ?? false) ? \"the message is not a proposed reply\" : me == \"\" ? \"only a person approves a reply\" : guest == true ? \"a guest does not approve a proposed reply; a member of the team does\" : member == nil ? \"only a member of the channel approves its replies\" : answered != nil ? \"the reply was already answered\" : \"\",\n added: [{id: target, values: {message: target, channel: string(state?.channel ?? \"\"), user: me, approve: args.approve ?? true, private: state?.private ?? false}}]}\n",
+        "expr": "{problem: state == nil ? \"there is no message \" + target : state.deleted ?? false ? \"the message was deleted\" : !(state.proposed ?? false) ? \"the message is not a proposed reply\" : string(state.release ?? \"\") != \"\" ? \"a changelog draft is published by the channel's owner or its space's moderators (nexus.changelog.publish)\" : me == \"\" ? \"only a person approves a reply\" : guest == true ? \"a guest does not approve a proposed reply; a member of the team does\" : member == nil ? \"only a member of the channel approves its replies\" : answered != nil ? \"the reply was already answered\" : \"\",\n added: [{id: target, values: {message: target, channel: string(state?.channel ?? \"\"), user: me, approve: args.approve ?? true, private: state?.private ?? false}}]}\n",
         "type": "json"
       }
     },

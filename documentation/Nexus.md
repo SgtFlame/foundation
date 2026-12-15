@@ -543,3 +543,28 @@ People who share a space may write to each other directly, guests included (ques
 Deviation: the plan named the moderators' *Report* as 26k-3's forum reports, which only forums had; direct messages use the same records, and the Access tab lists a space's open reports of direct messages (Forge's Messaging app).
 
 `TestSpaceDirectMessages` covers it: who may start one by the space's and the community's setting, a guest's conversation made in the space's tenant, blocks stopping messages, new conversations and mentions, and a report resolved by the space's owner.
+
+## Changed in forge 68t-1: quoting a library file
+
+A message, a post, or a forum topic or reply may quote a passage of a file in a space's Library (question 22, Tony 2026-12-12: as proposed).
+
+- **The quote**: `nexus.message.post` takes `docQuote {source, title, text, headingPath?, context?, version?}`, kept as `nexusMessage.docQuote` (new). `source` is `workbench:nexusLibrary/<space>?volume=<id>&path=<file>` (`library.QuoteSourceOf`; `nexus.space.file` now gives each file's `source`), `text` the passage as Markdown, at most 2 000 characters, and `context` the words around it when quoted. The passage is copied into the message, like a paste, so every reader of the message reads it; a message may be a quote alone, with no text of its own.
+- **Finding it again**: the live query `nexus.quote {message}` (or `{source, text, headingPath, context}`; marked for guests) reads the file as the caller and finds the passage with `text.Resolve` (exactly, then normalized, then by its words): `{readable, refused, space, volume, path, found, changed, edited, line, passage, headingPath}`. `changed` is *Changed since quoted* (the passage is no longer there), `edited` that it was found with words changed. Only those who may read the file (whoever holds a role in its space, guests included) get `readable`; everyone else still reads the copied passage.
+- **The warning**: given `channel`, `nexus.quote` sets `warn` when the channel is not in the source's space, so some of its readers will read the passage but cannot open the file.
+- `mui.markdown` takes `highlight {text, line}`, marking that passage (its occurrence nearest the line) and scrolling to it, and maps a `select` event `{text, context}` with what the reader selects, as Markdown.
+
+Deviations: the anchor is the passage with its heading path and nearby words (`text.Resolve`'s inputs), not head and tail anchors; quotes come only from a space's Library for now, not from Docs pages or a space's or channel's document, and a quote link pasted into the composer is not read yet.
+
+`TestQuotes` covers it: the checks, a guest's quote with no text, quotes in forum topics and replies, the warning, a reader outside the space reading the passage without opening the file, and an edited and a rewritten file.
+
+## Changed in forge 68p-1: changelog channels
+
+A posts channel may follow a repository: `nexus.channel.setChangelog {connection, rule, publish}` (the channel's owner, its space's moderators or a tenant administrator; a posts channel only) sets `changelogConnection` (a `git.repo@1` connection, which also needs `git.review@1`), `changelogRule` (`tag`: a post per tag pushed; `merged`: a post per merged pull request) and `changelogPublish` (`hold`, the default, or `now`); an empty connection stops it. Since the channel holds the connection, the app's triggers hear its events:
+
+- `onChangelogMerged` (`git.review@1` `pullRequestChanged` with state `merged`) enqueues `nexus-changelogMerged`, keyed `chlog-pr-<connection>-<number>`: a channel following by tag keeps the pull request as a `nexusChange` (`chg-<channel>-<number>`, app-only, `release` empty), a channel following merges drafts its own post.
+- `onChangelogPush` (`git.repo@1` `pushed` for `refs/tags/<name>`) enqueues `nexus-changelogRelease`, keyed `chlog-tag-<connection>-<tag>`: each channel following by tag drafts the release's post from its `nexusChange`s with no release, then marks them with the tag.
+- `nexus-changelogDraft` writes the post with **`nexus-changelogWrite`**, the editable writer (an *Ask model* call whose prompt keeps the pull requests' text as data), falling back to a list of the pull requests when the model fails, and posts it as the app with the id `chlog-<channel>-<release>` (characters outside `[A-Za-z0-9_-]` as `_`), so a redelivered event or a retried job posts once: `authorName` *Changelog*, `subject` (*Release <tag>*, or the pull request's title), Markdown `text`, `release`, `parent: ""`, and `proposed` unless the channel publishes at once.
+- A draft is published or discarded only by **`nexus.changelog.publish {publish}`** (the same leads as above), which records a `nexusApproval` that the existing `onApproval` trigger applies; `nexus.message.approve` refuses a message with a `release`, and users may not create one.
+
+The Git test server's `tag` control operation raises tag pushes (`GitConnector.md`). Tested by `TestChangelog` (`changelog_test.go`) against the Git test server. Not built: a label filter on merged pull requests (`git.review@1` has no labels), only pull requests into the default branch, and keeping drafts from readers (a draft shows to the channel's readers as a draft).
+

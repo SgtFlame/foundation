@@ -159,7 +159,12 @@ export function MuiHeading(p: P) {
 }
 
 export function MuiMarkdown(p: P) {
-  return <MarkdownText text={str(p.props.text)} />
+  const h = p.props.highlight as { text?: unknown; line?: unknown } | undefined
+  const highlight = h && typeof h.text === 'string' && h.text ? { text: h.text, line: typeof h.line === 'number' ? h.line : undefined } : undefined
+  return (
+    <MarkdownText text={str(p.props.text)} highlight={highlight}
+      onSelectText={p.handles('select') ? (sel) => p.emit('select', { text: sel.text, context: sel.context }) : undefined} />
+  )
 }
 
 export function MuiIcon(p: P) {

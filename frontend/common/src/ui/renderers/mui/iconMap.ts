@@ -5,6 +5,7 @@ import LinkOffIcon from '@mui/icons-material/LinkOff'
 // Messaging's communities and badges (forge 68j), and blocking a guest (68c)
 import BlockIcon from '@mui/icons-material/Block'
 import MilitaryTechIcon from '@mui/icons-material/MilitaryTech'
+import NewReleasesIcon from '@mui/icons-material/NewReleases'
 import SaveIcon from '@mui/icons-material/Save'
 // Block mode's slash menu (forge 35c-2)
 import NotesIcon from '@mui/icons-material/Notes'
@@ -288,6 +289,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   link_off: LinkOffIcon,
   block: BlockIcon,
   military_tech: MilitaryTechIcon,
+  new_releases: NewReleasesIcon,
   save: SaveIcon,
   public: PublicIcon, // a client's social account (forge 66d-5)
   hourglass_empty: HourglassEmptyIcon,

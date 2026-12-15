@@ -1,0 +1,496 @@
+{
+  "id": "nexus-changelogMerged",
+  "name": "Keep or draft a merged pull request",
+  "description": "The job nexus-onChangelogMerged enqueues (forge 68p-1), as the app: for each posts channel following the connection (not archived), a channel by tag keeps the pull request as a nexusChange (chg-\u003cchannel\u003e-\u003cnumber\u003e, made once) for its next tag's draft, and a channel by merged pull request drafts its own post through nexus-changelogDraft (its id naming the channel and the number, so it drafts once).",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "connection",
+            "type": "string",
+            "description": "The repository's connection"
+          },
+          {
+            "id": "pr",
+            "type": "json",
+            "description": "The pull request: {number, url, title, body, base}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"changelogConnection\", op: \"eq\", value: connection ?? \"none\"}, limit: 200}"
+      }
+    },
+    {
+      "id": "chans",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "list",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(chans ?? [], !(#.archived ?? false) \u0026\u0026 string(#.style ?? \"\") == \"posts\" \u0026\u0026 string(#.changelogRule ?? \"\") in [\"tag\", \"merged\"])"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each channel following it",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "byTag?",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(item.changelogRule ?? \"\") == \"tag\""
+      }
+    },
+    {
+      "id": "which",
+      "type": "flow.branch",
+      "title": "By tag?",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "keepId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"chg-\" + string(item._id) + \"-\" + string(int(pr?.number ?? 0))"
+      }
+    },
+    {
+      "id": "keepArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let b = string(pr?.body ?? \"\");\n{entity: \"nexusChange\", values: {channel: string(item._id), number: int(pr?.number ?? 0), title: string(pr?.title ?? \"\"), body: len(b) \u003e 2000 ? b[:2000] : b, url: string(pr?.url ?? \"\"), release: \"\"}}\n"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "title": "Keep it for the next tag",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "release",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"#\" + string(int(pr?.number ?? 0))"
+      }
+    },
+    {
+      "id": "subject",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(pr?.title ?? \"\") == \"\" ? \"Pull request #\" + string(int(pr?.number ?? 0)) : string(pr.title)"
+      }
+    },
+    {
+      "id": "changes",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "[{number: int(pr?.number ?? 0), title: string(pr?.title ?? \"\"), body: string(pr?.body ?? \"\"), url: string(pr?.url ?? \"\")}]"
+      }
+    },
+    {
+      "id": "draft",
+      "type": "flow.callGraph",
+      "title": "Draft its post",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "graph": "nexus-changelogDraft",
+        "inputs": [
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "json",
+            "description": "The changelog channel's record"
+          },
+          {
+            "id": "release",
+            "name": "release",
+            "type": "string",
+            "description": "The release: a tag, or #\u003cnumber\u003e of a merged pull request"
+          },
+          {
+            "id": "title",
+            "name": "title",
+            "type": "string",
+            "description": "The post's subject"
+          },
+          {
+            "id": "changes",
+            "name": "changes",
+            "type": "json",
+            "description": "The pull requests it names: [{number, title, body, url}]"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "message",
+            "name": "message",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ok",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"done\""
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "cq",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chans",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "chans",
+        "pin": "records"
+      },
+      "to": {
+        "node": "list",
+        "pin": "chans"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "byTag?",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "which",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "byTag?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "which",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "keepId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "pr"
+      },
+      "to": {
+        "node": "keepId",
+        "pin": "pr"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "keepArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "pr"
+      },
+      "to": {
+        "node": "keepArgs",
+        "pin": "pr"
+      }
+    },
+    {
+      "from": {
+        "node": "which",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keepId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "keepArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "pr"
+      },
+      "to": {
+        "node": "release",
+        "pin": "pr"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "pr"
+      },
+      "to": {
+        "node": "subject",
+        "pin": "pr"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "pr"
+      },
+      "to": {
+        "node": "changes",
+        "pin": "pr"
+      }
+    },
+    {
+      "from": {
+        "node": "which",
+        "pin": "false"
+      },
+      "to": {
+        "node": "draft",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "draft",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "release",
+        "pin": "value"
+      },
+      "to": {
+        "node": "draft",
+        "pin": "release"
+      }
+    },
+    {
+      "from": {
+        "node": "subject",
+        "pin": "value"
+      },
+      "to": {
+        "node": "draft",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "changes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "draft",
+        "pin": "changes"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    }
+  ]
+}

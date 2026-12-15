@@ -1,0 +1,230 @@
+{
+  "id": "nexus-onChangelogPush",
+  "name": "A tag was pushed to a changelog's repository",
+  "description": "Forge 68p-1: each pushed event for refs/tags/\u003cname\u003e of a connection a changelog channel holds enqueues nexus-changelogRelease, as the app, once per connection and tag (the job's id names both), so a redelivered push drafts once.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "connector.on",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "contract": "git.repo@1",
+        "event": "pushed",
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "id": "ref",
+            "name": "ref",
+            "type": "string"
+          },
+          {
+            "id": "after",
+            "name": "after",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tag?",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "hasPrefix(ref ?? \"\", \"refs/tags/\") \u0026\u0026 len(ref) \u003e 10"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "title": "A tag?",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "tag",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "trimPrefix(ref ?? \"\", \"refs/tags/\")"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "{connection: connection, tag: tag, sha: after ?? \"\"}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "expr": "\"chlog-tag-\" + connection + \"-\" + join(map(split(tag, \"\"), # matches \"^[A-Za-z0-9_-]$\" ? # : \"_\"), \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Draft the release",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-changelogRelease"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "ref"
+      },
+      "to": {
+        "node": "tag?",
+        "pin": "ref"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "tag?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "ref"
+      },
+      "to": {
+        "node": "tag",
+        "pin": "ref"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "tag",
+        "pin": "value"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "tag"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "after"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "tag",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "tag"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    }
+  ]
+}

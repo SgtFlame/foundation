@@ -34,6 +34,7 @@ const MaxFileBytes = 2 << 20
 // Contribute registers the library's queries.
 func Contribute(reg *extensions.Registry, deps func() Deps) {
 	ContributeSearch(reg, deps)
+	ContributeQuotes(reg, deps)
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "nexus.space.library", Source: "nexus"}, Title: "A space's library",
 		Description: "The Volumes a Nexus space attaches, read only (forge 68s-2), for whoever reads the space, guests included: {space, volumes: [{id, title, name}], volume, path, folders: [{name, path}], files: [{name, path, type}], refused}. Given volume (one the space attaches) and path (a folder in it, empty for its top), that folder's subfolders and markdown and document files, by name. refused says why there is nothing, such as a space the caller does not read or a Volume it no longer attaches.",
@@ -50,7 +51,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 	})
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "nexus.space.file", Source: "nexus"}, Title: "A file in a space's library",
-		Description: "A saved file of a Volume a Nexus space attaches (forge 68s-2), read only, for whoever reads the space, guests included: {space, volume, path, name, type, text, outline: [{level, title, line}], modifiedAt, refused}. text is the file's Markdown (a document's derived Markdown), never the live room's; line counts from 1. refused says why there is no file.",
+		Description: "A saved file of a Volume a Nexus space attaches (forge 68s-2), read only, for whoever reads the space, guests included: {space, volume, path, name, type, text, outline: [{level, title, line}], modifiedAt, source, refused}. text is the file's Markdown (a document's derived Markdown), never the live room's; line counts from 1. refused says why there is no file.",
 		Params:      json.RawMessage(`{"type":"object","properties":{"space":{"type":"string","description":"The space's id"},"volume":{"type":"string","description":"An attached Volume's id"},"path":{"type":"string","description":"The file in the Volume, with '/', e.g. guides/welcome.md"}},"required":["space","volume","path"]}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"space":"1797000000000000001","volume":"1797000000000000002","path":"guides/welcome.md"}`)},
 		Guests:      true,
@@ -277,6 +278,8 @@ type Shown struct {
 	Outline    []Heading `json:"outline"`
 	ModifiedAt string    `json:"modifiedAt,omitempty"`
 	Refused    string    `json:"refused,omitempty"`
+	// Source is the link a quote of the file names (forge 68t-1)
+	Source string `json:"source,omitempty"`
 }
 
 // File is nexus.space.file's value for p: the saved file, never its room.
@@ -321,6 +324,7 @@ func File(ctx context.Context, d Deps, p features.Principal, space, volume, file
 	out.Name, out.Type, out.Text = base, t, text
 	out.Outline = Outline(text)
 	out.ModifiedAt = st.ModTime().UTC().Format(time.RFC3339)
+	out.Source = QuoteSourceOf(space, volume, out.Path)
 	return out
 }
 

@@ -234,3 +234,45 @@ func TestFiles(t *testing.T) {
 		t.Fatal("the stored file is not the content, kept as the caller")
 	}
 }
+
+// A tag points at a commit, is listed with the refs and resolves as a
+// ref, and pushing it raises pushed for refs/tags/<name> (forge 68p-1).
+func TestTags(t *testing.T) {
+	s := gittest.New(nil)
+	sess, ctx := open(t, s, "tags", user(2))
+	out, err := call(t, sess, ctx, gittest.ControlRef, "tag", map[string]any{"name": "v1.2.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tagged struct{ SHA, Ref string }
+	_ = json.Unmarshal(out, &tagged)
+	if tagged.Ref != "refs/tags/v1.2.0" || tagged.SHA == "" {
+		t.Fatalf("tag: %s", out)
+	}
+	out, err = call(t, sess, ctx, git.RepoRef, "listRefs", map[string]any{"prefix": "refs/tags/"})
+	if err != nil || !strings.Contains(string(out), `"refs/tags/v1.2.0"`) || strings.Contains(string(out), "refs/heads/") {
+		t.Fatalf("listRefs refs/tags/: %s %v", out, err)
+	}
+	if _, err := call(t, sess, ctx, git.RepoRef, "readFile", map[string]any{"ref": "refs/tags/v1.2.0", "path": "README.md"}); err != nil {
+		t.Fatalf("reading at the tag: %v", err)
+	}
+	if _, err := call(t, sess, ctx, gittest.ControlRef, "tag", map[string]any{"name": "bad tag"}); code(err) != connectors.CodeInvalid {
+		t.Fatalf("a tag with a space: %v", err)
+	}
+	wctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var got []string
+	go func() {
+		_ = sess.(adapter.Watcher).Watch(adapter.Context{Context: wctx}, nil, func(e adapter.Event) error {
+			got = append(got, string(e.Payload))
+			if strings.Contains(string(e.Payload), "refs/tags/v1.2.0") {
+				cancel()
+			}
+			return nil
+		})
+	}()
+	<-wctx.Done()
+	if len(got) == 0 || !strings.Contains(got[len(got)-1], `"after":"`+tagged.SHA+`"`) {
+		t.Fatalf("pushed events: %v", got)
+	}
+}

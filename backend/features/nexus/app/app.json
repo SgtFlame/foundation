@@ -33,7 +33,8 @@
     "nexusBadge",
     "nexusBadgeHolder",
     "nexusUserBlock",
-    "nexusDmAsk"
+    "nexusDmAsk",
+    "nexusChange"
   ],
   "commands": [
     {
@@ -497,6 +498,20 @@
       "action": "entity:nexusSpace.read",
       "title": "Set a space's direct messages",
       "description": "Sets who may start direct messages through the target space (forge 68k-1): args.dms everyone (members and guests, the default), members (guests only answer) or off. Only the space's owner and moderators, or a tenant administrator, set it."
+    },
+    {
+      "type": "channel.setChangelog",
+      "graph": "cmd-nexus-channel-setChangelog",
+      "action": "entity:nexusChannel.read",
+      "title": "Set a channel's changelog",
+      "description": "Sets the target posts channel's changelog (forge 68p-1): args.connection a git.repo@1 connection (with git.review@1) the setter may use, args.rule tag (a draft per tag pushed, naming the pull requests merged since the last) or merged (a draft per merged pull request), args.publish hold (the default: a moderator publishes each draft) or now; an empty connection stops it. Only the channel's owner, its space's moderators or a tenant administrator set it."
+    },
+    {
+      "type": "changelog.publish",
+      "graph": "cmd-nexus-changelog-publish",
+      "action": "entity:nexusMessage.read",
+      "title": "Publish a changelog draft",
+      "description": "Publishes (args.publish true, the default) or discards (false) the target changelog draft (forge 68p-1), once. Only the channel's owner, its space's moderators or a tenant administrator decide; the app then posts it, or deletes it."
     }
   ],
   "queries": [
@@ -579,7 +594,8 @@
         "entity:nexusBadge.*",
         "entity:nexusBadgeHolder.*",
         "entity:nexusUserBlock.*",
-        "entity:nexusDmAsk.*"
+        "entity:nexusDmAsk.*",
+        "entity:nexusChange.*"
       ]
     },
     {
@@ -1078,6 +1094,18 @@
       "graph": "nexus-onDmAsk",
       "title": "Make a direct conversation asked for in a space",
       "description": "Makes the direct conversation nexus.dm.start asked for, with both memberships, and gives both people the member role on it (forge 68k-1)."
+    },
+    {
+      "id": "onChangelogPush",
+      "title": "A tag was pushed to a changelog's repository",
+      "description": "Forge 68p-1: each tag pushed to a repository a changelog channel follows enqueues nexus-changelogRelease once per connection and tag, as the app, which drafts the release's post.",
+      "graph": "nexus-onChangelogPush"
+    },
+    {
+      "id": "onChangelogMerged",
+      "title": "A pull request merged in a changelog's repository",
+      "description": "Forge 68p-1: each pull request merged in a repository a changelog channel follows enqueues nexus-changelogMerged once per connection and number, as the app, which keeps it for the next tag's draft or drafts its own post.",
+      "graph": "nexus-onChangelogMerged"
     }
   ],
   "tools": [
