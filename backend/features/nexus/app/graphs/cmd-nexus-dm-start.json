@@ -1,0 +1,860 @@
+{
+  "id": "cmd-nexus-dm-start",
+  "name": "nexus.dm.start",
+  "description": "Starts the direct conversation between the caller and args.user, who share the space args.space (forge 68k-1): its target is dm-\u003clower id\u003e-\u003chigher id\u003e, as nexus.dm.open's. The space must allow it: its dms setting (everyone, the default; members; off) and its community's (members or off narrow it); a guest starts one only where guests may. Refused when either has blocked the other. It asks the app, whose onDmAsk trigger makes the conversation and both memberships in the space's tenant; asking again, or for a conversation that exists, changes nothing.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "dm.start",
+    "title": "Start a direct message in a space",
+    "description": "Starts the direct conversation between the caller and args.user, who share the space args.space (forge 68k-1): its target is dm-\u003clower id\u003e-\u003chigher id\u003e, as nexus.dm.open's. The space must allow it: its dms setting (everyone, the default; members; off) and its community's (members or off narrow it); a guest starts one only where guests may. Refused when either has blocked the other. It asks the app, whose onDmAsk trigger makes the conversation and both memberships in the space's tenant; asking again, or for a conversation that exists, changes nothing.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "user": {
+          "type": "string",
+          "description": "The other person's user id"
+        },
+        "space": {
+          "type": "string",
+          "description": "The space both are in, which must allow direct messages"
+        }
+      },
+      "required": [
+        "user",
+        "space"
+      ]
+    },
+    "area": "rec",
+    "targetType": "nexusDmAsk",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.space ?? \"\") == \"\" ? \"none\" : string(args.space)"
+      }
+    },
+    {
+      "id": "spc",
+      "type": "records.get",
+      "title": "The space",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "comId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(spc?.community ?? \"\") == \"\" ? \"none\" : string(spc.community)"
+      }
+    },
+    {
+      "id": "com",
+      "type": "records.get",
+      "title": "Its community",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusCommunity"
+      }
+    },
+    {
+      "id": "mId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "sid + \"-\" + me"
+      }
+    },
+    {
+      "id": "m",
+      "type": "records.get",
+      "title": "The caller's membership",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The caller's tenant roles",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "mineR",
+      "type": "data.expression",
+      "title": "The caller's role in the space, with its audiences",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud || string(m?.status ?? \"active\") == \"requested\" ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {role: names[r]}\n"
+      }
+    },
+    {
+      "id": "tId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "sid + \"-\" + string(args.user ?? \"\")"
+      }
+    },
+    {
+      "id": "theirs",
+      "type": "records.get",
+      "title": "The other person's membership",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "chanId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let u = string(args.user ?? \"\"); \"dm-\" + (me \u003c u ? me : u) + \"-\" + (me \u003c u ? u : me)"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "title": "The conversation, when it exists",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "mbId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "me + \"-\" + string(args.user ?? \"\")"
+      }
+    },
+    {
+      "id": "mineBlock",
+      "type": "records.get",
+      "title": "Whether the caller blocked them",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusUserBlock"
+      }
+    },
+    {
+      "id": "tbId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.user ?? \"\") + \"-\" + me"
+      }
+    },
+    {
+      "id": "theirBlock",
+      "type": "records.get",
+      "title": "Whether they blocked the caller",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "entity": "nexusUserBlock"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let u = string(args.user ?? \"\");\nlet sid = string(args.space ?? \"\");\nlet lo = me \u003c u ? me : u;\nlet hi = me \u003c u ? u : me;\nlet id = \"dm-\" + lo + \"-\" + hi;\nlet theyIn = (theirs != nil \u0026\u0026 string(theirs.status ?? \"active\") != \"requested\") || (spc != nil \u0026\u0026 string(spc.owner ?? \"\") == u);\nlet sd = string(spc?.dms ?? \"\");\nlet cd = string(com?.dms ?? \"\");\nlet isGuest = guest ?? false;\nlet allowed = sd != \"off\" \u0026\u0026 cd != \"off\" \u0026\u0026 (!isGuest || ((sd == \"\" || sd == \"everyone\") \u0026\u0026 cd != \"members\"));\n{problem: kind != \"user\" || me == \"\" ? \"only a person starts a direct conversation\" : u == \"\" || u == me ? \"name someone else\" : target != id ? \"a direct conversation's id is \" + id : spc == nil ? \"there is no space \" + sid : mine == nil ? \"you are not in that space\" : !theyIn ? \"they are not in that space\" : !allowed ? (isGuest ? \"this space does not let guests start direct messages\" : \"this space does not allow direct messages\") : mineBlock != nil ? \"you blocked them: unblock them first\" : theirBlock != nil ? \"they do not take direct messages from you\" : \"\",\n asks: chan != nil || state != nil ? [] : [{id: id, values: {space: sid, by: me, user: u, channel: id}}]}\n"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0List",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.asks ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "Ask the app to make it",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0Id",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0W",
+      "type": "records.create",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusDmAsk"
+      }
+    },
+    {
+      "id": "w0V",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "comId",
+        "pin": "spc"
+      }
+    },
+    {
+      "from": {
+        "node": "comId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "com",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mId",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "mId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "mId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "m",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "m",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "spc"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "troles"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "member"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "tmember"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "tId",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "tId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "tId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "theirs",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "chanId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "chanId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "mbId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "mbId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "mbId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mineBlock",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "tbId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "tbId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "tbId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "theirBlock",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "spc"
+      }
+    },
+    {
+      "from": {
+        "node": "com",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "com"
+      }
+    },
+    {
+      "from": {
+        "node": "mineR",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "theirs",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "theirs"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "mineBlock",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mineBlock"
+      }
+    },
+    {
+      "from": {
+        "node": "theirBlock",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "theirBlock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0List",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0List",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0Id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0V",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0V",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "values"
+      }
+    }
+  ]
+}

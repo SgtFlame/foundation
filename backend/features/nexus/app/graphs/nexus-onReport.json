@@ -1,7 +1,7 @@
 {
   "id": "nexus-onReport",
   "name": "Tell the moderators of a report",
-  "description": "Tells the moderators a nexusReport names (forge 26k-3c-2) that a forum post was reported, as the app, but for the reporter; key nexus:\u003cmessage\u003e:report:\u003creporter\u003e, so a report reopened is told once.",
+  "description": "Tells the moderators a nexusReport names (forge 26k-3c-2) that a forum post was reported, as the app, but for the reporter; key nexus:\u003cmessage\u003e:report:\u003creporter\u003e, so a report reopened is told once. Since forge 68k-1 a direct message's report links to the space whose moderators it reaches.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -30,7 +30,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let by = string(record?.by ?? \"\");\n{to: filter(map(record?.mods ?? [], string(#)), # != \"\" \u0026\u0026 # != by),\n title: \"Post reported: \" + string(record?.reason ?? \"\"),\n body: string(record?.excerpt ?? \"\"),\n link: \"workbench:nexusChannel/\" + string(record?.channel ?? \"\") + \"?message=\" + string(record?.topic ?? \"\"),\n key: \"nexus:\" + string(record?.message ?? \"\") + \":report:\" + by}"
+        "expr": "let by = string(record?.by ?? \"\");\n{to: filter(map(record?.mods ?? [], string(#)), # != \"\" \u0026\u0026 # != by),\n title: (string(record?.board ?? \"\") == \"\" \u0026\u0026 string(record?.space ?? \"\") != \"\" ? \"Direct message reported: \" : \"Post reported: \") + string(record?.reason ?? \"\"),\n body: string(record?.excerpt ?? \"\"),\n link: string(record?.board ?? \"\") == \"\" \u0026\u0026 string(record?.space ?? \"\") != \"\" ? \"workbench:nexusSpace/\" + string(record.space) : \"workbench:nexusChannel/\" + string(record?.channel ?? \"\") + \"?message=\" + string(record?.topic ?? \"\"),\n key: \"nexus:\" + string(record?.message ?? \"\") + \":report:\" + by}"
       }
     },
     {

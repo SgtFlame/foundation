@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-dm-open",
   "name": "nexus.dm.open",
-  "description": "Opens the direct conversation between the caller and args.user, its target dm-\u003clower id\u003e-\u003chigher id\u003e (user ids compared as text), making it and both memberships the first time; opening it again changes nothing.",
+  "description": "Opens the direct conversation between the caller and args.user, its target dm-\u003clower id\u003e-\u003chigher id\u003e (user ids compared as text), making it and both memberships the first time; opening it again changes nothing. Since forge 68k-1 it is refused where either person blocked the other.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "dm.open",
     "title": "Open a direct conversation",
-    "description": "Opens the direct conversation between the caller and args.user, its target dm-\u003clower id\u003e-\u003chigher id\u003e (user ids compared as text), making it and both memberships the first time; opening it again changes nothing.",
+    "description": "Opens the direct conversation between the caller and args.user, its target dm-\u003clower id\u003e-\u003chigher id\u003e (user ids compared as text), making it and both memberships the first time; opening it again changes nothing. Since forge 68k-1 it is refused where either person blocked the other.",
     "args": {
       "type": "object",
       "properties": {
@@ -52,6 +52,54 @@
       }
     },
     {
+      "id": "b1Id",
+      "type": "data.expression",
+      "config": {
+        "type": "string",
+        "expr": "string(args.user ?? \"\") + \"-\" + me"
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "theirBlock",
+      "type": "records.get",
+      "title": "Whether they blocked the caller (forge 68k-1)",
+      "config": {
+        "entity": "nexusUserBlock"
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "b2Id",
+      "type": "data.expression",
+      "config": {
+        "type": "string",
+        "expr": "me + \"-\" + string(args.user ?? \"\")"
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "mineBlock",
+      "type": "records.get",
+      "title": "Whether the caller blocked them",
+      "config": {
+        "entity": "nexusUserBlock"
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -59,7 +107,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let u = string(args.user ?? \"\");\nlet lo = me \u003c u ? me : u;\nlet hi = me \u003c u ? u : me;\nlet id = \"dm-\" + lo + \"-\" + hi;\n{problem: me == \"\" ? \"only a person opens a conversation\" : u == \"\" || u == me ? \"name someone else\" : target != id ? \"a direct conversation's id is \" + id : \"\",\n channels: state != nil ? [] : [{id: id, values: {name: \"\", kind: \"direct\", private: true, owner: me, peer: u}}],\n members: state != nil ? [] : [{id: id + \"-\" + me, values: {channel: id, user: me, role: \"member\", private: true, owner: me, seen: 0}}, {id: id + \"-\" + u, values: {channel: id, user: u, role: \"member\", private: true, owner: me, seen: 0}}]}\n",
+        "expr": "let u = string(args.user ?? \"\");\nlet lo = me \u003c u ? me : u;\nlet hi = me \u003c u ? u : me;\nlet id = \"dm-\" + lo + \"-\" + hi;\n{problem: me == \"\" ? \"only a person opens a conversation\" : u == \"\" || u == me ? \"name someone else\" : target != id ? \"a direct conversation's id is \" + id : state == nil \u0026\u0026 mineBlock != nil ? \"you blocked them: unblock them first\" : state == nil \u0026\u0026 theirBlock != nil ? \"they do not take direct messages from you\" : \"\",\n channels: state != nil ? [] : [{id: id, values: {name: \"\", kind: \"direct\", private: true, owner: me, peer: u}}],\n members: state != nil ? [] : [{id: id + \"-\" + me, values: {channel: id, user: me, role: \"member\", private: true, owner: me, seen: 0}}, {id: id + \"-\" + u, values: {channel: id, user: u, role: \"member\", private: true, owner: me, seen: 0}}]}\n",
         "type": "json"
       }
     },
@@ -475,6 +523,86 @@
       "to": {
         "node": "w1w",
         "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "b1Id",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "b1Id",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "b1Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "theirBlock",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "b2Id",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "b2Id",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "b2Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mineBlock",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "theirBlock",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "theirBlock"
+      }
+    },
+    {
+      "from": {
+        "node": "mineBlock",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mineBlock"
       }
     }
   ]

@@ -1,0 +1,404 @@
+{
+  "id": "nexus-onDmAsk",
+  "name": "Make a direct conversation asked for in a space",
+  "description": "Makes the direct conversation nexus.dm.start asked for (forge 68k-1), as the app: the channel (kind direct, private, its dmSpace the space both share) and both memberships, each skipped when already there, and gives both people the member role on it; a guest's Channel guest role follows from onGuestMember.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusDmAsk",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = record ?? {};\nlet id = string(a.channel ?? \"\");\nlet by = string(a.by ?? \"\");\nlet u = string(a.user ?? \"\");\nlet ok = id != \"\" \u0026\u0026 by != \"\" \u0026\u0026 u != \"\" \u0026\u0026 by != u;\n{creates: !ok ? [] : concat([{target: id, args: {entity: \"nexusChannel\", values: {name: \"\", kind: \"direct\", private: true, owner: by, peer: u, dmSpace: string(a.space ?? \"\")}}}],\n   map([by, u], ({target: id + \"-\" + #, args: {entity: \"nexusMember\", values: {channel: id, user: #, role: \"member\", private: true, owner: by, seen: 0}}}))),\n grants: !ok ? [] : map([by, u], ({user: #, role: \"member\", entity: \"nexusChannel\", record: id}))}\n"
+      }
+    },
+    {
+      "id": "seq",
+      "type": "flow.sequence",
+      "title": "Make, then grant",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "count": 2
+      }
+    },
+    {
+      "id": "cList",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.creates ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "cLoop",
+      "type": "flow.forEach",
+      "title": "The channel, then each membership",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "cTarget",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(item.target)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "cArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.args",
+        "type": "json"
+      }
+    },
+    {
+      "id": "cSend",
+      "type": "live.sendCommand",
+      "title": "Make it (one already there is refused, and skipped)",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "gList",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.grants ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "gLoop",
+      "type": "flow.forEach",
+      "title": "Each person",
+      "position": {
+        "x": 1020,
+        "y": 200
+      }
+    },
+    {
+      "id": "gUser",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "string(item.user)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "gRole",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "expr": "string(item.role)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "gEntity",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "expr": "string(item.entity)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "gRecord",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "expr": "string(item.record)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "give",
+      "type": "authz.grantRole",
+      "position": {
+        "x": 1700,
+        "y": 200
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "cLoop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cLoop",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "cLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "cTarget",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "cLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "cArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "cLoop",
+        "pin": "body"
+      },
+      "to": {
+        "node": "cSend",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cSend",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "cArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cSend",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "gList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "gLoop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "gList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "gLoop",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "gLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "gUser",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "gLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "gRole",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "gLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "gEntity",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "gLoop",
+        "pin": "item"
+      },
+      "to": {
+        "node": "gRecord",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "gLoop",
+        "pin": "body"
+      },
+      "to": {
+        "node": "give",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "gUser",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "gRole",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "gEntity",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "gRecord",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "record"
+      }
+    }
+  ]
+}

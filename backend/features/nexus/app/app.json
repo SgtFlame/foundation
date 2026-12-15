@@ -31,7 +31,9 @@
     "nexusDocSeen",
     "nexusCommunity",
     "nexusBadge",
-    "nexusBadgeHolder"
+    "nexusBadgeHolder",
+    "nexusUserBlock",
+    "nexusDmAsk"
   ],
   "commands": [
     {
@@ -467,6 +469,34 @@
       "action": "entity:nexusSpace.read",
       "title": "Take a badge away",
       "description": "Takes a badge from a person (forge 68j-2): args.user."
+    },
+    {
+      "type": "dm.start",
+      "graph": "cmd-nexus-dm-start",
+      "action": "entity:nexusDmAsk.create",
+      "title": "Start a direct message in a space",
+      "description": "Starts the direct conversation between the caller and args.user, who share the space args.space (forge 68k-1): its target is dm-<lower id>-<higher id>, as nexus.dm.open's. The space must allow it: its dms setting (everyone, the default; members; off) and its community's (members or off narrow it); a guest starts one only where guests may. Refused when either has blocked the other. It asks the app, whose onDmAsk trigger makes the conversation and both memberships in the space's tenant; asking again, or for a conversation that exists, changes nothing."
+    },
+    {
+      "type": "user.block",
+      "graph": "cmd-nexus-user-block",
+      "action": "entity:nexusUserBlock.create",
+      "title": "Block a person",
+      "description": "Blocks args.user for the caller in this tenant (forge 68k-1): they can no longer start a direct conversation with the caller, write in one they share, or notify the caller by mentioning them. The target is <caller>-<user>. Blocking someone already blocked changes nothing."
+    },
+    {
+      "type": "user.unblock",
+      "graph": "cmd-nexus-user-unblock",
+      "action": "entity:nexusUserBlock.delete",
+      "title": "Unblock a person",
+      "description": "Takes back the caller's block of args.user (forge 68k-1); the target is <caller>-<user>."
+    },
+    {
+      "type": "space.setDMs",
+      "graph": "cmd-nexus-space-setDMs",
+      "action": "entity:nexusSpace.read",
+      "title": "Set a space's direct messages",
+      "description": "Sets who may start direct messages through the target space (forge 68k-1): args.dms everyone (members and guests, the default), members (guests only answer) or off. Only the space's owner and moderators, or a tenant administrator, set it."
     }
   ],
   "queries": [
@@ -547,7 +577,9 @@
         "entity:nexusBlock.*",
         "entity:nexusCommunity.*",
         "entity:nexusBadge.*",
-        "entity:nexusBadgeHolder.*"
+        "entity:nexusBadgeHolder.*",
+        "entity:nexusUserBlock.*",
+        "entity:nexusDmAsk.*"
       ]
     },
     {
@@ -630,7 +662,12 @@
         "entity:nexusBadge.delete",
         "entity:nexusBadgeHolder.read",
         "entity:nexusBadgeHolder.create",
-        "entity:nexusBadgeHolder.delete"
+        "entity:nexusBadgeHolder.delete",
+        "entity:nexusUserBlock.read",
+        "entity:nexusUserBlock.create",
+        "entity:nexusUserBlock.delete",
+        "entity:nexusDmAsk.read",
+        "entity:nexusDmAsk.create"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -650,10 +687,12 @@
         "nexusTopicMark": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusTopicRead": "string(record.user) == principal.user",
         "nexusWatch": "string(record.user) == principal.user",
-        "nexusModAction": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusModAction": "!(record.private ?? false) || principal.hasRole('member', record.channel) || (string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space))",
         "nexusReport": "string(record.by ?? '') == principal.user || principal.user in map(record.mods ?? [], string(#))",
         "nexusInvite": "string(record.by ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)",
-        "nexusBlock": "string(record.by ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)"
+        "nexusBlock": "string(record.by ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)",
+        "nexusUserBlock": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user",
+        "nexusDmAsk": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user"
       }
     },
     {
@@ -708,7 +747,8 @@
         "entity:nexusSpaceMember.read",
         "entity:nexusBoard.read",
         "entity:nexusPin.read",
-        "entity:nexusPin.create"
+        "entity:nexusPin.create",
+        "entity:nexusUserBlock.read"
       ],
       "rowRules": {
         "nexusSpace": "false",
@@ -718,7 +758,8 @@
         "nexusMessage": "principal.hasRole('channelAgent', record.channel)",
         "nexusVote": "principal.hasRole('channelAgent', record.channel)",
         "nexusBoard": "principal.hasRole('channelAgent', record.channel)",
-        "nexusPin": "principal.hasRole('channelAgent', record.channel)"
+        "nexusPin": "principal.hasRole('channelAgent', record.channel)",
+        "nexusUserBlock": "false"
       }
     },
     {
@@ -732,13 +773,20 @@
         "entity:nexusDocSeen.read",
         "entity:nexusDocSeen.create",
         "entity:nexusDocSeen.update",
-        "entity:nexusCommunity.read"
+        "entity:nexusCommunity.read",
+        "entity:nexusUserBlock.read",
+        "entity:nexusUserBlock.create",
+        "entity:nexusUserBlock.delete",
+        "entity:nexusDmAsk.read",
+        "entity:nexusDmAsk.create"
       ],
       "rowRules": {
         "nexusSpace": "principal.hasRole('spaceMember', record._id)",
         "nexusSpaceMember": "principal.hasRole('spaceMember', record.space)",
         "nexusDocSeen": "string(record.user) == principal.user",
-        "nexusCommunity": "any(record.spaces ?? [], principal.hasRole('spaceMember', #))"
+        "nexusCommunity": "any(record.spaces ?? [], principal.hasRole('spaceMember', #))",
+        "nexusUserBlock": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user",
+        "nexusDmAsk": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user"
       },
       "guests": true
     },
@@ -803,7 +851,8 @@
         "entity:nexusReport.create",
         "entity:nexusDocSeen.read",
         "entity:nexusDocSeen.create",
-        "entity:nexusDocSeen.update"
+        "entity:nexusDocSeen.update",
+        "entity:nexusUserBlock.read"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('channelGuest', record._id)",
@@ -819,7 +868,8 @@
         "nexusTopicRead": "string(record.user) == principal.user",
         "nexusWatch": "string(record.user) == principal.user",
         "nexusReport": "string(record.by ?? '') == principal.user",
-        "nexusDocSeen": "string(record.user) == principal.user"
+        "nexusDocSeen": "string(record.user) == principal.user",
+        "nexusUserBlock": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user"
       },
       "guests": true
     }
@@ -1022,6 +1072,12 @@
       "graph": "nexus-onGuestMember",
       "title": "A guest's channel membership changed",
       "description": "Gives a guest the Channel guest role on each channel they are a member of, and takes it when they leave (forge 68d-1)."
+    },
+    {
+      "id": "onDmAsk",
+      "graph": "nexus-onDmAsk",
+      "title": "Make a direct conversation asked for in a space",
+      "description": "Makes the direct conversation nexus.dm.start asked for, with both memberships, and gives both people the member role on it (forge 68k-1)."
     }
   ],
   "tools": [

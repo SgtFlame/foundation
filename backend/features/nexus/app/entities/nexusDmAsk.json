@@ -1,0 +1,48 @@
+{
+  "name": "Direct message asked",
+  "description": "A direct conversation asked for in a space by nexus.dm.start (forge 68k-1), which the app's onDmAsk trigger makes; its id is the conversation's, dm-<lower id>-<higher id>",
+  "owner": "app:nexus",
+  "titleField": "channel",
+  "fields": [
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "description": "The space both people share"
+    },
+    {
+      "id": "by",
+      "name": "Asked by",
+      "type": "relation",
+      "relation": {
+        "entity": "user"
+      },
+      "description": "Who started it"
+    },
+    {
+      "id": "user",
+      "name": "With",
+      "type": "relation",
+      "relation": {
+        "entity": "user"
+      },
+      "description": "The other person"
+    },
+    {
+      "id": "channel",
+      "name": "Conversation",
+      "type": "text",
+      "description": "The direct conversation's id"
+    },
+    {
+      "id": "createdAt",
+      "name": "Asked",
+      "type": "createdAt"
+    }
+  ],
+  "access": {
+    "commands": [
+      "nexus.dm.start"
+    ]
+  }
+}

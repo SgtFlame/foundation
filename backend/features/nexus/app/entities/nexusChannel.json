@@ -221,6 +221,12 @@
       "name": "Blurb",
       "type": "text",
       "description": "A forum's short description in Markdown, at most 500 characters, shown above its boards (forge 68r-1); a forum has no document"
+    },
+    {
+      "id": "dmSpace",
+      "name": "Started in",
+      "type": "text",
+      "description": "Forge 68k-1: the space a direct conversation was started through (nexus.dm.start), whose moderators its reports reach"
     }
   ],
   "indexes": [

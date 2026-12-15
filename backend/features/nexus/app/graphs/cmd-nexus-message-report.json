@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-message-report",
   "name": "nexus.message.report",
-  "description": "Reports the target forum post (a topic or a reply) to the forum's moderators with a reason (args.reason), forge 26k-3c-2: a nexusReport seen by the reporter and the moderators of the time (the channel's owner and admins, its space's owner and moderators and the board's own), who are told of it. One open report per person and post; only a member of the channel reports, and not their own post.",
+  "description": "Reports the target forum post (a topic or a reply) to the forum's moderators with a reason (args.reason), forge 26k-3c-2: a nexusReport seen by the reporter and the moderators of the time (the channel's owner and admins, its space's owner and moderators and the board's own), who are told of it. One open report per person and post; only a member of the channel reports, and not their own post. Since forge 68k-1 a message in a direct conversation started in a space (dmSpace) may be reported too, to that space's owner and moderators; a report keeps its space.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "message.report",
     "title": "Report a post",
-    "description": "Reports the target forum post (a topic or a reply) to the forum's moderators with a reason (args.reason), forge 26k-3c-2: a nexusReport seen by the reporter and the moderators of the time (the channel's owner and admins, its space's owner and moderators and the board's own), who are told of it. One open report per person and post; only a member of the channel reports, and not their own post.",
+    "description": "Reports the target forum post (a topic or a reply) to the forum's moderators with a reason (args.reason), forge 26k-3c-2: a nexusReport seen by the reporter and the moderators of the time (the channel's owner and admins, its space's owner and moderators and the board's own), who are told of it. One open report per person and post; only a member of the channel reports, and not their own post. Since forge 68k-1 a message in a direct conversation started in a space (dmSpace) may be reported too, to that space's owner and moderators; a report keeps its space.",
     "args": {
       "type": "object",
       "properties": {
@@ -216,7 +216,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{where: {space: string(chan?.space ?? \"\") == \"\" ? \"none\" : string(chan.space)}, limit: 2000}"
+        "expr": "{where: {space: string(chan?.space ?? \"\") != \"\" ? string(chan.space) : string(chan?.dmSpace ?? \"\") != \"\" ? string(chan.dmSpace) : \"none\"}, limit: 2000}"
       }
     },
     {
@@ -239,7 +239,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let reason = trim(string(args.reason ?? \"\"));\nlet mods = filter(uniq(concat([string(chan?.owner ?? \"\")], map(filter(members ?? [], string(#.role ?? \"\") == \"admin\"), string(#.user ?? \"\")), map(filter(smembers ?? [], string(#.role ?? \"\") in [\"owner\", \"moderator\"]), string(#.user ?? \"\")), map(board?.moderators ?? [], string(#)))), # != \"\");\nlet text = string(state?.text ?? \"\");\n{problem: state == nil ? \"there is no message \" + target : string(chan?.style ?? \"chat\") != \"forum\" || topic == nil || string(topic.board ?? \"\") == \"\" ? \"only a forum's posts are reported\" : mine == nil ? \"join the channel first\" : string(state.author ?? \"\") == me ? \"you cannot report your own post\" : state.deleted ?? false ? \"the post was removed\" : reason == \"\" ? \"say why you report it\" : mineRep != nil \u0026\u0026 string(mineRep.status ?? \"\") == \"open\" ? \"you already reported it; a moderator will look at it\" : \"\",\n made: mineRep != nil ? [] : [{id: target + \"-r-\" + me, values: {message: target, topic: string(topic?._id ?? \"\"), board: string(topic?.board ?? \"\"), channel: string(state?.channel ?? \"\"), private: state?.private ?? false, reason: reason, excerpt: len(text) \u003e 300 ? text[:300] + \"…\" : text, author: string(state?.author ?? \"\"), by: me, mods: mods, status: \"open\"}}],\n reopened: mineRep == nil ? [] : [{id: mineRep._id, set: {reason: reason, status: \"open\", resolvedBy: \"\", note: \"\", mods: mods}}]}\n",
+        "expr": "let dm = string(chan?.kind ?? \"\") == \"direct\" \u0026\u0026 string(chan?.dmSpace ?? \"\") != \"\";\nlet reason = trim(string(args.reason ?? \"\"));\nlet mods = filter(uniq(concat(dm ? [] : [string(chan?.owner ?? \"\")], map(filter(members ?? [], string(#.role ?? \"\") == \"admin\"), string(#.user ?? \"\")), map(filter(smembers ?? [], string(#.role ?? \"\") in [\"owner\", \"moderator\"]), string(#.user ?? \"\")), map(board?.moderators ?? [], string(#)))), # != \"\");\nlet text = string(state?.text ?? \"\");\n{problem: state == nil ? \"there is no message \" + target : !dm \u0026\u0026 (string(chan?.style ?? \"chat\") != \"forum\" || topic == nil || string(topic.board ?? \"\") == \"\") ? \"only a forum's posts and direct messages started in a space are reported\" : mine == nil ? \"join the channel first\" : string(state.author ?? \"\") == me ? \"you cannot report your own post\" : state.deleted ?? false ? \"the post was removed\" : reason == \"\" ? \"say why you report it\" : mineRep != nil \u0026\u0026 string(mineRep.status ?? \"\") == \"open\" ? \"you already reported it; a moderator will look at it\" : \"\",\n made: mineRep != nil ? [] : [{id: target + \"-r-\" + me, values: {message: target, topic: string(topic?._id ?? \"\"), board: string(topic?.board ?? \"\"), channel: string(state?.channel ?? \"\"), private: state?.private ?? false, reason: reason, excerpt: len(text) \u003e 300 ? text[:300] + \"…\" : text, author: string(state?.author ?? \"\"), by: me, mods: dm ? filter(mods, # != me \u0026\u0026 # != string(state?.author ?? \"\")) : mods, space: dm ? string(chan.dmSpace) : string(chan?.space ?? \"\"), status: \"open\"}}],\n reopened: mineRep == nil ? [] : [{id: mineRep._id, set: {reason: reason, status: \"open\", resolvedBy: \"\", note: \"\", mods: dm ? filter(mods, # != me \u0026\u0026 # != string(state?.author ?? \"\")) : mods}}]}\n",
         "type": "json"
       }
     },
