@@ -1,0 +1,1 @@
+**Quotes** (forge 68t-1, `documentation/Nexus.md` › *Changed in forge 68t-1*): a message quotes a passage of a space's library file as `docQuote` (a copy of the passage, with its `workbench:nexusLibrary/…` source); find a quote again only through `nexus.quote` (`text.Resolve` as the reader), never by comparing the stored text with the file.

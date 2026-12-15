@@ -1,20 +1,47 @@
 import { useEffect, useRef, useState } from 'react'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
-import { Compartment, EditorState, Prec } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
+import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
+import { Decoration, EditorView, type DecorationSet } from '@codemirror/view'
 import { alpha, Box, useTheme } from '@mui/material'
 import { livePreview } from '../../editors/markdown/live/livePreview.ts'
 import { Tag, WikiLink } from '../../editors/markdown/live/obsidianSyntax.ts'
 import { obsidianTheme } from '../../editors/markdown/live/obsidianTheme.ts'
 import { citationChips, markCitations, type Citations } from './citations.ts'
+import { findPassage } from './passage.ts'
 
 // Read-only markdown rendered by Live Preview's renderer, so code blocks,
 // links and callouts look as they do in the Markdown editor. Text that grows
 // (a streaming reply) is appended rather than replaced. With citations, a
 // valid [n] is a chip that calls onCite(n). onLink hears a click on a link
-// first, and returns true when it followed it.
-function MarkdownText({ text, citations, onLink }: { text: string; citations?: Citations; onLink?: (url: string) => boolean }) {
+// first, and returns true when it followed it. highlight marks a passage
+// (its exact text; the occurrence nearest line wins) and scrolls to it
+// (forge 68t-1); onSelectText hears the Markdown of what is selected, with
+// the words around it, or '' when the selection is cleared.
+export interface SelectedText {
+  text: string
+  context: string
+}
+
+const setPassage = StateEffect.define<{ from: number; to: number } | null>()
+const passageMark = Decoration.mark({ class: 'cm-quoted-passage' })
+const passageField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    deco = deco.map(tr.changes)
+    for (const e of tr.effects) if (e.is(setPassage)) deco = e.value && e.value.to > e.value.from ? Decoration.set([passageMark.range(e.value.from, e.value.to)]) : Decoration.none
+    return deco
+  },
+  provide: (f) => EditorView.decorations.from(f),
+})
+
+function MarkdownText({ text, citations, onLink, highlight, onSelectText }: {
+  text: string
+  citations?: Citations
+  onLink?: (url: string) => boolean
+  highlight?: { text: string; line?: number }
+  onSelectText?: (s: SelectedText) => void
+}) {
   const theme = useTheme()
   const parent = useRef<HTMLDivElement>(null)
   const [themeCompartment] = useState(() => new Compartment())
@@ -39,12 +66,14 @@ function MarkdownText({ text, citations, onLink }: { text: string; citations?: C
           EditorView.editable.of(false),
           themeCompartment.of([]),
           citationChips(() => cites.current ?? { titles: [], onCite: () => {} }),
+          passageField,
           // Sized by its text and laid out by the transcript, unlike the editor
           Prec.highest(
             EditorView.theme({
               '&': { height: 'auto', backgroundColor: 'transparent' },
               '.cm-content': { maxWidth: 'none', margin: 0, padding: 0 },
               '.cm-line': { padding: 0 },
+              '.cm-quoted-passage': { backgroundColor: 'var(--quote-bg)', borderRadius: '2px' },
             }),
           ),
         ],
@@ -74,10 +103,51 @@ function MarkdownText({ text, citations, onLink }: { text: string; citations?: C
     )
   }, [view, shown])
 
+  const passage = highlight?.text ?? ''
+  const passageLine = highlight?.line
+  useEffect(() => {
+    if (!view) return
+    const at = findPassage(view.state.doc.toString(), passage, passageLine)
+    view.dispatch({ effects: at ? [setPassage.of(at), EditorView.scrollIntoView(at.from, { y: 'center' })] : [setPassage.of(null)] })
+  }, [view, passage, passageLine, shown])
+
+  // The selection, read from the page's (the view is not editable)
+  const selecting = useRef(onSelectText)
+  useEffect(() => {
+    selecting.current = onSelectText
+  })
+  const lastSelected = useRef('')
+  const readSelection = () => {
+    if (!view || !selecting.current) return
+    const sel = window.getSelection()
+    let picked = ''
+    let context = ''
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed && view.dom.contains(sel.anchorNode) && view.dom.contains(sel.focusNode)) {
+      try {
+        const a = view.posAtDOM(sel.anchorNode!, sel.anchorOffset)
+        const b = view.posAtDOM(sel.focusNode!, sel.focusOffset)
+        const from = Math.min(a, b)
+        const to = Math.max(a, b)
+        const doc = view.state.doc
+        picked = doc.sliceString(from, to).trim()
+        context = doc.sliceString(Math.max(0, from - 120), from) + ' … ' + doc.sliceString(to, Math.min(doc.length, to + 120))
+      } catch {
+        picked = ''
+      }
+    }
+    if (picked === lastSelected.current) return
+    lastSelected.current = picked
+    selecting.current({ text: picked, context: picked ? context : '' })
+  }
+
   return (
     <Box
       ref={parent}
+      onMouseUp={onSelectText ? readSelection : undefined}
+      onKeyUp={onSelectText ? readSelection : undefined}
+      onTouchEnd={onSelectText ? () => setTimeout(readSelection, 300) : undefined}
       sx={{
+        '--quote-bg': alpha(theme.palette.warning.main, 0.3),
         '& .cm-editor.cm-focused': { outline: 'none' },
         '--cite-color': theme.palette.primary.main,
         '--cite-bg': alpha(theme.palette.primary.main, 0.12),

@@ -543,3 +543,16 @@ People who share a space may write to each other directly, guests included (ques
 Deviation: the plan named the moderators' *Report* as 26k-3's forum reports, which only forums had; direct messages use the same records, and the Access tab lists a space's open reports of direct messages (Forge's Messaging app).
 
 `TestSpaceDirectMessages` covers it: who may start one by the space's and the community's setting, a guest's conversation made in the space's tenant, blocks stopping messages, new conversations and mentions, and a report resolved by the space's owner.
+
+## Changed in forge 68t-1: quoting a library file
+
+A message, a post, or a forum topic or reply may quote a passage of a file in a space's Library (question 22, Tony 2026-12-12: as proposed).
+
+- **The quote**: `nexus.message.post` takes `docQuote {source, title, text, headingPath?, context?, version?}`, kept as `nexusMessage.docQuote` (new). `source` is `workbench:nexusLibrary/<space>?volume=<id>&path=<file>` (`library.QuoteSourceOf`; `nexus.space.file` now gives each file's `source`), `text` the passage as Markdown, at most 2 000 characters, and `context` the words around it when quoted. The passage is copied into the message, like a paste, so every reader of the message reads it; a message may be a quote alone, with no text of its own.
+- **Finding it again**: the live query `nexus.quote {message}` (or `{source, text, headingPath, context}`; marked for guests) reads the file as the caller and finds the passage with `text.Resolve` (exactly, then normalized, then by its words): `{readable, refused, space, volume, path, found, changed, edited, line, passage, headingPath}`. `changed` is *Changed since quoted* (the passage is no longer there), `edited` that it was found with words changed. Only those who may read the file (whoever holds a role in its space, guests included) get `readable`; everyone else still reads the copied passage.
+- **The warning**: given `channel`, `nexus.quote` sets `warn` when the channel is not in the source's space, so some of its readers will read the passage but cannot open the file.
+- `mui.markdown` takes `highlight {text, line}`, marking that passage (its occurrence nearest the line) and scrolling to it, and maps a `select` event `{text, context}` with what the reader selects, as Markdown.
+
+Deviations: the anchor is the passage with its heading path and nearby words (`text.Resolve`'s inputs), not head and tail anchors; quotes come only from a space's Library for now, not from Docs pages or a space's or channel's document, and a quote link pasted into the composer is not read yet.
+
+`TestQuotes` covers it: the checks, a guest's quote with no text, quotes in forum topics and replies, the warning, a reader outside the space reading the passage without opening the file, and an edited and a rewritten file.

@@ -20,6 +20,7 @@
     {"id": "answer", "name": "Accepted answer", "type": "text", "description": "The reply accepted as a topic's answer"},
     {"id": "number", "name": "Number", "type": "number", "description": "A reply's place in its thread, 1 for the first, kept by the app (forge 26k-3a)"},
     {"id": "quote", "name": "Quote", "type": "json", "description": "The post a reply quotes: {id, number, author, text}, the text cut to 500 characters"},
+    {"id": "docQuote", "name": "Document quote", "type": "json", "description": "A passage of a document the message quotes (forge 68t-1): {source, title, text, headingPath, context, version}; source a workbench:nexusLibrary/<space>?volume=…&path=… link, text the passage (at most 2 000 characters), copied so every reader reads it; nexus.quote finds it again in the file"},
     {"id": "parent", "name": "Reply to", "type": "text", "description": "The message whose thread it is in; empty in the channel itself"},
     {"id": "mentions", "name": "Mentions", "type": "tags", "description": "The ids it mentions: users', and agents' (their nexusAgent records'), which runs those that are members of the channel"},
     {"id": "files", "name": "Files", "type": "list", "items": {"id": "item", "name": "File", "type": "file"}, "description": "Its attachments: [{id, name, size, contentType}], files its sender uploaded (a list of file fields since forge 26f-2, so they are served to the message's readers and a bridge may send them)"},
