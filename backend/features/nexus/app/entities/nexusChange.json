@@ -1,0 +1,55 @@
+{
+  "name": "Changelog entry",
+  "description": "A pull request merged into a repository a changelog channel follows by tag (forge 68p-1), kept by the app until the next tag's draft names it; its id is chg-<channel>-<number>",
+  "owner": "app:nexus",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "text",
+      "description": "The changelog channel"
+    },
+    {
+      "id": "number",
+      "name": "Number",
+      "type": "number",
+      "description": "The pull request's number"
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "Its title"
+    },
+    {
+      "id": "body",
+      "name": "Description",
+      "type": "text",
+      "description": "Its description, Markdown, cut to 2 000 characters"
+    },
+    {
+      "id": "url",
+      "name": "Link",
+      "type": "text",
+      "description": "Its page at the host"
+    },
+    {
+      "id": "release",
+      "name": "Release",
+      "type": "text",
+      "description": "The tag whose draft named it; empty until then"
+    },
+    {
+      "id": "createdAt",
+      "name": "Merged",
+      "type": "createdAt"
+    }
+  ],
+  "access": {
+    "read": "principal.kind == 'app' || principal.kind == 'service'",
+    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

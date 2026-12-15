@@ -1,0 +1,379 @@
+{
+  "id": "nexus-changelogDraft",
+  "name": "Draft a changelog post",
+  "description": "Forge 68p-1, as the app: writes a release's post with nexus-changelogWrite (the editable writer; when it fails or writes nothing, a list of the pull requests by title, number and link), then posts it in the changelog channel as Changelog with its release, proposed until a moderator publishes it unless the channel's changelogPublish is now. Its id is chlog-\u003cchannel\u003e-\u003crelease\u003e, so a retried job posts once.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "channel",
+            "type": "json",
+            "description": "The changelog channel's record"
+          },
+          {
+            "id": "release",
+            "type": "string",
+            "description": "The release: a tag, or #\u003cnumber\u003e of a merged pull request"
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "description": "The post's subject"
+          },
+          {
+            "id": "changes",
+            "type": "json",
+            "description": "The pull requests it names: [{number, title, body, url}]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "write",
+      "type": "flow.callGraph",
+      "title": "Write it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-changelogWrite",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "release",
+            "name": "release",
+            "type": "string",
+            "description": "The release"
+          },
+          {
+            "id": "title",
+            "name": "title",
+            "type": "string",
+            "description": "The post's subject"
+          },
+          {
+            "id": "changes",
+            "name": "changes",
+            "type": "json",
+            "description": "The pull requests: [{number, title, body, url}]"
+          },
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string",
+            "description": "The channel's name"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "text",
+            "name": "text",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "chName",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(channel?.name ?? \"\")"
+      }
+    },
+    {
+      "id": "listText",
+      "type": "data.expression",
+      "title": "The plain list, when the writer gives nothing",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let lines = map(changes ?? [], \"- \" + string(#.title ?? \"\") + (string(#.url ?? \"\") == \"\" ? \" (#\" + string(#.number ?? \"\") + \")\" : \" ([#\" + string(#.number ?? \"\") + \"](\" + string(#.url) + \"))\"));\nlen(lines) == 0 ? \"No pull requests were merged since the last release.\" : join(lines, \"\\n\")\n"
+      }
+    },
+    {
+      "id": "postId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"chlog-\" + string(channel?._id ?? \"none\") + \"-\" + join(map(split(string(release ?? \"\"), \"\"), # matches \"^[A-Za-z0-9_-]$\" ? # : \"_\"), \"\")"
+      }
+    },
+    {
+      "id": "postArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let t = trim(text ?? \"\");\n{entity: \"nexusMessage\", values: {channel: string(channel?._id ?? \"\"), parent: \"\", authorName: \"Changelog\", subject: title ?? \"\", text: t == \"\" ? fallback : t, release: release ?? \"\", proposed: string(channel?.changelogPublish ?? \"hold\") != \"now\", private: channel?.private ?? false}}\n"
+      }
+    },
+    {
+      "id": "post",
+      "type": "live.sendCommand",
+      "title": "Post the draft",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "message",
+            "name": "message",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "write",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "release"
+      },
+      "to": {
+        "node": "write",
+        "pin": "release"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "write",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "changes"
+      },
+      "to": {
+        "node": "write",
+        "pin": "changes"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "chName",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "chName",
+        "pin": "value"
+      },
+      "to": {
+        "node": "write",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "changes"
+      },
+      "to": {
+        "node": "listText",
+        "pin": "changes"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "postId",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "release"
+      },
+      "to": {
+        "node": "postId",
+        "pin": "release"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "text"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "listText",
+        "pin": "value"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "fallback"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "title"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "release"
+      },
+      "to": {
+        "node": "postArgs",
+        "pin": "release"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "then"
+      },
+      "to": {
+        "node": "post",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "post",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "postArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "out",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "postId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "message"
+      }
+    }
+  ]
+}

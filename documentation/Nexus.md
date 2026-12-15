@@ -556,3 +556,15 @@ A message, a post, or a forum topic or reply may quote a passage of a file in a 
 Deviations: the anchor is the passage with its heading path and nearby words (`text.Resolve`'s inputs), not head and tail anchors; quotes come only from a space's Library for now, not from Docs pages or a space's or channel's document, and a quote link pasted into the composer is not read yet.
 
 `TestQuotes` covers it: the checks, a guest's quote with no text, quotes in forum topics and replies, the warning, a reader outside the space reading the passage without opening the file, and an edited and a rewritten file.
+
+## Changed in forge 68p-1: changelog channels
+
+A posts channel may follow a repository: `nexus.channel.setChangelog {connection, rule, publish}` (the channel's owner, its space's moderators or a tenant administrator; a posts channel only) sets `changelogConnection` (a `git.repo@1` connection, which also needs `git.review@1`), `changelogRule` (`tag`: a post per tag pushed; `merged`: a post per merged pull request) and `changelogPublish` (`hold`, the default, or `now`); an empty connection stops it. Since the channel holds the connection, the app's triggers hear its events:
+
+- `onChangelogMerged` (`git.review@1` `pullRequestChanged` with state `merged`) enqueues `nexus-changelogMerged`, keyed `chlog-pr-<connection>-<number>`: a channel following by tag keeps the pull request as a `nexusChange` (`chg-<channel>-<number>`, app-only, `release` empty), a channel following merges drafts its own post.
+- `onChangelogPush` (`git.repo@1` `pushed` for `refs/tags/<name>`) enqueues `nexus-changelogRelease`, keyed `chlog-tag-<connection>-<tag>`: each channel following by tag drafts the release's post from its `nexusChange`s with no release, then marks them with the tag.
+- `nexus-changelogDraft` writes the post with **`nexus-changelogWrite`**, the editable writer (an *Ask model* call whose prompt keeps the pull requests' text as data), falling back to a list of the pull requests when the model fails, and posts it as the app with the id `chlog-<channel>-<release>` (characters outside `[A-Za-z0-9_-]` as `_`), so a redelivered event or a retried job posts once: `authorName` *Changelog*, `subject` (*Release <tag>*, or the pull request's title), Markdown `text`, `release`, `parent: ""`, and `proposed` unless the channel publishes at once.
+- A draft is published or discarded only by **`nexus.changelog.publish {publish}`** (the same leads as above), which records a `nexusApproval` that the existing `onApproval` trigger applies; `nexus.message.approve` refuses a message with a `release`, and users may not create one.
+
+The Git test server's `tag` control operation raises tag pushes (`GitConnector.md`). Tested by `TestChangelog` (`changelog_test.go`) against the Git test server. Not built: a label filter on merged pull requests (`git.review@1` has no labels), only pull requests into the default branch, and keeping drafts from readers (a draft shows to the channel's readers as a draft).
+

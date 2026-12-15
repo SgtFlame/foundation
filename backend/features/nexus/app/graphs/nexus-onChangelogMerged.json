@@ -1,0 +1,258 @@
+{
+  "id": "nexus-onChangelogMerged",
+  "name": "A pull request merged in a changelog's repository",
+  "description": "Forge 68p-1: each pullRequestChanged event whose state is merged, of a connection a changelog channel holds, enqueues nexus-changelogMerged, as the app, once per connection and number.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "connector.on",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "contract": "git.review@1",
+        "event": "pullRequestChanged",
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "id": "number",
+            "name": "number",
+            "type": "number"
+          },
+          {
+            "id": "url",
+            "name": "url",
+            "type": "string"
+          },
+          {
+            "id": "state",
+            "name": "state",
+            "type": "string"
+          },
+          {
+            "id": "title",
+            "name": "title",
+            "type": "string"
+          },
+          {
+            "id": "body",
+            "name": "body",
+            "type": "string"
+          },
+          {
+            "id": "base",
+            "name": "base",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "merged?",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(state ?? \"\") == \"merged\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "title": "Merged?",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "{connection: connection, pr: {number: number, url: url ?? \"\", title: title ?? \"\", body: body ?? \"\", base: base ?? \"\"}}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "expr": "\"chlog-pr-\" + connection + \"-\" + string(number)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Keep or draft it",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-changelogMerged"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "merged?",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "merged?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "number"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "number"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "url"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "title"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "body"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "base"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "base"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "number"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "number"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    }
+  ]
+}

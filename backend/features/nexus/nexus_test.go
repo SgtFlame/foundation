@@ -31,6 +31,8 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/cognition/traces"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
+	gitconnector "github.com/SgtFlame/foundation/backend/features/connectors/git"
+	"github.com/SgtFlame/foundation/backend/features/connectors/git/gittest"
 	connectorsnodes "github.com/SgtFlame/foundation/backend/features/connectors/nodes"
 	oauthproviders "github.com/SgtFlame/foundation/backend/features/connectors/oauth/providers"
 	conversationnodes "github.com/SgtFlame/foundation/backend/features/conversation/nodes"
@@ -243,6 +245,8 @@ func newStack(t *testing.T) *stack {
 	connections.ContributeTrigger(reg, func() connections.Deps { return connDeps })
 	messaging.Contribute(reg)
 	msgtest.Contribute(reg)
+	gitconnector.Contribute(reg) // git.repo@1 and git.review@1, for changelogs (forge 68p-1)
+	gittest.Contribute(reg)
 	msgtest.ContributeLive(reg, func() connections.Deps { return connDeps }) // msgtest.state, for the test server page (forge 26f-1)
 	oauthproviders.Contribute(reg)                                           // Slack's sign-in, for chat.slack (forge 26g)
 	connectors.ContributeAccess(reg)

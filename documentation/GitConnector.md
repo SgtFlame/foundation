@@ -39,6 +39,7 @@ A ref is a branch name, a full ref or a commit sha. Paths are from the repositor
 - `push {branch?, message?, changes?}` commits as someone outside (`pushes/<n>.md` without changes), raising `pushed`;
 - `fail {operation, kind?, times?}` fails the next calls of a `git.repo` or `git.review` operation;
 - `protect {branch, protected?}` refuses commits to a branch (`invalid`);
+- `tag {name, ref?}` points a tag at a commit (the default branch's head when `ref` is left out), raising `pushed` for `refs/tags/<name>`; `listRefs` lists tags under `refs/tags/` and every ref names them (forge 68p-1);
 - `merge {number}` merges an open pull request: a merge commit on the base holding the head's changes since it forked, raising `pullRequestChanged` and `pushed`;
 - `log {branch?, limit?}` gives the branches, the branch's commits newest first with the paths each changed, the pull requests and the pending faults.
 

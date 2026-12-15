@@ -227,6 +227,27 @@
       "name": "Started in",
       "type": "text",
       "description": "Forge 68k-1: the space a direct conversation was started through (nexus.dm.start), whose moderators its reports reach"
+    },
+    {
+      "id": "changelogConnection",
+      "name": "Changelog from",
+      "type": "connection",
+      "contract": "git.repo@1",
+      "description": "Forge 68p-1: the repository (a git.repo@1 connection that also has git.review@1) whose releases this posts channel announces, set by nexus.channel.setChangelog; empty for none"
+    },
+    {
+      "id": "changelogRule",
+      "name": "Changelog rule",
+      "type": "enum",
+      "options": [{"id": "tag", "name": "Each tag"}, {"id": "merged", "name": "Each merged pull request"}],
+      "description": "Forge 68p-1: tag drafts one post per tag pushed, naming the pull requests merged since the last; merged drafts one post per merged pull request"
+    },
+    {
+      "id": "changelogPublish",
+      "name": "Changelog publishing",
+      "type": "enum",
+      "options": [{"id": "hold", "name": "Hold for a moderator"}, {"id": "now", "name": "Publish at once"}],
+      "description": "Forge 68p-1: hold (the default) keeps each draft proposed until the channel's owner or a space moderator publishes it (nexus.changelog.publish); now posts it at once"
     }
   ],
   "indexes": [
