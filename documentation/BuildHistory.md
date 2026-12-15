@@ -2146,3 +2146,15 @@ Later parts must: decide approvals of anything an outsider or guest asked for as
 Built for forge 68k-1 (`documentation/Nexus.md` › *Changed in forge 68k-1*): `nexus.dm.start` with `nexusDmAsk` and the `onDmAsk` trigger, `nexusSpace.dms` and `nexusCommunity.dms` (`nexus.space.setDMs`, `community.update {dms}`), `nexusUserBlock` with `nexus.user.block|unblock` honoured by `dm.start`, `dm.open`, `message.post` and `onMessage`, and reports of direct messages to the space's moderators (`nexusReport.space`, `nexusModAction.space`).
 
 Later parts must: start direct conversations between people of a space only with `nexus.dm.start`, and check `nexusUserBlock` wherever a person can reach another (68l's pushes, 68q's invitations to events).
+
+### Part 68t-1: quoting a library file
+
+Built for forge 68t-1 (`documentation/Nexus.md` › *Changed in forge 68t-1*): `nexusMessage.docQuote` checked by `nexus.message.post`, the guest-readable live query `nexus.quote` (`features/nexus/library/quote.go`, contributed by `library.Contribute`) with the composer's `warn`, `source` on `nexus.space.file`, and `mui.markdown`'s `highlight` and `select` (`MarkdownText`'s `highlight` and `onSelectText`, `components/markdown/passage.ts`).
+
+Later parts must: give a new kind of quotable document its own source scheme and a branch in `nexus.quote`, so the quote block and the warning work unchanged. A Go query whose value a graph reads (a prefab's logic, *Run query*) returns JSON-shaped maps (`library.plain`), since expressions read a struct's Go field names.
+
+### Part 68p-1: changelog channels
+
+Built for forge 68p-1 (`documentation/Nexus.md` › *Changed in forge 68p-1*): `nexusChannel.changelogConnection|changelogRule|changelogPublish`, `nexusMessage.release`, the app-only `nexusChange`, `nexus.channel.setChangelog` and `nexus.changelog.publish`, the triggers `onChangelogPush` and `onChangelogMerged`, the jobs `nexus-changelogRelease` and `nexus-changelogMerged`, `nexus-changelogDraft` and the editable writer `nexus-changelogWrite`; the Git test server's `tag` control operation and tags in `listRefs` (`GitConnector.md`).
+
+Later parts must: post a message a posts or chat list shows with `parent: ""` (the lists ask for top-level messages by it), and give the app's own entity types to its `admin` role, which its principal holds, or its jobs' writes are refused.

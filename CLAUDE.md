@@ -340,3 +340,7 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 **Badges** (forge 68j-2, `documentation/Nexus.md` › *Changed in forge 68j-2*): mark people in a space or community only with `nexusBadge`s given by `nexus.badge.give|take` (or an invite's `badges`), read them through `nexus.badges` and draw them with `people.name`'s `badges`; a badge never gives access.
 
 **Direct messages in spaces** (forge 68k-1, `documentation/Nexus.md` › *Changed in forge 68k-1*): people who share a space start a direct conversation only through `nexus.dm.start` (the app makes it in the space's tenant), where the space's and community's `dms` allow; a person's block is a `nexusUserBlock` (`nexus.user.block|unblock`), which every new way of reaching a person (a message, a mention, a notification) must honour.
+
+**Quotes** (forge 68t-1, `documentation/Nexus.md` › *Changed in forge 68t-1*): a message quotes a passage of a space's library file as `docQuote` (a copy of the passage, with its `workbench:nexusLibrary/…` source); find a quote again only through `nexus.quote` (`text.Resolve` as the reader), never by comparing the stored text with the file.
+
+**Changelog channels** (forge 68p-1, `documentation/Nexus.md` › *Changed in forge 68p-1*): a posts channel follows a repository by `nexus.channel.setChangelog`; drafts come only from the app's keyed changelog jobs (ids naming the channel and the release) and are published only by `nexus.changelog.publish`; change how they read in the editable `nexus-changelogWrite`, never in the jobs.
