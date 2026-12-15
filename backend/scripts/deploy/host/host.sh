@@ -128,6 +128,12 @@ fi
 if (( restart )); then
   on postgres systemctl restart postgresql
 fi
+# systemctl returns before the cluster (postgresql@<version>-main) is up.
+for (( i = 0; ; i++ )); do
+  on postgres runuser -u postgres -- pg_isready -q && break
+  (( i < 60 )) || die "PostgreSQL did not start (lxc exec postgres -- journalctl -u 'postgresql@*')"
+  sleep 1
+done
 ensure_pg_role
 for db in axiom axiom_app; do
   if [[ -z $(on postgres runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$db'") ]]; then
