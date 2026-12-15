@@ -57,6 +57,14 @@ while [[ $# -gt 0 ]]; do
     *) die "unknown option $1" ;;
   esac
 done
+
+# setup's secrets are read first, then stdin is closed: lxc exec, apt-get
+# and snap below would otherwise read (and lose) what is left of it.
+input=""
+if [[ "$cmd" == setup ]]; then
+  input=$(cat)
+fi
+exec </dev/null
 [[ $(id -u) == 0 || -n "${HOST_NOT_ROOT:-}" ]] || die "run as root"
 uuid='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [[ "$tenant" =~ $uuid && "$client_id" =~ $uuid ]] || die "--tenant and --client-id are the directory's and the identity's ids"
@@ -84,8 +92,8 @@ server_deb=$(one_deb "$seed/packages" "$server_package")
 ui_deb=$(one_deb "$seed/packages" "$ui_package")
 
 # The root token, for this run only: made from the recovery keys on stdin
+# (read at the top)
 # and revoked when the script ends however it ends.
-input=$(cat)
 admin=$(jq -r '.admin // empty' <<<"$input")
 [[ "$admin" =~ ^[A-Za-z0-9._-]+$ ]] || die "stdin names no administrator"
 VAULT_TOKEN=$(root_token "$input")
