@@ -126,3 +126,4 @@ What is built. Each document describes a feature as it works now, with what was 
 | [Nexus.md](Nexus.md) › *Changed in forge 68j-1* | Communities: `nexusCommunity`, `nexus.community.*`, invites into several cohorts, `communities` on `nexus.channels` and `guest.home` |
 | [Nexus.md](Nexus.md) › *Changed in forge 68j-2* | Badges: `nexusBadge`, `nexusBadgeHolder`, `nexus.badge.*`, badges on invites, `nexus.badges`, `people.name`'s `badges` |
 | [Nexus.md](Nexus.md) › *Changed in forge 68i-1* | A guest's request waits for the team: `nexus.message.approve` refuses guests; `TestGuestAsksSpaceAgent` |
+| [Nexus.md](Nexus.md) › *Changed in forge 68k-1* | Direct messages in spaces: `nexus.dm.start`, `dms` per space and community, `nexusUserBlock`, reports of direct messages to the space's moderators |

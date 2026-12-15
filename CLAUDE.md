@@ -338,3 +338,5 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 **Communities** (forge 68j-1, `documentation/Nexus.md` › *Changed in forge 68j-1*): group Nexus spaces only through a `nexusCommunity`'s `spaces` (`nexus.community.setSpaces`, keeping each space's `community` in step) and move people between its cohorts only with `nexus.community.move`; a community gives no access of its own.
 
 **Badges** (forge 68j-2, `documentation/Nexus.md` › *Changed in forge 68j-2*): mark people in a space or community only with `nexusBadge`s given by `nexus.badge.give|take` (or an invite's `badges`), read them through `nexus.badges` and draw them with `people.name`'s `badges`; a badge never gives access.
+
+**Direct messages in spaces** (forge 68k-1, `documentation/Nexus.md` › *Changed in forge 68k-1*): people who share a space start a direct conversation only through `nexus.dm.start` (the app makes it in the space's tenant), where the space's and community's `dms` allow; a person's block is a `nexusUserBlock` (`nexus.user.block|unblock`), which every new way of reaching a person (a message, a mention, a notification) must honour.
