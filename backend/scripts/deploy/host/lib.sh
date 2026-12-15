@@ -102,7 +102,7 @@ sync_host_file() {
   local path=$1 mode=$2 want have
   want=$(cat)
   have=$(cat "$path" 2>/dev/null) || have=""
-  [[ "$have" != "$want" ]] || return 1
+  [[ "$have" != "$want" || ! -e "$path" ]] || return 1
   log "writing $path"
   mkdir -p "$(dirname "$path")"
   printf '%s\n' "$want" >"$path.new"
