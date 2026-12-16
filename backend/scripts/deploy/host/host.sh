@@ -239,7 +239,7 @@ fi
 # WireGuard's peers (public keys only; the private key stays in Vault).
 {
   for p in "${peers[@]}"; do
-    printf '%s %s\n' "${p%%=*}" "${p#*=}"
+    printf '%s %s\n' "${p%=*}" "${p##*=}"
   done
 } | sync_host_file /etc/axiom/wg-peers 0644 || true
 

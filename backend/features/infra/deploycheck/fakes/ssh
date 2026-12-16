@@ -4,7 +4,10 @@
 set -euo pipefail
 echo "ssh $*" >>"$FAKE_ARGS"
 while [[ $# -gt 0 && "$1" == -* ]]; do case "$1" in -o|-i) shift 2 ;; *) shift ;; esac; done
+target=$1
 shift # user@host
+# No WireGuard tunnel in the fake world: the VPN address never answers.
+[[ "$target" != *@10.99.0.1 ]] || exit 255
 line=$*
 s=$FAKE_STATE
 changed() { echo "+ ssh $*" >>"$FAKE_LOG"; }
