@@ -1067,6 +1067,21 @@
           "type": "boolean",
           "title": "Wait for consent",
           "description": "The snippet keeps no cookie and sends nothing until the site's consent banner calls axiom('consent', true) (or sets window.axiomConsent = true); turn off only where no consent is needed"
+        },
+        "trackingBanner": {
+          "type": "boolean",
+          "title": "Show Axiom's consent banner",
+          "description": "While Wait for consent is on, the snippet shows its own banner with Accept and Decline to visitors who have not chosen yet, on your landing pages and the sites above; leave off when your site has its own banner (forge 62f-6)"
+        },
+        "bannerText": {
+          "type": "string",
+          "title": "Banner text",
+          "description": "The sentence the consent banner shows (at most 400 characters); empty for the default, which says a cookie is kept to see which pages are visited and what brought the visitor"
+        },
+        "bannerPolicy": {
+          "type": "string",
+          "title": "Privacy policy address",
+          "description": "An https address of your privacy policy, linked from the consent banner"
         }
       }
     },
@@ -1077,7 +1092,10 @@
       "perSecond": 10,
       "trackingOn": false,
       "trackingDomains": "",
-      "trackingConsent": true
+      "trackingConsent": true,
+      "trackingBanner": false,
+      "bannerText": "",
+      "bannerPolicy": ""
     }
   }
 }

@@ -349,3 +349,11 @@ The join page (`Nexus.md` › *Changed in forge 68u-1*) hands a join that came w
 - records a granted consent per ticked topic (`jc-<join>-<topic>`, basis `consent`, how `page`): the address was proved by the emailed code, so no confirmation is sent.
 
 The app-only role `joinKeeper` holds what the job writes; Marketers and Viewers read `gtmJoin`. Tested by `TestJoinFromLandingPage` (`nexus/landingjoin_test.go`) and forge's `TestGTMJoin`.
+
+## Changed in forge 62f-6: Axiom's own consent banner
+
+With *Wait for consent* on, the snippet used to send nothing until the site's own banner called `axiom('consent', true)`, so Axiom's landing pages, which have no banner of their own, were never tracked. The gtm app's settings now include `trackingBanner` (*Show Axiom's consent banner*, off by default), `bannerText` (empty for `gtmtrack.DefaultBannerText`, cut to 400 characters) and `bannerPolicy` (an https address of the privacy policy). While consent is needed and the banner is on, `gtmtrack.Config` puts `banner: {text, policy}` into the snippet's configuration (`Settings.Banner`).
+
+The snippet then draws a bar at the bottom of the page, in a Shadow DOM so the site's CSS and the banner's never meet, with `role="dialog"`, *Accept* and *Decline*. The text is set with `textContent`, never as HTML. The bar appears only while the visitor has not chosen. The choice is kept in the `_axc` cookie (`1` or `0`, a year, no identifier). *Accept* grants consent as `axiom('consent', true)` does, and *Decline* keeps nothing. A site's own consent call still wins and removes the banner.
+
+Tested by `TestBannerConfig` and by `TestBannerInBrowser` (`track/banner_test.go`, a Playwright walk in `testdata/banner.cjs`, skipped without node and Playwright).
