@@ -43,7 +43,7 @@ while read -r key address; do
   [[ -n "$key" ]] || continue
   want[$key]=1
   wg set wg0 peer "$key" allowed-ips "$address/32"
-done </etc/axiom/wg-peers
+done < <(cat /etc/axiom/wg-peers 2>/dev/null || true)
 for key in $(wg show wg0 peers); do
   [[ -n "${want[$key]:-}" ]] || wg set wg0 peer "$key" remove
 done

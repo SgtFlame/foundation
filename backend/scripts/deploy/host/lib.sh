@@ -102,7 +102,7 @@ sync_host_file() {
   local path=$1 mode=$2 want have
   want=$(cat)
   have=$(cat "$path" 2>/dev/null) || have=""
-  [[ "$have" != "$want" ]] || return 1
+  [[ "$have" != "$want" || ! -e "$path" ]] || return 1
   log "writing $path"
   mkdir -p "$(dirname "$path")"
   printf '%s\n' "$want" >"$path.new"
@@ -206,6 +206,11 @@ wait_serve() {
   for (( i = 0; i < ${HOST_WAIT_TRIES:-90}; i++ )); do
     state=$(curl -fsS "$1/api/v1/bootstrap/status" 2>/dev/null | jq -r '.state // empty' 2>/dev/null) || state=""
     [[ "$state" == ready ]] && return 0
+    # A server that failed and restarted is sealed again: unlock it now
+    # rather than wait for the timer.
+    if [[ "$state" == sealed ]] && (( i % 10 == 5 )); then
+      systemctl start axiom-unlock.service >/dev/null 2>&1 || true
+    fi
     sleep "${HOST_WAIT_SECONDS:-2}"
   done
   die "the server is ${state:-not answering}, not ready (journalctl -u axiom-unlock; lxc exec axiom -- journalctl -u axiom-serve)"
@@ -229,6 +234,10 @@ setup_vault() {
 ui            = false
 disable_mlock = true
 api_addr      = "http://$VAULT_IP:8200"
+
+# Since Vault 2.0 generate-root needs a token unless named here, and the
+# seed makes its root token from the recovery keys alone.
+enable_unauthenticated_access = ["generate-root"]
 
 storage "file" {
   path = "/opt/vault/data"

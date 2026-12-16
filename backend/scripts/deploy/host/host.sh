@@ -57,6 +57,14 @@ while [[ $# -gt 0 ]]; do
     *) die "unknown option $1" ;;
   esac
 done
+
+# setup's secrets are read first, then stdin is closed: lxc exec, apt-get
+# and snap below would otherwise read (and lose) what is left of it.
+input=""
+if [[ "$cmd" == setup ]]; then
+  input=$(cat)
+fi
+exec </dev/null
 [[ $(id -u) == 0 || -n "${HOST_NOT_ROOT:-}" ]] || die "run as root"
 uuid='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [[ "$tenant" =~ $uuid && "$client_id" =~ $uuid ]] || die "--tenant and --client-id are the directory's and the identity's ids"
@@ -84,8 +92,8 @@ server_deb=$(one_deb "$seed/packages" "$server_package")
 ui_deb=$(one_deb "$seed/packages" "$ui_package")
 
 # The root token, for this run only: made from the recovery keys on stdin
+# (read at the top)
 # and revoked when the script ends however it ends.
-input=$(cat)
 admin=$(jq -r '.admin // empty' <<<"$input")
 [[ "$admin" =~ ^[A-Za-z0-9._-]+$ ]] || die "stdin names no administrator"
 VAULT_TOKEN=$(root_token "$input")
@@ -110,16 +118,29 @@ if sync_file postgres "$pg_conf/conf.d/axiom.conf" 0644 <<<"listen_addresses = '
 else
   restart=0
 fi
-hba=$(on postgres cat "$pg_conf/pg_hba.conf")
-line="host axiom,axiom_app axiom $AXIOM_IP/32 scram-sha-256"
-if ! grep -qxF "$line" <<<"$hba"; then
-  log "letting the server reach PostgreSQL"
-  printf '%s\n%s\n' "$hba" "$line" | lxc file push --mode 0640 --uid "$(on postgres id -u postgres)" --gid "$(on postgres id -g postgres)" - "postgres$pg_conf/pg_hba.conf"
+# pg_hba.conf whole: Ubuntu's own entries plus the server's. (Appending to
+# the file once lost it: lxc exec in the push's arguments read the pipe.)
+if sync_file postgres "$pg_conf/pg_hba.conf" 0644 <<HBA; then
+local   all             postgres                                peer
+local   all             all                                     peer
+host    all             all             127.0.0.1/32            scram-sha-256
+host    all             all             ::1/128                 scram-sha-256
+local   replication     all                                     peer
+host    replication     all             127.0.0.1/32            scram-sha-256
+host    replication     all             ::1/128                 scram-sha-256
+host    axiom,axiom_app axiom           $AXIOM_IP/32            scram-sha-256
+HBA
   restart=1
 fi
-if (( restart )); then
+if (( restart )) || ! on postgres runuser -u postgres -- pg_isready -q; then
   on postgres systemctl restart postgresql
 fi
+# systemctl returns before the cluster (postgresql@<version>-main) is up.
+for (( i = 0; ; i++ )); do
+  on postgres runuser -u postgres -- pg_isready -q && break
+  (( i < 60 )) || die "PostgreSQL did not start (lxc exec postgres -- journalctl -u 'postgresql@*')"
+  sleep 1
+done
 ensure_pg_role
 for db in axiom axiom_app; do
   if [[ -z $(on postgres runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$db'") ]]; then
@@ -130,7 +151,19 @@ done
 
 # NATS with JetStream, reached only on the bridge.
 ensure_container nats "$NATS_IP" "$image"
-ensure_packages nats nats-server
+# NATS's own package, not Ubuntu's 2.10: the server needs 2.12 or later
+# (atomic batches, message schedules). Keep it at go.mod's nats-server.
+nats_version=2.15.2
+nats_sha256=f5987971cac644da0e462b2c2b45df305d13a288c2a810cca7a72b242a57ceae
+nats_deb=/var/cache/axiom/nats-server-v$nats_version-amd64.deb
+if [[ ! -f "$nats_deb" ]] || ! sha256sum -c --status <<<"$nats_sha256  $nats_deb"; then
+  log "downloading nats-server $nats_version"
+  mkdir -p /var/cache/axiom
+  curl -fsSL -o "$nats_deb.new" "https://github.com/nats-io/nats-server/releases/download/v$nats_version/nats-server-v$nats_version-amd64.deb"
+  sha256sum -c --status <<<"$nats_sha256  $nats_deb.new" || die "nats-server $nats_version's package does not match its checksum"
+  mv "$nats_deb.new" "$nats_deb"
+fi
+ensure_deb nats "$nats_deb"
 if sync_file nats /etc/nats-server.conf 0644 <<CONF; then
 listen: "$NATS_IP:4222"
 jetstream {
