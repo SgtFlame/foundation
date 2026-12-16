@@ -146,7 +146,8 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				{ID: "link", Name: "Link", Type: "string", Optional: true, Description: "A workbench: link to what it is about"},
 				{ID: "key", Name: "Key", Type: "string", Optional: true, Description: "Makes it unique per recipient: the same key notifies once"},
 				{ID: "subject", Name: "Subject", Type: "json", Optional: true, Description: "The record it is about, {entity, id}: a recipient who may not read it is not notified"},
-				{ID: "action", Name: "Action", Type: "json", Optional: true, Description: "One button for its recipient, {title, command, target, args}: a command of this graph's app, sent as the recipient when pressed (forge 49c-2)"}},
+				{ID: "action", Name: "Action", Type: "json", Optional: true, Description: "One button for its recipient, {title, command, target, args}: a command of this graph's app, sent as the recipient when pressed (forge 49c-2)"},
+				{ID: "scope", Name: "Scope", Type: "string", Optional: true, Description: "What a person sets a push level for, such as nexusSpace:<id> (forge 68l-1); empty takes their default"}},
 			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""), cognition.DataPin("ids", "Ids", "json", "The notifications' record ids, one per recipient")},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
@@ -159,6 +160,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			n.Body, _ = in["body"].(string)
 			n.Link, _ = in["link"].(string)
 			n.Key, _ = in["key"].(string)
+			n.Scope, _ = in["scope"].(string)
 			if raw, err := json.Marshal(in["subject"]); err == nil && in["subject"] != nil {
 				var sub Subject
 				if json.Unmarshal(raw, &sub) == nil && sub.Entity != "" {
@@ -184,6 +186,53 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				return nil, "", fmt.Errorf("%s", fail.Message)
 			}
 			return cognition.Values{"ids": ids}, cognition.Then, nil
+		},
+	})
+
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: "notify.push", Source: source, Order: 601}, Title: "Push", Category: "Commands", Effects: true,
+		Kinds:       []string{"server.action", "app.trigger", "ui.handler", "function"},
+		Description: "Pushes a short line to people's subscribed browsers and phones without a notification in the bell (forge 68l-1), such as each message of a channel for those who set its space to All, or a direct message. Each recipient's level for the scope decides: kind message only at All, any other kind at Mentions and replies too; quiet hours hold it back. A key makes it unique per recipient, so a retried run pushes once. Use Notify for what must also stay in the bell: it pushes too.",
+		Example:     "Push \"Ana in #design\" with the message's first line to the channel's members, kind message, scope nexusSpace:<id>, key nexus:<message>:push",
+		Examples:    cognition.ConfigExample("notify.push", `{"kind":"message"}`),
+		Config:      json.RawMessage(`{"type":"object","properties":{"kind":{"type":"string","title":"Kind","description":"What it is: message passes only the All level, anything else (dm, mention, reply) Mentions and replies too"},"app":{"type":"string","title":"App","description":"The app it is from; the graph's own app when empty"}}}`),
+		Pins: cognition.Pins{
+			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
+				{ID: "recipients", Name: "Recipients", Type: cognition.Any, Description: "A user id, or a list of them"},
+				cognition.DataPin("title", "Title", "string", "One short line, such as who wrote where"),
+				{ID: "body", Name: "Body", Type: "string", Optional: true, Description: "A short excerpt, plain text; cut to 120 characters"},
+				{ID: "link", Name: "Link", Type: "string", Optional: true, Description: "A workbench: link the push opens"},
+				{ID: "key", Name: "Key", Type: "string", Optional: true, Description: "Makes it unique per recipient: the same key pushes once"},
+				{ID: "scope", Name: "Scope", Type: "string", Optional: true, Description: "What a person sets a push level for, such as nexusSpace:<id>; empty takes their default"},
+				{ID: "kind", Name: "Kind", Type: "string", Optional: true, Description: "In place of the configured kind, such as dm for a direct conversation's message"}},
+			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, "")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var c struct{ Kind, App string }
+			if err := x.Config(&c); err != nil {
+				return nil, "", err
+			}
+			p := Push{Kind: c.Kind, App: c.App}
+			p.Title, _ = cognition.Get[string](in, "title")
+			p.Body, _ = in["body"].(string)
+			p.Link, _ = in["link"].(string)
+			p.Key, _ = in["key"].(string)
+			p.Scope, _ = in["scope"].(string)
+			if k, _ := in["kind"].(string); k != "" {
+				p.Kind = k
+			}
+			if p.App == "" {
+				if app, ok := cutApp(x.Owner); ok {
+					p.App = app
+				}
+			}
+			if bus.DryOf(x.Context()) != nil {
+				return cognition.Values{}, cognition.Then, nil // a sandboxed run pushes to no one
+			}
+			if fail := SendPush(x.ServiceArgs, p, recipients(in["recipients"])); fail != nil {
+				return nil, "", fmt.Errorf("%s", fail.Message)
+			}
+			return cognition.Values{}, cognition.Then, nil
 		},
 	})
 }
