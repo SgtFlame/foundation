@@ -1,0 +1,10 @@
+[
+  {
+    "path": "sections[1].items[1].image",
+    "message": "the uploaded image \"gone\" is missing: upload it again or choose another"
+  },
+  {
+    "path": "sections[2].image",
+    "message": "the uploaded image \"bad id!\" is missing: upload it again or choose another"
+  }
+]

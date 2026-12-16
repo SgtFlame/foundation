@@ -40,6 +40,10 @@ type Deps struct {
 	Script func(ctx context.Context, tenant uint64) string
 	// Joins gives join sections' links (forge 68u-1); nil for none.
 	Joins Joins
+	// Assets reads the uploaded images a page names (forge 62f-5), and
+	// Files opens their files; nil for none.
+	Assets AssetsFunc
+	Files  Opener
 	// Now is the clock (time.Now when nil), for tests.
 	Now func() time.Time
 }
@@ -58,6 +62,7 @@ type Server struct{ Deps func() Deps }
 func Register(router gin.IRouter, deps func() Deps) {
 	s := &Server{Deps: deps}
 	router.GET(Path+":tenant/:slug", s.page)
+	router.GET(Path+":tenant/:slug/i/:asset", s.image)
 }
 
 // Published is what a published page shows: the design as it was
@@ -145,6 +150,9 @@ func (s *Server) page(c *gin.Context) {
 	o.Script = script
 	if ids := InvitesOf(p.Sections); d.Joins != nil && len(ids) > 0 {
 		o.Joins = d.Joins(ctx, tenant, ids)
+	}
+	if ids := landinghtml.Assets(p.Sections); d.Assets != nil && len(ids) > 0 && base != "" {
+		o.Assets = PublicURLs(base, tenant, slug, d.Assets(ctx, tenant, ids))
 	}
 	res := landinghtml.Render(landinghtml.Page{Title: p.Title, Description: p.Description, Sections: p.Sections, Theme: p.Theme}, o)
 	frames := "'none'"

@@ -465,9 +465,21 @@ func (r *renderer) link(u, path string) (string, bool) {
 	return esc(u), true
 }
 
-// addr checks an image or script address: http(s) only.
+// addr checks an image or script address: http(s) only, or an uploaded
+// image (asset:<id>, forge 62f-5) that Options.Assets gives an address.
 func (r *renderer) addr(u, path string, _ bool) (string, bool) {
 	u = strings.TrimSpace(u)
+	if strings.HasPrefix(u, AssetPrefix) {
+		id := AssetID(u)
+		src, ok := r.opts.Assets[id]
+		if id == "" || !ok || src == "" {
+			if path != "" {
+				r.problem(path, fmt.Sprintf("the uploaded image %q is missing: upload it again or choose another", clip(strings.TrimPrefix(u, AssetPrefix), 40)))
+			}
+			return "", false
+		}
+		return esc(src), true
+	}
 	if !safe(u, false) {
 		if path != "" {
 			if u == "" {

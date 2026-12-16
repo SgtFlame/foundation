@@ -5,6 +5,11 @@
 // draw the same JSON the same way.
 package landinghtml
 
+import (
+	"slices"
+	"strings"
+)
+
 // Section types.
 const (
 	Hero         = "hero"
@@ -131,6 +136,50 @@ type Options struct {
 	// by invite id (forge 68u-1); an invite missing here no longer lets
 	// anyone join, and its section shows no button.
 	Joins map[string]string
+	// Assets are the addresses of the uploaded images (gtmAsset, forge
+	// 62f-5) that images name as asset:<id>, by id; an asset missing here
+	// is a problem, as a bad address is.
+	Assets map[string]string
+}
+
+// AssetPrefix starts an image that names an uploaded image rather than
+// an address: asset:<gtmAsset id> (forge 62f-5).
+const AssetPrefix = "asset:"
+
+// AssetID is the uploaded image an image names, or "" when it names an
+// address (or a malformed asset).
+func AssetID(image string) string {
+	image = strings.TrimSpace(image)
+	if !strings.HasPrefix(image, AssetPrefix) {
+		return ""
+	}
+	id := image[len(AssetPrefix):]
+	if id == "" || len(id) > 64 {
+		return ""
+	}
+	for _, c := range id {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+			return ""
+		}
+	}
+	return id
+}
+
+// Assets are the uploaded images a page's sections name, each once.
+func Assets(secs []Section) []string {
+	var ids []string
+	add := func(img string) {
+		if id := AssetID(img); id != "" && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	for _, s := range secs {
+		add(s.Image)
+		for _, it := range s.Items {
+			add(it.Image)
+		}
+	}
+	return ids
 }
 
 // Problem is something Render left out or changed, at a path like

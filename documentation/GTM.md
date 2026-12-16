@@ -357,3 +357,14 @@ With *Wait for consent* on, the snippet used to send nothing until the site's ow
 The snippet then draws a bar at the bottom of the page, in a Shadow DOM so the site's CSS and the banner's never meet, with `role="dialog"`, *Accept* and *Decline*. The text is set with `textContent`, never as HTML. The bar appears only while the visitor has not chosen. The choice is kept in the `_axc` cookie (`1` or `0`, a year, no identifier). *Accept* grants consent as `axiom('consent', true)` does, and *Decline* keeps nothing. A site's own consent call still wins and removes the banner.
 
 Tested by `TestBannerConfig` and by `TestBannerInBrowser` (`track/banner_test.go`, a Playwright walk in `testdata/banner.cjs`, skipped without node and Playwright).
+
+## Changed in forge 62f-5: uploaded images on landing pages
+
+A section's `image` (a hero's picture, an *Image* section, a benefit's icon, a testimonial's photo) may name an uploaded image as **`asset:<id>`** in place of an `https://` address. The id is a **`gtmAsset`**: `name`, `file` (a `file` field) and `alt`. Its create and update rules keep only PNG, JPEG, WebP or GIF files of at most 5 MB, never SVG. Marketers make and change them; Viewers read them.
+
+`landinghtml.Options.Assets` gives the address of each asset a page names (`landinghtml.Assets`, `AssetID`). An asset it does not give is a problem, so publishing refuses it.
+
+- *Render landing page* (`gtmlanding.ContributeLinks`, `Links.Assets`, wired with `gtmlanding.ReadAssets`) draws assets from the records' own file route (`PreviewURLs`), which a designer's preview may show.
+- The public page draws them at `/p/<tenant>/<slug>/i/<id>` (`PublicURLs`). That route serves an asset only while the page's **published** copy names it. It reads the record and file as the service principal (`Deps.Assets`, `Deps.Files`, the record files store's `Open`), checks the stored content type and size again, and answers with `nosniff`, `default-src 'none'; sandbox` and an hour's cache; anything else is 404.
+
+Tested by the `assets` golden, `TestAssets`, and forge's `TestGTMLandingImages`.

@@ -54,7 +54,8 @@
     "billingSettings",
     "gtmAdAccount",
     "gtmAdSpend",
-    "gtmJoin"
+    "gtmJoin",
+    "gtmAsset"
   ],
   "commands": [
     {
@@ -290,7 +291,8 @@
         "entity:gtmMrrMovement.read",
         "entity:gtmAdAccount.*",
         "entity:gtmAdSpend.read",
-        "entity:gtmJoin.read"
+        "entity:gtmJoin.read",
+        "entity:gtmAsset.*"
       ]
     },
     {
@@ -331,7 +333,8 @@
         "entity:gtmMrrMovement.read",
         "entity:gtmAdAccount.read",
         "entity:gtmAdSpend.read",
-        "entity:gtmJoin.read"
+        "entity:gtmJoin.read",
+        "entity:gtmAsset.read"
       ]
     },
     {

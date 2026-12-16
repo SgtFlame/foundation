@@ -40,8 +40,13 @@ func init() {
 				return env.JetStreamFor
 			}
 			gtmbook.Contribute(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) }, jsFor)
-			gtmlanding.ContributeJoins(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) }, func(ctx context.Context, tenant uint64, ids []string) map[string]string {
-				return landingJoins(ctx, env, tenant, ids)
+			gtmlanding.ContributeLinks(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) }, gtmlanding.Links{
+				Joins: func(ctx context.Context, tenant uint64, ids []string) map[string]string {
+					return landingJoins(ctx, env, tenant, ids)
+				},
+				Assets: func(ctx context.Context, tenant uint64, ids []string) map[string]gtmlanding.Asset {
+					return gtmlanding.ReadAssets(ctx, env.RecordDeps(), tenant, ids)
+				},
 			})
 			gtmtrack.Contribute(reg, func() gtmtrack.Deps { return trackDeps(env) })
 			gtmprefs.Contribute(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) }, func() gtmprefs.JetStreamFor {
@@ -67,6 +72,10 @@ func init() {
 					Joins: func(ctx context.Context, tenant uint64, ids []string) map[string]string {
 						return landingJoins(ctx, env, tenant, ids)
 					},
+					Assets: func(ctx context.Context, tenant uint64, ids []string) map[string]gtmlanding.Asset {
+						return gtmlanding.ReadAssets(ctx, env.RecordDeps(), tenant, ids)
+					},
+					Files: landingFiles(env),
 				}
 			})
 			gtmtrack.Register(router, func() gtmtrack.Deps { return trackDeps(env) })
@@ -111,4 +120,14 @@ func trackDeps(env *Env) gtmtrack.Deps {
 		}
 	}
 	return d
+}
+
+// landingFiles opens record files for landing pages' uploaded images
+// (forge 62f-5), or nil before the store is made.
+func landingFiles(env *Env) gtmlanding.Opener {
+	f := env.RecordFiles()
+	if f == nil {
+		return nil
+	}
+	return f.Open
 }
