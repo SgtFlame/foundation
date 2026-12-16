@@ -38,6 +38,8 @@ type Deps struct {
 	// Script gives the tracking snippet's address for a tenant (forge
 	// 62f-2), or empty while tracking is off; nil for none.
 	Script func(ctx context.Context, tenant uint64) string
+	// Joins gives join sections' links (forge 68u-1); nil for none.
+	Joins Joins
 	// Now is the clock (time.Now when nil), for tests.
 	Now func() time.Time
 }
@@ -141,6 +143,9 @@ func (s *Server) page(c *gin.Context) {
 		}
 	}
 	o.Script = script
+	if ids := InvitesOf(p.Sections); d.Joins != nil && len(ids) > 0 {
+		o.Joins = d.Joins(ctx, tenant, ids)
+	}
 	res := landinghtml.Render(landinghtml.Page{Title: p.Title, Description: p.Description, Sections: p.Sections, Theme: p.Theme}, o)
 	frames := "'none'"
 	if fb := FormBase(base); fb != "" && len(res.Forms) > 0 {

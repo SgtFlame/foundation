@@ -16,6 +16,9 @@ var update = flag.Bool("update", false, "write the golden files again")
 
 const formBase = "https://axiom.test/f/"
 
+// joins are the open invites' join links the join fixtures name.
+var joins = map[string]string{"beta": "https://chat.axiom.test/join/i1_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg"}
+
 // TestGolden renders each testdata/<name>.json and compares the HTML, the
 // text and the problems with <name>.html, <name>.txt and
 // <name>.problems.json (go test ./features/text/landinghtml -update after
@@ -38,7 +41,7 @@ func TestGolden(t *testing.T) {
 			if err := json.Unmarshal(raw, &p); err != nil {
 				t.Fatal(err)
 			}
-			res := Render(p, Options{FormBase: formBase, Canonical: "https://axiom.test/p/1/launch"})
+			res := Render(p, Options{FormBase: formBase, Canonical: "https://axiom.test/p/1/launch", Joins: joins})
 			probs, _ := json.MarshalIndent(res.Problems, "", "  ")
 			golden(t, name+".html", []byte(res.HTML))
 			golden(t, name+".txt", []byte(res.Text+"\n"))

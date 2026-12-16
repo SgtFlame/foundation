@@ -17,10 +17,12 @@ const (
 	Text         = "text"
 	Image        = "image"
 	Footer       = "footer"
+	// Join is a call to join a Nexus space by an open invite (forge 68u-1).
+	Join = "join"
 )
 
 // Types are the section types in the order a designer offers them.
-var Types = []string{Hero, Benefits, Pricing, Testimonials, FAQ, Form, CTA, Text, Image, Footer}
+var Types = []string{Hero, Benefits, Pricing, Testimonials, FAQ, Form, CTA, Join, Text, Image, Footer}
 
 // WithItems are the section types whose content is a list of items.
 var WithItems = map[string]bool{Benefits: true, Pricing: true, Testimonials: true, FAQ: true}
@@ -52,6 +54,9 @@ type Page struct {
 //   - faq: Title, Items (Title the question, Text the answer)
 //   - form: Title, Text, Href (an Axiom form's public link, shown in place)
 //   - cta: Title, Text, Label, Href
+//   - join: Title, Text, Label (the button, "Join" when empty), Invite (an
+//     open invite of the tenant's Nexus spaces, whose join link the server
+//     gives in Options.Joins; forge 68u-1)
 //   - text: Title, Text (a small Markdown: paragraphs, # and ## headings, -
 //     lists, **bold**, *italic*, [label](address))
 //   - image: Image, Alt, Text (a caption)
@@ -72,6 +77,7 @@ type Section struct {
 	Label2 string `json:"label2,omitempty"`
 	Href2  string `json:"href2,omitempty"`
 	Align  string `json:"align,omitempty"`
+	Invite string `json:"invite,omitempty"`
 	Items  []Item `json:"items,omitempty"`
 }
 
@@ -121,6 +127,10 @@ type Options struct {
 	Canonical string
 	// NoIndex asks search engines to leave the page out (a preview).
 	NoIndex bool
+	// Joins are the join links of the open invites join sections name,
+	// by invite id (forge 68u-1); an invite missing here no longer lets
+	// anyone join, and its section shows no button.
+	Joins map[string]string
 }
 
 // Problem is something Render left out or changed, at a path like

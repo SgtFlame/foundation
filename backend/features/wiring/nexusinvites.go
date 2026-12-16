@@ -9,6 +9,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/config"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	gtmjoin "github.com/SgtFlame/foundation/backend/features/gtm/join"
 	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/identity/guest"
 	"github.com/SgtFlame/foundation/backend/features/identity/services/tenantservice"
@@ -54,6 +55,12 @@ func init() {
 					LeaveTenant: func(ctx context.Context, tenant, user uint64) (bool, error) {
 						return leaveTenant(ctx, env, tenant, user)
 					},
+					// consent topics and joins from landing pages are the Go
+					// to market app's (forge 68u-1)
+					Topics: func(ctx context.Context, tenant uint64, ids []string) []nexuspublic.Topic {
+						return gtmjoin.Topics(ctx, env.RecordDeps(), tenant, ids)
+					},
+					Joined: func(ctx context.Context, j nexuspublic.Joined) { gtmjoin.Record(ctx, env.RecordDeps().Bus, j) },
 				}
 			})
 		},

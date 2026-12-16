@@ -2,11 +2,13 @@ package wiring
 
 import (
 	"context"
+	"time"
 
 	feat "github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/config"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	gtmbook "github.com/SgtFlame/foundation/backend/features/gtm/book"
+	gtmjoin "github.com/SgtFlame/foundation/backend/features/gtm/join"
 	gtmlanding "github.com/SgtFlame/foundation/backend/features/gtm/landing"
 	gtmmode "github.com/SgtFlame/foundation/backend/features/gtm/mode"
 	gtmprefs "github.com/SgtFlame/foundation/backend/features/gtm/prefs"
@@ -38,7 +40,9 @@ func init() {
 				return env.JetStreamFor
 			}
 			gtmbook.Contribute(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) }, jsFor)
-			gtmlanding.Contribute(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) })
+			gtmlanding.ContributeJoins(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) }, func(ctx context.Context, tenant uint64, ids []string) map[string]string {
+				return landingJoins(ctx, env, tenant, ids)
+			})
 			gtmtrack.Contribute(reg, func() gtmtrack.Deps { return trackDeps(env) })
 			gtmprefs.Contribute(reg, func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) }, func() gtmprefs.JetStreamFor {
 				if env == nil {
@@ -59,6 +63,9 @@ func init() {
 					Base:      func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) },
 					Script: func(ctx context.Context, tenant uint64) string {
 						return gtmtrack.ScriptURL(ctx, trackDeps(env), tenant)
+					},
+					Joins: func(ctx context.Context, tenant uint64, ids []string) map[string]string {
+						return landingJoins(ctx, env, tenant, ids)
 					},
 				}
 			})
@@ -82,6 +89,15 @@ func init() {
 
 // trackDeps is tracking's deps (forge 62f-2): its settings are the gtm app's
 // section as the tenant's service principal reads it.
+// landingJoins gives the join links of the open invites landing pages'
+// join sections name, on the guest host (forge 68u-1).
+func landingJoins(ctx context.Context, env *Env, tenant uint64, ids []string) map[string]string {
+	if env == nil {
+		return nil
+	}
+	return gtmjoin.Links(ctx, env.RecordDeps(), tenant, guestSettings(ctx, env).Hosts, ids, time.Now())
+}
+
 func trackDeps(env *Env) gtmtrack.Deps {
 	d := gtmtrack.Deps{Base: func(ctx context.Context, tenant uint64) string { return formsBase(ctx, env, tenant) }}
 	if env == nil {

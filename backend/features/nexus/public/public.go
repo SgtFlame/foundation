@@ -23,6 +23,9 @@ import (
 	"html/template"
 	"net/http"
 	"net/mail"
+	"net/url"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -82,7 +85,88 @@ type Deps struct {
 	TenantName func(ctx context.Context, tenant uint64) string
 	// LeaveTenant takes a space guest out of the tenant (invites.Deps').
 	LeaveTenant func(ctx context.Context, tenant, user uint64) (bool, error)
-	Now         func() time.Time
+	// Topics reads the consent topics an invite asks about (forge 68u-1):
+	// the Go to market app's, those still offered, in the order given;
+	// nil or none without that app.
+	Topics func(ctx context.Context, tenant uint64, ids []string) []Topic
+	// Joined tells the Go to market app of a join that came from a landing
+	// page's visitor or ticked consent topics (forge 68u-1), once the join
+	// is made; nil for none.
+	Joined func(ctx context.Context, j Joined)
+	Now    func() time.Time
+}
+
+// Topic is a consent topic the join page asks about (forge 68u-1).
+type Topic struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Text is the words the person sees beside the box (the topic's
+	// consent text, else its description).
+	Text string `json:"text,omitempty"`
+}
+
+// Joined is a join the Go to market app hears of (forge 68u-1): who
+// joined which space by which invite, the landing page visitor and page
+// the join link carried, and the consent topics they ticked.
+type Joined struct {
+	Tenant     uint64
+	Invite     string
+	Space      string
+	SpaceName  string
+	Membership string // <space>-<user>, the space membership's id
+	User       uint64
+	Email      string
+	Name       string
+	Visitor    string
+	Page       string
+	Status     string // joined or requested
+	Member     bool   // a member of the tenant, not a guest
+	Topics     []string
+	Consents   []string
+}
+
+var (
+	visitorRE = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+	topicRE   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+)
+
+// Visitor is a tracking visitor id as the landing page's snippet makes
+// it, or empty.
+func Visitor(s string) string {
+	s = strings.TrimSpace(s)
+	if visitorRE.MatchString(s) {
+		return s
+	}
+	return ""
+}
+
+// Page is the http(s) address of the page a join link was on, without its
+// query and fragment, or empty.
+func Page(s string) string {
+	u, err := url.Parse(strings.TrimSpace(s))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || len(s) > 2000 {
+		return ""
+	}
+	u.RawQuery, u.Fragment, u.User = "", "", nil
+	return u.String()
+}
+
+// Ticked keeps the consents that are the invite's topics, once each.
+func Ticked(topics, consents []string) []string {
+	out := []string{}
+	for _, c := range consents {
+		if slices.Contains(topics, c) && !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func (d Deps) topics(ctx context.Context, inv Invite) []Topic {
+	if d.Topics == nil || len(inv.Topics) == 0 {
+		return nil
+	}
+	return d.Topics(ctx, inv.Tenant, inv.Topics)
 }
 
 func (d Deps) now() time.Time {
@@ -105,7 +189,7 @@ func Register(router gin.IRouter, deps func() Deps) {
 // Invite is an invite as the join reads it.
 type Invite struct {
 	ID, Space, Role, Kind, Email, Token, ExpiresAt string
-	Domains                                        []string
+	Domains, Topics                                []string
 	MaxUses, Uses                                  int
 	Approval, Revoked                              bool
 	Tenant                                         uint64
@@ -154,7 +238,7 @@ func findInvite(ctx context.Context, d Deps, token string) (Invite, bool) {
 	return Invite{ID: field[string](r, "_id"), Space: field[string](r, "space"), Role: field[string](r, "role"), Kind: field[string](r, "kind"),
 		Email: field[string](r, "email"), Token: token, ExpiresAt: field[string](r, "expiresAt"), Domains: field[[]string](r, "domains"),
 		MaxUses: int(field[float64](r, "maxUses")), Uses: int(field[float64](r, "uses")), Approval: field[bool](r, "approval"),
-		Revoked: field[bool](r, "revoked"), Tenant: tenant}, true
+		Revoked: field[bool](r, "revoked"), Topics: validTopics(field[[]string](r, "topics")), Tenant: tenant}, true
 }
 
 // problem is why an invite does not let this address in now; empty when
@@ -189,6 +273,16 @@ func (i Invite) problem(email string, now time.Time) string {
 func expired(at string, now time.Time) bool {
 	t, err := time.Parse(time.RFC3339, at)
 	return err == nil && now.After(t)
+}
+
+func validTopics(ts []string) []string {
+	out := []string{}
+	for _, t := range ts {
+		if topicRE.MatchString(t) && !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 type spaceInfo struct {
@@ -232,6 +326,7 @@ func (d Deps) settings(ctx context.Context, tenant uint64) Settings {
 type pageData struct {
 	Token, Space, Description, Icon, Tenant, Problem, Code string
 	Approval                                               bool
+	Topics                                                 []Topic
 }
 
 // codePage asks for an open invite's code, or forwards a code to its
@@ -272,7 +367,7 @@ func joinPage(c *gin.Context, d Deps) {
 		render(c, http.StatusNotFound, "join.html", pageData{Problem: "This space is gone."})
 		return
 	}
-	pd := pageData{Token: inv.Token, Space: sp.Name, Description: sp.Description, Icon: sp.Icon, Approval: inv.Approval, Problem: inv.problem("", d.now())}
+	pd := pageData{Token: inv.Token, Space: sp.Name, Description: sp.Description, Icon: sp.Icon, Approval: inv.Approval, Problem: inv.problem("", d.now()), Topics: d.topics(ctx, inv)}
 	if d.TenantName != nil {
 		pd.Tenant = d.TenantName(ctx, inv.Tenant)
 	}
@@ -290,6 +385,9 @@ type Card struct {
 	Tenant      string `json:"tenant,omitempty"`
 	Approval    bool   `json:"approval,omitempty"`
 	Problem     string `json:"problem,omitempty"`
+	// Topics are the consent topics to ask about, each unticked (forge
+	// 68u-1).
+	Topics []Topic `json:"topics,omitempty"`
 }
 
 // card answers GET /api/v1/guest/join/<token>: the join page's card, as
@@ -309,7 +407,7 @@ func card(c *gin.Context, d Deps) {
 		fail(c, http.StatusNotFound, "no_space", "This space is gone.")
 		return
 	}
-	out := Card{Token: inv.Token, Space: sp.Name, Description: sp.Description, Icon: sp.Icon, Approval: inv.Approval, Problem: inv.problem("", d.now())}
+	out := Card{Token: inv.Token, Space: sp.Name, Description: sp.Description, Icon: sp.Icon, Approval: inv.Approval, Problem: inv.problem("", d.now()), Topics: d.topics(ctx, inv)}
 	if d.TenantName != nil {
 		out.Tenant = d.TenantName(ctx, inv.Tenant)
 	}
@@ -442,6 +540,12 @@ type joinRequest struct {
 	Email string `json:"email"`
 	Code  string `json:"code"`
 	Name  string `json:"name"`
+	// Visitor and Page are the landing page visitor and page the join link
+	// carried (?axv= and ?axp=, forge 68u-1).
+	Visitor string `json:"visitor"`
+	Page    string `json:"page"`
+	// Consents are the topics the person ticked (forge 68u-1).
+	Consents []string `json:"consents"`
 }
 
 // join checks the code, adds the person as a guest of the tenant (unless
@@ -519,6 +623,7 @@ func join(c *gin.Context, d Deps) {
 	if r, _, err := data.Get(service(ctx, inv.Tenant), d.Records, entityMember, inv.Space+"-"+strconv.FormatUint(user, 10)); err == nil && field[string](r, "status") == "requested" {
 		status = "requested"
 	}
+	d.joined(ctx, inv, req, email, name, user, status, added.Member)
 	out := gin.H{"status": status, "space": inv.Space, "tenant": strconv.FormatUint(inv.Tenant, 10), "member": added.Member}
 	if added.Member {
 		// a member uses the workbench; no guest session
@@ -531,6 +636,25 @@ func join(c *gin.Context, d Deps) {
 		return
 	}
 	guest.SignedIn(c, d.Guest, u, out)
+}
+
+// joined tells the Go to market app of a join that came from a landing
+// page or ticked consents (forge 68u-1); a join with neither is not its
+// business.
+func (d Deps) joined(ctx context.Context, inv Invite, req joinRequest, email, name string, user uint64, status string, member bool) {
+	if d.Joined == nil {
+		return
+	}
+	j := Joined{Tenant: inv.Tenant, Invite: inv.ID, Space: inv.Space, Membership: inv.Space + "-" + strconv.FormatUint(user, 10), User: user,
+		Email: email, Name: name, Visitor: Visitor(req.Visitor), Page: Page(req.Page), Status: status, Member: member,
+		Topics: inv.Topics, Consents: Ticked(inv.Topics, req.Consents)}
+	if j.Visitor == "" && len(j.Consents) == 0 {
+		return
+	}
+	if sp, ok := spaceOf(ctx, d, inv.Tenant, inv.Space); ok {
+		j.SpaceName = sp.Name
+	}
+	d.Joined(ctx, j)
 }
 
 // full tells the tenant's Owners, once a day, that a join was refused

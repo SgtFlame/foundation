@@ -53,7 +53,8 @@
     "billingSubscription",
     "billingSettings",
     "gtmAdAccount",
-    "gtmAdSpend"
+    "gtmAdSpend",
+    "gtmJoin"
   ],
   "commands": [
     {
@@ -237,6 +238,13 @@
       "action": "entity:gtmMrr.create",
       "title": "Apply a subscription's MRR",
       "description": "Keeps a subscription's MRR and writes its movement (target the billing subscription; args at, status, mrr, trialMrr, company?, item?, name?, currency?). Sent by the Go to market app's job; refused when older than the last change applied or when nothing moved."
+    },
+    {
+      "type": "join.record",
+      "graph": "cmd-gtm-join-record",
+      "action": "entity:gtmJoin.create",
+      "title": "Record a join from a landing page",
+      "description": "Records a join to a Nexus space at the target id, the space membership's (<space>-<user>): args {email, name?, user?, space, spaceName?, invite?, visitor?, page?, status?, member?, topics?, consents?}; sent only by the app, once the join page made the join (forge 68u-1)"
     }
   ],
   "roles": [
@@ -281,7 +289,8 @@
         "entity:gtmMrr.read",
         "entity:gtmMrrMovement.read",
         "entity:gtmAdAccount.*",
-        "entity:gtmAdSpend.read"
+        "entity:gtmAdSpend.read",
+        "entity:gtmJoin.read"
       ]
     },
     {
@@ -321,7 +330,8 @@
         "entity:gtmMrr.read",
         "entity:gtmMrrMovement.read",
         "entity:gtmAdAccount.read",
-        "entity:gtmAdSpend.read"
+        "entity:gtmAdSpend.read",
+        "entity:gtmJoin.read"
       ]
     },
     {
@@ -491,6 +501,22 @@
         "entity:gtmAdSpend.*",
         "entity:gtmCampaign.read",
         "entity:gtmChannel.read"
+      ]
+    },
+    {
+      "id": "joinKeeper",
+      "title": "Join keeper",
+      "description": "Held by the Go to market app itself (forge 68u-1) so it can record joins to Nexus spaces from landing pages, make or match their CRM contacts, keep their join touches and record the consent topics they ticked; grant it to no one",
+      "actions": [
+        "entity:gtmJoin.*",
+        "entity:crmContact.read",
+        "entity:crmContact.create",
+        "entity:gtmTouch.*",
+        "entity:gtmTopic.read",
+        "entity:gtmConsent.read",
+        "entity:gtmConsent.create",
+        "entity:gtmProfile.read",
+        "entity:gtmProfile.update"
       ]
     }
   ],
@@ -911,6 +937,12 @@
       "graph": "gtm-onAdSpendDay",
       "title": "Ad spend every day",
       "description": "Every day at 06:30 UTC, as the app, enqueues the ad spend job for each ad account to read its last 7 days, once per account and day (forge 62j-6)"
+    },
+    {
+      "id": "onJoin",
+      "graph": "gtm-onJoin",
+      "title": "Someone joined a space from a landing page",
+      "description": "When a join to a Nexus space from a landing page or with ticked consent topics is recorded, makes or matches the person's CRM contact, keeps a join touch and records their consents, once per join (forge 68u-1)"
     }
   ],
   "requires": {

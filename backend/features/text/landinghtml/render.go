@@ -186,6 +186,15 @@ func (r *renderer) section(s Section, path string, alt bool) (string, bool) {
 			r.problem(path+".label", "a call to action needs a button")
 		}
 		b.WriteString(closeSec)
+	case Join:
+		align = alignOf(s.Align, "center")
+		b.WriteString(r.open(s, "cta join a-"+align, alt))
+		b.WriteString(r.heading("h2", s.Title))
+		b.WriteString(r.prose(s.Text, path+".text", "lead"))
+		if btn := r.join(s, path); btn != "" {
+			b.WriteString(`<p class="actions">` + btn + `</p>`)
+		}
+		b.WriteString(closeSec)
 	case Text:
 		b.WriteString(r.open(s, "text a-"+align, alt))
 		b.WriteString(r.heading("h2", s.Title))
@@ -297,6 +306,32 @@ func (r *renderer) button(label, href, path, class string) string {
 	}
 	r.say(label)
 	return fmt.Sprintf(`<a class="%s" href="%s">%s</a>`, class, u, esc(clip(label, 80)))
+}
+
+// join draws a join section's button: its invite's join link, marked so
+// the tracking snippet adds the visitor and page to it.
+func (r *renderer) join(s Section, path string) string {
+	inv := strings.TrimSpace(s.Invite)
+	if inv == "" {
+		r.problem(path+".invite", "choose the space invite people join by")
+		return ""
+	}
+	u := r.opts.Joins[inv]
+	if u == "" {
+		r.problem(path+".invite", fmt.Sprintf("%q is not an open invite that still lets people join: make an open invite in the space's Access tab", clip(inv, 40)))
+		return ""
+	}
+	if !safe(u, false) || !strings.Contains(u, "/join/") {
+		r.problem(path+".invite", "the invite's join link is not a guest host's address")
+		return ""
+	}
+	label := strings.TrimSpace(s.Label)
+	if label == "" {
+		label = "Join"
+	}
+	r.say(label)
+	r.links++
+	return fmt.Sprintf(`<a class="btn" data-axiom-join="1" href="%s">%s</a>`, esc(u), esc(clip(label, 80)))
 }
 
 // form checks a form section's address: an Axiom form's public link.

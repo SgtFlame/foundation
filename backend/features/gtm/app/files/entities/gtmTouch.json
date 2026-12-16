@@ -24,7 +24,7 @@
       "id": "kind",
       "name": "Kind",
       "type": "enum",
-      "description": "view (a page view), form (a form sign-up) or booking (a demo booked, forge 62l-2)",
+      "description": "view (a page view), form (a form sign-up) or join (joined a space by invite from a landing page, forge 68u-1)",
       "options": [
         {
           "id": "view",
@@ -37,6 +37,10 @@
         {
           "id": "booking",
           "name": "Demo booking"
+        },
+        {
+          "id": "join",
+          "name": "Space join"
         }
       ],
       "default": "view"

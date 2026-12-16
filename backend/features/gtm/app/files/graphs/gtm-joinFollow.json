@@ -1,0 +1,1371 @@
+{
+  "id": "gtm-joinFollow",
+  "name": "Follow up a join from a landing page",
+  "description": "The job following up one join to a Nexus space (forge 68u-1), as the app, keyed by the join: matches the person's CRM contact by email or makes one (id jn-\u003cjoin\u003e, its source the space), and keeps it on the join; when the join link carried a landing page visitor, keeps a join touch (id join-\u003cjoin\u003e) with the source of the visitor's latest view, the landing page and campaign of their view of that page, gives the visitor's earlier touches the contact and keeps the contact's first and last touch (Keep a contact's first and last touch), trying again in a few seconds while the contact has no marketing profile yet; and records a granted consent (id jc-\u003cjoin\u003e-\u003ctopic\u003e, how page, the space as source) for each topic the person ticked on the join page, whose address they proved with an emailed code. Every record has an id of the join's, so a retried run makes nothing twice.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "join",
+            "type": "string",
+            "description": "The join's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "jid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(j ?? \"\") == \"\" ? \"none\" : string(j)"
+      }
+    },
+    {
+      "id": "jn",
+      "type": "records.get",
+      "title": "The join",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmJoin"
+      }
+    },
+    {
+      "id": "matchQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {email: trim(string(record?.email ?? \"\")) == \"\" ? \"-\" : trim(string(record.email))}, limit: 5}"
+      }
+    },
+    {
+      "id": "match",
+      "type": "records.query",
+      "title": "Contacts with the address",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "mineId",
+      "type": "data.expression",
+      "title": "The id of the contact it makes",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"jn-\" + jid"
+      }
+    },
+    {
+      "id": "mineC",
+      "type": "records.get",
+      "title": "The contact it made, when it did",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "earlierQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {visitor: string(record?.visitor ?? \"\") == \"\" ? \"none\" : string(record.visitor)}, sort: [{field: \"at\"}], limit: 500}"
+      }
+    },
+    {
+      "id": "earlier",
+      "type": "records.query",
+      "title": "The visitor's touches",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmTouch"
+      }
+    },
+    {
+      "id": "topicsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: {field: \"_id\", op: \"in\", value: len(record?.consents ?? []) \u003e 0 ? map(record.consents, string(#)) : [\"none\"]}, limit: 20}"
+      }
+    },
+    {
+      "id": "topics",
+      "type": "records.query",
+      "title": "The topics ticked",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "entity": "gtmTopic"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What to do",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let j = jrec;\nlet email = lower(trim(string(j?.email ?? \"\")));\nlet key = \"jn-\" + jid;\nlet same = first(filter(found ?? [], lower(trim(string(#.email ?? \"\"))) == email));\nlet makeContact = j != nil \u0026\u0026 string(j.contact ?? \"\") == \"\" \u0026\u0026 mineC == nil \u0026\u0026 same == nil;\nlet contact = string(j?.contact ?? \"\") != \"\" ? string(j.contact) : mineC != nil ? key : same != nil ? string(same._id) : key;\nlet visitor = string(j?.visitor ?? \"\");\nlet pg = string(j?.page ?? \"\");\nlet parts = split(split(pg, \"?\")[0], \"/\");\nlet path = len(parts) \u003e 3 ? \"/\" + join(parts[3:], \"/\") : \"\";\nlet views = filter(earlier ?? [], {string(#.kind ?? \"\") == \"view\"});\nlet src = len(views) \u003e 0 ? string(views[len(views) - 1].source ?? \"\") : \"\";\nlet onPage = filter(views, {string(#.path ?? \"\") == path \u0026\u0026 path != \"\"});\nlet seen = len(onPage) \u003e 0 ? onPage[len(onPage) - 1] : {};\nlet where = string(j?.spaceName ?? \"\") != \"\" ? string(j.spaceName) : \"a space\";\nlet live = filter(topicRecs ?? [], {string(#.status ?? \"active\") != \"retired\"});\n{go: j != nil, contact: contact, makeContact: makeContact,\n contactArgs: {entity: \"crmContact\", values: fromPairs(filter(toPairs({name: trim(string(j?.name ?? \"\")) != \"\" ? trim(string(j.name)) : email, email: email, source: \"Joined \" + where}), {#[1] != \"\"}))},\n setJoin: j != nil \u0026\u0026 string(j.contact ?? \"\") != contact,\n joinArgs: {entity: \"gtmJoin\", set: {contact: contact}},\n touch: j != nil \u0026\u0026 visitor != \"\",\n touchId: \"join-\" + jid,\n touchArgs: {entity: \"gtmTouch\", values: fromPairs(filter(toPairs({visitor: visitor, contact: contact, kind: \"join\", at: string(j?.at ?? \"\"),\n   url: split(pg, \"?\")[0], path: path, source: src != \"\" ? src : \"join\", label: \"joined \" + where + (path != \"\" ? \" → \" + path : \"\"),\n   landingPage: string(seen?.landingPage ?? \"\"), campaign: string(seen?.campaign ?? \"\")}), {#[1] != \"\"}))},\n give: visitor == \"\" ? [] : map(filter(earlier ?? [], {string(#.contact ?? \"\") == \"\"}), string(#._id)),\n consents: j == nil ? [] : map(live, ({id: \"jc-\" + jid + \"-\" + string(#._id), args: {contact: contact, topic: string(#._id), state: \"granted\", basis: \"consent\", how: \"page\",\n   source: \"Joined \" + where, shown: string(#.shown ?? \"\"), note: \"Ticked on the join page; the address was proved with an emailed code\"}}))}"
+      }
+    },
+    {
+      "id": "skip",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "!plan.go"
+      }
+    },
+    {
+      "id": "skipIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"nothing to do: the join is gone\""
+      }
+    },
+    {
+      "id": "skipOut",
+      "type": "flow.return",
+      "title": "Nothing to do",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "seq",
+      "type": "flow.sequence",
+      "title": "Its follow-up, part by part",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "count": 6
+      }
+    },
+    {
+      "id": "doContact",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.makeContact"
+      }
+    },
+    {
+      "id": "contactIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "contactId",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.contact"
+      }
+    },
+    {
+      "id": "contactArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.contactArgs"
+      }
+    },
+    {
+      "id": "makeContact",
+      "type": "live.sendCommand",
+      "title": "Make the contact",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "doSet",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.setJoin"
+      }
+    },
+    {
+      "id": "setIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "joinArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.joinArgs"
+      }
+    },
+    {
+      "id": "setJoin",
+      "type": "live.sendCommand",
+      "title": "Keep the contact on the join",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "doTouch",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.touch"
+      }
+    },
+    {
+      "id": "touchIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 400
+      }
+    },
+    {
+      "id": "touchId",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.touchId"
+      }
+    },
+    {
+      "id": "touchArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.touchArgs"
+      }
+    },
+    {
+      "id": "keepTouch",
+      "type": "live.sendCommand",
+      "title": "Keep the join touch",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "giveList",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 1800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.give"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each earlier touch without a contact",
+      "position": {
+        "x": 3060,
+        "y": 600
+      }
+    },
+    {
+      "id": "giveId",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item)"
+      }
+    },
+    {
+      "id": "giveArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 2000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmTouch\", set: {contact: plan.contact}}"
+      }
+    },
+    {
+      "id": "give",
+      "type": "live.sendCommand",
+      "title": "Give it the contact",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "cList",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 2200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.consents"
+      }
+    },
+    {
+      "id": "eachC",
+      "type": "flow.forEach",
+      "title": "Each ticked topic",
+      "position": {
+        "x": 3060,
+        "y": 800
+      }
+    },
+    {
+      "id": "cId",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item.id)"
+      }
+    },
+    {
+      "id": "cArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.args"
+      }
+    },
+    {
+      "id": "consent",
+      "type": "live.sendCommand",
+      "title": "Record the consent",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "command": "gtm.consent.record"
+      }
+    },
+    {
+      "id": "doAttr",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 2400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.touch"
+      }
+    },
+    {
+      "id": "attrIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 1000
+      }
+    },
+    {
+      "id": "keep",
+      "type": "flow.callGraph",
+      "title": "Keep the contact's first and last touch",
+      "position": {
+        "x": 3400,
+        "y": 1200
+      },
+      "config": {
+        "graph": "fn-gtm-attribute",
+        "inputs": [
+          {
+            "id": "contact",
+            "name": "contact",
+            "type": "string",
+            "description": "The CRM contact's id"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "done",
+            "name": "done",
+            "type": "bool",
+            "optional": true
+          },
+          {
+            "id": "problem",
+            "name": "problem",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "contactKey",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 2600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.contact"
+      }
+    },
+    {
+      "id": "doneIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3740,
+        "y": 400
+      }
+    },
+    {
+      "id": "later",
+      "type": "jobs.fail",
+      "title": "Try again once the profile is made",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "laterAfter",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"5s\""
+      }
+    },
+    {
+      "id": "doneWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"followed up\""
+      }
+    },
+    {
+      "id": "doneOut",
+      "type": "flow.return",
+      "title": "Done",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "join"
+      },
+      "to": {
+        "node": "jid",
+        "pin": "j"
+      }
+    },
+    {
+      "from": {
+        "node": "jid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "jn",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "jn",
+        "pin": "record"
+      },
+      "to": {
+        "node": "matchQ",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "matchQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "match",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "jid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "jid"
+      }
+    },
+    {
+      "from": {
+        "node": "mineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mineC",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "jn",
+        "pin": "record"
+      },
+      "to": {
+        "node": "earlierQ",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "earlierQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "earlier",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "jn",
+        "pin": "record"
+      },
+      "to": {
+        "node": "topicsQ",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "topicsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "topics",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "jid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "jid"
+      }
+    },
+    {
+      "from": {
+        "node": "jn",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "jrec"
+      }
+    },
+    {
+      "from": {
+        "node": "match",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "mineC",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mineC"
+      }
+    },
+    {
+      "from": {
+        "node": "earlier",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "earlier"
+      }
+    },
+    {
+      "from": {
+        "node": "topics",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "topicRecs"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skip",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "skipIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skip",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "skipIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "skipOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipOut",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "skipIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doContact",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "contactIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doContact",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contactIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contactId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contactArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "contactIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "makeContact",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "contactId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeContact",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "contactArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeContact",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doSet",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "setIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doSet",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "joinArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "setIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "setJoin",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setJoin",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "joinArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setJoin",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doTouch",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "touchIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doTouch",
+        "pin": "value"
+      },
+      "to": {
+        "node": "touchIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "touchId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "touchArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "touchIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keepTouch",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "touchId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepTouch",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "touchArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keepTouch",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "giveList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then4"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "giveList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "giveId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "giveArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "give",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "giveId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "giveArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "give",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then5"
+      },
+      "to": {
+        "node": "eachC",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "eachC",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "eachC",
+        "pin": "item"
+      },
+      "to": {
+        "node": "cId",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachC",
+        "pin": "item"
+      },
+      "to": {
+        "node": "cArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "eachC",
+        "pin": "body"
+      },
+      "to": {
+        "node": "consent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consent",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "cArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "consent",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doAttr",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then6"
+      },
+      "to": {
+        "node": "attrIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doAttr",
+        "pin": "value"
+      },
+      "to": {
+        "node": "attrIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "attrIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contactKey",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "contactKey",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "doneIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "done"
+      },
+      "to": {
+        "node": "doneIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "doneIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "later",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "later",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "laterAfter",
+        "pin": "value"
+      },
+      "to": {
+        "node": "later",
+        "pin": "after"
+      }
+    },
+    {
+      "from": {
+        "node": "doneIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "doneOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "attrIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "doneOut",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doneWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneOut",
+        "pin": "status"
+      }
+    }
+  ]
+}
