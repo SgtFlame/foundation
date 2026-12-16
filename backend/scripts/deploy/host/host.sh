@@ -195,7 +195,15 @@ ensure_unit nats nats-server
 # The server: its package and its unit, which starts sealed and waits for
 # axiom-unlock.
 ensure_container axiom "$AXIOM_IP" "$image"
+# shellcheck disable=SC2016 # ${Version} is dpkg-query's
+running=$(on axiom dpkg-query -W -f='${Version}' "$server_package" 2>/dev/null || true)
 ensure_deb axiom "$server_deb"
+# A new release restarts the server (it comes back sealed; wait_serve below
+# has axiom-unlock unseal it).
+if [[ -n "$running" && "$running" != $(dpkg-deb -f "$server_deb" Version) ]]; then
+  log "restarting axiom-serve on $server_package $(dpkg-deb -f "$server_deb" Version)"
+  on axiom systemctl restart axiom-serve
+fi
 if sync_file axiom /etc/systemd/system/axiom-serve.service 0644 <<UNIT; then
 [Unit]
 Description=Axiom serve (forge 23d-4), unsealed from Vault by the host's axiom-unlock
