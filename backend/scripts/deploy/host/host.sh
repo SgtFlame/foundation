@@ -151,7 +151,19 @@ done
 
 # NATS with JetStream, reached only on the bridge.
 ensure_container nats "$NATS_IP" "$image"
-ensure_packages nats nats-server
+# NATS's own package, not Ubuntu's 2.10: the server needs 2.12 or later
+# (atomic batches, message schedules). Keep it at go.mod's nats-server.
+nats_version=2.15.2
+nats_sha256=f5987971cac644da0e462b2c2b45df305d13a288c2a810cca7a72b242a57ceae
+nats_deb=/var/cache/axiom/nats-server-v$nats_version-amd64.deb
+if [[ ! -f "$nats_deb" ]] || ! sha256sum -c --status <<<"$nats_sha256  $nats_deb"; then
+  log "downloading nats-server $nats_version"
+  mkdir -p /var/cache/axiom
+  curl -fsSL -o "$nats_deb.new" "https://github.com/nats-io/nats-server/releases/download/v$nats_version/nats-server-v$nats_version-amd64.deb"
+  sha256sum -c --status <<<"$nats_sha256  $nats_deb.new" || die "nats-server $nats_version's package does not match its checksum"
+  mv "$nats_deb.new" "$nats_deb"
+fi
+ensure_deb nats "$nats_deb"
 if sync_file nats /etc/nats-server.conf 0644 <<CONF; then
 listen: "$NATS_IP:4222"
 jetstream {
@@ -167,7 +179,7 @@ Description=NATS with JetStream (forge 23d-4)
 After=network-online.target
 
 [Service]
-ExecStart=/usr/sbin/nats-server -c /etc/nats-server.conf
+ExecStart=/usr/bin/nats-server -c /etc/nats-server.conf
 ExecReload=/bin/kill -HUP \$MAINPID
 Restart=on-failure
 StateDirectory=nats-server
