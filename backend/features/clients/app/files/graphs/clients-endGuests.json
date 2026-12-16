@@ -1,0 +1,277 @@
+{
+  "id": "clients-endGuests",
+  "name": "Take an ended client's people out of its space",
+  "description": "The job fn-clients-end enqueues (forge 66g-1), run as the person who ended the client, the days they chose later: takes the client's people out of its space, unless the client was started again since (its status is no longer ended, or ended on another day).",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "endedAt",
+            "type": "string",
+            "description": "The day it ended, yyyy-mm-dd"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "mq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusSpaceMember\", where: {space: string(client?.space ?? \"none\")}, limit: 1000}"
+      }
+    },
+    {
+      "id": "members",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rs = map(client?.reviewers ?? [], string(#));\nlet still = client != nil \u0026\u0026 string(client.status ?? \"\") == \"ended\" \u0026\u0026 string(client.endedAt ?? \"\") == string(endedAt ?? \"\");\n{space: string(client?.space ?? \"\"), people: still ? map(filter(rows ?? [], string(#.user ?? \"\") in rs \u0026\u0026 string(#.role ?? \"\") != \"owner\"), string(#.user)) : []}"
+      }
+    },
+    {
+      "id": "list",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.people"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each of the client's people",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "spaceId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.space"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{user: string(item)}"
+      }
+    },
+    {
+      "id": "remove",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.space.removeMember"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mq",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "mq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "members",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "endedAt"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "endedAt"
+      }
+    },
+    {
+      "from": {
+        "node": "members",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spaceId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "args",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "remove",
+        "pin": "args"
+      }
+    }
+  ]
+}

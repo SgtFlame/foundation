@@ -1,7 +1,7 @@
 {
   "id": "fn-clients-makeSpace",
   "name": "Make a client space",
-  "description": "Makes a CRM company a client with its client space (forge 66a), as the caller, each part once: the client and its retainer (clients.client.make, or its proposal taken), a Tasks project cw-\u003ccompany\u003e with the onboarding tasks, a Docs page named after the client with Brand voice, Strategy and Reports under it in the Volume named, and a private Nexus space cw-\u003ccompany\u003e; each is linked from the client as it is made, so a retried request skips what is linked. What is not installed, refused or not asked for is skipped. Gives the client's id, its parts and what was skipped.",
+  "description": "Makes a CRM company a client with its client space (forge 66a), as the caller, each part once: the client and its retainer (clients.client.make, or its proposal taken), a Tasks project cw-\u003ccompany\u003e with the onboarding tasks, a Docs page named after the client with Brand voice, Strategy and Reports under it in the Volume named, and a private Nexus space cw-\u003ccompany\u003e made from the client template, open to the client's people (forge 66g-1: general, approvals, reports and the team's own channel); each is linked from the client as it is made, so a retried request skips what is linked. What is not installed, refused or not asked for is skipped. Gives the client's id, its parts and what was skipped.",
   "kind": "function",
   "version": 1,
   "owner": "app:clients",
@@ -863,7 +863,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{name: plan.name, description: \"Notes and talk about \" + plan.name + \", for the people who work on it\", icon: \"work\", private: true, template: \"team\", subject: {type: \"cwClient\", id: cid, label: plan.name}}"
+        "expr": "{name: plan.name, description: \"Where we work on \" + plan.name + \" together: approvals, reports and talk\", icon: \"work\", private: true, template: \"client\", subject: {type: \"cwClient\", id: cid, label: plan.name}}"
       }
     },
     {
@@ -893,12 +893,12 @@
       "id": "linkSpaceArgs",
       "type": "data.expression",
       "position": {
-        "x": 1360,
-        "y": 3200
+        "x": 2040,
+        "y": 1000
       },
       "config": {
         "type": "json",
-        "expr": "{entity: \"cwClient\", set: {space: plan.spaceId}}"
+        "expr": "{entity: \"cwClient\", set: {space: plan.spaceId, spaceOpen: len(rows ?? []) == 0 || string(rows[0].template ?? \"\") == \"client\"}}"
       }
     },
     {
@@ -1030,7 +1030,7 @@
       "type": "data.expression",
       "position": {
         "x": 1360,
-        "y": 3400
+        "y": 3200
       },
       "config": {
         "type": "json",
@@ -2350,6 +2350,16 @@
       "to": {
         "node": "linkSpaceArgs",
         "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceFound",
+        "pin": "records"
+      },
+      "to": {
+        "node": "linkSpaceArgs",
+        "pin": "rows"
       }
     },
     {

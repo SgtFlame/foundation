@@ -76,7 +76,7 @@ func setup(t *testing.T) *fixture {
 	live.Projectors.Register(reg, live.Projector{Descriptor: extensions.Descriptor{ID: "test.review"}, Title: "Decisions", Area: live.AppArea("test"),
 		Fold: func(fd live.Fold) (json.RawMessage, error) { return json.RawMessage(`{}`), nil }})
 	live.Commands.Register(reg, live.Command{
-		Descriptor: extensions.Descriptor{ID: "approvals.request.decide"}, Title: "Decide", Area: live.AppArea("test"), TargetType: "review",
+		Descriptor: extensions.Descriptor{ID: "approvals.request.decide"}, Title: "Decide", Area: live.AppArea("test"), TargetType: "review", Guests: true,
 		Projection: "test.review", Action: "record.read", Events: []string{"decided"},
 		Decide: func(d live.Decision) ([]live.NewEvent, []live.Problem) {
 			var a struct {
