@@ -347,4 +347,8 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 **Client spaces** (forge 66g-1, `documentation/Clients.md` › *Changed in forge 66g-1*): a client's people reach its space only by `clients.inviteToSpace`, a quiet Nexus invite (`invite.create {quiet}`) whose link the freelancer mails from her own mailbox (*Join link address*); never mail an invite's token yourself any other way, and take people out only with `clients.removeApprover` or `clients.end`.
 
+**Joins from landing pages** (forge 68u-1, `documentation/GTM.md` › *Changed in forge 68u-1*): a landing page links to a space only by a join section naming an open invite, whose link is resolved when the page is drawn (`gtmjoin.Links`), never stored; a join reaches the Go to market app only through `gtm.join.record`, keyed by the membership, and its contact, touch and consents are made by the app's keyed `gtm-joinFollow` job.
+
+**Uploaded marketing images** (forge 62f-5, `documentation/GTM.md` › *Changed in forge 62f-5*): a design names an uploaded image as `asset:<gtmAsset id>`, resolved when drawn (`gtmlanding.ReadAssets`); it is served publicly only at `/p/<tenant>/<slug>/i/<id>` while the published page names it, never through the records' file route.
+
 **Record cards** (forge 66g-2, `documentation/Nexus.md` and `Approvals.md` › *Changed in forge 66g-2*): to show a live record in a channel, post a message with a record card `{entity, id, view}` (a person may) and draw it from `nexus.card` and the view's own query as each reader may read it, never by copying the record into the message; approval requests post theirs only through the keyed `approvals-postCard` job.

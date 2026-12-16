@@ -2165,9 +2165,27 @@ Built for forge 66g-1 (`documentation/Clients.md` › *Changed in forge 66g-1*):
 
 Later parts must: post into a client's space only when `spaceOpen` is set, in the channel `<space>-approvals` or `<space>-reports`, and find a contact's guest user through `cwClient.reviewerContacts`.
 
+### Part 68u-1: from a landing page into a space
+
+Built for forge 68u-1 (`documentation/GTM.md` and `Nexus.md` › *Changed in forge 68u-1*): the landing page `join` section (`Section.Invite`, `Options.Joins`, `gtmlanding.ContributeJoins`, `Deps.Joins`), `features/gtm/join` (`Topics`, `Record`, `Links`), `nexusInvite.topics` and `nexus.invite.create {topics}`, the join page's topics, visitor, page and consents (`nexuspublic.Deps.Topics|Joined`), the gtm app's `gtmJoin`, `gtm.join.record`, `onJoin`, `gtm-joinFollow`, the `joinKeeper` role and the touch kind `join`; the snippet marks `data-axiom-join` links.
+
+Later parts must: register `gtmlanding.ContributeJoins` with a join-link function in a fixture that publishes pages with join sections (without one every join section is a problem), and send anything a join adds to the gtm app through `gtm.join.record`'s follow-up, not the join page.
+
+### Part 62f-6: Axiom's own consent banner
+
+Built for forge 62f-6 (`documentation/GTM.md` › *Changed in forge 62f-6*): the gtm settings `trackingBanner`, `bannerText` and `bannerPolicy`, `gtmtrack.Settings.Banner` and `gtmtrack.Config` (the snippet's configuration), and the banner in `snippet.js` with its `_axc` choice cookie.
+
+Later parts must: put anything new in the snippet's configuration through `gtmtrack.Config`, and set a person-supplied string in the snippet's DOM only with `textContent`.
+
 ### Part 66g-2: approval cards in the space
 
 Built for forge 66g-2 (`documentation/Approvals.md` and `Nexus.md` › *Changed in forge 66g-2*): `approvals.request.ask` enqueues the keyed `approvals-postCard` job (one per group, as the asker), which posts a record card in the client's `<space>-approvals` channel, or the `gtm` setting `approvalsChannel` for a subject of no client, replying in the earlier card's thread when a subject is asked again; the `approvals.card` and `nexus.card` queries (guests may hold both); a person's `nexus.message.post` may carry a record card `{entity, id, view}`. Later parts draw the cards (66g-4) and post reports and connect requests the same way (66g-3). Tested by forge crm `TestApprovalCards`.
+
+### Part 62f-5: uploaded images on landing pages
+
+Built for forge 62f-5 (`documentation/GTM.md` › *Changed in forge 62f-5*): the gtm app's `gtmAsset`, `landinghtml.AssetPrefix`, `AssetID`, `Assets` and `Options.Assets`, `gtmlanding.Links` and `ContributeLinks` (superseding `ContributeJoins`, kept), `ReadAssets`, `PreviewURLs`, `PublicURLs`, the public route `/p/<tenant>/<slug>/i/<asset>` (`Deps.Assets`, `Deps.Files`).
+
+Later parts must: reach an uploaded image from a page or an email only as `asset:<id>` resolved when drawn, never by copying a file's address into the design; and serve one publicly only when something published names it.
 
 ### Part 66g-3: reports, connect requests and the overview in the space
 
