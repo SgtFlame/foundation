@@ -1,0 +1,1 @@
+| [Approvals.md](Approvals.md) › *Changed in forge 66g-3* | Report and connect cards in the client's space, the guest routes that download a report and connect an account from them, `approvals.overview`, *Join your space* / *Open your space* on the review page |

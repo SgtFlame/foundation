@@ -57,6 +57,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
       </form>
     </div>
   {{else}}
+    {{if .Space}}<p class="row"><a class="button" href="{{.Space}}">{{if .Joined}}Open your space{{else}}Join your space{{end}}</a></p>{{end}}
     {{if .Shared}}
       <h2>Shared with you</h2>
       {{range .Shared}}

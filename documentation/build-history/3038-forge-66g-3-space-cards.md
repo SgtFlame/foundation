@@ -1,0 +1,3 @@
+### Part 66g-3: reports, connect requests and the overview in the space
+
+Built for forge 66g-3 (`documentation/Approvals.md` › *Changed in forge 66g-3*): `clients.sendReport` and `clients.askConnect` post keyed record cards (`apprShare`, `apprConnect`) in an open client space's reports and general channels; the guest routes under `/api/v1/guest/approvals/<tenant>/` download a shared report and connect an account from a card (`approvals/public` `Deps.Guest`); `approvals.overview` gives a space's overview as the reader may read it; the review page links to the space (*Join your space*, *Open your space*). Tested by approvals/public `TestSpaceRoutes` and forge crm `TestApprovalCards`, `TestClientReports`.

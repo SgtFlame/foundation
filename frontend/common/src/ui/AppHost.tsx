@@ -103,8 +103,8 @@ function AppHost({ object, registry, tabId, page, formFactor }: AppHostProps) {
             break
           case 'openLink':
             // A web link in a new browser tab (forge 26j-3e; http: too since
-            // forge 63l-3), else a workbench: link, through the subject openers (forge 15b)
-            if (a.url && /^https?:\/\//.test(a.url)) window.open(a.url, '_blank', 'noopener,noreferrer')
+            // forge 63l-3), or a path of this site (forge 66g-4), else a workbench: link, through the subject openers (forge 15b)
+            if (a.url && (/^https?:\/\//.test(a.url) || /^\/(?![/\\])/.test(a.url))) window.open(a.url, '_blank', 'noopener,noreferrer')
             else if (a.url)
               void openWorkbenchLink(registry, a.url).then((opened) => {
                 if (!opened) setToast({ message: `Nothing here opens ${a.url}`, severity: 'warning', key: Date.now() })

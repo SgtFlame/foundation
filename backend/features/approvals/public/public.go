@@ -108,6 +108,10 @@ type Deps struct {
 	SignIn func(ctx context.Context, tenant uint64, connection, returnTo, nonce string) (string, error)
 	// SignedIn tells whether a connection holds a sign-in now, and as whom.
 	SignedIn func(ctx context.Context, tenant uint64, connection string) (account string, ok bool)
+	// Guest is the guest session's principal (no tenant), for the routes a
+	// guest reaches from a client's space (forge 66g-3); without it they
+	// answer 404.
+	Guest func(r *http.Request) (features.Principal, error)
 }
 
 // Link is a review link as its record holds it.
@@ -139,6 +143,7 @@ func Register(router gin.IRouter, deps func() Deps) {
 	router.GET(Path+":token/connect/:request", s.connect)
 	router.GET(Path+":token/s/:share", s.document)
 	router.GET(Path+":token/s/:share/docx", s.word)
+	registerSpace(router, s)
 }
 
 //go:embed templates/*.html
@@ -342,6 +347,10 @@ type view struct {
 	Connect, Connected []connectView
 	// Shared are the documents shared with the guest (forge 66e-3).
 	Shared []shareView
+	// Space is the way into the client's space (forge 66g-3): opening it
+	// when Joined, else the personal invite's link.
+	Space  string
+	Joined bool
 }
 
 type connectView struct {
@@ -432,6 +441,7 @@ func (s *Server) page(c *gin.Context, d Deps, l Link, p features.Principal, stat
 	v.Waiting, v.Decided = requests(ctx, d, l, p)
 	v.Connect, v.Connected = connects(ctx, d, l, p)
 	v.Shared = shares(ctx, d, l, p)
+	v.Space, v.Joined = yourSpace(c, d, l, email(d, l))
 	render(c, status, v)
 }
 
