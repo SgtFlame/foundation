@@ -167,7 +167,7 @@ Description=NATS with JetStream (forge 23d-4)
 After=network-online.target
 
 [Service]
-ExecStart=/usr/bin/nats-server -c /etc/nats-server.conf
+ExecStart=/usr/sbin/nats-server -c /etc/nats-server.conf
 ExecReload=/bin/kill -HUP \$MAINPID
 Restart=on-failure
 StateDirectory=nats-server
