@@ -21,6 +21,9 @@
 <p>We emailed a code to <b id="to"></b>. It works for ten minutes.</p>
 <label for="code">Code</label>
 <input id="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="12">
+{{if .Topics}}<fieldset class="topics"><legend>Keep me posted <span class="muted">(optional)</span></legend>
+{{range .Topics}}<label class="check"><input type="checkbox" name="topic" value="{{.ID}}"> <span><b>{{.Name}}</b>{{if .Text}}<br><span class="muted">{{.Text}}</span>{{end}}</span></label>
+{{end}}</fieldset>{{end}}
 <button type="submit" id="join">Join{{if .Approval}} (a moderator approves){{end}}</button>
 </form>
 <p class="done" id="done" hidden></p>
@@ -62,7 +65,10 @@ $('check').addEventListener('submit', async function(e){
   e.preventDefault(); problem('');
   $('join').disabled = true;
   try {
-    var r = await post('/api/v1/guest/join/' + token, {email: email, code: $('code').value.trim(), name: $('name').value.trim()});
+    var q = new URLSearchParams(location.search), ticked = [];
+    document.querySelectorAll('input[name=topic]:checked').forEach(function(c){ ticked.push(c.value); });
+    var r = await post('/api/v1/guest/join/' + token, {email: email, code: $('code').value.trim(), name: $('name').value.trim(),
+      visitor: q.get('axv') || '', page: q.get('axp') || '', consents: ticked});
     if (r.status !== 200){ problem(r.data.message || 'Something went wrong. Try again.'); return; }
     $('check').hidden = true; var d = $('done'); d.hidden = false;
     if (r.data.status === 'requested') d.textContent = 'Asked. A moderator lets you in; sign in with your email once they have.';

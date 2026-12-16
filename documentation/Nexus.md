@@ -569,6 +569,10 @@ A posts channel may follow a repository: `nexus.channel.setChangelog {connection
 The Git test server's `tag` control operation raises tag pushes (`GitConnector.md`). Tested by `TestChangelog` (`changelog_test.go`) against the Git test server. Not built: a label filter on merged pull requests (`git.review@1` has no labels), only pull requests into the default branch, and keeping drafts from readers (a draft shows to the channel's readers as a draft).
 
 
+## Changed in forge 68u-1: consent topics on the join page
+
+An invite may name the Go to market app's consent topics it asks about: `nexus.invite.create {topics}` (at most 10 `gtmTopic` ids) keeps them on `nexusInvite.topics`. The join page (`nexus/public`) reads them through `Deps.Topics` (`gtmjoin.Topics`, retired topics left out) and shows a checkbox each, unticked, in the code step (`Card.Topics`). The join request takes `visitor` and `page` (the `axv` and `axp` the tracking snippet put on the link; a visitor must match `[A-Za-z0-9_-]{16,64}`, a page is kept only as an `http(s)` address without query or fragment) and `consents` (only topics the invite asks about count). After a join or a request to join that came with a visitor or a ticked topic, the page calls `Deps.Joined` (`gtmjoin.Record`, `GTM.md` › *Changed in forge 68u-1*); a failure there never fails the join.
+
 ## Changed in forge 66g-1: client spaces, moderators' channels, quiet invites
 
 - **`client` template**: `general` (chat), `approvals` and `reports` (posts with `announcements`), `team` (a moderators' channel) and a document saying where things are; the clients app makes client spaces from it (`Clients.md` › *Changed in forge 66g-1*).

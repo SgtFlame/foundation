@@ -57,6 +57,41 @@ type Settings struct {
 	// TrackingConsent makes the snippet wait for the site's consent (see
 	// the snippet) before it keeps a cookie or sends anything.
 	TrackingConsent bool `json:"trackingConsent"`
+	// TrackingBanner has the snippet draw Axiom's own consent banner while
+	// consent is needed and the visitor has not chosen (forge 62f-6).
+	TrackingBanner bool `json:"trackingBanner"`
+	// BannerText is the banner's sentence; BannerPolicy the privacy
+	// policy it links to (https only).
+	BannerText   string `json:"bannerText"`
+	BannerPolicy string `json:"bannerPolicy"`
+}
+
+// DefaultBannerText is the banner's sentence when none is set.
+const DefaultBannerText = "We would like to keep a cookie to see which pages you visit here and what brought you, so we can improve them. Nothing is kept unless you accept."
+
+// MaxBannerText is the most of the banner's sentence that is shown.
+const MaxBannerText = 400
+
+// Banner is the snippet's banner configuration, or nil when the snippet
+// draws none: only while consent is needed and the banner is on. The text
+// is cut to MaxBannerText characters and the policy kept only as an https
+// address.
+func (st Settings) Banner() map[string]any {
+	if !st.TrackingConsent || !st.TrackingBanner {
+		return nil
+	}
+	text := strings.TrimSpace(st.BannerText)
+	if text == "" {
+		text = DefaultBannerText
+	}
+	if r := []rune(text); len(r) > MaxBannerText {
+		text = string(r[:MaxBannerText])
+	}
+	b := map[string]any{"text": text}
+	if u, err := url.Parse(strings.TrimSpace(st.BannerPolicy)); err == nil && u.Scheme == "https" && u.Host != "" && len(st.BannerPolicy) <= 2000 {
+		b["policy"] = u.String()
+	}
+	return b
 }
 
 // Deps are what tracking reads and writes through.
@@ -156,9 +191,21 @@ func (s *Server) script(c *gin.Context) {
 		c.String(http.StatusOK, "/* Axiom tracking is off for this site */\n")
 		return
 	}
-	cfg, _ := json.Marshal(map[string]any{"k": c.Query("k"), "c": base + CollectPath, "consent": st.TrackingConsent, "f": base + "/f/", "b": base + "/book/"})
+	cfg, _ := json.Marshal(Config(c.Query("k"), base, st))
 	c.Header("Cache-Control", "public, max-age=300")
 	c.String(http.StatusOK, strings.Replace(snippet, "__CONFIG__", string(cfg), 1))
+}
+
+// Config is the snippet's __CONFIG__: the site key, the collect address,
+// whether to wait for consent, the form and booking addresses whose links
+// carry the visitor, and the banner (forge 62f-6) when it is drawn.
+// json.Marshal escapes <, > and &, so the text cannot end the script.
+func Config(key, base string, st Settings) map[string]any {
+	cfg := map[string]any{"k": key, "c": base + CollectPath, "consent": st.TrackingConsent, "f": base + "/f/", "b": base + "/book/"}
+	if b := st.Banner(); b != nil {
+		cfg["banner"] = b
+	}
+	return cfg
 }
 
 func (s *Server) preflight(c *gin.Context) {

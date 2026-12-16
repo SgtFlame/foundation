@@ -1,0 +1,1 @@
+| [GTM.md](GTM.md) › *Changed in forge 62f-6* | Axiom's own consent banner: the `trackingBanner`, `bannerText` and `bannerPolicy` settings, drawn by the snippet until the visitor accepts or declines (`_axc`) |

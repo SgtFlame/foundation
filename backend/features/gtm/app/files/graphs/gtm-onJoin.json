@@ -1,0 +1,114 @@
+{
+  "id": "gtm-onJoin",
+  "name": "Follow up a join from a landing page",
+  "description": "When a join to a Nexus space from a landing page or with ticked consent topics is recorded (forge 68u-1), enqueues its follow-up (gtm-joinFollow) as the app, once per join: the CRM contact made or matched by the person's email, the join touch, the visitor's earlier touches given that contact, and the ticked consents.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmJoin",
+        "ownChanges": true,
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "title": "One job per join",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"gtm-join-\" + string(id)"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{join: string(id)}"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Follow it up in the background",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "graph": "gtm-joinFollow"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    }
+  ]
+}

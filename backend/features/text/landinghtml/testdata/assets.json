@@ -1,0 +1,9 @@
+{
+  "title": "Uploaded images",
+  "sections": [
+    {"type": "hero", "title": "A picture we uploaded", "image": "asset:a1", "alt": "The dashboard"},
+    {"type": "testimonials", "title": "People", "items": [{"text": "Great.", "title": "Lee", "image": "asset:a2"}, {"text": "Fine.", "title": "Kim", "image": "asset:gone"}]},
+    {"type": "image", "image": "asset:bad id!", "alt": "Broken"},
+    {"type": "image", "image": "asset:a1", "alt": "Again", "text": "The same upload twice"}
+  ]
+}

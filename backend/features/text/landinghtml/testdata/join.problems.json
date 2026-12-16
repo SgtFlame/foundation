@@ -1,0 +1,10 @@
+[
+  {
+    "path": "sections[2].invite",
+    "message": "choose the space invite people join by"
+  },
+  {
+    "path": "sections[3].invite",
+    "message": "\"gone\" is not an open invite that still lets people join: make an open invite in the space's Access tab"
+  }
+]

@@ -5,6 +5,11 @@
 // draw the same JSON the same way.
 package landinghtml
 
+import (
+	"slices"
+	"strings"
+)
+
 // Section types.
 const (
 	Hero         = "hero"
@@ -17,10 +22,12 @@ const (
 	Text         = "text"
 	Image        = "image"
 	Footer       = "footer"
+	// Join is a call to join a Nexus space by an open invite (forge 68u-1).
+	Join = "join"
 )
 
 // Types are the section types in the order a designer offers them.
-var Types = []string{Hero, Benefits, Pricing, Testimonials, FAQ, Form, CTA, Text, Image, Footer}
+var Types = []string{Hero, Benefits, Pricing, Testimonials, FAQ, Form, CTA, Join, Text, Image, Footer}
 
 // WithItems are the section types whose content is a list of items.
 var WithItems = map[string]bool{Benefits: true, Pricing: true, Testimonials: true, FAQ: true}
@@ -52,6 +59,9 @@ type Page struct {
 //   - faq: Title, Items (Title the question, Text the answer)
 //   - form: Title, Text, Href (an Axiom form's public link, shown in place)
 //   - cta: Title, Text, Label, Href
+//   - join: Title, Text, Label (the button, "Join" when empty), Invite (an
+//     open invite of the tenant's Nexus spaces, whose join link the server
+//     gives in Options.Joins; forge 68u-1)
 //   - text: Title, Text (a small Markdown: paragraphs, # and ## headings, -
 //     lists, **bold**, *italic*, [label](address))
 //   - image: Image, Alt, Text (a caption)
@@ -72,6 +82,7 @@ type Section struct {
 	Label2 string `json:"label2,omitempty"`
 	Href2  string `json:"href2,omitempty"`
 	Align  string `json:"align,omitempty"`
+	Invite string `json:"invite,omitempty"`
 	Items  []Item `json:"items,omitempty"`
 }
 
@@ -121,6 +132,54 @@ type Options struct {
 	Canonical string
 	// NoIndex asks search engines to leave the page out (a preview).
 	NoIndex bool
+	// Joins are the join links of the open invites join sections name,
+	// by invite id (forge 68u-1); an invite missing here no longer lets
+	// anyone join, and its section shows no button.
+	Joins map[string]string
+	// Assets are the addresses of the uploaded images (gtmAsset, forge
+	// 62f-5) that images name as asset:<id>, by id; an asset missing here
+	// is a problem, as a bad address is.
+	Assets map[string]string
+}
+
+// AssetPrefix starts an image that names an uploaded image rather than
+// an address: asset:<gtmAsset id> (forge 62f-5).
+const AssetPrefix = "asset:"
+
+// AssetID is the uploaded image an image names, or "" when it names an
+// address (or a malformed asset).
+func AssetID(image string) string {
+	image = strings.TrimSpace(image)
+	if !strings.HasPrefix(image, AssetPrefix) {
+		return ""
+	}
+	id := image[len(AssetPrefix):]
+	if id == "" || len(id) > 64 {
+		return ""
+	}
+	for _, c := range id {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+			return ""
+		}
+	}
+	return id
+}
+
+// Assets are the uploaded images a page's sections name, each once.
+func Assets(secs []Section) []string {
+	var ids []string
+	add := func(img string) {
+		if id := AssetID(img); id != "" && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	for _, s := range secs {
+		add(s.Image)
+		for _, it := range s.Items {
+			add(it.Image)
+		}
+	}
+	return ids
 }
 
 // Problem is something Render left out or changed, at a path like

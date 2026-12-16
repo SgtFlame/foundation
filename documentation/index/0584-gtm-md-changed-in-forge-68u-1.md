@@ -1,0 +1,1 @@
+| [GTM.md](GTM.md) › *Changed in forge 68u-1* | Join sections on landing pages (links to open invites only), `gtm.join.record` and `gtmJoin`, a join becoming a contact with a join touch and granted consents |

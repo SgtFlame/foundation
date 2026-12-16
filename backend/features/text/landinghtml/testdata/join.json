@@ -1,0 +1,35 @@
+{
+  "title": "Join the Brightline beta",
+  "description": "A community for early users",
+  "sections": [
+    {
+      "type": "hero",
+      "title": "Brightline beta",
+      "text": "Try it first.",
+      "label": "Join the community",
+      "href": "#join"
+    },
+    {
+      "id": "join",
+      "type": "join",
+      "title": "Join our community",
+      "text": "Talk with the team and other early users.",
+      "label": "Join the beta space",
+      "invite": "beta"
+    },
+    {
+      "type": "join",
+      "title": "No invite chosen"
+    },
+    {
+      "type": "join",
+      "title": "A revoked invite",
+      "invite": "gone",
+      "align": "left"
+    },
+    {
+      "type": "footer",
+      "text": "\u00a9 Brightline"
+    }
+  ]
+}

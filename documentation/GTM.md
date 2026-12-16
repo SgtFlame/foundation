@@ -337,3 +337,34 @@ A **sales sequence** is a workflow (`Workflows.md`) whose trigger is `trigger.se
 ## Changed in forge 62l-3: the Sequence runner role
 
 A sequence's email steps run as its workflow's agent, which `workflows.publish` gives only the roles its publisher may grant; a Marketer without `grant.write` published a sequence whose every email failed (*no grant gives record.read on gtmEnrollment*). The role **`sequenceRunner`** (*Sequence runner*: read `gtmSequence`, `gtmEnrollment`, `gtmSdrAgent`, `gtmSequenceSend`, create `gtmSequenceSend`, each row rule naming the sequence) is granted by the trigger **`onSequenceRunner`** (on a `gtmSequence` made or changed, the app's own changes too) to the agent of the workflow with the sequence's id, on that sequence, once, as the app; it retries while the workflow's agent is not made yet. Grant it to no one.
+
+## Changed in forge 68u-1: joining a space from a landing page
+
+A landing page may hold a **join section** (`landinghtml.Join`, `{type: "join", title, text, label, invite}`): a button to a Nexus space's open invite, named by the invite's record id. The page never stores the link: *Render landing page* and the public page ask `gtmlanding.Deps.Joins` (`gtmjoin.Links`, wired in `wiring/gtm.go`) for the join links of the invites its sections name, and only an open invite of the page's tenant that is not revoked, used up or expired gets one (`invites.JoinURL` on the deployment's guest hosts); any other is a problem, so publishing refuses a page whose invite stopped working. The button carries `data-axiom-join`, so the tracking snippet adds `axv` and `axp` to it as it does to form links.
+
+The join page (`Nexus.md` › *Changed in forge 68u-1*) hands a join that came with a visitor or ticked topics to **`gtmjoin.Record`**, which sends **`gtm.join.record`** as the app, keyed by the space membership (`gtmjoin-<space>-<user>`), so a second join of the same person does nothing. The command, which only the app may send, writes a **`gtmJoin`** (email, name, user, space, invite, visitor, page, status, the topics asked and the consents ticked among them). Its trigger `onJoin` enqueues **`gtm-joinFollow`** (keyed `gtm-join-<id>`), which:
+
+- matches a CRM contact by email or makes `jn-<join>` (source *Joined <space>*) and sets the join's `contact`;
+- with a visitor, keeps a `join` touch (`join-<join>`, the landing page and campaign of the visitor's view of that path), gives the visitor's earlier touches the contact, and calls `fn-gtm-attribute` (retrying while the contact has no profile yet);
+- records a granted consent per ticked topic (`jc-<join>-<topic>`, basis `consent`, how `page`): the address was proved by the emailed code, so no confirmation is sent.
+
+The app-only role `joinKeeper` holds what the job writes; Marketers and Viewers read `gtmJoin`. Tested by `TestJoinFromLandingPage` (`nexus/landingjoin_test.go`) and forge's `TestGTMJoin`.
+
+## Changed in forge 62f-6: Axiom's own consent banner
+
+With *Wait for consent* on, the snippet used to send nothing until the site's own banner called `axiom('consent', true)`, so Axiom's landing pages, which have no banner of their own, were never tracked. The gtm app's settings now include `trackingBanner` (*Show Axiom's consent banner*, off by default), `bannerText` (empty for `gtmtrack.DefaultBannerText`, cut to 400 characters) and `bannerPolicy` (an https address of the privacy policy). While consent is needed and the banner is on, `gtmtrack.Config` puts `banner: {text, policy}` into the snippet's configuration (`Settings.Banner`).
+
+The snippet then draws a bar at the bottom of the page, in a Shadow DOM so the site's CSS and the banner's never meet, with `role="dialog"`, *Accept* and *Decline*. The text is set with `textContent`, never as HTML. The bar appears only while the visitor has not chosen. The choice is kept in the `_axc` cookie (`1` or `0`, a year, no identifier). *Accept* grants consent as `axiom('consent', true)` does, and *Decline* keeps nothing. A site's own consent call still wins and removes the banner.
+
+Tested by `TestBannerConfig` and by `TestBannerInBrowser` (`track/banner_test.go`, a Playwright walk in `testdata/banner.cjs`, skipped without node and Playwright).
+
+## Changed in forge 62f-5: uploaded images on landing pages
+
+A section's `image` (a hero's picture, an *Image* section, a benefit's icon, a testimonial's photo) may name an uploaded image as **`asset:<id>`** in place of an `https://` address. The id is a **`gtmAsset`**: `name`, `file` (a `file` field) and `alt`. Its create and update rules keep only PNG, JPEG, WebP or GIF files of at most 5 MB, never SVG. Marketers make and change them; Viewers read them.
+
+`landinghtml.Options.Assets` gives the address of each asset a page names (`landinghtml.Assets`, `AssetID`). An asset it does not give is a problem, so publishing refuses it.
+
+- *Render landing page* (`gtmlanding.ContributeLinks`, `Links.Assets`, wired with `gtmlanding.ReadAssets`) draws assets from the records' own file route (`PreviewURLs`), which a designer's preview may show.
+- The public page draws them at `/p/<tenant>/<slug>/i/<id>` (`PublicURLs`). That route serves an asset only while the page's **published** copy names it. It reads the record and file as the service principal (`Deps.Assets`, `Deps.Files`, the record files store's `Open`), checks the stored content type and size again, and answers with `nosniff`, `default-src 'none'; sandbox` and an hour's cache; anything else is 404.
+
+Tested by the `assets` golden, `TestAssets`, and forge's `TestGTMLandingImages`.

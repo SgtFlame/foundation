@@ -1,0 +1,146 @@
+{
+  "id": "gtmJoin",
+  "name": "Space join",
+  "owner": "app:gtm",
+  "description": "A person who joined a Nexus space by invite from a landing page, or ticking consent topics on the join page (forge 68u-1): their proved email and name, the space, the invite, the landing page visitor and page, and the topics they ticked. Its id is the space membership's, so joining the same space again records nothing more. Made only by the app (gtm.join.record), which then makes or matches the CRM contact, keeps a join touch and records the consents.",
+  "titleField": "email",
+  "fields": [
+    {
+      "id": "email",
+      "name": "Email",
+      "type": "text",
+      "description": "The address the person proved with an emailed code, in lower case"
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The name they gave on the join page"
+    },
+    {
+      "id": "user",
+      "name": "User",
+      "type": "text",
+      "description": "Their user id (a guest, or a member of the tenant)"
+    },
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "description": "The Nexus space's id"
+    },
+    {
+      "id": "spaceName",
+      "name": "Space name",
+      "type": "text",
+      "description": "The space's name when they joined"
+    },
+    {
+      "id": "invite",
+      "name": "Invite",
+      "type": "text",
+      "description": "The invite they joined by (a nexusInvite id)"
+    },
+    {
+      "id": "visitor",
+      "name": "Visitor",
+      "type": "text",
+      "description": "The landing page's tracking visitor id the join link carried"
+    },
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "text",
+      "description": "The landing page the join link was on"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "joined, or requested while a moderator approves them",
+      "options": [
+        {
+          "id": "joined",
+          "name": "Joined"
+        },
+        {
+          "id": "requested",
+          "name": "Requested"
+        }
+      ],
+      "default": "joined"
+    },
+    {
+      "id": "member",
+      "name": "Member",
+      "type": "bool",
+      "description": "Whether they are a member of the tenant rather than a guest"
+    },
+    {
+      "id": "topics",
+      "name": "Topics asked",
+      "type": "list",
+      "description": "The consent topics the join page asked about",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      }
+    },
+    {
+      "id": "consents",
+      "name": "Topics ticked",
+      "type": "list",
+      "description": "The consent topics they ticked, each recorded as their consent",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      }
+    },
+    {
+      "id": "at",
+      "name": "At",
+      "type": "dateTime",
+      "description": "When they joined"
+    },
+    {
+      "id": "contact",
+      "name": "Contact",
+      "type": "relation",
+      "description": "The CRM contact the app made or matched by their email",
+      "relation": {
+        "entity": "crmContact"
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_email",
+      "fields": [
+        "email"
+      ]
+    },
+    {
+      "id": "by_space",
+      "fields": [
+        "space",
+        "at"
+      ]
+    },
+    {
+      "id": "by_contact",
+      "fields": [
+        "contact",
+        "at"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app'",
+    "update": "principal.kind == 'app'",
+    "commands": [
+      "gtm.join.record"
+    ]
+  }
+}

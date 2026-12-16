@@ -1,0 +1,45 @@
+{
+  "id": "gtmAsset",
+  "name": "Marketing image",
+  "owner": "app:gtm",
+  "description": "An image uploaded for the tenant's marketing (forge 62f-5): a landing page section names it as asset:<id> in place of an https address, and the published page serves it at /p/<tenant>/<slug>/i/<id>. PNG, JPEG, WebP or GIF, at most 5 MB; never SVG.",
+  "titleField": "name",
+  "fields": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "What the image shows, to find it again"
+    },
+    {
+      "id": "file",
+      "name": "Image",
+      "type": "file",
+      "description": "The uploaded image: PNG, JPEG, WebP or GIF, at most 5 MB"
+    },
+    {
+      "id": "alt",
+      "name": "Description",
+      "type": "text",
+      "description": "What the image shows, for people who cannot see it; a section may give its own"
+    },
+    {
+      "id": "createdAt",
+      "name": "Uploaded",
+      "type": "createdAt",
+      "description": "When it was uploaded"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_created",
+      "fields": [
+        "createdAt"
+      ]
+    }
+  ],
+  "access": {
+    "create": "record.file != nil && string(record.file?.contentType ?? '') in ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] && float(record.file?.size ?? 0) <= 5242880",
+    "update": "record.file != nil && string(record.file?.contentType ?? '') in ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] && float(record.file?.size ?? 0) <= 5242880"
+  }
+}

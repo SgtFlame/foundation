@@ -1,0 +1,313 @@
+{
+  "id": "cmd-gtm-join-record",
+  "name": "gtm.join.record",
+  "description": "Records a join to a Nexus space that came from a landing page or ticked consent topics (forge 68u-1), as a gtmJoin at the target id, the space membership's (\u003cspace\u003e-\u003cuser\u003e), so the same person joining the same space again records nothing more. Sent only by the app, once the join page has made the join: the person's email (proved with an emailed code) and name, their user id, the space and its name, the invite, the landing page visitor and page the join link carried, the join's status, the invite's consent topics and those ticked. The app's onJoin trigger then makes or matches the CRM contact, keeps a join touch and records the consents.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:gtm",
+  "spec": {
+    "command": "join.record",
+    "title": "Record a join from a landing page",
+    "description": "Records a join to a space (the target is the space membership's id, \u003cspace\u003e-\u003cuser\u003e): args email, name, user, space, spaceName, invite, visitor, page, status, member, topics (the invite's consent topics) and consents (those ticked, among topics). Sent only by the app; refused when the join is already recorded.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The address the person proved with an emailed code"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name they gave"
+        },
+        "user": {
+          "type": "string",
+          "description": "Their user id"
+        },
+        "space": {
+          "type": "string",
+          "description": "The space's id"
+        },
+        "spaceName": {
+          "type": "string",
+          "description": "The space's name"
+        },
+        "invite": {
+          "type": "string",
+          "description": "The invite they joined by"
+        },
+        "visitor": {
+          "type": "string",
+          "description": "The landing page's tracking visitor id the join link carried, or empty"
+        },
+        "page": {
+          "type": "string",
+          "description": "The landing page the join link was on, or empty"
+        },
+        "status": {
+          "type": "string",
+          "description": "joined, or requested while a moderator approves"
+        },
+        "member": {
+          "type": "boolean",
+          "description": "Whether they are a member of the tenant rather than a guest"
+        },
+        "topics": {
+          "type": "array",
+          "description": "The consent topics the join page asked about",
+          "items": {
+            "type": "string"
+          }
+        },
+        "consents": {
+          "type": "array",
+          "description": "The consent topics they ticked",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "email",
+        "space"
+      ]
+    },
+    "area": "rec",
+    "targetType": "gtmJoin",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "The join, checked",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let email = lower(trim(string(args?.email ?? \"\")));\nlet topics = filter(map(args?.topics ?? [], string(#)), # matches \"^[A-Za-z0-9_-]{1,64}$\");\nlet ticked = filter(map(args?.consents ?? [], string(#)), # in topics);\nlet visitor = string(args?.visitor ?? \"\");\nlet page = string(args?.page ?? \"\");\n{problem: kind != \"app\" ? \"only the app records joins\" : state != nil ? \"this join is already recorded\" : !(email matches \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\") ? \"a join needs the person's email address\" : string(args?.space ?? \"\") == \"\" ? \"a join names its space\" : visitor != \"\" \u0026\u0026 !(visitor matches \"^[A-Za-z0-9_-]{16,64}$\") ? \"a visitor id is 16 to 64 letters and digits\" : page != \"\" \u0026\u0026 (len(page) \u003e 2000 || !(page matches \"^https?://[^\\\\s]+$\")) ? \"a page is an http(s) address\" : \"\",\n values: fromPairs(filter(toPairs({email: email, name: trim(string(args?.name ?? \"\")), user: string(args?.user ?? \"\"), space: string(args.space ?? \"\"), spaceName: string(args?.spaceName ?? \"\"),\n   invite: string(args?.invite ?? \"\"), visitor: visitor, page: page, status: string(args?.status ?? \"\") == \"requested\" ? \"requested\" : \"joined\",\n   member: args?.member == true, topics: topics, consents: ticked, at: now().UTC().Format(\"2006-01-02T15:04:05Z\")}), {#[1] != \"\"}))}"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "vals",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.values"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The join",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "gtmJoin"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "vals",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "vals",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    }
+  ]
+}

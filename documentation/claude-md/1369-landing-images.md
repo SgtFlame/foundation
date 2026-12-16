@@ -1,0 +1,1 @@
+**Uploaded marketing images** (forge 62f-5, `documentation/GTM.md` › *Changed in forge 62f-5*): a design names an uploaded image as `asset:<gtmAsset id>`, resolved when drawn (`gtmlanding.ReadAssets`); it is served publicly only at `/p/<tenant>/<slug>/i/<id>` while the published page names it, never through the records' file route.

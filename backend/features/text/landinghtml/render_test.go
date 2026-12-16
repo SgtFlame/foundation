@@ -16,6 +16,12 @@ var update = flag.Bool("update", false, "write the golden files again")
 
 const formBase = "https://axiom.test/f/"
 
+// joins are the open invites' join links the join fixtures name.
+var joins = map[string]string{"beta": "https://chat.axiom.test/join/i1_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg"}
+
+// assets are the uploaded images' addresses the assets fixture names (forge 62f-5).
+var assets = map[string]string{"a1": "https://axiom.test/p/1/launch/i/a1", "a2": "https://axiom.test/p/1/launch/i/a2"}
+
 // TestGolden renders each testdata/<name>.json and compares the HTML, the
 // text and the problems with <name>.html, <name>.txt and
 // <name>.problems.json (go test ./features/text/landinghtml -update after
@@ -38,7 +44,7 @@ func TestGolden(t *testing.T) {
 			if err := json.Unmarshal(raw, &p); err != nil {
 				t.Fatal(err)
 			}
-			res := Render(p, Options{FormBase: formBase, Canonical: "https://axiom.test/p/1/launch"})
+			res := Render(p, Options{FormBase: formBase, Canonical: "https://axiom.test/p/1/launch", Joins: joins, Assets: assets})
 			probs, _ := json.MarshalIndent(res.Problems, "", "  ")
 			golden(t, name+".html", []byte(res.HTML))
 			golden(t, name+".txt", []byte(res.Text+"\n"))
@@ -144,5 +150,14 @@ func TestSectionLimit(t *testing.T) {
 	res := Render(Page{Title: "x", Sections: ss}, Options{})
 	if strings.Count(res.HTML, `<section class="text`) != MaxSections || len(res.Problems) != 1 {
 		t.Errorf("want %d sections and one problem, got %d and %v", MaxSections, strings.Count(res.HTML, `<section class="text`), res.Problems)
+	}
+}
+
+// Assets lists each uploaded image a page names once, from sections and
+// items, leaving addresses and malformed ids out (forge 62f-5).
+func TestAssets(t *testing.T) {
+	got := Assets([]Section{{Image: "asset:a1"}, {Image: "https://x.test/a.png", Items: []Item{{Image: "asset:a2"}, {Image: "asset:a1"}, {Image: "asset:no good"}}}})
+	if strings.Join(got, ",") != "a1,a2" {
+		t.Fatalf("assets %v", got)
 	}
 }

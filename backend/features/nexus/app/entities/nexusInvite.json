@@ -45,6 +45,17 @@
       "description": "Forge 68j-2: badges the joiner gets"
     },
     {
+      "id": "topics",
+      "name": "Consent topics",
+      "type": "list",
+      "items": {
+        "id": "item",
+        "name": "Item",
+        "type": "text"
+      },
+      "description": "Forge 68u-1: the Go to market app's consent topics (gtmTopic ids) the join page asks about, each unticked; what the joiner ticks is recorded as their consent on their CRM contact"
+    },
+    {
       "id": "kind",
       "name": "Kind",
       "type": "enum",
