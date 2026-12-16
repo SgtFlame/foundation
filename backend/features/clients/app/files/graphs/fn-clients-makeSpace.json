@@ -863,7 +863,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{name: plan.name, description: \"Where we work on \" + plan.name + \" together: approvals, reports and talk\", icon: \"work\", private: true, template: \"client\", subject: {type: \"cwClient\", id: cid, label: plan.name}}"
+        "expr": "{name: plan.name, description: \"Where we work on \" + plan.name + \" together: approvals, reports and talk\", icon: \"🤝\", private: true, template: \"client\", subject: {type: \"cwClient\", id: cid, label: plan.name}}"
       }
     },
     {
