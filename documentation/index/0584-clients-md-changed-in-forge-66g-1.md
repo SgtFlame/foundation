@@ -1,0 +1,1 @@
+| [Clients.md](Clients.md) › *Changed in forge 66g-1* | Client spaces shared with the client: the `client` template, *Open to client*, approvers invited from the freelancer's mailbox by quiet Nexus invites, removing approvers and ending a client |

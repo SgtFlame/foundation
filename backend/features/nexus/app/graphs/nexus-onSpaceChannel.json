@@ -1,7 +1,7 @@
 {
   "id": "nexus-onSpaceChannel",
   "name": "A channel was made in a space",
-  "description": "Makes every member of a space a member of a channel made in it (forge 26k-1), as the app, unless the channel is private itself; in a private space they also get the member role on it. People already members are left as they are.",
+  "description": "Makes every member of a space a member of a channel made in it (forge 26k-1), as the app, unless the channel is private itself; in a private space they also get the member role on it. A moderators' channel (forge 66g-1) takes the space's owner and moderators only, each with the member role on it. People already members are left as they are.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -98,7 +98,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let c = record ?? {};\nlet creator = string(c._createdBy ?? \"\");\nlet mods = map(filter(grants ?? [], #.role == \"spaceModerator\"), string(#.user ?? \"\"));\nlet vouched = space != nil \u0026\u0026 (creator == string(space.owner ?? \"\") || creator in mods);\nlet shared = vouched \u0026\u0026 !(c.archived ?? false) \u0026\u0026 (!(c.private ?? false) || (c.spaceOpen ?? false));\nlet joined = map(members ?? [], string(#.user ?? \"\"));\nlet held = filter(map(filter(grants ?? [], #.role == \"spaceMember\"), string(#.user ?? \"\")), # != \"\");\nlet people = shared ? filter(held, !(# in joined)) : [];\n{creates: map(people, ({target: id + \"-\" + #, args: {entity: \"nexusMember\", values: {channel: id, user: #, role: \"member\", private: c.private ?? false, owner: c.owner, seen: 0}}})),\n grants: (c.spaceOpen ?? false) \u0026\u0026 shared ? map(held, ({user: #, role: \"member\", entity: \"nexusChannel\", record: id})) : [],\n deletes: [], revokes: []}\n"
+        "expr": "let c = record ?? {};\nlet creator = string(c._createdBy ?? \"\");\nlet mods = map(filter(grants ?? [], #.role == \"spaceModerator\"), string(#.user ?? \"\"));\nlet vouched = space != nil \u0026\u0026 (creator == string(space.owner ?? \"\") || creator in mods);\nlet shared = vouched \u0026\u0026 !(c.archived ?? false) \u0026\u0026 (!(c.private ?? false) || (c.spaceOpen ?? false));\nlet joined = map(members ?? [], string(#.user ?? \"\"));\nlet held = filter(map(filter(grants ?? [], #.role == \"spaceMember\"), string(#.user ?? \"\")), # != \"\");\nlet people = shared ? filter(held, !(# in joined)) : [];\nlet modsOnly = vouched \u0026\u0026 !(c.archived ?? false) \u0026\u0026 (c.moderators ?? false);\nlet modPeople = modsOnly ? filter(uniq(concat(mods, [string(space?.owner ?? \"\")])), # != \"\" \u0026\u0026 !(# in joined)) : [];\n{creates: concat(map(people, ({target: id + \"-\" + #, args: {entity: \"nexusMember\", values: {channel: id, user: #, role: \"member\", private: c.private ?? false, owner: c.owner, seen: 0}}})), map(modPeople, ({target: id + \"-\" + #, args: {entity: \"nexusMember\", values: {channel: id, user: #, role: \"member\", private: true, owner: c.owner, seen: 0}}}))),\n grants: concat((c.spaceOpen ?? false) \u0026\u0026 shared ? map(held, ({user: #, role: \"member\", entity: \"nexusChannel\", record: id})) : [], map(modPeople, ({user: #, role: \"member\", entity: \"nexusChannel\", record: id}))),\n deletes: [], revokes: []}\n"
       }
     },
     {

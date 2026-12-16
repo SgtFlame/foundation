@@ -568,3 +568,9 @@ A posts channel may follow a repository: `nexus.channel.setChangelog {connection
 
 The Git test server's `tag` control operation raises tag pushes (`GitConnector.md`). Tested by `TestChangelog` (`changelog_test.go`) against the Git test server. Not built: a label filter on merged pull requests (`git.review@1` has no labels), only pull requests into the default branch, and keeping drafts from readers (a draft shows to the channel's readers as a draft).
 
+
+## Changed in forge 66g-1: client spaces, moderators' channels, quiet invites
+
+- **`client` template**: `general` (chat), `approvals` and `reports` (posts with `announcements`), `team` (a moderators' channel) and a document saying where things are; the clients app makes client spaces from it (`Clients.md` › *Changed in forge 66g-1*).
+- **`channel.create {moderators: true}`** makes a moderators' channel in a space (private, `moderators` set, as 68f-2's template channels are); `onSpaceChannel` makes the space's owner and moderators members with the member role on it, and nobody else. Later moderators join it through `onSpaceMember` as before.
+- **Quiet invites**: `invite.create {quiet: true}` on a personal invite makes it with status `ready`, which `onInvite` does not mail; its inviter mails the link from their own mailbox. *Join link address* (`nexus.joinUrl`, any graph) gives `https://<first guest host>/join/<token>`, or a problem when no guest host is set.

@@ -63,7 +63,7 @@
       "graph": "cmd-nexus-channel-create",
       "action": "entity:nexusChannel.create",
       "title": "New channel",
-      "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) whether only the space's owner and moderators start posts there (announcements) or post at all (postRole moderator, forge 68a-1) and, for a forum, the tags its topics may carry (forge 26k-3a). Its maker becomes its owner and first member, an admin."
+      "description": "Makes a channel, its target the new channel's id: its name (lower case, without #), topic, whether it is private (seen only by its members; fixed once made), its style (chat, posts or forum; chat when left out, forge 26k-1), the space it belongs to (only its owner or a moderator makes channels there; a channel of a private space is private to the space's members) whether only the space's owner and moderators start posts there (announcements) or post at all (postRole moderator, forge 68a-1) and, for a forum, the tags its topics may carry (forge 26k-3a). A moderators' channel (moderators, forge 66g-1) is private, in a space, and taken by the space's owner and moderators only. Its maker becomes its owner and first member, an admin."
     },
     {
       "type": "channel.join",
@@ -196,7 +196,7 @@
       "graph": "cmd-nexus-space-create",
       "action": "entity:nexusSpace.create",
       "title": "New space",
-      "description": "Makes a space with its channels in one batch (forge 26k-1), its target the new space's id: a name, a description, an icon, whether it is private (seen only by its members, with its channels; fixed once made), the template its channels come from (team: general and announcements; class: discussion, questions as a forum and announcements; community: welcome, forum and off-topic; or a nexusSpaceTemplate record's id; team when left out) and what it belongs to (subject, for an app making one per course or section). Its maker becomes its owner and a member of each channel."
+      "description": "Makes a space with its channels in one batch (forge 26k-1), its target the new space's id: a name, a description, an icon, whether it is private (seen only by its members, with its channels; fixed once made), the template its channels come from (team: general and announcements; class: discussion, questions as a forum and announcements; community: welcome, forum and off-topic; client: general, approvals and reports as posts, and a team channel for moderators only (forge 66g-1); or a nexusSpaceTemplate record's id; team when left out) and what it belongs to (subject, for an app making one per course or section). Its maker becomes its owner and a member of each channel."
     },
     {
       "type": "space.join",
@@ -315,7 +315,7 @@
       "graph": "cmd-nexus-invite-create",
       "action": "entity:nexusSpace.read",
       "title": "Invite people into a space",
-      "description": "Invites people into the target space (forge 68c-1): args.kind personal (args.email, one address, mailed a join link on the guest host, used once) or open (a link and an eight-letter code to post or say aloud); args.role viewer or writer (writer when left out), or moderator on a personal invite from the space's owner; args.days until it expires (30), args.maxUses (100 for an open invite), args.domains (only addresses at these domains join) and args.approval (a moderator approves each joiner). Only the space's owner and moderators invite. An invite to a member of the tenant adds them at once, with no link mailed."
+      "description": "Invites people into the target space (forge 68c-1): args.kind personal (args.email, one address, mailed a join link on the guest host, used once) or open (a link and an eight-letter code to post or say aloud); args.role viewer or writer (writer when left out), or moderator on a personal invite from the space's owner; args.days until it expires (30), args.maxUses (100 for an open invite), args.domains (only addresses at these domains join) and args.approval (a moderator approves each joiner). A quiet personal invite (args.quiet, forge 66g-1) is made ready and mailed by nobody: its inviter mails the link (Join link address). Only the space's owner and moderators invite. An invite to a member of the tenant adds them at once, with no link mailed."
     },
     {
       "type": "invite.revoke",

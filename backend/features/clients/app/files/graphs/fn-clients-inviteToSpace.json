@@ -1,0 +1,1567 @@
+{
+  "id": "fn-clients-inviteToSpace",
+  "name": "Invite an approver into the client's space",
+  "description": "Invites one of a client's approvers into the client's space (forge 66g-1), as a writer, from the caller's own mailbox: makes them a guest approver first (clients.inviteApprover), then a quiet personal invite to the space (nexus.invite.create) and mails its join link through the client's review mail connection from its review address. One open invite per address: asking again gives the same invite and mails it only with resend. Needs the client's space opened to the client (clients.openSpace). Gives the guest's user id, the invite's id, its address and whether it was mailed.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "variables": [
+    {
+      "id": "found",
+      "name": "Found",
+      "type": "json"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "contact",
+            "type": "string",
+            "description": "The CRM contact to invite, one of the client's people"
+          },
+          {
+            "id": "resend",
+            "type": "bool",
+            "optional": true,
+            "description": "Mail the open invite's link again"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "getContact",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "check",
+      "type": "data.expression",
+      "title": "Why it cannot be done",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let email = \"^[^@\\\\s\u003c\u003e,;\\\"]+@[^@\\\\s\u003c\u003e,;\\\"]+\\\\.[^@\\\\s\u003c\u003e,;\\\"]+$\";\nclient == nil ? \"there is no client \" + string(cid ?? \"\")\n: person == nil ? \"there is no contact \" + string(pid ?? \"\")\n: !(trim(string(person.email ?? \"\")) matches email) ? string(person.name ?? \"the contact\") + \" has no email address\"\n: string(client.space ?? \"\") == \"\" ? \"the client has no space yet: make it first\"\n: !(client.spaceOpen ?? false) ? \"open the client's space to them first (Open to client)\"\n: string(client.reviewConnection ?? \"\") == \"\" ? \"choose the mail connection invites are sent through, on the client's Approvals tab\"\n: !(trim(string(client.reviewFrom ?? \"\")) matches email) ? \"set the address invites are sent from, on the client's Approvals tab\"\n: \"\""
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "why != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "invite",
+      "type": "flow.callGraph",
+      "title": "Invite a client approver",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "graph": "fn-clients-inviteApprover",
+        "inputs": [
+          {
+            "id": "client",
+            "name": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "contact",
+            "name": "contact",
+            "type": "string",
+            "description": "The CRM contact to invite, one of the client's people"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was refused"
+          },
+          {
+            "id": "user",
+            "name": "user",
+            "type": "string",
+            "optional": true,
+            "description": "The guest's user id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "invited",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "string(error ?? \"\") == \"\""
+      }
+    },
+    {
+      "id": "invitedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "notInvited",
+      "type": "flow.return",
+      "title": "Not invited",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "iq",
+      "type": "data.expression",
+      "title": "The address's invites to the space (the Nexus is optional, so the type is named here)",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusInvite\", where: {space: string(client.space), email: lower(trim(string(person.email)))}, limit: 100}"
+      }
+    },
+    {
+      "id": "pick",
+      "type": "data.expression",
+      "title": "Its open personal invite",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let now0 = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet open = filter(rows ?? [], string(#.kind ?? \"\") == \"personal\" \u0026\u0026 !(#.revoked ?? false) \u0026\u0026 int(#.uses ?? 0) \u003c int(#.maxUses ?? 1) \u0026\u0026 string(#.expiresAt ?? \"\") \u003e now0 \u0026\u0026 string(#.by ?? \"\") == me);\nlen(open) \u003e 0 ? open[0] : nil"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "invites1",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "first",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "variable": "found",
+        "type": "json"
+      }
+    },
+    {
+      "id": "hasOne",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "found0 != nil"
+      }
+    },
+    {
+      "id": "hasIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "inviteArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{email: lower(trim(string(person.email))), role: \"writer\", kind: \"personal\", quiet: true, days: 30}"
+      }
+    },
+    {
+      "id": "spaceId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(client.space)"
+      }
+    },
+    {
+      "id": "makeInvite",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.invite.create"
+      }
+    },
+    {
+      "id": "notMade",
+      "type": "flow.return",
+      "title": "The invite was refused",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "waitLoop",
+      "type": "flow.loop",
+      "title": "Until the invite can be read",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "max": 40
+      }
+    },
+    {
+      "id": "found1",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "found",
+        "type": "json"
+      }
+    },
+    {
+      "id": "going",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "f == nil"
+      }
+    },
+    {
+      "id": "pause",
+      "type": "flow.wait",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "seconds": 0.25
+      }
+    },
+    {
+      "id": "invites2",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "pick2",
+      "type": "data.expression",
+      "title": "Its open personal invite, read again",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let now0 = date(clock).UTC().Format(\"2006-01-02T15:04:05Z\");\nlet open = filter(rows ?? [], string(#.kind ?? \"\") == \"personal\" \u0026\u0026 !(#.revoked ?? false) \u0026\u0026 int(#.uses ?? 0) \u003c int(#.maxUses ?? 1) \u0026\u0026 string(#.expiresAt ?? \"\") \u003e now0 \u0026\u0026 string(#.by ?? \"\") == me);\nlen(open) \u003e 0 ? open[0] : nil"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "variable": "found",
+        "type": "json"
+      }
+    },
+    {
+      "id": "found2",
+      "type": "data.getVariable",
+      "title": "The invite",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "found",
+        "type": "json"
+      }
+    },
+    {
+      "id": "token",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(f?.token ?? \"\")"
+      }
+    },
+    {
+      "id": "join",
+      "type": "nexus.joinUrl",
+      "position": {
+        "x": 680,
+        "y": 800
+      }
+    },
+    {
+      "id": "why2",
+      "type": "data.expression",
+      "title": "Why it cannot be mailed",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "f == nil ? \"the invite was made but could not be read back; try again\" : problem"
+      }
+    },
+    {
+      "id": "lost",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "why != \"\""
+      }
+    },
+    {
+      "id": "lostIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4080,
+        "y": 200
+      }
+    },
+    {
+      "id": "noAddress",
+      "type": "flow.return",
+      "title": "No address",
+      "position": {
+        "x": 4420,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was not mailed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mailIt",
+      "type": "data.expression",
+      "title": "Mail it now",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "!had || (resend ?? false)"
+      }
+    },
+    {
+      "id": "mailIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4420,
+        "y": 400
+      }
+    },
+    {
+      "id": "conn",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(client.reviewConnection ?? \"\")"
+      }
+    },
+    {
+      "id": "msg",
+      "type": "data.expression",
+      "title": "The email",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "let title = string(client.name ?? \"\");\nlet who = trim(string(person.name ?? \"\")) != \"\" ? split(trim(string(person.name)), \" \")[0] : \"there\";\n{from: {address: trim(string(client.reviewFrom))}, to: [{name: string(person.name ?? \"\"), address: trim(string(person.email))}],\n subject: \"Join \" + title + \"'s space\", format: \"markdown\",\n body: \"Hi \" + who + \",\\n\\nI have set up a space where we work on \" + title + \" together: drafts waiting for your approval, the monthly reports, and a channel to talk.\\n\\nOpen this link to join: \" + url + \"\\n\\nWhen you open it, we email you a code to confirm it is you. The link works for 30 days and only for you, so please do not forward it.\"}"
+      }
+    },
+    {
+      "id": "send",
+      "type": "connector.call",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "contract": "mail.transport@1",
+        "operation": "send",
+        "inputs": [
+          {
+            "id": "message",
+            "name": "Message",
+            "type": "json",
+            "description": "The message to send"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "accepted",
+            "name": "Accepted",
+            "type": "json",
+            "description": "The addresses the server accepted"
+          },
+          {
+            "id": "messageId",
+            "name": "MessageId",
+            "type": "string",
+            "description": "The sent message's Message-ID"
+          },
+          {
+            "id": "raw",
+            "name": "Raw",
+            "type": "json",
+            "description": "The MIME sent, in the tenant's file store, uploaded as the caller (for a Sent folder)"
+          },
+          {
+            "id": "rejected",
+            "name": "Rejected",
+            "type": "json",
+            "description": "The addresses it refused, each with the server's reason"
+          }
+        ],
+        "connection": true,
+        "effect": "send",
+        "sample": {
+          "accepted": [
+            "ana@example.com"
+          ],
+          "messageId": "r1.7f3a@example.org",
+          "raw": {
+            "contentType": "message/rfc822",
+            "id": "7340040",
+            "name": "message.eml",
+            "size": 2210
+          },
+          "rejected": []
+        },
+        "title": "Send a message"
+      }
+    },
+    {
+      "id": "sendWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the invite was made but not mailed: \" + string(error?.message ?? \"the connection refused it\")"
+      }
+    },
+    {
+      "id": "notSent",
+      "type": "flow.return",
+      "title": "Not sent",
+      "position": {
+        "x": 5440,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was not mailed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(f._id)"
+      }
+    },
+    {
+      "id": "sentTrue",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "sentFalse",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "false"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Mailed",
+      "position": {
+        "x": 5100,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "user",
+            "type": "string",
+            "description": "The guest's user id"
+          },
+          {
+            "id": "invite",
+            "type": "string",
+            "description": "The invite's id"
+          },
+          {
+            "id": "url",
+            "type": "string",
+            "description": "The join link's address"
+          },
+          {
+            "id": "sent",
+            "type": "bool",
+            "description": "Whether it was mailed now"
+          }
+        ]
+      }
+    },
+    {
+      "id": "okHad",
+      "type": "flow.return",
+      "title": "Invited already",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "user",
+            "type": "string",
+            "description": "The guest's user id"
+          },
+          {
+            "id": "invite",
+            "type": "string",
+            "description": "The invite's id"
+          },
+          {
+            "id": "url",
+            "type": "string",
+            "description": "The join link's address"
+          },
+          {
+            "id": "sent",
+            "type": "bool",
+            "description": "Whether it was mailed now"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "getContact",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "getContact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "check",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "check",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "check",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "check",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "invite",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "invite",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "invite",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "invite",
+        "pin": "error"
+      },
+      "to": {
+        "node": "invited",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "invite",
+        "pin": "then"
+      },
+      "to": {
+        "node": "invitedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invited",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invitedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "invitedIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "notInvited",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invite",
+        "pin": "error"
+      },
+      "to": {
+        "node": "notInvited",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "iq",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "getContact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "iq",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "iq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invites1",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "invites1",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "invitedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "first",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "first",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "first",
+        "pin": "then"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasOne",
+        "pin": "found0"
+      }
+    },
+    {
+      "from": {
+        "node": "hasOne",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "makeInvite",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "spaceId",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeInvite",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "getContact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "inviteArgs",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "inviteArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeInvite",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "makeInvite",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "notMade",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "makeInvite",
+        "pin": "message"
+      },
+      "to": {
+        "node": "notMade",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "makeInvite",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "waitLoop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "found1",
+        "pin": "value"
+      },
+      "to": {
+        "node": "going",
+        "pin": "f"
+      }
+    },
+    {
+      "from": {
+        "node": "going",
+        "pin": "value"
+      },
+      "to": {
+        "node": "waitLoop",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "waitLoop",
+        "pin": "body"
+      },
+      "to": {
+        "node": "pause",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "iq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invites2",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "invites2",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pick2",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "pick2",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "pick2",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "pause",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pick2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "waitLoop",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "lostIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "lostIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "found2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "token",
+        "pin": "f"
+      }
+    },
+    {
+      "from": {
+        "node": "token",
+        "pin": "value"
+      },
+      "to": {
+        "node": "join",
+        "pin": "token"
+      }
+    },
+    {
+      "from": {
+        "node": "found2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why2",
+        "pin": "f"
+      }
+    },
+    {
+      "from": {
+        "node": "join",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "why2",
+        "pin": "problem"
+      }
+    },
+    {
+      "from": {
+        "node": "why2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lost",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "lost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lostIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "lostIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "noAddress",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "noAddress",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "lostIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "mailIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasOne",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mailIt",
+        "pin": "had"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "resend"
+      },
+      "to": {
+        "node": "mailIt",
+        "pin": "resend"
+      }
+    },
+    {
+      "from": {
+        "node": "mailIt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mailIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "conn",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "getContact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "join",
+        "pin": "url"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "mailIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "conn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "notSent",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "error"
+      },
+      "to": {
+        "node": "sendWhy",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "sendWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notSent",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "found2",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fid",
+        "pin": "f"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invite",
+        "pin": "user"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "fid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "invite"
+      }
+    },
+    {
+      "from": {
+        "node": "join",
+        "pin": "url"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "sentTrue",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "sent"
+      }
+    },
+    {
+      "from": {
+        "node": "mailIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "okHad",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invite",
+        "pin": "user"
+      },
+      "to": {
+        "node": "okHad",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "fid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okHad",
+        "pin": "invite"
+      }
+    },
+    {
+      "from": {
+        "node": "join",
+        "pin": "url"
+      },
+      "to": {
+        "node": "okHad",
+        "pin": "url"
+      }
+    },
+    {
+      "from": {
+        "node": "sentFalse",
+        "pin": "value"
+      },
+      "to": {
+        "node": "okHad",
+        "pin": "sent"
+      }
+    }
+  ]
+}

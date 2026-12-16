@@ -1,7 +1,7 @@
 {
   "id": "fn-clients-inviteApprover",
   "name": "Invite a client approver",
-  "description": "Makes one of a client's CRM contacts an approver who decides by a review link (forge 66c-1), as the caller: adds the contact's email as a guest of the tenant (identity.addGuest, an Owner or Administrator only), grants them the approvals app's Client approver role on the tenant, which reads only the requests naming them, and keeps them on the client as a reviewer and the contact as an approver. Doing it again changes nothing. Gives the guest's user id.",
+  "description": "Makes one of a client's CRM contacts an approver who decides by a review link (forge 66c-1), as the caller: adds the contact's email as a guest of the tenant (identity.addGuest, an Owner or Administrator only), grants them the approvals app's Client approver role on the tenant, which reads only the requests naming them, and keeps them on the client as a reviewer, with which contact they are (reviewerContacts, forge 66g-1) and the contact as an approver. Doing it again changes nothing. Gives the guest's user id.",
   "kind": "function",
   "version": 1,
   "owner": "app:clients",
@@ -166,7 +166,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let rs = map(client.reviewers ?? [], string(#));\nlet aps = map(client.approvers ?? [], string(#));\n{entity: \"cwClient\", set: {reviewers: user in rs ? rs : flatten([rs, [user]]), approvers: pid in aps ? aps : flatten([aps, [pid]])}}"
+        "expr": "let rs = map(client.reviewers ?? [], string(#));\nlet aps = map(client.approvers ?? [], string(#));\nlet rc = client.reviewerContacts ?? {};\n{entity: \"cwClient\", set: {reviewers: user in rs ? rs : flatten([rs, [user]]), approvers: pid in aps ? aps : flatten([aps, [pid]]), reviewerContacts: fromPairs(concat(filter(toPairs(rc), #[0] != pid), [[pid, user]]))}}"
       }
     },
     {

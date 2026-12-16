@@ -1,0 +1,578 @@
+{
+  "id": "fn-clients-end",
+  "name": "End a client",
+  "description": "Ends the work for a client (forge 66g-1), as the caller: sets its status ended with today's date, makes the client's people in its space viewers, so they keep reading what was sent but post no more, and takes them out of the space after the days given (30 when left out; 0 keeps them): clients.client.end ends it and enqueues the clients-endGuests job, run as the caller. Ending a client again changes nothing. Gives how many people became viewers.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "days",
+            "type": "number",
+            "optional": true,
+            "description": "Days the client's people keep reading the space; 30 when left out, 0 to keep them"
+          }
+        ]
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "mq",
+      "type": "data.expression",
+      "title": "The space's people (the Nexus is optional, so the type is named here)",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusSpaceMember\", where: {space: string(client?.space ?? \"none\")}, limit: 1000}"
+      }
+    },
+    {
+      "id": "members",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rs = map(client?.reviewers ?? [], string(#));\nlet today = date(clock).UTC().Format(\"2006-01-02\");\nlet d = days == nil ? 30 : int(days);\nlet ppl = filter(rows ?? [], string(#.user ?? \"\") in rs \u0026\u0026 string(#.role ?? \"\") in [\"writer\", \"member\", \"moderator\"]);\n{problem: client == nil ? \"there is no client \" + string(cid ?? \"\") : d \u003c 0 || d \u003e 365 ? \"keep the client's people 0 to 365 days\" : \"\",\n already: string(client?.status ?? \"\") == \"ended\",\n today: today, days: d, space: string(client?.space ?? \"\"),\n args: {days: d},\n viewers: map(ppl, string(#.user))}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\" || plan.already"
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem != \"\" ? plan.problem : \"the client has ended already\""
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "setArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "command": "clients.client.end"
+      }
+    },
+    {
+      "id": "notKept",
+      "type": "flow.return",
+      "title": "Not ended",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "vList",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.viewers"
+      }
+    },
+    {
+      "id": "vEach",
+      "type": "flow.forEach",
+      "title": "Each of the client's people in the space",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "spaceId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.space"
+      }
+    },
+    {
+      "id": "roleArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{user: string(item), role: \"viewer\"}"
+      }
+    },
+    {
+      "id": "toViewer",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.space.setRole"
+      }
+    },
+    {
+      "id": "n",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1000
+      },
+      "config": {
+        "type": "number",
+        "expr": "float(len(plan.viewers))"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Ended",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "viewers",
+            "type": "number",
+            "description": "How many of the client's people became viewers"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mq",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "mq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "members",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "days"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "days"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "members",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "setArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "notKept",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "message"
+      },
+      "to": {
+        "node": "notKept",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "vList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "vEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "vList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "vEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spaceId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "vEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "roleArgs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "vEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "toViewer",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "toViewer",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "roleArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "toViewer",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "vEach",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "n",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "n",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "viewers"
+      }
+    }
+  ]
+}
