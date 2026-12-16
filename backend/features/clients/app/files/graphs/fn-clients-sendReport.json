@@ -1,7 +1,7 @@
 {
   "id": "fn-clients-sendReport",
   "name": "Send a monthly report to the client",
-  "description": "Sends a client their monthly report (forge 66e-3), as the caller: refuses while the report's page holds suggestions nobody accepted or rejected, shares the page as it is now with the client's reviewers on their review pages (approvals.share, a copy they read as a page or a Word file), marks the report sent (its numbers then never change), and emails each of the client's approvers a fresh review link saying the report is ready (clients.sendReview). Gives the share's id and any approver the email did not reach.",
+  "description": "Sends a client their monthly report (forge 66e-3), as the caller: refuses while the report's page holds suggestions nobody accepted or rejected, shares the page as it is now with the client's reviewers on their review pages (approvals.share, a copy they read as a page or a Word file), marks the report sent (its numbers then never change), and emails each of the client's approvers a fresh review link saying the report is ready (clients.sendReview). Gives the share's id and any approver the email did not reach. Since forge 66g-3, for a client whose space is open to them, it also posts the report as a card in the space's reports channel (target apshare-\u003cshare\u003e, mentioning the reviewers), which they read and download there; a refused post is one of the problems.",
   "kind": "function",
   "version": 1,
   "owner": "app:clients",
@@ -610,12 +610,118 @@
       }
     },
     {
+      "id": "rpost",
+      "type": "data.expression",
+      "title": "The report card in the client's space (forge 66g-3)",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let open = (client?.spaceOpen ?? false) \u0026\u0026 string(client?.space ?? \"\") != \"\";\nlet n = trim(string(note ?? \"\"));\n{open: open, target: \"apshare-\" + string(share ?? \"\"),\n args: {channel: open ? string(client.space) + \"-reports\" : \"\", subject: title, text: n != \"\" ? n : \"Your report, \" + title + \", is here: read it below, or download it.\",\n   mentions: map(client?.reviewers ?? [], string(#)),\n   card: {entity: \"apprShare\", id: string(share ?? \"\"), view: \"approvals.share\"}}}"
+      }
+    },
+    {
+      "id": "rOpen",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "rpost.open"
+      }
+    },
+    {
+      "id": "rIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 5100,
+        "y": 200
+      }
+    },
+    {
+      "id": "rTarget",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "rpost.target"
+      }
+    },
+    {
+      "id": "rArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "rpost.args"
+      }
+    },
+    {
+      "id": "reportPost",
+      "type": "live.sendCommand",
+      "title": "Post the report in the space, keyed by the share",
+      "position": {
+        "x": 5440,
+        "y": 200
+      },
+      "config": {
+        "command": "nexus.message.post"
+      }
+    },
+    {
+      "id": "rProblemsV",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
+      "id": "rMore",
+      "type": "data.expression",
+      "position": {
+        "x": 5780,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "flatten([so ?? [], [\"the space post: \" + string(message ?? \"refused\")]])"
+      }
+    },
+    {
+      "id": "rNote",
+      "type": "data.setVariable",
+      "title": "Note the refused post",
+      "position": {
+        "x": 6120,
+        "y": 200
+      },
+      "config": {
+        "variable": "problems",
+        "type": "json"
+      }
+    },
+    {
       "id": "ok",
       "type": "flow.return",
       "title": "Sent",
       "position": {
-        "x": 5100,
-        "y": 200
+        "x": 6460,
+        "y": 0
       },
       "config": {
         "outputs": [
@@ -1258,6 +1364,186 @@
       "from": {
         "node": "each",
         "pin": "completed"
+      },
+      "to": {
+        "node": "rIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "rpost",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "note"
+      },
+      "to": {
+        "node": "rpost",
+        "pin": "note"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rpost",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "share",
+        "pin": "share"
+      },
+      "to": {
+        "node": "rpost",
+        "pin": "share"
+      }
+    },
+    {
+      "from": {
+        "node": "rpost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rOpen",
+        "pin": "rpost"
+      }
+    },
+    {
+      "from": {
+        "node": "rOpen",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "rpost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rTarget",
+        "pin": "rpost"
+      }
+    },
+    {
+      "from": {
+        "node": "rpost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rArgs",
+        "pin": "rpost"
+      }
+    },
+    {
+      "from": {
+        "node": "rIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "reportPost",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reportPost",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "rArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reportPost",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "reportPost",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "reportPost",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "rNote",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "rProblemsV",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rMore",
+        "pin": "so"
+      }
+    },
+    {
+      "from": {
+        "node": "reportPost",
+        "pin": "message"
+      },
+      "to": {
+        "node": "rMore",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "rMore",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rNote",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "rNote",
+        "pin": "then"
       },
       "to": {
         "node": "ok",

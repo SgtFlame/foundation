@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 
 	foundation "github.com/SgtFlame/foundation/backend/features"
 	approvalsnodes "github.com/SgtFlame/foundation/backend/features/approvals/nodes"
@@ -12,6 +13,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
 	"github.com/SgtFlame/foundation/backend/features/connectors/oauth"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/identity/guest"
 	"github.com/gin-gonic/gin"
 )
 
@@ -47,6 +49,13 @@ func init() {
 							return "", false
 						}
 						return c.Account, true
+					},
+					// a client's people download and connect from the space's cards (forge 66g-3)
+					Guest: func(r *http.Request) (foundation.Principal, error) {
+						if env.Identity == nil {
+							return foundation.AnonymousPrincipal(), errors.New("guests are not set up here")
+						}
+						return guest.Authenticate(r, env.Identity.Signer)
 					},
 				}
 			})

@@ -1,7 +1,7 @@
 {
   "id": "fn-clients-askConnect",
   "name": "Ask a client to connect an account",
-  "description": "Asks a client to sign their own social account in from their review link (forge 66d-4b), as the caller: makes a tenant connection for the network (social.meta for facebook or instagram), or asks again for the one a waiting account of the client already holds for that network, keeps it on the client as a waiting account (cwAccount, status waiting) and asks the reviewer through the approvals app (fn-approvals-askConnect), whose review page offers Connect. Once they sign in, the clients app's onConnected trigger reads the account and makes it active. Gives the connection's and the request's ids.",
+  "description": "Asks a client to sign their own social account in from their review link (forge 66d-4b), as the caller: makes a tenant connection for the network (social.meta for facebook or instagram), or asks again for the one a waiting account of the client already holds for that network, keeps it on the client as a waiting account (cwAccount, status waiting) and asks the reviewer through the approvals app (fn-approvals-askConnect), whose review page offers Connect. Since forge 66g-3, for a client whose space is open to them, it also posts a connect card in the space's general channel (target apconn-\u003crequest\u003e, mentioning the reviewer), from which they connect in the space. Once they sign in, the clients app's onConnected trigger reads the account and makes it active. Gives the connection's and the request's ids.",
   "kind": "function",
   "version": 1,
   "owner": "app:clients",
@@ -63,7 +63,7 @@
       },
       "config": {
         "type": "string",
-        "expr": "trim(string(guest ?? \"\")) != \"\" ? trim(string(guest)) : len(client?.reviewers ?? []) > 0 ? string((client?.reviewers ?? [])[0]) : \"\""
+        "expr": "trim(string(guest ?? \"\")) != \"\" ? trim(string(guest)) : len(client?.reviewers ?? []) \u003e 0 ? string((client?.reviewers ?? [])[0]) : \"\""
       }
     },
     {
@@ -159,7 +159,7 @@
       },
       "config": {
         "type": "string",
-        "expr": "let w = filter(accounts ?? [], string(#.status ?? \"\") == \"waiting\" && string(#.network ?? \"\") == string(network ?? \"\") && string(#.connection ?? \"\") != \"\"); len(w) > 0 ? string(w[0].connection) : \"\""
+        "expr": "let w = filter(accounts ?? [], string(#.status ?? \"\") == \"waiting\" \u0026\u0026 string(#.network ?? \"\") == string(network ?? \"\") \u0026\u0026 string(#.connection ?? \"\") != \"\"); len(w) \u003e 0 ? string(w[0].connection) : \"\""
       }
     },
     {
@@ -397,11 +397,80 @@
       }
     },
     {
+      "id": "cpost",
+      "type": "data.expression",
+      "title": "The connect card in the client's space (forge 66g-3)",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let open = (client?.spaceOpen ?? false) \u0026\u0026 string(client?.space ?? \"\") != \"\";\nlet nets = {facebook: \"Facebook\", instagram: \"Instagram\"};\nlet net = nets[string(network ?? \"\")] ?? string(network ?? \"\");\n{open: open, target: \"apconn-\" + string(request ?? \"\"),\n args: {channel: open ? string(client.space) + \"-general\" : \"\", text: \"Please connect your \" + net + \" account, so we can post for you and report how it does.\", mentions: string(guest ?? \"\") == \"\" ? [] : [string(guest)],\n   card: {entity: \"apprConnect\", id: string(request ?? \"\"), view: \"approvals.connect\"}}}"
+      }
+    },
+    {
+      "id": "cOpen",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "cpost.open"
+      }
+    },
+    {
+      "id": "cIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 4420,
+        "y": 0
+      }
+    },
+    {
+      "id": "cTarget",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "cpost.target"
+      }
+    },
+    {
+      "id": "cArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "cpost.args"
+      }
+    },
+    {
+      "id": "cardPost",
+      "type": "live.sendCommand",
+      "title": "Post the card, keyed by the request",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.message.post"
+      }
+    },
+    {
       "id": "ok",
       "type": "flow.return",
       "title": "Asked",
       "position": {
-        "x": 4420,
+        "x": 5100,
         "y": 0
       },
       "config": {
@@ -442,7 +511,7 @@
       "type": "data.expression",
       "position": {
         "x": 3740,
-        "y": 200
+        "y": 400
       },
       "config": {
         "type": "string",
@@ -945,6 +1014,146 @@
       "from": {
         "node": "askIf",
         "pin": "true"
+      },
+      "to": {
+        "node": "cIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cpost",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "network"
+      },
+      "to": {
+        "node": "cpost",
+        "pin": "network"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cpost",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "ask",
+        "pin": "request"
+      },
+      "to": {
+        "node": "cpost",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "cpost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cOpen",
+        "pin": "cpost"
+      }
+    },
+    {
+      "from": {
+        "node": "cOpen",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "cpost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cTarget",
+        "pin": "cpost"
+      }
+    },
+    {
+      "from": {
+        "node": "cpost",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cArgs",
+        "pin": "cpost"
+      }
+    },
+    {
+      "from": {
+        "node": "cIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "cardPost",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cardPost",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "cArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cardPost",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "cardPost",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "cardPost",
+        "pin": "rejected"
       },
       "to": {
         "node": "ok",

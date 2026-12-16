@@ -194,6 +194,12 @@
       "graph": "qry-approvals-card",
       "description": "An approval card (forge 66g-2), params {request}: the request's group as the reader may read it, with each subject's latest request (askAgain), its status and decisions, and whether the reader is asked to decide; shared false when the reader may read none of it (Not shared with you). Kept current.",
       "guests": true
+    },
+    {
+      "name": "overview",
+      "graph": "qry-approvals-overview",
+      "description": "A client space's overview (forge 66g-3), params {space, month?}, read as the reader: {member, client, name, month, deliverables [{kind, perMonth, done, planned}] (for those who read the client), waiting, waitingTitles (approvals waiting: a guest's own), lastReport, nextReport}. Kept current.",
+      "guests": true
     }
   ]
 }

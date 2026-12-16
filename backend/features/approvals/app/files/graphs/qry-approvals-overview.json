@@ -1,0 +1,439 @@
+{
+  "id": "qry-approvals-overview",
+  "name": "overview",
+  "description": "A client space's overview (forge 66g-3), params {space, month?}, read as the reader, kept current: {member (the reader reads the client), client, name, month, deliverables [{kind, perMonth, done, planned}] (the retainer's lines and this month's content items, for those who read them), waiting (how many approval requests wait, those the reader may read: a guest's own), waitingTitles (the first five), lastReport {id, title, sharedAt} (the latest report shared, as the reader may read it), nextReport (the first day of next month while monthly reports are on)}. Drawn under the space's document in the Clients app, Messaging and the guest client; a guest, who never reads a client's drafts, sees what waits for them and the reports. It is the approvals app's, whose Client approver role guests hold, and reads the clients and gtm types by name (either may be missing).",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:approvals",
+  "spec": {
+    "query": "overview",
+    "title": "A client space's overview",
+    "description": "A client space's overview (forge 66g-3), params {space, month?}: deliverables this month (for those who read the client), approvals waiting (the reader's own for a guest), the last report shared and the next report's date, read as the reader",
+    "params": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "type": "string",
+          "description": "The client's Nexus space"
+        },
+        "month": {
+          "type": "string",
+          "description": "The month, yyyy-mm; this month when left out"
+        }
+      },
+      "required": [
+        "space"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "space",
+            "name": "space",
+            "type": "string"
+          },
+          {
+            "id": "month",
+            "name": "month",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "range",
+      "type": "data.expression",
+      "title": "The month's range",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let m = trim(string(month ?? \"\"));\nlet mm = len(m) == 7 \u0026\u0026 m[4:5] == \"-\" ? m : date(clock).UTC().Format(\"2006-01\");\nlet y = int(mm[0:4]);\nlet n = int(mm[5:7]);\nlet ny = n == 12 ? y + 1 : y;\nlet nn = n == 12 ? 1 : n + 1;\n{month: mm, from: mm + \"-01T00:00:00Z\", to: string(ny) + \"-\" + (nn \u003c 10 ? \"0\" : \"\") + string(nn) + \"-01T00:00:00Z\",\n first: mm + \"-01\", last: string(ny) + \"-\" + (nn \u003c 10 ? \"0\" : \"\") + string(nn) + \"-01\"}"
+      }
+    },
+    {
+      "id": "cq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwClient\", where: {space: string(space ?? \"\") == \"\" ? \"none\" : string(space)}, limit: 1}"
+      }
+    },
+    {
+      "id": "cl",
+      "type": "records.query",
+      "title": "The client, for those who read it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "client",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "len(rows ?? []) == 0 ? nil : rows[0]"
+      }
+    },
+    {
+      "id": "lq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"cwRetainer\", where: {client: client == nil ? \"none\" : string(client._id)}, limit: 20}"
+      }
+    },
+    {
+      "id": "lines",
+      "type": "records.query",
+      "title": "Its retainer lines",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "iq",
+      "type": "data.expression",
+      "title": "The month's content items of the client",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"gtmContentItem\", filter: {\"and\": [{field: \"company\", value: client == nil ? \"none\" : string(client._id)}, {field: \"date\", op: \"gte\", value: range.from}, {field: \"date\", op: \"lt\", value: range.to}]},\n fields: [\"title\", \"kind\", \"status\", \"date\", \"company\"], limit: 500}"
+      }
+    },
+    {
+      "id": "items",
+      "type": "records.query",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "aq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprRequest\", where: {status: \"waiting\"}, sort: [{field: \"_createdAt\", desc: true}], limit: 200}"
+      }
+    },
+    {
+      "id": "asks",
+      "type": "records.query",
+      "title": "The requests waiting, as the reader may read them",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprShare\", sort: [{field: \"sharedAt\", desc: true}], limit: 50}"
+      }
+    },
+    {
+      "id": "shares",
+      "type": "records.query",
+      "title": "The documents shared, as the reader may read them",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let c = client;\nlet its = map(filter(items ?? [], #.status != \"cancelled\"), { let k = #.kind == \"thread\" ? \"post\" : #.kind in [\"post\", \"article\", \"newsletter\", \"video\"] ? #.kind : \"other\";\n  ({k: k, done: k == \"post\" ? #.status == \"published\" : #.status in [\"approved\", \"scheduled\", \"published\"]}) });\nlet revs = c == nil ? [] : map(c.reviewers ?? [], string(#));\nlet waiting = c == nil ? (asks ?? []) : filter(asks ?? [], any(#.approvers ?? [], string(#) in revs));\nlet sh = filter(shares ?? [], !(#.revoked ?? false) \u0026\u0026 (c == nil || string(#.client ?? \"\") == string(c._id)));\nlet latest = len(sh) == 0 ? nil : sh[0];\n{member: c != nil, client: c == nil ? \"\" : string(c._id), name: c == nil ? \"\" : string(c.name ?? \"\"), month: range.month,\n deliverables: c == nil ? [] : map(filter(lines ?? [], string(#.from ?? \"\") \u003c range.last \u0026\u0026 (string(#.until ?? \"\") == \"\" || string(#.until) \u003e= range.first)), { let l = #;\n   ({kind: l.kind, perMonth: l.perMonth, done: len(filter(its, #.k == l.kind \u0026\u0026 #.done)), planned: len(filter(its, #.k == l.kind))}) }),\n waiting: len(waiting), waitingTitles: map(take(waiting, 5), string(#.title ?? \"\")),\n lastReport: latest == nil ? nil : {id: string(latest._id), title: string(latest.title ?? \"\"), sharedAt: latest.sharedAt},\n nextReport: c != nil \u0026\u0026 (c.reportsOn ?? false) ? range.last : nil}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "month"
+      },
+      "to": {
+        "node": "range",
+        "pin": "month"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "range",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "space"
+      },
+      "to": {
+        "node": "cq",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "cq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cl",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cl",
+        "pin": "records"
+      },
+      "to": {
+        "node": "client",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "client",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lq",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "lq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lines",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "client",
+        "pin": "value"
+      },
+      "to": {
+        "node": "iq",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "iq",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "iq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "aq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "asks",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "shares",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "client",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "range",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "range"
+      }
+    },
+    {
+      "from": {
+        "node": "lines",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "lines"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "asks",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "asks"
+      }
+    },
+    {
+      "from": {
+        "node": "shares",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "shares"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}
