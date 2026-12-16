@@ -2158,3 +2158,9 @@ Later parts must: give a new kind of quotable document its own source scheme and
 Built for forge 68p-1 (`documentation/Nexus.md` › *Changed in forge 68p-1*): `nexusChannel.changelogConnection|changelogRule|changelogPublish`, `nexusMessage.release`, the app-only `nexusChange`, `nexus.channel.setChangelog` and `nexus.changelog.publish`, the triggers `onChangelogPush` and `onChangelogMerged`, the jobs `nexus-changelogRelease` and `nexus-changelogMerged`, `nexus-changelogDraft` and the editable writer `nexus-changelogWrite`; the Git test server's `tag` control operation and tags in `listRefs` (`GitConnector.md`).
 
 Later parts must: post a message a posts or chat list shows with `parent: ""` (the lists ask for top-level messages by it), and give the app's own entity types to its `admin` role, which its principal holds, or its jobs' writes are refused.
+
+### Part 66g-1: client spaces shared with the client
+
+Built for forge 66g-1 (`documentation/Clients.md` › *Changed in forge 66g-1*): the Nexus `client` space template, moderators' channels from `channel.create {moderators}` (taken by the space's owner and moderators through `onSpaceChannel`), quiet personal invites (`invite.create {quiet}`, status `ready`) and *Join link address* (`nexus.joinUrl`); in the clients app `cwClient.spaceOpen` and `reviewerContacts`, `clients.openSpace`, `clients.inviteToSpace`, `clients.removeApprover`, `clients.end` with the `client.end` command and the `clients-endGuests` job.
+
+Later parts must: post into a client's space only when `spaceOpen` is set, in the channel `<space>-approvals` or `<space>-reports`, and find a contact's guest user through `cwClient.reviewerContacts`.
