@@ -1,0 +1,1050 @@
+{
+  "id": "fn-clients-removeApprover",
+  "name": "Remove a client approver",
+  "description": "Takes one of a client's people off its approvers (forge 66g-1), as the caller: drops them from the client's approvers and reviewers, revokes their invites to the client's space, takes them out of the space when they joined, revokes the review links the caller sent them, and takes away the Client approver role when they approve for no other client. What was asked of them before stays as it was. Gives the guest's user id, when they had one.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:clients",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "client",
+            "type": "string",
+            "description": "The client's id (its CRM company's)"
+          },
+          {
+            "id": "contact",
+            "type": "string",
+            "description": "The CRM contact to take off, one of the client's approvers"
+          }
+        ]
+      }
+    },
+    {
+      "id": "getClient",
+      "type": "records.get",
+      "title": "The client",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "getContact",
+      "type": "records.get",
+      "title": "The contact",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "others",
+      "type": "records.query",
+      "title": "Every client, for the reviewer's other clients",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "cwClient"
+      }
+    },
+    {
+      "id": "oq",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{limit: 1000}"
+      }
+    },
+    {
+      "id": "iq",
+      "type": "data.expression",
+      "title": "The contact's invites to the space (the Nexus is optional, so the type is named here)",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusInvite\", where: {space: string(client?.space ?? \"none\"), email: lower(trim(string(person?.email ?? \"none\")))}, limit: 100}"
+      }
+    },
+    {
+      "id": "invites",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let rc = client?.reviewerContacts ?? {};\nlet user = string(rc[pid] ?? \"\");\nlet rs = map(client?.reviewers ?? [], string(#));\nlet aps = map(client?.approvers ?? [], string(#));\nlet elsewhere = user != \"\" \u0026\u0026 any(clients ?? [], string(#._id) != cid \u0026\u0026 user in map(#.reviewers ?? [], string(#)));\n{problem: client == nil ? \"there is no client \" + string(cid ?? \"\") : !(pid in aps) \u0026\u0026 (user == \"\" || !(user in rs)) ? \"the contact is not one of the client's approvers\" : \"\",\n user: user, space: string(client?.space ?? \"\"), revokeRole: user != \"\" \u0026\u0026 !elsewhere,\n set: {entity: \"cwClient\", set: {approvers: filter(aps, # != pid), reviewers: filter(rs, user == \"\" || # != user), reviewerContacts: fromPairs(filter(toPairs(rc), #[0] != pid))}},\n invites: map(filter(rows ?? [], !(#.revoked ?? false)), string(#._id)),\n member: user != \"\" \u0026\u0026 string(client?.space ?? \"\") != \"\" ? string(client.space) + \"-\" + user : \"none\"}"
+      }
+    },
+    {
+      "id": "bad",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.problem"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "title": "Refused",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "setArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "notKept",
+      "type": "flow.return",
+      "title": "Not taken off the client",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    },
+    {
+      "id": "seq",
+      "type": "flow.sequence",
+      "title": "Invites, space, links, role, then done",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "count": 5
+      }
+    },
+    {
+      "id": "invList",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.invites"
+      }
+    },
+    {
+      "id": "invEach",
+      "type": "flow.forEach",
+      "title": "Each invite still open",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "invTarget",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(item)"
+      }
+    },
+    {
+      "id": "empty",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{}"
+      }
+    },
+    {
+      "id": "revokeInvite",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.invite.revoke"
+      }
+    },
+    {
+      "id": "mq",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusSpaceMember\", where: {_id: plan.member}, limit: 1}"
+      }
+    },
+    {
+      "id": "membership",
+      "type": "records.query",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "joined",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(rows ?? []) \u003e 0"
+      }
+    },
+    {
+      "id": "joinedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "spaceId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.space"
+      }
+    },
+    {
+      "id": "rmArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{user: plan.user}"
+      }
+    },
+    {
+      "id": "removeMember",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "command": "nexus.space.removeMember"
+      }
+    },
+    {
+      "id": "hasUser",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.user != \"\""
+      }
+    },
+    {
+      "id": "linksIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 400
+      }
+    },
+    {
+      "id": "guestId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.user"
+      }
+    },
+    {
+      "id": "revoke",
+      "type": "flow.callGraph",
+      "title": "Revoke review links",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "graph": "fn-approvals-revoke",
+        "inputs": [
+          {
+            "id": "guest",
+            "name": "guest",
+            "type": "string",
+            "optional": true,
+            "description": "The guest approver whose links to revoke"
+          },
+          {
+            "id": "client",
+            "name": "client",
+            "type": "string",
+            "optional": true,
+            "description": "The client whose links to revoke (a cwClient's id)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "error",
+            "name": "error",
+            "type": "string",
+            "optional": true,
+            "description": "Why it was refused"
+          },
+          {
+            "id": "links",
+            "name": "links",
+            "type": "json",
+            "optional": true,
+            "description": "The ids of the links revoked"
+          }
+        ]
+      }
+    },
+    {
+      "id": "roleIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 600
+      }
+    },
+    {
+      "id": "mayRevoke",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 1800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.revokeRole"
+      }
+    },
+    {
+      "id": "role",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"clientApprover\""
+      }
+    },
+    {
+      "id": "unGrant",
+      "type": "authz.revokeRole",
+      "title": "Client approver on the tenant",
+      "position": {
+        "x": 3400,
+        "y": 600
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "title": "Taken off",
+      "position": {
+        "x": 3060,
+        "y": 800
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "user",
+            "type": "string",
+            "description": "The guest's user id, when they had one"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "getClient",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "getContact",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "oq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "others",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "iq",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "getContact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "iq",
+        "pin": "person"
+      }
+    },
+    {
+      "from": {
+        "node": "iq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invites",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "getClient",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "pid"
+      }
+    },
+    {
+      "from": {
+        "node": "others",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clients"
+      }
+    },
+    {
+      "from": {
+        "node": "invites",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bad",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "bad",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "setArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "notKept",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "message"
+      },
+      "to": {
+        "node": "notKept",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "seq",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invList",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then1"
+      },
+      "to": {
+        "node": "invEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "invEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "invEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "invTarget",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "invEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "revokeInvite",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "invTarget",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revokeInvite",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "empty",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revokeInvite",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mq",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "mq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "membership",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "membership",
+        "pin": "records"
+      },
+      "to": {
+        "node": "joined",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then2"
+      },
+      "to": {
+        "node": "joinedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "joined",
+        "pin": "value"
+      },
+      "to": {
+        "node": "joinedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spaceId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rmArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "joinedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "removeMember",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "spaceId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "removeMember",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "rmArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "removeMember",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasUser",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then3"
+      },
+      "to": {
+        "node": "linksIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasUser",
+        "pin": "value"
+      },
+      "to": {
+        "node": "linksIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "guestId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "linksIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "revoke",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "guestId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "revoke",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "client"
+      },
+      "to": {
+        "node": "revoke",
+        "pin": "client"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayRevoke",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then4"
+      },
+      "to": {
+        "node": "roleIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mayRevoke",
+        "pin": "value"
+      },
+      "to": {
+        "node": "roleIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "roleIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "unGrant",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "guestId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "unGrant",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "role",
+        "pin": "value"
+      },
+      "to": {
+        "node": "unGrant",
+        "pin": "role"
+      }
+    },
+    {
+      "from": {
+        "node": "seq",
+        "pin": "then5"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "guestId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "user"
+      }
+    }
+  ]
+}

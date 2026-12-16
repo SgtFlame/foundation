@@ -572,3 +572,9 @@ The Git test server's `tag` control operation raises tag pushes (`GitConnector.m
 ## Changed in forge 68u-1: consent topics on the join page
 
 An invite may name the Go to market app's consent topics it asks about: `nexus.invite.create {topics}` (at most 10 `gtmTopic` ids) keeps them on `nexusInvite.topics`. The join page (`nexus/public`) reads them through `Deps.Topics` (`gtmjoin.Topics`, retired topics left out) and shows a checkbox each, unticked, in the code step (`Card.Topics`). The join request takes `visitor` and `page` (the `axv` and `axp` the tracking snippet put on the link; a visitor must match `[A-Za-z0-9_-]{16,64}`, a page is kept only as an `http(s)` address without query or fragment) and `consents` (only topics the invite asks about count). After a join or a request to join that came with a visitor or a ticked topic, the page calls `Deps.Joined` (`gtmjoin.Record`, `GTM.md` › *Changed in forge 68u-1*); a failure there never fails the join.
+
+## Changed in forge 66g-1: client spaces, moderators' channels, quiet invites
+
+- **`client` template**: `general` (chat), `approvals` and `reports` (posts with `announcements`), `team` (a moderators' channel) and a document saying where things are; the clients app makes client spaces from it (`Clients.md` › *Changed in forge 66g-1*).
+- **`channel.create {moderators: true}`** makes a moderators' channel in a space (private, `moderators` set, as 68f-2's template channels are); `onSpaceChannel` makes the space's owner and moderators members with the member role on it, and nobody else. Later moderators join it through `onSpaceMember` as before.
+- **Quiet invites**: `invite.create {quiet: true}` on a personal invite makes it with status `ready`, which `onInvite` does not mail; its inviter mails the link from their own mailbox. *Join link address* (`nexus.joinUrl`, any graph) gives `https://<first guest host>/join/<token>`, or a problem when no guest host is set.

@@ -129,3 +129,5 @@ What is built. Each document describes a feature as it works now, with what was 
 | [Nexus.md](Nexus.md) › *Changed in forge 68k-1* | Direct messages in spaces: `nexus.dm.start`, `dms` per space and community, `nexusUserBlock`, reports of direct messages to the space's moderators |
 | [Nexus.md](Nexus.md) › *Changed in forge 68t-1* | Quoting a library file: `docQuote` on messages, `nexus.quote` finding the passage again (*Changed since quoted*), the warning, `mui.markdown`'s `highlight` and `select` |
 | [Nexus.md](Nexus.md) › *Changed in forge 68p-1* | Changelog channels: a posts channel following a repository, keyed drafts per tag or merged pull request by an editable writer, held for a moderator (`nexus.changelog.publish`) |
+| [Clients.md](Clients.md) › *Changed in forge 66g-1* | Client spaces shared with the client: the `client` template, *Open to client*, approvers invited from the freelancer's mailbox by quiet Nexus invites, removing approvers and ending a client |
+| [Nexus.md](Nexus.md) › *Changed in forge 66g-1* | The client space template, moderators' channels made by `channel.create`, quiet invites mailed by their inviter and *Join link address* |

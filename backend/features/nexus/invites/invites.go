@@ -17,6 +17,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
 	"github.com/nats-io/nats.go/jetstream"
@@ -28,6 +29,8 @@ const (
 	MailID = "nexus.inviteMail"
 	// LeaveID is Leave tenant (forge 68c-2).
 	LeaveID = "nexus.leaveTenant"
+	// JoinURLID is Join link address (forge 66g-1).
+	JoinURLID = "nexus.joinUrl"
 	// AppID is the only app whose graphs may use them.
 	AppID = "nexus"
 )
@@ -316,6 +319,31 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				return nil, "", err
 			}
 			return cognition.Values{"left": left}, cognition.Then, nil
+		},
+	})
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: JoinURLID, Source: "nexus", Order: 995}, Title: "Join link address", Category: "Messaging",
+		Description: "The address a personal invite's link opens (forge 66g-1): the first guest host followed by /join/<token>, for an inviter who mails a quiet invite's link from their own mailbox. Gives problem, and an empty url, when the token is empty or no guest host is set.",
+		Example:     "Join link address of the quiet invite's token, then put url in the email",
+		Tags:        []string{"invite", "join", "link", "url", "guest"},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{cognition.DataPin("token", "Token", "string", "The invite's token")},
+			Out: []cognition.Pin{
+				cognition.DataPin("url", "Address", "string", "The join page's full address, or empty"),
+				cognition.DataPin("problem", "Problem", "string", "Why there is no address, or empty"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			token, _ := cognition.Get[string](in, "token")
+			token = strings.TrimSpace(token)
+			if token == "" {
+				return cognition.Values{"url": "", "problem": "the invite has no token"}, "", nil
+			}
+			hosts := identity.GuestHosts(x.Context())
+			if len(hosts) == 0 {
+				return cognition.Values{"url": "", "problem": "no guest host is set, so invites have no address"}, "", nil
+			}
+			return cognition.Values{"url": JoinURL(hosts, token), "problem": ""}, "", nil
 		},
 	})
 }

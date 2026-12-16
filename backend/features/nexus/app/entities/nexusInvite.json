@@ -161,6 +161,10 @@
           "name": "Sent"
         },
         {
+          "id": "ready",
+          "name": "Ready"
+        },
+        {
           "id": "added",
           "name": "Added"
         },
@@ -169,7 +173,7 @@
           "name": "Not sent"
         }
       ],
-      "description": "open for an open invite; a personal one is sending, then sent (mailed), added (the address was a member's of the tenant, added at once) or failed (see error)"
+      "description": "open for an open invite; a personal one is sending, then sent (mailed), added (the address was a member's of the tenant, added at once) or failed (see error); ready for a quiet one (forge 66g-1), whose link its inviter mails"
     },
     {
       "id": "member",
