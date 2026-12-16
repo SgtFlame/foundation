@@ -2164,3 +2164,15 @@ Later parts must: post a message a posts or chat list shows with `parent: ""` (t
 Built for forge 66g-1 (`documentation/Clients.md` › *Changed in forge 66g-1*): the Nexus `client` space template, moderators' channels from `channel.create {moderators}` (taken by the space's owner and moderators through `onSpaceChannel`), quiet personal invites (`invite.create {quiet}`, status `ready`) and *Join link address* (`nexus.joinUrl`); in the clients app `cwClient.spaceOpen` and `reviewerContacts`, `clients.openSpace`, `clients.inviteToSpace`, `clients.removeApprover`, `clients.end` with the `client.end` command and the `clients-endGuests` job.
 
 Later parts must: post into a client's space only when `spaceOpen` is set, in the channel `<space>-approvals` or `<space>-reports`, and find a contact's guest user through `cwClient.reviewerContacts`.
+
+### Part 66g-2: approval cards in the space
+
+Built for forge 66g-2 (`documentation/Approvals.md` and `Nexus.md` › *Changed in forge 66g-2*): `approvals.request.ask` enqueues the keyed `approvals-postCard` job (one per group, as the asker), which posts a record card in the client's `<space>-approvals` channel, or the `gtm` setting `approvalsChannel` for a subject of no client, replying in the earlier card's thread when a subject is asked again; the `approvals.card` and `nexus.card` queries (guests may hold both); a person's `nexus.message.post` may carry a record card `{entity, id, view}`. Later parts draw the cards (66g-4) and post reports and connect requests the same way (66g-3). Tested by forge crm `TestApprovalCards`.
+
+### Part 66g-3: reports, connect requests and the overview in the space
+
+Built for forge 66g-3 (`documentation/Approvals.md` › *Changed in forge 66g-3*): `clients.sendReport` and `clients.askConnect` post keyed record cards (`apprShare`, `apprConnect`) in an open client space's reports and general channels; the guest routes under `/api/v1/guest/approvals/<tenant>/` download a shared report and connect an account from a card (`approvals/public` `Deps.Guest`); `approvals.overview` gives a space's overview as the reader may read it; the review page links to the space (*Join your space*, *Open your space*). Tested by approvals/public `TestSpaceRoutes` and forge crm `TestApprovalCards`, `TestClientReports`.
+
+### Part 66g-4: the record cards drawn
+
+Built for forge 66g-4 (`documentation/Approvals.md` › *Changed in forge 66g-4*): `approvals.card` items carry the `version` a decision names and the deciders' names; *Open link* and *Download* take a path of this site (`ServerUI.md`). Forge's Messaging draws the cards. Tested by forge crm `TestApprovalCards`, `TestClientReports`.
