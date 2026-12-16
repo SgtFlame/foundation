@@ -1,0 +1,1 @@
+| [Approvals.md](Approvals.md) › *Changed in forge 66g-2* | Approval cards in the client's space: one keyed card per request group, `approvals.card`, `askAgain` replies in the card's thread, the `gtm` setting `approvalsChannel` |

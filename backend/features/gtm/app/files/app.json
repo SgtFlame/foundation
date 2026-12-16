@@ -1035,6 +1035,11 @@
           "type": "boolean",
           "title": "Wait for consent",
           "description": "The snippet keeps no cookie and sends nothing until the site's consent banner calls axiom('consent', true) (or sets window.axiomConsent = true); turn off only where no consent is needed"
+        },
+        "approvalsChannel": {
+          "type": "string",
+          "title": "Approvals channel",
+          "description": "The Messaging channel (its id) where approvals of your own marketing are posted as cards, for a post, item or page of no client (forge 66g-2); empty: none. A client's approvals go to its own space."
         }
       }
     },
