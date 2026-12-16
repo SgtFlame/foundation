@@ -578,3 +578,8 @@ An invite may name the Go to market app's consent topics it asks about: `nexus.i
 - **`client` template**: `general` (chat), `approvals` and `reports` (posts with `announcements`), `team` (a moderators' channel) and a document saying where things are; the clients app makes client spaces from it (`Clients.md` › *Changed in forge 66g-1*).
 - **`channel.create {moderators: true}`** makes a moderators' channel in a space (private, `moderators` set, as 68f-2's template channels are); `onSpaceChannel` makes the space's owner and moderators members with the member role on it, and nobody else. Later moderators join it through `onSpaceMember` as before.
 - **Quiet invites**: `invite.create {quiet: true}` on a personal invite makes it with status `ready`, which `onInvite` does not mail; its inviter mails the link from their own mailbox. *Join link address* (`nexus.joinUrl`, any graph) gives `https://<first guest host>/join/<token>`, or a problem when no guest host is set.
+
+## Changed in forge 66g-2: record cards
+
+- A person's `nexus.message.post` may now carry a **record card** `{entity, id, view}` (ids of letters, digits, `-` and `_`; `view` names the query that draws it); any other card from a person is still dropped, and `nexusMessage`'s create rule allows a person's card only with those keys. A record card holds no data of its own, so it shows nothing a reader could not read.
+- **`nexus.card {message}`** (guests may hold it) gives a message's card and whether the reader may read its record, as their own grants and row rules allow: `{found, shared, entity, id, view, title, record}`; `shared: false` is drawn as *Not shared with you*. The view's own query (the approvals app's `approvals.card`, forge 66g-2) gives the rest.

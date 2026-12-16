@@ -1,0 +1,353 @@
+{
+  "id": "qry-approvals-card",
+  "name": "card",
+  "description": "An approval card (forge 66g-2), params {request}: the group the request was asked in, as the reader may read it: {shared (false when the reader may read none of it: the card shows Not shared with you), group, title, requestedBy, due, status (waiting, approved, changes or stale: approved when every subject's latest request is), items [{request, entity, record, title, shown, version (the latest request's version, which a decision names), status, rule, approvers, approvedBy, note, mine (the reader is asked to decide it), latest (the subject's latest request, which a card follows after askAgain), decisions [{by, byName, verdict, comment, at}]}], requestedByName}, kept current. Drawn by the Messaging clients for a message whose card is {entity: apprRequest, id, view: approvals.card}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:approvals",
+  "spec": {
+    "query": "card",
+    "title": "An approval card",
+    "description": "An approval card (forge 66g-2), params {request}: the request's group as the reader may read it, with each subject's latest request and its decisions; shared false when the reader may read none of it",
+    "params": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "string",
+          "description": "A request of the group, the id the card names"
+        }
+      },
+      "required": [
+        "request"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "request",
+            "name": "request",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprRequest\", where: {_id: string(request ?? \"\") == \"\" ? \"none\" : string(request)}, limit: 1}"
+      }
+    },
+    {
+      "id": "req",
+      "type": "records.query",
+      "title": "The request",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "gq",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprRequest\", where: {group: len(rows ?? []) == 0 ? \"none\" : string(rows[0].group ?? rows[0]._id)}, expand: [\"requestedBy\"], limit: 100}"
+      }
+    },
+    {
+      "id": "grp",
+      "type": "records.query",
+      "title": "Its group",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "lq",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprRequest\", filter: {field: \"record\", op: \"in\", value: len(rows ?? []) == 0 ? [\"none\"] : uniq(map(rows, string(#.record ?? \"\")))}, limit: 500}"
+      }
+    },
+    {
+      "id": "lat",
+      "type": "records.query",
+      "title": "Every request for its subjects (askAgain makes later ones)",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "pick",
+      "type": "data.expression",
+      "title": "Each subject's latest request",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let every = rows ?? [];\nmap(group ?? [], let g = #; let same = sortBy(filter(every, string(#.entity ?? \"\") == string(g.entity ?? \"\") \u0026\u0026 string(#.record ?? \"\") == string(g.record ?? \"\")), string(#._createdAt ?? \"\")); len(same) == 0 ? g : last(same))"
+      }
+    },
+    {
+      "id": "dq",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprDecision\", filter: {field: \"request\", op: \"in\", value: len(latest ?? []) == 0 ? [\"none\"] : map(latest, string(#._id))}, expand: [\"by\"], limit: 1000}"
+      }
+    },
+    {
+      "id": "dec",
+      "type": "records.query",
+      "title": "Their decisions",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let g = group ?? [];\nlet l = latest ?? [];\nlet ds = decisions ?? [];\nlet head = len(g) == 0 ? nil : sortBy(g, string(#._createdAt ?? \"\"))[0];\nlet items = map(g, let r = #; let lt = l[#index]; {request: string(r._id), entity: string(r.entity ?? \"\"), record: string(r.record ?? \"\"), title: string(lt.title ?? r.title ?? \"\"), shown: string(lt.shown ?? \"\"), version: lt.version ?? 0, status: string(lt.status ?? \"waiting\"), rule: string(lt.rule ?? \"any\"), approvers: map(lt.approvers ?? [], string(#)), approvedBy: map(lt.approvedBy ?? [], string(#)), note: string(lt.note ?? \"\"), mine: me in map(lt.approvers ?? [], string(#)), latest: string(lt._id), decisions: map(sortBy(filter(ds, string(#.request ?? \"\") == string(lt._id) \u0026\u0026 string(#.outcome ?? \"\") != \"refused\"), string(#._createdAt ?? \"\")), ({by: string(#.by ?? \"\"), byName: string(#._expanded?.by?._title ?? \"\"), verdict: string(#.verdict ?? \"\"), comment: string(#.comment ?? \"\"), at: #._createdAt}))});\nlet sts = map(items, #.status);\nlen(g) == 0 ? {shared: false} :\n{shared: true, group: string(head.group ?? head._id), title: len(g) == 1 ? string(items[0].title) : string(items[0].title) + \" and \" + string(len(g) - 1) + \" more\", requestedBy: string(head.requestedBy ?? \"\"), requestedByName: string(head._expanded?.requestedBy?._title ?? \"\"), due: head.due,\n status: all(sts, # == \"approved\") ? \"approved\" : any(sts, # == \"changes\") ? \"changes\" : any(sts, # == \"waiting\") ? \"waiting\" : any(sts, # == \"stale\") ? \"stale\" : \"withdrawn\",\n items: items}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "request"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "request"
+      }
+    },
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "req",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "req",
+        "pin": "records"
+      },
+      "to": {
+        "node": "gq",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "gq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grp",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "grp",
+        "pin": "records"
+      },
+      "to": {
+        "node": "lq",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "lq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lat",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "lat",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "grp",
+        "pin": "records"
+      },
+      "to": {
+        "node": "pick",
+        "pin": "group"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dq",
+        "pin": "latest"
+      }
+    },
+    {
+      "from": {
+        "node": "dq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dec",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "grp",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "group"
+      }
+    },
+    {
+      "from": {
+        "node": "pick",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "latest"
+      }
+    },
+    {
+      "from": {
+        "node": "dec",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "decisions"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "out",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

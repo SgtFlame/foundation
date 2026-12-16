@@ -1,0 +1,3 @@
+### Part 66g-2: approval cards in the space
+
+Built for forge 66g-2 (`documentation/Approvals.md` and `Nexus.md` › *Changed in forge 66g-2*): `approvals.request.ask` enqueues the keyed `approvals-postCard` job (one per group, as the asker), which posts a record card in the client's `<space>-approvals` channel, or the `gtm` setting `approvalsChannel` for a subject of no client, replying in the earlier card's thread when a subject is asked again; the `approvals.card` and `nexus.card` queries (guests may hold both); a person's `nexus.message.post` may carry a record card `{entity, id, view}`. Later parts draw the cards (66g-4) and post reports and connect requests the same way (66g-3). Tested by forge crm `TestApprovalCards`.

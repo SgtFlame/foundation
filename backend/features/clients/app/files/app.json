@@ -153,7 +153,7 @@
       "graph": "fn-clients-askConnect",
       "title": "Ask a client to connect an account",
       "effect": "write",
-      "description": "Asks a client to sign their own account in from their review link (args {client, network: facebook|instagram, guest?: a reviewer's user id, the client's first reviewer when left out}), as the caller: makes a tenant connection for the network, keeps it on the client as a waiting account, and asks the reviewer through the approvals app; once they sign in, the account is read and its counts follow. Needs the approvals app and an invited reviewer. Gives the connection's and the request's ids"
+      "description": "Asks a client to sign their own account in from their review link (args {client, network: facebook|instagram, guest?: a reviewer's user id, the client's first reviewer when left out}), as the caller: makes a tenant connection for the network, keeps it on the client as a waiting account, and asks the reviewer through the approvals app; once they sign in, the account is read and its counts follow. Needs the approvals app and an invited reviewer. Gives the connection's and the request's ids; since forge 66g-3 also posted as a connect card in the client's space (general channel) when it is open to them"
     },
     {
       "name": "accounts",
@@ -181,7 +181,7 @@
       "graph": "fn-clients-sendReport",
       "title": "Send a monthly report to the client",
       "effect": "external",
-      "description": "Sends a client their monthly report (args {report: a cwReport's id, note?}), as the caller: refused while its page holds suggestions; shares the page as it is now with the client's reviewers on their review pages (to read, print or download as Word), marks the report sent so its numbers never change, and emails each approver a fresh review link. Gives the share's id and the emails that did not go"
+      "description": "Sends a client their monthly report (args {report: a cwReport's id, note?}), as the caller: refused while its page holds suggestions; shares the page as it is now with the client's reviewers on their review pages (to read, print or download as Word), marks the report sent so its numbers never change, and emails each approver a fresh review link. Gives the share's id and the emails that did not go; since forge 66g-3 also posted as a card in the client's space (reports channel) when it is open to them"
     },
     {
       "name": "openSpace",

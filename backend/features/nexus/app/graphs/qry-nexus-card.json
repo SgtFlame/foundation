@@ -1,0 +1,226 @@
+{
+  "id": "qry-nexus-card",
+  "name": "card",
+  "description": "A record card's record (forge 66g-2), params {message}: the card a message holds ({entity, id, view}) and whether the reader may read its record, as their own grants and row rules allow: {found (the message has a card), shared (false: the card shows Not shared with you), entity, id, view, title (the record's title), record}, kept current. A card's own view query (such as approvals.card) draws the rest.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "query": "card",
+    "title": "A message's record card",
+    "description": "A message's record card (forge 66g-2), params {message}: {found, shared, entity, id, view, title, record} as the reader may read the record; shared false when they may not",
+    "params": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "description": "The message's id"
+        }
+      },
+      "required": [
+        "message"
+      ]
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "message",
+            "name": "message",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusMessage\", where: {_id: string(message ?? \"\") == \"\" ? \"none\" : string(message)}, limit: 1}"
+      }
+    },
+    {
+      "id": "msgs",
+      "type": "records.query",
+      "title": "The message, as the reader may read it",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "msg",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "len(rows ?? []) == 0 ? nil : rows[0]"
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: string(m?.card?.entity ?? \"\") matches \"^[A-Za-z][A-Za-z0-9_]{0,63}$\" ? string(m.card.entity) : \"nexusMessage\", where: {_id: string(m?.card?.id ?? \"\") == \"\" ? \"none\" : string(m.card.id)}, limit: 1}"
+      }
+    },
+    {
+      "id": "rec",
+      "type": "records.query",
+      "title": "The record, as the reader may read it",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let c = m?.card;\nlet r = len(rows ?? []) == 0 ? nil : rows[0];\nc == nil || string(c?.entity ?? \"\") == \"\" ? {found: false, shared: false} :\n{found: true, shared: r != nil, entity: string(c.entity), id: string(c.id ?? \"\"), view: string(c.view ?? \"\"), title: r == nil ? \"\" : string(r._title ?? \"\"), record: r}"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "message"
+      },
+      "to": {
+        "node": "mq",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "mq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msgs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "msgs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rec",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "value"
+      },
+      "to": {
+        "node": "out",
+        "pin": "m"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

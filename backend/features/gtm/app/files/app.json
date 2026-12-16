@@ -1085,6 +1085,11 @@
           "type": "string",
           "title": "Privacy policy address",
           "description": "An https address of your privacy policy, linked from the consent banner"
+        },
+        "approvalsChannel": {
+          "type": "string",
+          "title": "Approvals channel",
+          "description": "The Messaging channel (its id) where approvals of your own marketing are posted as cards, for a post, item or page of no client (forge 66g-2); empty: none. A client's approvals go to its own space."
         }
       }
     },
