@@ -172,6 +172,42 @@
         "kind": "reply",
         "app": "nexus"
       }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 900,
+        "y": 500
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(post?.channel ?? \"\") == \"\" ? \"none\" : string(post.channel)"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "position": {
+        "x": 1150,
+        "y": 500
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "scope",
+      "type": "data.expression",
+      "position": {
+        "x": 1400,
+        "y": 500
+      },
+      "title": "The space a person sets a push level for (forge 68l-1)",
+      "config": {
+        "type": "string",
+        "expr": "let c = chan; c == nil ? \"\" : string(c.space ?? \"\") != \"\" ? \"nexusSpace:\" + string(c.space) : string(c.dmSpace ?? \"\") != \"\" ? \"nexusSpace:\" + string(c.dmSpace) : \"nexusChannel:\" + cid"
+      }
     }
   ],
   "edges": [
@@ -403,6 +439,56 @@
       "to": {
         "node": "notify",
         "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "scope",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "scope",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "scope",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "scope"
       }
     }
   ]

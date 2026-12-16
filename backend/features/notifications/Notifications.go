@@ -61,6 +61,9 @@ type Notification struct {
 	// Subject is the record it is about, when there is one: a recipient
 	// who may not read it is not notified (forge 26e).
 	Subject *Subject `json:"subject,omitempty"`
+	// Scope is what a person sets a push level for (forge 68l-1), such as
+	// nexusSpace:<id>: their browsers get it at that scope's level.
+	Scope string `json:"scope,omitempty"`
 	// Action is one button the recipient may press (forge 49c-2), such as
 	// Done on a step given to them: a command of the sending app, sent as
 	// the recipient, so it decides as for anything they send.
@@ -270,6 +273,11 @@ func Notify(args features.ServiceArgs, d Deps, n Notification) ([]string, *featu
 	as := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipal(p.TenantID), Meta: args.Meta}
 	ids := []string{}
 	seen := map[string]bool{}
+	// what goes to the recipients' browsers (forge 68l-1): every
+	// notification made now or before, since a push not sent before is
+	// sent now and one sent is not sent again
+	out := Push{Tenant: p.TenantID, App: n.App, Kind: n.Kind, Scope: n.Scope, Title: n.Title, Body: n.Body, Link: n.Link, Key: n.Key}
+	defer func() { pushOn(ctx, out) }()
 	for _, to := range n.Recipients {
 		to = strings.TrimSpace(to)
 		if to == "" || to == "0" || seen[to] {
@@ -288,6 +296,7 @@ func Notify(args features.ServiceArgs, d Deps, n Notification) ([]string, *featu
 		key := data.Key(Entity, id)
 		if v, ok, _ := d.Projections.Get(ctx, p.TenantID, data.Projector, key); ok && v.Value != nil {
 			ids = append(ids, id) // sent before
+			out.To = append(out.To, PushTarget{User: to, Record: id})
 			continue
 		}
 		values := map[string]any{"recipient": to, "app": n.App, "kind": n.Kind, "title": n.Title, "body": n.Body, "link": n.Link, "key": n.Key, "read": false}
@@ -300,11 +309,13 @@ func Notify(args features.ServiceArgs, d Deps, n Notification) ([]string, *featu
 			// Made meanwhile by another process: the same notification
 			if v, ok, _ := d.Projections.Get(ctx, p.TenantID, data.Projector, key); ok && v.Value != nil {
 				ids = append(ids, id)
+				out.To = append(out.To, PushTarget{User: to, Record: id})
 				continue
 			}
 			return ids, &res.Common
 		}
 		ids = append(ids, id)
+		out.To = append(out.To, PushTarget{User: to, Record: id})
 	}
 	return ids, nil
 }

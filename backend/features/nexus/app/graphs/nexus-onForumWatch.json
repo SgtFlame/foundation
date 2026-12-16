@@ -220,6 +220,19 @@
         "kind": "forum",
         "app": "nexus"
       }
+    },
+    {
+      "id": "scope",
+      "type": "data.expression",
+      "position": {
+        "x": 1400,
+        "y": 500
+      },
+      "title": "The space a person sets a push level for (forge 68l-1)",
+      "config": {
+        "type": "string",
+        "expr": "let c = chan; c == nil ? \"\" : string(c.space ?? \"\") != \"\" ? \"nexusSpace:\" + string(c.space) : string(c.dmSpace ?? \"\") != \"\" ? \"nexusSpace:\" + string(c.dmSpace) : \"nexusChannel:\" + cid"
+      }
     }
   ],
   "edges": [
@@ -521,6 +534,36 @@
       "to": {
         "node": "notify",
         "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "scope",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "scope",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "scope",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "scope"
       }
     }
   ]

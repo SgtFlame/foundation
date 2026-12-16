@@ -98,6 +98,7 @@ var Allow = []Row{
 	{Package: "features/identity/guest", Owner: "identity", Storage: "application DB; guests' codes, keys and rates (services KV)", Imports: []string{gormImp, jsImp}},
 	{Package: "features/mailbulk/pace", Owner: "mailbulk", Storage: "daily caps and pace per connection (tenant KV)", Imports: []string{jsImp}},
 	{Package: "features/nexus/invites", Owner: "nexus", Storage: "open invites' codes (services KV nexus_invite_codes)", Imports: []string{jsImp}},
+	{Package: "features/notifications/push", Owner: "notifications", Storage: "people's push browsers, settings and sent keys (services KV push_*), the PUSH work queue", Imports: []string{jsImp}},
 	{Package: "features/web/search", Owner: "web", Storage: "search cache (tenant KV)", Imports: []string{jsImp}},
 	{Package: "features/wiring", Owner: "serve (wiring)", Storage: "hands features their stores", Imports: []string{gormImp, jsImp}},
 	{Package: "features/workflows/hooks", Owner: "workflows", Storage: "workflow webhooks' rate limits (tenant KV)", Imports: []string{jsImp}},
