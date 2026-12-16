@@ -2194,3 +2194,7 @@ Built for forge 66g-3 (`documentation/Approvals.md` › *Changed in forge 66g-3*
 ### Part 66g-4: the record cards drawn
 
 Built for forge 66g-4 (`documentation/Approvals.md` › *Changed in forge 66g-4*): `approvals.card` items carry the `version` a decision names and the deciders' names; *Open link* and *Download* take a path of this site (`ServerUI.md`). Forge's Messaging draws the cards. Tested by forge crm `TestApprovalCards`, `TestClientReports`.
+
+### Part 68l-1: web push
+
+Built for forge 68l-1 (`documentation/Notifications.md` › *Built in forge 68l-1*): `notifications/push` sends Web Push (RFC 8030, 8291, 8292) from the services account's `PUSH` work queue, which `Notify` and the *Push* node (`notify.push`) hand on to; a person's browsers (`push_subscriptions`), levels per space and quiet hours (`push_prefs`) are the same in every tenant, kept by the `push.*` calls and read by `push.settings`; each browser gets a notification once (`push_sent`) and a 410 drops it. The deployment's VAPID key is the `webpush` section's secret, made on first use. Nexus scopes its notifications by space and pushes each message (kind `message`, only at *All*) and direct message (kind `dm`). Later parts: 68l-2 subscribes the guest and Axiom clients and shows the levels. Tested by `TestWebPush`, `TestLevelsAndQuietHours`, `TestBusyServiceRetries`, `TestOnlyPushServices`, `TestPublishAndServe` and nexus `TestPushes`.
