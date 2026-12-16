@@ -20,6 +20,12 @@ npm i -g playwright@1.64.1
 playwright install chromium   # only if ~/.cache/ms-playwright has no chromium-1248
 ```
 
+## Azure
+
+```bash
+curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash
+```
+
 ## Backend
 
 `backend/scripts/build.sh` installs what it needs on first use, but these can be installed ahead of time:
