@@ -206,6 +206,11 @@ wait_serve() {
   for (( i = 0; i < ${HOST_WAIT_TRIES:-90}; i++ )); do
     state=$(curl -fsS "$1/api/v1/bootstrap/status" 2>/dev/null | jq -r '.state // empty' 2>/dev/null) || state=""
     [[ "$state" == ready ]] && return 0
+    # A server that failed and restarted is sealed again: unlock it now
+    # rather than wait for the timer.
+    if [[ "$state" == sealed ]] && (( i % 10 == 5 )); then
+      systemctl start axiom-unlock.service >/dev/null 2>&1 || true
+    fi
     sleep "${HOST_WAIT_SECONDS:-2}"
   done
   die "the server is ${state:-not answering}, not ready (journalctl -u axiom-unlock; lxc exec axiom -- journalctl -u axiom-serve)"
