@@ -51,8 +51,10 @@ The frontend points, with where each was built:
 | `chat.contextSettings` | ChatContextSettingsContributor: a control in the chat settings popover | `editors/chat` | slice 4 |
 | `chat.command` | a `/slash` command in the composer | `editors/chat` | slice 4 |
 | `dashboard.widget` | a Dashboard card ([Usage.md](Usage.md)) | `editors/dashboard` | slice 5 |
-| `workbench.sideView` | a left vertical tab (Editors, Chronicles, Cognition) | workbench | slice 6 |
-| `workbench.command` | a command with a title, icon and section, listed in the Editors view | workbench | slice 6 |
+| `workbench.sideView` | a view that opens in the main menu's place (Context, Cognition) | workbench | slice 6 |
+| `workbench.command` | a command with a title, icon and section, listed in the main menu | workbench | slice 6 |
+| `workbench.menuSection` | a section of the main menu (Apps, Knowledge) | workbench | forge 89 |
+| `workbench.favoriteSource` | a list of things that can be favorites (channels, mail folders) | workbench | forge 89 |
 | `chat.clientTool` | a tool that runs in the browser ([WorkbenchContext.md](WorkbenchContext.md)) | `editors/chat` | slice 8 |
 
 **`workbench.editor`** changed the editor model:
@@ -147,3 +149,11 @@ The backend points are `config.section`, `chat.contextProvider`, `chat.roundFoll
 ## Built in slice 11
 - **`authz.resourceType`** (`authz.ResourceTypes`, server): a resource type with its actions, each with a class and where its grant is held (see [RBAC.md › Built in slice 11](RBAC.md#built-in-slice-11)). Each feature registers its types from a `ContributeAccess(reg)`, called from `serve.go` before the policy is installed. The Role Editor's matrix and the built-in roles are built from them.
 - Commands' `when` context in the Editors view is now `{ can, tenantId }`: `can` is `useCan`'s check, read with `canIn(ctx, action, resource?)` from `src/session/permissions.ts`. The `admin` flag is gone. Tenants, Users, Roles, Moderation and the Log Explorer show by permission.
+
+## Built in forge 89
+One main menu (`pages/workbench/MainMenu.tsx`) replaced slice 6's `SideBar.tsx` and Editors view.
+
+- **`workbench.menuSection`**: `{ icon, closed? }`. Its id is the name a command or side view gives as its `section`, its `order` its place, and `closed` starts it closed. Foundation contributes Apps, Knowledge, AgentOS and Administration.
+- **`workbench.sideView`** is now `{ title, icon, section, component }`: an entry of its section that opens in the menu's place with a back arrow. `width` and `collapsible` are gone. The component also gets `at`, a place inside it, from `openSideView(id, at?)` or a favorite.
+- **`workbench.sideBarItem`** components get `collapsed`; `workbench/MenuButton.tsx` fits both widths.
+- **`workbench.favoriteSource`**: `{ title, component }`, a group in the *Edit favorites* dialog. The component reads its list with its own hooks and hands `Favorite`s to its `children`.

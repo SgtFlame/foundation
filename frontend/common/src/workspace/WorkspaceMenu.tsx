@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
-  Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, IconButton,
-  ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, TextField, Tooltip,
+  Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider,
+  ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, TextField,
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
@@ -13,13 +13,14 @@ import EditIcon from '@mui/icons-material/Edit'
 import SyncIcon from '@mui/icons-material/Sync'
 import SyncDisabledIcon from '@mui/icons-material/SyncDisabled'
 import { log } from '../logging/Logger.ts'
+import { MenuButton } from '../workbench/MenuButton.tsx'
 import { nameProblem, type Workspace } from './current.ts'
 import { useWorkspace, workspaces } from './workspaceStore.ts'
 import { useWorkspaceWindows, workspaceWindows } from './windows.ts'
 
 const menuLog = log.In('workspace').Tags('menu')
 
-// The letters shown for a workspace in the narrow side bar
+// The letters shown for a workspace on its button
 export function workspaceInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w))
   const letter = (w?: string) => [...(w ?? '')].find((c) => /[\p{L}\p{N}]/u.test(c)) ?? ''
@@ -78,10 +79,10 @@ function NameDialog({ title, action, initial, list, self, onClose, onSave }: {
 
 type Asking = { kind: 'new' } | { kind: 'rename'; workspace: Workspace } | { kind: 'delete'; workspace: Workspace }
 
-// The Workspaces button in the side bar, above the account button (forge
+// The Workspaces button in the main menu, above the account button (forge
 // 16a question 6): the current workspace's initials, and a menu that
 // switches, makes, renames, duplicates, moves and deletes workspaces.
-function WorkspaceMenu() {
+function WorkspaceMenu({ collapsed }: { collapsed?: boolean }) {
   const { workspaces: list, current } = useWorkspace()
   const windows = useWorkspaceWindows()
   const unsaved = windows.mode === 'unsaved' && windows.workspace === current?.id
@@ -101,21 +102,19 @@ function WorkspaceMenu() {
   const title = current ? `Workspace: ${current.name}${unsaved ? ' (not saved in this window)' : ''}` : 'Workspaces'
   return (
     <>
-      <Tooltip title={title} placement="right">
-        <IconButton aria-label={title} aria-haspopup="menu" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: 0 }}>
-          <Box
-            sx={{
-              width: 26, height: 26, borderRadius: 1, border: 1, borderColor: 'primary.main', color: 'primary.main',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, letterSpacing: 0.3,
-            }}
-          >
-            {current ? workspaceInitials(current.name) : '…'}
-          </Box>
-          {unsaved && (
-            <Box sx={{ position: 'absolute', right: 6, top: 6, width: 8, height: 8, borderRadius: '50%', bgcolor: windows.changedElsewhere ? 'warning.main' : 'text.secondary' }} />
-          )}
-        </IconButton>
-      </Tooltip>
+      <MenuButton name={title} label={current?.name ?? 'Workspaces'} tooltip={title} popup="menu" collapsed={collapsed} onClick={(e) => setAnchor(e.currentTarget)}>
+        <Box
+          sx={{
+            width: 26, height: 26, borderRadius: 1, border: 1, borderColor: 'primary.main', color: 'primary.main',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, letterSpacing: 0.3,
+          }}
+        >
+          {current ? workspaceInitials(current.name) : '…'}
+        </Box>
+        {unsaved && (
+          <Box sx={{ position: 'absolute', right: -3, top: -3, width: 8, height: 8, borderRadius: '50%', bgcolor: windows.changedElsewhere ? 'warning.main' : 'text.secondary' }} />
+        )}
+      </MenuButton>
       <Menu
         anchorEl={anchor} open={!!anchor} onClose={close}
         anchorOrigin={{ vertical: 'top', horizontal: 'right' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}

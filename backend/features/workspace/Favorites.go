@@ -1,0 +1,161 @@
+package workspace
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/live"
+)
+
+const (
+	// EventFavorites is a workspace's favorites changed: {favorites}, all of them.
+	EventFavorites = "favorites"
+	// EventMenu is how its main menu is shown changed: {menu}, all of it.
+	EventMenu = "menu"
+	// MaxFavorites is the most favorites a workspace may have.
+	MaxFavorites = 100
+)
+
+// Favorite is one entry at the top of a workspace's main menu (forge 89b).
+type Favorite struct {
+	// Link is what it opens, and what tells two apart: command:<id> (a
+	// workbench command), view:<id>[/<place>] (a side view), or a
+	// workbench: link to a subject.
+	Link string `json:"link"`
+	// Title is what it was called when it was added.
+	Title string `json:"title"`
+	// Icon is an icon's name, for what has none of its own.
+	Icon string `json:"icon,omitempty"`
+}
+
+// Menu is how a workspace's main menu is shown (forge 89a).
+type Menu struct {
+	// Collapsed is the menu narrowed to an icon per section.
+	Collapsed bool `json:"collapsed,omitempty"`
+	// Open holds the sections the person opened or closed, by name; the
+	// others are as the menu starts them.
+	Open map[string]bool `json:"open,omitempty"`
+}
+
+func (f Favorite) problem() []live.Problem {
+	_, rest, found := strings.Cut(f.Link, ":")
+	known := strings.HasPrefix(f.Link, "command:") || strings.HasPrefix(f.Link, "view:") || strings.HasPrefix(f.Link, "workbench:")
+	switch {
+	case !found || !known || rest == "" || len(f.Link) > 500:
+		return problem("bad_favorite", "args.link", "a favorite's link is command:<id>, view:<id>/<place> or a workbench: link, at most 500 bytes", "")
+	case strings.TrimSpace(f.Title) == "" || utf8.RuneCountInString(f.Title) > 200 || len(f.Icon) > 60:
+		return problem("bad_favorite", "args.title", "a favorite needs a title of at most 200 characters, and an icon's name of at most 60", "")
+	}
+	return nil
+}
+
+type decide = func(live.Decision, Workspace, bool) ([]live.NewEvent, []live.Problem)
+
+// contributeMenu registers workspace.favorite and workspace.menu. Each takes
+// one change rather than the whole and a version, and its event leaves the
+// version as it is, so it never undoes another window's and never makes a
+// save of the layout or context stale.
+func contributeMenu(register func(live.Command, decide), missing func(live.Decision) []live.Problem) {
+	register(live.Command{
+		Descriptor: extensions.Descriptor{ID: "workspace.favorite"}, Title: "Change a workspace's favorites", NoTool: true,
+		Description: "Adds a favorite to the top of a workspace's main menu, removes one, or moves one to a place in the list, 0 the top (forge 89b). Favorites are told apart by link: adding one already there, or removing or moving one that is not, changes nothing.",
+		Args: json.RawMessage(`{"type":"object","properties":{
+  "action":{"type":"string","enum":["add","remove","move"],"description":"What to do with the favorite"},
+  "link":{"type":"string","description":"command:<id>, view:<id>/<place>, or a workbench: link to a subject"},
+  "title":{"type":"string","description":"add: what it is called"},
+  "icon":{"type":"string","description":"add: an icon's name"},
+  "position":{"type":"integer","minimum":0,"description":"move: its place in the list, from 0 at the top"}},"required":["action","link"]}`),
+		Examples: []json.RawMessage{json.RawMessage(`{"action":"add","link":"command:open-chat","title":"Chat"}`), json.RawMessage(`{"action":"move","link":"command:open-chat","position":0}`)},
+		Events:   []string{EventFavorites},
+	}, func(d live.Decision, w Workspace, exists bool) ([]live.NewEvent, []live.Problem) {
+		if !exists {
+			return nil, missing(d)
+		}
+		var a struct {
+			Favorite
+			Action   string `json:"action"`
+			Position int    `json:"position"`
+		}
+		if err := json.Unmarshal(d.Args, &a); err != nil {
+			return nil, problem("", "args", err.Error(), "")
+		}
+		list := slices.Clone(w.Favorites)
+		at := slices.IndexFunc(list, func(f Favorite) bool { return f.Link == a.Link })
+		switch a.Action {
+		case "add":
+			if at >= 0 {
+				return nil, nil
+			}
+			if p := a.Favorite.problem(); p != nil {
+				return nil, p
+			}
+			if len(list) >= MaxFavorites {
+				return nil, problem("too_many_favorites", "args", fmt.Sprintf("a workspace may have at most %d favorites", MaxFavorites), "remove one first")
+			}
+			list = append(list, a.Favorite)
+		case "remove":
+			if at < 0 {
+				return nil, nil
+			}
+			list = slices.Delete(list, at, at+1)
+		case "move":
+			to := min(max(a.Position, 0), len(list)-1)
+			if at < 0 || at == to {
+				return nil, nil
+			}
+			f := list[at]
+			list = slices.Insert(slices.Delete(list, at, at+1), to, f)
+		default:
+			return nil, problem("", "args.action", "the action is add, remove or move", "")
+		}
+		return []live.NewEvent{{Type: EventFavorites, Data: change{Favorites: &list}}}, nil
+	})
+
+	register(live.Command{
+		Descriptor: extensions.Descriptor{ID: "workspace.menu"}, Title: "Save how a workspace's main menu is shown", NoTool: true,
+		Description: "Collapses or expands the main menu in a workspace, and opens or closes its sections (forge 89a). Only what is named changes.",
+		Args: json.RawMessage(`{"type":"object","properties":{
+  "collapsed":{"type":"boolean","description":"Narrowed to an icon per section"},
+  "open":{"type":"object","additionalProperties":{"type":"boolean"},"description":"Sections by name, true open and false closed"}}}`),
+		Examples: []json.RawMessage{json.RawMessage(`{"collapsed":true}`), json.RawMessage(`{"open":{"Forge":true}}`)},
+		Events:   []string{EventMenu},
+	}, func(d live.Decision, w Workspace, exists bool) ([]live.NewEvent, []live.Problem) {
+		if !exists {
+			return nil, missing(d)
+		}
+		var a struct {
+			Collapsed *bool           `json:"collapsed"`
+			Open      map[string]bool `json:"open"`
+		}
+		if err := json.Unmarshal(d.Args, &a); err != nil {
+			return nil, problem("", "args", err.Error(), "")
+		}
+		var was, menu Menu
+		if w.Menu != nil {
+			was = *w.Menu
+		}
+		menu = Menu{Collapsed: was.Collapsed, Open: map[string]bool{}}
+		maps.Copy(menu.Open, was.Open)
+		if a.Collapsed != nil {
+			menu.Collapsed = *a.Collapsed
+		}
+		for name, open := range a.Open {
+			if name == "" || len(name) > 100 {
+				return nil, problem("", "args.open", "a section's name is 1 to 100 bytes", "")
+			}
+			menu.Open[name] = open
+		}
+		if len(menu.Open) > 100 {
+			return nil, problem("", "args.open", "a menu may have at most 100 sections", "")
+		}
+		if w.Menu != nil && menu.Collapsed == was.Collapsed && maps.Equal(menu.Open, was.Open) {
+			return nil, nil
+		}
+		return []live.NewEvent{{Type: EventMenu, Data: change{Menu: &menu}}}, nil
+	})
+}

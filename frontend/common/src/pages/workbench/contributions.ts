@@ -1,15 +1,13 @@
-import { lazy } from 'react'
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings'
 import AppsIcon from '@mui/icons-material/Apps'
+import LibraryBooksIcon from '@mui/icons-material/LibraryBooks'
+import SmartToyIcon from '@mui/icons-material/SmartToy'
 import { extensions } from '../../workbench/extensions/index.ts'
-import { sideViews } from '../../workbench/points.ts'
+import { menuSections } from '../../workbench/points.ts'
 
-extensions.contribute(sideViews, {
-  id: 'editors',
-  source: 'workbench',
-  order: 100,
-  title: 'Editors',
-  icon: AppsIcon,
-  width: 220,
-  collapsible: true,
-  component: lazy(() => import('./EditorsView.tsx')),
-})
+// The main menu's sections, after Favorites; an app adds its own between
+const source = 'workbench'
+extensions.contribute(menuSections, { id: 'Apps', source, order: 100, icon: AppsIcon })
+extensions.contribute(menuSections, { id: 'Knowledge', source, order: 200, icon: LibraryBooksIcon })
+extensions.contribute(menuSections, { id: 'AgentOS', source, order: 300, icon: SmartToyIcon })
+extensions.contribute(menuSections, { id: 'Administration', source, order: 900, icon: AdminPanelSettingsIcon, closed: true })

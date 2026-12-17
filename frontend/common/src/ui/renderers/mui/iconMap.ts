@@ -369,7 +369,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   search_off: SearchOffIcon,
 }
 
-// An icon by name, as a component for places that take one (the Editors view)
+// An icon by name, as a component for places that take one (the main menu)
 export function iconComponent(name?: string): ComponentType<{ fontSize?: 'small' | 'medium' }> {
   const Svg = (name && icons[name]) || AppsIcon
   return ({ fontSize }) => createElement(Svg, { fontSize })

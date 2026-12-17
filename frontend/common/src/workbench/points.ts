@@ -1,6 +1,7 @@
 // Extension points owned by the workbench
 
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
+import type { Favorite } from '../favorites/favorites.ts'
 import type { EditorRegistry } from '../pages/workbench/EditorRegistry.ts'
 import { defineExtensionPoint, type Contribution } from './extensions/index.ts'
 
@@ -56,51 +57,67 @@ export interface WorkbenchContext {
   registry: EditorRegistry
 }
 
-// What a side view gets: collapsed is true while a collapsible view is
-// narrowed to its icons
+// What a side view gets: at is a place inside it, such as a space's id in
+// Spaces; undefined is all of it
 export interface SideViewProps extends WorkbenchContext {
-  collapsed?: boolean
+  at?: string
 }
 
-// A view in the workbench's left side bar, chosen from its vertical tabs
-// (an activity bar); clicking the open view's tab hides the side bar
+// A section of the main menu (forge 89a); the contribution's id is the name
+// commands and side views give as their section
+export interface MenuSectionContribution extends Contribution {
+  icon: ComponentType<{ fontSize?: 'small' | 'medium' }> // all that shows of it in the collapsed menu
+  closed?: boolean // starts closed, until the person opens it
+}
+
+export const menuSections = defineExtensionPoint<MenuSectionContribution>(
+  'workbench.menuSection',
+  'Sections of the main menu, such as Apps and Knowledge',
+)
+
+// A view that opens in the main menu's place with a back arrow, such as the
+// Context tree: an entry of its section, among the commands by order
 export interface SideViewContribution extends Contribution {
   title: string
   icon: ComponentType<{ fontSize?: 'small' | 'medium' }>
-  width?: number // the side bar's width when this view is open, in pixels
-  collapsible?: boolean // a chevron narrows the view to its own width, with collapsed set
+  section: string // the id of a workbench.menuSection
   component: ComponentType<SideViewProps> // usually lazy(() => import(...))
 }
 
 export const sideViews = defineExtensionPoint<SideViewContribution>(
   'workbench.sideView',
-  'Views in the left side bar, such as Editors and Chronicles',
+  'Views that open inside the main menu, such as Context',
 )
 
-// A small item at the foot of the side bar, above the notification bell
+// A small item at the foot of the main menu, above the notification bell
 // (forge 47c-4: Time tracking's running timer). It draws nothing when it
-// has nothing to show, and stays narrow: the side bar is 48 px wide.
+// has nothing to show. With collapsed the menu is 52 px wide: draw a
+// MenuButton (workbench/MenuButton.tsx), which fits both.
+export interface SideBarItemProps extends WorkbenchContext {
+  collapsed?: boolean
+}
+
 export interface SideBarItemContribution extends Contribution {
-  component: ComponentType<{ registry: EditorRegistry }> // usually lazy(() => import(...))
+  component: ComponentType<SideBarItemProps> // usually lazy(() => import(...))
 }
 
 export const sideBarItems = defineExtensionPoint<SideBarItemContribution>(
   'workbench.sideBarItem',
-  'Small items at the foot of the side bar, such as a running timer',
+  'Small items at the foot of the main menu, such as a running timer',
 )
 
 // A command, such as opening an editor. A command with a section is listed
-// in the Editors side view under that section.
+// in the main menu under that section.
 export interface CommandContribution extends Contribution {
   title: string
   icon?: ComponentType<{ fontSize?: 'small' | 'medium' }>
-  section?: string // e.g. 'AgentOS', 'Knowledge'
+  section?: string // the id of a workbench.menuSection, e.g. 'AgentOS'
   run: (ctx: WorkbenchContext) => void
 }
 
 export const commands = defineExtensionPoint<CommandContribution>(
   'workbench.command',
-  'Commands, such as opening an editor; those with a section are listed in the Editors side view',
+  'Commands, such as opening an editor; those with a section are listed in the main menu',
 )
 
 // Opens a subject of one type in its editor, at a place inside it (forge
@@ -114,4 +131,18 @@ export interface SubjectOpenerContribution extends Contribution {
 export const subjectOpeners = defineExtensionPoint<SubjectOpenerContribution>(
   'workbench.subjectOpener',
   'Opens a subject type, such as a Forge app or prefab, in its editor from a workbench: link',
+)
+
+// Things the person may add to their favorites besides the menu's own
+// entries (forge 89b), such as channels or mail folders: a group in the Edit
+// favorites dialog. The component reads its list with its own hooks and
+// hands it to children; it hands none where its app is not installed.
+export interface FavoriteSourceContribution extends Contribution {
+  title: string
+  component: ComponentType<{ children: (items: readonly Favorite[]) => ReactNode }>
+}
+
+export const favoriteSources = defineExtensionPoint<FavoriteSourceContribution>(
+  'workbench.favoriteSource',
+  'Lists of things that can be favorites, such as channels, for the Edit favorites dialog',
 )

@@ -1,1 +1,1 @@
-Editors view sections:
+Main menu sections:

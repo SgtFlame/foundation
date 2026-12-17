@@ -373,3 +373,73 @@ func TestContextForRounds(t *testing.T) {
 		t.Errorf("checks %+v", c)
 	}
 }
+
+// Each workspace has its own favorites (forge 89b): changed one at a time
+// whatever version the client saw, copied by Duplicate.
+func TestFavorites(t *testing.T) {
+	pr := setup(t, 1)[0]
+	list(t, pr, ana)
+	ok(t, cmd(pr, ana, "workspace.create", "w1", map[string]any{"name": "Support"}))
+	fav := func(target, action, link string, more map[string]any) {
+		t.Helper()
+		args := map[string]any{"action": action, "link": link}
+		for k, v := range more {
+			args[k] = v
+		}
+		ok(t, cmd(pr, ana, "workspace.favorite", target, args))
+	}
+	fav("w1", "add", "command:open-chat", map[string]any{"title": "Chat"})
+	fav("w1", "add", "workbench:mailFolder/in", map[string]any{"title": "Inbox", "icon": "inbox"})
+	fav("w1", "add", "view:spaces/studio", map[string]any{"title": "Studio"})
+	fav("w1", "add", "command:open-chat", map[string]any{"title": "Again"}) // there already
+	fav("w1", "move", "view:spaces/studio", map[string]any{"position": 0})
+	fav("w1", "move", "command:open-chat", map[string]any{"position": 99}) // the end
+	fav("w1", "remove", "command:not-there", nil)
+	refused(t, cmd(pr, ana, "workspace.favorite", "w1", map[string]any{"action": "add", "link": "https://example.com", "title": "x"}), "bad_favorite")
+	refused(t, cmd(pr, ana, "workspace.favorite", "w1", map[string]any{"action": "add", "link": "command:x"}), "bad_favorite")
+	refused(t, cmd(pr, bo, "workspace.favorite", "w1", map[string]any{"action": "add", "link": "command:x", "title": "x"}), "workspace_not_found")
+	ok(t, cmd(pr, ana, "workspace.create", "w2", map[string]any{"name": "Support copy", "from": "w1"}))
+	fav("w2", "remove", "workbench:mailFolder/in", nil)
+	settle(t, pr)
+	links := func(w workspace.Workspace) string {
+		var out []string
+		for _, f := range w.Favorites {
+			out = append(out, f.Title)
+		}
+		return strings.Join(out, ",")
+	}
+	ws := list(t, pr, ana)
+	if got := links(ws[0]) + "|" + links(ws[1]) + "|" + links(ws[2]); got != "|Studio,Inbox,Chat|Studio,Chat" {
+		t.Fatalf("favorites %s", got)
+	}
+}
+
+// Each workspace keeps how its menu is shown (forge 89a), a change at a
+// time, and neither that nor its favorites makes a layout's save stale.
+func TestMenu(t *testing.T) {
+	pr := setup(t, 1)[0]
+	list(t, pr, ana)
+	ok(t, cmd(pr, ana, "workspace.create", "w1", map[string]any{"name": "Support"}))
+	settle(t, pr)
+	before := list(t, pr, ana)[1]
+	if before.Menu != nil {
+		t.Fatalf("a new workspace's menu %+v", before.Menu)
+	}
+	ok(t, cmd(pr, ana, "workspace.menu", "w1", map[string]any{"open": map[string]bool{"Forge": true, "Apps": false}}))
+	ok(t, cmd(pr, ana, "workspace.menu", "w1", map[string]any{"collapsed": true}))
+	ok(t, cmd(pr, ana, "workspace.menu", "w1", map[string]any{"open": map[string]bool{"Apps": true}}))
+	ok(t, cmd(pr, ana, "workspace.favorite", "w1", map[string]any{"action": "add", "link": "command:open-chat", "title": "Chat"}))
+	ok(t, cmd(pr, ana, "workspace.update", "w1", map[string]any{"version": before.Version, "layout": map[string]any{"tabs": []string{}}}))
+	refused(t, cmd(pr, ana, "workspace.menu", "nope", map[string]any{"collapsed": true}), "workspace_not_found")
+	ok(t, cmd(pr, ana, "workspace.create", "w2", map[string]any{"name": "Copy", "from": "w1"}))
+	settle(t, pr)
+	ws := list(t, pr, ana)
+	for _, w := range ws[1:] {
+		if w.Menu == nil || !w.Menu.Collapsed || !w.Menu.Open["Forge"] || !w.Menu.Open["Apps"] || len(w.Menu.Open) != 2 {
+			t.Fatalf("%s's menu %+v", w.Name, w.Menu)
+		}
+	}
+	if ws[0].Menu != nil {
+		t.Fatalf("Default's menu %+v", ws[0].Menu)
+	}
+}
