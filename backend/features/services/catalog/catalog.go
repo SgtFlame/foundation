@@ -13,6 +13,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/ai/services/embedservice"
 	embedproxy "github.com/SgtFlame/foundation/backend/features/ai/services/embedservice/proxy"
 	embedserver "github.com/SgtFlame/foundation/backend/features/ai/services/embedservice/server"
+	"github.com/SgtFlame/foundation/backend/features/apps/services/appcatalogservice"
+	appcatalogproxy "github.com/SgtFlame/foundation/backend/features/apps/services/appcatalogservice/proxy"
+	appcatalogserver "github.com/SgtFlame/foundation/backend/features/apps/services/appcatalogservice/server"
 	"github.com/SgtFlame/foundation/backend/features/apps/services/appservice"
 	appproxy "github.com/SgtFlame/foundation/backend/features/apps/services/appservice/proxy"
 	appserver "github.com/SgtFlame/foundation/backend/features/apps/services/appservice/server"
@@ -116,6 +119,25 @@ var Services = []services.Spec{
 			return appserver.Serve(nc, svc.(appservice.Service), opts...)
 		},
 		Manifest: services.Named(appservice.Manifest, "app"),
+	},
+	{
+		Name:      "appcatalog",
+		Interface: reflect.TypeOf((*appcatalogservice.Service)(nil)).Elem(),
+		Ops: []services.OpSpec{
+			{Name: "List"},
+			{Name: "Offers"},
+			{Name: "SetOffer"},
+			{Name: "OfferTenant"},
+			{Name: "Install"},
+			{Name: "Uninstall"},
+			{Name: "Offered", Idempotent: true},
+			{Name: "Seeded"},
+		},
+		Proxy: func(c *services.Client) any { return appcatalogproxy.New(c) },
+		Serve: func(nc *nats.Conn, svc any, opts ...services.ServerOption) (*services.Server, error) {
+			return appcatalogserver.Serve(nc, svc.(appcatalogservice.Service), opts...)
+		},
+		Manifest: services.Named(appcatalogservice.Manifest, "appcatalog"),
 	},
 	{
 		Name:      "authz",

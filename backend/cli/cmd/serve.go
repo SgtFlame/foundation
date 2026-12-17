@@ -92,10 +92,12 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/ai/settings"
 	"github.com/SgtFlame/foundation/backend/features/apps"
 	"github.com/SgtFlame/foundation/backend/features/apps/branches"
+	appcatalog "github.com/SgtFlame/foundation/backend/features/apps/catalog"
 	appdiff "github.com/SgtFlame/foundation/backend/features/apps/diff"
 	"github.com/SgtFlame/foundation/backend/features/apps/installs"
 	"github.com/SgtFlame/foundation/backend/features/apps/manifests"
 	"github.com/SgtFlame/foundation/backend/features/apps/ops"
+	"github.com/SgtFlame/foundation/backend/features/apps/rest/appcataloghandlers"
 	apphandlers "github.com/SgtFlame/foundation/backend/features/apps/rest/apphandlers"
 	"github.com/SgtFlame/foundation/backend/features/apps/services/appservice"
 	appimpl "github.com/SgtFlame/foundation/backend/features/apps/services/appservice/impl"
@@ -468,7 +470,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		if err != nil {
 			return err
 		}
-		if err := db.Migrate(appDB, slices.Concat(identity.Models(), logs.Models(), authz.Models(), secrets.Models())...); err != nil {
+		if err := db.Migrate(appDB, slices.Concat(identity.Models(), logs.Models(), authz.Models(), secrets.Models(), appcatalog.Models())...); err != nil {
 			return err
 		}
 		gdb, err := db.Open(db.WithPath(dbPath), db.WithPassword(dbPassword))
@@ -1244,7 +1246,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		var prefabService prefabservice.Service
 		appDeps = manifests.Deps{Projections: projections, DB: gdb, Prefabs: func() prefabservice.Service { return prefabService }}
 		branchDeps = branches.Deps{Projections: projections}
-		installDeps = installs.Deps{Projections: projections, DB: gdb, Nodes: liveNodeDeps, Roles: policy, Config: configService}
+		installDeps = installs.Deps{Projections: projections, DB: gdb, Nodes: liveNodeDeps, Roles: policy, Config: configService, Offered: wiring.AppOffered} // only offered catalog apps (forge 88a)
 		opsDeps = ops.Deps{Bus: liveBus, Store: projections}
 		appService = appproxy.Use(loc, func() appservice.Service {
 			return appimpl.CreateService(appimpl.WithDeps(func() appimpl.Deps {
@@ -1494,6 +1496,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		prefabHandler.Register(api, prefabService)
 		appHandler := &apphandlers.AppHandler{}
 		appHandler.Register(api, appService)
+		appCatalogHandler := &appcataloghandlers.AppCatalogHandler{}
+		appCatalogHandler.Register(api, wiring.AppCatalog())
 
 		indexHandler := &indexhandlers.IndexHandler{}
 		indexHandler.Register(volumes, indexService)

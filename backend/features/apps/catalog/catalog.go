@@ -1,0 +1,131 @@
+// Package catalog is the applications the deployment has and the tenants
+// each is offered to (forge 88a, documentation/Apps.md › Built in forge
+// 88a). What there is comes from code, on the apps.package point; what is
+// offered is the system's data, in the application database: an app is
+// offered to no tenant until a Super Administrator offers it to all of
+// them or to some. What a tenant has installed stays in its own stream
+// (apps/installs). appcatalogservice is the only code that writes here.
+package catalog
+
+import (
+	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/authz"
+	"github.com/SgtFlame/foundation/backend/features/db"
+	"github.com/SgtFlame/foundation/backend/features/extensions"
+)
+
+// The kinds of package.
+const (
+	KindApp  = "app"
+	KindDemo = "demo" // a sample or a test server, offered like any app but marked
+	// KindBundle is several apps installed together: an app with no
+	// parts of its own that requires them (apps.Manifest.Bundle), so it
+	// has no page and no icon. Offering it offers its apps.
+	KindBundle = "bundle"
+	// KindLibrary is installed with the apps that need it, never offered.
+	KindLibrary = "library"
+	// KindRoot runs only in the root tenant, where the server installs it.
+	KindRoot = "root"
+)
+
+// Package is an application the deployment can put into a tenant. Its id
+// is the app's.
+type Package struct {
+	extensions.Descriptor
+	Title       string
+	Description string
+	Icon        string
+	Kind        string
+	Requires    []string // the apps it needs, installed before it
+	// Digest changes when the package's definitions do, so a tenant with an
+	// older one is offered the update.
+	Digest string
+	// Install imports, publishes and installs the app into the tenant, or
+	// takes the tenant's copy to the package's definitions. The apps it
+	// requires are installed already, and the caller has checked access.
+	Install func(args features.ServiceArgs, tenant uint64) error
+}
+
+// Offerable tells whether a Super Administrator offers the package.
+func (p Package) Offerable() bool {
+	return p.Kind == KindApp || p.Kind == KindDemo || p.Kind == KindBundle
+}
+
+// Packages is the point packages are registered on.
+var Packages = extensions.NewPoint[Package]("apps.package", "Applications the deployment can install into a tenant, offered to tenants by a Super Administrator")
+
+// Find is the package with the app's id.
+func Find(reg *extensions.Registry, app string) (Package, bool) {
+	for _, p := range Packages.All(reg) {
+		if p.ID == app {
+			return p, true
+		}
+	}
+	return Package{}, false
+}
+
+// Who an app is offered to.
+const (
+	OfferNone     = "none"
+	OfferAll      = "all"
+	OfferSelected = "selected"
+)
+
+// Offer is who an app is offered to; an app with no row is offered to none.
+type Offer struct {
+	db.Model
+	AppID    string `gorm:"uniqueIndex;not null"`
+	Audience string `gorm:"not null"` // none, all or selected
+	SetBy    uint64
+}
+
+// TableName names the table after the feature.
+func (Offer) TableName() string { return "app_offers" }
+
+// OfferTenant is one tenant an app offered to selected tenants goes to.
+type OfferTenant struct {
+	db.Model
+	AppID    string `gorm:"uniqueIndex:app_offer_tenant;not null"`
+	TenantID uint64 `gorm:"uniqueIndex:app_offer_tenant;index;not null"`
+}
+
+// TableName names the table after the feature.
+func (OfferTenant) TableName() string { return "app_offer_tenants" }
+
+// Copy is the digest of the package a tenant's app was last taken to.
+type Copy struct {
+	db.Model
+	AppID    string `gorm:"uniqueIndex:app_copy;not null"`
+	TenantID uint64 `gorm:"uniqueIndex:app_copy;not null"`
+	Digest   string
+}
+
+// TableName names the table after the feature.
+func (Copy) TableName() string { return "app_copies" }
+
+// Mark records one-time work done, such as offering each tenant the apps it
+// had when offers came.
+type Mark struct {
+	db.Model
+	Name string `gorm:"uniqueIndex;not null"`
+}
+
+// TableName names the table after the feature.
+func (Mark) TableName() string { return "app_catalog_marks" }
+
+// Models are the catalog's tables, for the application database.
+func Models() []any { return []any{&Offer{}, &OfferTenant{}, &Copy{}, &Mark{}} }
+
+// ChangedSubject is where a change to offers is announced to every process.
+const ChangedSubject = "svc.appcatalog.changed"
+
+// ContributeAccess declares offering apps, which only a Super
+// Administrator holds.
+func ContributeAccess(reg *extensions.Registry) {
+	authz.ResourceTypes.Register(reg, authz.ResourceType{
+		Descriptor: extensions.Descriptor{ID: "appCatalog", Source: "apps", Order: 93}, Title: "Application catalog", Parent: "app",
+		Actions: []authz.Action{
+			{Name: "offer", Title: "Choose which tenants each application is offered to", Class: authz.ClassAdmin, On: authz.OnApp},
+		},
+	})
+}

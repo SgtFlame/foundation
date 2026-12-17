@@ -125,8 +125,14 @@ func (pol *Policy) MayGrant(ctx context.Context, p features.Principal, role Role
 			}
 			perm = plain
 		}
-		_, act, ok := actionOf(pol.registry, perm)
+		typ, act, ok := actionOf(pol.registry, perm)
 		if !ok || act.Class == ClassSelf {
+			continue
+		}
+		// A type pinned to one tenant (the root tenant's infrastructure) is
+		// held nowhere else, so the role gives nothing of it here; without
+		// this nobody could grant Editor or Owner in any other tenant
+		if t := TenantOf(resource); typ.Tenant != 0 && t != 0 && t != typ.Tenant {
 			continue
 		}
 		if d := pol.Explain(ctx, p, perm, on); !d.Allowed {

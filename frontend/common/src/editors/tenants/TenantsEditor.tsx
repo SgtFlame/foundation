@@ -15,6 +15,8 @@ import {
   MenuItem,
   Select,
   Stack,
+  Tab,
+  Tabs,
   TextField,
   Tooltip,
   Typography,
@@ -32,6 +34,7 @@ import { Users, type UserSummary } from '../../services/Users.ts'
 import { useSession } from '../../session/session.ts'
 import { useCan } from '../../session/permissions.ts'
 import { useContributions } from '../../workbench/extensions/index.ts'
+import ApplicationsTab from './ApplicationsTab.tsx'
 import { tenantActions, type TenantActionContribution } from './points.ts'
 
 const defaultTenant = '1'
@@ -180,7 +183,7 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
 }
 
 // Administration › Tenants: create, rename and delete tenants, and choose
-// their members. A tenant's content is not deleted with it yet. A tenant's
+// their members and applications (forge 88b). A tenant's content is not deleted with it yet. A tenant's
 // Owner or Administrator sees only their tenant, and adds no one: adding
 // needs the users list (user.list).
 function TenantsEditor() {
@@ -195,6 +198,7 @@ function TenantsEditor() {
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [asking, setAsking] = useState<TenantActionContribution>()
+  const [tab, setTab] = useState<'members' | 'applications'>('members')
   const [done, setDone] = useState<string>()
   const actions = useContributions(tenantActions, { can, tenantId: s.account?.tenantId ?? defaultTenant })
   const fail = useCallback((err: unknown) => setError((err as Error).message), [])
@@ -205,7 +209,10 @@ function TenantsEditor() {
   }, [fail, mayListUsers])
   useEffect(load, [load])
 
-  const tenant = tenants.find((t) => t.id === selected)
+  // Who administers one tenant only has no list to choose from
+  const tenant = tenants.find((t) => t.id === selected) ?? (tenants.length === 1 ? tenants[0] : undefined)
+  const mayInstall = !!tenant && can('app.install', `tenant:${tenant.id}`)
+  const shown = mayInstall ? tab : 'members'
   const run = async (op: () => Promise<unknown>) => {
     setError(undefined)
     try {
@@ -242,7 +249,7 @@ function TenantsEditor() {
       <Stack direction="row" spacing={2} sx={{ flex: 1, minHeight: 0, p: 1, overflow: 'auto' }}>
         <List dense sx={{ width: 280, flexShrink: 0 }} aria-label="Tenants">
           {tenants.map((t) => (
-            <ListItemButton key={t.id} selected={t.id === selected} onClick={() => setSelected(t.id)}>
+            <ListItemButton key={t.id} selected={t.id === tenant?.id} onClick={() => setSelected(t.id)}>
               <ListItemText
                 primary={t.name + (t.id === s.account?.tenantId ? ' (current)' : '')}
                 secondary={`${t.members} member${t.members === 1 ? '' : 's'}${t.id === defaultTenant ? ' · default, has the Volumes' : ''}`}
@@ -260,11 +267,19 @@ function TenantsEditor() {
               ))}
             </Stack>
           )}
-          {tenant ? (
+          {tenant && (
+            <Tabs value={shown} onChange={(_, v: typeof tab) => setTab(v)} sx={{ mb: 1 }}>
+              <Tab value="members" label="Members" />
+              {mayInstall && <Tab value="applications" label="Applications" />}
+            </Tabs>
+          )}
+          {tenant && shown === 'applications' ? (
+            <ApplicationsTab key={tenant.id} tenant={tenant} />
+          ) : tenant ? (
             <Members tenant={tenant} users={users} current={tenant.id === (s.account?.tenantId ?? defaultTenant)} onChange={load} fail={fail} />
           ) : (
             <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>
-              Select a tenant to see its members.
+              Select a tenant to see its members and applications.
             </Typography>
           )}
         </Box>

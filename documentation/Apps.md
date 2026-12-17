@@ -832,3 +832,19 @@ The app runtime (`installs/Pages.go`, `mainPage`) reads the session's form facto
 ## Changed in forge 62e-2
 
 A manifest tool's graph that declares the On call input `callKey` (`installs.CallKeyInput`) gets the call's idempotency key there (`tools.Call.Key`: a workflow step's `<step>-<item>`, the same however often the step is tried; empty from a chat or an agent). The input is left out of the tool's schema and whatever a caller passes under that name is replaced, so a tool that writes can name what it writes by the key (the gtm app's `gtm.sequenceEmail`).
+
+## Built in forge 88a and 88b: the application catalog
+
+Which applications a deployment has, which tenants each is offered to, and installing and uninstalling them in a tenant one administers. `features/apps/catalog` holds the extension point and models, `appcatalogservice` the operations (proxied like every service), `features/wiring/appcatalog.go` the wiring.
+
+- **Packages** (`apps.package`): an app's id, name, requirements, a digest of its definitions and an `Install` function. Kinds: `app`, `demo`, `bundle`, `library` (installed with the apps that need it, never offered) and `root` (the root tenant's). The consuming application contributes them.
+- **Offers** are the system's data, in the application database: `app_offers` (audience `none`, `all` or `selected`; no row is none) and `app_offer_tenants`. Setting one needs `appCatalog.offer`, on the application, which only a Super Administrator holds. Withdrawing one uninstalls nothing. The first start with the catalog offers each tenant the apps it has (`app_catalog_marks` records that it did).
+- **What a tenant has** stays in its own stream (`apps.install`) and is read from there.
+- **Installing** needs `app.install` on the tenant, signed in to it or not. What the app needs goes first and needs no offer of its own. It runs as the tenant's service principal, is audited as the person, and gives a person who is a member the app's installer role. An app the tenant published before is installed again as the tenant left it; *Update* (shown when `app_copies`' digest is not the package's) takes it to the package's definitions.
+- **Uninstalling** keeps the records and is refused, by the `app.uninstall` command too, while an installed app requires the app.
+- **`app.install`** asks `installs.Deps.Offered` and refuses a package the tenant is not offered; apps a tenant made itself need no offer, and the service principal (seeding, the catalog) is not asked.
+- **Bundles**: an app that requires apps and has no parts of its own (`Manifest.Bundle`). It has no page, so the workbench shows no icon for it; its apps have theirs. An offer of it is an offer of its apps (`OfferedWith`). Uninstalling it leaves them unless `WithApps`, which takes out those nothing else requires.
+- **REST** `/api/v1/apps/catalog/{list,offers,set-offer,offer-tenant,install,uninstall}`; live queries `apps.tenant {tenant}` and `apps.offers`, sent again on `svc.appcatalog.changed` and on the tenant's installs.
+- **Browser**: Administration › Tenants has *Members* and *Applications* tabs; Administration › *Application catalog* sets every app's offer.
+
+Offers and installs of the catalog are audited (`offer`, `withdraw`, `install`, `update`, `uninstall`) but are outside the operation log, so they have no undo.

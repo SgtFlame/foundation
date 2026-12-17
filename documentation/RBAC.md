@@ -129,7 +129,7 @@ What was decided while building, beyond the answers to questions 1, 2, 5 and 7 (
 
   *Administrator* holds `write` and the rest because of the no-escalation rule below: without them it could not grant *Editor*.
 - **Grants** (`RoleGrant`: user, role, resource path, granted by, optional expiry), **custom roles** (`CustomRole`, per tenant) and **`AccessAudit`** live in the application database. Every grant, revoke and denied check of a changing action (any class but `read` and `self`) is audited. There is no audit viewer yet.
-- **No escalation**: granting or revoking a role on a resource needs `grant.write` there *and* every permission of the role there (`Policy.MayGrant`). A custom role may hold only tenant permissions, and only ones its author holds.
+- **No escalation**: granting or revoking a role on a resource needs `grant.write` there *and* every permission of the role there (`Policy.MayGrant`). A custom role may hold only tenant permissions, and only ones its author holds. Permissions of a type pinned to another tenant (`typ.Tenant`, as the root tenant's infrastructure types are) are not asked for, since nobody can hold them there (forge 88a, `Pinned_test.go`).
 - **Scope rules**: an app role is granted only on `app`, a tenant role only on a tenant or below, and a custom role only in its own tenant. Only members of a tenant are given roles in it. Grants are managed from within the principal's tenant (or on `app`), so a tenant's roles are changed while working in it.
 - **Caching**: the policy caches each user's grants and every role, and drops the cache on any change (one server). The token's `PolicyVersion` is not checked yet.
 
